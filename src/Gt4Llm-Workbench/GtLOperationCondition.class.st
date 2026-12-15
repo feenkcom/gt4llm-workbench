@@ -1,0 +1,222 @@
+"
+I am a condition an operation kind needs besides its states, such as 'an agent run is alive'. I answer the reason I refuse for a work session's status, or nil. A kind lists its conditions, so the gate of a kind is its states plus its conditions, and the Gates view can explain each refusal. A condition that holds or not whatever the state, such as having an agent (beforeTheState), is asked before the states, so a work session without an agent says so in every state.
+"
+Class {
+	#name : 'GtLOperationCondition',
+	#superclass : 'Object',
+	#instVars : [
+		'label',
+		'refusal',
+		'shortRefusal',
+		'precedesTheState'
+	],
+	#category : 'Gt4Llm-Workbench-Status',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Status'
+}
+
+{ #category : 'instance creation' }
+GtLOperationCondition class >> label: aString refusal: aBlock [
+	"aBlock answers the refusal reason for a work session status, or nil when the condition holds."
+
+	^ self new setLabel: aString refusal: aBlock
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsAgent [
+	^ (self
+		label: 'the work session has an agent'
+		refusal: [ :aStatus | 
+			(aStatus capability: #hasAgent)
+				ifTrue: [ nil ]
+				ifFalse: [ 'this work session has no agent' ] ])
+		shortRefusal: 'no agent';
+		beforeTheState;
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsContinuableConversation [
+	"A prompt given to a live run never interrupts a working turn: it is taken only when the agent waits for you."
+
+	^ (self
+		label: 'a conversation the launch mode can continue now'
+		refusal: [ :aStatus | aStatus refusalToContinueTheConversation ])
+		shortRefusal: [ :aStatus | aStatus shortRefusalToContinueTheConversation ];
+		yourself
+
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsFreeInstallation [
+	^ (self
+		label: 'no other work session runs its installation'
+		refusal: [ :aStatus | 
+			aStatus facts installationUser
+				ifNil: [ nil ]
+				ifNotNil: [ :aName | 'the installation is in use by ' , aName , ': stop its image first' ] ])
+		shortRefusal: 'installation in use';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsGatheredChanges [
+	^ (self
+		label: 'changes gathered by a Gather'
+		refusal: [ :aStatus | 
+			(aStatus capability: #hasGatheredChanges)
+				ifTrue: [ nil ]
+				ifFalse: [ 'nothing is gathered yet: Gather changes first' ] ])
+		shortRefusal: 'nothing gathered';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsHeadlessVm [
+	^ (self
+		label: 'an image that starts headless'
+		refusal: [ :aStatus | 
+			(aStatus capability: #hasWindowedVm)
+				ifTrue: [ 'the image starts with a GT VM already: use Start image, then Open a GT window' ]
+				ifFalse: [ nil ] ])
+		shortRefusal: 'not headless';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsLiveAgentRun [
+	^ (self
+		label: 'an agent run is alive'
+		refusal: [ :aStatus | aStatus isAgentRunAlive ifTrue: [ nil ] ifFalse: [ 'no agent run is alive' ] ])
+		shortRefusal: 'no agent run';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsLiveImage [
+	^ (self
+		label: 'its image process alive'
+		refusal: [ :aStatus | 
+			aStatus isImageAlive
+				ifTrue: [ nil ]
+				ifFalse: [ 'its image process is not alive' ] ])
+		shortRefusal: 'image not alive';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsNoLiveAgentRun [
+	^ (self
+		label: 'no agent run is alive'
+		refusal: [ :aStatus | aStatus isAgentRunAlive ifTrue: [ 'an agent run is alive' ] ifFalse: [ nil ] ])
+		shortRefusal: 'agent running';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsOwnedImage [
+	^ (self
+		label: 'the work session owns its image'
+		refusal: [ :aStatus | 
+			(aStatus capability: #ownsReplaceableImage)
+				ifTrue: [ nil ]
+				ifFalse: [ 'the work session only uses its installation: Refresh and Update replace only an image the session owns' ] ])
+		shortRefusal: 'image not owned';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsPendingPermission [
+	^ (self
+		label: 'a permission request the workbench can answer'
+		refusal: [ :aStatus | 
+			(aStatus capability: #canAnswerPermissions)
+				ifFalse: [ 'the launch mode cannot answer permission requests from the workbench' ]
+				ifTrue: [ aStatus agentState = #needsPermission
+						ifTrue: [ nil ]
+						ifFalse: [ 'the agent waits for no permission' ] ] ])
+		shortRefusal: 'no permission request';
+		yourself
+]
+
+{ #category : 'instance creation' }
+GtLOperationCondition class >> needsRunningRestoredProcess [
+	^ (self
+		label: 'a process its snapshot brought back, still running'
+		refusal: [ :aStatus | 
+			((aStatus facts imageStatus
+				ifNil: [ #() ]
+				ifNotNil: [ :anImageStatus | anImageStatus restoredProcesses ])
+				anySatisfy: [ :each | (each at: 'state' ifAbsent: [ 'running' ]) = 'running' ])
+				ifTrue: [ nil ]
+				ifFalse: [ 'its snapshot brought back no process that is still running' ] ])
+		shortRefusal: 'nothing restored';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsWindowedVm [
+	^ self needsWindowedVmHinting: nil
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsWindowedVmHinting: aHintOrNil [
+	"The refusal of a headless image, with what to do instead when there is something."
+
+	^ (self
+		label: 'an image started with a GT window (not headless)'
+		refusal: [ :aStatus | 
+			(aStatus capability: #hasWindowedVm)
+				ifTrue: [ nil ]
+				ifFalse: [ 'the image was started headless: it cannot show a world'
+						, (aHintOrNil ifNil: [ '' ] ifNotNil: [ '; ' , aHintOrNil ]) ] ])
+		shortRefusal: 'headless';
+		yourself
+]
+
+{ #category : 'initialization' }
+GtLOperationCondition >> beforeTheState [
+	"I hold or not whatever the work session's state, so a kind asks me before its states: having an agent, for instance."
+
+	precedesTheState := true
+]
+
+{ #category : 'accessing' }
+GtLOperationCondition >> label [
+	^ label
+]
+
+{ #category : 'testing' }
+GtLOperationCondition >> precedesTheState [
+	^ precedesTheState == true
+]
+
+{ #category : 'printing' }
+GtLOperationCondition >> printOn: aStream [
+	aStream nextPutAll: label
+]
+
+{ #category : 'testing' }
+GtLOperationCondition >> refusalReasonIn: aStatus [
+	^ refusal value: aStatus
+]
+
+{ #category : 'initialization' }
+GtLOperationCondition >> setLabel: aString refusal: aBlock [
+	label := aString.
+	refusal := aBlock
+]
+
+{ #category : 'initialization' }
+GtLOperationCondition >> shortRefusal: aString [
+	shortRefusal := aString
+]
+
+{ #category : 'accessing' }
+GtLOperationCondition >> shortRefusalIn: aStatus [
+	"A few words for a disabled menu item, naming what is missing: a text, or a block of the status when the reason varies."
+
+	shortRefusal ifNil: [ ^ label ].
+	^ shortRefusal isBlock ifTrue: [ shortRefusal value: aStatus ] ifFalse: [ shortRefusal ]
+
+]

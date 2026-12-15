@@ -1,0 +1,215 @@
+"
+I am one state of a work session: a row of the state table (Unknown, Busy, Descriptor problem, Starting, Startup failed, Not responding, Running, Running adopted, Incomplete, Conflict, Image down agent alive, Stopped), the part of its status that decides which operations are allowed. The operations I allow are not mine: the operation registry says which kinds each state allows, so the table, the gates and the toolbar cannot disagree. The table is data: GtLWorkSessionState all.
+"
+Class {
+	#name : 'GtLWorkSessionState',
+	#superclass : 'Object',
+	#instVars : [
+		'key',
+		'label',
+		'color'
+	],
+	#category : 'Gt4Llm-Workbench-Status',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Status'
+}
+
+{ #category : 'states' }
+GtLWorkSessionState class >> adopted [
+	^ self
+		key: #adopted
+		label: 'Running (adopted)'
+		color: (Color fromHexString: '14A8B8')
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState class >> all [
+	"In the order the status derives them: the rows with a live image identity come before Incomplete."
+
+	^ {self unknown.
+		self busy.
+		self descriptorProblem.
+		self starting.
+		self startupFailed.
+		self unresponsive.
+		self running.
+		self adopted.
+		self incomplete.
+		self conflict.
+		self imageDownAgentAlive.
+		self stopped}
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> busy [
+	^ self
+		key: #busy
+		label: 'Busy'
+		color: (Color fromHexString: '3B82F6')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> conflict [
+	^ self
+		key: #conflict
+		label: 'Conflict'
+		color: (Color fromHexString: 'E04848')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> descriptorProblem [
+	^ self
+		key: #descriptorProblem
+		label: 'Descriptor problem'
+		color: (Color fromHexString: 'E04848')
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkSessionState class >> gtStateTableFor: aView [
+	<gtClassView>
+	| aRegistry |
+	aRegistry := GtLOperationRegistry default.
+	^ aView columnedList
+		title: 'State table';
+		priority: 5;
+		question: 'Which states can a work session be in, and which registered operations does each allow before their conditions?';
+		items: [ self all ];
+		column: 'State'
+			text: [ :each | each label asRopedText foreground: each color ]
+			width: 180;
+		column: 'Allowed operations'
+			text: [ :each | ' ' join: (each allowedOperationsIn: aRegistry) ]
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> imageDownAgentAlive [
+	^ self
+		key: #imageDownAgentAlive
+		label: 'Image down, agent alive'
+		color: (Color fromHexString: 'E04848')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> incomplete [
+	^ self
+		key: #incomplete
+		label: 'Incomplete'
+		color: (Color fromHexString: 'C9A21A')
+]
+
+{ #category : 'private' }
+GtLWorkSessionState class >> key: aSymbol label: aString color: aColor [
+	^ self new
+		setKey: aSymbol
+		label: aString
+		color: aColor
+]
+
+{ #category : 'catalogue' }
+GtLWorkSessionState class >> keys [
+	^ self all collect: [ :each | each key ]
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> running [
+	^ self
+		key: #running
+		label: 'Running'
+		color: (Color fromHexString: '22A35A')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> starting [
+	^ self
+		key: #starting
+		label: 'Starting'
+		color: (Color fromHexString: '3B82F6')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> startupFailed [
+	^ self
+		key: #startupFailed
+		label: 'Startup failed'
+		color: (Color fromHexString: 'E04848')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> stopped [
+	^ self
+		key: #stopped
+		label: 'Stopped'
+		color: Color gray
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> unknown [
+	^ self
+		key: #unknown
+		label: 'Unknown'
+		color: Color gray
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> unresponsive [
+	^ self
+		key: #unresponsive
+		label: 'Not responding'
+		color: (Color fromHexString: 'F08C24')
+]
+
+{ #category : 'comparing' }
+GtLWorkSessionState >> = anObject [
+	^ self class = anObject class and: [ key = anObject key ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState >> allowedOperationsIn: anOperationRegistry [
+	^ ((anOperationRegistry kindsAllowedIn: self) collect: [ :each | each key ])
+		asArray
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState >> color [
+	^ color
+]
+
+{ #category : 'testing' }
+GtLWorkSessionState >> endsAWait [
+	"Without an operation in flight, nothing brings a work session in this state to running or to an agent state."
+
+	^ #(#stopped #incomplete #startupFailed #descriptorProblem #conflict)
+		includes: key
+]
+
+{ #category : 'comparing' }
+GtLWorkSessionState >> hash [
+	^ key hash
+]
+
+{ #category : 'testing' }
+GtLWorkSessionState >> isRunning [
+	^ #(#running #adopted) includes: key
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState >> key [
+	^ key
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState >> label [
+	^ label
+]
+
+{ #category : 'printing' }
+GtLWorkSessionState >> printOn: aStream [
+	aStream nextPutAll: label
+]
+
+{ #category : 'initialization' }
+GtLWorkSessionState >> setKey: aSymbol label: aString color: aColor [
+	key := aSymbol.
+	label := aString.
+	color := aColor
+]

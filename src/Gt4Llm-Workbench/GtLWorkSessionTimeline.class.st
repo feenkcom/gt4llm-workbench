@@ -1,0 +1,319 @@
+"
+I am what happened in a work session over time, as lanes of bars: each conversation, its runs, its turns, and inside each turn its tool calls and sub-agents. I am built from the agent's conversations and their activity when asked, and hold no state of my own. My element draws the bars on one time axis; a bar opens its object.
+"
+Class {
+	#name : 'GtLWorkSessionTimeline',
+	#superclass : 'Object',
+	#instVars : [
+		'lanes',
+		'start',
+		'end'
+	],
+	#category : 'Gt4Llm-Workbench-Agent',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Agent'
+}
+
+{ #category : 'printing' }
+GtLWorkSessionTimeline class >> count: anInteger of: aNoun [
+	^ anInteger printString , ' ' , (aNoun asPluralBasedOn: anInteger)
+]
+
+{ #category : 'printing' }
+GtLWorkSessionTimeline class >> durationText: aDuration [
+	aDuration totalSeconds < 60
+		ifTrue: [ ^ aDuration totalSeconds rounded printString , ' s' ].
+	aDuration totalSeconds < 3600
+		ifTrue: [ ^ (aDuration totalSeconds / 60) rounded printString , ' min' ].
+	^ (aDuration totalSeconds / 3600 printShowingDecimalPlaces: 1) , ' h'
+]
+
+{ #category : 'instance creation' }
+GtLWorkSessionTimeline class >> of: aWorkSession [
+	^ self new setWorkSession: aWorkSession
+]
+
+{ #category : 'axis' }
+GtLWorkSessionTimeline class >> tickSteps [
+	^ {1 second.
+		5 seconds.
+		15 seconds.
+		30 seconds.
+		1 minute.
+		5 minutes.
+		15 minutes.
+		30 minutes.
+		1 hour.
+		2 hours.
+		6 hours.
+		12 hours.
+		1 day.
+		7 days}
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> addConversation: aConversation number: anInteger [
+	| aLabel theTurns aTurnsLane aToolsLane |
+	aLabel := 'Conversation ' , anInteger printString
+			, (aConversation title ifNil: [ '' ] ifNotNil: [ :aTitle | ': ' , aTitle ]).
+	(self
+		addLane: aLabel
+		depth: 0
+		object: aConversation)
+		addBar: (GtLTimelineBar
+				label: aLabel
+				start: (self startOf: aConversation)
+				end: (self endOf: aConversation)
+				object: aConversation
+				kind: #conversation).
+	aConversation runs do: [ :each | self addRun: each ].
+	theTurns := aConversation activity turns.
+	theTurns ifEmpty: [ ^ self ].
+	aTurnsLane := self
+			addLane: (self class count: theTurns size of: 'turn')
+			depth: 1
+			object: theTurns asArray.
+	aToolsLane := self
+			addLane: 'tool calls'
+			depth: 1
+			object: aConversation activity allToolCalls asArray.
+	theTurns
+		withIndexDo: [ :each :anIndex | 
+			self
+				addTurn: each
+				number: anIndex
+				onto: aTurnsLane
+				tools: aToolsLane ]
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> addLane: aString depth: anInteger object: anObject [
+	^ lanes
+		add: (GtLTimelineLane
+				label: aString
+				depth: anInteger
+				object: anObject)
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> addRun: aRun [
+	| aLabel |
+	aLabel := 'Run ' , aRun launchId asString , ' · '
+			, (aRun startedAt
+					ifNil: [ 'not started' ]
+					ifNotNil: [ :aTime | aTime asLocal asTime print24 ])
+			, (aRun endedAt
+					ifNil: [ ', running' ]
+					ifNotNil: [ :aTime | ' – ' , aTime asLocal asTime print24 ]).
+	(self
+		addLane: aLabel
+		depth: 1
+		object: aRun)
+		addBar: (GtLTimelineBar
+				label: 'Run ' , aRun launchId asString , ' · ' , aRun outcomeText
+				start: aRun startedAt
+				end: aRun endedAt
+				object: aRun
+				kind: #run)
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> addSubagent: aToolCall [
+	| aLabel |
+	aLabel := 'sub-agent: ' , aToolCall summary.
+	(self
+		addLane: aLabel
+		depth: 2
+		object: aToolCall)
+		addBar: (GtLTimelineBar
+				label: aLabel
+				start: aToolCall startedAt
+				end: aToolCall endedAt
+				object: aToolCall
+				kind: #subagent)
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> addTurn: aTurn number: anInteger onto: aTurnsLane tools: aToolsLane [
+	aTurnsLane
+		addBar: (GtLTimelineBar
+				label: 'Turn ' , anInteger printString , ': '
+						, (GtLAgentResponse
+								previewOf: (aTurn prompt ifNil: [ '(before the first prompt)' ])
+								size: 80)
+				start: aTurn promptTime
+				end: (aTurn isWorking ifTrue: [ nil ] ifFalse: [ aTurn lastTime ])
+				object: aTurn
+				kind: #turn).
+	(aTurn toolCalls reject: [ :each | each isSubagent ])
+		do: [ :each | 
+			aToolsLane
+				addBar: (GtLTimelineBar
+						label: each printString
+						start: each startedAt
+						end: each endedAt
+						object: each
+						kind: (each isFailed ifTrue: [ #failedTool ] ifFalse: [ #tool ])) ].
+	aTurn subagentCalls do: [ :each | self addSubagent: each ]
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> computeSpan [
+	"A little room after the latest time, so a bar that is still running shows at the right end."
+
+	| theBars theTimes aLatest |
+	theBars := lanes flatCollect: [ :each | each bars ].
+	theTimes := (theBars collect: [ :each | each start ])
+			, (theBars collect: [ :each | each end ] thenReject: [ :each | each isNil ]).
+	theTimes ifEmpty: [ ^ self ].
+	start := theTimes min.
+	aLatest := theTimes max max: start + 1 second.
+	end := aLatest + ((aLatest - start) / 25)
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionTimeline >> countOf: aKind [
+	^ lanes
+		inject: 0
+		into: [ :aSum :each | aSum + (each bars count: [ :aBar | aBar kind = aKind ]) ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionTimeline >> end [
+	^ end
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> endOf: aConversation [
+	"Nil while a run of it has not ended: the bar lasts to the timeline's end."
+
+	| theTimes |
+	(aConversation runs
+		anySatisfy: [ :each | each startedAt notNil and: [ each endedAt isNil ] ])
+		ifTrue: [ ^ nil ].
+	theTimes := (aConversation runs collect: [ :each | each endedAt ])
+			, (aConversation activity turns collect: [ :each | each lastTime ])
+			reject: [ :each | each isNil ].
+	^ theTimes ifEmpty: [ nil ] ifNotEmpty: [ theTimes max ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionTimeline >> fractionOf: aDateAndTime [
+	"Where aDateAndTime lies on the axis, from 0 (start) to 1 (end)."
+
+	^ (((aDateAndTime - start) asMilliSeconds / (end - start) asMilliSeconds)
+		asFloat max: 0.0) min: 1.0
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkSessionTimeline >> gtLanesFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Rows';
+		priority: 20;
+		question: 'Which rows does the timeline draw, when does each start and how long does it last?';
+		items: [ lanes ];
+		column: 'Row'
+			text: [ :each | (String new: each depth * 4 withAll: Character space) , each label ];
+		column: 'Start'
+			text: [ :each | 
+				each bars
+					ifEmpty: [ '' ]
+					ifNotEmpty: [ :theBars | theBars first start asLocal asTime print24 ] ]
+			width: 70;
+		column: 'Bars'
+			text: [ :each | each bars size ]
+			width: 40;
+		send: [ :each | each object ]
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkSessionTimeline >> gtTimelineFor: aView [
+	<gtView>
+	^ aView explicit
+		title: 'Timeline';
+		priority: 10;
+		question: 'How many conversations were there, who worked when, and how long did each turn, tool call and sub-agent take?';
+		stencil: [ GtLTimelineElement new timeline: self ]
+]
+
+{ #category : 'testing' }
+GtLWorkSessionTimeline >> isEmpty [
+	^ start isNil
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionTimeline >> lanes [
+	^ lanes
+]
+
+{ #category : 'printing' }
+GtLWorkSessionTimeline >> printOn: aStream [
+	aStream
+		nextPutAll: 'Timeline: ';
+		nextPutAll: self spanText
+]
+
+{ #category : 'initialization' }
+GtLWorkSessionTimeline >> setWorkSession: aWorkSession [
+	lanes := OrderedCollection new.
+	aWorkSession conversations
+		withIndexDo: [ :each :anIndex | self addConversation: each number: anIndex ].
+	self computeSpan
+]
+
+{ #category : 'printing' }
+GtLWorkSessionTimeline >> spanText [
+	self isEmpty ifTrue: [ ^ 'nothing happened yet' ].
+	^ start asLocal asTime print24 , ' – ' , end asLocal asTime print24 , ' · '
+		, (self class durationText: end - start) , ' · '
+		, (self class count: (self countOf: #conversation) of: 'conversation') , ', '
+		, (self class count: (self countOf: #run) of: 'run') , ', '
+		, (self class count: (self countOf: #turn) of: 'turn') , ', '
+		, (self class count: (self countOf: #subagent) of: 'sub-agent')
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionTimeline >> start [
+	^ start
+]
+
+{ #category : 'building' }
+GtLWorkSessionTimeline >> startOf: aConversation [
+	| theTimes |
+	theTimes := (aConversation runs collect: [ :each | each startedAt ])
+			, (aConversation activity turns collect: [ :each | each promptTime ])
+			reject: [ :each | each isNil ].
+	^ theTimes ifEmpty: [ nil ] ifNotEmpty: [ theTimes min ]
+]
+
+{ #category : 'axis' }
+GtLWorkSessionTimeline >> tickStep [
+	^ self class tickSteps
+		detect: [ :each | (end - start) asSeconds / each asSeconds <= 6 ]
+		ifNone: [ self class tickSteps last ]
+]
+
+{ #category : 'axis' }
+GtLWorkSessionTimeline >> tickTextOf: aDateAndTime step: aStep [
+	| aText |
+	aText := aDateAndTime asLocal asTime print24.
+	^ aStep < 1 minute ifTrue: [ aText ] ifFalse: [ aText first: 5 ]
+]
+
+{ #category : 'axis' }
+GtLWorkSessionTimeline >> ticks [
+	"The axis' marks: fraction -> local time, at a round step (5 min, 1 h, ...) so that at most six fall on the axis."
+
+	| aStep aMidnight aTime theTicks |
+	self isEmpty ifTrue: [ ^ #() ].
+	aStep := self tickStep.
+	aMidnight := start asLocal midnight.
+	aTime := aMidnight
+			+ (aStep * ((start asLocal - aMidnight) asSeconds / aStep asSeconds) ceiling).
+	theTicks := OrderedCollection new.
+	[ aTime <= end ]
+		whileTrue: [ theTicks add: (self fractionOf: aTime) -> (self tickTextOf: aTime step: aStep).
+			aTime := aTime + aStep ].
+	^ theTicks
+]

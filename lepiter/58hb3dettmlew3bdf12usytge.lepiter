@@ -1,0 +1,113 @@
+{
+	"__schema" : "4.1",
+	"__type" : "page",
+	"children" : {
+		"__type" : "snippets",
+		"items" : [
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.617778+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.617778+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "W+cZtucES7a0Ocv+9w/8AQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "This is the detailed documentation of the Agent Workbench: each important part, what it is for, its main classes and its rules. [[Agent Workbench: architecture]] gives the overview, and [[Agent Workbench: scripting]] the scripts. The parts are on four pages:\n\n- [[Agent Workbench: workbench, work sessions and operations (reference)]]: the workbench and its settings, work sessions and their states, profiles, requests and specs, operations, plans and the journal, ports, and the files with their formats and compatibility.\n- [[Agent Workbench: session images (reference)]]: image sources, the start of a session image, code sync and the image contract, the control channel, headless sessions and windows.\n- [[Agent Workbench: agents (reference)]]: the agents, Claude Code and Codex, with their settings, how Claude Code runs (its Claude folder and the Claude settings written for a session), Codex's sign-in types, and the launch modes, MCP servers and their delivery, the agent folder and its writers, hooks, the registry and the monitor, conversations, and the manager agent with its tools and workers.\n- [[Agent Workbench: enabling, UI, extensions and testing (reference)]]: enabling and disabling the workbench in an image, the Start card, the tools and the New session form, the extension points, and testing."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.622258+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.622258+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "Bj1mZcJDRmOCs5KfGof62Q=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Decisions and their reasons\n\n- **One manager per root.** Two managers writing one root lost conversations, because each wrote the descriptors. The lease holder is a random id plus the VM session, so a copy of the manager image is not the holder; a stale lease is taken over by a rename after a check.\n- **A separate image per work session.** Several sessions in one image would share one process scheduler and one class namespace, and one crash would end them all. A folder as identity also makes the state readable without the manager.\n- **The transcript is the source of activity.** It is the only complete record that works for Terminal and ACP alike, and after a manager restart. A status line command would replace the user's own, and terminal output cannot be parsed.\n- **Hooks drop records into a registry.** A file drop needs nothing running on the manager side, survives a manager restart and works for Terminal and ACP. A callback would need the manager up and a port, and the transcript alone cannot tell \"needs permission\".\n- **Versioned JSON formats.** The files outlive the code that wrote them, and older session images and other managers read them. Each file evolves on its own, keeps the keys it does not know, and a newer file is never written over by an older reader.\n- **Never downgrade a session image's code.** Users keep one manager and download newer GT releases that may carry newer workbench code; pushing the manager's older code would downgrade them.\n- **Off by default.** GT can carry the code without effects. An image-level setting saved with the image is GT's way for a switch of a loaded package, and reading it touches no file at startup.\n- **The agent and where it runs are two choices.** Claude Code and Codex differ in their files and flags, not in what a work session is, so each agent is a kind with its own settings, and Terminal or ACP is a second choice; a choice per combination would grow with every agent and mode.\n- **One explicit Claude folder.** People keep several Claude folders with different setups (`~/.claude`, `~/.claude-bedrock`, …), so a work session runs with one folder the user sees and chooses, Claude's default `~/.claude` unless another is chosen, and its conversations are searched only there. That folder's own settings decide the provider; Claude's default sets no `CLAUDE_CONFIG_DIR`, because Claude Code then keeps its login and trust in the home.\n- **The Claude settings written for a session are a setting.** Apart from the folder, the workbench writes Claude settings into the agent folder only when chosen: None by default, Bedrock where the workbench offers it (the Claude settings types offered, `claudeSignInTypes`). Plain GT users cannot use Bedrock, so they never see that choice, and a Bedrock-only workbench has no login; a work session with a choice no longer offered keeps working. Codex's sign-in types are offered the same way.\n- **A Codex run reports through its rollout.** Codex stops at its first start on hooks it has not reviewed, so the workbench writes them only when the user chooses them, and otherwise reads the id and the state from the rollout, a few seconds late.\n- **The manager image is never saved for the workbench.** Everything it needs after a restart is a file, so a crash loses nothing and another manager, a person or an agent can read the state."
+			}
+		]
+	},
+	"createEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"createTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.616166+01:00"
+		}
+	},
+	"editEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"editTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.616166+01:00"
+		}
+	},
+	"pageType" : {
+		"__type" : "namedPage",
+		"title" : "Agent Workbench: reference"
+	},
+	"uid" : {
+		"__type" : "uuid",
+		"uuid" : "9efd74bf-b8a4-456b-8921-d9fb9c686f58"
+	}
+}

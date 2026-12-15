@@ -1,0 +1,631 @@
+"
+I am the examples of a work session's actions: one per kind of the registry, refused ones with their reason, and destructive ones confirmed by their plan in the next pane. The scripter examples click the work session tool's toolbar and its actions menu.
+"
+Class {
+	#name : 'GtLWorkbenchActionsExamples',
+	#superclass : 'Object',
+	#category : 'Gt4Llm-Workbench-Examples',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Examples'
+}
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aClickRunsThePlanItDecidedOnWhenTheFactsChangeBeforeItRuns [
+	"Stop with save needs no confirmation. The channel is lost after the click and before the operation runs: the operation runs the save that was decided on (it fails, and the image keeps running), not a quit without a save that loses work and that nobody confirmed."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-21 a click submits the plan it decided on; when the facts change before it runs, it runs those steps and never a plan that loses work without its confirmation'>
+	| aWorkSession aScheduler anAction anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkSession stopAgent.
+	aScheduler := GtLSteppedScheduler new.
+	aWorkSession environment scheduler: aScheduler.
+	anAction := GtLWorkSessionAction
+			kind: (aWorkSession workbench registry kindAt: #stopImage)
+			workSession: aWorkSession.
+	anOperation := anAction performFrom: BlElement new requestedBy: 'example click'.
+	aWorkSession imageController replaceChannelWith: nil.
+	aScheduler runNext.
+	self
+		assert: (anOperation steps collect: [ :each | each label ]) asArray
+		equals: #('Save and quit image' 'Wait until the image process ended').
+	self
+		assert: (aWorkSession environment processRunner processesOfKind: #image) size
+		equals: 1.
+	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> aPlanIsBuiltButNotSubmitted [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/rule-5 the plan of a destructive action is its operation with the steps built; showing it runs nothing'>
+	| aWorkSession aPlan |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aPlan := (aWorkSession actions detect: [ :each | each kind key = #delete ])
+			plan.
+	self assert: aPlan steps notEmpty.
+	self assert: (aPlan steps allSatisfy: [ :each | each state = #pending ]).
+	self assert: aWorkSession directory exists.
+	self assert: (aWorkSession operations includes: aPlan) not.
+	^ aPlan
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> actionsOfAStoppedWorkSession [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-7.2 every kind a state can allow is an action of the work session, Create is not; a refused one carries its reason and asks nothing; an allowed one whose plan deletes asks for confirmation'>
+	| aWorkSession theActions anAction |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	theActions := aWorkSession actions.
+	self
+		assert: (theActions collect: [ :each | each kind key ]) asArray
+		equals: (aWorkSession workbench registry gatedKinds collect: #key) asArray.
+	self assert: (theActions noneSatisfy: [ :each | each kind key = #create ]).
+	anAction := theActions detect: [ :each | each kind key = #stopImage ].
+	self assert: anAction isAllowed not.
+	self
+		assert: (anAction refusalReason
+				beginsWith: 'Stop image needs Running, Running (adopted), Starting, Startup failed, Not responding or Descriptor problem (now Stopped').
+	self
+		assert: (theActions detect: [ :each | each kind key = #startImage ]) isAllowed.
+	self
+		assert: ((theActions select: #needsConfirmation) collect: [ :each | each kind key ])
+				asArray
+		equals: #(#delete #deleteWithAgentFolder).
+	^ theActions
+]
+
+{ #category : 'examples - menu' }
+GtLWorkbenchActionsExamples >> busySessionMenuCancelsTheRunningOperation [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-3.8 while an operation runs, the work session''s actions menu in the inspector has an enabled Cancel that names what it cancels; clicking it ends that operation cancelled'>
+	| aWorkSession aScheduler anOperation aScripter anAction |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScheduler := GtLSteppedScheduler new.
+	aWorkSession environment scheduler: aScheduler.
+	anOperation := aWorkSession startImage.
+	self assert: aWorkSession queue current == anOperation.
+	anAction := aWorkSession gtCancelActionFor: GtPhlowAction noAction.
+	self
+		assert: (anAction menuDisableIfPresent: [ :aBlock | aBlock value ] ifAbsent: [ true ])
+				= false.
+	self
+		assert: ((anAction menuItemPreviewIfPresent: [ :aBlock | aBlock value ] ifAbsent: [ '' ])
+				asString includesSubstring: 'cancels Start image').
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtInspectorTool forObject: aWorkSession)
+			model: aWorkSession workbench.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open the actions menu';
+				id: #'work-session-actions' ].
+	aScripter pulseUntilReady.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Cancel';
+				onSpaceRoot;
+				id: #'work-session-cancel' ].
+	aScripter pulseUntilReady.
+	self assert: anOperation isCancelRequested.
+	[ aScheduler pending notEmpty ] whileTrue: [ aScheduler runNext ].
+	self assert: anOperation isCancelled description: [ anOperation summary ].
+	self assert: aWorkSession queue current isNil.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> conversationAndRunMenus [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-9.2 a conversation and a run have their own actions menus (copy the id, the answer, the prompt; inspect the transcript, the events), disabled for what they do not have yet'>
+	| aWorkSession aConversation aRun theConversationActions theRunActions |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aConversation := aWorkSession currentConversation.
+	aRun := aWorkSession currentRun.
+	theConversationActions := self
+			menuOf: aConversation
+			from: GtLAgentConversationActionTarget.
+	self
+		assert: (theConversationActions collect: [ :each | each id ]) asArray
+		equals: #(#'conversation-copy-id' #'conversation-copy-answer' #'conversation-transcript').
+	self
+		assert: (self previewOf: theConversationActions first)
+		equals: aConversation conversationId.
+	self assert: (self isDisabled: theConversationActions second).
+	theRunActions := self menuOf: aRun from: GtLAgentRunActionTarget.
+	self
+		assert: (theRunActions collect: [ :each | each id ]) asArray
+		equals: #(#'run-copy-prompt' #'run-copy-answer' #'run-events').
+	self assert: (self previewOf: theRunActions first) equals: aRun prompt.
+	self assert: (self isDisabled: theRunActions first) not.
+	^ theRunActions
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> deleteFromTheHeaderDropdownOfTheTool [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 the work session tool''s header has the work session''s Lifecycle menu, the one of the inspector; Delete shows its plan in the item''s submenu, Inspect plan opens it in the next pane, and it deletes only on Run'>
+	| aWorkSession aDirectory aScripter aPlan |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aDirectory := aWorkSession directory.
+	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open the Lifecycle dropdown';
+				id: #'work-session-lifecycle' ].
+	aScripter pulseUntilReady.
+	aScripter
+		mouseMoveOverStep: [ :aStep | 
+			aStep
+				label: 'Hover Delete: its submenu shows the plan';
+				onSpaceRoot;
+				id: #'work-session-action-delete' ].
+	aScripter pulseUntilReady.
+	self assert: aDirectory exists.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Inspect plan';
+				onSpaceRoot;
+				id: #'plan-inspect' ].
+	aScripter pulseUntilReady.
+	self assert: aDirectory exists.
+	self assert: aScripter element pages size equals: 2.
+	aPlan := (aScripter element pages last contentElement query // GtInspector)
+			anyOne objectHolder object.
+	self assert: aPlan isPlan.
+	self assert: aPlan kindKey equals: #delete.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run the plan';
+				id: #'run-plan' ].
+	aScripter pulseUntilReady.
+	self assert: aDirectory exists not.
+	self assert: aPlan isDone description: [ aPlan summary ].
+	^ aScripter
+
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> deleteFromTheInspectorMenuOpensItsPlanWithRun [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 in the real inspector, Delete in the work session''s Lifecycle menu shows its plan in the item''s submenu, as GT previews a refactoring; Inspect plan opens it in the next pane, where Run is inside the space and deletes with the operation shown'>
+	| aWorkSession aDirectory aScripter aPlan aRun |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aDirectory := aWorkSession directory.
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtInspectorTool forObject: aWorkSession)
+			model: aWorkSession workbench.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open the Lifecycle menu';
+				id: #'work-session-lifecycle' ].
+	aScripter pulseUntilReady.
+	aScripter
+		mouseMoveOverStep: [ :aStep | 
+			aStep
+				label: 'Hover Delete: its submenu shows the plan';
+				onSpaceRoot;
+				id: #'work-session-action-delete' ].
+	aScripter pulseUntilReady.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Inspect plan';
+				onSpaceRoot;
+				id: #'plan-inspect' ].
+	aScripter pulseUntilReady.
+	self assert: aDirectory exists.
+	self assert: aScripter element pages size equals: 2.
+	aPlan := (aScripter element pages last contentElement query // GtInspector)
+			anyOne objectHolder object.
+	self assert: aPlan isPlan.
+	self assert: aPlan kindKey equals: #delete.
+	aRun := (aScripter element pages last contentElement query // #'run-plan')
+			anyOne.
+	self
+		assert: (aScripter space root bounds inSpace bounds
+				containsRect: aRun bounds inSpace bounds).
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run the plan';
+				id: #'run-plan' ].
+	aScripter pulseUntilReady.
+	self assert: aDirectory exists not.
+	self assert: aPlan isDone description: [ aPlan summary ].
+	^ aScripter
+
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> inspectorMenuDisablesRefusedKinds [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-7.2 the Actions dropdown of the work session in the inspector (menuItemsForObject:fromTarget:) shows every kind a state can allow that the Lifecycle dropdown does not; a refused kind is a disabled item'>
+	| aWorkSession aScripter theItems |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtInspectorTool forObject: aWorkSession)
+			model: aWorkSession workbench.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open the actions menu';
+				id: #'work-session-actions' ].
+	theItems := Dictionary new.
+	aScripter space root
+		allChildrenBreadthFirstDo: [ :each | 
+			(each id isNotNil
+				and: [ each id asSymbol asString beginsWith: 'work-session-action-' ])
+				ifTrue: [ theItems at: each id asSymbol put: each isEnabled ] ].
+	self
+		assert: theItems keys asSet
+		equals: (aWorkSession nonLifecycleActions
+				collect: [ :each | (#'work-session-action-' , each key) asSymbol ]) asSet.
+	self assert: (theItems at: #'work-session-action-retry') not.
+	self assert: (theItems at: #'work-session-action-openWorld') not.
+	self assert: (theItems at: #'work-session-action-continueFromStopped').
+	^ theItems
+
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> isDisabled: aPhlowAction [
+	^ aPhlowAction
+		menuDisableIfPresent: [ :aBlock | aBlock value ]
+		ifAbsent: [ false ]
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> menu: theActions at: anId [
+	^ theActions detect: [ :each | each id = anId ]
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> menuItemOf: aPhlowAction [
+	"The menu item a dropdown shows for a phlow action."
+
+	| anItem |
+	aPhlowAction asMenuItem: [ :aMenuItem | anItem := aMenuItem ] withHostElement: BlElement new.
+	^ anItem
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle and Actions items show what a click does: play runs at once and opens nothing, playinspect runs the kind''s own action and opens its page, no icon and "plan first" pins the submenu with the plan, for a kind that asks for it or a plan that loses work; the Actions view says it too'>
+	| aStopped aRunning theItems |
+	aStopped := GtLWorkbenchTransferExamples new
+			stoppedWorkSessionWithGatherableChanges.
+	aRunning := GtLWorkbenchExamples new createdWorkSession.
+	theItems := (self menuOf: aStopped from: GtLWorkSessionLifecycleTarget)
+			, (self menuOf: aStopped from: GtLWorkSessionActionTarget)
+			select: [ :each | each id beginsWith: 'work-session-action-' ].
+	self
+		assert: (aStopped actions , aRunning actions
+				select: [ :each | each isAllowed ]
+				thenCollect: [ :each | each key -> each menuIconName ]) asSet
+		equals: {#startImage -> #play.
+				#gatherChanges -> #playinspect.
+				#refreshImage -> #empty.
+				#updateImage -> #empty.
+				#changeCodeSync -> #playinspect.
+				#delete -> #empty.
+				#deleteWithAgentFolder -> #empty.
+				#continueFromStopped -> #play.
+				#refreshConfiguration -> #play.
+				#stopImage -> #play.
+				#killImage -> #empty.
+				#stopAgent -> #play.
+				#openWorld -> #play.
+				#closeWorlds -> #play.
+				#startMcpServer -> #play.
+				#syncChanges -> #playinspect.
+				#shutdown -> #empty} asSet.
+	self
+		assert: (aRunning actions detect: [ :each | each key = #killImage ]) needsConfirmation.
+	self
+		assert: (self previewOf: (self menu: theItems at: #'work-session-action-delete'))
+		equals: 'plan first'.
+	self
+		assert: (theItems
+				select: [ :each | each menuItemPinSubmenuIfPin: [ true ] ifNone: [ false ] ]
+				thenCollect: [ :each | each id ]) asSet
+		equals: (aStopped actions
+				select: [ :each | each isAllowed and: [ each menuBehaviour = #showsItsPlan ] ]
+				thenCollect: [ :each | (#'work-session-action-' , each key) asSymbol ])
+				asSet.
+	self
+		assert: (aStopped actions detect: [ :each | each key = #delete ]) menuBehaviourText
+		equals: 'shows its plan first'.
+	^ theItems
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> menuOf: anObject from: aTargetClass [
+	"The actions the menu built by menuItemsForObject:fromTarget: shows."
+
+	^ Array
+		streamContents: [ :aStream | 
+			aTargetClass default
+				actionsForObject: anObject
+				do: [ :each | aStream nextPut: each ] ]
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> previewOf: aPhlowAction [
+	^ aPhlowAction
+		menuItemPreviewIfPresent: [ :aPreview | aPreview value ]
+		ifAbsent: [ nil ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> refusedItemsSayInAFewWordsWhy [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.7 a refused kind is a disabled menu item with a few words why beside it: the state it is refused in, or what it needs that is missing; its refusal reason says it in full'>
+	| aRunning aStopped theReasons |
+	aRunning := GtLWorkbenchExamples new createdWorkSession.
+	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
+	theReasons := Dictionary new.
+	(aRunning actions , aStopped actions)
+		do: [ :each | each shortRefusalReason ifNotNil: [ :aReason | theReasons at: each key , ' ' , each workSession status state key put: aReason ] ].
+	self assert: (theReasons at: 'startImage running') equals: 'while Running'.
+	self assert: (theReasons at: 'stopImage stopped') equals: 'while Stopped'.
+	self assert: (theReasons at: 'applyGatheredChanges running') equals: 'nothing gathered'.
+	self assert: (theReasons at: 'resumeAgent running') equals: 'agent running'.
+	self assert: (theReasons values allSatisfy: [ :each | each size <= 24 ]).
+	self
+		assert: ((aRunning actions , aStopped actions)
+				allSatisfy: [ :each | each shortRefusalReason isNil = each refusalReason isNil ]).
+	^ theReasons
+
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> runAndInspectInThePlanSubmenuOpensTheRunningOperation [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.7 the plan submenu of a Lifecycle item submits the plan it shows: Run and inspect runs it and opens the operation in the next pane to follow its steps'>
+	| aWorkSession aScripter aSubmenu aShownPlan anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
+	aSubmenu := GtLWorkbenchScripterExamples new openLifecycleSubmenuOf: #shutdown in: aScripter.
+	aShownPlan := aSubmenu plan.
+	self assert: aShownPlan isPlan.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run and inspect';
+				onSpaceRoot;
+				id: #'plan-run-and-inspect' ].
+	aScripter pulseUntilReady.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation == aShownPlan.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation requestedBy equals: 'lifecycle menu'.
+	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
+	self assert: aScripter element pages size equals: 2.
+	self
+		assert: (aScripter element pages last contentElement query // GtInspector) anyOne
+				objectHolder object
+		equals: anOperation.
+	^ aScripter
+
+]
+
+{ #category : 'support' }
+GtLWorkbenchActionsExamples >> runInThePlanPane: aPlan of: aWorkSession [
+	"Opens aPlan in the inspector, clicks Run while the scheduler is stepped, so the operation is still pending when the pane updates, then runs it to the end. Answers the tab labels at Run and the texts of each tab afterwards."
+
+	| aScheduler aScripter theLabels theTexts |
+	aWorkSession workbench environment scheduler: (aScheduler := GtLSteppedScheduler new).
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtInspectorTool forObject: aPlan)
+			model: aWorkSession workbench.
+	aScripter pulseUntilReady.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run the plan';
+				id: #'run-plan' ].
+	aScripter pulseUntilReady.
+	theLabels := ((aScripter element query // BrTab) all
+			collect: [ :each | each label asString ]) asArray.
+	[ aScheduler pending isEmpty ] whileFalse: [ aScheduler runNext ].
+	aScripter pulseUntilReady.
+	theTexts := Dictionary new.
+	(aScripter element query // BrTab) all
+		do: [ :aTab | 
+			(#('Outcome' 'Failure') includes: aTab label asString)
+				ifTrue: [ aTab viewModel select.
+					aScripter pulseUntilReady.
+					theTexts
+						at: aTab label asString
+						put: ((aScripter element query // BrColumnedList) all
+								flatCollect: [ :aList | (aList query // BlTextElement) all collect: [ :each | each text asString ] ]) asArray ] ].
+	^ theLabels -> theTexts
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchActionsExamples >> runInThePlanPaneShowsTheFailureWhenItFails [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 when the confirmed plan fails, its pane shows the failure and the outcome, not only the step states'>
+	| aWorkSession aPlan aResult |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
+	(aWorkSession installation directory / 'pharo-local' / 'iceberg' / 'feenkcom'
+		/ 'gtoolkit' / '.git') ensureCreateDirectory.
+	aWorkSession environment processRunner shortOutputs
+		at: 'stash list'
+		put: 'stash@{0}: WIP on main'.
+	aResult := self runInThePlanPane: aPlan of: aWorkSession.
+	self assert: aPlan isFailed description: [ aPlan summary ].
+	self assert: ((aResult value at: 'Outcome') includes: 'failed').
+	self
+		assert: ((aResult value at: 'Failure')
+				anySatisfy: [ :each | each includesSubstring: 'has stashed changes' ]).
+	^ aResult
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchActionsExamples >> runInThePlanPaneShowsTheOutcomeWhenItEnds [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 the plan pane where the user confirms has an Outcome tab before Run, and after Run it shows how the operation ended'>
+	| aWorkSession aPlan aResult |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
+	aResult := self runInThePlanPane: aPlan of: aWorkSession.
+	self assert: aPlan isDone description: [ aPlan summary ].
+	self assert: (aResult key includesAll: #('Plan' 'Outcome' 'Failure')).
+	self assert: (aResult key indexOf: 'Plan') < (aResult key indexOf: 'Outcome').
+	self assert: ((aResult value at: 'Outcome') includes: 'done').
+	self assert: ((aResult value at: 'Failure') includes: 'none: Delete done').
+	^ aResult
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> stopImageFromTheActions [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.7 Stop image is a lifecycle action: it runs at once from the header''s Lifecycle dropdown, with no plan in between'>
+	| aWorkSession aScripter anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
+	GtLWorkbenchScripterExamples new clickLifecycleAction: #stopImage in: aScripter.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation kindKey equals: #stopImage.
+	self assert: anOperation isDone.
+	self assert: anOperation requestedBy equals: 'lifecycle menu'.
+	self assert: aScripter element pages size equals: 1.
+	self
+		assert: (aWorkSession environment processRunner processesOfKind: #image) isEmpty.
+	^ aScripter
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchActionsExamples >> stopThatLosesWorkAsksForConfirmationWithItsPlan [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.1 agent-workbench/rule-13 confirmation is decided by the plan: Stop image and Shut down keep the work both with a save and with Quit without saving, so they run at once; they ask first, as Kill does, only when the unsaved work cannot be kept'>
+	| aWorkSession theAsking aStopPlan |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	theAsking := [ ((aWorkSession actions
+			select: [ :each | each needsConfirmation ]) collect: [ :each | each key ])
+			asArray ].
+	self assert: (theAsking value includesAny: #(#stopImage #shutdown)) not.
+	self assert: (theAsking value includes: #killImage).
+	aWorkSession spec saveOnStop: false.
+	self assert: (theAsking value includesAny: #(#stopImage #shutdown)) not.
+	aWorkSession := GtLWorkbenchManagerToolsExamples new
+			runningWorkSessionWhoseUnsavedWorkCannotBeRead.
+	self assert: (theAsking value includesAll: #(#stopImage #shutdown #killImage)).
+	aStopPlan := (aWorkSession actions detect: [ :each | each key = #stopImage ])
+			plan.
+	self assert: aStopPlan losesWork.
+	self
+		assert: (aStopPlan steps detect: [ :each | each losesWork ]) markerText
+		equals: 'commit point, loses work'.
+	^ aStopPlan
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> toolbarIsBuiltFromTheActions [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/rule-14 agent-workbench/request-4.7 the work session toolbar shows the allowed actions of the toolbar kinds (one source of actions); the toolbar keeps the frequent kinds; the lifecycle kinds (Delete among them) are in the Lifecycle dropdown, where Delete shows its plan and deletes only on Run in its submenu, asked by the Lifecycle menu'>
+	| aWorkSession aDirectory aScripter aHeader anOperation |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aDirectory := aWorkSession directory.
+	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
+	aHeader := GtLWorkbenchScripterExamples new headerIn: aScripter.
+	self
+		assert: (aHeader toolbarIds asArray , aHeader lifecycleIds asArray) asSet
+		equals: (aWorkSession toolbarActions collect: [ :each | each key ]) asSet.
+	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
+	GtLWorkbenchScripterExamples new clickLifecycleAction: #delete in: aScripter.
+	self assert: aDirectory exists not.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation kindKey equals: #delete.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation requestedBy equals: 'lifecycle menu'.
+	self assert: aScripter element pages size equals: 1.
+	^ aScripter
+
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-9.2 the work session''s Actions menu (menuItemsForObject:fromTarget:) has one item per kind a state can allow that the Lifecycle menu does not offer, so no kind is in both menus, and the extra actions: folders, resume line, journal; a refused kind is a disabled item with a few words why; no item repeats a kind'>
+	| aWorkSession theActions theLifecycleActions aRetry |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	theActions := self menuOf: aWorkSession from: GtLWorkSessionActionTarget.
+	theLifecycleActions := self menuOf: aWorkSession from: GtLWorkSessionLifecycleTarget.
+	self
+		assert: (theActions count: [ :each | each id beginsWith: 'work-session-action-' ])
+		equals: aWorkSession nonLifecycleActions size.
+	self
+		assert: ((theActions collect: [ :each | each id ]) asSet
+				intersection: (theLifecycleActions collect: [ :each | each id ]) asSet) isEmpty.
+	self
+		assert: (theActions count: [ :each | each id beginsWith: 'work-session-action-' ])
+				+ (theLifecycleActions count: [ :each | each id beginsWith: 'work-session-action-' ])
+		equals: aWorkSession workbench registry gatedKinds size.
+	self
+		assert: (theActions
+				noneSatisfy: [ :each | 
+					each id = #'work-session-action-create'
+						or: [ each id = #'work-session-open-world' ] ]).
+	self
+		assert: ((theActions collect: [ :each | each id ])
+				includesAll: #(#'work-session-session-folder' #'work-session-agent-folder' #'work-session-copy-resume-line' #'work-session-journal' #'work-session-action-openWorld')).
+	aRetry := aWorkSession nonLifecycleActions detect: [ :each | each key = #retry ].
+	self assert: aRetry isAllowed not.
+	self assert: (self isDisabled: (self menu: theActions at: #'work-session-action-retry')).
+	self
+		assert: (self previewOf: (self menu: theActions at: #'work-session-action-retry'))
+		equals: aRetry shortRefusalReason.
+	self assert: aRetry shortRefusalReason equals: 'while Stopped'.
+	self
+		assert: (self previewOf: (self menu: theActions at: #'work-session-session-folder'))
+		equals: ''.
+	^ theActions
+
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> workbenchMenuOffersItsActions [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-2.5 agent-workbench/client-13.1 the workbench''s actions menu has New session, Stop all, Delete unused, Add a checkpoint and the manager''s tools and agent; Open the manager agent is disabled and says why until the tools are served; Stop all opens its plan first, and Run shuts the sessions down, asked by the actions menu'>
+	| aWorkSession aWorkbench theActions aStopAll anElement aPlan |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkbench := aWorkSession workbench.
+	theActions := self menuOf: aWorkbench from: GtLWorkbenchActionTarget.
+	self
+		assert: ((theActions collect: [ :each | each id ]) first: 7) asArray
+		equals: #(#'workbench-new-session' #'workbench-continue-conversation' #'workbench-stop-all' #'workbench-delete-unused' #'workbench-add-checkpoint' #'workbench-serve-manager-tools' #'workbench-open-manager-agent').
+	self
+		assert: (self isDisabled: (self menu: theActions at: #'workbench-open-manager-agent')).
+	self
+		assert: (self previewOf: (self menu: theActions at: #'workbench-open-manager-agent'))
+		equals: 'serve the manager tools first: the agent''s .mcp.json points at their port'.
+	aStopAll := self menu: theActions at: #'workbench-stop-all'.
+	self assert: (self isDisabled: aStopAll) not.
+	self
+		assert: (self previewOf: aStopAll)
+		equals: 'shows what it cancels and shuts down first'.
+	anElement := BlElement new.
+	anElement when: GtPhlowObjectToSpawn do: [ :anEvent | aPlan := anEvent object ].
+	aStopAll actionBlock cull: anElement.
+	self assert: aPlan isPlan.
+	self assert: aPlan liveWorkSessions asArray equals: {aWorkSession}.
+	self assert: aWorkSession queue lastOperation kindKey equals: #create.
+	aPlan runInBackground.
+	self assert: aWorkSession queue lastOperation kindKey equals: #shutdown.
+	self
+		assert: aWorkSession queue lastOperation requestedBy
+		equals: 'actions menu'.
+	self assert: aPlan left isEmpty.
+	self assert: (self isDisabled: aStopAll).
+	^ aPlan
+]

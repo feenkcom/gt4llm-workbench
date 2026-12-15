@@ -1,0 +1,443 @@
+{
+	"__schema" : "4.1",
+	"__type" : "page",
+	"children" : {
+		"__type" : "snippets",
+		"items" : [
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.668288+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.668288+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "GtQAZ5VNQ7+5touycTP66Q=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "This page is part of [[Agent Workbench: reference]]: the two agents, Claude Code and Codex, with their settings, how Claude Code runs (its Claude folder and the Claude settings the workbench writes for a session) and Codex's sign-in types, MCP servers, the agent folder, hooks and the monitor, conversations, and the manager agent with its tools. Snippets without a comment run as written; the others say on their first line what they need."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.671592+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.671592+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "dae+nnNMTM2LT6P54SHWDA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The agents: Claude Code and Codex\n\nA request chooses the agent (Claude Code, Codex or none) and where it runs (Terminal or ACP), as two choices. The agent kind ({{gtClass:GtLAgentKind}}) is a strategy: it writes the agent folder's configuration, builds the command lines, says how a conversation gets its id, finds and reads the transcripts, trusts a folder, and gives the New session form its sections. The two built-in agents are coding agents ({{gtClass:GtLCodingAgentKind}}): each holds its own **settings** (a {{gtClass:GtLAgentSettings}}) and its **setup**: for Claude Code how it runs (its Claude folder and the Claude settings the workbench writes for the session), for Codex its sign-in type. They share only the model, a summary, the command-line arguments, the ACP entries and whether the run acts without asking; everything else is the agent's own.\n\n**What a workbench offers.** Each agent has a workbench setting with the setup choices the workbench offers, in order. `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings types, the Claude settings the workbench can write for a session; by default `none` (None) alone, so the New session form shows only the Claude folder. `codexSignInTypes` lists Codex's sign-in types, by default `plain, codexHome`. The first one is the choice of a new request. The form and the Settings view show only offered choices, so a plain GT user never sees Bedrock. Listing `bedrock` offers it; listing only `bedrock` makes a Bedrock-only workbench, without Log in. `settings.json` keeps None as `agentFolder`, the name older managers know, and `agentFolder` and the older `plain` read as `none`. A work session or a script that uses a choice no longer offered keeps it, shown as *not offered by this workbench*."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "RWqPzFp7TQuQJANUKY996A=="
+				},
+				"code" : "GtLWorkbenchSettings all collect: [ :each | each key ]."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.682504+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-14T01:18:42.014954+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "vRab1pYjRgG8ilBkGOp7JQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Claude Code\n\n{{gtClass:GtLClaudeCodeAgentKind}} (executable `claude`). Its files are `CLAUDE.md`, `.claude/` and `.mcp.json`; its transcripts are in the Claude folder.\n- **Settings** ({{gtClass:GtLClaudeCodeSettings}}): model, context size (model default, 1M or 200K), effort, ultracode, permission mode ({{gtClass:GtLClaudePermissionMode}}) and language (English by default). For Terminal they become `--model`, `--effort`, `--permission-mode` and `--settings '{…}'`; for ACP, request entries and configuration options. A setting at its default is not passed, except language and permission mode, which are explicit unless left to the agent folder.\n- **How Claude Code runs** ({{gtClass:GtLClaudeSetup}}), two things:\n  - **the Claude folder** it runs with (`CLAUDE_CONFIG_DIR`): its login, user settings, skills and transcripts, and the conversations a new work session can continue. By default Claude's own, `~/.claude` of the agent home, which the workbench stores as no folder and sets no `CLAUDE_CONFIG_DIR` for (Claude Code then keeps its `.claude.json` in the home); otherwise the folder the request types (`~` is the HOME of the agent: the agent home, or the HOME its profile sets), else a profile's `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`. That folder's settings and the agent folder's own decide the provider: a `~/.claude-bedrock` with Bedrock in its `settings.json` runs Bedrock with nothing written by the workbench. {{gtMethod:GtLClaudeCodeAgentKind>>#configDirectoryFor:in:}} answers the folder a request will use, and `claudeFolderText` names it as `~/…` (a relative one as typed, which Create refuses). A chosen folder without its `.claude.json` gives a note: \"the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code stops at its first-run onboarding\". While the editor is empty or holds Claude's default and the agent's environment chooses another folder, a note under it names that folder ({{gtMethod:GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:}}): a profile's `CLAUDE_CONFIG_DIR` wins over a typed `~/.claude`, and the note says so, \"~/.claude is Claude's default, but this profile sets CLAUDE_CONFIG_DIR=~/.claude-own, which Claude Code uses: type another folder, or use a profile without it\". Log in… ({{gtClass:GtLClaudeLogin}}, from {{gtMethod:GtLWorkSessionRequest>>#claudeLogin}}) opens a terminal running Claude Code on the folder, with the work session's HOME, where the user types `/login` once; the form offers it for None only, and a request without Claude Code has none. The manager agent has the same login in the workbench's actions menu (see the manager agent below);\n  - **the Claude settings written for this session**, one choice, the setup's class:\n    - None ({{gtClass:GtLNoSettingsClaudeSetup}}, `none`, the default; its record type stays `agentFolder`): writes no key, sets no variable but the Claude folder's and removes none, so variables the agent inherits (such as `CLAUDE_CODE_USE_BEDROCK` from a shell profile) still reach it; it offers Log in…;\n    - Bedrock ({{gtClass:GtLBedrockClaudeSetup}}, `bedrock`), when offered: writes `CLAUDE_CODE_USE_BEDROCK`, the AWS profile and region, the model id per family and the auth refresh command into the agent folder's `.claude/settings.local.json`. Missing values come from the workbench's Bedrock settings, then `~/.aws/config` of the agent home ({{gtClass:GtLAwsConfiguration}}), then the model ids of the region, never from the Claude folder's settings; the region check still counts a region those settings give. Since the agent folder's `settings.local.json` comes first, Bedrock chosen on a Claude folder that has Bedrock settings of its own replaces their profile, region and model ids: such a folder runs with None. {{gtClass:GtLAbstractBedrockClaudeSetup}} is the root for a client's own Bedrock variant, and a client's own choice (such as a gateway) is one more subclass of {{gtClass:GtLClaudeSetup}}.\n  \n  The older type `plain` (its own `~/.claude-plain` with Bedrock turned off) is gone: its records and its name read as None, with the folder they stored.\n  \n  A work session's Overview row How Claude Code runs opens its Setup view ({{gtClass:GtLResolvedClaudeSetup}}), how it runs: the Claude settings type (None, Bedrock), the Claude folder and which HOME `~` is (\"~/.claude (Claude's default; ~ is /home)\", \"~/.claude-own (the profile's; ~ is /home)\"), the trust file, the settings written, and the variables set, inherited and removed (\"none\" when none is set; all of the agent's environment but the removed ones is inherited).\n- **Command lines.** Terminal: `claude` with `--session-id <id>` (the id given in advance) and the run's MCP file; Continue uses `--resume <id>`. Through ACP: the adapter `claude-agent-acp`, client {{gtClass:GtLACPClaudeCodeClient}}.\n- **An MCP delivery** (next section), the agent colour (`/color`), and the manager's own agent: only Claude Code has them."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.701739+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.701739+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "h2OkYtmjRUKk7FSlNiSpEg=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Codex\n\n{{gtClass:GtLCodexAgentKind}} (executable `codex`). Its files are `AGENTS.md`, `.agents/skills/` and `.codex/`; its conversations (rollouts) are in the Codex home.\n- **Settings** ({{gtClass:GtLCodexSettings}}): the model (any model Codex knows; the form suggests those of the Codex home's `models_cache.json`), the reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, or Codex's default), the approvals (`on-request`, \"Asks first\", the default; or `never`, \"Never asks\"), the sandbox (`read-only`, `workspace-write`, the default; `danger-full-access`) and web search.\n- **Sign-in types** ({{gtClass:GtLCodexSetup}}), each naming the **Codex home** (`CODEX_HOME`, by default the account's `~/.codex`, where the user is logged in already):\n  - Codex login ({{gtClass:GtLPlainCodexSetup}}, `plain`): the home's own login; Log in runs `codex login` there once ({{gtClass:GtLCodexLogin}}), and a note says when the home has no `auth.json` yet;\n  - Model from the Codex home ({{gtClass:GtLCodexHomeConfigSetup}}, `codexHome`): the model, effort and provider of the home's `config.toml`; the workbench passes no model.\n  \n  Codex has no Bedrock type now.\n- **Command lines** (Terminal): `codex -C <agent folder> [-m <model>] -a <approvals> -s <sandbox> [-c model_reasoning_effort=\"<effort>\"] [--search] -- \"<prompt>\"`, with `CODEX_HOME` set. Continue: `codex resume <id> -C <agent folder> …`. The approvals and sandbox are always passed, so a run does not depend on the home's `config.toml`.\n- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The session image needs a GT whose Gt4Llm-ACP has the Codex client (GT 1.1.84 has it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts.\n- **Identity and state.** Codex takes no id at launch. Through ACP the id is the adapter's session id. In Terminal the monitor finds the run's rollout in `$CODEX_HOME/sessions/YYYY/MM/DD/` (the oldest session started in the agent folder since the launch that no other conversation has) and takes its id; the state follows the rollout: a task started and not completed is working, else the agent waits for you. This is a few seconds late, and permission prompts are not seen in Terminal.\n- **Hooks, when chosen.** The setting `codexWritesHooks` (off by default) makes new Codex runs in Terminal write the workbench's hooks into `.codex/hooks.json`, for immediate states and permission prompts. Codex stops at the first start until the user reviews them in `/hooks`; the hook command is the same text in every folder, so it is reviewed once. `codexBypassesHookTrust` adds `--dangerously-bypass-hook-trust`, which skips the review of every hook of that run. A work session records the choice when it is created.\n- **Not for Codex now:** the manager's own agent, the agent colour, sub-agents and Bedrock."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.705451+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.705451+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "iEZTrH2PRNy/Jq8VDR9H/Q=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## The agent's environment and launch modes\n\nThe agent's environment ({{gtClass:GtLAgentEnvironment}}) is resolved at each launch. Values go into a private file ({{gtClass:GtLAgentEnvironmentFile}}, mode 0600 in a 0700 folder) that the wrapper reads and deletes before the agent starts, so no value is written into a wrapper, a trace or a journal. The agent's HOME comes from the account, never from the manager's `$HOME`.\n\n**Launch modes** ({{gtClass:GtLAgentLaunchMode}}), the run mode of the form:\n- {{gtClass:GtLTerminalLaunchMode}} (`#terminal`): trusts the agent folder, opens a terminal ({{gtClass:GtLMacTerminalApplication}} on macOS) with a wrapper script ({{gtClass:GtLAgentWrapperScript}}), and waits for the agent's pid file.\n- {{gtClass:GtLAcpLaunchMode}} (`#acp`): installs the agent's ACP adapter once per pinned version under `downloads/acp/`, then drives {{gtClass:GtLAcpSessionDriver}} in the session image through the channel, which opens a chat tab with the client the request names. Continue is a new run that loads the conversation by id, allowed while the agent waits.\n- {{gtClass:GtLDetachedLaunchMode}}: the wrapper as a detached background process with no terminal.\n- {{gtClass:GtLNoAgentLaunchMode}}: no agent. Every agent call answers *this work session has no agent*.\n\n`sendPrompt:` is refused while a Terminal run is alive, also when it waits for you in its terminal: stop the agent first, then send. An agent through ACP that waits for you is continued directly."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.708683+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.708683+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "C9I26IHtTHKrSBDx0sWR+A=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# MCP servers and their delivery\n\n{{gtClass:GtLMcpServerConfiguration}} is one MCP server of a run:\n- {{gtClass:GtLSessionImageMcpServer}}: the session image's own MCP service, one per service, never stored;\n- {{gtClass:GtLHttpMcpServer}}: a URL with headers, which hold `${NAME}` references to the agent environment, never secret values;\n- {{gtClass:GtLStdioMcpServer}}: a command.\n\nKnown servers are class-side `default` methods with `<gtLWorkbenchKnownMcpServer: n>`; the form offers them.\n\n{{gtClass:GtLMcpDelivery}} says how a run's servers reach Claude Code:\n- {{gtClass:GtLStrictRunMcpDelivery}} (the default): Terminal passes the run's own file with `--mcp-config` and `--strict-mcp-config`, so Claude sees only the run's servers; ACP passes the run's servers in its request.\n- {{gtClass:GtLRunMcpDelivery}}: the run's file without strict, so the folder's and the user's servers load too; a run server wins over a folder server of the same name.\n- {{gtClass:GtLFolderMcpDelivery}}: the run's servers are written into the agent folder's `.mcp.json` before each launch.\n\nThe Claude ACP adapter has no strict mode: it also loads the folder's `.mcp.json` and the user's servers.\n\nCodex has one way ({{gtClass:GtLCodexMcpDelivery}}): in Terminal the run's servers are tables `[mcp_servers.<name>]` of the agent folder's `.codex/config.toml`, written before each launch (headers and stdio variables by name only); through ACP they go in the ACP request. When the run never asks (approvals `never`), each of these servers gets `default_tools_approval_mode = \"approve\"`, because Codex asks for MCP tools even then and would refuse the call."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.720328+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-14T01:29:09.376471+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "VBJPfeKhTLOpSYkWyKtiwQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The agent folder, its writers and ownership\n\n{{gtClass:GtLAgentFolder}} is the agent's working directory, with its manifest `.gtl-workbench.json` ({{gtClass:GtLAgentFolderManifest}}). The manifest records the configuration owner, whether the workbench created and trusted the folder, and what each writer owns ({{gtClass:GtLAgentFolderRecord}}). Every write starts from the manifest on disk.\n\nThe folder is one of three ({{gtClass:GtLAgentFolderPolicy}}): a new folder under `agents/`, a folder inside the session folder, or an existing folder, never deleted with the session.\n\n**Key by key.** Structured files (`.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`) are written key by key ({{gtClass:GtLClaudeSettingsFile}}, {{gtClass:GtLClaudeSettingsEntry}}), and list elements such as hooks and permissions one by one ({{gtClass:GtLClaudeSettingsListEntry}}). A key the user changed or removed stays so. A required key the folder sets otherwise is a conflict that the request refuses. Whole files are recorded with their digest, and a file the user edited is never overwritten.\n\n**Configuration parts** ({{gtClass:GtLAgentConfigurationPart}}) are what a profile puts into the folder. Each asks the agent kind where it writes; what the agent does not read is a note of the part, not a problem:\n- {{gtClass:GtLInstructionsPart}}: `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex) from a Lepiter page ({{gtClass:GtLInstructionsPage}}, \"Agent Workbench session instructions\" by default), naming the pages it links to for the agent to read in the image;\n- {{gtClass:GtLLepiterSkillPart}}: a Lepiter page as a skill, `<skills folder>/<name>/SKILL.md`, with each page it links to as a file next to it;\n- {{gtClass:GtLSkillsPart}}, {{gtClass:GtLSubAgentsPart}}, {{gtClass:GtLRulesPart}}: files copied from explicit paths only. Claude Code: `.claude/skills`, `.claude/agents`, `.claude/rules`. Codex: skills in `.agents/skills`, rules as sections of `AGENTS.md`, no sub-agents;\n- {{gtClass:GtLSettingsPart}}: keys of a Claude settings file.\n\n**Codex's own files.** `.codex/config.toml` is written whole before each Terminal launch: the run's MCP servers, the reasoning effort and web search. A file the user edited is kept, and the launch says so. `.codex/hooks.json` is written only when the work session chose the hooks. Codex reads `.codex/` only in a folder its home trusts, and only a Terminal launch trusts it, so a Codex folder through ACP has no `.codex` files.\n\n**Who writes it** ({{gtClass:GtLAgentConfigurationSource}}): the manager at Create and at Refresh configuration ({{gtClass:GtLManagerAgentConfigurationSource}}, the default), or the session image at every start ({{gtClass:GtLSessionImageAgentConfigurationSource}}, through a {{gtClass:GtLWriteAgentConfigurationStep}} with the built-in {{gtClass:GtLWorkbenchAgentConfigurationWriter}}). Both go through one code path, so they write the same folder. A client writer subclasses {{gtClass:GtLImageAgentConfigurationWriter}}; its contributions are data, and a plan ({{gtClass:GtLAgentConfigurationPlan}}) decides each file against the writer's own record `.gtl-image-configuration.json`.\n\n**Refresh configuration** ({{gtClass:GtLAgentFolderRefresh}}) renders again and compares every owned file: a stale one is backed up into the session folder and rewritten; one the user edited or owns is never touched.\n\n**Trust.** {{gtClass:GtLClaudeTrustFile}} changes only `projects[<folder>].hasTrustDialogAccepted` in the `.claude.json` of the run's Claude folder when it is not Claude's default (`CLAUDE_CONFIG_DIR` set), else in `.claude.json` of the agent's HOME, atomically, keeping every other key, and retries when Claude rewrote the file meanwhile. {{gtClass:GtLCodexTrustFile}} appends `[projects.\"<folder>\"]` with `trust_level = \"trusted\"` to the Codex home's `config.toml` for a Terminal run and, at delete, removes exactly the text it appended; a table the user had for the folder is never touched."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.722883+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.722883+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "lDaJRSDnQoWqARyzi/B78w=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Hooks, the registry and the monitor\n\nClaude Code's hooks are list elements of the agent folder's Claude settings; Codex's, when chosen, are `.codex/hooks.json`. Each hook command writes its input into the root's `registry/` as `<launchId>.<event>.<epoch>-<pid>.json`, atomically. The monitor consumes the records and maps them to agent events ({{gtClass:GtLAgentEvent}}):\n- `SessionStart`: started;\n- `UserPromptSubmit`: prompted;\n- `Stop`: the turn ended;\n- `Notification` (Claude Code): needs permission for a permission prompt, else the turn ended;\n- `PermissionRequest` (Codex): needs permission;\n- `SessionEnd`: ended.\n\nA Codex run without hooks has no records: the monitor takes its id and its state from its rollout.\n\n{{gtClass:GtLWorkbenchMonitor}} is the only background worker of a workbench and the only one that probes. It ticks every `monitorPeriod`, and:\n- probes each work session in a protected process of its own (ports, status files, identities, channel, pulse, crash reports), stopping a probe that outlives `probeTimeout`;\n- probes the port ranges, renews the lease, consumes the hook records, and captures the id of a Codex run without hooks from its rollout;\n- reads the transcripts in bounded chunks;\n- ends runs whose agent process is gone without a `SessionEnd`;\n- measures resources, sweeps the trash, and re-reserves the ports of live images after a manager restart.\n\nViews, gates and the manager tools read only what it cached. It announces a change per work session only when something changed. Its errors are in the workbench's Monitor view (`aWorkbench monitor errors`)."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.72843+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.72843+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "75UOw0SMS5GzPGc3p+yLrg=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Conversations: transcripts, continuing a conversation\n\n{{gtClass:GtLWorkSessionAgent}} holds the conversations ({{gtClass:GtLAgentConversation}}, one per Claude session id or Codex thread id) and their runs ({{gtClass:GtLAgentRun}}, one per launch). The source of activity is the transcript: Claude's JSONL file in `projects/<slug>/<id>.jsonl` of the Claude folder, or the Codex rollout `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` of the Codex home. A {{gtClass:GtLAgentTranscriptReader}} ({{gtClass:GtLClaudeTranscriptReader}}, {{gtClass:GtLCodexTranscriptReader}}) reads it incrementally by byte offset, and {{gtClass:GtLAgentActivity}} collects the title, prompts, messages, tool calls, sub-agents, tokens and context size. {{gtClass:GtLAgentTurn}} and {{gtClass:GtLAgentToolCall}} make the chat. The context usage is exact through ACP and estimated for Terminal.\n\n`lastResponse` answers the agent's last answer ({{gtClass:GtLAgentResponse}}): the Stop hook's while the transcript lags behind, then the transcript's turn.\n\n**Continuing within a work session.** Continue the conversation runs again on the current conversation; Continue from stopped starts the image first. `sendPrompt:` chooses between them and a new conversation.\n\n**Continuing a conversation of the agent's own store** in a new work session. {{gtClass:GtLAgentConversations}} lists the conversations a store keeps, latest first, with a Spotter by title, id, folder and a pasted id: {{gtClass:GtLClaudeFolderConversations}} for the Claude folder the new work session runs with (only that folder; the New session form names it, \"Searches the conversations of the Claude folder ~/.claude (set under Claude Code)\", and follows a folder typed there), {{gtClass:GtLCodexHomeConversations}} for a Codex home. The request's `continueConversationWithId:` or `continueConversation:` takes one ({{gtClass:GtLConversationToContinue}}); a conversation whose run is alive is refused with the reason.\n- Claude Code: at Create, {{gtClass:GtLConversationImport}} copies the latest transcript and its sidecar folder into the new agent folder's project in the session's Claude folder before any process starts; a conversation chosen in another folder (the folder changed after it was chosen) is copied across, with a note. Through ACP the other copies are renamed aside (`<id>.superseded-<time>.jsonl`), never deleted.\n- Codex: nothing is copied. The first run resumes the conversation by id in the new folder (`codex resume <id> -C <new folder>`), and Codex appends to the same rollout in its home."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.735235+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.735235+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "hVJBocVoRzKR+WNa2PkS5w=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The manager agent, its tools and workers\n\n{{gtClass:GtLManagerService}} is the manager image's own MCP server, on `managerMcpPort`. It serves only the manager tools ({{gtClass:GtLWorkbenchTool}}). Serving prepares the manager agent folder (`~/gt/Claude-manager` by default): `.mcp.json` with the server `workbench`, the rules file `.claude/rules/workbench.md`, which lists every tool and tells the agent to control the workbench through them when the user asks, never on its own initiative, the Claude settings its setup writes (none for None), and one skill per title of the setting `managerAgentSkillPages` (by default [[Agent Workbench: controlling work sessions (skill)]]). {{gtClass:GtLManagerAgent}} runs Claude Code (only Claude Code can be the manager agent) on that folder, with the kind, environment and terminal of the first profile that is for the manager agent. Its setup is not stored: it is the first Claude settings type the workbench offers, on the Claude folder of the setting `claudeFolder` (by default None on `~/.claude`, whose login and trust it uses). By default it runs with the strict delivery, so it sees only the `workbench` server. Log in Claude Code for the manager agent, in the workbench's actions menu ({{gtMethod:GtLWorkbench>>#gtLogInManagerAgentActionFor:}}), opens the login of the New session form on that Claude folder ({{gtMethod:GtLManagerAgent>>#claudeLogin}}): a terminal running Claude Code, where the user types `/login` once. Its preview names the folder, \"Terminal with /login into the Claude folder <path>\". As in the form, a manager agent that runs with Bedrock has none: the item is disabled and says why.\n\nThe tools work over the API, read only cached facts, and never lose work:\n- `listProfiles`, `listWorkSessions` (each row names its `agent`, `claude`, `codex` or `none`, and its `runMode`);\n- `launchWorkSession` (a prompt, and optionally a profile, the agent `claude` or `codex`, the run mode `terminal` or `acp`, a title, folder name, window, release, installation, agent folder, instructions, MCP port, changes to send, setup code and a conversation to continue);\n- `waitUntilWorkSession` (a state and/or an agent state, with a timeout);\n- `sendPrompt`, `stopAgent`, `startWorkSession`, `shutdownWorkSessions`, `deleteUnusedWorkSessions`;\n- `gatherChanges`, `syncChanges`, `updateImage`, `stopImage`, `deleteWorkSession`.\n\nThey answer summaries ({{gtClass:GtLWorkSessionSummary}}, {{gtClass:GtLProfileSummary}}) with LLM data views, or an error with the reason. A launched agent has no callback: it is done when its `agentState` is `waitingForYou`, and `lastAnswer` is then its final message.\n\n**Workers.** {{gtClass:GtLWorkerOrchestrator}} launches several worker images (no agent) within the capacity, waits until they are ready, and reports them through a {{gtClass:GtLWorkerExport}}: a JSON file per worker, or one Claude sub-agent per worker in a controlling agent's folder ({{gtClass:GtLClaudeSubAgentWorkerExport}}).\n\n**Manager hooks** ({{gtClass:GtLManagerHook}}) run on the manager side at fixed points: before every start (where a hook can start a service of the manager and pass its port to the image), after the image is ready, when the prompt is made, after the launch, and before the image stops. {{gtClass:GtLSetupThenPromptHook}} runs setup code in the image and puts its answer into the prompt."
+			}
+		]
+	},
+	"createEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"createTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.667996+01:00"
+		}
+	},
+	"editEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"editTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.667996+01:00"
+		}
+	},
+	"pageType" : {
+		"__type" : "namedPage",
+		"title" : "Agent Workbench: agents (reference)"
+	},
+	"uid" : {
+		"__type" : "uuid",
+		"uuid" : "49805777-e265-4761-9fa5-006ee3f0e355"
+	}
+}

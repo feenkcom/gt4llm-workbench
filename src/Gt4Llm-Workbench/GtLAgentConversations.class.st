@@ -1,0 +1,362 @@
+"
+I am the conversations an agent keeps in its own store, outside any work session, that a new work session of that agent can continue, also when the folder they ran in is gone. I read them through the workbench's scheduler, never in the UI process, each on its own, so that one that cannot be read is a read problem and the others are listed; the latest first, then by id, as gt4llm's session stores sort their sessions; when a read ends I announce GtLContinuableConversationsChanged.
+My Spotter searches them by title, id and recorded folder, and finds a pasted id that the last read did not list (gtSearchByTitleFor: and the searches next to it); the New session form opens it from its Continue a conversation… button. My Conversations view lists them; a row opens the New session form continuing it, or the work session that has it. My subclasses read a store: GtLClaudeFolderConversations a Claude folder, GtLCodexHomeConversations a Codex home; the workbench keeps one of them per store.
+"
+Class {
+	#name : 'GtLAgentConversations',
+	#superclass : 'Object',
+	#instVars : [
+		'workbench',
+		'conversations',
+		'readIssues',
+		'readError',
+		'isReading',
+		'announcer',
+		'rereads'
+	],
+	#category : 'Gt4Llm-Workbench-Agent',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Agent'
+}
+
+{ #category : 'accessing' }
+GtLAgentConversations >> announcer [
+	^ announcer ifNil: [ announcer := Announcer new ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> conversationWithId: anId [
+	"The conversation of the store with that id, looked up without reading the whole store so it is as fresh as the files; one that the store does not have, for validation to say so."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> conversationWithPastedId: aString [
+	"For a search text that is the id of a conversation of the store: that conversation, looked up as GtLWorkSessionRequest>>#continueConversationWithId: does, so one the last read does not list is found too; nil when no transcript has that id, so that a word no conversation matches offers nothing."
+
+	| aConversation |
+	(GtLConversationToContinue isConversationId: aString) ifFalse: [ ^ nil ].
+	aConversation := self conversationWithId: aString.
+	^ aConversation transcript ifNotNil: [ aConversation ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> conversations [
+	"Every conversation read, the latest first; empty until the first read ended, which asking starts."
+
+	conversations ifNil: [ self readInBackground ].
+	^ conversations ifNil: [ #() ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> conversationsOfDeletedFoldersOnly: aBoolean matching: aString [
+	"Every conversation, or with aBoolean only those whose recorded folder is deleted; with aString, those whose title, id or recorded folder has it (GtLConversationToContinue>>#matches:)."
+
+	^ self conversations
+		select: [ :each | 
+			(aBoolean not or: [ each isRecordedFolderDeleted ])
+				and: [ each matches: aString ] ]
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> conversationsToSearch [
+	"What a search of the Spotter lists: the conversations once the read that asking for them starts has ended, so that the first search finds them. The Spotter searches in a background process; in the UI process it does not wait."
+
+	| aDeadline |
+	self conversations.
+	GtLWaitFailed isUIProcess ifTrue: [ ^ self conversations ].
+	aDeadline := DateAndTime now + 10 seconds.
+	[ isReading and: [ DateAndTime now < aDeadline ] ]
+		whileTrue: [ (Delay forMilliseconds: 20) wait ].
+	^ self conversations
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> conversationsWithPastedId: aString [
+	"The conversation with id aString when the last read does not list it, found by its file name; none otherwise."
+
+	(self conversationsToSearch
+		anySatisfy: [ :each | each conversationId = aString ]) ifTrue: [ ^ #() ].
+	^ (self conversationWithPastedId: aString)
+		ifNil: [ #() ]
+		ifNotNil: [ :aConversation | {aConversation} ]
+]
+
+{ #category : 'views' }
+GtLAgentConversations >> gtConversationsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Conversations';
+		priority: 1;
+		question: 'Which conversations does ' , self sourceText
+				, ' keep, the latest first, which have lost their recorded folder, and which work session has each? A click opens the New session form continuing it, or the work session that has it; the Spotter of the toolbar searches them.';
+		items: [ self conversations ];
+		column: 'Title' text: [ :each | each title ifEmpty: [ each conversationId ] ];
+		column: 'Updated'
+			text: [ :each | each updatedText ]
+			width: 120;
+		column: 'Recorded folder'
+			text: [ :each | 
+				(each directory ifNil: [ '?' ]) asRopedText
+					foreground: (each isRecordedFolderDeleted
+							ifTrue: [ Color orange darker ]
+							ifFalse: [ Color black ]) ];
+		column: 'Work session'
+			text: [ :each | 
+				(each ownerIn: workbench)
+					ifNil: [ '' ]
+					ifNotNil: [ :aWorkSession | aWorkSession name ] ]
+			width: 120;
+		column: 'Id'
+			text: [ :each | 
+				each conversationId asRopedText
+					glamorousCodeFont;
+					glamorousCodeTinySize ];
+		send: [ :each | self objectToOpenFor: each ];
+		actionButtonIcon: BrGlamorousVectorIcons refresh
+			tooltip: 'Read the store again'
+			action: [ self refresh ];
+		updateWhen: GtLContinuableConversationsChanged in: [ self announcer ]
+]
+
+{ #category : 'views' }
+GtLAgentConversations >> gtReadProblemsFor: aView [
+	<gtView>
+	^ aView list
+		title: 'Read problems';
+		priority: 20;
+		question: 'What could the last read of ' , self sourceText , ' not read, and did it fail?';
+		items: [ self readProblems ];
+		updateWhen: GtLContinuableConversationsChanged in: [ self announcer ]
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> gtSearchByFolderFor: aSearch [
+	"Also by the state of the folder: 'deleted' finds the conversations whose recorded folder is gone."
+
+	<gtSearch>
+	^ aSearch list
+		priority: 30;
+		title: 'Conversations by recorded folder';
+		items: [ self conversationsToSearch ];
+		itemName: [ :each | self searchTextOf: each leading: (each directory ifNil: [ '?' ]) ];
+		filter: (GtSpotterSubstringFilter new
+				itemString: [ :each | (each directory ifNil: [ '' ]) , ' ' , each recordedFolderStateText ]);
+		wantsToDisplayOnEmptyQuery: false
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> gtSearchByIdFor: aSearch [
+	<gtSearch>
+	^ aSearch list
+		priority: 20;
+		title: 'Conversations by id';
+		items: [ self conversationsToSearch ];
+		itemName: [ :each | self searchTextOf: each leading: each conversationId ];
+		filter: (GtSpotterSubstringFilter new itemString: [ :each | each conversationId ]);
+		wantsToDisplayOnEmptyQuery: false
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> gtSearchByPastedIdFor: aSearch [
+	"A pasted id that no listed conversation has, such as one written since the folder was read, is looked up by its file name."
+
+	<gtSearch>
+	^ aSearch explicit
+		priority: 5;
+		title: 'Conversation with this id';
+		search: [ :aContext | self conversationsWithPastedId: aContext searchQuery trimBoth ];
+		itemName: [ :each | self searchTextOf: each leading: 'Continue ' , each conversationId ]
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> gtSearchByTitleFor: aSearch [
+	<gtSearch>
+	^ aSearch list
+		priority: 10;
+		title: 'Conversations by title';
+		items: [ self conversationsToSearch ];
+		itemName: [ :each | self searchTextOf: each leading: (each title ifEmpty: [ each conversationId ]) ];
+		filter: (GtSpotterSubstringFilter new itemString: [ :each | each title ]);
+		itemsLimit: 20;
+		wantsToDisplayOnEmptyQuery: true
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> gtSearchReadProblemsFor: aSearch [
+	"Why a conversation may be missing: what the last read could not read."
+
+	<gtSearch>
+	^ aSearch list
+		priority: 90;
+		title: 'Read problems';
+		items: [ self conversationsToSearch.
+			self readProblems ];
+		itemName: [ :each | each asRopedText foreground: Color red darker ];
+		filterBySubstring;
+		wantsToDisplayOnEmptyQuery: true
+]
+
+{ #category : 'testing' }
+GtLAgentConversations >> isRead [
+	^ conversations notNil
+]
+
+{ #category : 'testing' }
+GtLAgentConversations >> isReading [
+	^ isReading
+]
+
+{ #category : 'printing' }
+GtLAgentConversations >> label [
+	^ 'the conversations of ' , self sourceText
+]
+
+{ #category : 'actions' }
+GtLAgentConversations >> newSessionFrom: aConversation [
+	^ workbench newSessionDraft
+		continueConversation: aConversation;
+		yourself
+]
+
+{ #category : 'actions' }
+GtLAgentConversations >> objectToOpenFor: aConversation [
+	"A click on a conversation: the workbench's New session form continuing it, or the work session that has it."
+
+	(aConversation ownerIn: workbench) ifNotNil: [ :aWorkSession | ^ aWorkSession ].
+	workbench isReadOnly ifTrue: [ ^ aConversation ].
+	^ self newSessionFrom: aConversation
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> ownerTextOf: aConversation [
+	^ (aConversation ownerIn: workbench)
+		ifNil: [ '' ]
+		ifNotNil: [ :aWorkSession | 'continue it in ' , aWorkSession name ]
+]
+
+{ #category : 'printing' }
+GtLAgentConversations >> printOn: aStream [
+	aStream nextPutAll: 'Conversations of ' , self sourceText.
+	conversations
+		ifNotNil: [ aStream
+				nextPutAll: ': ';
+				print: conversations size;
+				nextPutAll: ', ';
+				print: (conversations count: [ :each | each isRecordedFolderDeleted ]);
+				nextPutAll: ' of deleted folders' ]
+]
+
+{ #category : 'reading' }
+GtLAgentConversations >> read [
+	"In the caller's process, once over the store; what cannot be read is a read problem and the others are listed. The latest first, as gt4llm's session stores sort their sessions (GtLACPExternalSessionStore>>#sessions), then by id."
+
+	| theProblems |
+	theProblems := OrderedCollection new.
+	conversations := (self readConversationsNoting: theProblems) asArray
+			sorted: [ :a :b | 
+				| aTime bTime |
+				aTime := a updatedAt ifNil: [ DateAndTime epoch ].
+				bTime := b updatedAt ifNil: [ DateAndTime epoch ].
+				aTime = bTime
+					ifTrue: [ a conversationId <= b conversationId ]
+					ifFalse: [ aTime > bTime ] ].
+	readIssues := theProblems asArray.
+	readError := nil
+]
+
+{ #category : 'reading' }
+GtLAgentConversations >> readConversationsNoting: theProblems [
+	"Every conversation of the store, each read on its own: what cannot be read is added to theProblems as text, and the others are answered, in any order."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'reading' }
+GtLAgentConversations >> readInBackground [
+	"Through the workbench's scheduler: a background process in the manager, the caller's in the examples. A Refresh asked during a read reads again after it; a failed read leaves the last list (or none), so showing it starts no read again."
+
+	| aBlock aProcess |
+	isReading ifTrue: [ ^ rereads := true ].
+	isReading := true.
+	rereads := false.
+	aBlock := [ [ self read ]
+			on: Error
+			do: [ :anError | 
+				conversations ifNil: [ conversations := #() ].
+				readError := 'the read failed: ' , anError description ].
+		isReading := false.
+		[ self announcer announce: GtLContinuableConversationsChanged new ]
+			on: Error
+			do: [ :anError | 
+				workbench monitor
+					noteError: 'reading ' , self sourceText , ': ' , anError messageText asString ].
+		rereads ifTrue: [ self readInBackground ] ].
+	aProcess := workbench environment scheduler
+			newProcessFor: aBlock
+			named: 'GtL read of ' , self sourceText
+			priority: workbench settings backgroundPriority.
+	aProcess ifNil: [ aBlock value ] ifNotNil: [ aProcess resume ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> readProblems [
+	^ (readError ifNil: [ #() ] ifNotNil: [ {readError} ]) , readIssues
+]
+
+{ #category : 'reading' }
+GtLAgentConversations >> refresh [
+	self readInBackground
+]
+
+{ #category : 'printing' }
+GtLAgentConversations >> searchCaption [
+	"What the New session form says about where it searches, under its Continue a conversation… button; nil: nothing."
+
+	^ nil
+]
+
+{ #category : 'searching' }
+GtLAgentConversations >> searchTextOf: aConversation leading: aString [
+	"A row of the Spotter: aString, then in gray the title when aString is not it, the time, the state of the recorded folder and the work session that has it."
+
+	| theDetails anOwnerText aText |
+	anOwnerText := self ownerTextOf: aConversation.
+	theDetails := {aString = aConversation title
+				ifTrue: [ '' ]
+				ifFalse: [ aConversation title ].
+			aConversation updatedText.
+			aConversation recordedFolderStateText} reject: [ :each | each isEmptyOrNil ].
+	aText := aString asRopedText.
+	aText
+		append: (('   ' , (' · ' join: theDetails)) asRopedText foreground: Color gray).
+	anOwnerText
+		ifNotEmpty: [ aText append: ((' · ' , anOwnerText) asRopedText foreground: Color red darker) ].
+	^ aText
+]
+
+{ #category : 'printing' }
+GtLAgentConversations >> searchTooltip [
+	^ 'Search the conversations by title, id or recorded folder, or paste an id'
+]
+
+{ #category : 'initialization' }
+GtLAgentConversations >> setWorkbench: aWorkbench [
+	workbench := aWorkbench.
+	isReading := false.
+	rereads := false.
+	readIssues := #()
+]
+
+{ #category : 'printing' }
+GtLAgentConversations >> sourceText [
+	"The agent's store, in the words of a sentence: the Claude folder …, the Codex home …"
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'accessing' }
+GtLAgentConversations >> workbench [
+	^ workbench
+]

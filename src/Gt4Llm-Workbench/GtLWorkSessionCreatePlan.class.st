@@ -1,0 +1,178 @@
+"
+I am a Create the user inspects before it runs: a snapshot of the request, and the Create operation built from it, with its steps, intents and markers. My Spec is the spec that operation persists and my Problems are the ones found when I was built. Run submits that very operation through the workbench, as the form's Create does; when the request changed after me, Run refuses me as stale, and a second Run is refused by the queue.
+"
+Class {
+	#name : 'GtLWorkSessionCreatePlan',
+	#superclass : 'Object',
+	#instVars : [
+		'request',
+		'operation',
+		'requestDigest',
+		'problems'
+	],
+	#category : 'Gt4Llm-Workbench-Model',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Model'
+}
+
+{ #category : 'instance creation' }
+GtLWorkSessionCreatePlan class >> request: aRequest [
+	^ self new setRequest: aRequest operation: aRequest preview
+]
+
+{ #category : 'instance creation' }
+GtLWorkSessionCreatePlan class >> request: aRequest operation: aCreateOperation [
+	^ self new setRequest: aRequest operation: aCreateOperation
+]
+
+{ #category : 'actions' }
+GtLWorkSessionCreatePlan >> gtInspectOperationActionFor: anAction [
+	<gtAction>
+	^ anAction button
+		icon: BrGlamorousVectorIcons inspect;
+		tooltip: 'Inspect the Create operation this plan runs';
+		id: #'inspect-create-operation';
+		priority: 2;
+		action: [ :aButton | aButton phlow spawnObject: operation ]
+]
+
+{ #category : 'views' }
+GtLWorkSessionCreatePlan >> gtPlanFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Plan';
+		priority: 10;
+		question: 'Which steps will Create run, in which order, which only check, and after which one is a session left behind?';
+		object: [ operation ];
+		view: #gtPlanFor:
+]
+
+{ #category : 'views' }
+GtLWorkSessionCreatePlan >> gtProblemsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Problems';
+		priority: 25;
+		question: 'What kept this Create from running when the plan was built, and did the request change since?';
+		items: [ self problems ];
+		column: 'Source'
+			text: [ :each | each source ]
+			width: 180;
+		column: 'Problem' text: [ :each | each text ]
+]
+
+{ #category : 'actions' }
+GtLWorkSessionCreatePlan >> gtRunActionFor: anAction [
+	<gtAction>
+	operation isPlan ifFalse: [ ^ anAction noAction ].
+	^ anAction button
+		icon: BrGlamorousVectorIcons play;
+		label: 'Run';
+		tooltip: 'Create the work session: submit the operation shown, as it is, and open the session';
+		id: #'run-create-plan';
+		priority: 1;
+		action: [ :aButton | 
+			| anOperation |
+			anOperation := self run.
+			aButton phlow
+				spawnObject: (anOperation isRefused ifTrue: [ anOperation ] ifFalse: [ self workSession ]) ]
+]
+
+{ #category : 'views' }
+GtLWorkSessionCreatePlan >> gtSpecFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Spec';
+		priority: 20;
+		question: 'Which spec will the new work session persist?';
+		object: [ self plannedSpec ];
+		view: #gtJsonFor:
+]
+
+{ #category : 'views' }
+GtLWorkSessionCreatePlan >> gtStepsFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Steps';
+		priority: 15;
+		question: 'How far is each step of this Create, once it runs?';
+		object: [ operation ];
+		view: #gtStepsFor:
+]
+
+{ #category : 'testing' }
+GtLWorkSessionCreatePlan >> isStale [
+	"The form and the plan share one request: an edit after the plan was built changes what Create would make."
+
+	^ request planDigest ~= requestDigest
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> operation [
+	^ operation
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> plannedSpec [
+	"The spec Run persists: the one of the operation's work session, not the request's spec now."
+
+	^ operation workSession spec
+]
+
+{ #category : 'printing' }
+GtLWorkSessionCreatePlan >> printOn: aStream [
+	aStream
+		nextPutAll: 'Create ';
+		nextPutAll: ((request title ifNil: [ '' ]) ifEmpty: [ 'an untitled session' ]);
+		nextPutAll: ' (';
+		print: operation steps size;
+		nextPutAll: ' steps, ';
+		nextPutAll: (operation isPlan ifTrue: [ 'not run' ] ifFalse: [ operation summary ]);
+		nextPutAll: ')'
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> problems [
+	"The problems of the request when this plan was built, and whether the request changed since."
+
+	^ self isStale
+		ifTrue: [ problems , {GtLRequestProblem source: 'Plan' text: self staleReason} ]
+		ifFalse: [ problems ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> request [
+	^ request
+]
+
+{ #category : 'running' }
+GtLWorkSessionCreatePlan >> run [
+	"Refused as stale when the request changed after the plan: Run submits only what the plan shows."
+
+	self isStale
+		ifTrue: [ operation refuse: self staleReason.
+			^ operation ].
+	^ GtLOperationRequester
+		value: 'create plan'
+		during: [ request workbench create: request previewed: operation ]
+]
+
+{ #category : 'initialization' }
+GtLWorkSessionCreatePlan >> setRequest: aRequest operation: aCreateOperation [
+	request := aRequest.
+	operation := aCreateOperation.
+	requestDigest := aRequest planDigest.
+	problems := aRequest validate
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> staleReason [
+	^ 'stale: the request changed after this plan was built; inspect a new Create plan'
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCreatePlan >> workSession [
+	"The work session Create makes; it exists, complete, before Run."
+
+	^ operation workSession
+]

@@ -1,0 +1,105 @@
+"
+I am an example method with its <gtLRequirement:> tag: the ids the tag starts with, and what the tag says the example shows.
+"
+Class {
+	#name : 'GtLCoveredExample',
+	#superclass : 'Object',
+	#instVars : [
+		'method',
+		'tagText',
+		'requirementIds',
+		'sentence'
+	],
+	#category : 'Gt4Llm-Workbench-Requirements',
+	#package : 'Gt4Llm-Workbench-Requirements'
+}
+
+{ #category : 'instance creation' }
+GtLCoveredExample class >> method: aMethod catalog: aCatalog [
+	^ self new setMethod: aMethod catalog: aCatalog
+]
+
+{ #category : 'coverage' }
+GtLCoveredExample >> coverageChildrenIn: aCoverage [
+	^ #()
+]
+
+{ #category : 'coverage' }
+GtLCoveredExample >> coverageLabelIn: aCoverage [
+	^ self name
+]
+
+{ #category : 'coverage' }
+GtLCoveredExample >> coverageObject [
+	^ method
+]
+
+{ #category : 'coverage' }
+GtLCoveredExample >> coverageResultIn: aCoverage [
+	^ aCoverage resultTextOf: self
+]
+
+{ #category : 'coverage' }
+GtLCoveredExample >> coverageTitleIn: aCoverage [
+	^ sentence
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> isLive [
+	"Live examples download GT and start real images and agents: they run one by one, on purpose, never in a batch."
+
+	^ method methodClass name includesSubstring: 'Live'
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> method [
+	^ method
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> name [
+	^ method methodClass name , '>>' , method selector
+]
+
+{ #category : 'printing' }
+GtLCoveredExample >> printOn: aStream [
+	aStream nextPutAll: self name
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> requirementIds [
+	^ requirementIds
+]
+
+{ #category : 'running' }
+GtLCoveredExample >> run [
+	"Answers #passed, #failed or #error."
+
+	| aResult |
+	aResult := [ method gtExample run ] on: Error do: [ :anError | ^ #error ].
+	aResult isSuccess ifTrue: [ ^ #passed ].
+	aResult isFailure ifTrue: [ ^ #failed ].
+	^ #error
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> sentence [
+	"What the tag says the example shows."
+
+	^ sentence
+]
+
+{ #category : 'initialization' }
+GtLCoveredExample >> setMethod: aMethod catalog: aCatalog [
+	method := aMethod.
+	tagText := ' '
+			join: ((aMethod pragmas select: [ :each | each selector = #gtLRequirement: ])
+					collect: [ :each | each arguments first asString ]).
+	requirementIds := aCatalog idsIn: tagText.
+	sentence := aCatalog sentenceIn: tagText
+]
+
+{ #category : 'accessing' }
+GtLCoveredExample >> tagText [
+	^ tagText
+]

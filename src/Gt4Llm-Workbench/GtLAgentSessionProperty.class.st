@@ -1,0 +1,99 @@
+"
+I am one property of a work session's agent session as the header and the Properties view show it: its value now, the value the next run gets when it differs, how it can change, and the object it opens.
+"
+Class {
+	#name : 'GtLAgentSessionProperty',
+	#superclass : 'Object',
+	#instVars : [
+		'key',
+		'label',
+		'value',
+		'nextValue',
+		'changes',
+		'object'
+	],
+	#category : 'Gt4Llm-Workbench-Agent',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Agent'
+}
+
+{ #category : 'instance creation' }
+GtLAgentSessionProperty class >> key: aSymbol label: aLabel value: aValueText nextValue: aNextValueTextOrNil [
+	^ self new
+		setKey: aSymbol
+		label: aLabel
+		value: aValueText
+		nextValue: aNextValueTextOrNil
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> changes [
+	"How the property can change: live, at the next run or conversation, or never."
+
+	^ changes ifNil: [ '' ]
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> changes: aString [
+	changes := aString
+]
+
+{ #category : 'testing' }
+GtLAgentSessionProperty >> hasPendingChange [
+	^ nextValue notNil and: [ nextValue ~= value ]
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> key [
+	^ key
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> label [
+	^ label
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> nextValue [
+	"What the next run gets, when it is known apart from the value now."
+
+	^ nextValue
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> object [
+	^ object
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> object: anObject [
+	object := anObject
+]
+
+{ #category : 'printing' }
+GtLAgentSessionProperty >> printOn: aStream [
+	aStream
+		nextPutAll: label;
+		nextPutAll: ': ';
+		nextPutAll: self valueText
+]
+
+{ #category : 'initialization' }
+GtLAgentSessionProperty >> setKey: aSymbol label: aLabel value: aValueText nextValue: aNextValueTextOrNil [
+	key := aSymbol.
+	label := aLabel.
+	value := aValueText.
+	nextValue := aNextValueTextOrNil
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> value [
+	^ value
+]
+
+{ #category : 'printing' }
+GtLAgentSessionProperty >> valueText [
+	^ self hasPendingChange
+		ifTrue: [ value , ' (next run: ' , nextValue , ')' ]
+		ifFalse: [ value ]
+]

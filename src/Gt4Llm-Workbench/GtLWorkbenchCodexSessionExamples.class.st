@@ -1,0 +1,820 @@
+"
+I show how a Codex run of a work session gets its id, its state and its activity, from hook records or from its rollout in the Codex home, and how a Codex conversation of the Codex home is continued; all with fixture rollouts in memory file systems and the fakes of GtLWorkbenchEnvironment.
+"
+Class {
+	#name : 'GtLWorkbenchCodexSessionExamples',
+	#superclass : 'Object',
+	#category : 'Gt4Llm-Workbench-Examples',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Examples'
+}
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> codexConversationOfALiveRunIsRefusedWithTheReason [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 continuing a Codex conversation whose work session of this workbench has a live run is refused with the reason: Codex refuses to resume a conversation another process holds (already has an active writer); once that run ended, the problem no longer speaks of a live run'>
+	| aWorkSession aRequest |
+	aWorkSession := self continuingACodexConversationResumesItById.
+	self assert: aWorkSession isAgentRunAlive.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkSession workbench.
+	aRequest useCodexInTerminal.
+	aRequest
+		continueConversation: (aRequest continuableConversations
+				conversationWithId: aWorkSession currentConversation conversationId).
+	self
+		assert: (aRequest validate collect: [ :each | each text ]) asArray
+		equals: {'the work session ' , aWorkSession name
+					, ' has this conversation, and its agent run is alive (Codex refuses to resume a conversation another process holds): continue it in '
+					, aWorkSession name}.
+	self assert: aWorkSession stopAgent isDone.
+	self assert: aWorkSession isAgentRunAlive not.
+	self
+		assert: (aRequest validate collect: [ :each | each text ]) asArray
+		equals: {'the work session ' , aWorkSession name
+					, ' has this conversation: continue it in ' , aWorkSession name}.
+	^ aRequest
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> codexGlanceHasNoSubAgentsTile [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-7.6 the glance of a Codex work session shows no Sub-agents tile and its overview no Sub-agents row, as the workbench offers no sub-agents for Codex; a Claude Code work session keeps it'>
+	| aWorkSession aMonitor theTitles |
+	aWorkSession := self idComesFromTheRolloutWithoutHooks.
+	aMonitor := aWorkSession workbench monitor.
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession activity notNil.
+	theTitles := (GtLWorkSessionCard cardsFor: aWorkSession)
+			collect: [ :each | each title ].
+	self assert: (theTitles includes: 'Tool calls').
+	self assert: (theTitles includes: 'Sub-agents') not.
+	self
+		assert: (aWorkSession activityOverviewRows collect: [ :each | each label ]) asArray
+		equals: #('Now' 'Context size' 'Tokens' 'Tool calls').
+	self assert: GtLClaudeCodeAgentKind new subAgentsFolder notNil.
+	^ aWorkSession
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> codexRequestWithConversations [
+	"A Codex request of the example workbench whose Codex home keeps three conversations."
+
+	| aRequest |
+	aRequest := GtLWorkbenchCodexExamples new codexRequest.
+	self
+		writeConversationsInto: (aRequest settings agentKind codexHomeFor: aRequest spec in: aRequest workbench).
+	^ aRequest
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> completedTurn [
+	| anAnswer |
+	anAnswer := 'There is AGENTS.md; 3 + 4 is 7.'.
+	^ {self
+			record: 'response_item'
+			at: 13
+			payload: {'type' -> 'message'.
+					'role' -> 'assistant'.
+					'content'
+						-> {{'type' -> 'output_text'.
+									'text' -> anAnswer} asOrderedDictionary}}.
+		self
+			record: 'event_msg'
+			at: 13
+			payload: {'type' -> 'item_completed'.
+					'turn_id' -> 't1'.
+					'item'
+						-> {'type' -> 'AgentMessage'.
+								'id' -> 'a1'.
+								'phase' -> 'final_answer'.
+								'content'
+									-> {{'type' -> 'text'.
+												'text' -> anAnswer} asOrderedDictionary}} asOrderedDictionary}.
+		self
+			record: 'event_msg'
+			at: 14
+			payload: {'type' -> 'task_complete'.
+					'turn_id' -> 't1'.
+					'duration_ms' -> 8000.
+					'last_agent_message' -> anAnswer}}
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> continuingACodexConversationResumesItById [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/client-6.5 continuing a conversation of the Codex home in a new work session brings nothing into the agent folder: the conversation is continued where its rollout is, its first run is codex resume <id> -C <the new agent folder>, its origin (type codexHomeConversation) is read back by a manager that scans the folder, and only Codex can continue it'>
+	| aRequest aConversation anOperation aWorkSession aWrapper aSecond anOrigin |
+	aRequest := self codexRequestWithConversations.
+	aConversation := aRequest continuableConversations
+			conversationWithId: 'cccc3333-0000-4000-8000-000000000003'.
+	self assert: aConversation title equals: 'Review the tests'.
+	self assert: (GtLClaudeCodeAgentKind new canContinue: aConversation) not.
+	self assert: (aRequest settings agentKind canContinue: aConversation).
+	aRequest continueConversation: aConversation.
+	self assert: aRequest validate isEmpty.
+	self
+		assert: (aRequest notes
+				anySatisfy: [ :each | each includesSubstring: 'codex resume cccc3333' ]).
+	anOperation := aRequest workbench create: aRequest.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	aWorkSession := anOperation workSession.
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: aConversation conversationId.
+	self
+		assert: aWorkSession currentConversation transcriptFile
+		equals: (aWorkSession workbench layout fileAt: aConversation transcript).
+	self
+		assert: (aWorkSession agentFolder directory allChildren
+				noneSatisfy: [ :each | each basename endsWith: '.jsonl' ]).
+	aWrapper := (aWorkSession launchMode
+			wrapperFileOf: aWorkSession currentRun
+			in: aWorkSession) contents.
+	self
+		assert: (aWrapper
+				includesSubstring: '''codex'' resume ''cccc3333-0000-4000-8000-000000000003''').
+	self
+		assert: aWorkSession resumeLine
+		equals: 'cd ''' , aWorkSession agentFolder directory fullName
+				, ''' && env CODEX_HOME=''/home/.codex'' ''codex'' resume ''cccc3333-0000-4000-8000-000000000003'' -C '''
+				, aWorkSession agentFolder directory fullName
+				, ''' -a on-request -s workspace-write'.
+	aSecond := GtLWorkbench
+			root: aWorkSession workbench layout root
+			environment: aWorkSession workbench environment.
+	aSecond refresh.
+	anOrigin := (aSecond workSessionNamed: aWorkSession name) currentConversation
+			origin.
+	self assert: anOrigin jsonType equals: 'codexHomeConversation'.
+	self assert: anOrigin codexHome equals: '/home/.codex'.
+	self assert: anOrigin transfer equals: #inPlace.
+	self assert: anOrigin directory equals: '/work/tests'.
+	aRequest := self codexRequestWithConversations.
+	aRequest
+		continueConversation: (aRequest continuableConversations
+				conversationWithId: 'aaaa1111-0000-4000-8000-000000000001').
+	aRequest useClaudeInTerminal.
+	self assert: aRequest conversationToContinue isNil.
+	^ aWorkSession
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> conversationId [
+	^ '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> homeConversations [
+	"id -> title, update time, recorded folder: two updated at the same time, so the id orders them."
+
+	^ {'aaaa1111-0000-4000-8000-000000000001'
+			-> #('Fix the parser' '2026-11-30T10:00:00Z' '/work/parser').
+		'cccc3333-0000-4000-8000-000000000003'
+			-> #('Review the tests' '2026-12-01T10:00:00Z' '/work/tests').
+		'bbbb2222-0000-4000-8000-000000000002'
+			-> #('Write the docs' '2026-12-01T10:00:00Z' '/work/docs')}
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> idAndStateComeFromTheHookRecords [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run whose hooks the user trusted gets its id and transcript from the SessionStart hook record, as a Claude Code run does; its hook records give its state (UserPromptSubmit working, PermissionRequest asks permission, Stop waiting for you with the answer, SessionEnd ended) also when its rollout says a task still runs'>
+	| aWorkSession anExamples aMonitor aRollout |
+	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
+	anExamples := GtLWorkbenchExamples new.
+	aMonitor := aWorkSession workbench monitor.
+	aRollout := self rolloutIn: aWorkSession startingAt: 5.
+	self
+		write: (self runningTurnIn: aWorkSession agentFolder directory fullName)
+		to: aRollout.
+	anExamples
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: self conversationId;
+				at: 'transcript_path' put: aRollout fullName;
+				at: 'source' put: 'startup';
+				at: 'hook_event_name' put: 'SessionStart';
+				yourself).
+	anExamples
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'prompt' put: 'List the files and evaluate 3 + 4';
+				yourself).
+	aMonitor
+		tick;
+		probeAll.
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: self conversationId.
+	self assert: aWorkSession currentConversation transcriptFile equals: aRollout.
+	self assert: aWorkSession currentRun latestEvent isPrompted.
+	self assert: aWorkSession status agentState equals: #working.
+	anExamples
+		writeHookRecord: 'permissionrequest'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'tool_name' put: 'shell';
+				yourself).
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession status agentState equals: #needsPermission.
+	anExamples
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'last_assistant_message' put: 'There is AGENTS.md; 3 + 4 is 7.';
+				yourself).
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession activity isWorking.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self
+		assert: aWorkSession currentRun lastAnswer
+		equals: 'There is AGENTS.md; 3 + 4 is 7.'.
+	anExamples
+		writeHookRecord: 'sessionend'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'reason' put: 'exit';
+				yourself).
+	aWorkSession environment processRunner crash: aWorkSession currentRun identity.
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession currentRun endReason equals: 'exit'.
+	self assert: aWorkSession status agentState equals: #ended.
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutWithoutHooks [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run without hook records (hooks not trusted) gets its id from the oldest rollout of the Codex home whose session_meta names the agent folder and that started since the launch; a rollout of another folder, or one that started before the launch (beyond a clock margin of seconds), is not taken; the id and the rollout are persisted, as a hook record''s would be'>
+	| aWorkSession aMonitor aFolder anOlder aSecond |
+	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aFolder := aWorkSession agentFolder directory fullName.
+	self
+		write: {self
+					sessionMetaOf: '0000aaaa-0000-4000-8000-0000000000aa'
+					in: '/work/elsewhere'
+					at: 30}
+		to: (self rolloutIn: aWorkSession startingAt: 30) parent
+				/ 'rollout-2026-12-02T10-00-30-0000aaaa-0000-4000-8000-0000000000aa.jsonl'.
+	anOlder := self
+			sessionMetaOf: '0000bbbb-0000-4000-8000-0000000000bb'
+			in: aFolder
+			at: 0.
+	(anOlder at: 'payload') at: 'timestamp' put: '2026-12-02T08:59:30.000Z'.
+	self
+		write: {anOlder}
+		to: (self rolloutIn: aWorkSession startingAt: 0) parent
+				/ 'rollout-2026-12-02T09-59-30-0000bbbb-0000-4000-8000-0000000000bb.jsonl'.
+	aMonitor tick.
+	self assert: aWorkSession awaitsCapturedIdentity.
+	self assert: aWorkSession currentConversation conversationId isNil.
+	self
+		write: (self runningTurnIn: aFolder)
+		to: (self rolloutIn: aWorkSession startingAt: 5).
+	aMonitor tick.
+	self assert: aWorkSession awaitsCapturedIdentity not.
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: self conversationId.
+	self
+		assert: aWorkSession currentConversation transcriptFile
+		equals: (self rolloutIn: aWorkSession startingAt: 5).
+	self assert: aWorkSession currentRun latestEvent isNil.
+	aSecond := GtLWorkbench
+			root: aWorkSession workbench layout root
+			environment: aWorkSession workbench environment.
+	aSecond refresh.
+	self
+		assert: (aSecond workSessionNamed: aWorkSession name) currentConversation conversationId
+		equals: self conversationId.
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> readerGivesTheActivityOfARollout [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader gives the workbench''s activity: the prompt (not the injected context, and once although Codex records it twice), the answer once, a command and an MCP call with their inputs and outputs (an MCP call named as its server and tool), the turn with its time, the token totals, the context and its window, the model and the version; it reads only what was appended'>
+	| aFile aReader anActivity aTurn theCalls |
+	aFile := FileSystem memory root / 'rollout.jsonl'.
+	self write: (self runningTurnIn: '/work/agent') to: aFile.
+	aReader := GtLCodexTranscriptReader on: aFile.
+	anActivity := GtLAgentActivity new.
+	self assert: (aReader readInto: anActivity).
+	self assert: anActivity isWorking.
+	self assert: anActivity prompts size equals: 1.
+	self assert: anActivity title equals: 'List the files and evaluate 3 + 4'.
+	theCalls := anActivity allToolCalls.
+	self
+		assert: (theCalls collect: [ :each | each shortName ]) asArray
+		equals: #('exec_command' 'gt: evaluate').
+	self
+		assert: (theCalls collect: [ :each | each summary ]) asArray
+		equals: #('ls' '3 + 4').
+	self
+		assert: (theCalls collect: [ :each | each resultText ]) asArray
+		equals: #('AGENTS.md' '7').
+	self assert: (theCalls noneSatisfy: [ :each | each isFailed ]).
+	self assert: theCalls last serverName equals: 'gt'.
+	self assert: anActivity totalTokens equals: 12300.
+	self
+		assert: (anActivity tokensByModel at: 'gpt-5.5-codex') asArray
+		equals: #(4000 300 0 8000).
+	self assert: anActivity contextSize equals: 6200.
+	self assert: anActivity contextWindow equals: 272000.
+	self assert: anActivity agentVersion equals: '0.177.3'.
+	self assert: (aReader readInto: anActivity) not.
+	self
+		write: self completedTurn
+				, {self
+							record: 'event_msg'
+							at: 14
+							payload: {'type' -> 'token_count'.
+									'info'
+										-> {'total_token_usage'
+													-> {'input_tokens' -> 12000.
+															'cached_input_tokens' -> 8000.
+															'output_tokens' -> 300} asOrderedDictionary} asOrderedDictionary}}
+		to: aFile.
+	self assert: (aReader readInto: anActivity).
+	self assert: anActivity isWorking not.
+	self assert: anActivity totalTokens equals: 12300.
+	self assert: anActivity turns size equals: 1.
+	aTurn := anActivity turns first.
+	self assert: aTurn texts asArray equals: #('There is AGENTS.md; 3 + 4 is 7.').
+	self assert: aTurn outputTokens equals: 300.
+	self assert: aTurn duration equals: 8 seconds.
+	self
+		assert: aTurn workSummary
+		equals: '2 tool calls · exec_command 1 · gt: evaluate 1 · 8 s'.
+	^ anActivity
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> readerLeavesOutTheInjectedInstructions [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader takes the prompts from the UserMessage items when the rollout has them, and a user response item as a prompt only in a rollout without them; the # AGENTS.md instructions message Codex injects is never a prompt, so the title and the turns come from the real prompts (seen live)'>
+	| theActivities |
+	theActivities := #(true false)
+			collect: [ :withItems | 
+				| aFile anActivity |
+				aFile := FileSystem memory root / 'rollout.jsonl'.
+				self
+					write: (self turnAfterInjectedInstructionsIn: '/work/agent' withItems: withItems)
+					to: aFile.
+				anActivity := GtLAgentActivity new.
+				(GtLCodexTranscriptReader on: aFile) readInto: anActivity.
+				anActivity ].
+	theActivities
+		do: [ :anActivity | 
+			self
+				assert: (anActivity prompts collect: [ :each | each value ]) asArray
+				equals: #('Reply with the word READY').
+			self assert: anActivity title equals: 'Reply with the word READY'.
+			self assert: anActivity turns size equals: 1 ].
+	^ theActivities
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> readerTakesOnlyUserMessageItemsOnceItHasSeenThem [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 once a Codex rollout has UserMessage items, a user response item that no item repeats is context Codex added, not a prompt'>
+	| aFile anActivity aReader |
+	aFile := FileSystem memory root / 'rollout.jsonl'.
+	self
+		write: (self turnAfterInjectedInstructionsIn: '/work/agent' withItems: true)
+		to: aFile.
+	aReader := GtLCodexTranscriptReader on: aFile.
+	anActivity := GtLAgentActivity new.
+	aReader readInto: anActivity.
+	self
+		write: {self
+					record: 'response_item'
+					at: 20
+					payload: {'type' -> 'message'.
+							'role' -> 'user'.
+							'content'
+								-> {{'type' -> 'input_text'.
+											'text' -> 'Approved command prefix saved'} asOrderedDictionary}}}
+		to: aFile.
+	aReader readInto: anActivity.
+	self assert: anActivity prompts size equals: 1.
+	^ anActivity
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> record: aType at: aSecond payload: thePairs [
+	^ OrderedDictionary new
+		at: 'timestamp'
+			put: '2026-12-02T09:00:' , (aSecond printPaddedWith: $0 to: 2) , '.000Z';
+		at: 'type' put: aType;
+		at: 'payload' put: thePairs asOrderedDictionary;
+		yourself
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> rolloutIn: aWorkSession startingAt: aSecond [
+	"Where Codex files the rollout of a session started in the work session's agent folder on the day of the example's clock."
+
+	^ (aWorkSession spec agentKind codexHomeIn: aWorkSession) / 'sessions' / '2026'
+		/ '12' / '02'
+		/ ('rollout-2026-12-02T10-00-' , (aSecond printPaddedWith: $0 to: 2) , '-'
+				, self conversationId , '.jsonl')
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> runThatEndedBeforeItsRolloutIsScannedOnceMore [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a short Codex run that ended before its rollout was found gets one more scan after its end, so it still gets its id; only one: a rollout that appears after that scan is not looked for again'>
+	| aWorkSession aLaterSession aFolder |
+	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
+	aFolder := aWorkSession agentFolder directory fullName.
+	aWorkSession currentRun endBecause: 'the agent ended' at: aWorkSession now.
+	self assert: aWorkSession awaitsCapturedIdentity not.
+	self
+		write: (self runningTurnIn: aFolder)
+		to: (self rolloutIn: aWorkSession startingAt: 5).
+	aWorkSession workbench monitor tick.
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: self conversationId.
+	aLaterSession := GtLWorkbenchCodexExamples new codexWorkSession.
+	aLaterSession currentRun endBecause: 'the agent ended' at: aLaterSession now.
+	aLaterSession workbench monitor tick.
+	self assert: aLaterSession currentConversation conversationId isNil.
+	self
+		write: (self runningTurnIn: aLaterSession agentFolder directory fullName)
+		to: (self rolloutIn: aLaterSession startingAt: 5).
+	aLaterSession workbench monitor tick.
+	self assert: aLaterSession currentConversation conversationId isNil.
+	^ aWorkSession
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> runningTurnIn: aFolderPath [
+	"A turn that runs a command and calls the session image's MCP server, until the token count after the calls."
+
+	| aPrompt |
+	aPrompt := 'List the files and evaluate 3 + 4'.
+	^ {self
+			sessionMetaOf: self conversationId
+			in: aFolderPath
+			at: 5.
+		self
+			record: 'turn_context'
+			at: 5
+			payload: {'turn_id' -> 't1'.
+					'cwd' -> aFolderPath.
+					'model' -> 'gpt-5.5-codex'.
+					'approval_policy' -> 'on-request'}.
+		self
+			record: 'event_msg'
+			at: 6
+			payload: {'type' -> 'task_started'.
+					'turn_id' -> 't1'.
+					'model_context_window' -> 272000}.
+		self
+			record: 'response_item'
+			at: 6
+			payload: {'type' -> 'message'.
+					'role' -> 'user'.
+					'content'
+						-> {{'type' -> 'input_text'.
+									'text' -> '<environment_context>cwd</environment_context>'}
+									asOrderedDictionary}}.
+		self
+			record: 'response_item'
+			at: 6
+			payload: {'type' -> 'message'.
+					'role' -> 'user'.
+					'content'
+						-> {{'type' -> 'input_text'.
+									'text' -> aPrompt} asOrderedDictionary}}.
+		self
+			record: 'event_msg'
+			at: 6
+			payload: {'type' -> 'item_completed'.
+					'turn_id' -> 't1'.
+					'item'
+						-> {'type' -> 'UserMessage'.
+								'id' -> 'u1'.
+								'content'
+									-> {{'type' -> 'text'.
+												'text' -> aPrompt} asOrderedDictionary}} asOrderedDictionary}.
+		self
+			record: 'response_item'
+			at: 8
+			payload: {'type' -> 'function_call'.
+					'call_id' -> 'call_1'.
+					'name' -> 'exec_command'.
+					'arguments' -> '{"cmd":"ls"}'}.
+		self
+			record: 'event_msg'
+			at: 9
+			payload: {'type' -> 'item_completed'.
+					'turn_id' -> 't1'.
+					'item'
+						-> {'type' -> 'CommandExecution'.
+								'id' -> 'call_1'.
+								'command' -> 'ls'.
+								'cwd' -> aFolderPath.
+								'exit_code' -> 0.
+								'status' -> 'completed'.
+								'aggregated_output' -> 'AGENTS.md'} asOrderedDictionary}.
+		self
+			record: 'response_item'
+			at: 9
+			payload: {'type' -> 'function_call_output'.
+					'call_id' -> 'call_1'.
+					'output' -> 'AGENTS.md'}.
+		self
+			record: 'response_item'
+			at: 10
+			payload: {'type' -> 'function_call'.
+					'call_id' -> 'call_2'.
+					'name' -> 'mcp__gt__evaluate'.
+					'arguments' -> '{"code":"3 + 4"}'}.
+		self
+			record: 'event_msg'
+			at: 11
+			payload: {'type' -> 'item_completed'.
+					'turn_id' -> 't1'.
+					'item'
+						-> {'type' -> 'McpToolCall'.
+								'id' -> 'call_2'.
+								'server' -> 'gt'.
+								'tool' -> 'evaluate'.
+								'arguments' -> {'code' -> '3 + 4'} asOrderedDictionary.
+								'status' -> 'completed'.
+								'result'
+									-> {'content'
+												-> {{'type' -> 'text'.
+															'text' -> '7'} asOrderedDictionary}} asOrderedDictionary}
+								asOrderedDictionary}.
+		self
+			record: 'event_msg'
+			at: 12
+			payload: {'type' -> 'token_count'.
+					'info'
+						-> {'total_token_usage'
+									-> {'input_tokens' -> 12000.
+											'cached_input_tokens' -> 8000.
+											'output_tokens' -> 300.
+											'total_tokens' -> 12300} asOrderedDictionary.
+								'last_token_usage'
+									-> {'input_tokens' -> 6000.
+											'cached_input_tokens' -> 5000.
+											'output_tokens' -> 200.
+											'total_tokens' -> 6200} asOrderedDictionary.
+								'model_context_window' -> 272000} asOrderedDictionary}}
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> sessionMetaOf: anId in: aFolderPath at: aSecond [
+	^ self
+		record: 'session_meta'
+		at: aSecond
+		payload: {'id' -> anId.
+				'session_id' -> anId.
+				'cwd' -> aFolderPath.
+				'timestamp'
+					-> ('2026-12-02T09:00:' , (aSecond printPaddedWith: $0 to: 2) , '.000Z').
+				'cli_version' -> '0.177.3'.
+				'originator' -> 'codex_cli_rs'.
+				'source' -> 'cli'.
+				'model_provider' -> 'openai'}
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> spotterSearchesTheCodexConversations [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-11.1 the conversations a Codex request can continue are those of the Codex home of its sign-in type, read through gt4llm''s GtLACPCodexSessionStore: the latest first by update time, then by id; the Spotter searches them by title, by id and by recorded folder (''deleted'' finds those whose folder is gone), finds a pasted id written since the read by the name of its rollout, and an id no rollout has finds nothing'>
+	| aRequest theConversations aSearch aLater |
+	aRequest := self codexRequestWithConversations.
+	theConversations := aRequest continuableConversations.
+	self
+		assert: theConversations codexHome
+		equals: aRequest workbench agentHome / '.codex'.
+	theConversations read.
+	self assert: theConversations readProblems isEmpty.
+	self
+		assert: (theConversations conversations collect: [ :each | each title ]) asArray
+		equals: #('Write the docs' 'Review the tests' 'Fix the parser').
+	aSearch := GtLWorkbenchResumeExamples new.
+	self
+		assert: (((aSearch spotterSearchOf: theConversations for: '')
+				at: 'Conversations by title') collect: [ :each | each copyUpTo: $  ])
+				asArray
+		equals: #('Write' 'Review' 'Fix').
+	self
+		assert: ((aSearch spotterSearchOf: theConversations for: 'TESTS')
+				at: 'Conversations by title') size
+		equals: 1.
+	self
+		assert: ((aSearch spotterSearchOf: theConversations for: 'bbbb2222')
+				at: 'Conversations by id') size
+		equals: 1.
+	self
+		assert: (((aSearch spotterSearchOf: theConversations for: 'deleted')
+				at: 'Conversations by recorded folder')
+				collect: [ :each | each copyUpTo: $  ]) asArray
+		equals: #('/work/docs').
+	aLater := 'dddd4444-0000-4000-8000-000000000004'.
+	self
+		write: {self
+					sessionMetaOf: aLater
+					in: '/work/later'
+					at: 40}
+		to: theConversations codexHome / 'sessions' / '2026' / '12' / '01'
+				/ ('rollout-2026-12-01T10-00-40-' , aLater , '.jsonl').
+	self
+		assert: (((aSearch spotterSearchOf: theConversations for: aLater)
+				at: 'Conversation with this id') collect: [ :each | each copyUpTo: $  ])
+				asArray
+		equals: #('Continue').
+	self
+		assert: (aSearch
+				spotterSearchOf: theConversations
+				for: 'eeee5555-0000-4000-8000-000000000005') isEmpty.
+	^ theConversations
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> stateFollowsTheRolloutWithoutHooks [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 without hook records the state of a Codex run follows its rollout: a task started and not completed is working, a completed one waits for you (a few seconds late, at the next probe), the process gone is ended; the context used comes from the rollout''s token count and window'>
+	| aWorkSession aMonitor aRollout |
+	aWorkSession := self idComesFromTheRolloutWithoutHooks.
+	aMonitor := aWorkSession workbench monitor.
+	aRollout := aWorkSession currentConversation transcriptFile.
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession activity isWorking.
+	self assert: aWorkSession status agentState equals: #working.
+	self assert: aWorkSession glanceStatus key equals: #working.
+	self write: self completedTurn to: aRollout.
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession activity isWorking not.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self assert: aWorkSession glanceStatus key equals: #readyForInput.
+	self assert: aWorkSession contextUsage labelText equals: '2%'.
+	self assert: aWorkSession contextUsage isEstimate not.
+	self
+		assert: aWorkSession lastResponse text
+		equals: 'There is AGENTS.md; 3 + 4 is 7.'.
+	aWorkSession environment processRunner crash: aWorkSession currentRun identity.
+	aMonitor
+		tick;
+		probeAll.
+	self assert: aWorkSession status agentState equals: #ended.
+	^ aWorkSession
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> turnAfterInjectedInstructionsIn: aFolderPath withItems: aBoolean [
+	"As a live rollout of Codex 0.177 begins (checked live): the session, the instructions Codex injects as a user message of two parts, then the real prompt as a response item and, when aBoolean, as a UserMessage item; then the answer."
+
+	| aPrompt theRecords |
+	aPrompt := 'Reply with the word READY'.
+	theRecords := OrderedCollection new.
+	theRecords
+		add: (self
+				sessionMetaOf: self conversationId
+				in: aFolderPath
+				at: 5);
+		add: (self
+				record: 'response_item'
+				at: 5
+				payload: {'type' -> 'message'.
+						'role' -> 'user'.
+						'content'
+							-> {{'type' -> 'input_text'.
+										'text'
+											-> ('# AGENTS.md instructions for ' , aFolderPath , String lf , String lf
+													, '<INSTRUCTIONS>' , String lf , 'Work in the GT image.'
+													, String lf , '</INSTRUCTIONS>')} asOrderedDictionary.
+									{'type' -> 'input_text'.
+										'text'
+											-> ('<environment_context>' , String lf , '  <cwd>' , aFolderPath , '</cwd>'
+													, String lf , '</environment_context>')} asOrderedDictionary}});
+		add: (self
+				record: 'event_msg'
+				at: 6
+				payload: {'type' -> 'task_started'.
+						'turn_id' -> 't1'});
+		add: (self
+				record: 'response_item'
+				at: 6
+				payload: {'type' -> 'message'.
+						'role' -> 'user'.
+						'content'
+							-> {{'type' -> 'input_text'.
+										'text' -> aPrompt} asOrderedDictionary}}).
+	aBoolean
+		ifTrue: [ theRecords
+				add: (self
+						record: 'event_msg'
+						at: 6
+						payload: {'type' -> 'item_completed'.
+								'turn_id' -> 't1'.
+								'item'
+									-> {'type' -> 'UserMessage'.
+											'id' -> 'u1'.
+											'content'
+												-> {{'type' -> 'text'.
+															'text' -> aPrompt} asOrderedDictionary}} asOrderedDictionary}) ].
+	theRecords
+		add: (self
+				record: 'event_msg'
+				at: 8
+				payload: {'type' -> 'task_complete'.
+						'turn_id' -> 't1'.
+						'last_agent_message' -> 'READY'}).
+	^ theRecords asArray
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> twoRunsInOneFolderNeverTakeEachOthersId [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 two Codex runs in one shared agent folder, without hook records, never swap their ids: each takes the oldest rollout of the folder that started since its own launch, so a run that is scanned late does not take the session of a run launched after it'>
+	| aWorkSession aFolder aLaterId aLaterRollout |
+	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
+	aFolder := aWorkSession agentFolder directory fullName.
+	aLaterId := '0000cccc-0000-4000-8000-0000000000cc'.
+	aLaterRollout := (self rolloutIn: aWorkSession startingAt: 25) parent
+			/ ('rollout-2026-12-02T10-00-25-' , aLaterId , '.jsonl').
+	self
+		write: {self
+					sessionMetaOf: aLaterId
+					in: aFolder
+					at: 25}
+		to: aLaterRollout.
+	self
+		write: (self runningTurnIn: aFolder)
+		to: (self rolloutIn: aWorkSession startingAt: 5).
+	aWorkSession workbench monitor tick.
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: self conversationId.
+	self
+		assert: ((GtLCodexHome on: (aWorkSession spec agentKind codexHomeIn: aWorkSession))
+				sessionStartedIn: aWorkSession agentFolder directory
+				since: aWorkSession currentRun startedAt + 20 seconds
+				until: aWorkSession now
+				excluding: [ :anId | aWorkSession hasConversationWithId: anId ]) sessionId
+		equals: aLaterId.
+	^ aWorkSession
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> write: theRecords to: aFile [
+	"A rollout or an index as Codex writes them: one JSON object per line."
+
+	aFile parent ensureCreateDirectory.
+	aFile
+		writeStreamDo: [ :aStream | 
+			aStream setToEnd.
+			theRecords
+				do: [ :each | 
+					aStream
+						nextPutAll: (STONJSON toString: each);
+						lf ] ]
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> writeConversationsInto: aCodexHome [
+	"Rollouts with their session_meta, and session_index.jsonl with their titles; the folder /work/docs is gone, the others exist."
+
+	self homeConversations
+		doWithIndex: [ :each :anIndex | 
+			self
+				write: {self
+							sessionMetaOf: each key
+							in: each value third
+							at: anIndex}
+				to: aCodexHome / 'sessions' / '2026' / '11' / '30'
+						/ ('rollout-2026-11-30T10-00-0' , anIndex printString , '-' , each key , '.jsonl').
+			self
+				write: {OrderedDictionary new
+							at: 'id' put: each key;
+							at: 'thread_name' put: each value first;
+							at: 'updated_at' put: each value second;
+							yourself}
+				to: aCodexHome / 'session_index.jsonl' ].
+	(aCodexHome fileSystem / 'work' / 'parser') ensureCreateDirectory.
+	(aCodexHome fileSystem / 'work' / 'tests') ensureCreateDirectory.
+	^ aCodexHome
+]

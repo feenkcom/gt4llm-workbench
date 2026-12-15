@@ -1,0 +1,822 @@
+"
+I am the only background worker of a workbench and the only one that probes, so that views, gates and MCP tools read cached facts and never wait for an image. I probe each work session (ports, status files, identities, channels) in its own protected process, stopped at the probe timeout, and the ports of the workbench's ranges for request validation. I also consume the hook records of registry/, read transcripts a bounded number of chunks per tick, and end the runs whose agent process is gone without a SessionEnd. I keep my measurements under measurements/, never in a session folder, and announce per work session only when something changed.
+"
+Class {
+	#name : 'GtLWorkbenchMonitor',
+	#superclass : 'Object',
+	#instVars : [
+		'workbench',
+		'process',
+		'lastProbe',
+		'running',
+		'errors',
+		'ticks',
+		'lastResourceMeasure',
+		'probesInFlight',
+		'probeMutex',
+		'transcriptBacklog',
+		'listeningPorts',
+		'portRangeProbe',
+		'installationClaims',
+		'pendingTitleWrites',
+		'probesAgain',
+		'lastIdentityScans'
+	],
+	#category : 'Gt4Llm-Workbench-Status',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Status'
+}
+
+{ #category : 'instance creation' }
+GtLWorkbenchMonitor class >> workbench: aWorkbench [
+	^ self new setWorkbench: aWorkbench
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addAgentFactsTo: theFacts for: aWorkSession [
+	"Only a run whose liveness is gone ends; an unknown one keeps it. The agent kind completes what the launch mode sees (GtLAgentKind>>#liveness:of:in:)."
+
+	| aRun aLiveness |
+	aRun := aWorkSession currentRun.
+	aLiveness := aRun
+			ifNil: [ GtLAgentLiveness gone ]
+			ifNotNil: [ aWorkSession spec agentKind
+					liveness: (aWorkSession launchMode livenessOf: aRun in: aWorkSession)
+					of: aRun
+					in: aWorkSession ].
+	theFacts agentLiveness: aLiveness.
+	theFacts latestAgentEvent: (aRun ifNotNil: [ aRun latestEvent ]).
+	(aRun notNil and: [ aLiveness isGone and: [ aRun hasEnded not ] ])
+		ifTrue: [ self recordEndOf: aRun in: aWorkSession ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addCrashFactsTo: theFacts for: aWorkSession [
+	"My image process that is gone while no operation stopped it crashed: a stop or a kill forgets the image process when it ends."
+
+	| aController |
+	theFacts imageAlive ifTrue: [ ^ self ].
+	aController := aWorkSession imageController.
+	(aWorkSession isBusy not and: [ aController imageProcess notNil ])
+		ifTrue: [ (aController noteCrashAt: theFacts probedAt)
+				ifNotNil: [ :aCrash | 
+					aWorkSession workbench mayWrite
+						ifTrue: [ aWorkSession journal appendCrash: aCrash ] ] ].
+	theFacts crash: aController lastCrash
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addImageFactsTo: theFacts status: anImageStatus for: aWorkSession [
+	"A stale status file does not keep a live image Starting: when the image's own control channel verifies, it is ready. An image whose pulse says that it does not respond is not connected to (see probePortRange). A live image keeps its ports reserved (GtLPortAllocator>>#keepReservationsOf:)."
+
+	| anIdentity aController isStale isAnswering |
+	aController := aWorkSession imageController.
+	anIdentity := self liveIdentityOf: aWorkSession status: anImageStatus.
+	theFacts imageAlive: anIdentity notNil.
+	(anIdentity notNil and: [ aWorkSession isBusy not ])
+		ifTrue: [ self adoptIfUnknown: anImageStatus by: aWorkSession.
+			workbench portAllocator keepReservationsOf: aWorkSession ].
+	theFacts imageState: (self imageStateOf: anIdentity status: anImageStatus).
+	theFacts
+		startedOutside: (aWorkSession imageProcess notNil
+				and: [ aWorkSession imageProcess isStartedOutside ]).
+	theFacts imageAlive
+		ifFalse: [ ^ theFacts
+				channelVerified: false;
+				channelTimedOut: false;
+				mcpAnswers: false ].
+	self
+		addPulseFactsTo: theFacts
+		status: anImageStatus
+		identity: anIdentity
+		for: aWorkSession.
+	isAnswering := theFacts notRespondingReason isNil.
+	isStale := self isStale: anImageStatus of: anIdentity.
+	(isAnswering
+		and: [ aWorkSession isBusy not and: [ theFacts imageState = #ready or: [ isStale ] ] ])
+		ifTrue: [ aController ensureChannel ].
+	theFacts
+		channelVerified: (aController controlChannel notNil
+				and: [ aController controlChannel isVerified ]).
+	(isStale and: [ aWorkSession isBusy not and: [ theFacts channelVerified ] ])
+		ifTrue: [ theFacts imageState: #ready ].
+	theFacts
+		channelTimedOut: (aController controlChannel notNil
+				and: [ aController controlChannel isTimedOut ]).
+	theFacts
+		mcpAnswers: (isAnswering
+				and: [ theFacts imageState = #ready
+						and: [ aWorkSession mcpService notNil
+								and: [ self environment portProbe answersMcpAt: aWorkSession mcpService port ] ] ])
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addInstallationFactsTo: theFacts for: aWorkSession [
+	"From the other rows' last facts: the OS is not asked again."
+
+	aWorkSession installation ifNil: [ ^ self ].
+	(workbench workSessions
+		detect: [ :each | 
+			each ~~ aWorkSession
+				and: [ each installation notNil
+						and: [ each installation directory = aWorkSession installation directory
+								and: [ each facts notNil and: [ each facts imageAlive = true ] ] ] ] ]
+		ifNone: [ nil ])
+		ifNotNil: [ :anOther | theFacts installationUser: anOther name ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addPortFactsTo: theFacts for: aWorkSession [
+	"A port that is held while the image process is not alive is held by another process (a conflict), unless another work session claims it: its image may run on it, or it recorded the port too (a copied session folder, say); the next Start moves the port if it is still held then. The ports of an image that does not respond are not connected to (see probePortRange): they stay the ones it bound. While my image is alive its ports are not bound to: the bind would race with its own."
+
+	| thePorts theClaimed |
+	thePorts := (aWorkSession services collect: [ :each | each port ])
+			reject: [ :each | each isNil ].
+	theFacts
+		listeningPorts: (theFacts notRespondingReason
+				ifNil: [ (thePorts
+						select: [ :each | 
+							theFacts imageAlive
+								ifTrue: [ self environment portProbe isListening: each ]
+								ifFalse: [ self environment portProbe isHeld: each ] ]) asArray ]
+				ifNotNil: [ thePorts asArray ]).
+	theFacts imageAlive ifTrue: [ ^ theFacts foreignPorts: #() ].
+	theClaimed := workbench portAllocator claimedPortsExcept: aWorkSession name.
+	theFacts
+		foreignPorts: (theFacts listeningPorts reject: [ :each | theClaimed includes: each ])
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> addPulseFactsTo: theFacts status: anImageStatus identity: anIdentity for: aWorkSession [
+	"Only the pulse of the live image's own VM session counts, and only while this manager probed without a gap: after the manager itself slept, a pulse written before says nothing yet. An image without a watchdog (an older session package) writes no pulse."
+
+	| aPulse |
+	(anImageStatus notNil and: [ (self isStale: anImageStatus of: anIdentity) not ])
+		ifFalse: [ ^ self ].
+	aPulse := self imagePulseOf: aWorkSession.
+	(aPulse notNil and: [ aPulse vmSessionId = anImageStatus vmSessionId ])
+		ifFalse: [ ^ self ].
+	theFacts pulse: aPulse.
+	(aWorkSession facts notNil
+		and: [ theFacts probedAt - aWorkSession facts probedAt
+				< workbench settings unresponsiveAfter ]) ifFalse: [ ^ self ].
+	theFacts
+		notRespondingReason: (self
+				notRespondingReasonOf: aPulse
+				identity: anIdentity
+				at: theFacts probedAt)
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> adoptIfUnknown: anImageStatus by: aWorkSession [
+	"A live image the work session did not spawn in this manager or an earlier one (an outside restart) is adopted; the adoption is persisted, so it keeps its meaning after a manager restart."
+
+	(anImageStatus isNil or: [ anImageStatus identity isNil ]) ifTrue: [ ^ self ].
+	(anImageStatus identity isAliveIn: self environment processRunner)
+		ifFalse: [ ^ self ].
+	(aWorkSession imageIdentity notNil
+		and: [ anImageStatus identity isSameAs: aWorkSession imageIdentity ])
+		ifTrue: [ ^ self ].
+	aWorkSession
+		critical: [ aWorkSession imageController adoptFrom: anImageStatus.
+			aWorkSession isReadOnly ifFalse: [ aWorkSession writeDescriptor ] ]
+		ifLocked: [ nil ]
+]
+
+{ #category : 'private' }
+GtLWorkbenchMonitor >> announceChange [
+	workbench
+		ifNotNil: [ :aWorkbench | aWorkbench announcer announce: GtLWorkbenchMonitorChanged new ]
+]
+
+{ #category : 'hooks' }
+GtLWorkbenchMonitor >> captureIdentities [
+	"A run whose agent gives its id neither at the launch nor by a hook record (Codex without trusted hooks) gets it from the agent's own files, and once more after it ended without one; never in a busy work session, whose operation may capture it itself."
+
+	workbench workSessions
+		do: [ :aWorkSession | 
+			(aWorkSession isBusy not
+				and: [ aWorkSession awaitsCapturedIdentity
+						or: [ self takesTheLastIdentityScanOf: aWorkSession ] ])
+				ifTrue: [ self
+						protect: [ aWorkSession critical: [ aWorkSession captureIdentity ] ifLocked: [ nil ] ]
+						in: 'identity of the run of ' , aWorkSession name asString ] ]
+]
+
+{ #category : 'hooks' }
+GtLWorkbenchMonitor >> consumeRecords: theFiles ofLaunch: aLaunchId [
+	"Each record is applied and persisted, and only then deleted. The records of a busy work session wait for the end of its operation; a record of an unknown launch may belong to a work session not scanned yet: it is kept for an hour."
+
+	| aWorkSession |
+	aWorkSession := workbench workSessions
+			detect: [ :each | (each runWithLaunchId: aLaunchId) notNil ]
+			ifNone: [ ^ theFiles do: [ :each | self dropIfOld: each ] ].
+	aWorkSession isBusy ifTrue: [ ^ self ].
+	aWorkSession
+		critical: [ (aWorkSession spec agentKind sortedRecordFiles: theFiles)
+				do: [ :each | 
+					aWorkSession
+						consumeAgentEvent: (aWorkSession spec agentKind eventFromRecordFile: each).
+					each ensureDelete ] ]
+		ifLocked: [ nil ]
+]
+
+{ #category : 'hooks' }
+GtLWorkbenchMonitor >> consumeRegistry [
+	| aDirectory theFiles |
+	aDirectory := workbench layout registryDirectory.
+	aDirectory exists ifFalse: [ ^ self ].
+	theFiles := aDirectory files
+			select: [ :each | GtLAgentEvent isRecordFile: each ].
+	(theFiles groupedBy: [ :each | GtLAgentEvent launchIdOfFile: each ])
+		keysAndValuesDo: [ :aLaunchId :theRecords | 
+			self
+				protect: [ self consumeRecords: theRecords ofLaunch: aLaunchId ]
+				in: 'hook records of ' , aLaunchId ]
+]
+
+{ #category : 'hooks' }
+GtLWorkbenchMonitor >> dropIfOld: aRecordFile [
+	self environment now
+		- (DateAndTime fromUnixTime: (GtLAgentEvent epochOfFile: aRecordFile))
+		> 1 hour ifTrue: [ aRecordFile ensureDelete ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchMonitor >> environment [
+	^ workbench environment
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchMonitor >> errors [
+	^ errors
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> factsFor: aWorkSession [
+	| theFacts aStatus |
+	theFacts := GtLWorkSessionFacts new.
+	theFacts probedAt: self environment now.
+	theFacts
+		hasDirectory: (aWorkSession directory notNil and: [ aWorkSession directory exists ]).
+	theFacts
+		descriptorProblems: aWorkSession problems asArray , aWorkSession recordProblems.
+	theFacts rowProblems: aWorkSession rowProblems.
+	theFacts
+		installationComplete: (aWorkSession installation notNil and: [ aWorkSession installation isComplete ]).
+	aStatus := self imageStatusOf: aWorkSession.
+	theFacts imageStatus: aStatus.
+	self
+		addImageFactsTo: theFacts
+		status: aStatus
+		for: aWorkSession.
+	self addCrashFactsTo: theFacts for: aWorkSession.
+	self addPortFactsTo: theFacts for: aWorkSession.
+	self addInstallationFactsTo: theFacts for: aWorkSession.
+	self addAgentFactsTo: theFacts for: aWorkSession.
+	^ theFacts
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> forkProbeOf: aWorkSession [
+	| aBlock aProcess |
+	aBlock := [ [ self
+			protect: [ self probe: aWorkSession ]
+			in: 'probe ' , aWorkSession name asString ]
+			ensure: [ (probeMutex
+					critical: [ probesInFlight removeKey: aWorkSession ifAbsent: [ nil ].
+						(self probesAgain remove: aWorkSession ifAbsent: [ nil ]) notNil ])
+					ifTrue: [ self forkProbeOf: aWorkSession ] ] ].
+	aProcess := self environment scheduler
+			newProcessFor: aBlock
+			named: 'GtL probe ' , aWorkSession name asString
+			priority: workbench settings backgroundPriority.
+	aProcess ifNil: [ ^ aBlock value ].
+	probeMutex
+		critical: [ probesInFlight at: aWorkSession put: aProcess -> DateAndTime now ].
+	aProcess resume
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkbenchMonitor >> gtMonitorFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Monitor';
+		priority: 10;
+		question: 'Is the background monitor running, when did it last probe, and what failed recently?';
+		items: [ {'Running' -> self isRunning.
+				'Ticks' -> ticks.
+				'Last probe' -> lastProbe.
+				'Probe period' -> workbench settings monitorPeriod.
+				'Transcript period' -> workbench settings transcriptPeriod} , errors asArray ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | each value ifNil: [ '' ] ];
+		updateWhen: GtLWorkbenchMonitorChanged in: [ workbench announcer ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> hasProbesInFlight [
+	^ probeMutex critical: [ probesInFlight notEmpty ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> imagePulseOf: aWorkSession [
+	^ [ GtLImagePulse readFromDirectory: aWorkSession directory ]
+		on: Error
+		do: [ :anError | 
+			self
+				noteError: 'pulse of ' , aWorkSession name asString , ' unreadable: '
+						, anError messageText asString.
+			nil ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> imageStateOf: anIdentity status: anImageStatus [
+	anIdentity ifNil: [ ^ nil ].
+	(anImageStatus notNil
+		and: [ anImageStatus identity notNil
+				and: [ anImageStatus identity isSameAs: anIdentity ] ])
+		ifTrue: [ ^ anImageStatus state asSymbol ].
+	^ #starting
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> imageStatusOf: aWorkSession [
+	aWorkSession directory ifNil: [ ^ nil ].
+	^ [ GtLImageStatus readFromDirectory: aWorkSession directory ]
+		on: Error
+		do: [ :anError | nil ]
+]
+
+{ #category : 'installations' }
+GtLWorkbenchMonitor >> imagesRunningFrom: aDirectory [
+	"The VMs the last probe saw running from aDirectory (lock, open .image/.changes, cwd + relative argv), nil before its first probe. Asking adds aDirectory to the probed installations: validation reads this cached fact, never the OS."
+
+	^ self installationClaims at: aDirectory fullName ifAbsentPut: [ nil ]
+]
+
+{ #category : 'installations' }
+GtLWorkbenchMonitor >> installationClaims [
+	^ installationClaims ifNil: [ installationClaims := Dictionary new ]
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> isProbeDue [
+	^ lastProbe isNil
+		or: [ self environment now - lastProbe >= workbench settings monitorPeriod ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> isProbing: aWorkSession [
+	^ probeMutex critical: [ probesInFlight includesKey: aWorkSession ]
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> isResourceMeasureDue [
+	^ lastResourceMeasure isNil
+		or: [ self environment now - lastResourceMeasure >= self resourcePeriod ]
+]
+
+{ #category : 'testing' }
+GtLWorkbenchMonitor >> isRunning [
+	^ running and: [ process notNil and: [ process isTerminated not ] ]
+]
+
+{ #category : 'private' }
+GtLWorkbenchMonitor >> isStale: anImageStatus of: anIdentity [
+	"A status file of another VM, such as one a heartbeat restored from a snapshot wrote, says nothing about the live image."
+
+	^ anIdentity notNil
+		and: [ anImageStatus notNil
+				and: [ anImageStatus identity notNil
+						and: [ (anImageStatus identity isSameAs: anIdentity) not ] ] ]
+]
+
+{ #category : 'identities' }
+GtLWorkbenchMonitor >> lastIdentityScans [
+	"The launch ids of the runs that ended without an id and got their one last scan."
+
+	^ lastIdentityScans ifNil: [ lastIdentityScans := Set new ]
+]
+
+{ #category : 'ports' }
+GtLWorkbenchMonitor >> lastListeningPorts [
+	"The ports of the workbench's ranges, and the claimed ports outside them, that the last probe saw listening. Request validation reads them instead of probing in the UI or MCP process."
+
+	^ listeningPorts ifNil: [ #() ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchMonitor >> lastProbe [
+	^ lastProbe
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> liveIdentityOf: aWorkSession status: anImageStatus [
+	"The first live claim of the work session's own VM: its status file first, then the VM it recorded at spawn or the installation's lock written for its folder (before the status says ready). A VM of another work session on a shared installation is not mine, nor the VM of the folder a copied folder came from."
+
+	| aRunner |
+	aRunner := self environment processRunner.
+	(aWorkSession descriptorNamesAnotherFolder not
+		and: [ anImageStatus notNil
+				and: [ anImageStatus identity notNil
+						and: [ anImageStatus identity isAliveIn: aRunner ] ] ])
+		ifTrue: [ ^ anImageStatus identity ].
+	^ aWorkSession imageController myLiveClaims
+		ifEmpty: [ nil ]
+		ifNotEmpty: [ :theClaims | theClaims first value ]
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> measureResources [
+	lastResourceMeasure := self environment now.
+	workbench workSessions
+		do: [ :each | 
+			each isBusy
+				ifFalse: [ self
+						protect: [ self measureResourcesOf: each ]
+						in: 'resources of ' , each name asString ] ]
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> measureResourcesOf: aWorkSession [
+	"The disk usage is the result of the du started at the previous measurement: du of a local build takes seconds, so it runs as a long command, never a short one."
+
+	(aWorkSession directory notNil and: [ aWorkSession directory exists ])
+		ifFalse: [ ^ self ].
+	aWorkSession
+		resources: (GtLWorkSessionResources
+				rss: (self rssKilobytesOf: aWorkSession)
+				disk: (self previousDiskKilobytesOf: aWorkSession)
+				at: self environment now).
+	self startDiskUsageOf: aWorkSession
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> measurementsDirectoryOf: aWorkSession [
+	"The monitor's own files live under measurements/, never inside a session folder."
+
+	^ workbench layout measurementsDirectory / aWorkSession name
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> notRespondingReasonOf: aPulse identity: anIdentity at: aTime [
+	"Only a silent pulse asks the OS: no Smalltalk runs then, and the process state tells stopped, busy at the timer's priority and blocked in a call apart."
+
+	| aLimit |
+	aLimit := workbench settings unresponsiveAfter.
+	(aPulse isSilentAt: aTime after: aLimit)
+		ifFalse: [ ^ aPulse problemAt: aTime after: aLimit ].
+	^ (self environment processRunner osStateOf: anIdentity)
+		ifNil: [ aPulse problemAt: aTime after: aLimit ]
+		ifNotNil: [ :anOsState | (aPulse silenceTextAt: aTime) , ': ' , anOsState silenceText ]
+]
+
+{ #category : 'transcripts' }
+GtLWorkbenchMonitor >> noteBacklogOf: aConversation [
+	aConversation transcriptReader
+		ifNotNil: [ :aReader | 
+			aReader remainingBytes > 0
+				ifTrue: [ transcriptBacklog at: aConversation conversationId put: aReader remainingBytes ]
+				ifFalse: [ transcriptBacklog removeKey: aConversation conversationId ifAbsent: [ nil ] ] ]
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> noteError: aString [
+	errors addFirst: self environment now -> aString.
+	errors size > 20 ifTrue: [ errors removeLast ].
+	self announceChange
+]
+
+{ #category : 'transcripts' }
+GtLWorkbenchMonitor >> pendingTitleWrites [
+	"The work sessions whose descriptor waits to be written for a changed agent title or agent colour."
+
+	^ pendingTitleWrites ifNil: [ pendingTitleWrites := IdentitySet new ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> portsOfImagesNotResponding [
+	^ (workbench workSessions
+		select: [ :each | each facts notNil and: [ each facts notRespondingReason notNil ] ])
+		flatCollect: [ :each | each facts listeningPorts ]
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> previousDiskKilobytesOf: aWorkSession [
+	| anExitFile anOutputFile |
+	anExitFile := (self measurementsDirectoryOf: aWorkSession) / 'du.exit'.
+	anOutputFile := (self measurementsDirectoryOf: aWorkSession) / 'du.out'.
+	(anExitFile exists
+		and: [ anExitFile contents trimBoth = '0' and: [ anOutputFile exists ] ])
+		ifFalse: [ ^ aWorkSession resources
+				ifNotNil: [ :theResources | theResources diskKilobytes ] ].
+	^ anOutputFile contents substrings
+		ifEmpty: [ nil ]
+		ifNotEmpty: [ :theWords | theWords first asInteger ]
+]
+
+{ #category : 'printing' }
+GtLWorkbenchMonitor >> printOn: aStream [
+	aStream
+		nextPutAll: 'Monitor ';
+		nextPutAll: (self isRunning ifTrue: [ 'running' ] ifFalse: [ 'stopped' ]);
+		nextPutAll: ', ';
+		print: ticks;
+		nextPutAll: ' ticks'
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> probe: aWorkSession [
+	"The work session hears when the probe starts and ends, so an operation that ended before it started tells its end after it (GtLWorkSession>>#probeEnded:), also when the probe fails: then its status is stale (GtLWorkSessionStatus>>#isStale) until a probe reads its facts, and a whenEnded: block sees that."
+
+	| aProbe |
+	aProbe := aWorkSession probeStarted.
+	^ [ [ self readFactsOf: aWorkSession ]
+		on: Error
+		do: [ :anError | 
+			aWorkSession probeFailed: anError description.
+			anError pass ] ] ensure: [ aWorkSession probeEnded: aProbe ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> probeAll [
+	lastProbe := self environment now.
+	workbench workSessions
+		do: [ :each | self protect: [ self probe: each ] in: 'probe ' , each name asString ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> probeAllInBackground [
+	"Each work session is probed in its own protected process at the background priority: a session whose channel or MCP hangs delays only itself, and a probe that outlives the probe timeout is stopped. The ports (probePortRange) are probed in one more such process."
+
+	lastProbe := self environment now.
+	self stopProbesOlderThan: workbench settings probeTimeout.
+	workbench workSessions
+		do: [ :each | (self isProbing: each) ifFalse: [ self forkProbeOf: each ] ].
+	self probePortRangeInBackground
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> probeInBackground: aWorkSession [
+	"A probe in flight may have read the work session before the change that asks for this one: then it probes once more when that one ended."
+
+	| isInFlight |
+	isInFlight := probeMutex
+			critical: [ (probesInFlight includesKey: aWorkSession)
+					and: [ self probesAgain add: aWorkSession.
+						true ] ].
+	isInFlight ifFalse: [ self forkProbeOf: aWorkSession ]
+]
+
+{ #category : 'installations' }
+GtLWorkbenchMonitor >> probeInstallations [
+	self installationClaims keys copy
+		do: [ :aPath | 
+			| aDirectory |
+			aDirectory := workbench layout root fileSystem referenceTo: aPath.
+			self installationClaims
+				at: aPath
+				put: ((GtLImageInstallation new directory: aDirectory)
+						liveClaimsWith: self environment processRunner) asArray ]
+]
+
+{ #category : 'ports' }
+GtLWorkbenchMonitor >> probePortRange [
+	"Every port of the ranges and the claimed ports outside them (GtLPortAllocator>>#portsToProbe). A port of an image that does not respond is not connected to: the image cannot close what it accepts, and every connection uses up its external semaphores until it fails."
+
+	| theUnanswered |
+	theUnanswered := self portsOfImagesNotResponding asSet.
+	listeningPorts := (workbench portAllocator portsToProbe
+			select: [ :each | 
+				(theUnanswered includes: each)
+					or: [ self environment portProbe isListening: each ] ]) asSet
+]
+
+{ #category : 'ports' }
+GtLWorkbenchMonitor >> probePortRangeInBackground [
+	| aBlock |
+	(portRangeProbe notNil and: [ portRangeProbe isTerminated not ])
+		ifTrue: [ ^ self ].
+	aBlock := [ self protect: [ self probePortRange ] in: 'probe of the ports'.
+		self protect: [ self probeInstallations ] in: 'probe of the copy sources' ].
+	portRangeProbe := self environment scheduler
+			newProcessFor: aBlock
+			named: 'GtL probe of the ports'
+			priority: workbench settings backgroundPriority.
+	portRangeProbe ifNil: [ ^ aBlock value ].
+	portRangeProbe resume
+]
+
+{ #category : 'private' }
+GtLWorkbenchMonitor >> probesAgain [
+	"The work sessions to probe once more when their probe in flight ended."
+
+	^ probesAgain ifNil: [ probesAgain := IdentitySet new ]
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> protect: aBlock in: aString [
+	^ aBlock
+		on: Error
+		do: [ :anError | 
+			self noteError: aString , ': ' , anError messageText asString.
+			nil ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
+	"Only the lease holder re-marks the worlds of an image: a reader never changes what the holder's images show."
+
+	| theFacts isChanged |
+	theFacts := self factsFor: aWorkSession.
+	isChanged := aWorkSession facts isNil
+			or: [ (aWorkSession facts sameFactsAs: theFacts) not ].
+	aWorkSession facts: theFacts.
+	aWorkSession observeState.
+	aWorkSession workbench mayWrite ifTrue: [ aWorkSession remarkWorldsIfChanged ].
+	isChanged ifTrue: [ aWorkSession announceAspect: #status ].
+	^ aWorkSession status
+]
+
+{ #category : 'transcripts' }
+GtLWorkbenchMonitor >> readTranscripts [
+	"At most transcriptChunksPerTick chunks per conversation and tick: a first read of a big transcript is spread over ticks and never delays hooks or probes. A changed agent title or agent colour is persisted, never into a busy work session: the write waits until its operation ended."
+
+	workbench workSessions
+		do: [ :aWorkSession | 
+			aWorkSession conversations
+				do: [ :aConversation | 
+					| aTitle hasNewColor |
+					aTitle := aConversation title.
+					(self
+						protect: [ aWorkSession
+								readActivityOf: aConversation
+								maxChunks: workbench settings transcriptChunksPerTick ]
+						in: 'transcript of ' , aWorkSession name asString) = true
+						ifTrue: [ aWorkSession announceAspect: #activity.
+							hasNewColor := aWorkSession adoptAgentColorOf: aConversation.
+							(hasNewColor or: [ aConversation title ~= aTitle ])
+								ifTrue: [ self pendingTitleWrites add: aWorkSession ] ].
+					self noteBacklogOf: aConversation ].
+			self writePendingTitleOf: aWorkSession ]
+]
+
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> recordEndOf: aRun in: aWorkSession [
+	"A started run whose process is gone ended without a SessionEnd hook (a crash, a closed terminal): the monitor writes that end, never into a busy work session."
+
+	(aWorkSession isBusy or: [ aWorkSession isReadOnly ]) ifTrue: [ ^ self ].
+	(aWorkSession spec launchMode capabilities at: #hasProcess ifAbsent: [ false ])
+		ifFalse: [ ^ self ].
+	aWorkSession
+		critical: [ aRun endBecause: 'the agent process is gone' at: self environment now.
+			aWorkSession writeDescriptor ]
+		ifLocked: [ nil ]
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> resourcePeriod [
+	^ workbench settings monitorPeriod * 12
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> rssKilobytesOf: aWorkSession [
+	| aResult |
+	(aWorkSession facts notNil and: [ aWorkSession facts imageAlive ])
+		ifFalse: [ ^ nil ].
+	aWorkSession imageIdentity ifNil: [ ^ nil ].
+	aResult := self environment processRunner
+			runShort: (GtLCommand
+					executable: '/bin/ps'
+					arguments: {'-o'.
+							'rss='.
+							'-p'.
+							aWorkSession imageIdentity pid printString}).
+	^ aResult isSuccess
+		ifTrue: [ aResult output trimBoth asInteger ]
+		ifFalse: [ nil ]
+]
+
+{ #category : 'initialization' }
+GtLWorkbenchMonitor >> setWorkbench: aWorkbench [
+	workbench := aWorkbench.
+	running := false.
+	errors := OrderedCollection new.
+	ticks := 0.
+	probesInFlight := Dictionary new.
+	probeMutex := Mutex new.
+	transcriptBacklog := Dictionary new
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> start [
+	self isRunning ifTrue: [ ^ self ].
+	workbench deactivationReason
+		ifNotNil: [ :aReason | ^ self noteError: 'monitor not started: ' , aReason ].
+	running := true.
+	workbench lease startRenewing.
+	process := [ [ running ]
+			whileTrue: [ self protect: [ self tick ] in: 'tick'.
+				(Delay forMilliseconds: workbench settings transcriptPeriod asMilliSeconds)
+					wait ] ]
+			forkAt: workbench settings backgroundPriority
+			named: 'GtL workbench monitor'
+]
+
+{ #category : 'resources' }
+GtLWorkbenchMonitor >> startDiskUsageOf: aWorkSession [
+	| aDirectory |
+	aDirectory := (self measurementsDirectoryOf: aWorkSession)
+			ensureCreateDirectory.
+	self environment processRunner
+		startLong: ((GtLCommand
+				executable: '/usr/bin/du'
+				arguments: {'-sk'.
+						aWorkSession directory fullName})
+				logFile: aDirectory / 'du.out';
+				yourself)
+		exitCodeFile: aDirectory / 'du.exit'
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> stop [
+	running := false.
+	workbench lease stopRenewing.
+	process ifNotNil: [ :aProcess | aProcess terminate ].
+	process := nil.
+	probeMutex
+		critical: [ self probesAgain removeAll.
+			probesInFlight values do: [ :each | each key terminate ].
+			probesInFlight removeAll ]
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> stopProbesOlderThan: aDuration [
+	| theStale |
+	theStale := probeMutex
+			critical: [ probesInFlight associations
+					select: [ :each | DateAndTime now - each value value > aDuration ] ].
+	theStale
+		do: [ :each | 
+			self noteError: 'probe of ' , each key name asString , ' timed out'.
+			each value key terminate ]
+]
+
+{ #category : 'identities' }
+GtLWorkbenchMonitor >> takesTheLastIdentityScanOf: aWorkSession [
+	"A run that ended before its id was found (a short run, whose agent wrote its files late) is scanned once more after its end, and only once."
+
+	| aRun |
+	aRun := aWorkSession runAwaitingCapturedIdentity ifNil: [ ^ false ].
+	aRun hasEnded ifFalse: [ ^ false ].
+	(self lastIdentityScans includes: aRun launchId) ifTrue: [ ^ false ].
+	self lastIdentityScans add: aRun launchId.
+	^ true
+]
+
+{ #category : 'running' }
+GtLWorkbenchMonitor >> tick [
+	"Hook records, captured ids and transcripts on every tick, probes and the trash sweep on their own cadence, resources every minute. A manager that does not hold the lease watches but writes nothing: no records consumed, no ids captured, no measurements, no sweep. The lease has its own renewal process while the monitor runs; a monitor driven tick by tick renews it here."
+
+	| mayWrite isProbeDue |
+	ticks := ticks + 1.
+	isProbeDue := self isProbeDue.
+	(isProbeDue and: [ workbench lease isRenewing not ])
+		ifTrue: [ workbench lease renew ].
+	mayWrite := workbench mayWrite.
+	mayWrite
+		ifTrue: [ self consumeRegistry.
+			self captureIdentities ].
+	self readTranscripts.
+	isProbeDue
+		ifTrue: [ self probeAllInBackground.
+			mayWrite
+				ifTrue: [ self
+						protect: [ workbench sweepTrash do: [ :each | self noteError: each ] ]
+						in: 'trash sweep' ] ].
+	(mayWrite and: [ self isResourceMeasureDue ]) ifTrue: [ self measureResources ].
+	self announceChange
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchMonitor >> ticks [
+	^ ticks
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchMonitor >> workbench [
+	^ workbench
+]
+
+{ #category : 'transcripts' }
+GtLWorkbenchMonitor >> writePendingTitleOf: aWorkSession [
+	((self pendingTitleWrites includes: aWorkSession)
+		and: [ aWorkSession isBusy not ]) ifFalse: [ ^ self ].
+	self pendingTitleWrites remove: aWorkSession.
+	self
+		protect: [ aWorkSession writeDescriptor ]
+		in: 'activity snapshot of ' , aWorkSession name asString
+]

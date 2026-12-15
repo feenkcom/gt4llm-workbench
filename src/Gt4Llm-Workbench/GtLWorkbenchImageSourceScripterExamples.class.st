@@ -1,0 +1,122 @@
+"
+I am the Scripter examples of the request form's image choices: the local build (the New session default) and the copy of an installation, hosted as GT hosts the form (an inspector on the request), on a fake workbench.
+"
+Class {
+	#name : 'GtLWorkbenchImageSourceScripterExamples',
+	#superclass : 'Object',
+	#category : 'Gt4Llm-Workbench-Examples',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Examples'
+}
+
+{ #category : 'examples' }
+GtLWorkbenchImageSourceScripterExamples >> formOffersLocalBuildAndCopyOfAnInstallation [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.4 agent-workbench/request-1.11 the form offers the local build (the profile''s version field) and the copy of an installation (its folder field); the copy is typed into, validated and created'>
+	| aWorkbench aScripter aForm aLocalBuildId aCopyId |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	GtLWorkbenchImageSourceExamples new
+		sourceInstallationAt: (aWorkbench layout root fileSystem / 'installations' / 'gt-dev')
+				ensureCreateDirectory.
+	aLocalBuildId := self scripterExamples
+			idOfProfileNamed: 'GT local build + Claude in Terminal'
+			in: aWorkbench.
+	aCopyId := self scripterExamples
+			idOfProfileNamed: 'Copy of an installation + Claude in Terminal'
+			in: aWorkbench.
+	aScripter := self scripterExamples
+			scripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
+			model: aWorkbench.
+	aForm := self scripterExamples formIn: aScripter.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Choose the local build profile';
+				id: aLocalBuildId ].
+	self assert: aForm imageChoice equals: #localBuild.
+	self assert: aForm imageText equals: 'bleeding-edge'.
+	self assert: aForm isImageFieldVisible.
+	self
+		assert: (aForm imageCaptionText
+				beginsWith: 'Local build: Version to build: bleeding-edge, latest-release or vX.Y.Z').
+	self
+		assert: ((self scripterExamples previewTextsOf: aForm)
+				includes: 'Build image (gt-installer local-build bleeding-edge)').
+	self assert: aForm problemTexts isEmpty.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Copy an installation instead';
+				id: #copyOfInstallation ].
+	self assert: aForm imageChoice equals: #copyOfInstallation.
+	self assert: aForm imageText equals: ''.
+	self
+		assert: (aForm imageCaptionText
+				beginsWith: 'Copy of an installation: Installation to copy').
+	self
+		assert: (aForm problemTexts
+				anySatisfy: [ :each | each includesSubstring: 'choose the installation to copy' ]).
+	self assert: aForm isCreateEnabled not.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Focus the installation folder';
+				id: #imageValue ].
+	aScripter
+		typeStep: [ :s | 
+			s
+				label: 'Type the installation to copy';
+				text: '/installations/gt-dev' ].
+	aScripter pulseUntilReady.
+	self
+		assert: aForm request spec imageSource label
+		equals: 'copy of /installations/gt-dev'.
+	self assert: aForm problemTexts isEmpty.
+	self
+		assert: ((self scripterExamples previewTextsOf: aForm)
+				includes: 'Copy files (APFS clone where possible)').
+	self assert: aForm isCreateEnabled.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Create';
+				id: #create ].
+	aScripter pulseUntilReady.
+	self assert: aWorkbench workSessions size equals: 1.
+	self
+		assert: aWorkbench workSessions first installation buildKind
+		equals: 'copy'.
+	self assert: aScripter element pages size equals: 2.
+	self scripterExamples assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchImageSourceScripterExamples >> scripterExamples [
+	^ GtLWorkbenchScripterExamples new
+]
+
+{ #category : 'examples' }
+GtLWorkbenchImageSourceScripterExamples >> toolbarUpdatesAStoppedCopy [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-10.4 a stopped copy offers Refresh image and Update image in its tool; Update copies the installation again and starts the image'>
+	| aWorkbench aWorkSession aScripter aHeader |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aWorkSession := GtLWorkbenchImageSourceExamples new stoppedCopyIn: aWorkbench.
+	aScripter := self scripterExamples toolOn: aWorkSession.
+	aHeader := self scripterExamples headerIn: aScripter.
+	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
+	self
+		assert: aHeader lifecycleIds asArray
+		equals: #(#startImage #gatherChanges #refreshImage #updateImage #changeCodeSync #delete #deleteWithAgentFolder).
+	self scripterExamples clickLifecycleAction: #updateImage in: aScripter.
+	self assert: aWorkSession queue lastOperation kindKey equals: #updateImage.
+	self assert: aWorkSession queue lastOperation isDone.
+	self
+		assert: (aWorkSession installation directory / 'GlamorousToolkit.changes') contents
+		equals: 'changes of the source image, updated'.
+	self assert: aWorkSession status state equals: GtLWorkSessionState running.
+	self assert: (aHeader lifecycleIds includes: #stopImage).
+	self scripterExamples assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]

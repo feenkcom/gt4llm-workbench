@@ -1,0 +1,343 @@
+"
+I am the glance status of a work session, the one badge that the header, the Sessions list and the Table show, so that the user sees at once what a work session does and whether it needs them: busy, not probed, failed, not responding, starting, stopped, agent unknown, asked you, working, ready for input, done or idle, with a reason. I am derived from the work session's status (state, facts, agent state) and the transcript's running tool by my class-side rules, in order: the first that matches wins. Each kind has a reserved colour that no work session colour of the palette uses, and says which facts it is built from.
+"
+Class {
+	#name : 'GtLGlanceStatus',
+	#superclass : 'Object',
+	#instVars : [
+		'key',
+		'label',
+		'color',
+		'builtFrom',
+		'reason'
+	],
+	#category : 'Gt4Llm-Workbench-Status',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Status'
+}
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> agentUnknown [
+	^ self
+		key: #agentUnknown
+		label: 'Agent unknown'
+		color: '57534E'
+		builtFrom: 'the image runs, but the monitor cannot tell whether the agent run is alive (its liveness is unknown)'
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus class >> all [
+	"Each status once, in the order of the rules that derive them."
+
+	| theStatuses |
+	theStatuses := OrderedCollection new.
+	self rules
+		do: [ :aRule | 
+			(theStatuses anySatisfy: [ :each | each key = aRule key key ])
+				ifFalse: [ theStatuses add: aRule key ] ].
+	^ theStatuses asArray
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> asked [
+	^ self
+		key: #asked
+		label: 'Asked you'
+		color: 'B45309'
+		builtFrom: 'an alive agent run that waits for a permission (Notification hook, ACP permission request, liveness) or runs a question tool (the transcript''s running tool, AskUserQuestion)'
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> askedReasonOf: aStatus activity: anActivity [
+	| aTool |
+	aStatus agentState = #needsPermission
+		ifTrue: [ ^ 'the agent waits for your permission' ].
+	(#(#working #starting) includes: aStatus agentState) ifFalse: [ ^ nil ].
+	aTool := anActivity ifNotNil: [ anActivity currentTool ].
+	^ (self questionToolNames includes: aTool)
+		ifTrue: [ 'the agent asked you a question (' , aTool , ')' ]
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> busy [
+	^ self
+		key: #busy
+		label: 'Busy'
+		color: '86198F'
+		builtFrom: 'an operation of the workbench runs on the session (the queue''s current operation)'
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> crashReasonOf: aStatus [
+	"An image that quit by itself is stopped, not failed."
+
+	aStatus isImageAlive ifTrue: [ ^ nil ].
+	^ aStatus facts crash
+		ifNotNil: [ :anEnd | anEnd isCrash ifTrue: [ 'crashed: ' , anEnd reason ] ]
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> done [
+	^ self
+		key: #done
+		label: 'Done'
+		color: '134E4A'
+		builtFrom: 'the image runs and the latest agent run ended (its end recorded by the monitor)'
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> failed [
+	^ self
+		key: #failed
+		label: 'Failed'
+		color: '881337'
+		builtFrom: 'the state is Descriptor problem, Startup failed, Conflict, Incomplete or Image down with the agent alive; or the image crashed (its crash facts); or the latest agent launch failed (its outcome)'
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> failedStateKeys [
+	^ #(#descriptorProblem #startupFailed #conflict #incomplete #imageDownAgentAlive)
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> failedStateReasonOf: aStatus [
+	^ (self failedStateKeys includes: aStatus state key)
+		ifTrue: [ aStatus state label , ': ' , aStatus reason ]
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> fromStatus: aStatus activity: anActivity [
+	"The first rule that answers a reason wins; the last rule always does."
+
+	self rules
+		do: [ :aRule | 
+			(aRule value value: aStatus value: anActivity)
+				ifNotNil: [ :aReason | ^ aRule key withReason: aReason ] ].
+	^ self idle withReason: aStatus reason
+]
+
+{ #category : 'views' }
+GtLGlanceStatus class >> gtStatusesFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Statuses';
+		priority: 10;
+		question: 'Which statuses can a work session show at a glance, in which reserved colour, and from which facts is each one built (the first that matches wins)?';
+		items: [ self all ];
+		column: 'Status'
+			stencil: [ :each | GtLGlanceStatusBadgeElement new status: each ]
+			width: 120;
+		column: 'Built from' text: [ :each | each builtFrom ]
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> idle [
+	^ self
+		key: #idle
+		label: 'Idle'
+		color: '64748B'
+		builtFrom: 'the image runs and no agent run was started'
+]
+
+{ #category : 'instance creation' }
+GtLGlanceStatus class >> key: aSymbol label: aString color: aHexString builtFrom: aDescription [
+	^ self new
+		setKey: aSymbol
+		label: aString
+		color: (Color fromHexString: aHexString)
+		builtFrom: aDescription
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> notResponding [
+	^ self
+		key: #notResponding
+		label: 'Not responding'
+		color: '1C1917'
+		builtFrom: 'the state is Not responding: the image process is alive, but its pulse says its processes at priority 40 and below have not run'
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus class >> questionToolNames [
+	^ #('AskUserQuestion')
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> readyForInput [
+	^ self
+		key: #readyForInput
+		label: 'Ready for input'
+		color: '3F6212'
+		builtFrom: 'an alive agent run that waits for your prompt: an ACP session that is not prompting, the end of a turn (Stop hook), or a run started without a prompt that has not been sent one yet'
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> rules [
+	"In the order of derivation, status -> a block that answers the reason when the status matches, else nil."
+
+	^ {self busy
+			-> [ :aStatus :anActivity | aStatus isBusy ifTrue: [ aStatus reason ] ].
+		self unknown
+			-> [ :aStatus :anActivity | aStatus facts isNil ifTrue: [ aStatus reason ] ].
+		self failed -> [ :aStatus :anActivity | self failedStateReasonOf: aStatus ].
+		self notResponding
+			-> [ :aStatus :anActivity | aStatus state key = #unresponsive ifTrue: [ aStatus reason ] ].
+		self starting
+			-> [ :aStatus :anActivity | aStatus state key = #starting ifTrue: [ aStatus reason ] ].
+		self failed -> [ :aStatus :anActivity | self crashReasonOf: aStatus ].
+		self stopped
+			-> [ :aStatus :anActivity | aStatus isImageAlive ifFalse: [ aStatus reason ] ].
+		self agentUnknown
+			-> [ :aStatus :anActivity | 
+				aStatus agentState = #unknown
+					ifTrue: [ 'the image runs; the monitor cannot tell whether the agent run is alive' ] ].
+		self asked
+			-> [ :aStatus :anActivity | self askedReasonOf: aStatus activity: anActivity ].
+		self working
+			-> [ :aStatus :anActivity | 
+				(#(#working #starting) includes: aStatus agentState)
+					ifTrue: [ self workingReasonOf: anActivity ] ].
+		self readyForInput
+			-> [ :aStatus :anActivity | 
+				aStatus agentState = #waitingForYou
+					ifTrue: [ 'the agent waits for your prompt' ] ].
+		self failed
+			-> [ :aStatus :anActivity | aStatus agentState = #launchFailed ifTrue: [ 'the latest agent launch failed' ] ].
+		self done
+			-> [ :aStatus :anActivity | 
+				aStatus agentState = #ended
+					ifTrue: [ 'the agent run ended; the image still runs' ] ].
+		self idle
+			-> [ :aStatus :anActivity | aStatus state label , ': the image runs; no agent run was started' ]}
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> starting [
+	^ self
+		key: #starting
+		label: 'Starting'
+		color: '0E7490'
+		builtFrom: 'the state is Starting: the image process is alive and has not reported ready (its status file)'
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> stopped [
+	^ self
+		key: #stopped
+		label: 'Stopped'
+		color: '9CA3AF'
+		builtFrom: 'no image process and no alive agent run'
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> unknown [
+	^ self
+		key: #unknown
+		label: 'Not probed'
+		color: 'D1D5DB'
+		builtFrom: 'no facts yet: the monitor has not probed the session'
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> working [
+	^ self
+		key: #working
+		label: 'Working'
+		color: '3730A3'
+		builtFrom: 'an alive agent run whose latest event is not the end of a turn (prompt submitted, tool use; the transcript''s running tool; ACP prompting)'
+]
+
+{ #category : 'deriving' }
+GtLGlanceStatus class >> workingReasonOf: anActivity [
+	^ (anActivity ifNotNil: [ anActivity currentTool ])
+		ifNil: [ 'the agent run is alive and has not ended its turn' ]
+		ifNotNil: [ :aTool | 'running ' , aTool ]
+]
+
+{ #category : 'comparing' }
+GtLGlanceStatus >> = anObject [
+	^ self class = anObject class and: [ key = anObject key ]
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> builtFrom [
+	^ builtFrom
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> color [
+	^ color
+]
+
+{ #category : 'views' }
+GtLGlanceStatus >> gtStatusFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Status';
+		priority: 10;
+		question: 'What does this status say about the work session, why, and from which facts is it built?';
+		items: [ {'Status' -> label.
+				'Reason' -> reason.
+				'Built from' -> builtFrom.
+				'Colour' -> color} ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 90;
+		column: 'Value' text: [ :each | each value ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'comparing' }
+GtLGlanceStatus >> hash [
+	^ key hash
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> key [
+	^ key
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> label [
+	^ label
+]
+
+{ #category : 'printing' }
+GtLGlanceStatus >> printOn: aStream [
+	aStream nextPutAll: label.
+	reason
+		ifNotEmpty: [ aStream
+				nextPutAll: ' · ';
+				nextPutAll: reason ]
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> reason [
+	^ reason
+]
+
+{ #category : 'initialization' }
+GtLGlanceStatus >> setKey: aSymbol label: aString color: aColor builtFrom: aDescription [
+	key := aSymbol.
+	label := aString.
+	color := aColor.
+	builtFrom := aDescription.
+	reason := ''
+]
+
+{ #category : 'initialization' }
+GtLGlanceStatus >> setReason: aString [
+	reason := aString
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> textColor [
+	"Light badges get dark text, dark badges white text."
+
+	^ color luminance > 0.5 ifTrue: [ Color black ] ifFalse: [ Color white ]
+]
+
+{ #category : 'copying' }
+GtLGlanceStatus >> withReason: aString [
+	^ self copy setReason: aString
+]

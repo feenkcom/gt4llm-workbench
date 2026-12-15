@@ -1,0 +1,208 @@
+"
+I am pulse.json, written every few seconds by a session image's watchdog from a process just below the timer's priority: when I was written, the VM session, when a process last ran at each watched priority level, and what failed in the watchdog since its last pulse. A fresh pulse with an old level says that the image is alive but starved, and names the process that keeps it busy; an old pulse says that the VM runs no Smalltalk at all. The manager reads me to tell Running from Not responding, and for how long.
+"
+Class {
+	#name : 'GtLImagePulse',
+	#superclass : 'Object',
+	#instVars : [
+		'writtenAt',
+		'vmSessionId',
+		'levels',
+		'busyProcess',
+		'writeProblem'
+	],
+	#category : 'Gt4Llm-Workbench-Session-Model',
+	#package : 'Gt4Llm-Workbench-Session',
+	#tag : 'Model'
+}
+
+{ #category : 'accessing' }
+GtLImagePulse class >> fileName [
+	^ 'pulse.json'
+]
+
+{ #category : 'instance creation' }
+GtLImagePulse class >> readFromDirectory: aSessionDirectory [
+	| aFile |
+	aFile := aSessionDirectory / self fileName.
+	aFile exists ifFalse: [ ^ nil ].
+	^ self new readFrom: (GtLAtomicFile on: aFile) readJson
+]
+
+{ #category : 'printing' }
+GtLImagePulse class >> textOf: aDuration [
+	| theSeconds |
+	theSeconds := aDuration asSeconds.
+	theSeconds < 120 ifTrue: [ ^ theSeconds printString , ' s' ].
+	theSeconds < 7200 ifTrue: [ ^ (theSeconds // 60) printString , ' min' ].
+	^ (theSeconds // 3600) printString , ' h'
+]
+
+{ #category : 'instance creation' }
+GtLImagePulse class >> vmSessionId: aString writtenAt: aDateAndTime levels: aDictionary [
+	^ self new
+		setVmSessionId: aString
+		writtenAt: aDateAndTime
+		levels: aDictionary
+]
+
+{ #category : 'converting' }
+GtLImagePulse >> asDictionary [
+	| theLevels |
+	theLevels := OrderedDictionary new.
+	self levels
+		keysAndValuesDo: [ :aPriority :aTime | theLevels at: aPriority printString put: aTime printString ].
+	^ OrderedDictionary new
+		at: 'writtenAt' put: writtenAt printString;
+		at: 'vmSessionId' put: vmSessionId;
+		at: 'levels' put: theLevels;
+		at: 'busyProcess' put: busyProcess;
+		at: 'writeProblem' put: writeProblem;
+		yourself
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> busyProcess [
+	^ busyProcess
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> busyProcess: aDictionary [
+	busyProcess := aDictionary
+]
+
+{ #category : 'views' }
+GtLImagePulse >> busyProcessRows [
+	busyProcess ifNil: [ ^ #() ].
+	^ {'busy process'
+			-> ((busyProcess at: 'name' ifAbsent: [ '?' ]) asString , ' at priority '
+					, (busyProcess at: 'priority' ifAbsent: [ '?' ]) printString)}
+		, ((busyProcess at: 'frames' ifAbsent: [ #() ])
+				collect: [ :each | 'frame' -> each ])
+]
+
+{ #category : 'printing' }
+GtLImagePulse >> busyProcessText [
+	busyProcess ifNil: [ ^ '' ].
+	^ '; busy: ' , (busyProcess at: 'name' ifAbsent: [ 'a process' ]) asString
+		, ' at priority ' , (busyProcess at: 'priority' ifAbsent: [ '?' ]) printString
+]
+
+{ #category : 'views' }
+GtLImagePulse >> gtLevelsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Levels';
+		priority: 10;
+		question: 'When did the image''s processes at each watched priority last run, which process kept them busy, and did the watchdog fail since its last pulse?';
+		items: [ self levelRows , {'pulse written' -> writtenAt printString}
+				, self busyProcessRows
+				, (writeProblem
+						ifNil: [ #() ]
+						ifNotNil: [ :aProblem | {'failed since the last pulse' -> aProblem} ]) ];
+		column: 'Priority / fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value' text: [ :each | each value ]
+]
+
+{ #category : 'testing' }
+GtLImagePulse >> isSilentAt: aTime after: aDuration [
+	^ aTime - writtenAt > aDuration
+]
+
+{ #category : 'views' }
+GtLImagePulse >> levelRows [
+	^ self levels associations
+		collect: [ :each | 
+			('priority ' , each key printString)
+				-> (each value printString , ' (' , (self class textOf: writtenAt - each value)
+						, ' before the pulse)') ]
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> levels [
+	^ levels ifNil: [ levels := OrderedDictionary new ]
+]
+
+{ #category : 'printing' }
+GtLImagePulse >> printOn: aStream [
+	aStream
+		nextPutAll: 'pulse of ';
+		nextPutAll: vmSessionId asString;
+		nextPutAll: ' at ';
+		print: writtenAt
+]
+
+{ #category : 'querying' }
+GtLImagePulse >> problemAt: aTime after: aDuration [
+	"Why the image does not respond at aTime, or nil when its pulse is fresh and every watched priority ran within aDuration."
+
+	| theStarved |
+	(self isSilentAt: aTime after: aDuration)
+		ifTrue: [ ^ (self silenceTextAt: aTime)
+				, ': the VM runs no Smalltalk (stopped, blocked in a call, or busy at the timer''s priority)' ].
+	theStarved := self starvedLevelsAt: aTime after: aDuration.
+	theStarved ifEmpty: [ ^ nil ].
+	^ 'not responding for '
+		, (self class textOf: aTime - (self levels at: theStarved max))
+		, ': its processes at priority ' , theStarved max printString
+		, ' and below have not run' , self busyProcessText
+]
+
+{ #category : 'reading' }
+GtLImagePulse >> readFrom: aDictionary [
+	writtenAt := DateAndTime fromString: (aDictionary at: 'writtenAt').
+	vmSessionId := aDictionary at: 'vmSessionId' ifAbsent: [ nil ].
+	levels := OrderedDictionary new.
+	(aDictionary at: 'levels' ifAbsent: [ Dictionary new ])
+		keysAndValuesDo: [ :aPriority :aTime | levels at: aPriority asInteger put: (DateAndTime fromString: aTime) ].
+	busyProcess := aDictionary at: 'busyProcess' ifAbsent: [ nil ].
+	writeProblem := aDictionary at: 'writeProblem' ifAbsent: [ nil ]
+]
+
+{ #category : 'initialization' }
+GtLImagePulse >> setVmSessionId: aString writtenAt: aDateAndTime levels: aDictionary [
+	vmSessionId := aString.
+	writtenAt := aDateAndTime.
+	levels := aDictionary
+]
+
+{ #category : 'printing' }
+GtLImagePulse >> silenceTextAt: aTime [
+	^ 'no pulse for ' , (self class textOf: aTime - writtenAt)
+]
+
+{ #category : 'querying' }
+GtLImagePulse >> starvedLevelsAt: aTime after: aDuration [
+	"The watched priorities whose processes have not run for longer than aDuration: a process at a higher priority keeps them from running."
+
+	^ (self levels associations select: [ :each | aTime - each value > aDuration ])
+		collect: [ :each | each key ]
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> vmSessionId [
+	^ vmSessionId
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> writeProblem [
+	^ writeProblem
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> writeProblem: aString [
+	writeProblem := aString
+]
+
+{ #category : 'writing' }
+GtLImagePulse >> writeToDirectory: aSessionDirectory [
+	(GtLAtomicFile on: aSessionDirectory / self class fileName)
+		writeJson: self asDictionary
+]
+
+{ #category : 'accessing' }
+GtLImagePulse >> writtenAt [
+	^ writtenAt
+]

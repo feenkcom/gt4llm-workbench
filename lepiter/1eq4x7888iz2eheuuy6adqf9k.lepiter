@@ -1,0 +1,335 @@
+{
+	"__schema" : "4.1",
+	"__type" : "page",
+	"children" : {
+		"__type" : "snippets",
+		"items" : [
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.552971+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.552971+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "/qxZyCbiTJmfthzT+ea0ag=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "The Agent Workbench is a Glamorous Toolkit tool for working on several tasks in parallel, each with its own GT image and its own coding agent, from one GT image that stays in control. This page explains how it is built and why. [[Agent Workbench: scripting]] shows how to drive it from code, and [[Agent Workbench: reference]] describes every part in detail."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.558113+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.558113+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "yybHhG8MS9OQHlLDWO6p9A=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# What it is for\n\nA developer often has several tasks at once: fix a parser, try a refactoring, let an agent explore an idea. Each needs a live image, and an agent changing an image must not disturb the others. The workbench gives each task a **work session**: a GT image of its own (the **session image**) and an agent of its own (Claude Code or Codex), connected to that image through the image's MCP server.\n\nOne **manager image** runs the workbench. It creates, watches, stops, resumes and deletes the work sessions, and shows live what each does: its state, what the agent works on, the context it uses, its tool calls and its conversation. The user acts at any moment: answer a permission, send a prompt, stop an agent, gather the code changes of an image.\n\nPeople use it from the UI of the manager image, once the workbench is enabled there: the **Work sessions** card in GT's Start section, the workbench tool and the work session tool. Scripts use the same object API ({{gtClass:GtLWorkbench}}, {{gtClass:GtLWorkSessionRequest}}, {{gtClass:GtLWorkSession}}), and take the image's workbench from one entry point, `GtLWorkbenchActivation workbench`. The manager image's own agent, the **manager agent**, uses MCP tools built on that API, and a skill page that teaches it how ([[Agent Workbench: controlling work sessions (skill)]]). It controls the workbench when the user asks, never on its own initiative. Other agents can create work sessions as sub-agents too, but it is not the usual way to create sub-agents: it is for when the user explicitly asks for it.\n\n**Getting started.** Load the code into a GT image (GT v1.1.722 or newer) with Metacello from its repository, gt4llm-workbench, and register the Lepiter database that holds these pages with `GtLWorkbenchLepiterRegistration current register`; [[Agent Workbench: enabling, UI, extensions and testing (reference)]] has both. Then enable the workbench once in the image meant to be the manager: the toggle in the Coder of {{gtClass:GtLWorkbenchActivation}}, or `GtLWorkbenchActivation enable`. The Work sessions card then appears in GT's Start section, and New session opens the form.\n\nThe code, these pages and the documents for developers are the repository gt4llm-workbench. It depends on gt4llm, never the other way round. Its baseline, {{gtClass:BaselineOfGt4LlmWorkbench}}, loads two packages and an optional third. `Gt4Llm-Workbench` runs in the manager image. `Gt4Llm-Workbench-Session` runs in the manager and in every session image. The session package is self-contained, so it also works in older GT releases. The optional `Gt4Llm-Workbench-Requirements` links the examples to the requirements they check."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.571607+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.571607+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "A968LswITqiGt2RfT1NSpw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Main concepts\n\n- **Workbench** ({{gtClass:GtLWorkbench}}): the root object and the API. It owns one root folder, its settings, profiles, work sessions and monitor. All its mutating calls answer operations.\n- **Work session** ({{gtClass:GtLWorkSession}}): one task. Its folder `sessions/<name>/` is its identity. It has an installation, a session image, its services (MCP, control channel), its agent part and its journal.\n- **Profile** ({{gtClass:GtLWorkbenchProfile}}): a template for new work sessions, such as \"GT release + Claude in Terminal\", \"GT local build + Codex through ACP\" or \"Worker image (no agent)\". A client package adds its own.\n- **Request** ({{gtClass:GtLWorkSessionRequest}}): what the user asks for. It starts from a copy of a profile's template and is edited part by part, by the New session form or by a script. It validates itself and previews the exact Create.\n- **Spec** ({{gtClass:GtLWorkSessionSpec}}): the resolved plan of one work session, frozen at Create and saved in `session.json`. Its image part is what the session image reads and runs; its agent part is what the manager launches.\n- **Session image**: a separate GT installation and VM. It starts from `startup.st`, which runs the spec's startup steps ({{gtClass:GtLStartupRun}}): its MCP server, its PharoLink server, the marks on its windows.\n- **Agent kind** ({{gtClass:GtLAgentKind}}): the agent a work session runs, Claude Code ({{gtClass:GtLClaudeCodeAgentKind}}) or Codex ({{gtClass:GtLCodexAgentKind}}), with its own settings and its setup: for Claude Code how it runs ({{gtClass:GtLClaudeSetup}}: its Claude folder and the Claude settings the workbench writes for the session), for Codex its sign-in type. Where it runs, Terminal or ACP, is a second choice.\n- **Agent folder** ({{gtClass:GtLAgentFolder}}): the agent's working directory, with `CLAUDE.md`, `.claude/` and `.mcp.json` for Claude Code, or `AGENTS.md`, `.agents/skills/` and `.codex/` for Codex. The workbench writes it key by key and records what it owns, so the user's own edits are kept.\n- **Operation** ({{gtClass:GtLWorkSessionOperation}}): one run of a registered kind (Create, Start image, Continue, Stop agent, Delete, …) on one work session. It has steps, a trace and an outcome, and runs in the background through the work session's queue."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.577072+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-14T01:29:09.36645+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "4G+OYS+7Qv+ejwsKaBDLPw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The life of a work session\n\n1. **Create.** A request becomes a spec. Create provisions the installation (download a release, build locally, copy or reuse an installation), writes `session.json`, prepares the agent folder and brings in a conversation to continue, if one was chosen.\n2. **Start.** The manager writes `startup.st` and spawns the VM with it. The image runs its startup steps and writes `startup-status.json`; the manager waits for it to say ready.\n3. **The control channel.** The manager connects to the image's PharoLink server and checks that it reached the right image (its folder and VM session). It uses the channel to save and quit, open windows, drive ACP, answer permissions and sync code.\n4. **The agent.** In **Terminal**, the agent (Claude Code or Codex) runs in a Terminal window, started by a wrapper script with its own MCP configuration. **Through ACP**, the session image drives the agent through its ACP adapter in a chat tab of its own. Either way the agent talks to its image through the image's MCP server, never to the manager.\n5. **Watching.** The monitor probes each work session (ports, status files, process identity, pulse), reads the hook records the agent's hooks drop into the registry, and reads the agent's transcript (a Codex run without hooks gives its id and state through its rollout). The views show what it cached.\n6. **Stop.** Stop agent ends the agent, Stop image saves (only through a verified channel) and quits, Shut down does both. The folders stay, so a stopped work session can start again and continue its conversation.\n7. **Delete.** Delete renames the folder to the trash first, then removes it. It is refused while the image runs. When it would lose work that exists nowhere else (unsaved Epicea changes, uncommitted git work), the UI shows the loss and waits for Run, and the manager tools refuse it.\n\nWhen the manager image quits, the work sessions keep running by default, and the next start adopts them."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.579403+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.579403+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "lKFZ3wvcQ0GC4elZ16lO3A=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The root folder\n\nA workbench owns one root, `~/gt/workbench` by default ({{gtClass:GtLWorkbenchLayout}}):\n\n- `manager.lock`: the lease, which says which manager may write here.\n- `settings.json`: the workbench settings.\n- `categories.json`, `checkpoints.json`, `journal.jsonl`: the session groups, the Epicea checkpoints, the workbench journal.\n- `sessions/<name>/`: one work session, with `session.json`, `startup.st`, `startup-status.json`, `journal.jsonl`, `logs/`, `changes/` and the installation in `image/`.\n- `agents/<name>/`: the agent folders the workbench created.\n- `downloads/`, `exports/`: GT releases, installers and the ACP adapter; the workbench code a session image loads.\n- `registry/`: the hook records the agents drop.\n- `measurements/`, `backups/`, `trash/`: resource measurements, copies of older-format files, folders being deleted.\n\nThe manager's own agent folder is outside the root (`~/gt/Claude-manager` by default). Everything the manager needs after a restart is a file here, so the manager image is never saved for the workbench's sake."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.58235+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.58235+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "//27WoyXSnuMnteZ+1/oSA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Important decisions\n\nEach decision is described with its reasons in [[Agent Workbench: reference]].\n\n- **One manager per root.** Only the holder of the lease `manager.lock` writes under the root; another manager image is read-only and says why.\n- **A separate image per work session.** Parallel tasks need parallel live images: one crash or one busy image never stops the others.\n- **The transcript is the source of activity.** What the agent did is read from the agent's own transcript file (Claude Code's transcript, Codex's rollout), not from a protocol of the workbench.\n- **Hooks drop records into a registry.** The agent's hooks write small JSON files into `registry/`; the monitor consumes them. The agent never calls the manager.\n- **Versioned JSON formats.** Every JSON file declares its format; older files are migrated, newer ones are read-only, and unknown keys are kept.\n- **Code sync never downgrades a session image.** The manager pushes its workbench code into an image only when the image's is older, unless the session asks otherwise.\n- **Off by default.** The code can be part of GT without the workbench being active. Until `GtLWorkbenchActivation enable` runs in an image, it shows no card, runs nothing at startup, writes no file and starts no process."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.588144+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.588144+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "60N21v1bSEOLX05P4gjHGQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Main configurations\n\n- **Image sources.** A GT release (downloaded once), a new local build, a copy of an installation that is not running, or an existing installation used in place.\n- **Windows.** A GT window, no window yet (one can be opened later), or headless.\n- **The agent and where it runs.** Claude Code or Codex, each in Terminal or through ACP inside the session image; or no agent (worker images, image only). Each agent has its own settings: for Claude Code model, context, effort, permission mode and language; for Codex model, reasoning effort, approvals, sandbox and web search.\n- **How Claude Code runs.** One Claude folder per work session: Claude's default `~/.claude` of the agent's HOME, or another one the user keeps for another setup (`~/.claude-bedrock`, `~/.claude-custom`, …). It is typed in the New session form's Claude Code section, set by a profile, or given as the workbench's default (the setting `claudeFolder`). Its own settings decide the provider; the form names it as the folder its conversations come from, and Log in… logs it in. Apart from the folder, the Claude settings the workbench writes for the session into the agent folder: None by default, or Amazon Bedrock once the workbench setting \"Claude Code: Claude settings types offered\" (`claudeSignInTypes`) lists it, written into `.claude/settings.local.json` with defaults from the workbench settings and `~/.aws/config`. Since those settings come first, Bedrock chosen on a Claude folder that has Bedrock settings of its own replaces their profile, region and model ids: such a folder runs with None. A plain GT user sees only the folder, never Bedrock; a Bedrock-only workbench has no login.\n- **Codex sign-in types.** Codex's login in a Codex home (`~/.codex` by default), or the model of that home's `config.toml`, as the workbench's setting offers them.\n- **MCP delivery.** For Claude Code, strict by default: Claude sees only the servers of its run. Alternatively the run's servers plus the folder's and the user's, or the folder's `.mcp.json`. For Codex, the folder's `.codex/config.toml` in Terminal, the ACP request through ACP.\n- **Who writes the agent folder.** The manager at Create, or the session image at every start, through the same code path.\n- **Code sync.** Push the manager's workbench code, push only when the image's is older (the default), or keep the image's own code. Code changes move between images only on request: send at start, gather, sync, apply."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.593473+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.593473+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "QVaYvzpWSNq3T+ZmKHNnbQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Extending it\n\nA client package extends the workbench without editing it. Pragmas add **profiles**, **root layouts**, **operation kinds**, **At a glance cards**, **known MCP servers** and **form choices**. Subclasses add **image sources**, **Claude settings written for a session** and **Codex sign-in types**, **MCP servers and deliveries**, **agent configuration parts and writers**, **startup steps**, **manager hooks**, **code transfers**, **naming policies**, **worker exports**, **agent kinds** (a new coding agent, as Codex is) **and launch modes** and **platforms**. A persisted client part declares its own type in a `vendor.name` namespace, so a record never names a class.\n\nThe New session form is only one UI. Everything it does is an edit of {{gtClass:GtLWorkSessionRequest}}, so a client can build its own UI for just the parts it needs. Client-shaped examples in the package prove each extension point, for example {{gtClass:GtLExampleClientPart}} and {{gtClass:GtLExampleGatewayClaudeSetup}}."
+			}
+		]
+	},
+	"createEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"createTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.551396+01:00"
+		}
+	},
+	"editEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"editTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.551396+01:00"
+		}
+	},
+	"pageType" : {
+		"__type" : "namedPage",
+		"title" : "Agent Workbench: architecture"
+	},
+	"uid" : {
+		"__type" : "uuid",
+		"uuid" : "c8445fac-2a63-4a3a-b026-d0f26ff7cc17"
+	}
+}

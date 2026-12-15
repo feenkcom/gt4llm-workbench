@@ -1,0 +1,72 @@
+"
+I am the sendPrompt MCP tool: I give a work session's agent a prompt, continuing the current conversation or starting a new one; a refused prompt is an error with the reason.
+"
+Class {
+	#name : 'GtLSendPromptTool',
+	#superclass : 'GtLWorkbenchTool',
+	#category : 'Gt4Llm-Workbench-Manager',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Manager'
+}
+
+{ #category : 'accessing' }
+GtLSendPromptTool >> description [
+	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. A Claude in Terminal agent that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); a Claude through ACP agent that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
+]
+
+{ #category : 'executing' }
+GtLSendPromptTool >> launchFrom: theArguments [
+	| aPrompt |
+	aPrompt := theArguments at: 'prompt'.
+	(theArguments at: 'newConversation' ifAbsent: [ false ]) = true
+		ifFalse: [ ^ GtLAgentLaunch resumeWith: aPrompt ].
+	^ (GtLAgentLaunch newConversationWith: aPrompt)
+		onMcpServiceNamed: (theArguments at: 'mcpServiceName' ifAbsent: [ nil ]);
+		yourself
+]
+
+{ #category : 'magritte' }
+GtLSendPromptTool >> mcpServiceNameDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'MCP service name';
+		accessor: #mcpServiceName;
+		comment: 'For a new conversation: the name of the image''s MCP service to use (as in the ports of the summary, e.g. mcp or mcp-2); by default the first.'
+]
+
+{ #category : 'accessing' }
+GtLSendPromptTool >> name [
+	^ 'sendPrompt'
+]
+
+{ #category : 'magritte' }
+GtLSendPromptTool >> newConversationDescription [
+	<magritteDescription>
+	^ MABooleanDescription new
+		label: 'New conversation';
+		accessor: #newConversation;
+		comment: 'true starts a new conversation; by default the current conversation continues.'
+]
+
+{ #category : 'executing' }
+GtLSendPromptTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
+	^ self
+		workSessionIn: aToolCall
+		ifFound: [ :aWorkSession | self outcomeOf: (aWorkSession launch: (self launchFrom: aToolCall arguments)) ]
+]
+
+{ #category : 'magritte' }
+GtLSendPromptTool >> promptDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Prompt';
+		accessor: #prompt;
+		comment: 'The message to the agent.';
+		beRequired
+]
+
+{ #category : 'magritte' }
+GtLSendPromptTool >> workSessionIdDescription [
+	<magritteDescription>
+	^ self class workSessionIdDescription
+]

@@ -1,0 +1,872 @@
+{
+	"__schema" : "4.1",
+	"__type" : "page",
+	"children" : {
+		"__type" : "snippets",
+		"items" : [
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.793691+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.793691+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "41oupNrPSm2llkDbnZgndQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "This page teaches an agent in the manager image to control the Agent Workbench of this GT image: create work sessions (each with its own GT image and its own agent, Claude Code or Codex), give them prompts, wait for them, read their answers, stop and delete them, and inspect or debug them."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.796712+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.796712+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "q+b0wNPHS7WjBctxpwGgiA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Who reads it, and when to use it\n\nEvery agent that reads this page uses it only when the user explicitly asks for the workbench:\n- to use the Agent Workbench;\n- to create work sessions, or sub-agents that each run in their own GT image;\n- to inspect or debug work sessions.\n\nThe page reaches three kinds of agents:\n- **The workbench's manager agent** (Open the manager agent) gets it as a Claude Code skill in its folder, `.claude/skills/<name>/SKILL.md`, written from this page when the manager tools are served. Its rules file `.claude/rules/workbench.md` tells it to control the workbench through its tools when the user asks, and never to create work sessions on its own initiative.\n- **Another agent of the manager image**, such as one attached to it through a gt-image MCP server, reads it as this Lepiter page. Name the page in that agent's own instructions (its `CLAUDE.md`), so it reads the page only when the user asks for the workbench.\n- **The agent of a work session** gets it as a skill when its profile has a {{gtClass:GtLLepiterSkillPart}} for this page.\n\nCreating work sessions is not the usual way to create sub-agents. Without such a request, an agent uses its usual sub-agents. A work session costs a whole GT image (disk, memory, a VM) and starts in minutes, not seconds."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.800415+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.800415+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "WZYqiZOhSy+bn7KAssnJZg=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Rules\n\n- **Ask before deleting anything the user made.** That includes work sessions, agent folders, conversations and code changes. Delete only the work sessions you created in this task, and only when the user asked you to clean up or agreed to it.\n- **Never touch a work session the user did not ask about.** Always pass a `workSessionId`. `shutdownWorkSessions` without an id stops every work session, and `deleteUnusedWorkSessions` deletes every unused one: use them only when the user asks for exactly that.\n- **Never print secrets.** Do not show the values of environment variables, MCP headers, AWS or Bedrock settings, `.claude/settings.local.json`, a Codex home's `auth.json`, or the agent environment files. Names are fine; values are not.\n- **Prefer the tools.** Use the manager tools below when you have them. Use Smalltalk only where they do not reach, such as debugging.\n- **Wait the right way.** With the tools, wait with `waitUntilWorkSession`. In Smalltalk, wait only in a process of your own that handles `Error`, never in the UI process; the waits refuse the UI process.\n- **Report outcomes faithfully.** Say what each work session answered, what was refused and why, what failed, and what is still running. Never present a timeout, a refusal or a stale status as a success. Quote the reason the workbench gave.\n- **Leave the workbench's settings alone** unless the user asks: do not enable or disable the workbench, change its settings, or serve or stop the manager tools on your own."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.800521+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.800521+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "a1dmuD7xQ3C85ck8g6tpag=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# What you can use"
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.820827+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-14T01:30:53.417756+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "k/tfl65BS0edmfJRp0GOKg=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## The manager tools\n\nWhen the manager image serves its tools, you have an MCP server named `workbench` (in Claude Code the tools are `mcp__workbench__<name>`). By default it is the only MCP server the manager agent sees. Every tool answers a summary, or an error with the reason. A mutating tool only submits an operation and answers at once; wait for its effect with `waitUntilWorkSession`.\n\nA work session summary has `workSessionId`, `agent` (`claude`, `codex` or `none`), `runMode` (`terminal` or `acp`), `agentSessionId` (the agent's conversation: Claude's session id, Codex's thread id), `title`, `status`, `state`, `agentState`, `agentRunning`, `now` (what the agent does now), `workspace`, `agentFolder`, `ports`, `mcpUrl`, `lastAnswer` and `lastOutcome`.\n\n**Finding things:**\n- `listProfiles`: the profiles a work session can start from, what each starts (image source, `agent`, `runMode`, and for Claude Code the `claudeFolder` it runs with, as `~/…`), and which one `launchWorkSession` uses without a `profileName`. There are profiles for both agents, for example \"GT release + Codex in Terminal\".\n- `listWorkSessions`: the summaries of all work sessions, from what the monitor last observed.\n\n**Launching and prompting:**\n- `launchWorkSession`: starts a new work session with its own image and agent, and answers its summary at once while the session goes on in the background. Arguments:\n  - `prompt` (required): the agent's first message;\n  - `profileName`: a name from `listProfiles`;\n  - `agent`: `claude` (Claude Code) or `codex` (Codex), instead of the profile's agent; the run mode, title, prompt, image, instructions, MCP servers and folder choice stay, and the agent's own settings are its defaults. Ask the user which agent when it matters and the profile does not say;\n  - `runMode`: `terminal` (the agent in a terminal window) or `acp` (inside the session image, in its ACP tab), instead of the profile's; applied after `agent`, refused with the reason when the agent cannot run there. Neither `agent` nor `runMode` goes with `noAgent`;\n  - `title`: by default the first line of the prompt;\n  - `folderName`: `a-z`, digits and `-`, at most 64 characters, not an existing folder;\n  - `window`: `gtWindow`, `windowLater` (a GT VM that can open a window later) or `headless`; `withGtWindow` is its older true/false form;\n  - `releaseTag`: a GT release such as `v1.1.721`; `existingInstallation`: a GT installation to use in place;\n  - `existingAgentFolder`: run the agent in this folder; `instructions`: the text of the instructions file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex) instead of the profile's page;\n  - `noAgent`: true for an image without an agent (a worker);\n  - `mcpPort`: the port of the image's MCP server;\n  - `sendChangesAtStart`: `none`, `all`, or a checkpoint name: the manager's code changes the new image applies at its first start;\n  - `setup`: Smalltalk run in the session image once it is ready; its string answer replaces `{setup}` in the prompt, or is appended;\n  - `continueConversation`: the id of a conversation the agent keeps, to continue it in the new work session. Claude Code looks it up only in the Claude folder the new work session runs with, the `claudeFolder` of its profile in `listProfiles` (the folder of the profile's own setup, else its `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`, else `~/.claude` of the agent's HOME), and copies it into the new agent folder; there is no folder parameter: the profile decides. Codex looks it up in its Codex home.\n- `sendPrompt` (`workSessionId`, `prompt`; `newConversation`, `mcpServiceName`): sends a prompt to the agent of a **running** work session. By default it continues the current conversation; `newConversation: true` starts a new one. It is refused while the agent works, and while an agent in Terminal still runs, even when it waits for you in its terminal: stop it first. An agent through ACP that waits for you is continued directly.\n\n**Waiting:**\n- `waitUntilWorkSession` (`workSessionId`; `state`, `agentState`, `timeoutSeconds`): waits until the work session is in that state and/or its agent in that agent state, and answers the summary. It first waits for the operation you just submitted to end and be probed, so it never answers from the state before it.\n  - States: `unknown`, `busy`, `descriptorProblem`, `starting`, `startupFailed`, `unresponsive`, `running` (also matches an adopted running image), `adopted`, `incomplete`, `conflict`, `imageDownAgentAlive`, `stopped`.\n  - Agent states: `none`, `working`, `waitingForYou`, `needsPermission`, `unknown`, `ended`, `launchFailed`.\n  - The timeout is by default the image start timeout of the settings (120 s). A timeout is an error that says the state it is in; the work may still be going on. An error that says the target can no longer come (the operation failed or was refused, the session stopped, the agent ended) is final.\n\n**Stopping and deleting:**\n- `stopAgent` (`workSessionId`): stops the agent; the image keeps running, so a later `sendPrompt` continues the conversation.\n- `startWorkSession` (`workSessionId`): starts the image of a stopped work session, not its agent. Wait for `state: running`, then use `sendPrompt`.\n- `stopImage` (`workSessionId`): stops only the image, saving it when it can; refused, with what would be lost, when the plan would lose work.\n- `shutdownWorkSessions` (`workSessionId`, `blocking`): stops the agent and the image; the folders stay. `blocking: true` answers when the stops ended.\n- `deleteWorkSession` (`workSessionId`): deletes one stopped or incomplete work session; its folder goes to the trash, its agent folder is kept. Refused, with what would be lost, when work exists nowhere else.\n- `deleteUnusedWorkSessions` (`since`, ISO 8601 such as `2026-12-01T00:00:00+01:00`): deletes the stopped or incomplete work sessions nobody used since then (no creation, run or agent activity since); one whose deletion would lose work is refused with what it would lose.\n\n**Code:**\n- `gatherChanges` (`workSessionId`): gathers the session image's own code changes into the manager for review. Nothing is applied; the user applies them from the work session in GT.\n- `syncChanges` (`workSessionId`): sends all the manager's code changes to the running session image.\n- `updateImage` (`workSessionId`): replaces the image of a stopped work session with a fresh one of its source, carrying the session's own work.\n\nThe tools cannot answer a permission prompt. `needsPermission` means the agent waits for a person: tell the user which work session asks. A Codex agent in Terminal without the workbench's hooks reports no permission prompts: while it asks in its terminal, its state stays `working` (its rollout has a turn that has not ended), so when a Codex agent in Terminal works much longer than expected, tell the user to look at its terminal."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822203+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822203+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "os7XaqayTpex/0VIjhA2zw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Smalltalk, through a gt-image MCP server of the manager image\n\nWithout the manager tools, or to look deeper than they show, you can evaluate Smalltalk in the manager image when you have a gt-image MCP server connected to it. The manager agent has none by default. The scripting API is in [[Agent Workbench: scripting]].\n\nThrough a gt-image server, each evaluation starts with no variables:\n- declare the variables you use (`| aWorkbench aWorkSession |`); an assignment to an undeclared one is refused;\n- begin each evaluation with `aWorkbench := GtLWorkbenchActivation workbench.`, then find the work session again by its folder name (`aWorkbench workSessionNamed: '…'`);\n- to use an object of an earlier evaluation, keep the `objectId` of that answer and pass it back in `bindings`, with the name the code uses for it.\n\nThe one entry point is `GtLWorkbenchActivation workbench`:"
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "7hvQUfa0Tj2ftZep+Uc0SA=="
+				},
+				"code" : "\"Needs a gt-image MCP server of the manager image\"\rGtLWorkbenchActivation isEnabled."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "cWmTnJkRS/K0Zm8GAfIwtA=="
+				},
+				"code" : "\"Needs an enabled workbench\"\r| aWorkbench |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkbench workSessions collect: [ :each | each name -> each status ]."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.823791+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.823791+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "S2Ov3Ij9R1iNnoLdW2a+iQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "When the workbench is not enabled, `GtLWorkbenchActivation workbench` signals `GtLWorkbenchNotActivated`, whose text says why: the workbench is disabled in this image, enabled only from the next start, being disabled, this is a session image, or another live manager holds the root's lease. Tell the user that reason and stop there. Do not run `GtLWorkbenchActivation enable` unless the user asks you to: it makes this image the manager of the workbench's root (it takes the lease, starts the monitor, shows the card in every world). Never take over a root another manager holds.\n\nIn Smalltalk:\n- every mutating call (`create:`, `sendPrompt:`, `stopAgent`, `shutdown`, `delete`, …) answers an operation at once;\n- `whenEnded: [ :anOperation | … ]` runs once the operation ended and the monitor probed the work session again;\n- waits block their process. Never block an MCP evaluation for minutes: fork the wait in a process that handles `Error`, and keep its result in an object you can read again later."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.823816+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.823816+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "qSpBaJ3kSZi6KDdGSEGqVg=="
+				},
+				"code" : "\"Needs an enabled workbench and a work session with an agent; replace the folder name with the work session's\"\r| aWorkbench aWorkSession theAnswers |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\rtheAnswers := OrderedCollection new.\r[ [ aWorkSession sendPrompt: 'Run the parser examples and report the failures.'.\r\taWorkSession waitUntilAgentState: #waitingForYou within: 30 minutes.\r\ttheAnswers add: aWorkSession lastResponse text ]\r\ton: Error\r\tdo: [ :anError | theAnswers add: 'not answered: ' , anError description ] ] fork.\rtheAnswers"
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "78Z2CbNkScyNDwFujq93nA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "Keep the `objectId` of the answer, the collection `theAnswers`. Later, evaluate `theAnswers` with that `objectId` bound to the name `theAnswers` in `bindings`. Keep the handler as simple as possible: an error inside it is not handled any more, and an unhandled error in a fork of a headless image can quit the image."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.82426+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.82426+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "uDq+bPB+SO+SXQ/1xWe+8A=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Recipes"
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.826595+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.826595+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "h7SGrhDvRVaX0JPxI8VErA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Launch a work session with a prompt and wait for its answer\n\n1. `listProfiles`. Take the profile the user named, else the one `launchWorkSession` uses by default. Ask the user when the choice matters (Claude Code or Codex, a release or a local build, Terminal or ACP, a window or not).\n2. Write a self-contained prompt. A launched agent has no callback: its final message is all you get back, so ask it to end with the result you need, in a form you can use.\n3. `launchWorkSession` with `prompt`, `profileName` and a short `title`. Keep the `workSessionId` of the answer. A refusal (capacity, ports, a problem of the settings) is an error with the reason: report it.\n4. `waitUntilWorkSession` with `workSessionId`, `agentState: waitingForYou` and a generous `timeoutSeconds` (for example 900; the first start of a release downloads and unpacks it). On a timeout, call it again while the user's time allows; on a final error, debug (below).\n5. The answer is `lastAnswer` of that summary.\n\nWith Smalltalk the same is a request, `create:`, then a wait in a process of its own:"
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "SPuaejthRQKUhP+Q+EbfLQ=="
+				},
+				"code" : "\"Needs an enabled workbench; starts a session image\"\r| aWorkbench aRequest |\raWorkbench := GtLWorkbenchActivation workbench.\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Claude in Terminal');\r\ttitle: 'Parser fix';\r\tfolderName: 'parser-fix';\r\tprompt: 'Make the parser examples green. End with a list of the methods you changed.'.\raRequest validate ifEmpty: [ aWorkbench create: aRequest ]"
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "LXLMgQSgQmG0guukm19X9g=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "The answer is the Create operation, or the request's problems when it has some. Give the request its folder name, as here: the next evaluations find the work session by it (`aWorkbench workSessionNamed: 'parser-fix'`) once the Create has made the folder. The work session has no name before that, so `name` right after `create:` answers nil. A refused Create says why (`isRefused`, `refusalReason`)."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.828919+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.828919+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "ra8ZEwaESuaMCF1KZAHKaw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Fan out several work sessions as sub-agents\n\n1. Split the task into independent parts, one per work session. At most `maxRunningImages` images run at once (6 by default); a launch beyond that is refused with the reason.\n2. `launchWorkSession` for each part, with its own `title` and a self-contained `prompt` that ends with the result. Keep every `workSessionId`.\n3. `waitUntilWorkSession` for each, with `agentState: waitingForYou`. Collect each `lastAnswer`.\n4. To bring code back, `gatherChanges` for each work session whose image changed code. Tell the user the changes wait for review in each work session; you apply nothing.\n5. When the user wants them gone: `shutdownWorkSessions` with each `workSessionId` and `blocking: true`, then `deleteWorkSession` for each. Delete keeps each agent folder. A refusal says what would be lost: report it, do not force it.\n6. Report per work session: its title, its answer, what was refused or failed, and what is still running."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.832565+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.832565+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "h25ZTZXUTRip2YiI6hA8tQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Continue a conversation\n\n- **The same work session, image running.** `sendPrompt` with `workSessionId` and `prompt`, then wait for `waitingForYou` again.\n- **An agent in Terminal still running.** `sendPrompt` is refused while its run is alive: `stopAgent`, wait for `agentState: ended`, then `sendPrompt`.\n- **The work session is stopped.** `startWorkSession`, wait for `state: running`, then `sendPrompt`.\n- **\"No conversation to continue\".** `sendPrompt` with `newConversation: true` starts a new one.\n- **A conversation whose work session is gone.** `launchWorkSession` with `continueConversation` set to its id (an `agentSessionId`, or an id the user gives), and the same `agent` it ran with. For Claude Code the id is looked up only in the Claude folder the new work session runs with (the `claudeFolder` `listProfiles` gives for the profile). When it is not there the launch is refused with \"the Claude folder … has no conversation …\": tell the user which folder was searched and ask them either for the `profileName` of a profile whose `claudeFolder` has that conversation, or to start it from the New session form with that Claude folder. Never search other Claude folders yourself. Create copies the transcript into the new agent folder; for Codex, the first run resumes it by id in the new folder. The agent continues it with the prompt. A conversation whose run is still alive is refused: stop that agent first."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836776+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836776+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "MnRLbvJtS9ekkHiFN3gYQg=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "## Debug a work session\n\nStart with what the tools show, then look deeper with Smalltalk if you have it.\n\n1. `listWorkSessions`: the work session's `status`, `state`, `agentState`, `now` and `lastOutcome`.\n2. Its **status** and its **gates**: why it is in its state, and why an operation is refused. A stale status (the last probe failed) says so with its reason.\n3. Its **facts**: the last probe (process alive, ports listening, MCP answering, channel verified, pulse, crash).\n4. Its **operations**: the last one's steps, trace, failure and outcome. Traces hold variable names, never values.\n5. Its **journal**: every operation and state change, also from earlier managers.\n6. The **monitor's errors**: what went wrong in the background.\n7. The **startup status** and the **logs** when the image did not start: `startup-status.json`, `logs/startup.log` and `logs/image.log` in the session folder.\n\nIn GT, each of these is an inspector view: the work session's Facts, Gates, Operations, Journal, Services, Processes and Descriptor views; an operation's Steps, Trace, Failure and Outcome views; the workbench's Monitor view. Through a gt-image MCP server, read the same views with its view tool, or evaluate:"
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "5Ot197J6RbGIMVvf/QG+yQ=="
+				},
+				"code" : "\"Needs an enabled workbench; replace the folder name with the work session's\"\r| aWorkbench aWorkSession |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\r{\r\t'status' -> aWorkSession status.\r\t'reason' -> aWorkSession status reason.\r\t'stale' -> aWorkSession status isStale.\r\t'facts' -> aWorkSession facts.\r\t'problems' -> aWorkSession problems.\r\t'last operation' -> aWorkSession operations last.\r\t'its failure' -> aWorkSession operations last failure.\r\t'startup failure' -> aWorkSession startupFailure.\r\t'monitor errors' -> aWorkbench monitor errors }"
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "QwF1vZmpQ82Hd9NPCr02nQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "The answer is one array, because an evaluation answers only its last statement."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "CdzpxsnlTY+k88EH9xJofA=="
+				},
+				"code" : "\"Needs an enabled workbench; the last lines of the image's log, which its VM writes\"\r| aWorkSession aLog aLines |\raWorkSession := GtLWorkbenchActivation workbench workSessionNamed: 'session-20261212-0930-ab12'.\raLog := aWorkSession directory / 'logs' / 'image.log'.\raLines := aLog exists ifTrue: [ aLog contents lines ] ifFalse: [ #() ].\raLines last: (aLines size min: 40)."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "P8bl1aoISXS64KA/ayvuzQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "A work session whose image is not responding is not the same as a stopped one: `unresponsive` means the image runs but its pulse is silent. Report what you found and ask the user before you stop, kill or delete anything."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.838105+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.838105+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "RzD+QFVHS+SkZhTRpjUoww=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# More\n\n- [[Agent Workbench: architecture]]: the concepts and the life of a work session.\n- [[Agent Workbench: scripting]]: the scripts of the Smalltalk API.\n- [[Agent Workbench: reference]]: every part in detail, on four linked pages.\n- [[Agent Workbench: workbench, work sessions and operations (reference)]]: the states, operations, ports and files a debugging session meets.\n- [[Agent Workbench: agents (reference)]]: Claude Code and Codex, the agent folder, hooks, conversations and the manager tools."
+			}
+		]
+	},
+	"createEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"createTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.793357+01:00"
+		}
+	},
+	"editEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"editTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.793357+01:00"
+		}
+	},
+	"pageType" : {
+		"__type" : "namedPage",
+		"title" : "Agent Workbench: controlling work sessions (skill)"
+	},
+	"uid" : {
+		"__type" : "uuid",
+		"uuid" : "e5dc245e-a298-4fc9-90f0-8d4b3cbb6e2f"
+	}
+}
