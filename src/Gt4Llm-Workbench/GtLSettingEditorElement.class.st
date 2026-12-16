@@ -32,7 +32,30 @@ GtLSettingEditorElement class >> labelCellFor: aSetting [
 				id: ('description-' , aSetting key) asSymbol;
 				text: (aSetting description asRopedText
 						foreground: Color gray;
-						fontSize: 11))
+						fontSize: 11));
+		addChildren: (aSetting referencePageTitle
+				ifNil: [ #() ]
+				ifNotNil: [ {self referenceLinkFor: aSetting} ]);
+		yourself
+]
+
+{ #category : 'instance creation' }
+GtLSettingEditorElement class >> referenceLinkFor: aSetting [
+	"A link to the setting's reference page, in the font of the description; the page opens beside the Settings view."
+
+	^ BrLabel new
+		aptitude: (BrGlamorousLabelAptitude new
+				fontSize: 11;
+				foreground: BrGlamorousColors linkColor);
+		id: ('reference-' , aSetting key) asSymbol;
+		margin: (BlInsets top: 2);
+		text: 'See the page ' , aSetting referencePageTitle;
+		when: BlClickEvent
+			do: [ :anEvent | 
+				anEvent consumed: true.
+				aSetting referencePage
+					ifNotNil: [ :aPage | anEvent currentTarget phlow spawnObject: aPage ] ];
+		yourself
 ]
 
 { #category : 'instance creation' }

@@ -112,7 +112,7 @@ GtLWorkbenchRequestFormExamples >> agentFolderInsideTheSessionFolder [
 	aScripter := self scripterOnFormOf: aRequest.
 	self click: #insideSession in: aScripter.
 	self
-		assert: aRequest settings agentFolderPolicy formChoice
+		assert: aRequest draftSpec agentFolderPolicy formChoice
 		equals: #insideSession.
 	self click: #create in: aScripter.
 	aWorkSession := aRequest workbench workSessions anyOne.
@@ -129,8 +129,11 @@ GtLWorkbenchRequestFormExamples >> anotherImageMcpServerOfTheFormIsStartedByTheI
 	<gtLRequirement: 'agent-workbench/request-6.12 another MCP server of the image added in the New session form is started by the image at startup: the spec gets its Start MCP server step, and removing the server removes the step'>
 	| aRequest aWorkSession |
 	aRequest := self request.
-	self assert: aRequest addMcpServer equals: 'mcp-2'.
-	self assert: aRequest addMcpServer equals: 'mcp-3'.
+	self assert: aRequest addMcpService == aRequest.
+	aRequest addMcpService.
+	self
+		assert: ((aRequest mcpServices collect: [ :each | each name ]) asArray last: 2)
+		equals: #('mcp-2' 'mcp-3').
 	self
 		assert: (aRequest spec startupSteps anySatisfy: [ :each | each startsService: 'mcp-2' ]).
 	aRequest removeServiceNamed: 'mcp-3'.
@@ -158,7 +161,7 @@ GtLWorkbenchRequestFormExamples >> continuingThroughAcpOffersToKeepTheOtherTrans
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.11 continuing a conversation through ACP, the form notes that Create renames the other transcripts of the conversation and offers Keep the other transcripts, which the request takes'>
 	| aResume aWorkbench aRequest aScripter aForm |
-	aResume := GtLWorkbenchResumeExamples new.
+	aResume := GtLWorkbenchContinueConversationExamples new.
 	aWorkbench := aResume acpWorkbench.
 	aRequest := aResume acpRequestContinuingIn: aWorkbench.
 	aScripter := self scripterOnFormOf: aRequest.
@@ -183,7 +186,7 @@ GtLWorkbenchRequestFormExamples >> conversationComesFirstAndTheFolderNameIsInThe
 	<gtLRequirement: 'agent-workbench/request-11.1 the conversation is the first part of the New session form, above the title and the sections, and the Agent section no longer has it; the folder name is in the last section, collapsed; a form for a request that continues a conversation shows that conversation with Clear'>
 	| aRequest aResume aScripter aForm aBlock aContinuing theSections |
 	aRequest := self request.
-	aResume := GtLWorkbenchResumeExamples new.
+	aResume := GtLWorkbenchContinueConversationExamples new.
 	aResume addConversationsTo: aRequest workbench.
 	aScripter := GtLWorkbenchScripterExamples new
 			scripterOn: (GtLWorkSessionRequestElement new request: aRequest)
@@ -235,7 +238,7 @@ GtLWorkbenchRequestFormExamples >> conversationFoundInTheSpotterFillsTheRequest 
 	| aRequest aResume aScripter aForm anId theScripting |
 	aRequest := self request.
 	aRequest title: ''.
-	aResume := GtLWorkbenchResumeExamples new.
+	aResume := GtLWorkbenchContinueConversationExamples new.
 	aResume addConversationsTo: aRequest workbench.
 	anId := aResume conversationId.
 	theScripting := GtLWorkbenchScripterExamples new.
@@ -297,7 +300,7 @@ GtLWorkbenchRequestFormExamples >> conversationSpotterIsUsedFromTheKeyboard [
 	<gtLRequirement: 'agent-workbench/request-11.1 the search of the conversations'' Spotter has the focus when it opens; the arrows mark a row and Enter chooses the marked one; Escape closes it and chooses nothing'>
 	| aRequest aResume aScripter theScripting theRows |
 	aRequest := self request.
-	aResume := GtLWorkbenchResumeExamples new.
+	aResume := GtLWorkbenchContinueConversationExamples new.
 	aResume addConversationsTo: aRequest workbench.
 	theScripting := GtLWorkbenchScripterExamples new.
 	aScripter := self scripterOnFormOf: aRequest.
@@ -385,7 +388,7 @@ GtLWorkbenchRequestFormExamples >> formChoosesTheClaudeSetupAndItsFolder [
 		into: #'claude-folder'
 		in: aScripter.
 	self
-		assert: aRequest spec agentKind setup configDirectory
+		assert: aRequest spec agentKind setup claudeFolder
 		equals: '/Users/someone/.claude-work'.
 	aCount := aRequest workbench environment processRunner commands size.
 	self click: #'claude-login' in: aScripter.
@@ -400,7 +403,7 @@ GtLWorkbenchRequestFormExamples >> formChoosesTheClaudeSetupAndItsFolder [
 	self assert: aRequest spec agentKind setup class equals: GtLBedrockClaudeSetup.
 	self assert: aRequest spec agentKind setup awsProfile equals: 'gt-dev'.
 	self
-		assert: aRequest spec agentKind setup configDirectory
+		assert: aRequest spec agentKind setup claudeFolder
 		equals: '/Users/someone/.claude-work'.
 	self assert: (self isShown: #'claude-login' in: aScripter) not.
 
@@ -420,7 +423,7 @@ GtLWorkbenchRequestFormExamples >> formClaudeSectionSetsTheClaudeSettings [
 	self
 		assert: (aForm summaryOf: #claude)
 		equals: '~/.claude · Bedrock · no AWS profile · eu-central-1'.
-	self assert: (aForm summaryOf: #model) equals: 'default model · auto · English'.
+	self assert: (aForm summaryOf: #model) equals: 'default model · Auto · English'.
 	#(#'claude-model-opus' #'claude-context-extended' #'claude-effort-high' #'claude-mode-plan' #'claude-language-other')
 		do: [ :anId | self click: anId in: aScripter ].
 	GtLWorkbenchScripterExamples new
@@ -435,7 +438,7 @@ GtLWorkbenchRequestFormExamples >> formClaudeSectionSetsTheClaudeSettings [
 	self assert: aSettings language equals: 'German'.
 	self
 		assert: (aForm summaryOf: #model)
-		equals: 'opus · 1M · high · plan · German'.
+		equals: 'opus · 1M · high · Plan · German'.
 	self assert: (self isShown: #'claude-language-text' in: aScripter).
 	self assert: aForm isCreateEnabled.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
@@ -568,7 +571,7 @@ GtLWorkbenchRequestFormExamples >> formSectionsSumUpTheirSettingsAndOpenOnAClick
 	self
 		assert: (aForm summaryOf: #claude)
 		equals: '~/.claude · Bedrock · no AWS profile · eu-central-1'.
-	self assert: (aForm summaryOf: #model) equals: 'default model · auto · English'.
+	self assert: (aForm summaryOf: #model) equals: 'default model · Auto · English'.
 	self assert: (aForm summaryOf: #start) equals: 'sends no changes'.
 	self
 		assert: aForm planSummaryString
@@ -744,7 +747,7 @@ GtLWorkbenchRequestFormExamples >> pastedIdContinuesAConversationTheListDoesNotH
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-11.1 the Spotter of the conversations takes a pasted id: an id the last read does not list, such as one written since the Spotter opened, is looked up by its file name and offered as Continue <id>; choosing it shows its line with Clear and, through ACP, Keep the other transcripts; an id no transcript has, like a word no conversation matches, offers nothing and Enter chooses nothing'>
 	| aResume aWorkbench aRequest aScripter aForm anId theScripting |
-	aResume := GtLWorkbenchResumeExamples new.
+	aResume := GtLWorkbenchContinueConversationExamples new.
 	aWorkbench := aResume acpWorkbench.
 	aRequest := GtLWorkbenchAcpExamples new acpRequestIn: aWorkbench.
 	theScripting := GtLWorkbenchScripterExamples new.
@@ -812,7 +815,7 @@ GtLWorkbenchRequestFormExamples >> portCaptionsNameTheRangeOfTheirKind [
 	self
 		assert: (aScripter element query // #'section-image' // #controlPortCaption) anyOne text
 				asString
-		equals: 'Control port (empty: from 9310-9319)'.
+		equals: 'Control port  empty: from 9310-9319'.
 	self
 		assert: (aScripter element query // #'mcp-server-mcp' // #'mcp-port-range-mcp') anyOne
 				text asString
@@ -834,6 +837,36 @@ GtLWorkbenchRequestFormExamples >> pressKey: aKey in: aScripter [
 				label: 'Press ' , aKey name;
 				key: aKey ].
 	aScripter pulseUntilReady
+]
+
+{ #category : 'examples' }
+GtLWorkbenchRequestFormExamples >> profileStaysTheStartingPointAndSaysWhatChanged [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 the New session form keeps the chosen profile as the starting point: once the agent, how it runs or the image differs from what the profile names, the profile''s entry says Starting point · changed: and what changed, and the inspector title says it too; the other fields stay as they are'>
+	| aRequest aScripter aForm theNotes |
+	aRequest := self request.
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtLWorkSessionRequestElement new request: aRequest)
+			model: aRequest.
+	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
+	self assert: aRequest profileChangesText equals: ''.
+	self
+		assert: ((aScripter element query // #'profile-changes') all
+				allSatisfy: [ :each | each visibility isGone ]).
+	aRequest useAgentKindChoice: #codex.
+	aForm refresh.
+	aScripter pulseUntilReady.
+	self assert: aRequest changesFromProfile equals: #('Codex').
+	theNotes := (aScripter element query // #'profile-changes') all
+			reject: [ :each | each visibility isGone ].
+	self assert: theNotes size equals: 1.
+	self
+		assert: theNotes first text asString
+		equals: 'Starting point · changed: Codex'.
+	self assert: aForm activatedProfileName equals: aRequest profile name.
+	self assert: (aRequest printString endsWith: ' (changed: Codex)').
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'support' }

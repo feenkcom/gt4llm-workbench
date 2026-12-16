@@ -4,9 +4,9 @@ I am the examples of the requirements package: a catalog read from STON data or 
 Class {
 	#name : 'GtLRequirementCoverageExamples',
 	#superclass : 'Object',
-	#category : 'Gt4Llm-Workbench-Requirements-Gt4Llm-Workbench-Requirements',
+	#category : 'Gt4Llm-Workbench-Requirements-Examples',
 	#package : 'Gt4Llm-Workbench-Requirements',
-	#tag : 'Gt4Llm-Workbench-Requirements'
+	#tag : 'Examples'
 }
 
 { #category : 'examples' }
@@ -103,16 +103,16 @@ GtLRequirementCoverageExamples >> coverageGroupsRequirementsByKindWithCounts [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-18 the Requirements view shows the kinds of requirements with their counts, then the requirements, a group with its members, then the examples that name each'>
-	| aCoverage aCatalog theSources aClient |
+	| aCoverage aCatalog theKinds aClient |
 	aCoverage := self fixtureCoverage.
 	aCatalog := aCoverage catalog.
 	aCoverage
 		run: (aCoverage examplesFor: (aCatalog at: 'agent-workbench/client-6.5')).
-	theSources := aCoverage sources.
+	theKinds := aCoverage kinds.
 	self
-		assert: (theSources collect: [ :each | each name ]) asArray
+		assert: (theKinds collect: [ :each | each kindName ]) asArray
 		equals: #('request' 'client' 'rule').
-	aClient := theSources second.
+	aClient := theKinds second.
 	self
 		assert: (aClient requirements collect: [ :each | each id ]) asArray
 		equals: #('agent-workbench/client-6').
@@ -124,7 +124,7 @@ GtLRequirementCoverageExamples >> coverageGroupsRequirementsByKindWithCounts [
 	self
 		assert: (aCoverage verdictOf: aClient requirements first)
 		equals: '1 not proven, 1 partly met'.
-	self assert: (aCoverage countsOf: theSources first) equals: '1 unproven'.
+	self assert: (aCoverage countsOf: theKinds first) equals: '1 unproven'.
 	^ aCoverage
 ]
 
@@ -239,7 +239,7 @@ GtLRequirementCoverageExamples >> fixtureCatalog [
 		assert: (aCatalog provableRequirements
 				noneSatisfy: [ :each | each id = 'agent-workbench/client-6' ]).
 	self
-		assert: (aCatalog at: 'agent-workbench/request-1.1') sourceName
+		assert: (aCatalog at: 'agent-workbench/request-1.1') kindName
 		equals: 'request'.
 	self
 		assert: ((aCatalog at: 'agent-workbench/client-6.4') localIdIn: aCatalog)

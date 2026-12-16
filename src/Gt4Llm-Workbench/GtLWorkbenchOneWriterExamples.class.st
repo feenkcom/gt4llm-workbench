@@ -60,7 +60,7 @@ GtLWorkbenchOneWriterExamples >> aStepWhoseWriteTheLeaseRefusesFails [
 						aWorkSession writeDescriptor ] ].
 	self assert: anOperation isFailed.
 	self
-		assert: (anOperation summary includesSubstring: 'another manager holds the lease')
+		assert: (anOperation summary includesSubstring: 'another GT image manages these sessions')
 		description: [ anOperation summary ].
 	^ anOperation
 ]
@@ -254,6 +254,44 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheAppearanceAnotherWriterCha
 	self
 		assert: aStaleRow appearance agentColorName
 		equals: 'the other writer''s agent colour'.
+	^ theOnDisk
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheConversationAfterAClear [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.12 a new conversation in the same run is a new conversation: a stale row''s write keeps both, though they share the run'>
+	| aWorkSession aSecond aStaleRow aFile theOnDisk |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aSecond := GtLWorkbench
+			root: aWorkSession workbench layout root
+			environment: aWorkSession environment.
+	aSecond catalog scan.
+	aStaleRow := aSecond workSessionNamed: aWorkSession name.
+	aFile := GtLConversationChatExamples new
+			append: (GtLConversationChatExamples new linesOfTurn: 1 at: aWorkSession now)
+			to: aWorkSession agentHome / 'cleared.jsonl'.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: 'conversation-after-clear';
+				at: 'transcript_path' put: aFile fullName;
+				at: 'source' put: 'clear';
+				yourself).
+	aWorkSession workbench monitor tick.
+	aWorkSession writeDescriptor.
+	aStaleRow writeDescriptor.
+	theOnDisk := (GtLWorkSessionDescriptor
+			readFromDirectory: aWorkSession directory) conversations.
+	self
+		assert: (theOnDisk collect: [ :each | each at: 'conversationId' ]) asArray
+		equals: {aWorkSession conversations first conversationId.
+				'conversation-after-clear'}.
+	self assert: aStaleRow conversations size equals: 2.
+	self
+		assert: aStaleRow currentConversation conversationId
+		equals: 'conversation-after-clear'.
 	^ theOnDisk
 ]
 

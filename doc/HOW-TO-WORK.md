@@ -109,8 +109,8 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-ACP`); gt4llm never depends on it.
   the wall time and one line per failure to `{{OUT}}` (section 6 *Make sure the code works*);
 - [`runlist.st`](tools/runlist.st): runs the examples listed in `{{LIST}}` (one `Class>selector` per line) and writes
   one line each to `{{OUT}}`;
-- [`export.st`](tools/export.st): writes a Tonel export of both packages (`Gt4Llm-Workbench-Requirements` too when it is loaded, and the packages named in `{{EXTRA}}`) into
-  the new folder `{{DIR}}`;
+- [`export.st`](tools/export.st): writes a Tonel export of both packages (`Gt4Llm-Workbench-Requirements` too when it is loaded, and the loaded packages named in `{{EXTRA}}`, which may be
+  left out) into the new folder `{{DIR}}`;
 - [`build-manager-image.st`](tools/build-manager-image.st): builds a manager image from an export (section 6 *Make sure
   the code works*).
 
@@ -180,8 +180,8 @@ live data.
   - Its title is the default of the workbench setting `managerAgentSkillPages`. When the manager tools are served, the
     manager agent's folder gets the page as the Claude Code skill
     `.claude/skills/agent-workbench-controlling-work-sessions-skill/SKILL.md` (`GtLLepiterSkillPart`), and each page it
-    links to as a file next to `SKILL.md`. A renamed page silently drops the manager agent's skill unless the setting
-    changes with it (the manager service's Agent folder view then shows a note).
+    links to as a file next to `SKILL.md`. A renamed page drops the manager agent's skill unless the setting changes with
+    it; the manager service's Agent folder view then shows a note.
   - After a compaction of the agent's context only the first 5,000 tokens of the skill stay, so its rules stay at the
     top of the page.
   - Every agent uses it only when the user asks for the workbench: the manager agent, as the skill above (its rules file
@@ -195,7 +195,8 @@ live data.
     by one, as separate evaluations. A snippet that needs an enabled workbench, a running session image or an agent runs
     on a memory workbench with the fakes, as `GtLWorkbenchScriptingExamples` does; the page keeps the text for the real
     case;
-  - each scripting snippet equals the `GtLWorkbenchScriptingExamples` example its section names;
+  - each scripting snippet does what the `GtLWorkbenchScriptingExamples` example its section names checks; lines that
+    only restore a setting are the page's own, and a snippet that changes a setting of a real workbench restores it;
   - no client name, no secret value and no tracking ids (of a plan, a review or a request) appear in a page.
 
 ## 4. Log the important decisions
@@ -282,7 +283,8 @@ plan, a spec) and read their views. Many defects were found by looking at a view
   Their handlers write to `Transcript`, never to the file the block writes (the fork rule, section 8 *Work safely*).
 - Run it **alone, on a quiet image**: no other agent compiling or running examples in that image. Timing examples fail
   under load. When one fails, rerun it alone and report both runs.
-- About 245 s for the 1169 non-live examples. A run that got much slower is a finding: find out why (one was the bootstrap export,
+- About 210 s for the 1265 non-live examples of the three packages (1252 of the two workbench packages, 13 of
+  Requirements). A run that got much slower is a finding: find out why (one was the bootstrap export,
   now reused while the code is unchanged).
 - Keep every existing example green. Change an example only when the behaviour it pins changes on purpose, and list it
   in `changes.md`.
@@ -459,6 +461,13 @@ class (`jsonType`).
   the user would: a wait, a list row, the conversation Spotter, the form.
 - A removed message that steps in flight may still send stays as a deprecated method that forwards to its
   replacement, as `GtLWorkSessionOperation>>#onEnd:` forwards to `addEndAction:`.
+- The objects a running manager holds keep their old slots after a load, so after loading a new version into a
+  manager image that runs work sessions, restart the manager image. A load into an image whose workbench is disabled
+  needs nothing, also when it was enabled before: a disabled workbench holds nothing that is not on disk, and enabling
+  it reads again its settings, its work sessions with their conversations and journals, and its journal
+  (`GtLWorkbench>>#forgetWhatWasReadFromDisk`). Elements a saved world keeps across the load (the home card, an open work session tool) do
+  not fail on the next announcements: one subscribed with a selector the elements no longer use stops following
+  (`TGtLUpdatesOnAnnouncements>>#onWorkSessionChanged:`), and one without a slot the load added gets it lazily.
 - Load while no operation runs, and reopen the open workbench tools after loading (`PLAN.md` §3.4 *One manager per root,
   activation*).
 
@@ -489,7 +498,8 @@ class (`jsonType`).
 - No full garbage collections. No `allInstances` scans in loops.
 - Refactorings of the refactoring browser are image-wide: a rename can rewrite unrelated GT code. Use unique selectors,
   and check the changes (Epicea, the export diff) afterwards.
-- Export after every finished chunk (`tools/export.st --var DIR=<new absolute folder>`), so a lost copy costs little.
+- Export after every finished chunk (`tools/export.st --var DIR=<new absolute folder>`, with `--var EXTRA=<package names>`
+  only to add packages), so a lost copy costs little.
 
 **When the copy quits.** Stop and tell the one who owns the copy; do not work around it. Then:
 1. Find the cause in the copy's `PharoDebug.log` (the last unhandled error and its stack) and in its startup log.
@@ -602,7 +612,7 @@ Each list adds to sections 5–7, which always apply.
 
 - [ ] It respects the enable setting: while the workbench is disabled in an image (`GtLWorkbenchActivation isEnabled`
       false), a new startup action, card, menu entry, tool, process, scan or file write does nothing. It goes through
-      the gate (`GtLWorkbenchActivation gateOf:`, `GtLWorkbenchActivation workbench`) instead of `GtLWorkbench default`.
+      the entry gate (`GtLWorkbenchActivation entryGateOf:`, `GtLWorkbenchActivation workbench`) instead of `GtLWorkbench default`.
 - [ ] An example shows it on a disabled enablement, as `GtLWorkbenchEnablementExamples` do: nothing created on the
       memory file system, no command run, no port probed. Examples swap the enablement for their own process only
       (`useEnablement:during:`).
@@ -637,7 +647,7 @@ Each list adds to sections 5–7, which always apply.
 - [ ] New sources evaluated through the channel: clean blocks, literals, classes looked up by name, failures as failed
       results.
 - [ ] A new startup step: fatal or best effort decided, its trace and status lines, its place in the order of steps.
-- [ ] Examples run `GtLStartupRun` in process with `GtLFakeServiceBinder` and memory file systems.
+- [ ] Examples run `GtLStartupRun` in process with `GtLFakeSessionImageEnvironment` and memory file systems.
 - [ ] One live check on v1.1.721: load the export, start one session, Claude READY.
 - [ ] `PLAN.md` §4.6 *Session image start*, §4.15 *Code sync and the image contract* or §4.18 *Inside the session image*
       updated.
@@ -653,7 +663,7 @@ Each list adds to sections 5–7, which always apply.
       while it is loaded.
 - [ ] If client code runs in the session image, the spec bootstraps the client's package there.
 - [ ] A new operation kind: its gate, its plan builder and its flags. The registry examples
-      (`everyKindIncludingCreateBuildsItsPlanThroughTheRegistry`, `everyStepOf…SaysWhatItDoes`) still pass.
+      (`everyKindIncludingCreateBuildsItsStepsThroughTheRegistry`, `everyStepOf…SaysWhatItDoes`) still pass.
 - [ ] `PLAN.md` §6 *Extension points* updated. A `DEC` entry when the point changes what clients may rely on.
 
 ### A new agent kind or launch mode
@@ -666,16 +676,17 @@ Each list adds to sections 5–7, which always apply.
       profiles is empty.
 - [ ] The agent kind says its configuration files and hooks, command lines, identity mode, where its data is, how
       activity is read (a `GtLAgentTranscriptReader` subclass), trust, continuable conversations (a
-      `GtLAgentConversations` subclass), its ACP client and adapter, its form sections (a `GtLAgentFieldElement`
-      subclass) and its setup types (`signInTypeRoot`, `signInTypesSettingKey`, `defaultSignInTypes`, and the nouns its
-      texts use for them, `signInTypeNoun`, `signInTypesNoun`, `setupRowLabel`: "sign-in type" for Codex, "Claude
-      settings type" for Claude Code; each type class answers `signInTypeAliases` and `offerSettingName`). `PLAN.md` §6
+      `GtLAgentConversationStore` subclass), its ACP client and adapter, its form sections (a `GtLAgentFieldElement`
+      subclass) and its setup types (`setupTypeRoot`, `setupTypesSettingKey`, `defaultSetupTypes`, and the nouns its
+      texts use for them, `setupTypeNoun`, `setupTypesNoun`, `setupRowLabel`: "sign-in type" for Codex, "Claude
+      settings type" for Claude Code; the setups share `GtLAgentSetup`, and each type class answers `setupTypeAliases`
+      (from `otherSetupTypeNames`) and `offerSettingName`). `PLAN.md` §6
       *Extension points* lists the methods; `GtLCodexAgentKind` is the model. Agent-specific objects stay on their kind.
 - [ ] Its own settings (a `GtLAgentSettings` subclass) and its own request edits, refused for another agent with the
       reason. What two agents share stays in `GtLAgentSettings`; share no more.
 - [ ] Its setup types are offered by its setting; a new type of an existing agent (a Bedrock type for Codex, a client's
       Claude settings written for a session) is one more subclass of its root, with a `formLabel`, and the setting
-      offers it. For Claude Code the folder it runs with is not a type: it is the setup's `configDirectory`, chosen
+      offers it. For Claude Code the folder it runs with is not a type: it is the setup's `claudeFolder` (JSON key `configDirectory`), chosen
       apart (DEC-57).
 - [ ] The launch mode says its capabilities, launch steps, liveness, stop and abandon, and resume line.
       `everyLaunchModeImplementsTheEndProtocol` passes.
@@ -704,7 +715,7 @@ Each list adds to sections 5–7, which always apply.
       points updated.
 - [ ] The documentation pages and the skill page say what the code does (section 3.2 *The documentation pages*): the
       Lepiter pages edited with the Lepiter tools in a development image, their snippets rerun in order on a memory
-      workbench, each scripting snippet equal to its example, the skill page's title equal to the default of
+      workbench, each scripting snippet doing what its example checks, the skill page's title equal to the default of
       `managerAgentSkillPages`, its rules at the top.
 - [ ] Important decisions are in `DECISIONS.md`. Minor fixes are not.
 - [ ] No client name and no secret value anywhere in what you wrote. A search for both is empty.

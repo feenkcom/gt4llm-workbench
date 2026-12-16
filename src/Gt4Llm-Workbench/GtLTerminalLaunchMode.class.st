@@ -83,7 +83,7 @@ GtLTerminalLaunchMode >> cancelledMarkerOf: aRun in: aWorkSession [
 { #category : 'accessing' }
 GtLTerminalLaunchMode >> capabilities [
 	^ super capabilities
-		at: #canResume put: true;
+		at: #canContinue put: true;
 		at: #hasProcess put: true;
 		yourself
 ]
@@ -122,7 +122,7 @@ GtLTerminalLaunchMode >> prepare: aRun in: aWorkSession launch: anAgentLaunch [
 	^ (self
 		writeLaunchFilesOf: aRun
 		in: aWorkSession
-		resume: anAgentLaunch isResume) fullName
+		continuing: anAgentLaunch isContinuation) fullName
 ]
 
 { #category : 'launching' }
@@ -222,16 +222,16 @@ GtLTerminalLaunchMode >> wrapperFileOf: aRun in: aWorkSession [
 ]
 
 { #category : 'launching' }
-GtLTerminalLaunchMode >> wrapperFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean [
+GtLTerminalLaunchMode >> wrapperFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean [
 	^ (self
 		wrapperScriptFor: aRun
 		conversation: aConversation
 		in: aWorkSession
-		resume: aBoolean) contents
+		continuing: aBoolean) contents
 ]
 
 { #category : 'launching' }
-GtLTerminalLaunchMode >> wrapperScriptFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean [
+GtLTerminalLaunchMode >> wrapperScriptFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean [
 	| aShell aPidFile aScript |
 	aShell := aWorkSession environment platform shell.
 	aPidFile := self pidFileOf: aRun in: aWorkSession.
@@ -243,7 +243,7 @@ GtLTerminalLaunchMode >> wrapperScriptFor: aRun conversation: aConversation in: 
 					terminalCommandLineFor: aRun
 					conversation: aConversation
 					in: aWorkSession
-					resume: aBoolean))
+					continuing: aBoolean))
 			shell: aShell;
 			unsetAlso: aWorkSession spec agentKind removedVariableNames;
 			addLine: (aShell exportLine: 'GTL_WORKBENCH_LAUNCH_ID' value: aRun launchId);
@@ -264,10 +264,10 @@ GtLTerminalLaunchMode >> writeEnvironmentOf: aRun in: aWorkSession [
 ]
 
 { #category : 'launching' }
-GtLTerminalLaunchMode >> writeLaunchFilesOf: aRun in: aWorkSession resume: aBoolean [
+GtLTerminalLaunchMode >> writeLaunchFilesOf: aRun in: aWorkSession continuing: aBoolean [
 	| aConversation aWrapper |
 	aConversation := aWorkSession conversationOf: aRun.
-	(GtLAtomicFile on: (aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md'))
+	(GtLAtomicFile on: (aWorkSession promptFileOf: aRun))
 		write: (aWorkSession spec agentKind terminalPromptOf: aRun in: aWorkSession)
 				withUnixLineEndings.
 	self writeMcpConfigurationOf: aRun in: aWorkSession.
@@ -278,6 +278,6 @@ GtLTerminalLaunchMode >> writeLaunchFilesOf: aRun in: aWorkSession resume: aBool
 				wrapperFor: aRun
 				conversation: aConversation
 				in: aWorkSession
-				resume: aBoolean).
+				continuing: aBoolean).
 	^ aWrapper
 ]

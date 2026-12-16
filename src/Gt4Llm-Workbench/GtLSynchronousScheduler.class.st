@@ -4,9 +4,9 @@ I am a scheduler that runs an operation at once in the caller's process; example
 Class {
 	#name : 'GtLSynchronousScheduler',
 	#superclass : 'GtLOperationScheduler',
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'scheduling' }

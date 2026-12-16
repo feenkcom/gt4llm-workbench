@@ -64,7 +64,7 @@ GtLWorkbenchAgentFormExamples >> codexSectionsEditTheRequest [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 the Codex sections of the New session form edit the request through its Codex edits: the sign-in type (a choice when two are offered), the Codex home with Log in and its not-logged-in note, the model chosen among the models the Codex home caches or typed, reasoning effort, approvals, sandbox and web search; the Model line sums them up'>
 	| aWorkbench aRequest aHome aScripter aForm |
-	aWorkbench := GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+	aWorkbench := GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useCodexInTerminal.
 	aHome := aRequest codexAgentKind codexHomeFor: aRequest spec in: aWorkbench.
@@ -123,7 +123,7 @@ GtLWorkbenchAgentFormExamples >> codexThroughAcpGetsItsMcpServersInTheAcpRequest
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 the MCP section says how the chosen agent gets its servers in the chosen run mode: Codex in a terminal from the agent folder''s .codex/config.toml, Codex through ACP in the ACP request'>
 	| aRequest aScripter |
 	aRequest := GtLWorkbenchExamples new
-			requestIn: GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+			requestIn: GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	aRequest useCodexInTerminal.
 	aScripter := self form scripterOnFormOf: aRequest.
 	self
@@ -148,7 +148,7 @@ GtLWorkbenchAgentFormExamples >> editedRequest [
 
 	| aRequest |
 	aRequest := GtLWorkbenchExamples new
-			requestIn: GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+			requestIn: GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	aRequest
 		title: 'Port the parser';
 		prompt: 'Run the parser examples';
@@ -291,7 +291,7 @@ GtLWorkbenchAgentFormExamples >> modelFromTheCodexHomeGreysTheModelFields [
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 the Codex sign-in type that leaves the model to the Codex home passes no model and no reasoning effort: the Model line says model from the Codex home, the model and effort fields are greyed and not editable; another type enables them again with the request''s values'>
 	| aRequest aScripter aForm |
 	aRequest := GtLWorkbenchExamples new
-			requestIn: GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+			requestIn: GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	aRequest
 		useCodexInTerminal;
 		codexModel: 'gpt-5.5';
@@ -328,9 +328,9 @@ GtLWorkbenchAgentFormExamples >> neutralFieldsOf: aRequest [
 
 	^ {aRequest title.
 		aRequest prompt.
-		aRequest settings imageSource formChoice.
+		aRequest draftSpec imageSource formChoice.
 		aRequest instructions.
-		aRequest settings agentFolderPolicy formChoice.
+		aRequest draftSpec agentFolderPolicy formChoice.
 		aRequest skillSources asArray.
 		(aRequest mcpServers collect: [ :each | each key ]) asArray}
 ]
@@ -341,7 +341,7 @@ GtLWorkbenchAgentFormExamples >> runModeTheAgentCannotRunInIsDisabledWithItsReas
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 a run mode the agent cannot run in is disabled in the agent block, its tooltip says why, and the request refuses it with that reason; with an agent that runs in it, it is enabled again'>
 	| aRequest aScripter aForm aReason |
 	aRequest := GtLWorkbenchExamples new
-			requestIn: GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+			requestIn: GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	aRequest useAgentKind: GtLScriptAgentKind new.
 	self assert: aRequest lastRefusal isNil.
 	aScripter := self form scripterOnFormOf: aRequest.

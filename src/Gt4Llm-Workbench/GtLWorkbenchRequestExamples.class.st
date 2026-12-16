@@ -87,7 +87,7 @@ GtLWorkbenchRequestExamples >> formChoicesComeFromTheRegisteredStrategies [
 	#(#localBuild #release #copyOfInstallation #existingInstallation)
 		do: [ :aChoice | 
 			aRequest useImageChoice: aChoice text: ''.
-			self assert: aRequest settings imageSource formChoice equals: aChoice ].
+			self assert: aRequest draftSpec imageSource formChoice equals: aChoice ].
 	#(#acp #noAgent #terminal)
 		do: [ :aChoice | 
 			aRequest useAgentChoice: aChoice.

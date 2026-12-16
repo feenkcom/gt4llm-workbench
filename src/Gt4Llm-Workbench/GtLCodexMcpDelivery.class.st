@@ -1,5 +1,5 @@
 "
-I am the one way the MCP servers of a run reach Codex: the agent folder's .codex/config.toml, which the Codex kind writes before each launch with a table mcp_servers.<name> per server. I have no formLabel on my class side, so the form never offers me among Claude Code's deliveries; the Codex kind offers me alone.
+I am the one way the MCP servers of a run reach Codex. In a terminal they are the tables mcp_servers.<name> of the agent folder's .codex/config.toml, one per server (mcpServersTableFor:in:), which the Codex kind writes before each launch, and I say what that file cannot carry (problemsOfMcpServers:in:). Through ACP the servers go in the request, as for Claude Code. The Codex kind offers me alone (my agentKindClass), so Claude Code's form never lists me.
 "
 Class {
 	#name : 'GtLCodexMcpDelivery',
@@ -8,6 +8,17 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
+
+{ #category : 'accessing' }
+GtLCodexMcpDelivery class >> agentKindClass [
+	^ GtLCodexAgentKind
+]
+
+{ #category : 'accessing' }
+GtLCodexMcpDelivery class >> formLabel [
+	<gtLWorkbenchFormChoice: 40>
+	^ 'The agent folder''s .codex/config.toml'
+]
 
 { #category : 'persistence' }
 GtLCodexMcpDelivery class >> jsonType [
@@ -35,19 +46,41 @@ GtLCodexMcpDelivery >> formChoice [
 	^ #codexConfig
 ]
 
+{ #category : 'validating' }
+GtLCodexMcpDelivery >> headersHelperRemedy [
+	"Codex reads no headers helper in any run mode: only Claude Code in Terminal carries one."
+
+	^ 'Claude Code in Terminal'
+]
+
 { #category : 'testing' }
 GtLCodexMcpDelivery >> isDefault [
 	^ true
 ]
 
-{ #category : 'accessing' }
-GtLCodexMcpDelivery >> label [
-	"No formLabel on my class side: the form offers me for Codex only, never among Claude Code's deliveries."
+{ #category : 'launching' }
+GtLCodexMcpDelivery >> mcpServersTableFor: aRun in: aWorkSession [
+	"One table mcp_servers.<name> per server of the run, by the name the agent sees. A run that acts without asking approves the tools of these servers too: Codex asks for MCP tools even with approvals never, and then refuses them (checked live)."
 
-	^ 'The agent folder''s .codex/config.toml'
+	| aKind theServers |
+	aKind := aWorkSession spec agentKind.
+	theServers := OrderedDictionary new.
+	(aKind mcpServersOf: aRun in: aWorkSession)
+		do: [ :aServer | 
+			| anEntry |
+			anEntry := aServer codexEntryIn: aWorkSession.
+			aKind actsWithoutAsking
+				ifTrue: [ anEntry at: 'default_tools_approval_mode' put: 'approve' ].
+			theServers at: (aServer serverNameIn: aWorkSession) put: anEntry ].
+	^ theServers
 ]
 
 { #category : 'validating' }
-GtLCodexMcpDelivery >> notes [
-	^ {'Codex gets its MCP servers from the agent folder''s .codex/config.toml, which the workbench writes before each launch'}
+GtLCodexMcpDelivery >> problemsOfMcpServers: theServers in: aLaunchMode [
+	"In a terminal, what .codex/config.toml cannot carry."
+
+	aLaunchMode drivesTheAgentThroughAcp
+		ifTrue: [ ^ super problemsOfMcpServers: theServers in: aLaunchMode ].
+	^ (theServers collect: [ :each | each codexRefusalReason ])
+		reject: [ :each | each isNil ]
 ]

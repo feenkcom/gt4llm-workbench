@@ -1,14 +1,14 @@
 "
-I am what the user asks for when an agent starts in a work session: a prompt, whether the current conversation is resumed, and the MCP service the agent gets.
-Without a service name, a resumed conversation keeps the service of its last run and a new conversation reuses the first MCP service of the image. A service the MCP delivery cannot give the agent is refused with the reason before the run is recorded (GtLMcpDelivery>>refusalOfImageServices:in:).
+I am what the user asks for when an agent starts in a work session: a prompt, whether the current conversation is continued, and the MCP service the agent gets.
+Without a service name, a continued conversation keeps the service of its last run and a new conversation reuses the first MCP service of the image. A service the MCP delivery cannot give the agent is refused with the reason before the run is recorded (GtLMcpDelivery>>refusalOfImageServices:in:).
 "
 Class {
 	#name : 'GtLAgentLaunch',
 	#superclass : 'Object',
 	#instVars : [
 		'prompt',
-		'isResume',
-		'mcpServiceName'
+		'mcpServiceName',
+		'isContinuation'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -16,25 +16,25 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLAgentLaunch class >> newConversationWith: aPrompt [
+GtLAgentLaunch class >> continueConversationWith: aPrompt [
 	^ self new
 		prompt: aPrompt;
-		isResume: false;
+		isContinuation: true;
 		yourself
 ]
 
 { #category : 'instance creation' }
-GtLAgentLaunch class >> resumeWith: aPrompt [
+GtLAgentLaunch class >> newConversationWith: aPrompt [
 	^ self new
 		prompt: aPrompt;
-		isResume: true;
+		isContinuation: false;
 		yourself
 ]
 
 { #category : 'converting' }
 GtLAgentLaunch >> asNewConversation [
 	^ self copy
-		isResume: false;
+		isContinuation: false;
 		yourself
 
 ]
@@ -45,7 +45,7 @@ GtLAgentLaunch >> chosenImageServiceNamesIn: aWorkSession [
 		ifNotNil: [ (aWorkSession mcpServiceNamed: mcpServiceName)
 				ifNil: [ self error: 'no MCP service named ' , mcpServiceName ].
 			^ {mcpServiceName} ].
-	isResume
+	isContinuation
 		ifTrue: [ (aWorkSession currentConversation lastMcpServiceNames
 				select: [ :each | (aWorkSession mcpServiceNamed: each) notNil ])
 				ifNotEmpty: [ :theNames | ^ theNames asArray ] ].
@@ -56,13 +56,13 @@ GtLAgentLaunch >> chosenImageServiceNamesIn: aWorkSession [
 
 { #category : 'accessing' }
 GtLAgentLaunch >> id [
-	isResume ifTrue: [ ^ #resumeAgent ].
+	isContinuation ifTrue: [ ^ #resumeAgent ].
 	^ ('launchAgent-' , (mcpServiceName ifNil: [ 'default' ])) asSymbol
 ]
 
 { #category : 'resolving' }
 GtLAgentLaunch >> imageServiceNamesIn: aWorkSession [
-	"The chosen service, a resumed conversation's, else the one the agents get; refused when the MCP delivery cannot give it to the agent."
+	"The chosen service, a continued conversation's, else the one the agents get; refused when the MCP delivery cannot give it to the agent."
 
 	| theNames |
 	theNames := self chosenImageServiceNamesIn: aWorkSession.
@@ -73,21 +73,21 @@ GtLAgentLaunch >> imageServiceNamesIn: aWorkSession [
 ]
 
 { #category : 'accessing' }
-GtLAgentLaunch >> isResume [
-	^ isResume
+GtLAgentLaunch >> isContinuation [
+	^ isContinuation
 ]
 
 { #category : 'accessing' }
-GtLAgentLaunch >> isResume: aBoolean [
-	isResume := aBoolean
+GtLAgentLaunch >> isContinuation: aBoolean [
+	isContinuation := aBoolean
 ]
 
 { #category : 'printing' }
 GtLAgentLaunch >> label [
-	isResume ifTrue: [ ^ 'Continue the conversation' ].
+	isContinuation ifTrue: [ ^ 'Continue the conversation' ].
 	^ mcpServiceName
 		ifNil: [ 'New conversation' ]
-		ifNotNil: [ 'New conversation on ' , mcpServiceName ]
+		ifNotNil: [ 'New conversation (MCP service ' , mcpServiceName , ')' ]
 ]
 
 { #category : 'accessing' }
@@ -97,7 +97,7 @@ GtLAgentLaunch >> mcpServiceName [
 
 { #category : 'resolving' }
 GtLAgentLaunch >> mcpServiceNamesIn: aWorkSession [
-	"One MCP service of the image, as before (the chosen one, a resumed conversation's, else the first the agents get), then every other server of the work session."
+	"One MCP service of the image, as before (the chosen one, a continued conversation's, else the first the agents get), then every other server of the work session."
 
 	^ (self imageServiceNamesIn: aWorkSession)
 		, (aWorkSession otherMcpServers collect: [ :each | each key ]) asArray
@@ -110,7 +110,7 @@ GtLAgentLaunch >> onMcpServiceNamed: aName [
 
 { #category : 'accessing' }
 GtLAgentLaunch >> operationKind [
-	^ isResume ifTrue: [ #resumeAgent ] ifFalse: [ #launchAgent ]
+	^ isContinuation ifTrue: [ #resumeAgent ] ifFalse: [ #launchAgent ]
 ]
 
 { #category : 'printing' }

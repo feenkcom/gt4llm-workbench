@@ -27,7 +27,7 @@ GtLNoSettingsClaudeSetup class >> jsonTypeAliases [
 	^ #('plain')
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLNoSettingsClaudeSetup class >> offerSettingName [
 	"My JSON type, which older managers offer as None: a manager with older code reading the same settings.json still offers me."
 

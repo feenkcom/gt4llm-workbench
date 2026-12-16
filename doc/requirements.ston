@@ -98,7 +98,7 @@
 	{
 		#id : 'agent-workbench/request-4.4',
 		#title : 'Header and status at a glance',
-		#text : 'The status shows as a coloured bar in the sessions list and in a header like that of an ACP session, with reserved colours for working, ready for input, asked a question, done and stopped. The header shows the state after the name and the context used in percent; Chat and Last response replace an answer expander.'
+		#text : 'The status shows as a coloured bar in the sessions list and in a header like that of an ACP session, with reserved colours for working, ready for input, asked a question, done and stopped. The header shows the state after the name and the context used in percent, and its details expander lists the image, the agent, what it does now, the ports, the installation, the agent folder, the conversation and the session folder; Chat and Last answer replace an answer expander.'
 	},
 	{
 		#id : 'agent-workbench/request-4.5',
@@ -263,7 +263,7 @@
 	{
 		#id : 'agent-workbench/request-12.1',
 		#title : 'Codex as a second agent',
-		#text : 'Codex is an agent like Claude Code: in a terminal and through ACP, with every image source, and built-in profiles for both. Each agent has its own configuration interface, sharing only a little (model, autonomy, MCP servers, instructions). No Bedrock for Codex yet, but the seam for it.'
+		#text : 'Codex is an agent like Claude Code: in a terminal and through ACP, with every image source, and built-in profiles for both. Each agent has its own configuration interface, sharing only a little (model, autonomy, MCP servers, instructions). No Bedrock for Codex yet, but the seam for it. The reader gives each text of a turn once although Codex records it several times one after the other; a text that says again what the turn said before another text is a text of its own.'
 	},
 	{
 		#id : 'agent-workbench/request-12.4',
@@ -314,6 +314,101 @@
 		#id : 'agent-workbench/request-14.8',
 		#title : 'The Lepiter database is registered explicitly',
 		#text : 'GtLWorkbenchLepiterRegistration current register adds the lepiter folder of the checkout to the image\'s logical database and registers its URL, relative to the image directory when the checkout is inside it, absolute otherwise, creating the folder of the registered URLs when it is missing. It does nothing when the logical database already has the checkout\'s database (same uuid or name), reloads no other database and opens nothing; no lookup registers it on its own, and the note of a missing workbench page names the expression.'
+	},
+	{
+		#id : 'agent-workbench/request-15.1',
+		#title : 'The workbench journal hides no problem',
+		#text : 'A line of the workbench\'s own journal that cannot be read, and a line that cannot be written, is a problem shown in the workbench\'s Journal view, as a work session\'s journal does; a torn last line, left by a writer that was killed, stays a problem of its own and the line written after it is read. A line that cannot be written never fails the operation that writes it.'
+	},
+	{
+		#id : 'agent-workbench/request-15.2',
+		#title : 'A turn has an answer once the agent ended it',
+		#text : 'A turn ends when the agent ended it: a later prompt follows it in the transcript, the transcript says so (Codex\'s task completion), or a turn-end event at or after its last record arrived (a Stop hook, the end of an ACP turn), compared at the whole seconds of hook event times. While the agent works, its turn is the open turn, also before the transcript shows its prompt. A turn the agent stopped, ended, crashed or failed in has no answer, and the Chat says why; with the agent state unknown its answer is unknown. The last answer is the answer of the last ended turn, or the latest run\'s reported answer when it is newer; the Last answer view, the card, the summary\'s lastAnswer and now, the Chat, the condensed Chat and the Timeline read the same.'
+	},
+	{
+		#id : 'agent-workbench/request-15.3',
+		#title : 'The MCP delivery offered is the one taken',
+		#text : 'For each agent and launch mode the MCP deliveries the New session form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones the request takes (useMcpDeliveryChoice:), and the request names its delivery as the offer does: through ACP the servers that go in the request are In the ACP request, for Claude Code and for Codex, and in a terminal Codex gets them from the agent folder\'s .codex/config.toml.'
+	},
+	{
+		#id : 'agent-workbench/request-15.4',
+		#title : 'The session image reports the end of an ACP turn',
+		#text : 'The session image\'s ACP driver reports how many prompts of a run ended and the ACP stop reason of the latest; the manager records the end of a turn when that count grows and the reason is any but cancelled (end_turn, max_tokens, refusal, max_turn_requests), also when no probe saw the turn working, and a prompt cancelled in the ACP tab ends no turn: it is interrupted and has no answer. A manager that starts again while a prompt works records no end of a turn for the prompts that ended before it started, nor for the working one, and a run that ended leaves no count behind. A session image that does not report it keeps the older rule but never records an end before the transcript shows the turn of the run\'s prompt.'
+	},
+	{
+		#id : 'agent-workbench/request-15.5',
+		#title : 'An interrupted turn has no answer',
+		#text : 'A turn the user interrupted (Claude Code\'s interrupt record, also inside a tool result; Codex\'s turn_aborted) has no answer, also when a later prompt follows it, and the Chat says that it was interrupted; Claude Code\'s interrupt record is not shown as a prompt. An interrupt of the turn of the latest prompt ends the working state: the agent waits for the user until the next prompt.'
+	},
+	{
+		#id : 'agent-workbench/request-15.6',
+		#title : 'The turn of the latest prompt and the order of hook records',
+		#text : 'The transcript\'s turn of the run\'s latest prompt is that turn also when its record is stamped up to a second before the prompt hook\'s record (the same text), so the Chat shows that prompt once; hook records of one second are ordered with the end of a turn before a prompt, so that a prompt queued right after a turn ended is the turn the agent works on; a whole turn within one second, whose transcript turn of the latest prompt ends with that answer, has its end moved after its prompt, so the agent waits for the user. While the agent does not work, now names the latest turn\'s state when that turn has no answer, and answered only for the answer of the latest turn.'
+	},
+	{
+		#id : 'agent-workbench/request-15.7',
+		#title : 'The work session says its status in one set of words',
+		#text : 'The badge is the status, and the words beside it say only what it does not: the running tool, waiting for your prompt, the failure, or nothing. The Details and the Overview name the image\'s state Image and the agent\'s state Agent, the Table has the columns Status and Image, and At a glance and the Chat\'s composer use the same words; a creation that was cancelled or interrupted is Incomplete in amber, at the step it stopped at when known. A refused menu item says what it needs (needs Stopped) or the state it is refused in (not while Running), an item that shows its plan first ends with …, and the Chat\'s composer says why it cannot send and what unblocks it. A value with nothing to show is a dash or a phrase, never a blank.'
+	},
+	{
+		#id : 'agent-workbench/request-15.8',
+		#title : 'The New session form, the list and the views say things plainly and in full',
+		#text : 'Once the agent, how it runs or the image of a new request differs from what its profile names, the profile stays chosen as the starting point and its entry says Starting point · changed: and what changed; the other fields stay as they are. The Resources and Ports views name each work session by its title, with its folder beside it, as the other views do. A long setting says what it changes in two sentences and links the reference page that tells the rest. The Processes view enables Resume and Terminate only while a process is held, and the MCP servers view names a server\'s tools as the Chat and the header do, with the name the agent gives them beside it. A list row wraps its state to two lines and gives all of it as a tooltip, as the header\'s reason does; the form\'s captions are short, with the rule of their field as a grey hint, and its choices have one toggle-group style.'
+	},
+	{
+		#id : 'agent-workbench/request-15.9',
+		#title : 'The Chat keeps what the user reads while the agent writes',
+		#text : 'The Chat and the condensed Chat follow the end of the conversation only when the user saw its last turn before the update; a user who scrolled up keeps the turn they read while the agent writes and the transcript grows. An update that changes nothing the turns show rebuilds nothing.'
+	},
+	{
+		#id : 'agent-workbench/request-15.10',
+		#title : 'A conversation shown from its transcript file alone',
+		#text : 'A chat model shows a conversation from its transcript file without a work session or a run: its turns, what each says of its answer and why (answered, ended by the next turn; no answer while nothing ends the last one), and its full or condensed Chat, which updates when the file is read again. The work session\'s Chat is the same model with the run\'s facts: whether the agent works or waits for a permission, the turn it works on before the transcript shows it, and the turn ends its runs report. The chat\'s Overview says how many turns it shows and in which states; a conversation shown from its transcript alone is named by its file.'
+	},
+	{
+		#id : 'agent-workbench/request-15.11',
+		#title : 'Another transcript file is another transcript',
+		#text : 'When a conversation\'s transcript file changes, its reader, the turns read and the persisted snapshot change with it: the turns of the two files are never mixed, and a second manager that reads the work session back shows the same turns.'
+	},
+	{
+		#id : 'agent-workbench/request-15.12',
+		#title : 'A new conversation in the same run is a new conversation',
+		#text : 'When the agent starts another conversation in the same run (Claude Code after /clear: a start with a new session id and a new transcript), the work session gets a new conversation with its own transcript: the Chat shows it, the conversation before stays listed with its turns and the run as it was until then, and Continue resumes the latest. A manager that reads the work session back shows both, and a copy of the work session read before the new conversation keeps both when it writes, though they share the run. The end Claude Code reports for a /clear ends the conversation, not the run: the run goes on in the new conversation, not ended. When the agent goes back to a conversation the work session has (/resume), that conversation is continued and current again: there is never a second conversation with the same id. The conversations stay in the order they first started; the current one is the one the agent last started in, a fact of the runs, so a copy of the work session read before the agent went back cannot change it. The end Claude Code reports for /resume ends the conversation it leaves, as for /clear, and in the conversation it goes back to the agent waits for your prompt.'
+	},
+	{
+		#id : 'agent-workbench/request-15.13',
+		#title : 'The Chat tab keeps its mode and its views stay while nothing they show changed',
+		#text : 'Back on the Chat tab after another tab, the Condensed toggle shows the mode the Chat shows, so one click switches it. The Last answer view is built again only when the answer changed (its text or its turn), and the Timeline only when its lanes changed, so the user\'s selection stays while the agent works. An element that is not shown keeps at most one update waiting, however many changes come.'
+	},
+	{
+		#id : 'agent-workbench/request-15.14',
+		#title : 'The turns and prompts are those the agent recorded',
+		#text : 'A user text that starts with a tag is a prompt unless Claude Code wrote it (the output of a local command, a caveat, a hook\'s or a task\'s notice, a system reminder); a slash command is a prompt with its arguments. A prompt the transcript never showed has no answer once the agent stopped, and one whose text is not known is not the turn before the first prompt. While a long transcript is read, the conversation says the run\'s answer and how much is read; a copied conversation keeps its last answer; a transcript file replaced by another, longer one is read again from its start. A text the agent writes again in a turn is its answer again (only Codex, which records one answer in several records, leaves the copies out). A turn before the first prompt is made as one, though it has a time. A slash command Claude Code runs itself, without the model (its output follows, and no answer), is no turn; only a text that starts with Claude Code\'s command tags is a command. A summary Claude Code writes when it compacts the conversation is no prompt, and the output of a command Claude Code ran itself removes only that command\'s turn, never a prompt\'s.'
+	},
+	{
+		#id : 'agent-workbench/request-15.15',
+		#title : 'The words of the views, menus and composer are said once and plainly',
+		#text : 'A read-only workbench says read-only once, with its reason. The composer says what frees an image that does not respond, what Continue does for a stopped image, and that the agent of a broken descriptor is not known. List rows and the state counts use the badge words; a refused item says in a few words what it needs; a workbench menu item gives the first clause of its reason, whole when it holds a time or a path; an item that opens the New session form ends with …; the Actions view says why without the state its badge shows; refusals name choices without Smalltalk syntax; a value not measured yet is a dash. The header shows the reason beside its badge only when its words fit whole, else its Details line says it; the views of a work session and of the workbench come in the order the documentation gives.'
+	},
+	{
+		#id : 'agent-workbench/request-15.16',
+		#title : 'A failing subscriber never makes the monitor apply a hook record again',
+		#text : 'The monitor announces what a hook record changed only after it applied and persisted the record and deleted its file, and a subscriber that fails is noted as an error: the record is applied once, and the other work sessions, the probes and the transcripts go on. An element opened before a code load that still follows the work session with a selector the elements no longer use stops following it. This holds whatever it announced (a work session change, an activation or a deactivation); an element made before a load that added slots to it still updates.'
+	},
+	{
+		#id : 'agent-workbench/request-15.17',
+		#title : 'A turn without an answer says whether the agent ended it',
+		#text : 'A turn the agent ended without a text and a turn it did not end are two states; the reason of the second names what the agent does (waiting for your prompt, ended, no agent).'
+	},
+	{
+		#id : 'agent-workbench/request-15.18',
+		#title : 'A workbench disabled before a load works when it is enabled',
+		#text : 'A disabled workbench holds nothing that is not on disk: enabling it reads again its settings, its work sessions with their conversations and journals, and its journal. So after this code is loaded into an image whose workbench an earlier version made and disabled, enabling it shows the rows with their state, the monitor ticks without errors and the next settings save keeps the user\'s setup types. A workbench that stays active is not read again.'
+	},
+	{
+		#id : 'agent-workbench/request-15.19',
+		#title : 'A run read back after a compact during its turn still works',
+		#text : 'A run read back from session.json whose latest event is a start waits for a prompt only when the agent came back to its conversation after it was in another (a /resume back) and the run knows a turn end; a start during a turn, such as a compact, shows the agent working.'
 	},
 	{
 		#id : 'agent-workbench/rule-1',

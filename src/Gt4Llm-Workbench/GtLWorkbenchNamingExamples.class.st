@@ -171,7 +171,7 @@ GtLWorkbenchNamingExamples >> anExplicitFolderNameWinsOverAClientNamingPolicy [
 		assert: (GtLWorkSessionRequestElement new
 				request: (GtLWorkbenchExamples new requestIn: aWorkbench))
 				folderNameCaptionText
-		equals: 'Folder name (empty: run_<unix seconds>)'.
+		equals: 'Folder name  empty: run_<unix seconds>'.
 	^ aNamed
 ]
 
@@ -193,10 +193,8 @@ GtLWorkbenchNamingExamples >> anExplicitNameLikeAnOlderTitleNamedFolderIsRefused
 		assert: (self newAgentFolderProblemsOf: aRequest)
 		equals: #('an agent folder agents/Tests+é 1 exists: choose Existing folder to use it, or another name').
 	self
-		assert: (GtLClaudeCodeAgentKind new
-				slugOf: aWorkbench layout agentsDirectory / 'tests---1')
-		equals: ((GtLClaudeCodeAgentKind new
-				slugOf: aWorkbench layout agentsDirectory / 'Tests+é 1')
+		assert: (GtLClaudeFolder slugOf: aWorkbench layout agentsDirectory / 'tests---1')
+		equals: ((GtLClaudeFolder slugOf: aWorkbench layout agentsDirectory / 'Tests+é 1')
 				copyReplaceAll: 'T'
 				with: 't').
 	aRequest folderName: 'experiment-3'.
@@ -326,7 +324,7 @@ GtLWorkbenchNamingExamples >> newSessionFormTakesAFolderNameAndNamesThePattern [
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
 	self
 		assert: aForm folderNameCaptionText
-		equals: 'Folder name (empty: session-<yyyymmdd>-<hhmm>-<4 base-36 characters>)'.
+		equals: 'Folder name  empty: session-<yyyymmdd>-<hhmm>-<4 base-36 characters>'.
 	self assert: aForm isCreateEnabled.
 	self assert: (aForm isSectionExpanded: #folder) not.
 	self assert: (aScripter element query // #folderName) all isEmpty.

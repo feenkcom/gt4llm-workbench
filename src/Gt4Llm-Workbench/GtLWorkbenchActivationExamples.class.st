@@ -10,6 +10,44 @@ Class {
 }
 
 { #category : 'examples' }
+GtLWorkbenchActivationExamples >> aHomeCardOfAnEarlierVersionKeepsWorkingAfterACodeLoad [
+	"A world saved with the home keeps its card across a code load: the card of the earlier version has the slots the load added empty and is still subscribed with the selectors of that version. A change of the work sessions still updates it; a work session change, whose selector the elements no longer use, makes it stop following the workbench instead of failing, and it still listens to the activations, so the next start rebinds it. A row of the earlier version updates too."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.16 a failing subscriber never makes the monitor apply a hook record again'>
+	| aWorkSession aWorkbench anActivations aCard aRow |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aWorkbench := aWorkSession workbench.
+	anActivations := Announcer new.
+	aCard := GtLWorkbenchHomeCardElement new
+			listenToActivationsOf: anActivations;
+			workbench: aWorkbench.
+	aWorkbench announcer unsubscribe: aCard.
+	aWorkbench announcer weak
+		when: GtLWorkbenchSessionsChanged
+			send: #onSessionsChanged:
+			to: aCard;
+		when: GtLWorkSessionChanged
+			send: #onWorkSessionChanged:
+			to: aCard.
+	aCard instVarNamed: #pendingMutex put: nil.
+	aRow := GtLWorkSessionRowElement new workSession: aWorkSession.
+	aRow instVarNamed: #pendingMutex put: nil.
+	aWorkbench announcer
+		announce: (GtLWorkbenchSessionsChanged new workbench: aWorkbench).
+	self assert: aCard hasPendingUpdate.
+	aWorkSession announceAspect: #status.
+	self assert: aRow hasPendingUpdate.
+	self
+		assert: (aWorkbench announcer subscriptions subscriptions
+				noneSatisfy: [ :each | each subscriber == aCard ]).
+	self
+		assert: (anActivations subscriptions subscriptions
+				anySatisfy: [ :each | each subscriber == aCard ]).
+	^ aCard
+]
+
+{ #category : 'examples' }
 GtLWorkbenchActivationExamples >> aHomeCardOutsideAWorldRebindsAtOnce [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/rule-13 a home card that no world shows, kept by a saved image, rebinds to the activated workbench at once, so it never shows the workbench of an earlier start when it is shown again'>
@@ -28,21 +66,21 @@ GtLWorkbenchActivationExamples >> aHomeCardOutsideAWorldRebindsAtOnce [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchActivationExamples >> imageInPlaceKnowsItIsASessionImage [
+GtLWorkbenchActivationExamples >> existingInstallationKnowsItIsASessionImage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-11.3 agent-workbench/client-1.5 the manager starts a session image with a marker naming its descriptor; an image of an existing installation outside the session folder does not manage sessions'>
-	| aWorkSession aCommand aPath anInPlace anActivation |
+	| aWorkSession aCommand aPath anExisting anActivation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aCommand := aWorkSession imageCommand.
 	aPath := aCommand environment at: GtLWorkSessionDescriptor markerVariable.
 	self
 		assert: aPath
 		equals: (aWorkSession directory / GtLWorkSessionDescriptor fileName) fullName.
-	anInPlace := (aWorkSession workbench layout root parent / 'images'
+	anExisting := (aWorkSession workbench layout root parent / 'images'
 			/ 'gt-dev042') ensureCreateDirectory.
 	anActivation := GtLWorkbenchActivation
 			workbench: aWorkSession workbench
-			imageDirectory: anInPlace.
+			imageDirectory: anExisting.
 	anActivation
 		environmentVariables: (Dictionary new
 				at: GtLWorkSessionDescriptor markerVariable put: aPath;
@@ -72,7 +110,7 @@ GtLWorkbenchActivationExamples >> lostLeaseStopsAdmitting [
 	aStart := aWorkSession startImage.
 	self assert: aStart isRefused.
 	self
-		assert: (aStart summary includesSubstring: 'another manager holds the lease').
+		assert: (aStart summary includesSubstring: 'another GT image manages these sessions').
 	self assert: aWorkbench isReadOnly.
 	self assert: aWorkbench lease state equals: #heldByAnother.
 	^ aStart
@@ -231,7 +269,7 @@ GtLWorkbenchActivationExamples >> secondManagerOnAHeldRootRefusesToActivate [
 		assert: (aSecond monitor errors
 				anySatisfy: [ :each | 
 					each asString
-						includesSubstring: 'not activated: read-only: another manager holds the lease' ]).
+						includesSubstring: 'not activated: another GT image manages these sessions' ]).
 	self assert: aFirst mayWrite.
 	^ aSecond
 ]

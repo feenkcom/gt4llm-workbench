@@ -267,6 +267,85 @@ GtLWorkbenchJournalExamples >> deleteNeverRecreatesTheSessionFolder [
 	^ aWorkSession journal
 ]
 
+{ #category : 'examples - readers' }
+GtLWorkbenchJournalExamples >> failedWriteOfTheWorkbenchJournalIsAProblemAndTheDeleteStillHappens [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.1 a line the workbench''s journal cannot write does not fail the Delete that writes it, and is a problem shown in the workbench''s Journal view, whose row opens the journal'>
+	| aWorkSession aWorkbench anOperation theRows |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aWorkbench := aWorkSession workbench.
+	aWorkbench layout journalFile ensureCreateDirectory.
+	anOperation := (aWorkSession actions detect: [ :each | each key = #delete ])
+			plan
+			requestedBy: 'actions menu';
+			yourself.
+	aWorkSession queue submit: anOperation.
+	self assert: anOperation isDone.
+	self assert: aWorkbench workSessions isEmpty.
+	self
+		assert: (aWorkbench journal problems
+				anySatisfy: [ :each | 
+					(each beginsWith: 'journal not writable: ')
+						and: [ each endsWith: '(lost: workSessionDeleted)' ] ]).
+	theRows := aWorkbench journalRows.
+	self
+		assert: (theRows
+				anySatisfy: [ :each | 
+					each workSessionName = 'workbench journal'
+						and: [ (each whatText beginsWith: 'journal not writable: ')
+								and: [ each objectToOpen == aWorkbench journal ] ] ]).
+	^ theRows
+]
+
+{ #category : 'examples' }
+GtLWorkbenchJournalExamples >> journalIsReadAgainOnlyAfterItsFileChanged [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-14.5 the status of a work session reads its journal file again only after the file changed, so views that ask for it often do not parse it each time'>
+	| aWorkSession theOperations |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	theOperations := aWorkSession journal operations.
+	self assert: theOperations notEmpty.
+	self assert: aWorkSession journal operations == theOperations.
+	aWorkSession journal file
+		writeStreamDo: [ :aStream | 
+			aStream
+				setToEnd;
+				lf ].
+	self assert: aWorkSession journal operations ~~ theOperations.
+	self
+		assert: (aWorkSession journal operations collect: [ :each | each id ])
+		equals: (theOperations collect: [ :each | each id ]).
+	^ aWorkSession journal
+]
+
+{ #category : 'examples' }
+GtLWorkbenchJournalExamples >> jsonValueThatIsNotAnObjectIsAProblemLine [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.1 a line of a journal that is JSON but not an object is a problem that says so, apart from a line that does not parse'>
+	| aFile theLines theProblems |
+	aFile := FileSystem memory / 'journal.jsonl'.
+	aFile
+		writeStreamDo: [ :aStream | 
+			aStream
+				nextPutAll: '{"event": "kept"}';
+				lf;
+				nextPutAll: '42';
+				lf;
+				nextPutAll: '{"event": "to' ].
+	theLines := OrderedCollection new.
+	theProblems := OrderedCollection new.
+	(GtLJsonLinesFile on: aFile)
+		linesDo: [ :aDictionary :aPlace | theLines add: aDictionary ]
+		problems: theProblems.
+	self
+		assert: (theLines collect: [ :each | each at: 'event' ]) asArray
+		equals: #('kept').
+	self
+		assert: theProblems asArray
+		equals: #('journal.jsonl:2 is not a JSON object: 42' 'journal.jsonl:3 does not parse: {"event": "to').
+	^ theProblems
+]
+
 { #category : 'examples' }
 GtLWorkbenchJournalExamples >> lastOutcomeSurvivesAManagerRestart [
 	<gtExample>
@@ -280,6 +359,63 @@ GtLWorkbenchJournalExamples >> lastOutcomeSurvivesAManagerRestart [
 	aScanned := self restartedManagerOf: aWorkSession.
 	self assert: aScanned lastOutcome equals: 'Stop image done'.
 	^ aScanned
+]
+
+{ #category : 'examples' }
+GtLWorkbenchJournalExamples >> lineAfterATornLineOfTheWorkbenchJournalIsKept [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.1 a torn last line of the workbench''s own journal, left by a writer that was killed, stays a problem of its own: the line written after it starts on a new line and is read'>
+	| aJournal |
+	aJournal := GtLWorkbenchExamples new stoppedWorkSession workbench journal.
+	aJournal
+		append: (OrderedDictionary new
+				at: 'event' put: 'workSessionDeleted';
+				at: 'name' put: 'first';
+				yourself).
+	aJournal file
+		writeStreamDo: [ :aStream | 
+			aStream
+				setToEnd;
+				nextPutAll: '{"event": "torn' ].
+	aJournal
+		append: (OrderedDictionary new
+				at: 'event' put: 'workSessionDeleted';
+				at: 'name' put: 'second';
+				yourself).
+	self
+		assert: (aJournal readLines collect: [ :each | each at: 'name' ]) asArray
+		equals: #('first' 'second').
+	self
+		assert: aJournal problems asArray
+		equals: #('journal.jsonl:2 does not parse: {"event": "torn').
+	^ aJournal
+]
+
+{ #category : 'examples' }
+GtLWorkbenchJournalExamples >> lineThatCannotBeWrittenIsAProblemAndTheLinesAfterItAreWritten [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.1 a line of a work session''s journal that cannot be written (a value that cannot be encoded) writes nothing, is a problem the journal''s Problems view shows next to the problems of reading, and the lines appended after it are written'>
+	| aJournal theEvents |
+	aJournal := GtLWorkbenchExamples new stoppedWorkSession journal.
+	aJournal
+		append: (OrderedDictionary new
+				at: 'event' put: 'unwritable';
+				at: 'workSession' put: nil;
+				at: 'value' put: Object new;
+				yourself).
+	aJournal
+		append: (OrderedDictionary new
+				at: 'event' put: 'afterIt';
+				at: 'workSession' put: nil;
+				yourself).
+	theEvents := aJournal readLines collect: [ :each | each at: 'event' ].
+	self assert: theEvents last equals: 'afterIt'.
+	self assert: (theEvents includes: 'unwritable') not.
+	self assert: aJournal pendingLines isEmpty.
+	self assert: aJournal problems size equals: 1.
+	self assert: (aJournal problems first beginsWith: 'journal not writable: ').
+	self assert: (aJournal problems first endsWith: '(lost: unwritable)').
+	^ aJournal
 ]
 
 { #category : 'examples' }
@@ -413,6 +549,36 @@ GtLWorkbenchJournalExamples >> restartedManagerSeesAnImageWithAStaleStatusFileRu
 	self assert: aScanned status state equals: aWorkSession status state.
 	self assert: aScanned controlChannel isVerified.
 	^ aScanned
+]
+
+{ #category : 'examples' }
+GtLWorkbenchJournalExamples >> unreadableLineOfTheWorkbenchJournalIsAProblemInItsJournalView [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.1 a line of the workbench''s own journal that does not parse is a problem shown first in the workbench''s Journal view, and the other lines stay'>
+	| aWorkbench theRows |
+	aWorkbench := GtLWorkbenchExamples new stoppedWorkSession workbench.
+	aWorkbench journal
+		append: (OrderedDictionary new
+				at: 'event' put: 'workSessionDeleted';
+				at: 'name' put: 'gone';
+				at: 'summary' put: 'deleted';
+				yourself).
+	aWorkbench layout journalFile
+		writeStreamDo: [ :aStream | 
+			aStream
+				setToEnd;
+				nextPutAll: '{"event": "workSessionDel' ].
+	theRows := aWorkbench journalRows.
+	self assert: theRows first eventText equals: 'problem'.
+	self
+		assert: theRows first whatText
+		equals: 'journal.jsonl:2 does not parse: {"event": "workSessionDel'.
+	self assert: theRows first objectToOpen equals: aWorkbench journal.
+	self
+		assert: (theRows allButFirst
+				anySatisfy: [ :each | each workSessionName = 'gone' and: [ each eventText = 'workSessionDeleted' ] ]).
+	self assert: aWorkbench journalLines size equals: theRows size - 1.
+	^ theRows
 ]
 
 { #category : 'examples' }

@@ -58,6 +58,29 @@ GtLWorkSessionAgent >> awaitImportOf: aConversationToContinue identityMode: aSym
 				yourself)
 ]
 
+{ #category : 'launching' }
+GtLWorkSessionAgent >> captureStartOf: aRun from: aStartEvent in: aLayout [
+	"A start event that names another conversation than the run's is a new conversation in the same run, as Claude Code starts one after /clear, or one the agent goes back to (/resume): it has its own transcript, and the run goes on in it (GtLAgentConversation>>#continueRun:after:), which makes it current (currentConversation); the conversation before stays, with the run as it was until then, ended by the switch. A new conversation is added last: the list keeps the order of first starts. Answers the run that goes on."
+
+	| aConversation aNext |
+	aConversation := self conversationOf: aRun.
+	(aConversation isAnotherConversationThanIn: aStartEvent)
+		ifFalse: [ aConversation captureFrom: aStartEvent in: aLayout.
+			^ aRun ].
+	aRun
+		endBecause: 'the agent started conversation ' , aStartEvent conversationId
+				, ' in the same run'
+		at: aStartEvent time.
+	aNext := conversations
+			detect: [ :each | each conversationId = aStartEvent conversationId ]
+			ifNone: [ conversations
+					add: (GtLAgentConversation
+							id: aStartEvent conversationId
+							identityMode: aConversation identityMode) ].
+	aNext captureFrom: aStartEvent in: aLayout.
+	^ aNext continueRun: aRun after: aStartEvent
+]
+
 { #category : 'accessing' }
 GtLWorkSessionAgent >> conversationAwaitingImport [
 	^ conversations detect: [ :each | each isAwaitingImport ] ifNone: [ nil ]
@@ -66,6 +89,20 @@ GtLWorkSessionAgent >> conversationAwaitingImport [
 { #category : 'accessing' }
 GtLWorkSessionAgent >> conversationOf: aRun [
 	^ conversations detect: [ :each | each runs includes: aRun ] ifNone: [ nil ]
+]
+
+{ #category : 'persistence' }
+GtLWorkSessionAgent >> conversationPersistedAs: aDictionary among: theDictionaries [
+	"My conversation that aDictionary of theDictionaries persists: the one with its id, else one with one of its runs whose id no other of theDictionaries has (the conversation before a /clear shares its run with the one after)."
+
+	^ conversations
+		detect: [ :each | each hasIdOf: aDictionary ]
+		ifNone: [ conversations
+				detect: [ :each | 
+					(theDictionaries
+						anySatisfy: [ :aStored | aStored ~~ aDictionary and: [ each hasIdOf: aStored ] ])
+						not and: [ each isPersistedAs: aDictionary ] ]
+				ifNone: [ nil ] ]
 ]
 
 { #category : 'accessing' }
@@ -86,11 +123,11 @@ GtLWorkSessionAgent >> conversationsText [
 
 { #category : 'accessing' }
 GtLWorkSessionAgent >> currentConversation [
-	"The last conversation with a started run, or brought in from an agent's own store: its launch continues it."
+	"The conversation the agent started in last, of those with a started run or brought in from an agent's own store (its launch continues it): a fact of the runs (GtLAgentRun>>#latestStartTime), so a writer that read the work session before the agent went back to an earlier conversation cannot change it."
 
-	^ conversations reversed
-		detect: [ :each | each hasStartedRun or: [ each hasOrigin and: [ each isAwaitingImport not ] ] ]
-		ifNone: [ nil ]
+	^ self
+		latestStartedOf: (conversations
+				select: [ :each | each hasStartedRun or: [ each hasOrigin and: [ each isAwaitingImport not ] ] ])
 ]
 
 { #category : 'accessing' }
@@ -99,6 +136,20 @@ GtLWorkSessionAgent >> currentRun [
 
 	^ self currentConversation
 		ifNotNil: [ :aConversation | aConversation latestStartedRun ]
+]
+
+{ #category : 'persistence' }
+GtLWorkSessionAgent >> dictionaryIn: theDictionaries persisting: aConversation [
+	"The dictionary of theDictionaries that persists aConversation: the one with its id, else one with one of its runs that no other of my conversations has by id (the conversation before a /clear shares its run with the one after)."
+
+	^ theDictionaries
+		detect: [ :each | aConversation hasIdOf: each ]
+		ifNone: [ theDictionaries
+				detect: [ :each | 
+					(conversations
+						anySatisfy: [ :anOther | anOther ~~ aConversation and: [ anOther hasIdOf: each ] ])
+						not and: [ aConversation isPersistedAs: each ] ]
+				ifNone: [ nil ] ]
 ]
 
 { #category : 'private - launch' }
@@ -174,11 +225,11 @@ GtLWorkSessionAgent >> isRunAlive [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionAgent >> lastResponse [
-	"The current conversation's last answer (a GtLAgentResponse), or nil before the agent answered."
+GtLWorkSessionAgent >> lastAnswer [
+	"The current conversation's last answer (a GtLAgentAnswer), or nil before the agent ended a turn with one (GtLAgentConversation>>#lastAnswer)."
 
 	^ self currentConversation
-		ifNotNil: [ :aConversation | aConversation lastResponse ]
+		ifNotNil: [ :aConversation | aConversation lastAnswer ]
 ]
 
 { #category : 'accessing' }
@@ -197,14 +248,30 @@ GtLWorkSessionAgent >> latestRun [
 				ifFalse: [ aLatest ] ]
 ]
 
+{ #category : 'private' }
+GtLWorkSessionAgent >> latestStartedOf: aCollection [
+	"The conversation or run of aCollection the agent started in last (latestStartTime): the list keeps the order in which they first started, so going back to an earlier conversation does not move it. One without a start time yet counts as the latest; of two with the same time, the later in aCollection."
+
+	^ aCollection
+		inject: nil
+		into: [ :aLatest :each | 
+			| aTime |
+			aTime := each latestStartTime.
+			(aLatest isNil
+				or: [ aTime isNil
+						or: [ aLatest latestStartTime notNil and: [ aTime >= aLatest latestStartTime ] ] ])
+				ifTrue: [ each ]
+				ifFalse: [ aLatest ] ]
+]
+
 { #category : 'launching' }
 GtLWorkSessionAgent >> launchToRun: anAgentLaunch [
 	"Continuing a conversation that was never prompted starts a new one on the same MCP services: there is nothing to load."
 
 	| aConversation |
 	aConversation := self currentConversation.
-	(anAgentLaunch isResume
-		and: [ aConversation notNil and: [ aConversation canBeResumed not ] ])
+	(anAgentLaunch isContinuation
+		and: [ aConversation notNil and: [ aConversation canBeContinued not ] ])
 		ifFalse: [ ^ anAgentLaunch ].
 	^ anAgentLaunch asNewConversation
 		onMcpServiceNamed: ((aConversation lastMcpServiceNames
@@ -219,28 +286,25 @@ GtLWorkSessionAgent >> launchToRun: anAgentLaunch [
 GtLWorkSessionAgent >> mergeConversationsFrom: aDescriptorOnDisk base: aDescriptorOrNil [
 	"Another object may have written this file since the work session read it (a second workbench on the root, a stale row). Its conversations and runs are kept; a conversation both know is merged per key against what was read; a conversation that was read and is no longer here is not brought back."
 
-	| theBase aLayout |
+	| theBase theOnDisk aLayout |
 	aLayout := workSession workbench layout.
 	theBase := aDescriptorOrNil
 			ifNil: [ #() ]
 			ifNotNil: [ aDescriptorOrNil conversations ].
-	aDescriptorOnDisk conversations
+	theOnDisk := aDescriptorOnDisk conversations.
+	theOnDisk
 		do: [ :aDictionary | 
-			(conversations
-				detect: [ :each | each isPersistedAs: aDictionary ]
-				ifNone: [ nil ])
+			(self conversationPersistedAs: aDictionary among: theOnDisk)
 				ifNil: [ | aConversation |
 					aConversation := GtLAgentConversation
 							fromDictionary: aDictionary
 							in: aLayout.
-					(theBase anySatisfy: [ :each | aConversation isPersistedAs: each ])
-						ifFalse: [ conversations add: aConversation ] ]
+					(self dictionaryIn: theBase persisting: aConversation)
+						ifNil: [ conversations add: aConversation ] ]
 				ifNotNil: [ :aConversation | 
 					aConversation
 						mergeFrom: aDictionary
-						base: (theBase
-								detect: [ :each | aConversation isPersistedAs: each ]
-								ifNone: [ nil ])
+						base: (self dictionaryIn: theBase persisting: aConversation)
 						in: aLayout ] ]
 ]
 
@@ -251,7 +315,7 @@ GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch [
 	| aSpec theMcpServiceNames aConversation aLaunchId |
 	aSpec := workSession spec.
 	theMcpServiceNames := anAgentLaunch mcpServiceNamesIn: workSession.
-	aConversation := anAgentLaunch isResume
+	aConversation := anAgentLaunch isContinuation
 			ifTrue: [ self currentConversation
 					ifNil: [ self error: 'there is no started conversation to continue' ] ]
 			ifFalse: [ conversations
@@ -318,9 +382,12 @@ GtLWorkSessionAgent >> resumeLine [
 
 { #category : 'accessing' }
 GtLWorkSessionAgent >> runWithLaunchId: aString [
-	conversations
-		do: [ :each | (each runWithLaunchId: aString) ifNotNil: [ :aRun | ^ aRun ] ].
-	^ nil
+	"After a new conversation in the same run, the run of that launch in the conversation the agent started in last goes on (captureStartOf:from:in:)."
+
+	^ self
+		latestStartedOf: (conversations
+				collect: [ :each | each runWithLaunchId: aString ]
+				thenSelect: [ :each | each notNil ])
 ]
 
 { #category : 'initialization' }

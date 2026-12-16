@@ -1,5 +1,5 @@
 "
-I am one run of an operation kind on a work session, so that every change of a work session has steps, a trace and an outcome that the user can follow. My kind (a GtLOperationKind of the workbench's registry) asks a plan (a GtLWorkSessionPlan) to add my steps once, when I run or for a preview that does not run. I own the processes my steps spawn until a step hands them over, so when I end failed or cancelled I stop what I still own and leave no VM behind. A script reacts to my end with whenEnded:, which runs after the probe that follows my end, so that the work session's status shows my effect or says that it is stale, or waits for my end in a process of its own with waitWithin:.
+I am one run of an operation kind on a work session, so that every change of a work session has steps, a trace and an outcome that the user can follow. My kind (a GtLOperationKind of the workbench's registry) asks a step builder (a GtLOperationStepBuilder) to add my steps once, when I run or for a preview that does not run. I own the processes my steps spawn until a step hands them over, so when I end failed or cancelled I stop what I still own and leave no VM behind. A script reacts to my end with whenEnded:, which runs after the probe that follows my end, so that the work session's status shows my effect or says that it is stale, or waits for my end in a process of its own with waitWithin:.
 "
 Class {
 	#name : 'GtLWorkSessionOperation',
@@ -32,9 +32,9 @@ Class {
 		'endTold',
 		'reactionFailures'
 	],
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'journal' }
@@ -817,13 +817,13 @@ GtLWorkSessionOperation >> refusalReason [
 GtLWorkSessionOperation >> refusalWithoutConfirmation [
 	"Why a caller that cannot confirm, such as the manager agent through MCP, may not run this plan: nil when the plan needs no confirmation. The text names what the plan would lose, as its Plan view does."
 
-	| theLossySteps |
+	| theStepsLosingWork |
 	self needsConfirmation ifFalse: [ ^ nil ].
-	theLossySteps := steps select: [ :each | each losesWork ].
-	theLossySteps
+	theStepsLosingWork := steps select: [ :each | each losesWork ].
+	theStepsLosingWork
 		ifEmpty: [ ^ self label , ' needs a confirmation in the workbench: it is destructive' ].
 	^ self label , ' needs a confirmation in the workbench: '
-		, ('; ' join: (theLossySteps collect: [ :each | each label , ' ' , each intent ]))
+		, ('; ' join: (theStepsLosingWork collect: [ :each | each label , ' ' , each intent ]))
 ]
 
 { #category : 'running' }

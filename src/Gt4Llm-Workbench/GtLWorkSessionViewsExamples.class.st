@@ -1,5 +1,5 @@
 "
-I am the examples of the work session's views of what happened: the chat, the descriptor, the last response, the cards, the timeline and the condensed chat, on a fake work session with a transcript shaped like Claude Code's. My class side holds a client-shaped card, as a client package would add one.
+I am the examples of the work session's views of what happened: the chat, the descriptor, the last answer, the cards, the timeline and the condensed chat, on a fake work session with a transcript shaped like Claude Code's. My class side holds a client-shaped card, as a client package would add one.
 "
 Class {
 	#name : 'GtLWorkSessionViewsExamples',
@@ -42,36 +42,93 @@ GtLWorkSessionViewsExamples >> aCardMethodThatFailsIsACardNamingItsError [
 	^ aCard
 ]
 
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> answerOfATurnComesOnlyOnceTheAgentEndedIt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.2 a turn has an answer only once the agent ended it: while it works, the Chat, the condensed Chat and the Timeline show its turn as working whatever text it already wrote, and the last answer is not that text'>
+	<gtLRequirement: 'agent-workbench/client-13.1 the summary''s lastAnswer is the final message once the agent ended its turn, also while the transcript lags the Stop hook'>
+	| aWorkSession aTime aTranscript aTurn aScripter aChat theBars |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aTime := aWorkSession currentRun startedAt + 2 seconds.
+	aTranscript := self
+			write: (Array
+					streamContents: [ :aStream | 
+						aStream nextPut: (self records user: 'Do the work and end with DONE' at: aTime).
+						aStream
+							nextPutAll: (self records
+									assistant: 'm1'
+									content: {self records text: 'Let me look first.'.
+											self records
+												tool: 'Bash'
+												id: 't1'
+												input: {'command' -> 'ls'} asOrderedDictionary}
+									context: 1000
+									output: 10
+									at: aTime + 1 second).
+						aStream
+							nextPut: (self records
+									result: 't1'
+									content: 'a.txt'
+									failed: false
+									at: aTime + 2 seconds) ])
+			intoTranscriptOf: aWorkSession.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'transcript_path' put: aTranscript fullName;
+				yourself).
+	aWorkSession workbench monitor tick.
+	aTurn := aWorkSession activity turns last.
+	self assert: aWorkSession status agentState equals: #working.
+	self assert: aTurn hasText.
+	self assert: (aWorkSession currentConversation hasEnded: aTurn) not.
+	self assert: aWorkSession chat workingTurn == aTurn.
+	self assert: aWorkSession lastAnswer isNil.
+	self assert: (GtLWorkSessionSummary of: aWorkSession) lastAnswer isNil.
+	self assert: (aWorkSession nowText beginsWith: 'answered') not.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aChat := (aScripter element query // GtLWorkSessionChatElement) anyOne.
+	self
+		assert: ((aChat query // GtLFullChatElement) anyOne turnElements last
+				answerCaptionString endsWith: ' · working…').
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Show the chat condensed';
+				id: #'chat-condensed' ].
+	aScripter pulseUntilReady.
+	self
+		assert: ((aChat query // GtLCondensedMessageElement) all last infoString
+				endsWith: ' · working…').
+	theBars := (GtLWorkSessionTimeline of: aWorkSession) lanes
+			flatCollect: [ :each | each bars select: [ :aBar | aBar object == aTurn ] ].
+	self assert: theBars first end isNil.
+	aWorkSession environment clock advance: 10 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'last_assistant_message' put: 'FINAL: DONE';
+				yourself).
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self assert: aWorkSession chat workingTurn isNil.
+	self assert: aWorkSession lastAnswer text equals: 'FINAL: DONE'.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) lastAnswer
+		equals: 'FINAL: DONE'.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'answered: FINAL: DONE'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aWorkSession
+]
+
 { #category : 'support' }
 GtLWorkSessionViewsExamples >> assertNoRenderingErrorsIn: aScripter [
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter
-]
-
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> assistant: aMessageId content: aBlock context: aContextSize output: anOutputCount at: aDateAndTime [
-	"One record per content block, as Claude Code writes them; the records of a message repeat its usage."
-
-	^ aBlock
-		collect: [ :each | 
-			self
-				line: (OrderedDictionary new
-						at: 'type' put: 'assistant';
-						at: 'message'
-							put: (OrderedDictionary new
-									at: 'id' put: aMessageId;
-									at: 'model' put: 'claude-opus-5-5';
-									at: 'role' put: 'assistant';
-									at: 'content' put: {each};
-									at: 'usage'
-										put: (OrderedDictionary new
-												at: 'input_tokens' put: 3;
-												at: 'cache_creation_input_tokens' put: 0;
-												at: 'cache_read_input_tokens' put: aContextSize - 3;
-												at: 'output_tokens' put: anOutputCount;
-												yourself);
-									yourself);
-						yourself)
-				at: aDateAndTime ]
 ]
 
 { #category : 'examples - glance' }
@@ -163,8 +220,31 @@ GtLWorkSessionViewsExamples >> cardsShowTheSessionAtAGlanceAndOpenTheirObjects [
 	self assert: anInspected size equals: 6.
 	self assert: (anInspected allSatisfy: [ :each | each respondsTo: #statusText ]).
 	self click: #'card-last-answer' in: aScripter.
-	self assert: ((self tabLabelsOfTheLastPageIn: aScripter) includes: 'Response').
+	self assert: ((self tabLabelsOfTheLastPageIn: aScripter) includes: 'Answer').
 	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkSessionViewsExamples >> cellsThatMayBeCutGiveAllOfTheirTextAsATooltip [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 the cells of the Work, Actions and Conversations views that may be cut at the pane''s edge give all of their text as a tooltip'>
+	| aWorkSession aScripter theCells |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: ((aWorkSession gtWorkFor: GtPhlowEmptyView new)
+					asElementDo: [ :anElement | anElement ])
+			model: aWorkSession.
+	theCells := (aScripter element query // BrLabel) all
+			select: [ :each | 
+				each aptitude children
+					anySatisfy: [ :anAptitude | anAptitude isKindOf: BrGlamorousWithExplicitTooltipAptitude ] ].
+	self
+		assert: (theCells collect: [ :each | each text asString ]) asArray
+		equals: (aWorkSession workRows collect: [ :each | each second asString ]) asArray.
+	self
+		assert: ((GtLViewCells labelWithTooltip: 'a long reason') aptitude children
+				anySatisfy: [ :each | each isKindOf: BrGlamorousWithExplicitTooltipAptitude ]).
 	^ aScripter
 ]
 
@@ -206,19 +286,52 @@ GtLWorkSessionViewsExamples >> chatComposerContinuesTheConversation [
 ]
 
 { #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> chatComposerOfANotRespondingImageSaysWhatFreesIt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the Chat''s composer of an image that does not respond says so in the badge''s word and names the operations that unblock it, in full, on up to two lines'>
+	| aWorkSession aScripter aComposer |
+	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
+	self assert: aComposer sendButton isEnabled not.
+	self
+		assert: aComposer reasonText
+		equals: 'The image does not respond (Not responding): Interrupt the busy process frees it, or Kill image ends it.'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> chatComposerOfAStoppedSessionSaysWhatStartsIt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.7 the Chat''s composer of a work session that cannot take a prompt says why in full and what unblocks it: a stopped image names the operation that starts it with the agent'>
+	| aWorkSession aScripter aComposer |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
+	self assert: aComposer sendButton isEnabled not.
+	self
+		assert: aComposer reasonText
+		equals: 'The image is not running (Stopped): Continue starts it with the agent.'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aComposer
+]
+
+{ #category : 'examples - chat' }
 GtLWorkSessionViewsExamples >> chatComposerSaysWhyItCannotSendWhileTheAgentWorks [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.2 while the agent works the Chat''s Send is disabled and says in a few words why; a prompt never interrupts a working turn'>
+	<gtLRequirement: 'agent-workbench/request-4.2 while the agent works the Chat''s Send is disabled and says why and what unblocks it; a prompt never interrupts a working turn'>
 	| aWorkSession aScripter aComposer |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
 	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
 	self assert: aComposer sendButton isEnabled not.
-	self assert: aComposer reasonText equals: 'agent running'.
+	self
+		assert: aComposer reasonText
+		equals: 'The agent runs in its terminal: prompt it there, or stop it to prompt it from here.'.
 	self assert: aComposer send isNil.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aComposer
-
 ]
 
 { #category : 'examples - chat' }
@@ -228,32 +341,52 @@ GtLWorkSessionViewsExamples >> chatFollowsTheTranscriptWhileTheAgentWorks [
 	| aWorkSession aScripter aStart aChat theTurns |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
-	aChat := (aScripter element query // GtLAgentTurnsElement) anyOne.
+	aChat := (aScripter element query // GtLFullChatElement) anyOne.
 	aStart := aWorkSession currentRun startedAt + 2 seconds.
 	self
 		write: (Array
 				streamContents: [ :aStream | 
 					aStream
-						nextPut: (self
+						nextPut: (self records
 								result: 't6'
 								content: 'a.st'
 								failed: false
 								at: aStart + 184 seconds);
-						nextPutAll: (self
+						nextPutAll: (self records
 								assistant: 'm9'
-								content: {self text: 'The session added **one** method.'}
+								content: {self records text: 'The session added **one** method.'}
 								context: 20100
 								output: 60
 								at: aStart + 190 seconds);
-						nextPut: (self user: 'Thanks.' at: aStart + 240 seconds) ])
+						nextPut: (self records user: 'Thanks.' at: aStart + 240 seconds) ])
 		intoTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
-	self assert: (aScripter element query // GtLAgentTurnsElement) anyOne == aChat.
+	self assert: (aScripter element query // GtLFullChatElement) anyOne == aChat.
 	theTurns := aChat turnElements.
 	self assert: theTurns size equals: 4.
 	self assert: (theTurns third answerString includesSubstring: '**one**').
 	self assert: theTurns last answerString equals: 'working…'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> chatOfABrokenDescriptorSaysItsAgentIsNotKnown [
+	"The page says once that session.json cannot be read and what to do, in the composer's refusal; the Chat says only that it has no conversation to show."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the Chat and its composer of a work session whose session.json cannot be read say that its agent is not known and point to Open folder'>
+	| aWorkSession aScripter aComposer |
+	aWorkSession := GtLWorkbenchExamples new brokenDescriptorIsAProblemRow.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
+	self
+		assert: aComposer reasonText
+		equals: 'The work session''s session.json cannot be read, so its agent and its conversation are not known (Descriptor problem): Open folder shows its folder.'.
+	self
+		assert: aWorkSession chat emptyText
+		equals: 'No conversation to show: the agent is not known.'.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -265,7 +398,7 @@ GtLWorkSessionViewsExamples >> chatRendersMarkdownAndCompactToolCalls [
 	| aWorkSession aScripter theTurns aSecond aFailed |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
-	theTurns := (aScripter element query // GtLAgentTurnsElement) anyOne
+	theTurns := (aScripter element query // GtLFullChatElement) anyOne
 			turnElements.
 	self assert: theTurns size equals: 3.
 	self
@@ -301,6 +434,66 @@ GtLWorkSessionViewsExamples >> chatRendersMarkdownAndCompactToolCalls [
 	^ aScripter
 ]
 
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> chatSaysNoAnswerOnceTheAgentNoLongerWorks [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.2 an unanswered turn says working… only while the agent works on it: once the agent ended, the Chat, the condensed Chat and the Timeline show it as a turn with no answer, ended at its last activity'>
+	| aWorkSession aScripter aTurn theBars |
+	aWorkSession := self workSessionWithThreeTurns.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aTurn := aWorkSession activity turns last.
+	self assert: aTurn lastTime notNil.
+	self assert: aWorkSession chat workingTurn == aTurn.
+	self
+		assert: (aScripter element query // GtLFullChatElement) anyOne turnElements last
+				answerString
+		equals: 'working…'.
+	aWorkSession environment processRunner crash: aWorkSession currentRun identity.
+	aWorkSession workbench monitor
+		tick;
+		probeAll.
+	self assert: aWorkSession status agentState equals: #ended.
+	aScripter pulseUntilReady.
+	self
+		assert: (aScripter element query // GtLFullChatElement) anyOne turnElements last
+				answerString
+		equals: 'no answer: the agent stopped'.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Show the chat condensed';
+				id: #'chat-condensed' ].
+	aScripter pulseUntilReady.
+	self
+		assert: ((aScripter element query // GtLCondensedMessageElement) all last infoString
+				endsWith: ' · no answer: the agent stopped').
+	theBars := (GtLWorkSessionTimeline of: aWorkSession) lanes
+			flatCollect: [ :each | each bars select: [ :aBar | aBar object == aTurn ] ].
+	self assert: theBars size equals: 1.
+	self assert: theBars first end equals: aTurn lastTime.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> chatShowsTheTextOfATurnWithoutAnswerInGray [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 in the Chat, the texts of a turn the agent did not end are gray, as its caption, and are not shown as an answer; the answered turn''s text is not gray'>
+	| aWorkSession aScripter theTurnElements |
+	aWorkSession := self nowSaysTheLatestTurnHasNoAnswerAfterTheAgentStopped.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	theTurnElements := (aScripter element query // GtLFullChatElement) anyOne
+			turnElements.
+	self assert: theTurnElements size equals: 2.
+	self assert: (self isGray: theTurnElements first answerEditorText) not.
+	self assert: (self isGray: theTurnElements last answerEditorText).
+	self
+		assert: (theTurnElements last answerCaptionString
+				endsWith: ' · no answer: the agent stopped').
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
 { #category : 'examples - tabs' }
 GtLWorkSessionViewsExamples >> chatToggleSwitchesToTheCondensedChatAndBack [
 	<gtExample>
@@ -309,7 +502,7 @@ GtLWorkSessionViewsExamples >> chatToggleSwitchesToTheCondensedChatAndBack [
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
 	aChat := (aScripter element query // GtLWorkSessionChatElement) anyOne.
-	aFull := (aChat query // GtLAgentTurnsElement) anyOne.
+	aFull := (aChat query // GtLFullChatElement) anyOne.
 	aScripter
 		clickStep: [ :s | 
 			s
@@ -323,7 +516,7 @@ GtLWorkSessionViewsExamples >> chatToggleSwitchesToTheCondensedChatAndBack [
 				label: 'Full';
 				id: #'chat-condensed' ].
 	self assert: aChat isCondensed not.
-	self assert: (aChat query // GtLAgentTurnsElement) anyOne == aFull.
+	self assert: (aChat query // GtLFullChatElement) anyOne == aFull.
 	^ aScripter
 ]
 
@@ -334,7 +527,7 @@ GtLWorkSessionViewsExamples >> chatTurnKeepsWhatTheUserCollapsed [
 	| aWorkSession aScripter theTurnsElement aTurnElement aRebuilt |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
-	theTurnsElement := (aScripter element query // GtLAgentTurnsElement) anyOne.
+	theTurnsElement := (aScripter element query // GtLFullChatElement) anyOne.
 	aTurnElement := theTurnsElement turnElements first.
 	self
 		assert: (aTurnElement expanders collect: [ :each | each isExpanded ]) asArray
@@ -344,14 +537,17 @@ GtLWorkSessionViewsExamples >> chatTurnKeepsWhatTheUserCollapsed [
 			aStep
 				label: 'Collapse the first answer';
 				onChildFromBlock: [ :anElement | 
-					(aTurnElement expanders last childNamed: #sidebar) childNamed: #'expander--toggle' ] ].
+					(aTurnElement expanders last childNamed: #sidebar)
+						childNamed: #'expander--toggle' ] ].
 	aScripter pulseUntilReady.
 	self assert: aTurnElement expanders last isExpanded not.
 	self assert: aTurnElement answerPreviewText notEmpty.
 	aRebuilt := GtLAgentTurnElement new
 			markdownSource: theTurnsElement;
 			expansionSource: theTurnsElement;
-			turn: aTurnElement turn at: 1.
+			turn: aTurnElement turn
+				at: 1
+				state: (GtLTurnState answered: 'ended by the next turn').
 	self
 		assert: (aRebuilt expanders collect: [ :each | each isExpanded ]) asArray
 		equals: #(true false false).
@@ -359,12 +555,15 @@ GtLWorkSessionViewsExamples >> chatTurnKeepsWhatTheUserCollapsed [
 		assert: ((GtLAgentTurnElement new
 				markdownSource: theTurnsElement;
 				expansionSource: theTurnsElement;
-				turn: (GtLAgentTurn prompt: 'A turn of another conversation' at: DateAndTime now) at: 1)
-				expanders collect: [ :each | each isExpanded ]) asArray
+				turn: (GtLAgentTurn
+							prompt: 'A turn of another conversation'
+							at: DateAndTime now)
+					at: 1
+					state: (GtLTurnState endedWithoutText: 'ended by the next turn')) expanders
+				collect: [ :each | each isExpanded ]) asArray
 		equals: #(true false true).
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
-
 ]
 
 { #category : 'examples - chat' }
@@ -373,7 +572,7 @@ GtLWorkSessionViewsExamples >> chatWithThreeHundredTurnsBuildsOnlyTheVisibleTurn
 	<gtLRequirement: 'agent-workbench/request-4.2 many messages stay fast: the Chat is a list that builds an element only for the turns it shows, and it shows the latest'>
 	| aScripter theShown |
 	aScripter := self scripterOn: self workSessionWithThreeHundredTurns tab: 'Chat'.
-	theShown := (aScripter element query // GtLAgentTurnsElement) anyOne
+	theShown := (aScripter element query // GtLFullChatElement) anyOne
 			turnElements.
 	self assert: theShown size < 40.
 	self
@@ -440,7 +639,7 @@ GtLWorkSessionViewsExamples >> condensedChatBeforeAnyMessageSaysSo [
 	<gtLRequirement: 'agent-workbench/request-4.5 agent-workbench/rule-25 the Condensed chat tab has an empty state before the agent wrote anything'>
 	| aChat |
 	aChat := GtLCondensedChatElement new
-			workSession: GtLWorkbenchExamples new memoryWorkbench newRequest preview workSession.
+			chat: GtLWorkbenchExamples new memoryWorkbench newRequest preview workSession chat.
 	self assert: aChat messages isEmpty.
 	self
 		assert: (aChat childWithId: #condensedEmpty) visibility
@@ -568,17 +767,6 @@ GtLWorkSessionViewsExamples >> exportTab: aLabel of: aWorkSession as: aFileName 
 	^ aScripter
 ]
 
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> firstAnswer [
-	^ 'The folder holds a small sample project: a `README.md`, a `notes.txt` with two notes, and a `src/` folder with one Smalltalk file.
-
-- **README.md** describes the project
-- **notes.txt** has two notes
-- **src/Sample.st** defines `Sample`
-
-The README says that the folder is for checking the chat views of the Agent Workbench.'
-]
-
 { #category : 'support' }
 GtLWorkSessionViewsExamples >> foregroundOf: aLabel [
 	^ ((aLabel text attributesAt: 1)
@@ -586,13 +774,189 @@ GtLWorkSessionViewsExamples >> foregroundOf: aLabel [
 		ifNone: [ nil ]) ifNotNil: [ :anAttribute | anAttribute paint ]
 ]
 
-{ #category : 'examples - last response' }
-GtLWorkSessionViewsExamples >> lastResponseBeforeTheTranscriptIsTheStopHooksAnswer [
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> interruptInAToolResultAloneEndsTheTurn [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 before the transcript is read, the last response is the answer the run''s Stop hook reported, without a turn'>
-	| aWorkSession aResponse |
+	<gtLRequirement: 'agent-workbench/request-15.5 Claude Code records an interrupt during a tool call in the call''s result: that record alone says that the turn was interrupted'>
+	| aWorkSession aStart aTurn |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self assert: aWorkSession lastResponse isNil.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'Let me look first.'.
+										self records
+											tool: 'Bash'
+											id: 't1'
+											input: {'command' -> 'sleep 60'} asOrderedDictionary}
+								context: 1000
+								output: 10
+								at: aStart + 1 second).
+					aStream
+						nextPut: (self records
+								result: 't1'
+								content: '[Request interrupted by user for tool use]'
+								failed: true
+								at: aStart + 5 seconds) ]).
+	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession workbench monitor tick.
+	aTurn := aWorkSession activity turns last.
+	self assert: aTurn isInterrupted.
+	self
+		assert: (aWorkSession chat stateOf: aTurn) textOrNil
+		equals: 'no answer: the turn was interrupted'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> interruptInTheTerminalEndsTheWorkingState [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.5 a turn the user interrupted in the terminal ends the working state, though Claude Code runs no hook on an interrupt: the agent waits for the user and now says the turn has no answer, until the next prompt'>
+	| aWorkSession |
+	aWorkSession := self interruptedToolUseHasNoAnswer.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'no answer: the turn was interrupted (prompt: First)'.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Go on'} asDictionary.
+	self
+		write: {self records user: 'Go on' at: aWorkSession now + 100 milliSeconds}
+		intoTranscriptOf: aWorkSession.
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession status agentState equals: #working.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'prompt: Go on'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> interruptedToolUseHasNoAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.5 Claude Code records an interrupt during a tool call in the call''s result and as a text: the turn has no answer and the agent does not work on it'>
+	| aWorkSession aStart aTurn |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'Let me look first.'.
+										self records
+											tool: 'Bash'
+											id: 't1'
+											input: {'command' -> 'sleep 60'} asOrderedDictionary}
+								context: 1000
+								output: 10
+								at: aStart + 1 second).
+					aStream
+						nextPut: (self records
+								result: 't1'
+								content: {self records
+											text: '[Request interrupted by user for tool use]'}
+								failed: true
+								at: aStart + 5 seconds).
+					aStream
+						nextPut: (self records
+								user: {self records text: '[Request interrupted by user for tool use]'}
+								at: aStart + 5 seconds) ]).
+	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession workbench monitor tick.
+	aTurn := aWorkSession activity turns last.
+	self
+		assert: (aWorkSession turns collect: [ :each | each prompt ]) asArray
+		equals: #('First').
+	self assert: aTurn isInterrupted.
+	self assert: aWorkSession chat workingTurn isNil.
+	self assert: aWorkSession lastAnswer isNil.
+	self
+		assert: (aWorkSession chat stateOf: aTurn) textOrNil
+		equals: 'no answer: the turn was interrupted'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> interruptedTurnHasNoAnswerAndIsNotAPrompt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.5 a Claude Code turn the user interrupted has no answer also when a later prompt follows it, and its interrupt record is not a prompt'>
+	| aWorkSession aMonitor aStart theTurns |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'Let me look first.'.
+										self records
+											tool: 'Bash'
+											id: 't1'
+											input: {'command' -> 'ls'} asOrderedDictionary}
+								context: 1000
+								output: 10
+								at: aStart + 1 second).
+					aStream
+						nextPut: (self records
+								result: 't1'
+								content: 'a.txt'
+								failed: false
+								at: aStart + 2 seconds).
+					aStream
+						nextPut: (self records
+								user: {self records text: '[Request interrupted by user]'}
+								at: aStart + 3 seconds) ]).
+	aWorkSession environment clock advance: 10 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	self
+		write: {self records user: 'Second' at: aWorkSession now + 100 milliSeconds}
+		intoTranscriptOf: aWorkSession.
+	aMonitor tick.
+	theTurns := aWorkSession turns.
+	self
+		assert: (theTurns collect: [ :each | each prompt ]) asArray
+		equals: #('First' 'Second').
+	self assert: theTurns first isInterrupted.
+	self assert: (aWorkSession currentConversation hasEnded: theTurns first) not.
+	self assert: aWorkSession lastAnswer isNil.
+	self
+		assert: (theTurns collect: [ :each | (aWorkSession chat stateOf: each) textOrNil ]) asArray
+		equals: #('no answer: the turn was interrupted' 'working…').
+	^ aWorkSession
+]
+
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> isGray: aText [
+	^ aText isEmpty not
+		and: [ (aText attributesAt: 1)
+				anySatisfy: [ :each | each class = BlTextForegroundAttribute and: [ each paint = Color gray ] ] ]
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> lastAnswerBeforeTheTranscriptIsTheStopHooksAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.4 before the transcript is read, the last answer is the answer the run''s Stop hook reported, without a turn'>
+	| aWorkSession anAnswer |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self assert: aWorkSession lastAnswer isNil.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'stop'
 		of: aWorkSession
@@ -600,33 +964,33 @@ GtLWorkSessionViewsExamples >> lastResponseBeforeTheTranscriptIsTheStopHooksAnsw
 				at: 'last_assistant_message' put: 'READY';
 				yourself).
 	aWorkSession workbench monitor tick.
-	aResponse := aWorkSession lastResponse.
-	self assert: aResponse text equals: 'READY'.
-	self assert: aResponse turn isNil.
-	self assert: (aResponse headerText includesSubstring: 'Stop hook').
-	^ aResponse
+	anAnswer := aWorkSession lastAnswer.
+	self assert: anAnswer text equals: 'READY'.
+	self assert: anAnswer turn isNil.
+	self assert: (anAnswer headerText includesSubstring: 'Stop hook').
+	^ anAnswer
 ]
 
-{ #category : 'examples - last response' }
-GtLWorkSessionViewsExamples >> lastResponseIsTheLatestAnsweredTurn [
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> lastAnswerIsTheLatestAnsweredTurn [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 the last response is an object with the agent''s latest answer, its time and its turn; a turn still working is not an answer; its preview is plain text'>
-	| aWorkSession aResponse theTurns |
+	<gtLRequirement: 'agent-workbench/request-4.4 the last answer is an object with the agent''s latest answer, its time and its turn; a turn still working is not an answer; its preview is plain text'>
+	| aWorkSession anAnswer theTurns |
 	aWorkSession := self workSessionWithThreeTurns.
 	theTurns := aWorkSession activity turns.
-	aResponse := aWorkSession lastResponse.
-	self assert: aResponse text equals: self secondAnswer.
-	self assert: aResponse turn == theTurns second.
-	self assert: aResponse turnNumber equals: 2.
-	self assert: aResponse time equals: theTurns second lastTime.
-	self assert: (aResponse preview: 20) equals: 'Done: greeting ^ ''He…'.
-	^ aResponse
+	anAnswer := aWorkSession lastAnswer.
+	self assert: anAnswer text equals: self records secondAnswer.
+	self assert: anAnswer turn == theTurns second.
+	self assert: anAnswer turnNumber equals: 2.
+	self assert: anAnswer time equals: theTurns second lastTime.
+	self assert: (anAnswer preview: 20) equals: 'Done: greeting ^ ''He…'.
+	^ anAnswer
 ]
 
-{ #category : 'examples - last response' }
-GtLWorkSessionViewsExamples >> lastResponseIsTheStopHooksAnswerUntilTheTranscriptHoldsIt [
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> lastAnswerIsTheStopHooksAnswerUntilTheTranscriptHoldsIt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/request-10.7 after a new prompt the last response is the new answer: the latest run''s Stop hook answer while the transcript''s last answered turn ended before that run was asked (the transcript lags the hook), and the transcript''s turn, with its Markdown, once it holds the new answer'>
+	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/request-10.7 after a new prompt the last answer is the new answer: the latest run''s Stop hook answer while the transcript''s last answered turn ended before that run was asked (the transcript lags the hook), and the transcript''s turn, with its Markdown, once it holds the new answer'>
 	| aWorkSession theScripts aMonitor theSeen |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	theScripts := GtLWorkbenchScriptingExamples new.
@@ -641,7 +1005,7 @@ GtLWorkSessionViewsExamples >> lastResponseIsTheStopHooksAnswerUntilTheTranscrip
 		of: aWorkSession
 		data: {'last_assistant_message' -> 'OLD ANSWER'} asDictionary.
 	aMonitor tick.
-	theSeen := OrderedCollection with: aWorkSession lastResponse turnNumber.
+	theSeen := OrderedCollection with: aWorkSession lastAnswer turnNumber.
 	aWorkSession environment clock advance: 1 minute.
 	aWorkSession stopAgent.
 	aWorkSession sendPrompt: 'Second'.
@@ -651,8 +1015,8 @@ GtLWorkSessionViewsExamples >> lastResponseIsTheStopHooksAnswerUntilTheTranscrip
 		data: {'last_assistant_message' -> 'NEW ANSWER'} asDictionary.
 	aMonitor tick.
 	theSeen
-		add: aWorkSession lastResponse text;
-		add: aWorkSession lastResponse turn.
+		add: aWorkSession lastAnswer text;
+		add: aWorkSession lastAnswer turn.
 	theScripts
 		transcriptOf: aWorkSession
 		prompt: 'Second'
@@ -660,8 +1024,8 @@ GtLWorkSessionViewsExamples >> lastResponseIsTheStopHooksAnswerUntilTheTranscrip
 		at: aWorkSession now.
 	aMonitor tick.
 	theSeen
-		add: aWorkSession lastResponse text;
-		add: aWorkSession lastResponse turnNumber.
+		add: aWorkSession lastAnswer text;
+		add: aWorkSession lastAnswer turnNumber.
 	self
 		assert: theSeen asArray
 		equals: {1.
@@ -669,16 +1033,16 @@ GtLWorkSessionViewsExamples >> lastResponseIsTheStopHooksAnswerUntilTheTranscrip
 				nil.
 				'NEW **ANSWER**'.
 				2}.
-	^ aWorkSession lastResponse
+	^ aWorkSession lastAnswer
 ]
 
-{ #category : 'examples - last response' }
-GtLWorkSessionViewsExamples >> lastResponseViewSaysWhenThereIsNoAnswerYet [
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> lastAnswerViewSaysWhenThereIsNoAnswerYet [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/rule-25 the Last response tab is present before the agent answered, with an empty state'>
+	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/rule-25 the Last answer tab is present before the agent answered, with an empty state'>
 	| aWorkSession aScripter |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aScripter := self scripterOn: aWorkSession tab: 'Last response'.
+	aScripter := self scripterOn: aWorkSession tab: 'Last answer'.
 	self
 		assert: ((aScripter element pages last contentElement query // BrEditor) all
 				anySatisfy: [ :each | each text asString beginsWith: 'No answer yet' ]).
@@ -686,19 +1050,19 @@ GtLWorkSessionViewsExamples >> lastResponseViewSaysWhenThereIsNoAnswerYet [
 	^ aScripter
 ]
 
-{ #category : 'examples - last response' }
-GtLWorkSessionViewsExamples >> lastResponseViewShowsTheAnswerAndOpensItsTurn [
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> lastAnswerViewShowsTheAnswerAndOpensItsTurn [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 the Last response view shows the answer as Markdown under its time and turn, opens the turn, and says when there is no answer yet'>
+	<gtLRequirement: 'agent-workbench/request-4.4 the Last answer view shows the answer as Markdown under its time and turn, opens the turn, and says when there is no answer yet'>
 	| aWorkSession aScripter anEditor |
 	aWorkSession := self workSessionWithThreeTurns.
-	aScripter := self scripterOn: aWorkSession tab: 'Last response'.
+	aScripter := self scripterOn: aWorkSession tab: 'Last answer'.
 	anEditor := (aScripter element pages last contentElement query // BrEditor) all
 			detect: [ :each | each text asString includesSubstring: 'turn 2' ].
 	self
 		assert: ((self attributeClassesOf: anEditor text at: 'missing.txt')
 				includes: BlFontFamilyAttribute).
-	self click: #'response-inspect-turn' in: aScripter.
+	self click: #'answer-inspect-turn' in: aScripter.
 	self assert: aScripter element pages size equals: 2.
 	self
 		assert: ((self tabLabelsOfTheLastPageIn: aScripter) includes: 'Tool calls').
@@ -706,22 +1070,379 @@ GtLWorkSessionViewsExamples >> lastResponseViewShowsTheAnswerAndOpensItsTurn [
 	^ aScripter
 ]
 
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> line: aDictionary at: aDateAndTime [
-	aDictionary at: 'timestamp' put: aDateAndTime asUTC printString.
-	^ NeoJSONWriter toString: aDictionary
+{ #category : 'examples' }
+GtLWorkSessionViewsExamples >> mcpServersViewNamesToolsAsTheChatDoes [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 the MCP servers view names a server''s tools as the Chat and the header do (gtoolkit: <tool>), with the name the agent gives them beside it'>
+	| aWorkSession aView aServer |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aView := aWorkSession gtMcpServersFor: GtPhlowEmptyView new.
+	self
+		assert: (aView columns collect: [ :each | each title asString ]) asArray
+		equals: #('Name' 'Kind' 'Where' 'Served by the image' 'Tool names' 'Enabled').
+	aServer := (GtLMcpServerConfiguration allOf: aWorkSession spec) first.
+	self
+		assert: aServer toolNamesText asString
+		equals: 'gtoolkit: <tool>  mcp__gtoolkit__<tool>'.
+	self
+		assert: (GtLAgentToolCall displayNameOf: 'mcp__gtoolkit__examplesInClassesRun')
+		equals: 'gtoolkit: examplesInClassesRun'.
+	^ aView
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> nowSaysTheLatestTurnHasNoAnswerAfterTheAgentStopped [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.6 after the agent stopped in the middle of a later turn, now says that this turn has no answer, with its prompt, not the answer of an earlier turn, while lastAnswer stays that earlier answer'>
+	| aWorkSession aMonitor aStart aSummary |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aStart + 1 second) ]).
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aMonitor tick.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'answered: FIRST DONE'.
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	self
+		write: {self records user: 'Second' at: aWorkSession now + 100 milliSeconds}
+				, (self records
+						assistant: 'm2'
+						content: {self records text: 'Looking at it.'.
+								self records
+									tool: 'Bash'
+									id: 't2'
+									input: {'command' -> 'ls'} asOrderedDictionary}
+						context: 1000
+						output: 10
+						at: aWorkSession now + 1 second)
+		intoTranscriptOf: aWorkSession.
+	aMonitor tick.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'running Bash'.
+	aWorkSession environment clock advance: 10 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionend'
+		of: aWorkSession
+		data: {'reason' -> 'other'} asDictionary.
+	aMonitor tick.
+	aSummary := GtLWorkSessionSummary of: aWorkSession.
+	self assert: aSummary agentState equals: 'ended'.
+	self
+		assert: aSummary now
+		equals: 'no answer: the agent stopped (prompt: Second)'.
+	self assert: aSummary lastAnswer equals: 'FIRST DONE'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> pendingTurnLastsSinceItWasAsked [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 the turn of a prompt the transcript does not show yet lasts since the prompt was given: the Chat''s caption counts its time'>
+	| aWorkSession aScripter theTurnElements |
+	aWorkSession := self promptQueuedInTheSecondTheTurnEndedIsTheWorkingTurn.
+	aWorkSession environment clock advance: 7 seconds.
+	self
+		assert: ((aWorkSession chat stateOf: aWorkSession chat workingTurn)
+				durationTextOf: aWorkSession chat workingTurn)
+		equals: '7 s'.
+	self assert: aWorkSession chat workingTurn durationText equals: '0 s'.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	theTurnElements := (aScripter element query // GtLFullChatElement) anyOne
+			turnElements.
+	self assert: theTurnElements size equals: 2.
+	self assert: theTurnElements last answerCaptionString equals: 'Agent · 7 s'.
+	self assert: theTurnElements last answerString equals: 'working…'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> promptQueuedInTheSecondTheTurnEndedIsTheWorkingTurn [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.6 a prompt submitted in the second its previous turn ended, both records read in one tick, is the turn the agent works on'>
+	| aWorkSession aMonitor aStart aSummary |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aStart + 1 second) ]).
+	aMonitor tick.
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aWorkSession environment clock advance: 300 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	aMonitor tick.
+	aSummary := GtLWorkSessionSummary of: aWorkSession.
+	self
+		assert: (aWorkSession currentRun events collect: [ :each | each kind ]) asArray
+		equals: #(#started #turnEnded #prompted).
+	self assert: aSummary agentState equals: 'working'.
+	self assert: aSummary now equals: 'prompt: Second'.
+	self assert: aSummary lastAnswer equals: 'FIRST DONE'.
+	self assert: aWorkSession chat workingTurn prompt equals: 'Second'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> promptRecordStampedBeforeTheHookSecondIsOneTurn [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.6 the transcript''s record of the latest prompt, stamped just before the second of its UserPromptSubmit record, is the turn of that prompt: the Chat shows it once, working'>
+	| aWorkSession aMonitor aStart aSecond theTurns |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aStart + 1 second) ]).
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aMonitor tick.
+	aWorkSession environment clock advance: 5 seconds.
+	aSecond := DateAndTime fromUnixTime: aWorkSession now asUnixTime.
+	self
+		write: {self records user: 'Second' at: aSecond + 950 milliSeconds}
+		intoTranscriptOf: aWorkSession.
+	aWorkSession environment clock advance: 1 second + 20 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	aMonitor tick.
+	theTurns := aWorkSession turns.
+	self
+		assert: (theTurns collect: [ :each | each prompt ]) asArray
+		equals: #('First' 'Second').
+	self assert: aWorkSession chat workingTurn == aWorkSession activity turns last.
+	self
+		assert: (theTurns collect: [ :each | (aWorkSession chat stateOf: each) textOrNil ]) asArray
+		equals: {nil.
+				'working…'}.
+	^ aWorkSession
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> promptTheTranscriptDoesNotShowYetIsTheWorkingTurn [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a prompt the agent got in the second its previous turn ended, which the transcript does not show yet, is the turn it works on: the Chat, the condensed Chat and the Timeline show it working, the previous turn keeps its answer, and the summary''s now names the new prompt'>
+	| aWorkSession aMonitor aTurn aWorkingTurn aScripter aChat theTurnElements theBars |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	GtLWorkbenchScriptingExamples new
+		transcriptOf: aWorkSession
+		prompt: 'First'
+		answer: 'FIRST DONE'
+		at: aWorkSession currentRun startedAt + 18 seconds + 300 milliSeconds.
+	aWorkSession environment clock advance: 20 seconds + 400 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aMonitor tick.
+	aTurn := aWorkSession activity turns last.
+	aWorkSession environment clock advance: 100 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	aMonitor tick.
+	self assert: aWorkSession status agentState equals: #working.
+	aWorkingTurn := aWorkSession chat workingTurn.
+	self assert: aWorkingTurn prompt equals: 'Second'.
+	self assert: aWorkSession chat workingTurn == aWorkingTurn.
+	self
+		assert: aWorkSession turns asArray
+		equals: {aTurn.
+				aWorkingTurn}.
+	self assert: aWorkSession lastAnswer turn == aTurn.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'prompt: Second'.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aChat := (aScripter element query // GtLWorkSessionChatElement) anyOne.
+	theTurnElements := (aChat query // GtLFullChatElement) anyOne turnElements.
+	self assert: theTurnElements size equals: 2.
+	self
+		assert: (theTurnElements first answerCaptionString endsWith: 'working…') not.
+	self
+		assert: (theTurnElements last answerCaptionString includesSubstring: 'working…') not.
+	self assert: theTurnElements last answerString equals: 'working…'.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Show the chat condensed';
+				id: #'chat-condensed' ].
+	aScripter pulseUntilReady.
+	self
+		assert: ((aChat query // GtLCondensedMessageElement) all last infoString
+				endsWith: ' · working…').
+	theBars := (GtLWorkSessionTimeline of: aWorkSession) lanes
+			flatCollect: [ :each | each bars select: [ :aBar | aBar kind = #turn ] ].
+	self
+		assert: (theBars collect: [ :each | each end ]) asArray
+		equals: {aTurn lastTime.
+				nil}.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> promptTheTranscriptNeverShowedHasNoAnswerOnceTheAgentStopped [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a prompt the transcript never showed, when the agent no longer works, stays in the Chat as the latest turn with no answer, and now says it with that prompt, not the answer of the turn before'>
+	| aWorkSession aMonitor aStart |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aStart + 1 second) ]).
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aMonitor tick.
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	aMonitor tick.
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionend'
+		of: aWorkSession
+		data: {'reason' -> 'other'} asDictionary.
+	aMonitor tick.
+	self assert: aWorkSession status agentState equals: #ended.
+	self
+		assert: (aWorkSession turns collect: [ :each | each prompt ]) asArray
+		equals: #('First' 'Second').
+	self
+		assert: (aWorkSession chat stateOf: aWorkSession turns last) textOrNil
+		equals: 'no answer: the agent stopped'.
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'no answer: the agent stopped (prompt: Second)'.
+	^ aWorkSession
+]
+
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> promptWithAnUnknownTextIsNotTheTurnBeforeTheFirstPrompt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a turn whose prompt the run knows only by its time is a prompt whose text is not known, not the turn before the first prompt: the Chat shows it as a prompt'>
+	| aWorkSession aTurn aChatElement |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self startHookedTranscriptOf: aWorkSession with: #().
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: Dictionary new.
+	aWorkSession workbench monitor tick.
+	aTurn := aWorkSession turns last.
+	self assert: aTurn prompt isNil.
+	self assert: aTurn isBeforeFirstPrompt not.
+	self assert: aTurn promptTitle equals: '(the prompt''s text is not known)'.
+	aChatElement := GtLCondensedChatElement new chat: aWorkSession chat.
+	self
+		assert: (aChatElement messages collect: [ :each | each value ]) asArray
+		equals: #(#user #agent).
+	^ aWorkSession
 ]
 
 { #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> result: aToolUseId content: aContent failed: aBoolean at: aDateAndTime [
-	^ self
-		user: {OrderedDictionary new
-					at: 'type' put: 'tool_result';
-					at: 'tool_use_id' put: aToolUseId;
-					at: 'content' put: aContent;
-					at: 'is_error' put: aBoolean;
-					yourself}
-		at: aDateAndTime
+GtLWorkSessionViewsExamples >> records [
+	^ GtLClaudeTranscriptRecords new
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> reloadedManagerReadingALongTranscriptSaysTheRunsAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.14 while a manager that read a work session back reads its long transcript up to its end, the last answer and now are the run''s answer, and the Chat says how far it read the transcript'>
+	| aWorkSession aSecondWorkbench aReloaded aConversation |
+	aWorkSession := self workSessionWithThreeHundredTurns.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'Answer **300**'} asDictionary.
+	aWorkSession workbench monitor tick.
+	aSecondWorkbench := GtLWorkbenchExamples new
+			secondManagerOn: aWorkSession workbench.
+	aSecondWorkbench catalog scan.
+	aReloaded := aSecondWorkbench workSessions
+			detect: [ :each | each name = aWorkSession name ].
+	aConversation := aReloaded currentConversation.
+	aConversation readTranscriptWith: aReloaded spec agentKind maxChunks: 0.
+	aConversation transcriptReader chunkSize: 20000.
+	aSecondWorkbench monitor readTranscripts.
+	self assert: aConversation transcript isCatchingUp.
+	self assert: aReloaded turns size < 300.
+	self assert: aReloaded lastAnswer text equals: 'Answer **300**'.
+	self assert: aReloaded nowText equals: 'answered: Answer **300**'.
+	self
+		assert: aReloaded chat noticeText
+		equals: 'reading the transcript (' , aConversation transcript readAmountText , ')'.
+	^ aReloaded
 ]
 
 { #category : 'support' }
@@ -739,29 +1460,91 @@ GtLWorkSessionViewsExamples >> scripterOn: aWorkSession tab: aLabel [
 	^ aScripter
 ]
 
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> secondAnswer [
-	^ 'Done:
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> secondAnswerWithTheSameTextIsTheLastAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 two prompts answered with the same text: while the transcript does not show the second turn yet, the last answer is the second Stop hook''s, with its time, not the first turn'>
+	| aWorkSession aMonitor aFirstTurn anAnswer |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	GtLWorkbenchScriptingExamples new
+		transcriptOf: aWorkSession
+		prompt: 'First, end with DONE'
+		answer: 'DONE'
+		at: aWorkSession currentRun startedAt + 1 second.
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'DONE'} asDictionary.
+	aMonitor tick.
+	aFirstTurn := aWorkSession activity turns last.
+	self assert: aWorkSession lastAnswer turn == aFirstTurn.
+	aWorkSession environment clock advance: 5 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second, end with DONE'} asDictionary.
+	aMonitor tick.
+	aWorkSession environment clock advance: 10 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'DONE'} asDictionary.
+	aMonitor tick.
+	anAnswer := aWorkSession lastAnswer.
+	self assert: anAnswer text equals: 'DONE'.
+	self assert: anAnswer turn isNil.
+	self assert: anAnswer time equals: aWorkSession currentRun answerEvent time.
+	self assert: anAnswer time > aFirstTurn lastTime.
+	^ anAnswer
+]
 
-```smalltalk
-greeting
-	^ ''Hello''
-```
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> startHookedTranscriptOf: aWorkSession with: theLines [
+	"Claude Code with hooks: the transcript with theLines and the SessionStart record that names it."
 
-The example passes; `missing.txt` does not exist.'
+	| aTranscript |
+	aTranscript := self write: theLines intoTranscriptOf: aWorkSession.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'transcript_path' put: aTranscript fullName;
+				yourself).
+	^ aTranscript
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> stopHookInTheSecondOfTheLastRecordEndsTheTurn [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a Stop hook in the same second as the transcript''s last record ends the turn: hook event times have whole seconds, so the last answer is the hook''s, and the summary''s lastAnswer and now say it'>
+	| aWorkSession aSummary |
+	aWorkSession := self
+			workSessionInTheMiddleOfATurnFor: 5 seconds + 300 milliSeconds.
+	aWorkSession environment clock advance: 5 seconds + 600 milliSeconds.
+	self assert: aWorkSession lastAnswer isNil.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FINAL: DONE'} asDictionary.
+	aWorkSession workbench monitor tick.
+	self
+		assert: aWorkSession currentRun answerEvent time asUnixTime
+		equals: aWorkSession activity turns last lastTime asUnixTime.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self
+		assert: (aWorkSession currentConversation hasEnded: aWorkSession activity turns last).
+	aSummary := GtLWorkSessionSummary of: aWorkSession.
+	self assert: aSummary lastAnswer equals: 'FINAL: DONE'.
+	self assert: aSummary now equals: 'answered: FINAL: DONE'.
+	^ aWorkSession
 ]
 
 { #category : 'support' }
 GtLWorkSessionViewsExamples >> tabLabelsOfTheLastPageIn: aScripter [
 	^ GtLWorkbenchScripterExamples new tabLabelsOfTheLastPageIn: aScripter
-]
-
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> text: aString [
-	^ OrderedDictionary new
-		at: 'type' put: 'text';
-		at: 'text' put: aString;
-		yourself
 ]
 
 { #category : 'examples - timeline' }
@@ -849,137 +1632,11 @@ GtLWorkSessionViewsExamples >> timelineViewDrawsBarsOnOneAxisThatOpenTheirObject
 	^ aScripter
 ]
 
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> tool: aName id: anId input: aDictionary [
-	^ OrderedDictionary new
-		at: 'type' put: 'tool_use';
-		at: 'id' put: anId;
-		at: 'name' put: aName;
-		at: 'input' put: aDictionary;
-		yourself
-]
-
-{ #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> transcriptLinesFrom: aDateAndTime [
-	"Three turns as Claude Code writes them: a listing and a read answered in Markdown; a compile, a sub-agent and a failed Bash call answered with a code block; a third turn still running a Glob."
-
-	| at |
-	at := [ :aSecond | aDateAndTime + aSecond seconds ].
-	^ Array
-		streamContents: [ :aStream | 
-			aStream
-				nextPut: (self
-						user: 'List the files in this folder, then read README if there is one, and reply in two short paragraphs with a Markdown list.'
-						at: (at value: 0));
-				nextPutAll: (self
-						assistant: 'm1'
-						content: {self text: 'I will list the files first.'.
-								self
-									tool: 'Bash'
-									id: 't1'
-									input: {'command' -> 'ls -la'.
-											'description' -> 'List the files in the folder'} asOrderedDictionary}
-						context: 16200
-						output: 80
-						at: (at value: 3));
-				nextPut: (self
-						result: 't1'
-						content: 'README.md
-notes.txt
-src'
-						failed: false
-						at: (at value: 4));
-				nextPutAll: (self
-						assistant: 'm2'
-						content: {self
-									tool: 'Read'
-									id: 't2'
-									input: {'file_path' -> 'README.md'} asOrderedDictionary}
-						context: 16500
-						output: 60
-						at: (at value: 6));
-				nextPut: (self
-						result: 't2'
-						content: {self text: '# Sample project'}
-						failed: false
-						at: (at value: 7));
-				nextPutAll: (self
-						assistant: 'm3'
-						content: {self text: self firstAnswer}
-						context: 16900
-						output: 140
-						at: (at value: 12));
-				nextPut: (self
-						user: 'Compile Sample>>#greeting in the session image and run its example.'
-						at: (at value: 60));
-				nextPutAll: (self
-						assistant: 'm4'
-						content: {self text: 'Compiling the method.'.
-								self
-									tool: 'mcp__gt-image__compileMethods'
-									id: 't3'
-									input: {'methods' -> #()} asOrderedDictionary}
-						context: 18000
-						output: 120
-						at: (at value: 64));
-				nextPut: (self
-						result: 't3'
-						content: {self text: 'compiled'}
-						failed: false
-						at: (at value: 66));
-				nextPutAll: (self
-						assistant: 'm5'
-						content: {self
-									tool: 'Task'
-									id: 't4'
-									input: {'description' -> 'Check the example'.
-											'prompt' -> 'Run SampleExamples and report'} asOrderedDictionary}
-						context: 18400
-						output: 90
-						at: (at value: 68));
-				nextPut: (self
-						result: 't4'
-						content: {self text: '1 example, 1 success'}
-						failed: false
-						at: (at value: 95));
-				nextPutAll: (self
-						assistant: 'm6'
-						content: {self
-									tool: 'Bash'
-									id: 't5'
-									input: {'command' -> 'cat missing.txt'.
-											'description' -> 'Read a missing file'} asOrderedDictionary}
-						context: 19000
-						output: 50
-						at: (at value: 97));
-				nextPut: (self
-						result: 't5'
-						content: 'cat: missing.txt: No such file or directory'
-						failed: true
-						at: (at value: 98));
-				nextPutAll: (self
-						assistant: 'm7'
-						content: {self text: self secondAnswer}
-						context: 19400
-						output: 110
-						at: (at value: 102));
-				nextPut: (self user: 'Now summarise the session.' at: (at value: 180));
-				nextPutAll: (self
-						assistant: 'm8'
-						content: {self
-									tool: 'Glob'
-									id: 't6'
-									input: {'pattern' -> '**/*.st'} asOrderedDictionary}
-						context: 19800
-						output: 40
-						at: (at value: 183)) ]
-]
-
-{ #category : 'examples - last response' }
+{ #category : 'examples - last answer' }
 GtLWorkSessionViewsExamples >> turnTextsAreMarkdown [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.2 the Texts view of a turn shows what the agent wrote as Markdown, each text its own paragraph and styled as the Chat styles the answer; the turn styles its texts once, again only after a new text, and each view gets its own copy'>
-	| aTurn anElement aText anIndex aChatText aSecond aLonger |
+	<gtLRequirement: 'agent-workbench/request-4.2 the Texts view of a turn shows what the agent wrote as Markdown, each text its own paragraph and styled as the Chat styles the answer (GtLAnswerStyler)'>
+	| aTurn anElement aText anIndex aChatText aLonger |
 	aTurn := self workSessionWithThreeTurns activity turns second.
 	anElement := (aTurn gtAnswerFor: GtPhlowEmptyView new)
 			asElementDo: [ :each | each ].
@@ -988,40 +1645,195 @@ GtLWorkSessionViewsExamples >> turnTextsAreMarkdown [
 	self assert: aText asString equals: (String cr , String cr join: aTurn texts).
 	anIndex := aText asString indexOfSubCollection: 'missing.txt'.
 	self assert: (aText attributesAt: anIndex) notEmpty.
-	aChatText := GtLAgentTurnElement markdownTextOf: aTurn answer.
+	aChatText := GtLAnswerStyler styledTextOf: aTurn answer.
 	self
 		assert: (((aText attributesAt: anIndex) collect: [ :each | each class ]) asSet
 				includesAll: ((aChatText
 						attributesAt: (aChatText asString indexOfSubCollection: 'missing.txt'))
 						collect: [ :each | each class ])).
-	aSecond := aTurn styledTexts.
-	self assert: aSecond ~~ aText.
-	self assert: aSecond rope == aText rope.
 	aTurn addText: 'One more text'.
 	aLonger := aTurn styledTexts.
-	self assert: aLonger rope ~~ aText rope.
 	self assert: (aLonger asString endsWith: 'One more text').
 	^ aText
 ]
 
+{ #category : 'examples - chat' }
+GtLWorkSessionViewsExamples >> turnTheAgentStoppedInHasNoAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a turn the agent ended its session in, without ending the turn, has no answer: its interim text is not the last answer, and the Chat, the condensed Chat and the Timeline say why'>
+	| aWorkSession aTurn aScripter aChat theBars |
+	aWorkSession := self workSessionInTheMiddleOfATurnFor: 4 seconds.
+	aTurn := aWorkSession activity turns last.
+	aWorkSession environment clock advance: 10 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionend'
+		of: aWorkSession
+		data: {'reason' -> 'other'} asDictionary.
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession status agentState equals: #ended.
+	self assert: aWorkSession lastAnswer isNil.
+	self assert: (GtLWorkSessionSummary of: aWorkSession) lastAnswer isNil.
+	self assert: (aWorkSession nowText beginsWith: 'answered') not.
+	aScripter := self scripterOn: aWorkSession tab: 'Chat'.
+	aChat := (aScripter element query // GtLWorkSessionChatElement) anyOne.
+	self
+		assert: ((aChat query // GtLFullChatElement) anyOne turnElements last
+				answerCaptionString endsWith: ' · no answer: the agent stopped').
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Show the chat condensed';
+				id: #'chat-condensed' ].
+	aScripter pulseUntilReady.
+	self
+		assert: ((aChat query // GtLCondensedMessageElement) all last infoString
+				endsWith: ' · no answer: the agent stopped').
+	theBars := (GtLWorkSessionTimeline of: aWorkSession) lanes
+			flatCollect: [ :each | each bars select: [ :aBar | aBar object == aTurn ] ].
+	self assert: theBars first end equals: aTurn lastTime.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - views' }
+GtLWorkSessionViewsExamples >> viewsComeInTheOrderTheDocumentationGives [
+	"The views of a work session and of the workbench come in the order the documentation gives: each has a priority of its own, so the order does not depend on how GT orders views with the same priority."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the words of the views, menus and composer are said once and plainly'>
+	| aWorkSession aScripter theLabels aWorkbenchScripter theWorkbenchLabels |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aScripter := BlScripter new
+			extent: 3000 @ 600;
+			element: (GtPager createWrappedOn: aWorkSession gtDefaultInspectorTool);
+			yourself.
+	aScripter pulseUntilReady.
+	theLabels := (self tabLabelsOfTheLastPageIn: aScripter) asArray.
+	self
+		assert: (theLabels
+				select: [ :each | 
+					#('MCP servers' 'Agent settings' 'Environment' 'Claude settings' 'Chat model' 'Facts' 'Journal')
+						includes: each ])
+		equals: #('MCP servers' 'Agent settings' 'Environment' 'Claude settings' 'Chat model' 'Facts' 'Journal').
+	aWorkbenchScripter := BlScripter new
+			extent: 3000 @ 600;
+			element: (GtPager createWrappedOn: aWorkSession workbench gtDefaultInspectorTool);
+			yourself.
+	aWorkbenchScripter pulseUntilReady.
+	theWorkbenchLabels := (self tabLabelsOfTheLastPageIn: aWorkbenchScripter)
+			asArray.
+	self
+		assert: (theWorkbenchLabels
+				select: [ :each | #('Settings' 'Checkpoints' 'Quit policy' 'Journal') includes: each ])
+		equals: #('Settings' 'Checkpoints' 'Quit policy' 'Journal').
+	^ aScripter
+]
+
+{ #category : 'examples - last answer' }
+GtLWorkSessionViewsExamples >> wholeTurnWithinOneSecondEndsByItsAnswer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.6 a whole turn within one second, whose Stop record comes before its prompt''s in that second, ends once the transcript shows it: the Stop''s answer is the last text of the prompt''s turn and not of the turn before, so the end came after the prompt'>
+	| aWorkSession aMonitor aStart aSecond |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aMonitor := aWorkSession workbench monitor.
+	aStart := aWorkSession currentRun startedAt + 2 seconds.
+	self
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream nextPut: (self records user: 'First' at: aStart).
+					aStream
+						nextPutAll: (self records
+								assistant: 'm1'
+								content: {self records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aStart + 1 second) ]).
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FIRST DONE'} asDictionary.
+	aMonitor tick.
+	aWorkSession environment clock advance: 5 seconds.
+	aSecond := DateAndTime fromUnixTime: aWorkSession now asUnixTime.
+	aWorkSession environment clock advance: 100 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: {'prompt' -> 'Second'} asDictionary.
+	self
+		write: {self records user: 'Second' at: aSecond + 150 milliSeconds}
+				, (self records
+						assistant: 'm2'
+						content: {self records text: 'SECOND DONE'}
+						context: 1000
+						output: 10
+						at: aSecond + 600 milliSeconds)
+		intoTranscriptOf: aWorkSession.
+	aWorkSession environment clock advance: 600 milliSeconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'SECOND DONE'} asDictionary.
+	aMonitor tick.
+	self
+		assert: (aWorkSession currentRun events collect: [ :each | each kind ]) asArray
+		equals: #(#started #turnEnded #prompted #turnEnded).
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self
+		assert: (aWorkSession currentConversation hasEnded: aWorkSession turns last).
+	self
+		assert: (GtLWorkSessionSummary of: aWorkSession) now
+		equals: 'answered: SECOND DONE'.
+	^ aWorkSession
+]
+
 { #category : 'fixtures' }
-GtLWorkSessionViewsExamples >> user: aContent at: aDateAndTime [
-	^ self
-		line: (OrderedDictionary new
-				at: 'type' put: 'user';
-				at: 'message'
-					put: (OrderedDictionary new
-							at: 'role' put: 'user';
-							at: 'content' put: aContent;
-							yourself);
-				yourself)
-		at: aDateAndTime
+GtLWorkSessionViewsExamples >> workSessionInTheMiddleOfATurnFor: aDuration [
+	"A Claude Code work session whose transcript shows one prompt and an interim text with a finished Bash call, the call's result aDuration after the run started; the agent works."
+
+	| aWorkSession aTime aTranscript |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aTime := aWorkSession currentRun startedAt + 2 seconds.
+	aTranscript := self
+			write: (Array
+					streamContents: [ :aStream | 
+						aStream nextPut: (self records user: 'Do the work and end with DONE' at: aTime).
+						aStream
+							nextPutAll: (self records
+									assistant: 'm1'
+									content: {self records text: 'Let me look first.'.
+											self records
+												tool: 'Bash'
+												id: 't1'
+												input: {'command' -> 'ls'} asOrderedDictionary}
+									context: 1000
+									output: 10
+									at: aTime + 1 second).
+						aStream
+							nextPut: (self records
+									result: 't1'
+									content: 'a.txt'
+									failed: false
+									at: aWorkSession currentRun startedAt + aDuration) ])
+			intoTranscriptOf: aWorkSession.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'transcript_path' put: aTranscript fullName;
+				yourself).
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession status agentState equals: #working.
+	^ aWorkSession
 ]
 
 { #category : 'examples - tabs' }
 GtLWorkSessionViewsExamples >> workSessionTabsFitAPaneInTheirOrder [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/request-4.5 agent-workbench/request-4.2 the work session tool opens in a pane of about 760 px (half of a 1600 px window, as GT gives it) with its most asked views first and visible: Chat (with its Condensed toggle), Overview, Last response, At a glance and Timeline, then Work; no tab is titled just View; Chat is the first tab of the work session, Overview the second'>
+	<gtLRequirement: 'agent-workbench/request-4.4 agent-workbench/request-4.5 agent-workbench/request-4.2 the work session tool opens in a pane of about 760 px (half of a 1600 px window, as GT gives it) with its views in the order of use, the most asked first and visible: Chat (with its Condensed toggle), Last answer, At a glance, Overview and Timeline, then Work; the diagnostic views (Facts, Journal, Operations, Processes, Descriptor) come after the settings views, and Gates is part of Actions; no tab is titled just View; Chat is the first tab of the work session'>
 	| aWorkSession aScripter aPane theTabs theLabels |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := BlScripter new
@@ -1037,7 +1849,14 @@ GtLWorkSessionViewsExamples >> workSessionTabsFitAPaneInTheirOrder [
 	theLabels := theTabs collect: [ :each | each label asString ].
 	self
 		assert: (theLabels first: 6) asArray
-		equals: #('Chat' 'Overview' 'Last response' 'At a glance' 'Timeline' 'Work').
+		equals: #('Chat' 'Last answer' 'At a glance' 'Overview' 'Timeline' 'Work').
+	self
+		assert: ((theLabels select: [ :each | #('Facts' 'Journal' 'Operations' 'Processes' 'Descriptor') includes: each ]) asArray
+				first: 3)
+		equals: #('Facts' 'Journal' 'Operations').
+	self
+		assert: (theLabels indexOf: 'Facts') > (theLabels indexOf: 'Claude settings').
+	self assert: (theLabels includes: 'Gates') not.
 	self
 		assert: ((theTabs first: 6)
 				allSatisfy: [ :each | each bounds inSpace right <= aPane bounds inSpace right ]).
@@ -1057,10 +1876,12 @@ GtLWorkSessionViewsExamples >> workSessionWithThreeHundredTurns [
 	aTranscript := self
 			write: ((1 to: 300)
 					flatCollect: [ :each | 
-						{self user: 'Question ' , each printString at: aBase + (each * 10) seconds}
-							, (self
+						{self records
+								user: 'Question ' , each printString
+								at: aBase + (each * 10) seconds}
+							, (self records
 									assistant: 'm' , each printString
-									content: {self text: 'Answer **' , each printString , '**'}
+									content: {self records text: 'Answer **' , each printString , '**'}
 									context: 1000 + each
 									output: 5
 									at: aBase + (each * 10 + 5) seconds) ])
@@ -1084,7 +1905,7 @@ GtLWorkSessionViewsExamples >> workSessionWithThreeTurns [
 	| aWorkSession aTranscript theTurns |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aTranscript := self
-			write: (self transcriptLinesFrom: aWorkSession currentRun startedAt + 2 seconds)
+			write: (self records threeTurnsFrom: aWorkSession currentRun startedAt + 2 seconds)
 			intoTranscriptOf: aWorkSession.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionstart'
@@ -1096,12 +1917,12 @@ GtLWorkSessionViewsExamples >> workSessionWithThreeTurns [
 	aWorkSession workbench monitor tick.
 	theTurns := aWorkSession activity turns.
 	self assert: theTurns size equals: 3.
-	self assert: theTurns first answer equals: self firstAnswer.
+	self assert: theTurns first answer equals: self records firstAnswer.
 	self assert: theTurns first toolCalls first duration equals: 1 second.
 	self assert: theTurns second subagentCalls size equals: 1.
 	self assert: theTurns second subagentCalls first duration equals: 27 seconds.
 	self assert: theTurns second outputTokens equals: 370.
-	self assert: theTurns third isWorking.
+	self assert: (aWorkSession currentConversation hasEnded: theTurns third) not.
 	self assert: aWorkSession activity contextSamples size equals: 8.
 	^ aWorkSession
 ]

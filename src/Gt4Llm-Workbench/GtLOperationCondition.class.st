@@ -10,9 +10,9 @@ Class {
 		'shortRefusal',
 		'precedesTheState'
 	],
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'instance creation' }
@@ -40,11 +40,10 @@ GtLOperationCondition class >> needsContinuableConversation [
 	"A prompt given to a live run never interrupts a working turn: it is taken only when the agent waits for you."
 
 	^ (self
-		label: 'a conversation the launch mode can continue now'
+		label: 'a conversation the run mode can continue now'
 		refusal: [ :aStatus | aStatus refusalToContinueTheConversation ])
 		shortRefusal: [ :aStatus | aStatus shortRefusalToContinueTheConversation ];
 		yourself
-
 ]
 
 { #category : 'conditions' }
@@ -109,7 +108,7 @@ GtLOperationCondition class >> needsNoLiveAgentRun [
 	^ (self
 		label: 'no agent run is alive'
 		refusal: [ :aStatus | aStatus isAgentRunAlive ifTrue: [ 'an agent run is alive' ] ifFalse: [ nil ] ])
-		shortRefusal: 'agent running';
+		shortRefusal: 'stop the agent first';
 		yourself
 ]
 
@@ -131,7 +130,7 @@ GtLOperationCondition class >> needsPendingPermission [
 		label: 'a permission request the workbench can answer'
 		refusal: [ :aStatus | 
 			(aStatus capability: #canAnswerPermissions)
-				ifFalse: [ 'the launch mode cannot answer permission requests from the workbench' ]
+				ifFalse: [ 'the run mode cannot answer permission requests from the workbench' ]
 				ifTrue: [ aStatus agentState = #needsPermission
 						ifTrue: [ nil ]
 						ifFalse: [ 'the agent waits for no permission' ] ] ])

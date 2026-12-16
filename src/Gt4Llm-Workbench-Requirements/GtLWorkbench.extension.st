@@ -8,7 +8,6 @@ GtLWorkbench >> gtRequirementsActionFor: anAction [
 		label: 'Requirements coverage';
 		id: #'workbench-requirements';
 		priority: 60;
-		menuItemGroup: BrMenuItemGroupConfiguration inspection;
-		menuItemPreview: [ 'which requirements examples prove, name or only partly meet' ];
+		menuItemGroup: (self class menuGroupNamed: #Inspection);
 		action: [ :anElement | anElement phlow spawnObject: GtLRequirementCoverage current ]
 ]

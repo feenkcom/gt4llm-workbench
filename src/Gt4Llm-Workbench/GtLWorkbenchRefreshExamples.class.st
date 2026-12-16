@@ -68,7 +68,7 @@ GtLWorkbenchRefreshExamples >> gitWorkThatRefreshWouldLoseInRealRepositories [
 		aResult ].
 	[ aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkbench environment processRunner: aRunner.
-	aRefresh := GtLImageRefresh
+	aRefresh := GtLImageRefreshStepBuilder
 			workSession: (aWorkbench create: (self copies memoryCopyRequestIn: aWorkbench)) workSession.
 	anOrigin := (aRoot / 'origin.git') ensureCreateDirectory.
 	git value: anOrigin value: #('init' '--bare' '-q').
@@ -149,7 +149,7 @@ GtLWorkbenchRefreshExamples >> refreshInterruptedAfterTheOldImageWentToTrashKeep
 			/ 'feenkcom' / 'gtoolkit'.
 	aRepository / 'Uncommitted.st'
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'work of the session' ].
-	aRefresh := GtLImageRefresh workSession: aWorkSession.
+	aRefresh := GtLImageRefreshStepBuilder workSession: aWorkSession.
 	aTrash := aWorkbench layout trashDirectory ensureCreateDirectory
 			/ 'dying-image'.
 	anOperation := GtLWorkSessionOperation
@@ -191,7 +191,9 @@ GtLWorkbenchRefreshExamples >> refreshInterruptedAfterTheOldImageWentToTrashKeep
 		assert: (aWorkSession directory / 'image' / GtLTrashEntry markerName) exists not.
 	aRow := aNext workSessions detect: [ :each | each name = aWorkSession name ].
 	self assert: aRow installation isComplete.
-	self assert: aRow installation directory equals: aWorkSession directory / 'image'.
+	self
+		assert: aRow installation directory
+		equals: aWorkSession directory / 'image'.
 	^ aNext
 ]
 
@@ -241,7 +243,7 @@ GtLWorkbenchRefreshExamples >> refreshRefusesUnsavedWorkInARepositoryItDoesNotKe
 	| aWorkbench aRequest aWorkSession aRunner anOperation theMessages |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := self copies memoryCopyRequestIn: aWorkbench.
-	aRequest settings imageSource plan
+	aRequest draftSpec imageSource plan
 		keptOnRefresh: #('pharo-local/ombu-sessions').
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self assert: aWorkSession shutdown isDone.

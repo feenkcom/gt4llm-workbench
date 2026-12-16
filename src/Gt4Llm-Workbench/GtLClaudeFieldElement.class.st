@@ -92,10 +92,11 @@ GtLClaudeFieldElement >> initialize [
 	typesOtherLanguage := false.
 	shownModelLabels := #().
 	folderCaption := self
-			newCaption: 'Claude folder (login, settings, conversations); empty: ~/.claude'.
+			newCaption: 'Claude folder'
+			hint: 'login, settings, conversations; empty: ~/.claude'.
 	folderEditor := self
 			newEditor: #'claude-folder'
-			onChange: [ :aString | request claudeConfigDirectory: aString ].
+			onChange: [ :aString | request claudeFolder: aString ].
 	folderInUseNote := self newNote: #'claude-folder-in-use'.
 	loginButton := BrButton new
 			aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
@@ -276,7 +277,7 @@ GtLClaudeFieldElement >> initializeSettingsPane [
 			hMatchParent;
 			vFitContent;
 			cellSpacing: 4;
-			addChildren: {self newCaption: 'Which model (a choice, or type any alias or id)'.
+			addChildren: {self newCaption: 'Which model' hint: 'a choice, or type any alias or id'.
 					modelPane.
 					modelEditor.
 					self newCaption: 'Context window'.
@@ -470,7 +471,7 @@ GtLClaudeFieldElement >> refreshSessionSettingsFor: aKind [
 	sessionSettingsPane
 		visibility: (self
 				visibleIf: (shownSetupChoiceKeys size = 1
-						and: [ (aKind signInTypeIsOfferedIn: request workbench)
+						and: [ (aKind setupTypeIsOfferedIn: request workbench)
 								and: [ aKind setup isWithoutSessionSettings ] ]) not)
 ]
 
@@ -479,7 +480,7 @@ GtLClaudeFieldElement >> refreshWorkbenchBedrockActions [
 	"Load, Save and Import move values between the form and the workbench's Bedrock settings, so they show only while the workbench offers Bedrock; a request that keeps a Bedrock type no longer offered still shows and edits its own values."
 
 	| isOffered |
-	isOffered := request claudeAgentKind signInTypeIsOfferedIn: request workbench.
+	isOffered := request claudeAgentKind setupTypeIsOfferedIn: request workbench.
 	{loadButton.
 		saveButton.
 		bedrockImportPane}
@@ -504,8 +505,8 @@ GtLClaudeFieldElement >> showClaudeFolderOf: aSetup [
 	"The editor keeps what is typed while it means the stored folder: ~/.claude, Claude's default, is stored as none, and ~ as the agent's HOME. Another folder, such as one a script or the setting claudeFolder gave, shows as ~/… inside that HOME."
 
 	| aPath |
-	aPath := aSetup configDirectory.
-	(request claudeConfigDirectoryOf: folderEditor text asString) = aPath
+	aPath := aSetup claudeFolder.
+	(request claudeFolderOf: folderEditor text asString) = aPath
 		ifTrue: [ ^ self ].
 	folderEditor
 		text: (aPath

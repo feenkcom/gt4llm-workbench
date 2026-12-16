@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 GtLSendPromptTool >> description [
-	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. A Claude in Terminal agent that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); a Claude through ACP agent that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
+	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. An agent in Terminal that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); an agent through ACP that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
 ]
 
 { #category : 'executing' }
@@ -19,7 +19,7 @@ GtLSendPromptTool >> launchFrom: theArguments [
 	| aPrompt |
 	aPrompt := theArguments at: 'prompt'.
 	(theArguments at: 'newConversation' ifAbsent: [ false ]) = true
-		ifFalse: [ ^ GtLAgentLaunch resumeWith: aPrompt ].
+		ifFalse: [ ^ GtLAgentLaunch continueConversationWith: aPrompt ].
 	^ (GtLAgentLaunch newConversationWith: aPrompt)
 		onMcpServiceNamed: (theArguments at: 'mcpServiceName' ifAbsent: [ nil ]);
 		yourself

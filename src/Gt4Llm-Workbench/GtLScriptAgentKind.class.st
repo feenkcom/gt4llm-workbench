@@ -14,20 +14,13 @@ GtLScriptAgentKind class >> jsonType [
 	^ 'script'
 ]
 
-{ #category : 'activity' }
-GtLScriptAgentKind >> activityReaderFor: aConversation [
-	"The script agent writes its transcript in Claude Code's JSONL format."
-
-	^ GtLClaudeTranscriptReader on: aConversation transcriptFile
-]
-
 { #category : 'launching' }
-GtLScriptAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean [
+GtLScriptAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean [
 	^ ' '
 		join: ({self executable.
 				(aWorkSession agentFolder directory / 'script-agent.sh') fullName.
 				aConversation transcriptFile fullName.
-				(aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md') fullName.
+				(aWorkSession promptFileOf: aRun) fullName.
 				aWorkSession workbench layout registryDirectory fullName}
 				collect: [ :each | GtLCommand shellQuoted: each ])
 ]
@@ -68,4 +61,11 @@ printf ''{"hook_event_name":"SessionEnd","reason":"exit"}'' > "$r/$GTL_WORKBENCH
 GtLScriptAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
 	^ aWorkSession agentFolder directory / 'transcripts'
 		/ (aConversationId , '.jsonl')
+]
+
+{ #category : 'activity' }
+GtLScriptAgentKind >> transcriptReaderFor: aTranscript [
+	"The script agent writes its transcript in Claude Code's JSONL format."
+
+	^ GtLClaudeTranscriptReader on: aTranscript file
 ]

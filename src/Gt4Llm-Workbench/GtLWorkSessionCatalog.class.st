@@ -46,7 +46,7 @@ GtLWorkSessionCatalog >> readRowAt: aDirectory [
 			GtLWorkSession
 				problemRowIn: workbench
 				directory: aDirectory
-				problem: 'unreadable descriptor: ' , anError messageText ]
+				problem: 'session.json cannot be read: ' , anError messageText ]
 ]
 
 { #category : 'private' }
@@ -60,8 +60,8 @@ GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
 			on: Error
 			do: [ :anError | 
 				^ aWorkSession
-					descriptorTurnedUnreadable: 'unreadable descriptor: ' , anError messageText ].
-	aWorkSession descriptorReadsAgain.
+					descriptorTurnedUnreadable: 'session.json cannot be read: ' , anError messageText ].
+	aWorkSession forgetDescriptorReadProblem.
 	aWorkSession
 		critical: [ aWorkSession isBusy
 				ifFalse: [ aWorkSession applyDescriptor: aRead descriptor.

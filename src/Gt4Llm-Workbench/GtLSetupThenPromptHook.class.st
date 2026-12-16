@@ -1,5 +1,5 @@
 "
-I run a setup block in the session image after it is ready and feed its string result into the prompt: the prompt template holds {setup}, the setup's answer, and {prompt}, the prompt of the request.
+I run a setup source, Smalltalk code, in the session image after it is ready and feed its string answer into the prompt: the prompt template holds {setup}, the setup source's answer, and {prompt}, the prompt of the request. The spec keeps the source under its key setup.
 "
 Class {
 	#name : 'GtLSetupThenPromptHook',
@@ -19,8 +19,8 @@ GtLSetupThenPromptHook class >> jsonType [
 ]
 
 { #category : 'instance creation' }
-GtLSetupThenPromptHook class >> setup: aBlockSource prompt: aTemplate [
-	^ self new setSetup: aBlockSource prompt: aTemplate
+GtLSetupThenPromptHook class >> setupSource: aSetupSource prompt: aTemplate [
+	^ self new setSetupSource: aSetupSource prompt: aTemplate
 ]
 
 { #category : 'steps' }
@@ -55,8 +55,8 @@ GtLSetupThenPromptHook >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'initialization' }
-GtLSetupThenPromptHook >> setSetup: aBlockSource prompt: aTemplate [
-	setupSource := aBlockSource.
+GtLSetupThenPromptHook >> setSetupSource: aSetupSource prompt: aTemplate [
+	setupSource := aSetupSource.
 	promptTemplate := aTemplate
 ]
 

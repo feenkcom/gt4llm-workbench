@@ -1,5 +1,5 @@
 "
-I am what a probe of an agent run found: alive, gone or unknown, whether an alive agent waits for a permission answer, and whether it is working on a prompt when its launch mode can tell (an ACP session in the session image says whether it is prompting; nil otherwise, and the hook events decide). Only gone ends a run; unknown (a channel that is not verified or does not answer) keeps it. An ACP session also reports the context it uses.
+I am what a probe of an agent run found: alive, gone or unknown, whether an alive agent waits for a permission answer, and whether it is working on a prompt when its launch mode can tell (an ACP session in the session image says whether it is prompting; nil otherwise, and the hook events decide). Only gone ends a run; unknown (a channel that is not verified or does not answer) keeps it. An ACP session also reports the context it uses and, from a newer session image, how many of its prompts ended and the stop reason of the latest (GtLWorkbenchMonitor>>#isTurnEndIn:of:in:).
 "
 Class {
 	#name : 'GtLAgentLiveness',
@@ -8,7 +8,9 @@ Class {
 		'state',
 		'needsPermission',
 		'working',
-		'contextUsage'
+		'contextUsage',
+		'completedPrompts',
+		'stopReason'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -40,6 +42,13 @@ GtLAgentLiveness class >> unknown [
 ]
 
 { #category : 'accessing' }
+GtLAgentLiveness >> completedPrompts [
+	"How many prompts of the run ended, when its launch mode counts them (an ACP session of a newer session image); nil otherwise."
+
+	^ completedPrompts
+]
+
+{ #category : 'accessing' }
 GtLAgentLiveness >> contextUsage [
 	"The context an ACP session reports; nil when the launch mode cannot tell."
 
@@ -54,6 +63,13 @@ GtLAgentLiveness >> isAlive [
 { #category : 'testing' }
 GtLAgentLiveness >> isGone [
 	^ state = #gone
+]
+
+{ #category : 'testing' }
+GtLAgentLiveness >> isLatestStopReasonATurnEnd [
+	"Whether the latest prompt that ended ended a turn of the agent: it has a stop reason (end_turn, max_tokens, refusal, max_turn_requests, ...) other than cancelled, which the user chose."
+
+	^ stopReason notNil and: [ stopReason ~= 'cancelled' ]
 ]
 
 { #category : 'testing' }
@@ -84,6 +100,12 @@ GtLAgentLiveness >> printOn: aStream [
 ]
 
 { #category : 'initialization' }
+GtLAgentLiveness >> setCompletedPrompts: anIntegerOrNil stopReason: aStringOrNil [
+	completedPrompts := anIntegerOrNil.
+	stopReason := aStringOrNil
+]
+
+{ #category : 'initialization' }
 GtLAgentLiveness >> setContextUsage: aContextUsageOrNil [
 	contextUsage := aContextUsageOrNil
 ]
@@ -98,4 +120,11 @@ GtLAgentLiveness >> setState: aSymbol needsPermission: aBoolean [
 GtLAgentLiveness >> setWorking: aBooleanOrNil [
 	working := aBooleanOrNil
 
+]
+
+{ #category : 'accessing' }
+GtLAgentLiveness >> stopReason [
+	"The ACP stop reason of the latest prompt that ended (end_turn, cancelled, ...), or nil."
+
+	^ stopReason
 ]

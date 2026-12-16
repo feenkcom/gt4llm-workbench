@@ -244,7 +244,7 @@ GtLWorkbenchPlatformExamples >> posixPlatformIsTheDefaultAndPinsItsWrapperAndHoo
 										commandLineFor: aRun
 										conversation: aWorkSession currentConversation
 										in: aWorkSession
-										resume: false);
+										continuing: false);
 						lf ]).
 	^ aWrapper contents
 ]

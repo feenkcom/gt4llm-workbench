@@ -145,7 +145,7 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 	(self acpExamples acpImageOf: aWorkbench) restart.
 	aWorkbench monitor probeAll.
 	self assert: aFirstRun hasEnded.
-	anOperation := aWorkSession launch: (GtLAgentLaunch resumeWith: 'And now?').
+	anOperation := aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aJson := self requestJsonOf: aWorkSession.
 	self assert: (aJson at: 'resume') equals: aConversation conversationId.
@@ -291,6 +291,33 @@ GtLWorkbenchCodexAcpExamples >> codexRunHeaderShowsItsOwnFields [
 	self assert: aNextRun failureText isNil.
 	self assert: aTerminalSession spec agentKind settings model isNil.
 	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexAcpExamples >> codexThroughAcpRefusesAHeadersHelperInItsOwnWords [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-12.1 the delivery of the agent says which MCP servers it cannot carry in either run mode: Codex through ACP refuses a headers helper with a reason that names what can carry it, never Claude''s agent folder .mcp.json, and Codex in a terminal refuses it as its .codex/config.toml cannot carry it'>
+	| aWorkbench aRequest aServer theProblems |
+	aWorkbench := self acpWorkbench.
+	aRequest := self codexAcpRequestIn: aWorkbench.
+	aServer := GtLHttpMcpServer new
+			name: 'entra';
+			url: 'https://tools.example.com/mcp';
+			headersHelper: '.claude/helpers/entra-token.sh';
+			yourself.
+	self assert: (aRequest addMcpServerConfiguration: aServer) lastRefusal isNil.
+	theProblems := (aRequest validate
+			select: [ :each | each source = 'MCP servers' ])
+			collect: [ :each | each text ].
+	self
+		assert: theProblems asArray
+		equals: #('the headers helper of the MCP server entra needs Claude Code in Terminal: the ACP request cannot carry it').
+	self
+		assert: (aRequest mcpDelivery
+				problemsOfMcpServers: {aServer}
+				in: GtLTerminalLaunchMode new) asArray
+		equals: {aServer codexRefusalReason}.
+	^ aRequest
 ]
 
 { #category : 'examples' }

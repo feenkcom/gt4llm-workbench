@@ -1,5 +1,5 @@
 "
-I am one question and answer of an agent conversation: the user's prompt, what the agent wrote (the last text is the answer), and the tool calls it made in between. A turn without a prompt holds what the agent did before the first prompt that the transcript shows (for example after a resume).
+I am one question and answer of an agent conversation: the user's prompt, what the agent wrote, and the tool calls it made in between. My last text is my answer once the agent ended me (GtLAgentConversation>>#endReasonOf:); before, it is interim, and a turn the user interrupted has no answer. A turn before the first prompt the transcript shows (made as one, beforeFirstPromptAt:, isBeforeFirstPrompt) holds what the agent did before it, for example after a resume; a run keeps a turn of its latest prompt while the transcript does not show it yet (GtLAgentRun>>#pendingTurn), whose text is not known when the prompt event did not say it (promptTitle). I compare my times with hook event times in whole seconds (isPromptedBefore:, isLastRecordNotAfter:): a hook record file names only its second.
 "
 Class {
 	#name : 'GtLAgentTurn',
@@ -12,12 +12,24 @@ Class {
 		'lastTime',
 		'outputTokens',
 		'contextSize',
-		'styledTextsCache'
+		'endedInTranscript',
+		'interrupted',
+		'beforeFirstPrompt',
+		'command'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
+
+{ #category : 'instance creation' }
+GtLAgentTurn class >> beforeFirstPromptAt: aDateAndTime [
+	"The turn that holds what the agent did before the first prompt its transcript shows, from its first record on (aDateAndTime), as after a resume."
+
+	^ (self prompt: nil at: aDateAndTime)
+		beBeforeFirstPrompt;
+		yourself
+]
 
 { #category : 'instance creation' }
 GtLAgentTurn class >> prompt: aString at: aDateAndTime [
@@ -41,13 +53,6 @@ GtLAgentTurn >> addToolCall: aToolCall [
 ]
 
 { #category : 'accessing' }
-GtLAgentTurn >> addUsage: aUsage contextSize: anInteger [
-	self
-		addOutputTokens: (aUsage at: 'output_tokens' ifAbsent: [ 0 ])
-		contextSize: anInteger
-]
-
-{ #category : 'accessing' }
 GtLAgentTurn >> answer [
 	^ texts ifEmpty: [ '' ] ifNotEmpty: [ texts last ]
 ]
@@ -55,6 +60,16 @@ GtLAgentTurn >> answer [
 { #category : 'accessing' }
 GtLAgentTurn >> answerSize [
 	^ self answer size
+]
+
+{ #category : 'initialization' }
+GtLAgentTurn >> beBeforeFirstPrompt [
+	beforeFirstPrompt := true
+]
+
+{ #category : 'initialization' }
+GtLAgentTurn >> beCommand [
+	command := true
 ]
 
 { #category : 'accessing' }
@@ -70,12 +85,29 @@ GtLAgentTurn >> duration [
 
 { #category : 'accessing' }
 GtLAgentTurn >> durationText [
-	^ self duration
-		ifNil: [ '' ]
-		ifNotNil: [ :aDuration | 
-			aDuration totalSeconds < 60
-				ifTrue: [ aDuration totalSeconds rounded printString , ' s' ]
-				ifFalse: [ (aDuration totalSeconds / 60) rounded printString , ' min' ] ]
+	^ self durationTextUntil: lastTime
+]
+
+{ #category : 'accessing' }
+GtLAgentTurn >> durationTextUntil: aDateAndTime [
+	"How long I lasted from my prompt until aDateAndTime, in seconds or minutes; empty without either. The turn the agent works on lasts until now (GtLTurnState>>#durationTextOf:)."
+
+	| aDuration |
+	(promptTime isNil or: [ aDateAndTime isNil ]) ifTrue: [ ^ '' ].
+	aDuration := aDateAndTime - promptTime.
+	^ aDuration totalSeconds < 60
+		ifTrue: [ aDuration totalSeconds rounded printString , ' s' ]
+		ifFalse: [ (aDuration totalSeconds / 60) rounded printString , ' min' ]
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> endsWithText: aString [
+	"Whether my last text is aString, an answer a turn-end event reported; compared as plain text, so that its Markdown marks do not matter."
+
+	^ self hasText
+		and: [ aString notNil
+				and: [ (GtLAgentAnswer plainTextOf: self answer)
+						= (GtLAgentAnswer plainTextOf: aString) ] ]
 ]
 
 { #category : 'accessing' }
@@ -115,8 +147,8 @@ GtLAgentTurn >> gtToolCallsFor: aView [
 ]
 
 { #category : 'testing' }
-GtLAgentTurn >> hasAnswer [
-	^ texts notEmpty and: [ toolCalls isEmpty or: [ toolCalls last hasResult ] ]
+GtLAgentTurn >> hasText [
+	^ texts notEmpty
 ]
 
 { #category : 'initialization' }
@@ -127,13 +159,57 @@ GtLAgentTurn >> initialize [
 ]
 
 { #category : 'testing' }
-GtLAgentTurn >> isWorking [
-	^ self hasAnswer not
+GtLAgentTurn >> isBeforeFirstPrompt [
+	"Whether I hold what the agent did before the first prompt the transcript shows (for example after a resume), as I was made (beforeFirstPromptAt:). A turn without a prompt text otherwise is a prompt whose text is not known (a run's pending turn of a #prompted event without the prompt)."
+
+	^ beforeFirstPrompt == true
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> isCommand [
+	"Whether my prompt is a slash command the user typed, as I was made (GtLAgentActivity>>#addCommand:): one the agent runs itself, without the model, is no turn (GtLAgentActivity>>#noteLocalCommand)."
+
+	^ command == true
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> isEndedInTranscript [
+	^ endedInTranscript = true
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> isInterrupted [
+	^ interrupted = true
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> isLastRecordNotAfter: aDateAndTime [
+	^ aDateAndTime notNil
+		and: [ lastTime notNil and: [ lastTime asUnixTime <= aDateAndTime asUnixTime ] ]
+]
+
+{ #category : 'testing' }
+GtLAgentTurn >> isPromptedBefore: aDateAndTime [
+	^ promptTime notNil and: [ promptTime asUnixTime < aDateAndTime asUnixTime ]
 ]
 
 { #category : 'accessing' }
 GtLAgentTurn >> lastTime [
 	^ lastTime
+]
+
+{ #category : 'consuming' }
+GtLAgentTurn >> noteEnded [
+	"The transcript says that the agent ended me (Codex's task_complete)."
+
+	endedInTranscript := true
+]
+
+{ #category : 'consuming' }
+GtLAgentTurn >> noteInterrupted [
+	"The transcript says that the user interrupted me (Claude Code's interrupt record, Codex's turn_aborted): I have no answer."
+
+	interrupted := true
 ]
 
 { #category : 'consuming' }
@@ -148,7 +224,7 @@ GtLAgentTurn >> outputTokens [
 
 { #category : 'printing' }
 GtLAgentTurn >> printOn: aStream [
-	aStream nextPutAll: (prompt ifNil: [ '(before the first prompt)' ])
+	aStream nextPutAll: self promptTitle
 ]
 
 { #category : 'accessing' }
@@ -166,6 +242,16 @@ GtLAgentTurn >> promptTime [
 	^ promptTime
 ]
 
+{ #category : 'accessing' }
+GtLAgentTurn >> promptTitle [
+	"My prompt, or what stands for it in the views: before the first prompt, or a prompt whose text is not known."
+
+	^ prompt
+		ifNil: [ self isBeforeFirstPrompt
+				ifTrue: [ '(before the first prompt)' ]
+				ifFalse: [ '(the prompt''s text is not known)' ] ]
+]
+
 { #category : 'initialization' }
 GtLAgentTurn >> setPrompt: aString at: aDateAndTime [
 	prompt := aString.
@@ -175,12 +261,9 @@ GtLAgentTurn >> setPrompt: aString at: aDateAndTime [
 
 { #category : 'printing' }
 GtLAgentTurn >> styledTexts [
-	"Each text a paragraph of Markdown, styled as the Chat styles the answer (GtLAgentTurnElement class>>#markdownTextOf:). The styled text is kept with the texts it was made of, so the view styles again only after the turn got a new text; each view gets its own copy, as the Chat's cache gives."
+	"Each text a paragraph of Markdown, styled as the Chat styles the answer (GtLAnswerStyler)."
 
-	(styledTextsCache notNil and: [ styledTextsCache key = texts asArray ])
-		ifFalse: [ styledTextsCache := texts asArray
-					-> (GtLAgentTurnElement markdownTextOf: (String cr , String cr join: texts)) ].
-	^ styledTextsCache value copy
+	^ GtLAnswerStyler styledTextOf: (String cr , String cr join: texts)
 ]
 
 { #category : 'accessing' }
@@ -201,6 +284,15 @@ GtLAgentTurn >> toolCallWithId: anId [
 { #category : 'accessing' }
 GtLAgentTurn >> toolCalls [
 	^ toolCalls
+]
+
+{ #category : 'printing' }
+GtLAgentTurn >> transcriptEndText [
+	"What the transcript itself says of my end, for the views."
+
+	self isInterrupted ifTrue: [ ^ 'interrupted' ].
+	self isEndedInTranscript ifTrue: [ ^ 'ended' ].
+	^ ''
 ]
 
 { #category : 'accessing' }

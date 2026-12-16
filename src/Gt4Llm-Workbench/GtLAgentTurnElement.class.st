@@ -36,22 +36,23 @@ GtLAgentTurnElement class >> isSectionExpandedByDefault: aName [
 
 ]
 
-{ #category : 'styling' }
-GtLAgentTurnElement class >> markdownTextOf: aString [
-	"Styled as Gt4Llm's and the ACP chat style their messages."
+{ #category : 'accessing' }
+GtLAgentTurnElement >> answerCaptionOf: aTurn state: aTurnState [
+	"Who wrote, how long the turn lasted (until now while the agent works on it), its tokens, and what the turn says of its answer when it has texts; a turn without a text says it in its body."
 
-	^ GtLMessageStyler new privateStyle: aString asRopedText
+	| theParts |
+	theParts := OrderedCollection with: 'Agent'.
+	(aTurnState durationTextOf: aTurn) ifNotEmpty: [ :aText | theParts add: aText ].
+	aTurn outputTokens > 0
+		ifTrue: [ theParts add: aTurn outputTokens printString , ' output tokens' ].
+	aTurn answer
+		ifNotEmpty: [ aTurnState text ifNotEmpty: [ :aText | theParts add: aText ] ].
+	^ ' · ' join: theParts
 ]
 
 { #category : 'accessing' }
-GtLAgentTurnElement >> answerCaptionOf: aTurn [
-	| theParts |
-	theParts := OrderedCollection with: 'Agent'.
-	aTurn durationText ifNotEmpty: [ :aText | theParts add: aText ].
-	aTurn outputTokens > 0
-		ifTrue: [ theParts add: aTurn outputTokens printString , ' output tokens' ].
-	aTurn isWorking ifTrue: [ theParts add: 'working…' ].
-	^ ' · ' join: theParts
+GtLAgentTurnElement >> answerCaptionString [
+	^ answerLabel text asString
 ]
 
 { #category : 'accessing' }
@@ -93,6 +94,11 @@ GtLAgentTurnElement >> expansionSource: anObject [
 
 ]
 
+{ #category : 'accessing' }
+GtLAgentTurnElement >> index [
+	^ index
+]
+
 { #category : 'initialization' }
 GtLAgentTurnElement >> initialize [
 	super initialize.
@@ -108,7 +114,7 @@ GtLAgentTurnElement >> initialize [
 	promptLabel := self newCaption.
 	promptPreview := self newPreview id: #'prompt-preview'.
 	promptText := self newMarkdownEditor id: #prompt.
-	answerLabel := self newCaption.
+	answerLabel := self newWrappingCaption.
 	answerPreview := self newPreview id: #'answer-preview'.
 	answerText := self newMarkdownEditor id: #answer.
 	workSummary := BrLabel new
@@ -159,7 +165,6 @@ GtLAgentTurnElement >> initialize [
 					background: Color white;
 					margin: (BlInsets right: 80);
 					id: #agentMessage}
-
 ]
 
 { #category : 'accessing' }
@@ -171,7 +176,9 @@ GtLAgentTurnElement >> markdownSource: anObject [
 
 { #category : 'accessing' }
 GtLAgentTurnElement >> markdownTextOf: aString [
-	^ (markdownSource ifNil: [ self class ]) markdownTextOf: aString
+	^ markdownSource
+		ifNil: [ GtLAnswerStyler styledTextOf: aString ]
+		ifNotNil: [ :aSource | aSource markdownTextOf: aString ]
 ]
 
 { #category : 'accessing' }
@@ -255,6 +262,20 @@ GtLAgentTurnElement >> newPreview [
 		padding: (BlInsets top: 2 left: 4 bottom: 2 right: 4);
 		text: ''
 
+]
+
+{ #category : 'initialization' }
+GtLAgentTurnElement >> newWrappingCaption [
+	"A caption that wraps when it is wider than its message, as the agent's caption with a long state."
+
+	^ BrEditor new
+		aptitude: (BrGlamorousRegularEditorAptitude new
+				fontSize: 11;
+				foreground: Color gray);
+		beReadOnlyWithoutSelection;
+		hMatchParent;
+		vFitContent;
+		text: ''
 ]
 
 { #category : 'accessing' }
@@ -343,28 +364,34 @@ GtLAgentTurnElement >> turn [
 ]
 
 { #category : 'accessing' }
-GtLAgentTurnElement >> turn: aTurn at: anIndex [
+GtLAgentTurnElement >> turn: aTurn at: anIndex state: aTurnState [
+	"aTurnState is what aTurn says of its answer (GtLConversationChat>>#stateOf:): the body says its text when the turn has no text, else the caption says it. The texts of a turn that is not answered are not an answer: they are gray, as the caption."
+
 	turn := aTurn.
 	index := anIndex.
 	promptLabel text: 'You' , (self timeTextOf: aTurn promptTime).
 	promptText
 		text: (aTurn prompt
-				ifNil: [ '(before the first prompt in the transcript)' asRopedText
-						foreground: Color gray ]
+				ifNil: [ aTurn promptTitle asRopedText foreground: Color gray ]
 				ifNotNil: [ :aPrompt | self markdownTextOf: aPrompt ]).
 	promptPreview text: (self previewOf: aTurn prompt limit: 100).
-	answerLabel text: (self answerCaptionOf: aTurn).
+	answerLabel text: (self answerCaptionOf: aTurn state: aTurnState).
 	answerText
 		text: (aTurn answer
-				ifEmpty: [ 'working…' asRopedText foreground: Color gray ]
-				ifNotEmpty: [ :aString | self markdownTextOf: aString ]).
-	answerPreview text: (self previewOf: (aTurn answer ifEmpty: [ 'working…' ]) limit: 180).
+				ifEmpty: [ aTurnState text asRopedText foreground: Color gray ]
+				ifNotEmpty: [ :anAnswer | 
+					aTurnState isAnswer
+						ifTrue: [ self markdownTextOf: anAnswer ]
+						ifFalse: [ (self markdownTextOf: anAnswer) copy foreground: Color gray ] ]).
+	answerPreview
+		text: (self previewOf: (aTurn answer ifEmpty: [ aTurnState text ]) limit: 180).
 	workSummary text: aTurn workSummary.
 	workExpander
-		visibility: (aTurn toolCalls ifEmpty: [ BlVisibility gone ] ifNotEmpty: [ BlVisibility visible ]).
+		visibility: (aTurn toolCalls
+				ifEmpty: [ BlVisibility gone ]
+				ifNotEmpty: [ BlVisibility visible ]).
 	self showToolCallsOf: aTurn.
 	self restoreExpansion
-
 ]
 
 { #category : 'accessing' }

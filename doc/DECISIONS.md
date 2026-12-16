@@ -63,11 +63,11 @@ workbench. Each entry gives:
 | [DEC-44](#dec-44-scripts-reach-the-images-workbench-through-one-gated-entry-point) | One gated entry point for scripts |
 | [DEC-45](#dec-45-every-edit-answers-the-request-a-refused-edit-is-kept-on-the-request) | Edits answer the request; refusals are kept |
 | [DEC-46](#dec-46-reactions-and-waits-come-after-the-probe-that-follows-the-end) | Reactions and waits after the probe that follows the end |
-| [DEC-47](#dec-47-the-new-session-form-starts-with-the-conversation-to-continue) | The form starts with the conversation to continue |
+| [DEC-47](#dec-47-the-conversation-block-comes-right-after-the-agent-the-folder-name-goes-last) | The Conversation block comes right after the agent; the folder name goes last |
 | [DEC-48](#dec-48-a-lepiter-page-becomes-a-claude-code-skill-agents-use-it-only-when-the-user-asks) | A Lepiter page as a skill; agents use it only when the user asks |
 | [DEC-49](#dec-49-the-conversation-to-continue-is-found-with-a-spotter) | The conversation to continue is found with a Spotter |
 | [DEC-50](#dec-50-the-agent-and-how-it-runs-are-two-choices) | The agent and how it runs are two choices |
-| [DEC-51](#dec-51-the-sign-in-types-offered-are-a-workbench-setting-bedrock-is-hidden-unless-offered) | The sign-in types offered are a setting (for Claude: the Claude settings written, DEC-57); Bedrock hidden unless offered |
+| [DEC-51](#dec-51-the-setup-types-offered-are-a-workbench-setting-per-agent-bedrock-is-hidden-unless-offered) | The setup types offered are a workbench setting per agent; Bedrock hidden unless offered |
 | [DEC-52](#dec-52-codex-is-a-second-agent-kind-with-its-own-files-and-settings) | Codex is a second agent kind with its own files and settings |
 | [DEC-53](#dec-53-a-codex-runs-id-and-state-come-from-its-rollout-hooks-only-when-chosen) | A Codex run's id and state come from its rollout; hooks only when chosen |
 | [DEC-54](#dec-54-codexs-mcp-tools-are-approved-when-the-run-acts-without-asking) | Codex's MCP tools are approved when the run acts without asking |
@@ -75,6 +75,7 @@ workbench. Each entry gives:
 | [DEC-56](#dec-56-the-new-session-form-starts-with-the-agent) | The New session form starts with the agent |
 | [DEC-57](#dec-57-claude-code-runs-with-one-explicit-claude-folder-the-workbench-writes-claude-settings-only-when-chosen) | One explicit Claude folder; Claude settings written only when chosen |
 | [DEC-58](#dec-58-the-workbench-has-its-own-repository-loaded-on-demand-its-lepiter-database-registered-explicitly) | The workbench has its own repository, loaded on demand; its Lepiter database registered explicitly |
+| [DEC-59](#dec-59-one-name-per-concept-responsibilities-in-the-owning-objects-a-clearer-ui-2026-12-15) | One name per concept, responsibilities in the owning objects, a clearer UI |
 
 ---
 
@@ -176,7 +177,7 @@ workbench. Each entry gives:
   - `GtLImageToolCall` can link transcript tool calls to the image's executed calls.
 - **In the code:** `GtLStartMcpServerStep`, `GtLSessionMcpServer`, `GtLGuardedHttpServer`,
   `GtLMcpServerConfiguration`, `GtLSessionImageMcpServer`, `GtLHttpMcpServer`, `GtLStdioMcpServer`,
-  `GtLServiceChange`.
+  `GtLServiceChangeStepBuilder`.
 
 ### DEC-05 The transcript is the source of activity
 
@@ -265,14 +266,14 @@ workbench. Each entry gives:
   afterwards.
 - **Reasoning:**
   - Ad-hoc methods per action would spread gates and UI over many places.
-  - One registry makes the toolbar, the menus, the Gates view and the MCP tools agree.
+  - One registry makes the toolbar, the menus, the Gates view (now the Actions view) and the MCP tools agree.
   - Rebuilding the plan at Run could run something other than what was shown.
 - **Consequences:**
   - Clients add kinds by pragma.
   - Every refusal has a reason.
   - Operations own the processes they spawn, so a failure leaves no VM behind.
 - **In the code:** `GtLOperationKind`, `GtLOperationRegistry`, `GtLOperationCondition`, `GtLOperationQueue`,
-  `GtLWorkSessionPlan` and its subclasses, `GtLOperationStep`, `GtLStepRecord`, `GtLWorkSessionAction`,
+  `GtLOperationStepBuilder` and its subclasses, `GtLOperationStep`, `GtLStepRecord`, `GtLWorkSessionAction`,
   `GtLWorkSessionJournal`.
 
 ### DEC-09 Only the monitor probes; everything else reads cached facts
@@ -445,32 +446,25 @@ workbench. Each entry gives:
   - Conflict is a state, fixed by Reallocate ports.
   - The Ports view shows shared claims.
 - **In the code:** `GtLPortAllocator`, `GtLPortClaim`, `GtLPortPlan`, `GtLStartupRun>>candidatePortsFor:`,
-  `GtLServiceBinder`.
+  `GtLSessionImageEnvironment`.
 
 ### DEC-17 Claude setups are strategies: Bedrock, None
 
 - **When:** 2026-12-07/08; the folder setup 2026-12-11; plain removed 2026-12-15.
-- **Status:** which setups the form offers, and the default, are DEC-51. Since DEC-57 the setup's Claude folder is one
-  explicit choice of every setup (Claude's default unless another is chosen), and the setup's class is only the Claude
-  settings the workbench writes for the session, the Claude settings type: None (the folder setup, now
-  `GtLNoSettingsClaudeSetup`, choice `none`, record type still `agentFolder`) or Bedrock. Plain was removed; its
-  records read as None. The reasoning below is kept as it was given.
+- **Status:** which setups the form offers, and the default, are DEC-51; the Claude folder as one explicit choice of
+  every setup is DEC-57. The record type of None is still `agentFolder`, and records of the removed plain setup read as
+  None.
 - **From:** the user (Claude Code not always through Bedrock, supported both in scripts and in the UI; the names Bedrock
   and plain; choose Bedrock or not, then configure the values).
 - **Decision:**
-  - `GtLClaudeSetup` decides the provider and the Claude folder of a run: the settings keys it writes, the variables it
-    sets and removes, the trust file.
-  - Built in:
-    - Bedrock;
-    - plain: its own Claude folder, Bedrock forced off, one shared login (removed by DEC-57; its records read as
-      None);
-    - folder (None since DEC-57): writes nothing, and the provider is the settings' own, the Claude folder's and the
-      agent folder's.
+  - `GtLClaudeSetup` is a strategy: its `claudeFolder` is the Claude folder (DEC-57), and its class is the Claude
+    settings written for the session, the Claude settings type: None (`GtLNoSettingsClaudeSetup`, the default, writes
+    nothing; the provider is the Claude folder's and the agent folder's own) or Bedrock (`GtLBedrockClaudeSetup`). It
+    decides the settings keys written, the variables set and removed, and the trust file.
   - Clients add subclasses.
 - **Context:** the user runs Claude through Bedrock and sometimes directly. A client configures Bedrock differently.
   An image may write its own folder.
 - **Reasoning:**
-  - One Claude folder per session for plain was rejected, because login is an interactive OAuth that must happen once.
   - A boolean "Bedrock or not" would leave no room for gateways or other providers.
   - The folder setup exists so that no manager key wins over a folder someone else writes.
 - **Consequences:**
@@ -543,7 +537,9 @@ workbench. Each entry gives:
 
 - **When:** 2026-12-11.
 - **Status:** holds for Claude Code. Codex has one delivery, its folder's `.codex/config.toml` or the ACP request
-  (`GtLCodexMcpDelivery`, DEC-52).
+  (`GtLCodexMcpDelivery`, DEC-52), the choice `#codexConfig` in both launch modes. A server a delivery cannot carry
+  is refused with that delivery's remedy (`GtLMcpDelivery>>#headersHelperRemedy`), and a request refuses a delivery
+  its agent does not offer in its launch mode (`GtLAgentKind>>#useMcpDeliveryChoice:among:in:`).
 - **From:** the design, from what a client needs.
 - **Decision:** `GtLMcpDelivery` on the Claude agent kind has three values:
   - the run's file with `--strict-mcp-config` (the default);
@@ -616,7 +612,7 @@ workbench. Each entry gives:
   - Delete keeps the copy in the Claude folder.
   - A conversation that a work session owns is refused: it is continued there.
 - **In the code:** `GtLClaudeFolderConversations`, `GtLClaudeFolder`, `GtLClaudeConversationToContinue`,
-  `GtLConversationImport`, `GtLClaudeCodeAgentKind>>importConversation:into:`,
+  `GtLConversationImportStepBuilder`, `GtLClaudeCodeAgentKind>>importConversation:into:`,
   `GtLWorkSessionRequest>>continueConversation:`.
 
 ### DEC-23 For ACP, other copies are set aside, never deleted
@@ -685,7 +681,7 @@ workbench. Each entry gives:
   - Old folders are not renamed.
   - Naming policies are not persisted, so they have no type.
   - The folder name is rarely changed, so the form puts it in its last section (DEC-47).
-- **In the code:** `GtLWorkSessionNamingPolicy`, `GtLExplicitNamingPolicy`, `GtLClaudeCodeAgentKind>>slugOfPath:`,
+- **In the code:** `GtLWorkSessionNamingPolicy`, `GtLExplicitNamingPolicy`, `GtLClaudeFolder class>>#slugOfPath:`,
   `GtLWorkSessionRequest>>folderName:`.
 
 ### DEC-26 Code moves only on request, through Epicea files
@@ -706,7 +702,7 @@ workbench. Each entry gives:
 - **Consequences:**
   - Refresh and Update carry a session's own work into the new image.
   - Delete refuses to lose ungathered work.
-- **In the code:** `GtLCodeTransfer`, `GtLEpiceaCodeTransfer`, `GtLIndependentCodeTransfer`, `GtLEpiceaExchange`,
+- **In the code:** `GtLCodeTransfer`, `GtLSendAtStartCodeTransfer`, `GtLNothingAtStartCodeTransfer`, `GtLEpiceaExchange`,
   `GtLWorkSessionEpiceaStores`, `GtLGatheredChanges`, `GtLCheckpoints`, `GtLApplySentChangesStep`.
 
 ### DEC-27 The platform is a seam, POSIX only
@@ -754,7 +750,7 @@ workbench. Each entry gives:
   - The texts say what the number is: "workbench code at code version 3", with an explanation in the image code's
     view and the form's tooltip. A bare "version 3" made users ask which version it was.
 - **In the code:** `GtLCodeSync`, `GtLPushCodeSync`, `GtLPushWhenOlderCodeSync`, `GtLNoCodeSync`,
-  `GtLSessionImageCode`, `GtLStartupScript`, `GtLCodeSyncChange`.
+  `GtLSessionImageCode`, `GtLStartupScript`, `GtLCodeSyncChangeStepBuilder`.
 
 ### DEC-29 No Claude and no images on CI; fakes of the outside world
 
@@ -805,7 +801,7 @@ workbench. Each entry gives:
 - **Consequences:**
   - ACP runs without a world (DEC-31).
   - The launch tool takes a `window` argument.
-- **In the code:** `GtLWindowChoice`, `GtLImageWorlds`, `GtLAcpLaunchMode>>addOpenGtWindowStepsTo:for:`,
+- **In the code:** `GtLWindowChoice`, `GtLImageWorldsStepBuilder`, `GtLAcpLaunchMode>>addOpenGtWindowStepsTo:for:`,
   `GtLOperationKind class>>startWithWindow`.
 
 ### DEC-31 Permissions and questions can be answered from the workbench
@@ -843,7 +839,7 @@ workbench. Each entry gives:
   - Treating "unknown" as ended would end runs during a slow probe.
   - Using the user's installed CLI through ACP would couple versions.
 - **Consequences:**
-  - Capabilities (`canResume`, `canSendInput`, `hasProcess`) feed the gates.
+  - Capabilities (`canContinue`, `canSendInput`, `hasProcess`) feed the gates.
   - The ACP driver lives in the session package.
 - **In the code:** `GtLAgentLaunchMode`, `GtLTerminalLaunchMode`, `GtLAcpLaunchMode`, `GtLDetachedLaunchMode`,
   `GtLNoAgentLaunchMode`, `GtLAcpAdapter`, `GtLAcpSessionDriver`, `GtLAgentLiveness`.
@@ -869,7 +865,7 @@ workbench. Each entry gives:
   implementation kept the core honest, so Codex needed a new kind, not a new core.
 - **Consequences:**
   - Agent-specific objects (settings, setup types, MCP deliveries, transcript readers, conversation stores) live on
-    their kind, and so do the nouns their shared texts use (`signInTypeNoun`).
+    their kind, and so do the nouns their shared texts use (`setupTypeNoun`).
   - The form asks the kind for its sections (DEC-56).
 - **In the code:** `GtLAgentKind`, `GtLCodingAgentKind`, `GtLClaudeCodeAgentKind`, `GtLCodexAgentKind`,
   `GtLScriptAgentKind`, `GtLExampleManagerAgentKind`.
@@ -1046,13 +1042,13 @@ workbench. Each entry gives:
 - **Context:** the user must always see what each session does and act on it.
 - **Reasoning:**
   - A list beside a session pane was replaced by side-by-side panes.
-  - A Last answer expander in the header was removed: the chat and the Last response view are enough.
+  - A Last answer expander in the header was removed: the chat and the Last answer view are enough.
   - A pinned menu keeps the item states it opened with, and the gate is checked at click.
 - **Consequences:**
   - Many UI choices are pinned by scripter examples. Clients add cards by pragma.
   - The Start card exists only while the workbench is enabled (DEC-43).
   - Answers are long, so the Sessions rows show what the agent does without the answer, and a turn's texts and the
-    Last response are shown as Markdown.
+    Last answer are shown as Markdown.
   - A trace command has a Command line view, so a step can be rerun by hand.
 - **In the code:** `GtHomeMultiCardGetStartedSection>>gtLWorkbenchCard`, `GtLWorkbenchHomeCardElement`,
   `GtLWorkbenchPhlowTool`, `GtLWorkSessionTool`, `GtLWorkSessionHeaderElement`, `GtLGlanceStatus`, `GtLPinnableMenu`.
@@ -1072,7 +1068,7 @@ workbench. Each entry gives:
   - Never saving loses in-image state such as open tools and data.
   - Always saving can hang on a stuck image.
 - **Consequences:** sent and unsaved changes are replayed at start, once per file.
-- **In the code:** `GtLImageStop`, `GtLUnsavedWork`, `GtLCarriedWork`, `GtLSentChanges`, `GtLHeldChanges`.
+- **In the code:** `GtLImageStopStepBuilder`, `GtLUnsavedWork`, `GtLCarriedWork`, `GtLSentChanges`, `GtLHeldChanges`.
 
 ### DEC-43 The workbench is enabled per image, by a setting saved with the image, off by default
 
@@ -1210,18 +1206,16 @@ workbench. Each entry gives:
   `GtLWorkSession>>#waitUntilState:agentState:within:`, `GtLWorkSession>>#followedOperation`, `GtLWaitTimedOut`,
   `GtLWaitFailed`, `GtLWorkSessionStatus>>#isStale`.
 
-### DEC-47 The New session form starts with the conversation to continue
+### DEC-47 The Conversation block comes right after the agent; the folder name goes last
 
-- **When:** 2026-12-12.
-- **Status:** the inline chooser and its toggle are superseded by DEC-49. Since 2026-12-13 the agent block comes first
-  and the Conversation block follows the chosen agent (DEC-56). `conversationWithPastedId:` moved to
-  `GtLAgentConversations`.
+- **When:** 2026-12-12; the order after the agent 2026-12-13 (DEC-56).
+- **Status:** the conversation is chosen with the Spotter of DEC-49.
 - **From:** the user (the folder name is not that important and goes elsewhere; choosing an existing conversation to
   continue matters more and moves towards the top; as intuitive as possible). The design chose the layout from two
   mock-ups.
-- **Decision** (what still holds):
-  - A bordered Conversation block near the top of the form says whether the session starts a new conversation or
-    continues one; the conversation is chosen with the Spotter of DEC-49.
+- **Decision:**
+  - A bordered Conversation block right after the Agent block says whether the session starts a new conversation or
+    continues one of the chosen agent; the conversation is chosen with the Spotter of DEC-49.
   - The folder name moves to a last section.
   - The Start card's Continue, the workbench action and the Conversations view open the form to continue a
     conversation.
@@ -1229,17 +1223,17 @@ workbench. Each entry gives:
   list showed only conversations whose folder was gone. The folder name was the second field, though nearly everyone
   keeps the default.
 - **Reasoning:**
-  - A search with a popup list (the other mock-up) was rejected: the request has an explicit New or Continue choice,
-    which a toggle shows one to one; recent conversations would be hidden until typing; and a popup inside the form's
-    dropdown brings back the focus and closing problems of the nested dropdown.
+  - Near the top, because choosing a conversation to continue decides more than the folder name, which nearly everyone
+    keeps.
   - A separate paste field was rejected: the search takes an id, and offers it only when a transcript has it.
 - **Consequences:**
-  - The Continue entry points put the shared draft in Continue mode, so New session shows it too.
+  - The Continue entry points open the shared draft with its conversation Spotter open, so New session shows the chosen
+    conversation too.
   - The pasted-id lookup reads the disk, in the UI process, only for a text shaped like an id that matches nothing
     listed.
 - **In the code:** `GtLWorkSessionRequestElement>>#initializeConversation`,
   `GtLWorkSessionRequestElement class>>#continuingDropdownOn:menu:`,
-  `GtLAgentConversations>>#conversationWithPastedId:`, `GtLConversationToContinue>>#matches:`.
+  `GtLAgentConversationStore>>#conversationWithPastedId:`, `GtLConversationToContinue>>#matches:`.
 
 ### DEC-48 A Lepiter page becomes a Claude Code skill; agents use it only when the user asks
 
@@ -1283,12 +1277,12 @@ workbench. Each entry gives:
   - The record keeps the resolved text, so a session image writes the skill from `session.json` without the
     manager's Lepiter database.
 - **In the code:** `GtLLepiterSkillPart`, `GtLManagerAgent>>#skillParts`, `GtLManagerAgent>>#writeSkillsIn:`,
-  `GtLManagerAgent class>>#skillDescription`, `GtLWorkbench>>#managerPurposeInstructions`, `GtLPageTitlesSettingType`.
+  `GtLManagerAgent class>>#skillDescription`, `GtLManagerAgent>>#purposeInstructions`, `GtLPageTitlesSettingType`.
 
 ### DEC-49 The conversation to continue is found with a Spotter
 
 - **When:** 2026-12-13.
-- **Status:** since Codex came (DEC-52) the searches are those of `GtLAgentConversations`, over the chosen agent's store
+- **Status:** since Codex came (DEC-52) the searches are those of `GtLAgentConversationStore`, over the chosen agent's store
   (a Claude folder, `GtLClaudeFolderConversations`, or a Codex home, `GtLCodexHomeConversations`), and the Conversation
   block follows the agent block (DEC-56). Since DEC-57 the searched Claude folder is the one the session runs with,
   named by the block's line and the button's tooltip, and no other folder is searched.
@@ -1323,8 +1317,8 @@ workbench. Each entry gives:
     first and the folder name stays last.
   - The Spotter reads the folder in the background; the pasted-id lookup reads the disk only for an id the list does
     not have.
-- **In the code:** `GtLAgentConversations>>#gtSearchByTitleFor:`,
-  `GtLAgentConversations>>#gtSearchByPastedIdFor:`, `GtLAgentConversations>>#conversationsToSearch`,
+- **In the code:** `GtLAgentConversationStore>>#gtSearchByTitleFor:`,
+  `GtLAgentConversationStore>>#gtSearchByPastedIdFor:`, `GtLAgentConversationStore>>#conversationsToSearch`,
   `GtLWorkSessionRequestElement>>#newConversationSearchButton`,
   `GtLWorkSessionRequestElement>>#chooseConversationFrom:in:`, `GtLWorkSessionRequestElement>>#openConversationSearch`.
 
@@ -1340,7 +1334,7 @@ workbench. Each entry gives:
   - Changing the agent keeps the parts no agent owns (title, prompt, image, instructions and other parts, MCP servers,
     environment, folder choice) and gives the new agent the workbench's defaults, or the edits it had in this request
     before.
-  - Profiles are agent × run mode × image source (`GtLWorkbenchProfile class>>#templateFrom:agent:runMode:`): GT release
+  - Profiles are agent × run mode × image source (`GtLWorkbenchProfile class>>#templateFrom:agent:launchMode:`): GT release
     and local build, each with Claude Code or Codex, in Terminal or through ACP.
   - The run-mode keys are `#terminal` and `#acp`. The older edit names and keys forward: `useAgentChoice:` with
     `#claude` / `#claudeThroughAcp`, `useClaudeInTerminal`, `useClaudeThroughAcp`, role `#agent`.
@@ -1359,26 +1353,25 @@ workbench. Each entry gives:
 - **In the code:** `GtLWorkSessionRequest>>#useAgentKindChoice:`, `GtLWorkSessionRequest>>#useRunModeChoice:`,
   `GtLWorkSessionRequest>>#useAgentKind:`, `GtLWorkSessionRequest>>#useLaunchMode:`,
   `GtLWorkSessionRequest>>#kindToChoose:`, `GtLWorkSessionRequest>>#useAgentChoice:`,
-  `GtLAgentLaunchMode>>#refusalToRun:`, `GtLWorkbenchProfile class>>#templateFrom:agent:runMode:`,
-  `GtLWorkbenchProfile class>>#addAgent:runMode:to:`, `GtLLaunchWorkSessionTool>>#settingsEdits`.
+  `GtLAgentLaunchMode>>#refusalToRun:`, `GtLWorkbenchProfile class>>#templateFrom:agent:launchMode:`,
+  `GtLWorkbenchProfile class>>#addAgent:launchMode:to:`, `GtLLaunchWorkSessionTool>>#settingsEdits`.
 
-### DEC-51 The sign-in types offered are a workbench setting; Bedrock is hidden unless offered
+### DEC-51 The setup types offered are a workbench setting per agent; Bedrock is hidden unless offered
 
 - **When:** 2026-12-13.
-- **Status:** holds for Codex. For Claude Code, DEC-57 made the setting the Claude settings the workbench can write for
-  a session (None, Bedrock), with the default None only; the plain type and its login were removed, and the Claude
-  folder is chosen apart from it. The key `claudeSignInTypes` and the mechanism are unchanged.
+- **Status:** for Claude Code the setup types are the Claude settings types (DEC-57): None and Bedrock; the Claude
+  folder is chosen apart from them. For Codex they are its sign-in types. The settings keys keep their first names.
 - **From:** the user (users of plain GT should normally not be aware of Bedrock; where it can be used, a flag offers it;
   a Bedrock-only user can drop the plain login in the UI; the same for Codex, which has no Bedrock now; Bedrock off
   everywhere, without a migration).
 - **Decision:**
-  - Each coding agent kind has a setting with the sign-in types the workbench offers, in order: `claudeSignInTypes`
-    (default `none`, None only, kept as `agentFolder` in `settings.json`, since DEC-57; `plain`, `agentFolder`
-    before) and `codexSignInTypes` (default
+  - Each coding agent kind has a setting with the setup types the workbench offers, in order: `claudeSignInTypes`
+    (default `none`, None only, stored as `agentFolder` in `settings.json`) and `codexSignInTypes` (default
     `plain`, `codexHome`). The first offered type is the type of a new request; a built-in profile stores none.
   - The form, the Settings view and the tools show only offered types. With one type the form shows its line, no
     choice (Claude Code with None alone shows not even the line: only the Claude folder, DEC-57). Bedrock's fields, its workbench actions (Load, Save, Import) and its four settings appear only while
-    Bedrock is offered. A Bedrock-only workbench (`bedrock`) has no login (Log in is None's, DEC-57).
+    Bedrock is offered. A workbench that offers only Bedrock (`bedrock`) shows no Log in…: Bedrock signs in through AWS
+    (Log in is None's, DEC-57).
   - The Settings view shows the checkboxes in the order of the offer: the checked ones first, as offered, so the first
     checked is the type of a new request, then the others.
   - A spec, profile or work session with a type no longer offered stays valid and runs, shown "not offered by this
@@ -1386,22 +1379,22 @@ workbench. Each entry gives:
   - Codex offers no Bedrock now: a Bedrock type would be one more `GtLCodexSetup` subclass.
 - **Context:** Bedrock was the default and always shown, though plain GT users cannot use it.
 - **Reasoning:**
-  - A single Bedrock flag, as the request first put it, cannot remove the plain login for a Bedrock-only user; a list
+  - A single Bedrock flag, as the request first put it, cannot remove the login for a user who only uses Bedrock; a list
     of offered types does both, and a client's own type (a gateway) is offered the same way.
   - Keeping Bedrock for existing roots (a migration) was rejected by the user: the setting brings it back in one
     click, and a work session that uses Bedrock keeps working.
   - Hiding the Bedrock settings (rather than folding them) follows "should not even be aware".
 - **Consequences:**
   - Every root, the user's too, starts without Bedrock offered. The examples' memory workbench offers
-    `bedrock, agentFolder` (Bedrock, then None by its older name), so the Bedrock examples kept their assertions.
+    `bedrock, none` (stored as `bedrock, agentFolder`), so the Bedrock examples kept their assertions.
   - A list without a known type is refused; an unknown name read from `settings.json` (of a newer workbench) is kept
     and ignored, and since DEC-57 one that is typed is refused.
-- **In the code:** `GtLSignInTypesSetting`, `GtLSignInTypesSettingType`, `GtLSignInTypesEditorElement`,
-  `GtLSignInTypesEditorElement>>#showChecked`,
-  `GtLWorkbenchSettings>>#signInTypesOf:`, `GtLWorkbench>>#offeredSignInTypeClassesOf:`,
-  `GtLAgentKind class>>#signInTypesSettingKey`, `GtLAgentKind class>>#defaultSignInTypes`,
-  `GtLCodingAgentKind>>#completeIn:environment:`, `GtLCodingAgentKind>>#signInTypeTextIn:`,
-  `GtLWorkSessionRequest>>#refusalOfSignInTypeChoice:`.
+- **In the code:** `GtLSetupTypesSetting`, `GtLSetupTypesSettingType`, `GtLSetupTypesEditorElement`,
+  `GtLSetupTypesEditorElement>>#showChecked`,
+  `GtLWorkbenchSettings>>#setupTypesOf:`, `GtLWorkbench>>#offeredSetupTypeClassesOf:`,
+  `GtLAgentKind class>>#setupTypesSettingKey`, `GtLAgentKind class>>#defaultSetupTypes`,
+  `GtLCodingAgentKind>>#completeIn:environment:`, `GtLCodingAgentKind>>#setupTypeTextIn:`,
+  `GtLWorkSessionRequest>>#refusalOfSetupTypeChoice:`.
 
 ### DEC-52 Codex is a second agent kind with its own files and settings
 
@@ -1442,8 +1435,9 @@ workbench. Each entry gives:
 - **In the code:** `GtLCodingAgentKind`, `GtLCodexAgentKind`, `GtLCodexSettings`, `GtLCodexSetup`,
   `GtLPlainCodexSetup`, `GtLCodexHomeConfigSetup`, `GtLCodexMcpDelivery`, `GtLCodexTrustFile`, `GtLTomlWriter`,
   `GtLCodexLogin`, `GtLCodexAgentKind>>#prepareAgentFolderFor:in:`,
-  `GtLCodexAgentKind>>#commandLineResuming:conversationId:folder:prompt:shell:`,
-  `GtLCodexAgentKind>>#writesProjectFilesFor:`, `GtLCodexSettings>>#acpModeId`, `GtLAcpAdapter class>>#codexAcp`,
+  `GtLCodexAgentKind>>#commandLineContinuing:conversationId:folder:prompt:shell:`,
+  `GtLCodexAgentKind>>#writesProjectFilesFor:`, `GtLCodexAgentKind>>#projectConfigurationFor:in:`,
+  `GtLCodexMcpDelivery>>#mcpServersTableFor:in:`, `GtLCodexSettings>>#acpModeId`, `GtLAcpAdapter class>>#codexAcp`,
   `GtLAcpLaunchMode>>#checkImageCanDriveAcpIn:`, `GtLAgentConfigurationPart>>#kindWritingInto:`.
 
 ### DEC-53 A Codex run's id and state come from its rollout; hooks only when chosen
@@ -1504,7 +1498,7 @@ workbench. Each entry gives:
   (origin `inPlace`). The Spotter over a Codex home works as over a Claude folder (DEC-49).
 - **In the code:** `GtLCodexAgentKind>>#importConversation:into:`, `GtLCodexConversationToContinue`,
   `GtLCodexHomeConversations`, `GtLConversationToContinue>>#problemsFor:`,
-  `GtLCodexAgentKind>>#commandLineResuming:conversationId:folder:prompt:shell:`.
+  `GtLCodexAgentKind>>#commandLineContinuing:conversationId:folder:prompt:shell:`.
 
 ### DEC-56 The New session form starts with the agent
 
@@ -1567,7 +1561,7 @@ workbench. Each entry gives:
     the region's model ids, no longer from the Claude folder's `settings.json`; the region check still counts a
     region given there, since Claude Code reads it.
   - Log in… is offered for None, on any folder, Claude's default included; it opens Claude Code on the folder and
-    with the HOME a work session of the request would use. Bedrock has none: a Bedrock-only workbench shows no login.
+    with the HOME a work session of the request would use. Bedrock has none: a workbench that offers only Bedrock shows no Log in….
     The manager agent has the same login in the workbench's actions menu (Log in Claude Code for the manager agent),
     on the folder it runs with and on the same terms: none when it runs with Bedrock.
   - A typed Claude's default (`~/.claude`) does not override a `CLAUDE_CONFIG_DIR` that the agent's environment sets
@@ -1605,7 +1599,7 @@ workbench. Each entry gives:
   - The settings key was kept because settings keys have no alias mechanism, and older managers and documented
     scripts use `claudeSignInTypes`; only its label and description changed. The record types were kept so that older
     session images read new records and the configuration digest of a None or Bedrock record is unchanged.
-  - Login was kept for None only so that a Bedrock-only workbench still has no login button (DEC-51).
+  - Login was kept for None only so that a workbench that offers only Bedrock still has no Log in… button (DEC-51).
   - Removing an inherited `CLAUDE_CONFIG_DIR` when Claude's default is typed on purpose was rejected for now: Claude's
     default is stored as no folder, so it would need a flag in the request and its records; the note names the folder
     Claude Code uses and the two ways to choose another.
@@ -1617,7 +1611,7 @@ workbench. Each entry gives:
     the manager drops it at Refresh configuration or Delete, a session image when newer code reaches it. A new work
     session cannot share an agent folder that a plain one configured (its configuration digest differs).
   - A script that sends `useClaudeSetupChoice: #plain` gets None on the request's folder: Bedrock is no longer forced
-    off and `~/.claude-plain` is no longer chosen; it types `claudeConfigDirectory: '~/.claude-plain'` for that folder.
+    off and `~/.claude-plain` is no longer chosen; it types `claudeFolder: '~/.claude-plain'` for that folder.
   - A `settings.json` with `plain, agentFolder, bedrock` offers None and Bedrock, once each, and is written back as
     `agentFolder, bedrock`.
   - Bedrock chosen for a session is written into `settings.local.json`, which Claude Code reads before the Claude
@@ -1630,16 +1624,16 @@ workbench. Each entry gives:
     full path of the HOME's `.claude` sets no `CLAUDE_CONFIG_DIR`, `~/…` is inside the agent's HOME, and a relative
     folder is a problem of `validate`.
 - **In the code:** `GtLClaudeSetup`, `GtLNoSettingsClaudeSetup class>>#jsonTypeAliases`,
-  `GtLNoSettingsClaudeSetup class>>#offerSettingName`, `GtLClaudeSetup class>>#signInTypeAliases`,
+  `GtLNoSettingsClaudeSetup class>>#offerSettingName`, `GtLAgentSetup class>>#setupTypeAliases`,
   `GtLClaudeFolder class>>#storedPathOf:home:`, `GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:`,
   `GtLClaudeSetup>>#claudeFolderNotesForHome:`, `GtLWorkSessionRequest>>#claudeLogin`, `GtLClaudeLogin`,
   `GtLManagerAgent>>#claudeLogin`, `GtLManagerAgent>>#claudeLoginRefusal`, `GtLWorkbench>>#gtLogInManagerAgentActionFor:`,
   `GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:`, `GtLWorkSessionRequest>>#useClaudeSetup:`,
-  `GtLBedrockClaudeSetup>>#completeIn:`, `GtLWorkbench>>#defaultClaudeConfigDirectory`, `GtLHomePathSettingType`,
-  `GtLClaudeCodeAgentKind>>#newSetupIn:environment:`, `GtLClaudeCodeAgentKind>>#configDirectoryFor:in:`,
-  `GtLWorkSessionRequest>>#claudeConfigDirectory:`, `GtLWorkSessionRequest>>#claudeConfigDirectoryOf:`,
-  `GtLWorkSessionRequest>>#useClaudeSetupChoice:`, `GtLAgentKind class>>#currentSignInTypeNamesOf:`,
-  `GtLSignInTypesSettingType>>#jsonOf:`, `GtLClaudeFieldElement>>#refreshSessionSettingsFor:`,
+  `GtLBedrockClaudeSetup>>#completeIn:`, `GtLWorkbench>>#defaultClaudeFolder`, `GtLHomePathSettingType`,
+  `GtLClaudeCodeAgentKind>>#newSetupIn:environment:`, `GtLClaudeCodeAgentKind>>#claudeFolderFor:in:`,
+  `GtLWorkSessionRequest>>#claudeFolder:`, `GtLWorkSessionRequest>>#claudeFolderOf:`,
+  `GtLWorkSessionRequest>>#useClaudeSetupChoice:`, `GtLAgentKind class>>#currentSetupTypeNamesOf:`,
+  `GtLSetupTypesSettingType>>#jsonOf:`, `GtLClaudeFieldElement>>#refreshSessionSettingsFor:`,
   `GtLClaudeFolderConversations>>#searchCaption`, `GtLResolvedClaudeSetup`, `GtLWorkbenchClaudeFolderExamples`.
 
 ### DEC-58 The workbench has its own repository, loaded on demand; its Lepiter database registered explicitly
@@ -1680,7 +1674,8 @@ workbench. Each entry gives:
     to the logical database's properties, reloads all databases and opens a popup when the repository is missing.
 - **Reasoning:**
   - GT loading the workbench (a line in a GT baseline) was not chosen: GT's maintainers decide that, and nothing in the
-    workbench needs it. `firstReleaseWithWorkbench` and the closure rule keep both futures right.
+    workbench needs it. `firstReleaseWithWorkbench` and the rule that only GT's own baselines, followed through the baselines they name,
+    decide whether GT ships the workbench keep both futures right.
   - A baseline that names `BaselineOfGt4Llm2` with a GitHub URL was rejected: a GT release keeps almost nothing in its
     Metacello registry, so a load would fetch gt4llm's main branch over the release's gt4llm. The repositories GT loads
     as extensions (gt4aws, gt4rabbitmq) name only their own packages too.
@@ -1691,7 +1686,7 @@ workbench. Each entry gives:
     `pharo-local/lepiter` with it and would open the original's pages.
   - Finding the checkout by its folder name was rejected: a clone in a folder of another name, or a second worktree,
     would not be found.
-  - Wrong answers of the closure rule are safe: true by mistake makes the releases unknown; false by mistake pushes the
+  - Wrong answers of that rule are safe: true by mistake makes the releases unknown; false by mistake pushes the
     manager's code, and the image-side load decision still never downgrades (DEC-28).
 - **Consequences:**
   - No GT release carries workbench code, so every release session image gets the manager's code pushed (the default
@@ -1706,3 +1701,77 @@ workbench. Each entry gives:
   `GtLManagerGtBase class>>#namesListedBy:`,
   `GtLRequirementCatalog class>>#workbench`, `GtLRequirementCatalog>>#repositoryLocationIn:`,
   `GtLLepiterSkillPart>>#registrationHint`, `GtLWorkbenchRepositoryExamples`.
+
+### DEC-59 One name per concept, responsibilities in the owning objects, a clearer UI (2026-12-15)
+
+- **When:** 2026-12-15.
+- **From:** the user, after a deep review of the code, the documents and the UI (clear, well-defined code; a good
+  object-oriented domain model; intention-revealing names, the same name for the same concept everywhere; comments and
+  documents in sync; only changes that improve the system).
+- **Decision:**
+  - One name per concept, in the code, the UI and the documents: setup type (`GtLSetupTypesSetting`,
+    `setupType…`; Claude Code's are Claude settings types, Codex's sign-in types), last answer (`lastAnswer`,
+    `GtLAgentAnswer`, the view Last answer), step builder (`GtLOperationStepBuilder` and its subclasses; a plan is an
+    operation shown before it runs), Claude folder (`claudeFolder…`), continue (`continueConversationWith:`,
+    `#canContinue`), entry gate (`entryGateOf:`), session image environment (`GtLSessionImageEnvironment`), changes
+    selection (`GtLChangesSelection`), the code transfers by what they send at start (`GtLSendAtStartCodeTransfer`,
+    `GtLNothingAtStartCodeTransfer`), conversation store (`GtLAgentConversationStore`), requirement kind
+    (`GtLRequirementKind`), existing installation (`GtLExistingInstallationImageSource`).
+  - Responsibilities move to the object that owns the data: the manager agent's folder to `GtLManagerAgent`, the Claude
+    transcript files to `GtLClaudeFolder`, the Codex MCP configuration to `GtLCodexMcpDelivery`, the shared setup
+    protocol to `GtLAgentSetup`, the agent-specific questions to the agent kind (no type tests), the workbench journal
+    to `GtLWorkbenchJournal`, which reports unreadable lines instead of dropping them.
+  - A conversation is shown live from its files through objects of their own: `GtLTranscript`, the reader of the
+    agent's format, the activity's turns, `GtLConversationChat` with its source, `GtLTurnState`, and elements that
+    update through `TGtLUpdatesOnAnnouncements` (PLAN.md §5 *A conversation shown live from its files*).
+  - The UI says one status in the same words everywhere (the badge is the status, the grey text says only what it does
+    not), orders the work session's views by use with the diagnostic views last, merges Gates into Actions, marks a
+    cancelled creation Incomplete, and says why a menu item is refused ("needs Stopped", "not while Running").
+- **Context:** the review found concepts with two or three names (sign-in type, Claude settings type, setup), classes
+  named for an old role (a "plan" that builds steps, a "binder" that is the image's environment), logic in the wrong
+  object, and labels that differed between the header, the list and the views.
+- **Reasoning:**
+  - Persisted names stay, so older files still read (HOW-TO-WORK.md §7): the settings keys `claudeSignInTypes` and
+    `codexSignInTypes`, the JSON keys `configDirectory`, `lastAnswer` and `resume`, the journaled kind keys
+    (`#resumeAgent`, `#openWorld`, `#startWithWindow`), the MCP tool and argument names, the page titles.
+  - Renames that only swapped one clear name for another were left out.
+  - Selectors that scripts and the pages used keep a deprecated forwarder (`lastResponse`, `resumeAgent:`, `openWorld`,
+    `settings` of a request, `claudeConfigDirectory:`, `defaultClaudeConfigDirectory`, `configDirectory`,
+    `signInTypesOf:`, `gateOf:`).
+- **Consequences:**
+  - Extension hooks were renamed, and a client subclass that overrides an old one is no longer called: `signInTypeRoot`
+    -> `setupTypeRoot`, `signInTypesSettingKey` -> `setupTypesSettingKey`, `defaultSignInTypes` -> `defaultSetupTypes`,
+    `signInTypeNoun` -> `setupTypeNoun`, `signInTypesNoun` -> `setupTypesNoun`, `signInTypesSettingLabel` ->
+    `setupTypesSettingLabel`, `signInTypesSettingDescription` -> `setupTypesSettingDescription`, `signInTypeAliases` ->
+    `setupTypeAliases` (now on `GtLAgentSetup class`, fed by `otherSetupTypeNames`), `activityReaderFor:` ->
+    `transcriptReaderFor:`, `commandLineFor:conversation:in:resume:typing:` ->
+    `commandLineFor:conversation:in:continuing:typing:`, `terminalCommandLineFor:conversation:in:resume:` ->
+    `terminalCommandLineFor:conversation:in:continuing:`, `mcpDeliveryChoicesFor:in:` -> `mcpDeliveryChoicesIn:`,
+    `GtLClaudeCodeAgentKind>>#configDirectoryFor:in:` -> `claudeFolderFor:in:`, `GtLClaudeSetup>>#configDirectory:` and
+    `configDirectoryIn:home:` -> `claudeFolder:` and `claudeFolderIn:home:`, `signInTypeTextIn:` -> `setupTypeTextIn:`,
+    `signInTypeClasses` -> `setupTypeClasses`, `currentSignInTypeNameOf:` and `currentSignInTypeNamesOf:` ->
+    `currentSetupTypeNameOf:` and `currentSetupTypeNamesOf:`, `signInTypeIsOfferedIn:` -> `setupTypeIsOfferedIn:`,
+    `describe:from:` -> `fillEvent:fromRecord:`, the capability `#canResume` -> `#canContinue`, `problemsOfMcpServers:`
+    -> `problemsOfMcpServers:in:`, `acpRefusalReason` -> `acpRefusalReasonFor:`, a kind's `useMcpDeliveryChoice:` ->
+    `useMcpDeliveryChoice:among:in:`, and the Codex setups' `loginIn:` -> `loginFor:in:` and `shellPrefix` ->
+    `shellPrefixWith:` (now on `GtLAgentSetup`); `acceptsClaudeSettings` and `acceptsCodexSettings` are gone. The
+    workbench query `offersSignInTypeClass:` is now `offersSetupTypeClass:`.
+  - Removed classes and methods a client may have called: `GtLStartWorkSessionTool` and `GtLStopAgentTool` (now
+    `GtLWorkSessionOperationTool class>>#startWorkSession` and `#stopAgent`), the manager folder methods of
+    `GtLWorkbench` (now on `GtLManagerAgent`), `GtLClaudeCodeAgentKind`'s `slugOf:`, `stampOf:`, `slugOfPath:`,
+    `copyTranscript:of:to:`, `setAsideTranscriptsOf:besides:in:at:` and `supersededFileFor:at:` (now on `GtLClaudeFolder`
+    and its class: `copyTranscript:of:into:` and `setAsideTranscriptsOf:besides:at:` on a Claude folder),
+    `GtLImageRefresh` (now `GtLImageRefreshStepBuilder`, a step builder), and the home card's own handler
+    `GtLWorkbenchHomeCardElement>>#onWorkSessionChanged:` (now `onWorkbenchStateChanged:`, as the header's;
+    `onWorkSessionChanged:` is only the stale handler of `TGtLUpdatesOnAnnouncements`).
+  - Which conversation is current is a fact of the runs, not a place in the list: a run in `session.json` has the new
+    key `wentOnAt` (when it went on in its conversation after the agent was in another, `/clear` or `/resume`); a file
+    without it reads as the run's start, and the conversations stay in the order they first started.
+  - A manager image that runs work sessions is restarted after a new version is loaded into it: the objects the
+    running image holds keep their old slots after a load. A fresh load into an image whose workbench is not enabled
+    needs nothing.
+- **In the code:** `GtLSetupTypesSetting`, `GtLAgentSetup`, `GtLAgentAnswer`, `GtLOperationStepBuilder`,
+  `GtLSessionImageEnvironment`, `GtLManagerAgent`, `GtLWorkbenchJournal`, `GtLTranscript`, `GtLConversationChat`,
+  `GtLTurnState`, `TGtLUpdatesOnAnnouncements`, `GtLGlanceStatus`, `GtLWorkSession>>#gtActionsFor:`,
+  `GtLWorkbenchActivation class>>#entryGateOf:`, `GtLWorkSessionAgent>>#currentConversation`,
+  `GtLAgentRun>>#latestStartTime`, `GtLImageRefreshStepBuilder`.

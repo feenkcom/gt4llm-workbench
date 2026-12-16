@@ -8,7 +8,9 @@ Class {
 		'turn',
 		'role',
 		'bar',
-		'info'
+		'info',
+		'state',
+		'index'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -28,8 +30,18 @@ GtLCondensedMessageElement class >> widthFor: aSize [
 ]
 
 { #category : 'accessing' }
+GtLCondensedMessageElement >> answerStateTexts [
+	^ state text ifEmpty: [ #() ] ifNotEmpty: [ :aText | {aText} ]
+]
+
+{ #category : 'accessing' }
 GtLCondensedMessageElement >> barWidth [
 	^ bar width
+]
+
+{ #category : 'accessing' }
+GtLCondensedMessageElement >> index [
+	^ index
 ]
 
 { #category : 'accessing' }
@@ -83,8 +95,7 @@ GtLCondensedMessageElement >> showAnswer [
 							ifNotNil: [ :aTime | aTime asLocal asTime print24 ].
 						turn answerSize printString , ' characters'.
 						turn outputTokens printString , ' output tokens'.
-						turn workSummary}
-						, (turn isWorking ifTrue: [ #('working…') ] ifFalse: [ #() ]));
+						turn workSummary} , self answerStateTexts);
 		constraintsDo: [ :c | c linear horizontal alignLeft ]
 ]
 
@@ -110,8 +121,12 @@ GtLCondensedMessageElement >> turn [
 ]
 
 { #category : 'accessing' }
-GtLCondensedMessageElement >> turn: aTurn role: aSymbol [
+GtLCondensedMessageElement >> turn: aTurn role: aSymbol at: anIndex state: aTurnState [
+	"aTurnState is what aTurn says of its answer (GtLConversationChat>>#stateOf:)."
+
 	turn := aTurn.
 	role := aSymbol.
+	index := anIndex.
+	state := aTurnState.
 	role = #user ifTrue: [ self showPrompt ] ifFalse: [ self showAnswer ]
 ]

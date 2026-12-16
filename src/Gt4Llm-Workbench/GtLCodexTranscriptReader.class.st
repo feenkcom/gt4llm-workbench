@@ -17,6 +17,18 @@ Class {
 }
 
 { #category : 'reading' }
+GtLCodexTranscriptReader >> addAnswerText: aString to: anActivity [
+	"Codex records one answer in several records one after the other (an agent_message event, an assistant response item, an AgentMessage item, the task_complete's last message): a text the same as the turn's last text is that answer again, which only lasts the turn until its record. The same words said again later in the turn are a text of their own."
+
+	(aString notNil
+		and: [ anActivity turns notEmpty
+				and: [ anActivity turns last texts notEmpty
+						and: [ anActivity turns last texts last = aString ] ] ])
+		ifTrue: [ ^ anActivity noteTurnActivity ].
+	anActivity addAnswerText: aString
+]
+
+{ #category : 'reading' }
 GtLCodexTranscriptReader >> addPrompt: aString to: anActivity [
 	(aString isEmptyOrNil or: [ promptsOfTurn includes: aString ])
 		ifTrue: [ ^ self ].
@@ -50,10 +62,14 @@ GtLCodexTranscriptReader >> consumeEvent: aPayload into: anActivity [
 		ifTrue: [ anActivity noteWorking: true.
 			^ self noteContextWindowOf: aPayload into: anActivity ].
 	aType = 'task_complete'
-		ifTrue: [ anActivity
-				addAnswerText: (self textOf: (aPayload at: 'last_agent_message' ifAbsent: [ nil ])).
+		ifTrue: [ self
+				addAnswerText: (self textOf: (aPayload at: 'last_agent_message' ifAbsent: [ nil ]))
+				to: anActivity.
+			anActivity noteTurnEnded.
 			^ self endTurnOf: anActivity ].
-	aType = 'turn_aborted' ifTrue: [ ^ self endTurnOf: anActivity ].
+	aType = 'turn_aborted'
+		ifTrue: [ anActivity noteTurnInterrupted.
+			^ self endTurnOf: anActivity ].
 	aType = 'item_completed'
 		ifTrue: [ ^ self consumeItem: (aPayload at: 'item' ifAbsent: [ nil ]) into: anActivity ].
 	aType = 'user_message'
@@ -61,8 +77,9 @@ GtLCodexTranscriptReader >> consumeEvent: aPayload into: anActivity [
 				addPrompt: (self textOf: (aPayload at: 'message' ifAbsent: [ nil ]))
 				to: anActivity ].
 	aType = 'agent_message'
-		ifTrue: [ ^ anActivity
-				addAnswerText: (self textOf: (aPayload at: 'message' ifAbsent: [ nil ])) ].
+		ifTrue: [ ^ self
+				addAnswerText: (self textOf: (aPayload at: 'message' ifAbsent: [ nil ]))
+				to: anActivity ].
 	aType = 'token_count'
 		ifTrue: [ ^ self
 				consumeTokenCount: (aPayload at: 'info' ifAbsent: [ nil ])
@@ -80,8 +97,9 @@ GtLCodexTranscriptReader >> consumeItem: anItem into: anActivity [
 				addPrompt: (self textOf: (anItem at: 'content' ifAbsent: [ nil ]))
 				to: anActivity ].
 	aType = 'AgentMessage'
-		ifTrue: [ ^ anActivity
-				addAnswerText: (self textOf: (anItem at: 'content' ifAbsent: [ nil ])) ].
+		ifTrue: [ ^ self
+				addAnswerText: (self textOf: (anItem at: 'content' ifAbsent: [ nil ]))
+				to: anActivity ].
 	aType = 'CommandExecution'
 		ifTrue: [ ^ self consumeCommand: anItem into: anActivity ].
 	aType = 'McpToolCall'
@@ -113,7 +131,7 @@ GtLCodexTranscriptReader >> consumeMcpToolCall: anItem into: anActivity [
 
 { #category : 'reading' }
 GtLCodexTranscriptReader >> consumeMessage: aPayload into: anActivity [
-	"A developer message is the agent's own context. A user message is a prompt only in a rollout without UserMessage items, which record the real prompts (checked live), and never the instructions Codex injects (isInjectedContext:); a user text that starts with < is injected context too, which GtLAgentActivity>>#addPrompt: leaves out."
+	"A developer message is the agent's own context. A user message is a prompt only in a rollout without UserMessage items, which record the real prompts (checked live), and never the instructions Codex injects (isInjectedContext:) or its tagged context (<environment_context>, <user_instructions>: a text that starts with <)."
 
 	| aRole theTexts |
 	aRole := aPayload at: 'role' ifAbsent: [ nil ].
@@ -123,9 +141,12 @@ GtLCodexTranscriptReader >> consumeMessage: aPayload into: anActivity [
 	aRole = 'user'
 		ifTrue: [ (hasUserMessageItems == true or: [ self isInjectedContext: theTexts ])
 				ifTrue: [ ^ self ].
-			^ theTexts do: [ :each | self addPrompt: each to: anActivity ] ].
+			^ theTexts
+				do: [ :each | 
+					(each notNil and: [ each beginsWith: '<' ])
+						ifFalse: [ self addPrompt: each to: anActivity ] ] ].
 	aRole = 'assistant'
-		ifTrue: [ ^ theTexts do: [ :each | anActivity addAnswerText: each ] ]
+		ifTrue: [ ^ theTexts do: [ :each | self addAnswerText: each to: anActivity ] ]
 ]
 
 { #category : 'reading' }

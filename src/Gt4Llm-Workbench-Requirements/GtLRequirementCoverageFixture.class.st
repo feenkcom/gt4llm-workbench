@@ -4,9 +4,9 @@ I hold tagged methods for the coverage examples to map: one names a requirement 
 Class {
 	#name : 'GtLRequirementCoverageFixture',
 	#superclass : 'Object',
-	#category : 'Gt4Llm-Workbench-Requirements-Gt4Llm-Workbench-Requirements',
+	#category : 'Gt4Llm-Workbench-Requirements-Examples',
 	#package : 'Gt4Llm-Workbench-Requirements',
-	#tag : 'Gt4Llm-Workbench-Requirements'
+	#tag : 'Examples'
 }
 
 { #category : 'tagged methods' }

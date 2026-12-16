@@ -1,9 +1,11 @@
 "
-I am the Work sessions card of GT's Start section, beside the Chat card: the manager's way in to its work sessions. I list them newest first, each with its colour, title and state, and offer New session (the form in a dropdown), Continue a conversation… (the form starting from the conversations the agent can continue) and Workbench; a click on a work session opens it. My note says why when the workbench is read-only or could not be activated, has no work sessions yet, or this is a session image. A world saved with the home keeps me across image starts, so I follow the workbench each start activates (GtLWorkbenchActivated).
+I am the Work sessions card of GT's Start section, beside the Chat card: the manager's way in to its work sessions. I list them newest first, each with its colour, title and state, and offer New session… (the form in a dropdown), Continue a conversation… (the form starting from the conversations the agent can continue) and Workbench; a click on a work session opens it. My note says why when the workbench is read-only or could not be activated, has no work sessions yet, or this is a session image. A world saved with the home keeps me across image starts, so I follow the workbench each start activates (GtLWorkbenchActivated).
 "
 Class {
 	#name : 'GtLWorkbenchHomeCardElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workbench',
 		'activationAnnouncer',
@@ -62,6 +64,7 @@ GtLWorkbenchHomeCardElement >> countsText [
 { #category : 'initialization' }
 GtLWorkbenchHomeCardElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	self
 		matchParent;
 		padding: (BlInsets all: 10);
@@ -158,13 +161,13 @@ GtLWorkbenchHomeCardElement >> noteText [
 				ifNil: [ 'This is a session image: its work sessions are managed by the manager image' ]
 				ifNotNil: [ 'The workbench could not be activated: '
 						, activationError messageText asString ] ].
-	workbench readOnlyReason
+	workbench readOnlyRefusal
 		ifNotNil: [ :aReason | 
 			^ workbench workSessions
 				ifEmpty: [ aReason asString , '; this manager does not list its work sessions' ]
 				ifNotEmpty: [ aReason asString ] ].
 	workbench workSessions
-		ifEmpty: [ ^ 'No work sessions yet: New session starts one with its own GT image and agent' ].
+		ifEmpty: [ ^ 'No work sessions yet: New session… starts one with its own GT image and agent' ].
 	^ ''
 ]
 
@@ -180,14 +183,7 @@ GtLWorkbenchHomeCardElement >> onSelectionChanged: anEvent [
 
 { #category : 'updating' }
 GtLWorkbenchHomeCardElement >> onSessionsChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateContent ]
-]
-
-{ #category : 'updating' }
-GtLWorkbenchHomeCardElement >> onWorkSessionChanged: anAnnouncement [
-	"A row repaints itself; only the counts and the note may change."
-
-	BlTaskAction enqueueElement: self action: [ self updateHeader ]
+	self queueUpdateFor: #sessions
 ]
 
 { #category : 'updating' }
@@ -208,6 +204,13 @@ GtLWorkbenchHomeCardElement >> onWorkbenchChanged: anAnnouncement [
 	"Only the card of an earlier version, which has no list, subscribed this selector. Loaded into a manager whose home still shows such a card, it stops listening instead of failing, until the home builds its cards again."
 
 	self stopListening
+]
+
+{ #category : 'updating' }
+GtLWorkbenchHomeCardElement >> onWorkbenchStateChanged: anAnnouncement [
+	"A row repaints itself; only the counts and the note may change."
+
+	self queueUpdateFor: #workSession
 ]
 
 { #category : 'actions' }
@@ -289,6 +292,13 @@ GtLWorkbenchHomeCardElement >> updateContent [
 ]
 
 { #category : 'updating' }
+GtLWorkbenchHomeCardElement >> updateFor: theAspects [
+	(theAspects includes: #sessions)
+		ifTrue: [ self updateContent ]
+		ifFalse: [ self updateHeader ]
+]
+
+{ #category : 'updating' }
 GtLWorkbenchHomeCardElement >> updateHeader [
 	"The lease can change without an announcement (another manager quits): it is read again at each update."
 
@@ -332,7 +342,7 @@ GtLWorkbenchHomeCardElement >> workbench: aWorkbenchOrNil [
 					to: self;
 				when: GtLWorkSessionChanged , GtLWorkbenchDeactivated
 							, GtLWorkbenchDeactivationLifted , GtLWorkbenchActivated
-					send: #onWorkSessionChanged:
+					send: #onWorkbenchStateChanged:
 					to: self.
 			buttonsPane
 				addChildren: ({GtLWorkSessionRequestElement newSessionButtonOn: aWorkbench.

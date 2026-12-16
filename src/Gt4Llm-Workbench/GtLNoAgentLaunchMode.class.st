@@ -35,6 +35,11 @@ GtLNoAgentLaunchMode >> addStartStepsTo: anOperation for: aWorkSession run: aRun
 	
 ]
 
+{ #category : 'accessing' }
+GtLNoAgentLaunchMode >> formChoice [
+	^ #noAgent
+]
+
 { #category : 'testing' }
 GtLNoAgentLaunchMode >> hasAgent [
 	^ false

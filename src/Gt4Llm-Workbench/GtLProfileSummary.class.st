@@ -141,7 +141,7 @@ GtLProfileSummary >> runModeDescription [
 	^ MAStringDescription new
 		label: 'Run mode';
 		accessor: #runMode;
-		comment: 'terminal or acp, as launchWorkSession''s runMode takes it; absent without an agent.'
+		comment: 'terminal or acp, as launchWorkSession''s runMode takes it, or detached for an agent the workbench does not launch; absent without an agent.'
 ]
 
 { #category : 'initialization' }

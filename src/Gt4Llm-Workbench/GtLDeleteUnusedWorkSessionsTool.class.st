@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 GtLDeleteUnusedWorkSessionsTool >> description [
-	^ 'Deletes the work sessions that can be deleted (stopped or incomplete) and that nobody used since the given date and time (not created, no run started or ended, no agent activity since), with their session folders; agent folders other sessions use stay, and a session whose deletion would lose work is refused with what it would lose. Answers the summaries of the work sessions whose deletion started, each with its outcome.'
+	^ 'Deletes the work sessions that can be deleted (stopped or incomplete) and that nobody used since the given date and time (not created, no run started or ended, no agent activity since), with their session folders; their agent folders stay (except one inside the session folder), and a session whose deletion would lose work is refused with what it would lose. Answers the summaries of the work sessions whose deletion started, each with its outcome.'
 ]
 
 { #category : 'accessing' }

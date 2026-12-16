@@ -43,7 +43,7 @@ user gets a task, starts a session for it, and stays in control of every session
   setup (`~/.claude-bedrock`, `~/.claude-custom`, …), whose own settings decide the provider; a workbench setting gives
   the default folder. Apart from the folder, the workbench may write Claude settings into the session's agent folder:
   none by default, or the Bedrock settings, with room for other such settings later. Which of them a workbench offers
-  is a setting: plain GT users never see Bedrock or that choice at all, and a Bedrock-only workbench has no login.
+  is a setting: plain GT users never see Bedrock or that choice at all, and a workbench that offers only Bedrock shows no Log in…: Bedrock signs in through AWS.
   Codex has its own login in a Codex home, or leaves the model to that home's configuration; it has no Bedrock type
   yet. Every choice has a default, so a session starts without filling anything in.
 - **Model the MCP servers as objects.** Each session image serves its own MCP server, and another can be started
@@ -86,7 +86,8 @@ user gets a task, starts a session for it, and stays in control of every session
   into categories that can be dragged into, added and collapsed.
 - A work session tool with a header like GT's coders: a colour bar, the title, a status badge in reserved colours, the
   context in percent, a Lifecycle menu and an Actions menu. Actions that cannot run now are disabled with a very short
-  reason. Actions with steps show their plan first, as refactorings do, and the plan can be inspected or run.
+  reason. Actions with steps show their plan, as refactorings do (their menu items end with "…"), and the plan can be
+  inspected or run.
 - A New session dropdown that is large, resizable and pinnable. Choosing an existing conversation to continue is easy
   to find. The creation plan can be inspected before it runs.
 
@@ -112,10 +113,10 @@ user gets a task, starts a session for it, and stays in control of every session
 
 macOS, Terminal.app, Claude Code (Terminal and ACP), GT releases from GitHub and local builds. Windows and other agents
 come later: keep the seams (platform, agent kind) in place. Codex (Terminal and ACP) came later, on the agent kind.
-Later still: a list of Claude folders to search or choose from (one folder now) and Codex aligned with the explicit
-folder of Claude Code. The workbench then moved to a public repository of its own, gt4llm-workbench (code, documents
+The workbench then moved to a public repository of its own, gt4llm-workbench (code, documents
 and Lepiter pages), apart from gt4llm, where it started: it may depend on gt4llm's ACP, never the other way round, and
-what is more generic than the workbench moves to gt4llm later.
+what is more generic than the workbench moves to gt4llm later. Still to come: a list of Claude folders to search or
+choose from (today one folder), and Codex aligned with Claude Code's explicit folder.
 
 Also deliver: a plan of the current application, a decisions file, a how-to-work file, documentation pages in Lepiter
 (architecture, scripting, the detailed parts) in a database of their own (`lepiter/` of the repository),

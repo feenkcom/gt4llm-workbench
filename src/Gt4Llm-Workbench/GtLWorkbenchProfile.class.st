@@ -17,8 +17,8 @@ Class {
 }
 
 { #category : 'templates' }
-GtLWorkbenchProfile class >> addAgent: anAgentKind runMode: aLaunchMode to: aSpec [
-	"The agent of a built-in profile: anAgentKind in aLaunchMode, a new agent folder with the default instructions, HOME inherited. The terminal is left to the platform, which opens its own at launch (GtLPlatform>>defaultTerminalApplication); the sign-in type is left to the request (GtLAgentKind>>completeIn:)."
+GtLWorkbenchProfile class >> addAgent: anAgentKind launchMode: aLaunchMode to: aSpec [
+	"The agent of a built-in profile: anAgentKind in aLaunchMode, a new agent folder with the default instructions, HOME inherited. The terminal is left to the platform, which opens its own at launch (GtLPlatform>>defaultTerminalApplication); the setup type is left to the request (GtLAgentKind>>completeIn:)."
 
 	aSpec
 		agentKind: anAgentKind;
@@ -37,7 +37,7 @@ GtLWorkbenchProfile class >> addAgent: anAgentKind runMode: aLaunchMode to: aSpe
 GtLWorkbenchProfile class >> addClaudeInTerminalTo: aSpec [
 	^ self
 		addAgent: GtLClaudeCodeAgentKind new
-		runMode: GtLTerminalLaunchMode new
+		launchMode: GtLTerminalLaunchMode new
 		to: aSpec
 ]
 
@@ -62,7 +62,7 @@ GtLWorkbenchProfile class >> claudeInTerminalTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLClaudeCodeAgentKind new
-		runMode: GtLTerminalLaunchMode new
+		launchMode: GtLTerminalLaunchMode new
 ]
 
 { #category : 'built-ins' }
@@ -70,7 +70,7 @@ GtLWorkbenchProfile class >> claudeThroughAcpTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLClaudeCodeAgentKind new
-		runMode: GtLAcpLaunchMode new
+		launchMode: GtLAcpLaunchMode new
 ]
 
 { #category : 'templates' }
@@ -78,7 +78,7 @@ GtLWorkbenchProfile class >> codexInTerminalTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLCodexAgentKind new
-		runMode: GtLTerminalLaunchMode new
+		launchMode: GtLTerminalLaunchMode new
 ]
 
 { #category : 'templates' }
@@ -86,7 +86,7 @@ GtLWorkbenchProfile class >> codexThroughAcpTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLCodexAgentKind new
-		runMode: GtLAcpLaunchMode new
+		launchMode: GtLAcpLaunchMode new
 ]
 
 { #category : 'built-in profiles' }
@@ -128,7 +128,7 @@ GtLWorkbenchProfile class >> existingInstallationWithClaudeInTerminal [
 	^ self
 		name: 'Existing installation + Claude in Terminal'
 		description: 'Registers an installation and an agent folder that already exist (set both in the request); nothing is copied or deleted.'
-		template: ((self claudeInTerminalTemplateFrom: GtLInPlaceImageSource new)
+		template: ((self claudeInTerminalTemplateFrom: GtLExistingInstallationImageSource new)
 				agentFolderPolicy: GtLExistingAgentFolderPolicy new;
 				yourself)
 ]
@@ -173,7 +173,7 @@ GtLWorkbenchProfile class >> imageTemplateFrom: anImageSource [
 		add: (GtLStartMcpServerStep service: 'mcp');
 		add: (GtLStartPharoLinkStep service: 'control');
 		add: GtLMarkWorldsStep new.
-	aSpec codeTransfer: GtLIndependentCodeTransfer new.
+	aSpec codeTransfer: GtLNothingAtStartCodeTransfer new.
 	^ aSpec
 ]
 
@@ -262,13 +262,13 @@ GtLWorkbenchProfile class >> releaseWithCodexThroughAcp [
 ]
 
 { #category : 'built-ins' }
-GtLWorkbenchProfile class >> templateFrom: anImageSource agent: anAgentKind runMode: aLaunchMode [
+GtLWorkbenchProfile class >> templateFrom: anImageSource agent: anAgentKind launchMode: aLaunchMode [
 	"A built-in agent profile's template: the image of anImageSource with a GT window, and its agent."
 
 	| aSpec |
 	aSpec := self
 			addAgent: anAgentKind
-			runMode: aLaunchMode
+			launchMode: aLaunchMode
 			to: (self imageTemplateFrom: anImageSource).
 	GtLWindowChoice gtWindow applyTo: aSpec.
 	^ aSpec

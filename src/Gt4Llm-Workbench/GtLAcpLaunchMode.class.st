@@ -51,6 +51,17 @@ GtLAcpLaunchMode >> abandon: aRun in: aWorkSession after: anOperation [
 	^ aRun endReason
 ]
 
+{ #category : 'launching' }
+GtLAcpLaunchMode >> acpServerEntriesOf: aRun in: aWorkSession [
+	"The run's servers, unless the agent kind's delivery leaves them to the agent folder's .mcp.json, which the adapter reads."
+
+	| aKind |
+	aKind := aWorkSession spec agentKind.
+	aKind mcpDelivery sendsServersThroughAcp ifFalse: [ ^ #() ].
+	^ ((aKind mcpServersOf: aRun in: aWorkSession)
+		collect: [ :aServer | aServer acpEntryIn: aWorkSession ]) asArray
+]
+
 { #category : 'agent' }
 GtLAcpLaunchMode >> acpToolCallSourceFor: aToolUseId in: aWorkSession [
 	aToolUseId ifNil: [ ^ nil ].
@@ -125,6 +136,7 @@ GtLAcpLaunchMode >> addPromptStepsTo: anOperation for: aWorkSession run: aRun pr
 						kind: #prompted
 						time: aWorkSession now)
 						detail: 'prompted from the workbench';
+						data: {'prompt' -> aString} asDictionary;
 						yourself).
 			aStep message: 'sent to the ACP session of run ' , aRun launchId ])
 		intent: 'gives the prompt to the live ACP session in the session image and marks the run prompted, so its agent works and its answer from before is no longer the last; the run, its chat tab and its adapter stay'
@@ -205,7 +217,7 @@ GtLAcpLaunchMode >> capabilities [
 	"The run's agent process is the adapter, owned by the session image's ACP connection: its liveness comes through the channel. Its permission requests can be answered through the channel too, without the ACP tab."
 
 	^ super capabilities
-		at: #canResume put: true;
+		at: #canContinue put: true;
 		at: #hasProcess put: true;
 		at: #canSendInput put: true;
 		at: #canAnswerPermissions put: true;
@@ -358,7 +370,7 @@ GtLAcpLaunchMode >> label [
 
 { #category : 'channel' }
 GtLAcpLaunchMode >> livenessOf: aRun in: aWorkSession [
-	"Only evidence ends a run: the image process is gone, or the driver in the VM the channel verified says the launch does not run. A channel that is not verified for that VM, or does not answer, is no evidence. A pending permission request of the ACP session, whether a ready session is prompting, and the context it uses reach the facts."
+	"Only evidence ends a run: the image process is gone, or the driver in the VM the channel verified says the launch does not run. A channel that is not verified for that VM, or does not answer, is no evidence. A pending permission request of the ACP session, whether a ready session is prompting, how many of its prompts ended and why the latest did, and the context it uses reach the facts."
 
 	| aChannel aResult aState |
 	(self isLiveRun: aRun) ifFalse: [ ^ GtLAgentLiveness gone ].
@@ -380,6 +392,8 @@ GtLAcpLaunchMode >> livenessOf: aRun in: aWorkSession [
 				ifTrue: [ aState at: 'working' ifAbsent: [ nil ] ]
 				ifFalse: [ nil ]))
 		setContextUsage: (self contextUsageIn: aState);
+		setCompletedPrompts: (aState at: 'completedPrompts' ifAbsent: [ nil ])
+			stopReason: (aState at: 'stopReason' ifAbsent: [ nil ]);
 		yourself
 ]
 
@@ -419,17 +433,6 @@ GtLAcpLaunchMode >> mcpDeliveryLabelOf: aMcpDelivery [
 { #category : 'validation' }
 GtLAcpLaunchMode >> mcpDeliveryNoteFor: anAgentKind [
 	^ anAgentKind mcpDeliveryNoteThroughAcp
-]
-
-{ #category : 'launching' }
-GtLAcpLaunchMode >> mcpServersOf: aRun in: aWorkSession [
-	"The run's servers, unless the agent kind's delivery leaves them to the agent folder's .mcp.json, which the adapter reads."
-
-	| aKind |
-	aKind := aWorkSession spec agentKind.
-	aKind mcpDelivery sendsServersThroughAcp ifFalse: [ ^ #() ].
-	^ ((aKind mcpServersOf: aRun in: aWorkSession)
-		collect: [ :aServer | aServer acpEntryIn: aWorkSession ]) asArray
 ]
 
 { #category : 'validation' }
@@ -588,16 +591,6 @@ GtLAcpLaunchMode >> printedValueOf: aKey in: aString [
 		ifNotEmpty: [ :theMatches | (theMatches first copyAfter: $>) copyWithout: $' ]
 ]
 
-{ #category : 'validation' }
-GtLAcpLaunchMode >> problemsOfMcpServers: theServers for: anAgentKind [
-	"The request carries the servers only when the agent kind's delivery sends them so; a server that needs more than an ACP server entry is refused then."
-
-	(anAgentKind isNil or: [ anAgentKind mcpDelivery sendsServersThroughAcp not ])
-		ifTrue: [ ^ #() ].
-	^ (theServers collect: [ :each | each acpRefusalReason ])
-		reject: [ :each | each isNil ]
-]
-
 { #category : 'launching' }
 GtLAcpLaunchMode >> promptSourceFor: aRun prompt: aString [
 	"Works with any session package that has the driver: sessionAt: and the ACP session's prompt:, which only sends the request."
@@ -700,9 +693,9 @@ GtLAcpLaunchMode >> requestFor: aRun in: aWorkSession launch: anAgentLaunch [
 			at: 'directory' put: aWorkSession agentFolder directory fullName;
 			at: 'prompt' put: (aRun prompt ifNil: [ '' ]);
 			at: 'resume'
-				put: (anAgentLaunch isResume
+				put: (anAgentLaunch isContinuation
 						ifTrue: [ (self conversationOf: aRun in: aWorkSession) conversationId ]);
-			at: 'mcpServers' put: (self mcpServersOf: aRun in: aWorkSession);
+			at: 'mcpServers' put: (self acpServerEntriesOf: aRun in: aWorkSession);
 			at: 'executable'
 				put: ((self adapterIn: aWorkSession) executableIn: aWorkSession) fullName;
 			at: 'arguments' put: #();

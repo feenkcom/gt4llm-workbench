@@ -24,7 +24,7 @@ GtLConfigurationPartsFieldElement class >> onEdit: aBlock [
 
 { #category : 'private' }
 GtLConfigurationPartsFieldElement >> partsText [
-	^ request settings configurationParts
+	^ request draftSpec configurationParts
 		ifEmpty: [ 'Configuration parts: none' ]
 		ifNotEmpty: [ :theParts | 
 			'Configuration parts: '

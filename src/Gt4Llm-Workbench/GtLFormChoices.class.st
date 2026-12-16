@@ -35,6 +35,13 @@ GtLFormChoices class >> classesUnder: aClass [
 		asArray
 ]
 
+{ #category : 'querying' }
+GtLFormChoices class >> keyText: aKey [
+	"A choice's key as a refusal names it: the name a script or a tool call gives, without Smalltalk's # of a symbol."
+
+	^ aKey isSymbol ifTrue: [ aKey asString ] ifFalse: [ aKey printString ]
+]
+
 { #category : 'private' }
 GtLFormChoices class >> orderOf: aClass [
 	^ (aClass class >> #formLabel pragmaAt: #gtLWorkbenchFormChoice:) arguments
@@ -45,8 +52,9 @@ GtLFormChoices class >> orderOf: aClass [
 GtLFormChoices class >> refusalOf: aChoice among: theChoices named: aName [
 	"Why a request refuses a choice that is not among theChoices (key -> label)."
 
-	^ 'no ' , aName , ' is offered as ' , aChoice printString , ': choose one of '
-		, (', ' join: (theChoices collect: [ :each | each key printString ]))
+	^ 'no ' , aName , ' is offered as ' , (self keyText: aChoice)
+		, ': choose one of '
+		, (', ' join: (theChoices collect: [ :each | self keyText: each key ]))
 ]
 
 { #category : 'querying' }
@@ -71,10 +79,10 @@ GtLFormChoices class >> select: aKey in: aToggleGroup [
 
 { #category : 'form elements' }
 GtLFormChoices class >> toggleGroupOf: theChoices id: anId onSelect: aBlock [
-	"One toggle per choice key -> label; each toggle's id is the group's id and the choice's key (claude-effort-high), and aBlock gets the key of the toggle activated. The toggles flow onto the next line in a narrow pane."
+	"One toggle per choice key -> label; each toggle's id is the group's id and the choice's key (claude-effort-high), and aBlock gets the key of the toggle activated. The toggles are one box, as the other choices of the form, and flow onto the next line in a narrow pane."
 
 	^ BrToggleGroup new
-		aptitude: BrToggleGroupAptitude new;
+		aptitude: BrGlamorousToggleGroupAptitude new;
 		layout: BlFlowLayout horizontal;
 		hMatchParent;
 		vFitContent;
@@ -84,12 +92,6 @@ GtLFormChoices class >> toggleGroupOf: theChoices id: anId onSelect: aBlock [
 				collect: [ :aChoice | 
 					BrToggle new
 						aptitude: BrGlamorousToggleWithLabelAptitude new;
-						border: (BlBorder paint: Color veryLightGray width: 1);
-						margin: (BlInsets
-								top: 0
-								right: 2
-								bottom: 2
-								left: 0);
 						label: aChoice value;
 						id: (anId , '-' , aChoice key asString) asSymbol;
 						when: BrToggleActivatedEvent do: [ :anEvent | aBlock value: aChoice key ] ])

@@ -19,10 +19,15 @@ GtLWorkbenchTool class >> allFor: aWorkbench [
 		GtLListWorkSessionsTool new.
 		GtLWaitUntilWorkSessionTool new.
 		GtLSendPromptTool new.
-		GtLStopAgentTool new.
-		GtLStartWorkSessionTool new.
+		GtLWorkSessionOperationTool stopAgent.
+		GtLWorkSessionOperationTool startWorkSession.
 		GtLShutdownWorkSessionsTool new.
-		GtLDeleteUnusedWorkSessionsTool new} , GtLWorkSessionOperationTool all
+		GtLDeleteUnusedWorkSessionsTool new.
+		GtLWorkSessionOperationTool gatherChanges.
+		GtLWorkSessionOperationTool syncChanges.
+		GtLWorkSessionOperationTool updateImage.
+		GtLWorkSessionOperationTool stopImage.
+		GtLDeleteWorkSessionTool deleteOne}
 		collect: [ :each | each workbench: aWorkbench ]
 ]
 

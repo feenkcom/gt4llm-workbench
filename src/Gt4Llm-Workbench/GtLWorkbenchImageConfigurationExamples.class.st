@@ -102,7 +102,7 @@ GtLWorkbenchImageConfigurationExamples >> deleteOfAScriptAgentSessionLeavesTheUs
 			usersFolderIn: aWorkbench
 			files: {'.claude/settings.json' -> theUsers} asOrderedDictionary.
 	aRequest := anExamples requestIn: aWorkbench.
-	aRequest settings agentKind: GtLScriptAgentKind new.
+	aRequest draftSpec agentKind: GtLScriptAgentKind new.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	aWorkSession := self create: aRequest.
 	self assert: (aFolder / 'AGENTS.md') exists.
@@ -347,7 +347,7 @@ GtLWorkbenchImageConfigurationExamples >> failingBuiltInWriterDoesNotStopTheImag
 		write: '{ "hooks": { , }'.
 	aRun := (GtLWorkbenchSessionExamples new
 			startupRunOn: aWorkSession directory
-			binder: (GtLFakeServiceBinder failingOn: #()))
+			environment: (GtLFakeSessionImageEnvironment failingOn: #()))
 			vmSessionId: 'vm-session-2';
 			yourself.
 	aRun runOnce.
@@ -427,8 +427,8 @@ GtLWorkbenchImageConfigurationExamples >> folderWrittenBy: aChoice kind: anAgent
 	| aWorkbench aRequest aWorkSession |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	anAgentKindOrNil ifNotNil: [ :aKind | aRequest settings agentKind: aKind ].
-	aRequest settings configurationParts
+	anAgentKindOrNil ifNotNil: [ :aKind | aRequest draftSpec agentKind: aKind ].
+	aRequest draftSpec configurationParts
 		add: (GtLSettingsPart
 				settings: (OrderedDictionary new
 						at: 'permissions'
@@ -484,7 +484,7 @@ GtLWorkbenchImageConfigurationExamples >> freshImageBootstrapsTheWriterPackage [
 { #category : 'examples' }
 GtLWorkbenchImageConfigurationExamples >> hooksTheImageWritesReachTheManager [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.18 the hook contract does not depend on who writes the hooks: the Stop hook the session image wrote names the manager''s registry and the launch id variable GTL_WORKBENCH_LAUNCH_ID with the same command the manager writes, and a record written where that command writes it reaches the work session (its last response)'>
+	<gtLRequirement: 'agent-workbench/request-9.18 the hook contract does not depend on who writes the hooks: the Stop hook the session image wrote names the manager''s registry and the launch id variable GTL_WORKBENCH_LAUNCH_ID with the same command the manager writes, and a record written where that command writes it reaches the work session (its last answer)'>
 	| aWorkbench aWorkSession aCommand aFile |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := self create: (self sessionImageRequestIn: aWorkbench).
@@ -509,8 +509,8 @@ GtLWorkbenchImageConfigurationExamples >> hooksTheImageWritesReachTheManager [
 				at: 'last_assistant_message' put: 'READY';
 				yourself).
 	aWorkbench monitor tick.
-	self assert: aWorkSession lastResponse text equals: 'READY'.
-	^ aWorkSession lastResponse
+	self assert: aWorkSession lastAnswer text equals: 'READY'.
+	^ aWorkSession lastAnswer
 ]
 
 { #category : 'examples' }
@@ -988,7 +988,7 @@ GtLWorkbenchImageConfigurationExamples >> requestIn: aWorkbench writer: aWriter 
 
 	| aRequest |
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	aRequest settings startupSteps
+	aRequest draftSpec startupSteps
 		add: (GtLWriteAgentConfigurationStep writer: aWriter).
 	^ aRequest
 ]
@@ -1132,13 +1132,13 @@ GtLWorkbenchImageConfigurationExamples >> sharedEntryWrittenAnewBelongsToItsWrit
 ]
 
 { #category : 'fixtures' }
-GtLWorkbenchImageConfigurationExamples >> startImageOf: aWorkSession binder: aBinder vmSession: anId [
+GtLWorkbenchImageConfigurationExamples >> startImageOf: aWorkSession environment: anEnvironment vmSession: anId [
 	"The session image's start, in process, on the descriptor the manager wrote: its startup steps run on the memory file system."
 
 	| aRun |
 	aRun := (GtLWorkbenchSessionExamples new
 			startupRunOn: aWorkSession directory
-			binder: aBinder)
+			environment: anEnvironment)
 			vmSessionId: anId;
 			yourself.
 	aRun runOnce.
@@ -1152,7 +1152,7 @@ GtLWorkbenchImageConfigurationExamples >> startImageOf: aWorkSession binder: aBi
 GtLWorkbenchImageConfigurationExamples >> startImageOf: aWorkSession failingOn: thePorts vmSession: anId [
 	^ self
 		startImageOf: aWorkSession
-		binder: (GtLFakeServiceBinder failingOn: thePorts)
+		environment: (GtLFakeSessionImageEnvironment failingOn: thePorts)
 		vmSession: anId
 ]
 
@@ -1248,7 +1248,7 @@ GtLWorkbenchImageConfigurationExamples >> stepWithoutWriterGivesAReason [
 	self assert: aStep writer isNil.
 	self assert: aStep writesBuiltInConfiguration not.
 	self assert: aStep isFatal.
-	aRequest settings startupSteps add: aStep.
+	aRequest draftSpec startupSteps add: aStep.
 	theProblems := aRequest validate select: [ :each | each source = aStep label ].
 	self
 		assert: (theProblems collect: [ :each | each text ]) asArray
@@ -1371,7 +1371,7 @@ GtLWorkbenchImageConfigurationExamples >> usersElementEqualToAContributedOneStay
 				aRequest := anExamples requestIn: aWorkbench.
 				aRequest useExistingAgentFolder: aFolder fullName.
 				self assert: (aRequest useAgentConfigurationSourceChoice: aChoice) lastRefusal isNil.
-				aRequest settings configurationParts
+				aRequest draftSpec configurationParts
 					add: (GtLSettingsPart
 							settings: (GtLWorkbenchSettingsListExamples new allow: #('Bash(make)'))).
 				aWorkSession := self create: aRequest.
@@ -1395,7 +1395,7 @@ GtLWorkbenchImageConfigurationExamples >> writerBeforeTheMcpServiceIsAProblem [
 	| aRequest theProblems |
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
-	aRequest settings startupSteps
+	aRequest draftSpec startupSteps
 		addFirst: (GtLWriteAgentConfigurationStep writer: self clientWriter).
 	theProblems := aRequest validate
 			select: [ :each | each source = 'Agent folder' ].
@@ -1464,7 +1464,7 @@ GtLWorkbenchImageConfigurationExamples >> writerOfTheAgentFolderIsTheStep [
 	self assert: aReadBack agentConfigurationSource writesInTheSessionImage.
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
-	aRequest settings startupSteps
+	aRequest draftSpec startupSteps
 		add: (GtLWriteAgentConfigurationStep writer: GtLWorkbenchAgentConfigurationWriter new).
 	self assert: aRequest agentConfigurationSource writesInTheSessionImage.
 	self assert: (aRequest useAgentConfigurationSourceChoice: #manager) lastRefusal isNil.

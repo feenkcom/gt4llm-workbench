@@ -9,9 +9,9 @@ Class {
 		'kind',
 		'menuBehaviour'
 	],
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'instance creation' }
@@ -20,19 +20,31 @@ GtLWorkSessionAction class >> kind: aKind workSession: aWorkSession [
 ]
 
 { #category : 'menu' }
+GtLWorkSessionAction class >> menuGroupNamed: aSymbol [
+	"The group named aSymbol at its place among menuGroups, for a kind as for an action of the work session itself."
+
+	| anIndex |
+	anIndex := self menuGroups findFirst: [ :each | each key = aSymbol ].
+	anIndex = 0 ifTrue: [ anIndex := self menuGroups size + 1 ].
+	^ BrMenuItemGroupConfiguration new
+		name: aSymbol;
+		priority: anIndex * 10
+]
+
+{ #category : 'menu' }
 GtLWorkSessionAction class >> menuGroups [
-	"The groups of the Lifecycle and Actions menus in their order, with the kinds of each: the Lifecycle kinds first, then the Actions menu's."
+	"The groups of the Lifecycle and Actions menus in their order, with the kinds of each: the Lifecycle kinds first, then the Actions menu's. A group without kinds holds only actions of the work session itself (menuGroupNamed:)."
 
 	^ {#Image -> #(#startImage #startWithWindow #stopImage #killImage #shutdown).
 		#Processes -> #(#interruptImage #suspendRestoredProcesses).
-		#Code -> #(#gatherChanges #syncChanges).
+		#Code -> #(#gatherChanges #applyGatheredChanges #syncChanges).
 		#Installation
 			-> #(#refreshImage #updateImage #changeCodeSync #reallocatePorts #startMcpServer).
 		#Removal -> #(#delete #deleteWithAgentFolder).
+		#Operation -> #().
 		#Agent
 			-> #(#launchAgent #resumeAgent #continueFromStopped #retry #stopAgent #answerPermission #resumeAfterSelfUpdate #refreshConfiguration).
 		#Worlds -> #(#openWorld #closeWorlds).
-		#'Gathered changes' -> #(#applyGatheredChanges).
 		#Problems -> #(#debugStartup #openFolder)}
 ]
 
@@ -60,7 +72,7 @@ GtLWorkSessionAction >> asPhlowAction [
 
 { #category : 'converting' }
 GtLWorkSessionAction >> asPhlowActionRequestedBy: aRequesterName [
-	"An item of a work session menu, performed from the menu's host element (the header, the inspector). A refused kind is a disabled item with a few words why; an allowed one is a submenu with its plan (GtLWorkSessionActionPlanElement), as a menu item has no tooltip. The icon says what a click does (menuBehaviour): play runs at once, playinspect runs and opens a page, none pins the submenu so the user runs the plan from there, as GT's refactorings do (pinning replaces the item's own action)."
+	"An item of a work session menu, performed from the menu's host element (the header, the inspector). A refused kind is a disabled item with a few words why, the only grey words of my items; an allowed one is a submenu with its plan (GtLWorkSessionActionPlanElement), as a menu item has no tooltip. The icon says what a click does (menuBehaviour): play runs at once, playinspect runs and opens a page, none pins the submenu so the user runs the plan from there, as GT's refactorings do (pinning replaces the item's own action), and its label ends with …."
 
 	| aPhlowAction |
 	self isAllowed ifFalse: [ ^ self asDisabledPhlowAction ].
@@ -72,7 +84,6 @@ GtLWorkSessionAction >> asPhlowActionRequestedBy: aRequesterName [
 							requester: aRequesterName
 							hostElement: (aHostElement ifNil: [ anActionElement ])
 							menu: aMenu ]).
-	self menuPreview ifNotEmpty: [ :aPreview | aPhlowAction menuItemPreview: aPreview ].
 	self runsOnClick
 		ifFalse: [ aPhlowAction menuItemPinSubmenu ]
 		ifTrue: [ aPhlowAction
@@ -82,7 +93,6 @@ GtLWorkSessionAction >> asPhlowActionRequestedBy: aRequesterName [
 						performFrom: (aHostElement ifNil: [ anElement ])
 						requestedBy: aRequesterName ] ].
 	^ aPhlowAction
-
 ]
 
 { #category : 'actions' }
@@ -96,13 +106,12 @@ GtLWorkSessionAction >> confirm: aPlannedOperation [
 GtLWorkSessionAction >> describeMenuItem: aPhlowAction [
 	^ aPhlowAction
 		icon: self menuIcon;
-		label: self label;
+		label: self menuLabel;
 		id: self menuItemId;
 		target: GtLWorkSessionActionTarget;
 		priority: self menuPriority;
 		menuItemGroup: self menuItemGroup;
 		yourself
-
 ]
 
 { #category : 'views' }
@@ -173,16 +182,10 @@ GtLWorkSessionAction >> menuIconName [
 
 { #category : 'menu' }
 GtLWorkSessionAction >> menuItemGroup [
-	| theGroups anIndex |
-	theGroups := self class menuGroups.
-	anIndex := theGroups findFirst: [ :each | each value includes: kind key ].
-	anIndex = 0
-		ifTrue: [ ^ BrMenuItemGroupConfiguration new
-				name: #Other;
-				priority: (theGroups size + 1) * 10 ].
-	^ BrMenuItemGroupConfiguration new
-		name: (theGroups at: anIndex) key;
-		priority: anIndex * 10
+	^ self class
+		menuGroupNamed: (self class menuGroups
+				detect: [ :each | each value includes: kind key ]
+				ifNone: [ #Other -> #() ]) key
 ]
 
 { #category : 'menu' }
@@ -191,11 +194,12 @@ GtLWorkSessionAction >> menuItemId [
 ]
 
 { #category : 'menu' }
-GtLWorkSessionAction >> menuPreview [
-	"A few words beside the label of an allowed kind; the submenu holds the plan."
+GtLWorkSessionAction >> menuLabel [
+	"My label in the menus: an allowed item that shows its plan first ends with GT's …, as an item that opens more before it acts does."
 
-	^ self menuBehaviour = #showsItsPlan ifTrue: [ 'plan first' ] ifFalse: [ '' ]
-
+	^ (self isAllowed and: [ self menuBehaviour = #showsItsPlan ])
+		ifTrue: [ self label , '…' ]
+		ifFalse: [ self label ]
 ]
 
 { #category : 'menu' }
@@ -255,7 +259,7 @@ GtLWorkSessionAction >> refusalReason [
 
 	| aWorkbench |
 	aWorkbench := workSession workbench.
-	aWorkbench lease readOnlyReason ifNotNil: [ :aReason | ^ aReason ].
+	aWorkbench readOnlyReason ifNotNil: [ :aReason | ^ aReason ].
 	(workSession status refusalReasonFor: kind key)
 		ifNotNil: [ :aReason | ^ aReason ].
 	(aWorkbench registry startsImage: kind key) ifFalse: [ ^ nil ].
@@ -281,7 +285,7 @@ GtLWorkSessionAction >> shortRefusalReason [
 	| aWorkbench |
 	aWorkbench := workSession workbench.
 	aWorkbench lease isWithdrawn ifTrue: [ ^ 'disabled' ].
-	aWorkbench lease readOnlyReason ifNotNil: [ ^ 'read-only' ].
+	aWorkbench readOnlyReason ifNotNil: [ ^ 'read-only' ].
 	(kind shortRefusalReasonIn: workSession status)
 		ifNotNil: [ :aReason | ^ aReason ].
 	^ self refusalReason ifNotNil: [ 'workbench full' ]
@@ -292,6 +296,16 @@ GtLWorkSessionAction >> submitPlan: aPlan from: anElement [
 	^ kind hasUserAction
 		ifTrue: [ kind performOn: workSession from: anElement ]
 		ifFalse: [ workSession submit: aPlan ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionAction >> whyNotText [
+	"The refusal as the Actions view says it, beside the action's label and the badge that shows the state: in refusalReason's order, without both."
+
+	self isAllowed ifTrue: [ ^ '' ].
+	workSession workbench readOnlyReason ifNotNil: [ :aReason | ^ aReason ].
+	^ (kind refusalReasonIn: workSession status inTheActionsRow: true)
+		ifNil: [ self refusalReason ifNil: [ '' ] ]
 ]
 
 { #category : 'accessing' }

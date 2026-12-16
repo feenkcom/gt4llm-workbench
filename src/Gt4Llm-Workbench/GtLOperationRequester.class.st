@@ -4,7 +4,7 @@ I am who asks for the operations submitted in this process: the toolbar, a menu,
 Class {
 	#name : 'GtLOperationRequester',
 	#superclass : 'DynamicVariable',
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }

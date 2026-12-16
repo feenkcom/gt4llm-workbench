@@ -260,7 +260,7 @@ GtLWorkbenchSettingsListExamples >> refreshRestoresAnElementTheUserRemoved [
 	anExamples := GtLWorkbenchExamples new.
 	aWorkbench := anExamples memoryWorkbench.
 	aRequest := anExamples requestIn: aWorkbench.
-	aRequest settings configurationParts
+	aRequest draftSpec configurationParts
 		add: (GtLSettingsPart settings: (self allow: #('mcp__client__*'))).
 	aWorkSession := GtLWorkbenchClaudeSettingsExamples new create: aRequest.
 	aFile := aWorkSession agentFolder directory / '.claude' / 'settings.json'.
@@ -315,7 +315,7 @@ GtLWorkbenchSettingsListExamples >> settingsPartListsJoinTheUsersFolderElementBy
 				yourself).
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useExistingAgentFolder: aFolder fullName.
-	aRequest settings configurationParts
+	aRequest draftSpec configurationParts
 		add: (GtLSettingsPart
 				settings: ((self allow: #('mcp__client__*'))
 						at: 'hooks'

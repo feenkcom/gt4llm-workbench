@@ -75,6 +75,23 @@ GtLWorkbenchActionsExamples >> actionsOfAStoppedWorkSession [
 	^ theActions
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> actionsViewSaysWhyNotWithoutTheStateItsBadgeShows [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the Actions view says why an operation is refused without the state the badge beside it shows; the refusal elsewhere still names the state'>
+	| aRunning aRetry |
+	aRunning := GtLWorkbenchExamples new createdWorkSession.
+	aRetry := aRunning actions detect: [ :each | each key = #retry ].
+	self assert: aRetry isAllowed not.
+	self
+		assert: (aRetry refusalReason endsWith: ' (now ' , aRunning status label , ')').
+	self assert: aRetry whyNotText equals: 'needs Incomplete'.
+	self
+		assert: (aRunning actions detect: [ :each | each key = #stopImage ]) whyNotText
+		equals: ''.
+	^ aRetry
+]
+
 { #category : 'examples - menu' }
 GtLWorkbenchActionsExamples >> busySessionMenuCancelsTheRunningOperation [
 	<gtExample>
@@ -297,7 +314,7 @@ GtLWorkbenchActionsExamples >> menuItemOf: aPhlowAction [
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle and Actions items show what a click does: play runs at once and opens nothing, playinspect runs the kind''s own action and opens its page, no icon and "plan first" pins the submenu with the plan, for a kind that asks for it or a plan that loses work; the Actions view says it too'>
+	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle and Actions items show what a click does: play runs at once and opens nothing, playinspect runs the kind''s own action and opens its page, no icon and a label that ends with … pins the submenu with the plan, for a kind that asks for it or a plan that loses work; the Actions view says it too'>
 	| aStopped aRunning theItems |
 	aStopped := GtLWorkbenchTransferExamples new
 			stoppedWorkSessionWithGatherableChanges.
@@ -330,7 +347,10 @@ GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
 		assert: (aRunning actions detect: [ :each | each key = #killImage ]) needsConfirmation.
 	self
 		assert: (self previewOf: (self menu: theItems at: #'work-session-action-delete'))
-		equals: 'plan first'.
+		equals: nil.
+	self
+		assert: (self menu: theItems at: #'work-session-action-delete') label asString
+		equals: 'Delete…'.
 	self
 		assert: (theItems
 				select: [ :each | each menuItemPinSubmenuIfPin: [ true ] ifNone: [ false ] ]
@@ -356,6 +376,21 @@ GtLWorkbenchActionsExamples >> menuOf: anObject from: aTargetClass [
 				do: [ :each | aStream nextPut: each ] ]
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> newSessionItemsThatOpenTheFormEndWithAnEllipsis [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 New session ends with … wherever it opens the form, as Continue a conversation… does: the Actions menu, the toolbar and the Start card'>
+	| aWorkbench |
+	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
+	self
+		assert: (aWorkbench gtNewSessionActionFor: GtPhlowAction noAction) label asString
+		equals: 'New session…'.
+	self
+		assert: (GtLWorkSessionRequestElement newSessionButtonOn: aWorkbench) label asString
+		equals: 'New session…'.
+	^ aWorkbench
+]
+
 { #category : 'support' }
 GtLWorkbenchActionsExamples >> previewOf: aPhlowAction [
 	^ aPhlowAction
@@ -366,23 +401,41 @@ GtLWorkbenchActionsExamples >> previewOf: aPhlowAction [
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> refusedItemsSayInAFewWordsWhy [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 a refused kind is a disabled menu item with a few words why beside it: the state it is refused in, or what it needs that is missing; its refusal reason says it in full'>
-	| aRunning aStopped theReasons |
+	<gtLRequirement: 'agent-workbench/request-15.15 a short refusal of every state fits beside its item: the agent''s condition says what unblocks it, a long state name is shortened'>
+	<gtLRequirement: 'agent-workbench/request-4.7 a refused kind is a disabled menu item with a few words why beside it: the one state it needs, or for a kind several states allow, the state it is not allowed in, or what it needs that is missing; its refusal reason says it in full'>
+	| aRunning aStopped theReasons theSessions theAllReasons |
 	aRunning := GtLWorkbenchExamples new createdWorkSession.
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
 	theReasons := Dictionary new.
-	(aRunning actions , aStopped actions)
-		do: [ :each | each shortRefusalReason ifNotNil: [ :aReason | theReasons at: each key , ' ' , each workSession status state key put: aReason ] ].
-	self assert: (theReasons at: 'startImage running') equals: 'while Running'.
-	self assert: (theReasons at: 'stopImage stopped') equals: 'while Stopped'.
-	self assert: (theReasons at: 'applyGatheredChanges running') equals: 'nothing gathered'.
-	self assert: (theReasons at: 'resumeAgent running') equals: 'agent running'.
-	self assert: (theReasons values allSatisfy: [ :each | each size <= 24 ]).
+	aRunning actions , aStopped actions
+		do: [ :each | 
+			each shortRefusalReason
+				ifNotNil: [ :aReason | theReasons at: each key , ' ' , each workSession status state key put: aReason ] ].
+	self assert: (theReasons at: 'startImage running') equals: 'not while Running'.
+	self assert: (theReasons at: 'stopImage stopped') equals: 'not while Stopped'.
 	self
-		assert: ((aRunning actions , aStopped actions)
+		assert: (theReasons at: 'continueFromStopped running')
+		equals: 'needs Stopped'.
+	self
+		assert: (theReasons at: 'applyGatheredChanges running')
+		equals: 'nothing gathered'.
+	self
+		assert: (theReasons at: 'resumeAgent running')
+		equals: 'stop the agent first'.
+	theSessions := {aRunning.
+			aStopped.
+			GtLWorkbenchExamples new crashedImageWithLiveAgent.
+			GtLWorkbenchExamples new unresponsiveImage.
+			GtLWorkbenchExamples new brokenDescriptorIsAProblemRow}.
+	theAllReasons := theSessions
+			flatCollect: [ :aWorkSession | aWorkSession actions collect: [ :each | each shortRefusalReason ] ].
+	self
+		assert: (theAllReasons reject: [ :each | each isNil or: [ each size <= 24 ] ]) asArray
+		equals: #().
+	self
+		assert: ((theSessions flatCollect: [ :aWorkSession | aWorkSession actions ])
 				allSatisfy: [ :each | each shortRefusalReason isNil = each refusalReason isNil ]).
 	^ theReasons
-
 ]
 
 { #category : 'examples' }
@@ -585,7 +638,7 @@ GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
 	self
 		assert: (self previewOf: (self menu: theActions at: #'work-session-action-retry'))
 		equals: aRetry shortRefusalReason.
-	self assert: aRetry shortRefusalReason equals: 'while Stopped'.
+	self assert: aRetry shortRefusalReason equals: 'needs Incomplete'.
 	self
 		assert: (self previewOf: (self menu: theActions at: #'work-session-session-folder'))
 		equals: ''.
@@ -608,12 +661,11 @@ GtLWorkbenchActionsExamples >> workbenchMenuOffersItsActions [
 		assert: (self isDisabled: (self menu: theActions at: #'workbench-open-manager-agent')).
 	self
 		assert: (self previewOf: (self menu: theActions at: #'workbench-open-manager-agent'))
-		equals: 'serve the manager tools first: the agent''s .mcp.json points at their port'.
+		equals: 'serve the manager tools first'.
 	aStopAll := self menu: theActions at: #'workbench-stop-all'.
 	self assert: (self isDisabled: aStopAll) not.
-	self
-		assert: (self previewOf: aStopAll)
-		equals: 'shows what it cancels and shuts down first'.
+	self assert: (self previewOf: aStopAll) equals: ''.
+	self assert: aStopAll label asString equals: 'Stop all…'.
 	anElement := BlElement new.
 	anElement when: GtPhlowObjectToSpawn do: [ :anEvent | aPlan := anEvent object ].
 	aStopAll actionBlock cull: anElement.
@@ -628,4 +680,25 @@ GtLWorkbenchActionsExamples >> workbenchMenuOffersItsActions [
 	self assert: aPlan left isEmpty.
 	self assert: (self isDisabled: aStopAll).
 	^ aPlan
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> workbenchMenuRefusalsSayTheirFirstClause [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 a refusal beside a disabled item of the workbench''s Actions menu says its first clause, as its siblings do, and keeps a time or a path whole'>
+	| aWorkbench |
+	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
+	self
+		assert: (self
+				previewOf: (aWorkbench gtLogInManagerAgentActionFor: GtPhlowAction noAction))
+		equals: 'no Claude login'.
+	self
+		assert: (self
+				previewOf: (aWorkbench gtOpenManagerAgentActionFor: GtPhlowAction noAction))
+		equals: 'serve the manager tools first'.
+	self
+		assert: (aWorkbench
+				menuReasonOf: 'another GT image manages these sessions (/tmp/a, last seen 10:00:00); quit it to manage them here')
+		equals: 'another GT image manages these sessions (/tmp/a, last seen 10:00:00); quit it to manage them here'.
+	^ aWorkbench
 ]

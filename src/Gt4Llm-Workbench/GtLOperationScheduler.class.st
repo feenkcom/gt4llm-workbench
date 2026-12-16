@@ -4,9 +4,9 @@ I run admitted operations: in the background (default), synchronously (examples)
 Class {
 	#name : 'GtLOperationScheduler',
 	#superclass : 'Object',
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'scheduling' }

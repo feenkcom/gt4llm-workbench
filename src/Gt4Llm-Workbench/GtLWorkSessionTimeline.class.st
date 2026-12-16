@@ -7,7 +7,8 @@ Class {
 	#instVars : [
 		'lanes',
 		'start',
-		'end'
+		'end',
+		'workingTurn'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -52,8 +53,10 @@ GtLWorkSessionTimeline class >> tickSteps [
 ]
 
 { #category : 'building' }
-GtLWorkSessionTimeline >> addConversation: aConversation number: anInteger [
-	| aLabel theTurns aTurnsLane aToolsLane |
+GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number: anInteger [
+	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:)."
+
+	| aLabel aTurnsLane aToolsLane |
 	aLabel := 'Conversation ' , anInteger printString
 			, (aConversation title ifNil: [ '' ] ifNotNil: [ :aTitle | ': ' , aTitle ]).
 	(self
@@ -67,7 +70,6 @@ GtLWorkSessionTimeline >> addConversation: aConversation number: anInteger [
 				object: aConversation
 				kind: #conversation).
 	aConversation runs do: [ :each | self addRun: each ].
-	theTurns := aConversation activity turns.
 	theTurns ifEmpty: [ ^ self ].
 	aTurnsLane := self
 			addLane: (self class count: theTurns size of: 'turn')
@@ -98,7 +100,7 @@ GtLWorkSessionTimeline >> addLane: aString depth: anInteger object: anObject [
 { #category : 'building' }
 GtLWorkSessionTimeline >> addRun: aRun [
 	| aLabel |
-	aLabel := 'Run ' , aRun launchId asString , ' · '
+	aLabel := aRun launchId asString , ' · '
 			, (aRun startedAt
 					ifNil: [ 'not started' ]
 					ifNotNil: [ :aTime | aTime asLocal asTime print24 ])
@@ -110,7 +112,7 @@ GtLWorkSessionTimeline >> addRun: aRun [
 		depth: 1
 		object: aRun)
 		addBar: (GtLTimelineBar
-				label: 'Run ' , aRun launchId asString , ' · ' , aRun outcomeText
+				label: aRun launchId asString , ' · ' , aRun outcomeText
 				start: aRun startedAt
 				end: aRun endedAt
 				object: aRun
@@ -135,14 +137,14 @@ GtLWorkSessionTimeline >> addSubagent: aToolCall [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addTurn: aTurn number: anInteger onto: aTurnsLane tools: aToolsLane [
+	"The bar of the turn the agent works on runs on to now (no end)."
+
 	aTurnsLane
 		addBar: (GtLTimelineBar
 				label: 'Turn ' , anInteger printString , ': '
-						, (GtLAgentResponse
-								previewOf: (aTurn prompt ifNil: [ '(before the first prompt)' ])
-								size: 80)
+						, (GtLAgentAnswer previewOf: aTurn promptTitle size: 80)
 				start: aTurn promptTime
-				end: (aTurn isWorking ifTrue: [ nil ] ifFalse: [ aTurn lastTime ])
+				end: (aTurn == workingTurn ifTrue: [ nil ] ifFalse: [ aTurn lastTime ])
 				object: aTurn
 				kind: #turn).
 	(aTurn toolCalls reject: [ :each | each isSubagent ])
@@ -254,11 +256,16 @@ GtLWorkSessionTimeline >> printOn: aStream [
 		nextPutAll: self spanText
 ]
 
-{ #category : 'initialization' }
+{ #category : 'building' }
 GtLWorkSessionTimeline >> setWorkSession: aWorkSession [
 	lanes := OrderedCollection new.
+	workingTurn := aWorkSession chat workingTurn.
 	aWorkSession conversations
-		withIndexDo: [ :each :anIndex | self addConversation: each number: anIndex ].
+		withIndexDo: [ :each :anIndex | 
+			self
+				addConversation: each
+				turns: (aWorkSession turnsOf: each)
+				number: anIndex ].
 	self computeSpan
 ]
 

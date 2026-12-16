@@ -1,5 +1,5 @@
 "
-I am the append-only record of what happened to one work session: journal.jsonl in its folder, one JSON line per operation start, step end and operation end, and per observation (a change of state no operation made, compared with the last journaled state), written only by the lease holder. Lines wait in memory until the folder exists, and I am closed when Delete moves the folder to trash, so I never create or recreate the folder. Reading me back rebuilds the operations with their steps and traces, ended or interrupted, for the views after a manager restart.
+I am the append-only record of what happened to one work session: journal.jsonl in its folder, one JSON line per operation start, step end and operation end, and per observation (a change of state no operation made, compared with the last journaled state), written only by the lease holder, through a GtLJsonLinesFile. Lines wait in memory until the folder exists, and I am closed when Delete moves the folder to trash, so I never create or recreate the folder. Reading me back rebuilds the operations with their steps and traces, ended or interrupted, for the views after a manager restart. I keep the problems of a read and of every failed write as GtLWorkbenchJournal does (readProblems, writeProblems, problems, the Problems view): a change to how one keeps them applies to the other.
 "
 Class {
 	#name : 'GtLWorkSessionJournal',
@@ -8,8 +8,10 @@ Class {
 		'workSession',
 		'pending',
 		'isClosed',
-		'problems',
-		'stateBaseline'
+		'stateBaseline',
+		'readOperations',
+		'readProblems',
+		'writeProblems'
 	],
 	#category : 'Gt4Llm-Workbench-Status',
 	#package : 'Gt4Llm-Workbench',
@@ -145,43 +147,41 @@ GtLWorkSessionJournal >> close [
 	pending removeAll
 ]
 
-{ #category : 'private' }
-GtLWorkSessionJournal >> endsWithATornLine [
-	| aFile |
-	aFile := self file.
-	(aFile exists and: [ aFile size > 0 ]) ifFalse: [ ^ false ].
-	^ aFile
-		binaryReadStreamDo: [ :aStream | 
-			aStream position: aFile size - 1.
-			aStream next ~= 10 ]
-]
-
 { #category : 'accessing' }
 GtLWorkSessionJournal >> file [
 	^ workSession directory
 		ifNotNil: [ :aDirectory | aDirectory / 'journal.jsonl' ]
 ]
 
+{ #category : 'reading' }
+GtLWorkSessionJournal >> filesStamp [
+	"The size and modification time of the rotated and the current file: what tells that the journal changed."
+
+	^ {self rotatedFile.
+		self file}
+		collect: [ :aFile | 
+			(aFile notNil and: [ aFile exists ])
+				ifTrue: [ {aFile size.
+						aFile modificationTime} ] ]
+]
+
 { #category : 'writing' }
 GtLWorkSessionJournal >> flush [
-	"A torn last line, left by a writer that was killed, stays a problem line of its own: the next line starts after a line feed."
+	"Through a GtLJsonLinesFile: a torn last line, left by a writer that was killed, stays a problem line of its own. Lines that cannot be written are a write problem and are dropped, as the workbench's journal drops its line, so they never hold back the lines after them."
 
 	(self file notNil and: [ self file parent exists ]) ifFalse: [ ^ self ].
-	[ | isTorn |
-	self rotateIfFull.
-	isTorn := self endsWithATornLine.
-	self file
-		writeStreamDo: [ :aStream | 
-			aStream setToEnd.
-			isTorn ifTrue: [ aStream lf ].
-			pending
-				do: [ :each | 
-					(each at: 'workSession') ifNil: [ each at: 'workSession' put: workSession id ].
-					(NeoJSONWriter on: aStream) nextPut: each.
-					aStream lf ] ].
-	pending removeAll ]
+	[ self rotateIfFull.
+	pending
+		do: [ :each | (each at: 'workSession') ifNil: [ each at: 'workSession' put: workSession id ] ].
+	(GtLJsonLinesFile on: self file) appendAll: pending ]
 		on: Error
-		do: [ :anError | self problems add: 'journal not writable: ' , anError messageText ]
+		do: [ :anError | 
+			writeProblems
+				add: 'journal not writable: ' , anError messageText asString , ' (lost: '
+						, (', '
+								join: (pending collect: [ :each | (each at: 'event' ifAbsent: [ '?' ]) asString ]))
+						, ')' ].
+	pending removeAll
 ]
 
 { #category : 'views' }
@@ -277,16 +277,21 @@ GtLWorkSessionJournal >> observe: aStateKey [
 
 { #category : 'reading' }
 GtLWorkSessionJournal >> operations [
-	"The journaled operations, rebuilt with their steps and traces; one that has no end line is interrupted. Observations belong to no operation."
+	"The journaled operations, rebuilt with their steps and traces; one that has no end line is interrupted. Observations belong to no operation. They are read again only after a file changed (filesStamp)."
 
-	| theGroups |
+	| theGroups theOperations aStamp |
+	aStamp := self filesStamp.
+	(readOperations notNil and: [ readOperations key = aStamp ])
+		ifTrue: [ ^ readOperations value ].
 	theGroups := OrderedDictionary new.
 	self readLines
 		do: [ :each | 
 			(each at: 'operation' ifAbsent: [ nil ])
 				ifNotNil: [ :anId | (theGroups at: anId ifAbsentPut: [ OrderedCollection new ]) add: each ] ].
-	^ theGroups values
-		collect: [ :theLines | GtLWorkSessionOperation fromJournalLines: theLines workSession: workSession ]
+	theOperations := theGroups values
+			collect: [ :theLines | GtLWorkSessionOperation fromJournalLines: theLines workSession: workSession ].
+	readOperations := aStamp -> theOperations.
+	^ theOperations
 ]
 
 { #category : 'accessing' }
@@ -302,39 +307,29 @@ GtLWorkSessionJournal >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLWorkSessionJournal >> problems [
-	^ problems ifNil: [ problems := OrderedCollection new ]
-]
+	"Of the last read and of every failed write since the manager started."
 
-{ #category : 'reading' }
-GtLWorkSessionJournal >> read: aLine at: aPlace into: theLines [
-	| aDictionary |
-	aDictionary := [ NeoJSONReader fromString: aLine ]
-			on: Error
-			do: [ :anError | ^ self problems add: aPlace , ' does not parse: ' , (aLine truncateTo: 80) ].
-	(aDictionary isDictionary
-		and: [ (aDictionary at: 'workSession' ifAbsent: [ nil ]) = workSession id ])
-		ifFalse: [ ^ self problems add: aPlace , ' is not a line of this work session' ].
-	theLines add: aDictionary
+	^ readProblems , writeProblems asArray
 ]
 
 { #category : 'reading' }
 GtLWorkSessionJournal >> readLines [
-	"The lines of the rotated and the current file. A line that does not parse (a torn last line) or that names another work session (a copied folder) is a problem, not a line."
+	"The lines of the rotated and the current file. A line that does not parse (a torn last line) or that names another work session (a copied folder) is a problem of this read, not a line."
 
-	| theLines |
-	problems := OrderedCollection new.
+	| theLines theProblems |
+	theProblems := OrderedCollection new.
 	theLines := OrderedCollection new.
 	{self rotatedFile.
 		self file}
 		do: [ :aFile | 
-			(aFile notNil and: [ aFile exists ])
-				ifTrue: [ aFile contents lines
-						withIndexDo: [ :aLine :anIndex | 
-							aLine trimBoth
-								ifNotEmpty: [ self
-										read: aLine
-										at: aFile basename , ':' , anIndex printString
-										into: theLines ] ] ] ].
+			aFile
+				ifNotNil: [ (GtLJsonLinesFile on: aFile)
+						linesDo: [ :aDictionary :aPlace | 
+							(aDictionary at: 'workSession' ifAbsent: [ nil ]) = workSession id
+								ifTrue: [ theLines add: aDictionary ]
+								ifFalse: [ theProblems add: aPlace , ' is not a line of this work session' ] ]
+						problems: theProblems ] ].
+	readProblems := theProblems asArray.
 	^ theLines
 ]
 
@@ -363,5 +358,7 @@ GtLWorkSessionJournal >> rotatedFile [
 GtLWorkSessionJournal >> setWorkSession: aWorkSession [
 	workSession := aWorkSession.
 	pending := OrderedCollection new.
-	isClosed := false
+	isClosed := false.
+	readProblems := #().
+	writeProblems := OrderedCollection new
 ]

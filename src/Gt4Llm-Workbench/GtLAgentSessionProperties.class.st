@@ -228,7 +228,7 @@ GtLAgentSessionProperties >> setup [
 GtLAgentSessionProperties >> setupProperty [
 	^ (GtLAgentSessionProperty
 		key: #setup
-		label: 'Setup'
+		label: self agentKind class setupRowLabel
 		value: (self agentKind
 				setupShortTextFor: workSession spec
 				in: workSession workbench)
@@ -242,7 +242,7 @@ GtLAgentSessionProperties >> setupProperty [
 GtLAgentSessionProperties >> setupRow [
 	^ (GtLAgentSessionProperty
 		key: #setupLabel
-		label: 'Setup'
+		label: self agentKind class setupRowLabel
 		value: (self agentKind
 				setupLongTextFor: workSession spec
 				in: workSession workbench)

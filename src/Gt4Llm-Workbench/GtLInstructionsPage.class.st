@@ -105,10 +105,9 @@ GtLInstructionsPage >> paragraphsOf: aString [
 GtLInstructionsPage >> primaryDatabase [
 	"A new page goes to the primary database of a logical database: the user's default one."
 
-	^ (database isKindOf: LeLogicalDatabase)
+	^ database isLogicalDatabase
 		ifTrue: [ database primaryDB ]
 		ifFalse: [ database ]
-
 ]
 
 { #category : 'accessing' }

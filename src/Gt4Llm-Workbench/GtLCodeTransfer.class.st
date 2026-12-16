@@ -1,5 +1,5 @@
 "
-I move code between the manager and a session image. My steps exchange through Epicea files: Gather reads the image's own changes from its disk, Sync writes the manager's changes as a sent file that the image applies, and Update carries the own changes to the new installation; a client transfer overrides the steps it does in another way. I send nothing before the first start: GtLEpiceaCodeTransfer, chosen when the user sends changes at start, sends the manager's changes then, and GtLIndependentCodeTransfer, the default, sends none. The work session may also commit and push from its own repositories.
+I move code between the manager and a session image. My steps exchange through Epicea files: Gather reads the image's own changes from its disk, Sync writes the manager's changes as a sent file that the image applies, and Update carries the own changes to the new installation; a client transfer overrides the steps it does in another way. What varies is what I send at the first start: GtLSendAtStartCodeTransfer, chosen when the user sends changes at start, sends the manager's changes then, and GtLNothingAtStartCodeTransfer, the default, sends none. The work session may also commit and push from its own repositories.
 "
 Class {
 	#name : 'GtLCodeTransfer',

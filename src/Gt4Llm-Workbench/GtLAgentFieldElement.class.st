@@ -26,7 +26,7 @@ GtLAgentFieldElement class >> onChange: aBlock [
 
 { #category : 'updating' }
 GtLAgentFieldElement >> enableChoices: aToggleGroup if: aBoolean [
-	"Choices the sign-in type does not pass stay shown, greyed and not clickable."
+	"Choices the setup type does not pass stay shown, greyed and not clickable."
 
 	aToggleGroup opacity: (aBoolean ifTrue: [ 1 ] ifFalse: [ 0.4 ]).
 	(aToggleGroup query // BrToggle) all do: [ :each | each enabled: aBoolean ]
@@ -34,7 +34,7 @@ GtLAgentFieldElement >> enableChoices: aToggleGroup if: aBoolean [
 
 { #category : 'updating' }
 GtLAgentFieldElement >> enableEditor: anEditor if: aBoolean [
-	"A text the sign-in type does not pass stays shown, greyed and read-only."
+	"A text the setup type does not pass stays shown, greyed and read-only."
 
 	anEditor opacity: (aBoolean ifTrue: [ 1 ] ifFalse: [ 0.4 ]).
 	aBoolean
@@ -76,6 +76,19 @@ GtLAgentFieldElement >> newCaption: aString [
 		vFitContent;
 		margin: (BlInsets top: 6);
 		text: aString
+]
+
+{ #category : 'initialization' }
+GtLAgentFieldElement >> newCaption: aString hint: aHint [
+	"A short caption in bold with the rule of its field as a grey hint, as the form's own captions (GtLWorkSessionRequestElement class>>#captionText:hint:)."
+
+	^ BrEditor new
+		aptitude: (BrGlamorousRegularEditorAptitude new fontSize: 12);
+		beReadOnlyWithoutSelection;
+		hMatchParent;
+		vFitContent;
+		margin: (BlInsets top: 6);
+		text: (GtLWorkSessionRequestElement captionText: aString hint: aHint)
 ]
 
 { #category : 'initialization' }
@@ -159,7 +172,7 @@ GtLAgentFieldElement >> newRowWith: theElements [
 
 { #category : 'initialization' }
 GtLAgentFieldElement >> newSetupLine [
-	"The sign-in type's line, which wraps in a narrow form, so that a type the workbench does not offer is read whole."
+	"The setup type's line, which wraps in a narrow form, so that a type the workbench does not offer is read whole."
 
 	^ BrEditor new
 		aptitude: (BrGlamorousRegularEditorAptitude new fontSize: 12);
@@ -202,7 +215,7 @@ GtLAgentFieldElement >> refreshFor: aRequest [
 
 { #category : 'updating' }
 GtLAgentFieldElement >> refreshSetupChoices [
-	"The sign-in types the workbench offers (the kind's sign-in types setting), built again when the offer changed. The workbench leaves out those offered only in examples unless it names them."
+	"The setup types the workbench offers (the kind's setup types setting), built again when the offer changed. The workbench leaves out those offered only in examples unless it names them."
 
 	| theChoices |
 	theChoices := request offeredChoicesOf: self setupChoiceRole.
@@ -222,10 +235,10 @@ GtLAgentFieldElement >> refreshSetupLineFor: aKind [
 	"With one type offered, its line and no toggle; a type the workbench does not offer has its line, which says so, above the toggles of those it offers."
 
 	| isOffered |
-	isOffered := aKind signInTypeIsOfferedIn: request workbench.
+	isOffered := aKind setupTypeIsOfferedIn: request workbench.
 	setupChoices
 		visibility: (self visibleIf: (shownSetupChoiceKeys size > 1 or: [ isOffered not ])).
-	setupLine text: (aKind signInTypeTextIn: request workbench).
+	setupLine text: (aKind setupTypeTextIn: request workbench).
 	setupLine
 		visibility: (self visibleIf: (shownSetupChoiceKeys size = 1 or: [ isOffered not ]))
 ]
@@ -256,7 +269,7 @@ GtLAgentFieldElement >> settingsPane [
 
 { #category : 'accessing' }
 GtLAgentFieldElement >> setupChoiceRole [
-	"The choice role of my sign-in types (GtLWorkSessionRequest>>#offeredChoicesOf:)."
+	"The choice role of my setup types (GtLWorkSessionRequest>>#offeredChoicesOf:)."
 
 	^ self subclassResponsibility
 ]

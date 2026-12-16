@@ -52,7 +52,9 @@ GtLWorkbenchMcpDeliveryExamples >> acpOffersOneChoiceForTheServersOfTheRequest [
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkbench := anAcp workbenchWithNpm: #installs.
 	aRequest := anAcp acpRequestIn: aWorkbench.
+	aRequest useClaudeInTerminal.
 	self assert: (aRequest useMcpDeliveryChoice: #runFile) lastRefusal isNil.
+	aRequest useClaudeThroughAcp.
 	aScripter := GtLWorkbenchRequestFormExamples new scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
 	self
@@ -70,6 +72,26 @@ GtLWorkbenchMcpDeliveryExamples >> acpOffersOneChoiceForTheServersOfTheRequest [
 	self assert: aRequest mcpDelivery class equals: GtLFolderMcpDelivery.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchMcpDeliveryExamples >> claudeSpecDoesNotReadADeliveryOfCodex [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.3 a Claude Code spec whose MCP delivery is one of Codex does not take it: the delivery stays a problem that says whose it is'>
+	| aKind |
+	aKind := GtLClaudeCodeAgentKind new.
+	aKind
+		readSpecParameters: (Dictionary new
+				at: 'mcpDelivery'
+					put: (Dictionary new
+							at: 'type' put: 'codexConfig';
+							yourself);
+				yourself).
+	self assert: aKind mcpDelivery isResolved not.
+	self
+		assert: (aKind mcpDelivery problemsFor: nil) asArray
+		equals: #('mcpDelivery ''codexConfig'' cannot be read: it is a delivery of Codex, not of Claude Code').
+	^ aKind
 ]
 
 { #category : 'fixtures' }
@@ -110,6 +132,88 @@ GtLWorkbenchMcpDeliveryExamples >> deliveryIsAChoiceOfTheMcpSection [
 		equals: 1.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchMcpDeliveryExamples >> deliveryTheWorkbenchDoesNotOfferIsRefused [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.3 a delivery of the agent kind that the workbench does not offer (a class that exists for the examples only) is refused by the request as the New session form does not show it, and taken on a workbench that offers it'>
+	| aRequest anOfferingRequest |
+	aRequest := GtLWorkbenchExamples new request.
+	self
+		assert: ((aRequest offeredChoicesOf: #mcpDelivery) collect: [ :each | each key ])
+				asArray
+		equals: #(#strictRunFile #runFile #agentFolder).
+	aRequest useMcpDeliveryChoice: #exampleClient.
+	self
+		assert: aRequest lastRefusal text
+		equals: 'no MCP delivery is offered as exampleClient: choose one of strictRunFile, runFile, agentFolder'.
+	self assert: aRequest mcpDelivery class equals: GtLStrictRunMcpDelivery.
+	anOfferingRequest := GtLWorkbenchExamples new request.
+	anOfferingRequest workbench
+		exampleFormChoiceClasses: {GtLExampleClientMcpDelivery}.
+	self
+		assert: (anOfferingRequest useMcpDeliveryChoice: #exampleClient) lastRefusal isNil.
+	self
+		assert: anOfferingRequest mcpDelivery class
+		equals: GtLExampleClientMcpDelivery.
+	^ aRequest
+]
+
+{ #category : 'examples' }
+GtLWorkbenchMcpDeliveryExamples >> eachOfferedDeliveryIsTakenAndNoOther [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.3 for each agent and launch mode the MCP deliveries the form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones useMcpDeliveryChoice: takes, and the request names its delivery as the offer does: Codex through ACP gets its servers in the ACP request'>
+	| aWorkbench aNewRequest theCandidates theRows |
+	aWorkbench := GtLWorkbenchCodexAcpExamples new acpWorkbench.
+	aNewRequest := [ :aSelector | 
+		(GtLWorkbenchAcpExamples new acpRequestIn: aWorkbench)
+			perform: aSelector;
+			yourself ].
+	theCandidates := #(#strictRunFile #runFile #agentFolder #codexConfig #email).
+	theRows := OrderedDictionary new.
+	#(#useClaudeInTerminal #useClaudeThroughAcp #useCodexInTerminal #useCodexThroughAcp)
+		do: [ :aSelector | 
+			| aRequest theOffered |
+			aRequest := aNewRequest value: aSelector.
+			theOffered := (aRequest offeredChoicesOf: #mcpDelivery) asArray.
+			self
+				assert: ((theOffered collect: [ :each | each key ])
+						includes: (aRequest spec agentKind mcpDeliveryChoiceIn: aRequest spec launchMode)).
+			theRows
+				at: aSelector
+				put: {theOffered collect: [ :each | each key ].
+						theCandidates
+							select: [ :aChoice | 
+								((aNewRequest value: aSelector)
+									useMcpDeliveryChoice: aChoice;
+									lastRefusal) isNil ].
+						aRequest mcpDeliveryLabel} ].
+	self
+		assert: theRows
+		equals: (OrderedDictionary new
+				at: #useClaudeInTerminal
+					put: {#(#strictRunFile #runFile #agentFolder).
+							#(#strictRunFile #runFile #agentFolder).
+							'Only the run''s servers (strict)'};
+				at: #useClaudeThroughAcp
+					put: {#(#strictRunFile #agentFolder).
+							#(#strictRunFile #agentFolder).
+							'In the ACP request'};
+				at: #useCodexInTerminal
+					put: {#(#codexConfig).
+							#(#codexConfig).
+							'The agent folder''s .codex/config.toml'};
+				at: #useCodexThroughAcp
+					put: {#(#codexConfig).
+							#(#codexConfig).
+							'In the ACP request'};
+				yourself).
+	self
+		assert: ((aNewRequest value: #useCodexThroughAcp) offeredChoicesOf: #mcpDelivery)
+				asArray
+		equals: {#codexConfig -> 'In the ACP request'}.
+	^ theRows
 ]
 
 { #category : 'examples' }
@@ -282,22 +386,24 @@ GtLWorkbenchMcpDeliveryExamples >> folderJsonOf: aWorkSession at: aRelativePath 
 { #category : 'examples' }
 GtLWorkbenchMcpDeliveryExamples >> headersHelperIsRefusedThroughAcp [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 the ACP request (session/new) cannot carry a headers helper: a request through ACP that sends its servers is refused with the reason; with the agent folder''s .mcp.json, which Claude reads, it is valid'>
-	| anAcp aWorkbench aRequest theProblems |
+	<gtLRequirement: 'agent-workbench/request-9.3 the ACP request (session/new) cannot carry a headers helper: a request through ACP that sends its servers is refused with the reason, which names what carries it for Claude Code (the agent folder''s .mcp.json or Claude Code in Terminal), as the server''s Configuration view does; with the agent folder''s .mcp.json, which Claude reads, it is valid'>
+	| anAcp aWorkbench aRequest aServer theProblems |
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkbench := anAcp workbenchWithNpm: #installs.
 	aRequest := anAcp acpRequestIn: aWorkbench.
-	self
-		assert: (aRequest
-				addMcpServerConfiguration: (GtLHttpMcpServer new
-						name: 'entra';
-						url: 'https://tools.example.com/mcp';
-						headersHelper: '.claude/helpers/entra-token.sh';
-						yourself)) lastRefusal isNil.
+	aServer := GtLHttpMcpServer new
+			name: 'entra';
+			url: 'https://tools.example.com/mcp';
+			headersHelper: '.claude/helpers/entra-token.sh';
+			yourself.
+	self assert: (aRequest addMcpServerConfiguration: aServer) lastRefusal isNil.
 	theProblems := aRequest validate collect: [ :each | each text ].
 	self
 		assert: theProblems asArray
-		equals: #('the headers helper of the MCP server entra needs Claude in Terminal or the agent folder''s .mcp.json: the ACP request cannot carry it').
+		equals: #('the headers helper of the MCP server entra needs the agent folder''s .mcp.json or Claude Code in Terminal: the ACP request cannot carry it').
+	self
+		assert: (aServer configurationText
+				includesSubstring: 'ACP adapter (session/new), one of mcpServers:' , String cr , theProblems first).
 	self assert: (aRequest useMcpDeliveryChoice: #agentFolder) lastRefusal isNil.
 	self assert: aRequest validate isEmpty.
 	^ aRequest
@@ -420,7 +526,7 @@ GtLWorkbenchMcpDeliveryExamples >> twoWorkSessionsOnOneFolderNeedServerNamesWith
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: {aFirst name
 					, ' writes its MCP server gtoolkit into this agent folder''s .mcp.json too: one key cannot point both agents at their images; give the server a name with <port> (serverName), or choose another MCP delivery or folder'}.
-	(aRequest settings services detect: [ :each | each isMcp ]) options
+	(aRequest draftSpec services detect: [ :each | each isMcp ]) options
 		at: 'serverName'
 		put: 'gtoolkit_<port>'.
 	self assert: aRequest validate isEmpty.

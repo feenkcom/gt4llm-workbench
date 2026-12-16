@@ -151,11 +151,11 @@ GtLWorkbenchDescriptorReadExamples >> knownRowWhoseDescriptorTurnsUnreadableKeep
 	aWorkbench catalog scan.
 	self assert: aWorkSession rowProblems size equals: 1.
 	self
-		assert: (aWorkSession rowProblems first beginsWith: 'unreadable descriptor').
+		assert: (aWorkSession rowProblems first beginsWith: 'session.json cannot be read').
 	aWorkbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self
-		assert: (aWorkSession status label includesSubstring: 'unreadable descriptor').
+		assert: (aWorkSession status label includesSubstring: 'session.json cannot be read').
 	self assert: (aWorkSession status allows: #startImage).
 	aWorkSession writeDescriptor.
 	self assert: aFile contents equals: theTornBytes.
@@ -165,7 +165,7 @@ GtLWorkbenchDescriptorReadExamples >> knownRowWhoseDescriptorTurnsUnreadableKeep
 	self assert: aWorkSession rowProblems isEmpty.
 	aWorkbench monitor probe: aWorkSession.
 	self
-		assert: (aWorkSession status label includesSubstring: 'unreadable descriptor') not.
+		assert: (aWorkSession status label includesSubstring: 'session.json cannot be read') not.
 	^ aWorkSession
 ]
 
@@ -258,7 +258,7 @@ GtLWorkbenchDescriptorReadExamples >> runningRowWithAnUnreadableDescriptorCanSti
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self
-		assert: (aWorkSession status label includesSubstring: 'unreadable descriptor').
+		assert: (aWorkSession status label includesSubstring: 'session.json cannot be read').
 	self assert: (aWorkSession status allows: #stopImage).
 	self assert: (aWorkSession status allows: #killImage).
 	aKill := aWorkSession killImage.

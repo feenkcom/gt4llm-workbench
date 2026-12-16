@@ -1,9 +1,11 @@
 "
-I am the header of the work session tool: the work session at a glance and the operations it allows now, tinted with its world tint. My title row holds the session bar, the title, the status badge with the state's reason (or why the workbench is deactivated), the context the conversation uses and, on the right, the frequent operations the status allows, the Lifecycle dropdown and the Actions dropdown. Below it are the collapsed Details and agent session properties expanders, and the progress of the running operation, or of the last one when it failed, with Cancel. The agent is prompted from the Chat tab's composer, not from me.
+I am the header of the work session tool: the work session at a glance and the operations it allows now, tinted with its world tint. My title row holds the session bar, the title, the status badge, the words the badge does not say (the running tool, waiting for your prompt, the failure, or why the workbench is deactivated; shown only when they fit whole, else the Details line says them, and as a tooltip), the context the conversation uses and, on the right, the frequent operations the status allows, the Lifecycle dropdown and the Actions dropdown. Below it are the collapsed Details and agent session properties expanders, and the progress of the running operation, or of the last one when it failed, with Cancel. The agent is prompted from the Chat tab's composer, not from me.
 "
 Class {
 	#name : 'GtLWorkSessionHeaderElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'bar',
@@ -58,7 +60,9 @@ GtLWorkSessionHeaderElement >> details [
 
 { #category : 'initialization' }
 GtLWorkSessionHeaderElement >> initialize [
+	| aReasonPane |
 	super initialize.
+	self initializePendingUpdates.
 	repaints := 0.
 	self
 		hMatchParent;
@@ -78,9 +82,27 @@ GtLWorkSessionHeaderElement >> initialize [
 			aptitude: (BrGlamorousLabelAptitude new
 					fontSize: 12;
 					foreground: Color gray);
-			hFitContentLimited;
-			margin: (BlInsets right: 10);
+			fitContent;
 			text: ''.
+	stateReasonLabel
+		addAptitude: (BrGlamorousWithExplicitTooltipAptitude
+				content: [ BrLabel new
+						aptitude: BrGlamorousLabelAptitude new;
+						padding: (BlInsets all: 5);
+						text: stateReasonLabel text asString ]).
+	stateReasonLabel
+		when: BlElementExtentChangedEvent
+		do: [ :anEvent | self updateStateReasonVisibility ].
+	aReasonPane := BrFrame new
+			hMatchParent;
+			vFitContent;
+			clipChildren: true;
+			margin: (BlInsets right: 10);
+			addChild: stateReasonLabel;
+			yourself.
+	aReasonPane
+		when: BlElementExtentChangedEvent
+		do: [ :anEvent | self updateStateReasonVisibility ].
 	contextLabel := self newContextLabel.
 	toolbar := BrToolbar new
 			aptitude: BrGlamorousToolbarAptitude new;
@@ -97,6 +119,11 @@ GtLWorkSessionHeaderElement >> initialize [
 				details.
 				agentProperties.
 				progress}
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionHeaderElement >> isStateReasonShown [
+	^ stateReasonLabel isVisible and: [ self stateReasonText notEmpty ]
 ]
 
 { #category : 'accessing' }
@@ -166,8 +193,8 @@ GtLWorkSessionHeaderElement >> newLifecycleDropdown [
 ]
 
 { #category : 'updating' }
-GtLWorkSessionHeaderElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateContent ]
+GtLWorkSessionHeaderElement >> onWorkbenchStateChanged: anAnnouncement [
+	self queueUpdateFor: #workbench
 ]
 
 { #category : 'accessing' }
@@ -185,13 +212,24 @@ GtLWorkSessionHeaderElement >> shownOperation [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionHeaderElement >> stateReasonPane [
+	"The room the reason has in the title row; the reason takes the width of its words, and shows only when they fit (updateStateReasonVisibility)."
+
+	^ stateReasonLabel parent
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionHeaderElement >> stateReasonText [
 	^ stateReasonLabel text asString
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> stateText [
-	^ badge labelText , ' · ' , self stateReasonText
+	"The badge, then the words beside it when there are any."
+
+	^ self stateReasonText
+		ifEmpty: [ badge labelText ]
+		ifNotEmpty: [ :aReason | badge labelText , ' · ' , aReason ]
 ]
 
 { #category : 'accessing' }
@@ -217,7 +255,9 @@ GtLWorkSessionHeaderElement >> updateContent [
 	titleLabel text: workSession title.
 	badge status: workSession glanceStatus.
 	stateReasonLabel
-		text: (workSession workbench deactivationReason ifNil: [ workSession status reason ]).
+		text: (workSession workbench deactivationReason
+				ifNil: [ workSession glanceStatus reason ]).
+	self updateStateReasonVisibility.
 	self updateContextUsage.
 	details update.
 	agentProperties update.
@@ -236,6 +276,24 @@ GtLWorkSessionHeaderElement >> updateContextUsage [
 ]
 
 { #category : 'updating' }
+GtLWorkSessionHeaderElement >> updateFor: theAspects [
+	self updateContent
+]
+
+{ #category : 'updating' }
+GtLWorkSessionHeaderElement >> updateStateReasonVisibility [
+	"A reason cut to a fragment says nothing: one whose words do not fit whole in its room is hidden, its room kept, so hiding it changes no width; the Details line then says it (GtLWorkSessionDetailsExpander>>#reasonHiddenInHeader:)."
+
+	| isCut |
+	isCut := self stateReasonPane notNil
+			and: [ stateReasonLabel width > self stateReasonPane width ].
+	stateReasonLabel
+		visibility: (isCut ifTrue: [ BlVisibility hidden ] ifFalse: [ BlVisibility visible ]).
+	details
+		reasonHiddenInHeader: (isCut ifTrue: [ self stateReasonText ] ifFalse: [ nil ])
+]
+
+{ #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateToolbar [
 	toolbar removeAllItems.
 	workSession frequentActions
@@ -249,18 +307,13 @@ GtLWorkSessionHeaderElement >> workSession [
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> workSession: aWorkSession [
-	workSession
-		ifNotNil: [ workSession announcer unsubscribe: self.
-			workSession workbench announcer unsubscribe: self ].
+	workSession ifNotNil: [ workSession workbench announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
+	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	aWorkSession workbench announcer weak
 		when: GtLWorkbenchDeactivated , GtLWorkbenchDeactivationLifted
 				, GtLWorkbenchActivated
-		send: #onWorkSessionChanged:
+		send: #onWorkbenchStateChanged:
 		to: self.
 	details workSession: aWorkSession.
 	agentProperties workSession: aWorkSession.
@@ -269,10 +322,7 @@ GtLWorkSessionHeaderElement >> workSession: aWorkSession [
 		addChildren: {bar.
 				titleLabel.
 				badge.
-				stateReasonLabel.
-				BrFrame new
-					hMatchParent;
-					vExact: 0.
+				self stateReasonPane.
 				contextLabel.
 				toolbar.
 				self newLifecycleDropdown.

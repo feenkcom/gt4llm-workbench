@@ -1,5 +1,5 @@
 "
-I show that loading this version of the code into a running manager leaves the objects an earlier version made working. A slot this version added is nil in them: each example makes such an object (a finished operation, a list row, the conversation chooser, the New session form, a step that sends onEnd:) and uses it as the manager then does.
+I show that loading this version of the code into a running manager leaves the objects an earlier version made working. A slot this version added is nil in them: each example makes such an object (a finished operation, a list row, the conversation chooser, the New session form, a step that sends onEnd:, a disabled workbench with its work sessions and settings) and uses it as the manager then does.
 "
 Class {
 	#name : 'GtLWorkbenchCodeLoadExamples',
@@ -19,7 +19,7 @@ GtLWorkbenchCodeLoadExamples >> aListRowOfAnEarlierVersionRepaints [
 	self asMadeByAnEarlierVersion: aRow without: #(#isCompact).
 	aRow updateContent.
 	self
-		assert: (aRow shownLines includes: 'running mcp__gt-image__examplesInClassesRun').
+		assert: (aRow shownLines includes: 'running gt-image: examplesInClassesRun').
 	^ aRow
 ]
 
@@ -104,10 +104,76 @@ GtLWorkbenchCodeLoadExamples >> aWaitAnswersAtOnceAfterAnOperationOfAnEarlierVer
 	^ aStatus
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchCodeLoadExamples >> aWorkbenchDisabledBeforeTheImageWasSavedIsReadAgainWhenEnabled [
+	"The image was saved and started again while the workbench was disabled: enabling resets the activation of that earlier VM session, and the workbench is still read again."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.18 a workbench disabled before a load works when it is enabled'>
+	^ self
+		enableAWorkbenchOfAnEarlierVersionAfter: [ :anEnablement | anEnablement activation pretendMadeInAnEarlierSession ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodeLoadExamples >> aWorkbenchDisabledBeforeTheLoadIsReadAgainWhenEnabled [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.18 a workbench disabled before a load works when it is enabled'>
+	^ self enableAWorkbenchOfAnEarlierVersionAfter: [ :anEnablement |  ]
+]
+
 { #category : 'support' }
 GtLWorkbenchCodeLoadExamples >> asMadeByAnEarlierVersion: anObject without: theSlotNames [
 	"As after a load of this code into a running manager: the slots this version added are nil in the objects that existed before."
 
 	theSlotNames do: [ :each | anObject instVarNamed: each put: nil ].
 	^ anObject
+]
+
+{ #category : 'examples - support' }
+GtLWorkbenchCodeLoadExamples >> enableAWorkbenchOfAnEarlierVersionAfter: aBlock [
+	"A workbench this version made, enabled and disabled, its conversation, the journal of its work session and its settings then given the shape an earlier version made: nil in the slots this version added. aBlock gets the enablement before it enables the workbench again."
+
+	| aWorkSession aWorkbench anEnablement aRow theErrors aScripter anAgentState |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aWorkbench := aWorkSession workbench.
+	aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind put: #(#none #bedrock).
+	self assert: aWorkbench saveSettings isNil.
+	anAgentState := aWorkSession status agentState.
+	anEnablement := GtLWorkbenchEnablementExamples new
+			enablementOf: aWorkbench
+			homes: #().
+	[ anEnablement
+		enable;
+		disable.
+	self
+		asMadeByAnEarlierVersion: aWorkSession currentConversation
+		without: #(#transcript).
+	self
+		asMadeByAnEarlierVersion: aWorkSession journal
+		without: #(#readOperations #readProblems #writeProblems).
+	self asMadeByAnEarlierVersion: aWorkbench settings without: #(#setupTypes).
+	aBlock value: anEnablement.
+	self assert: anEnablement enable == aWorkbench.
+	aRow := aWorkbench workSessions
+			detect: [ :each | each name = aWorkSession name ].
+	self assert: aRow ~~ aWorkSession.
+	self assert: aRow journal problems isEmpty.
+	theErrors := aWorkbench monitor errors size.
+	aWorkbench monitor tick.
+	self assert: aWorkbench monitor errors size equals: theErrors.
+	self assert: aRow status agentState equals: anAgentState.
+	self assert: aRow nowText equals: 'running gt-image: examplesInClassesRun'.
+	aScripter := BlScripter new
+			extent: 600 @ 60;
+			element: (GtLWorkSessionRowElement new workSession: aRow);
+			yourself.
+	aScripter pulseUntilReady.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	self assert: aWorkbench saveSettings isNil.
+	self
+		assert: (aWorkbench readSettings setupTypesOf: GtLClaudeCodeAgentKind)
+		equals: #(#none #bedrock) ]
+		ensure: [ aWorkbench monitor stop.
+			aWorkbench lease release ].
+	^ aRow
 ]

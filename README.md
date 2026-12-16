@@ -25,8 +25,7 @@ Metacello new
 	load
 ```
 
-From a local clone (the path of the clone, followed by `/src`; Iceberg names the repository after the clone's
-folder, which is harmless):
+From a local clone (the path of the clone, followed by `/src`):
 
 ```smalltalk
 Metacello new
@@ -36,25 +35,23 @@ Metacello new
 ```
 
 The group `default` loads the packages `Gt4Llm-Workbench-Session`, `Gt4Llm-Workbench` and the optional
-`Gt4Llm-Workbench-Requirements`; `load: 'Core'` loads the first two only. The baseline loads its packages atomically,
-in one load, so loading it again into a running image moves classes between the packages without losing their
-instances.
+`Gt4Llm-Workbench-Requirements`; `load: 'Core'` loads the first two only.
+
+After loading a new version into a manager image that runs work sessions, restart that image: the objects the running
+image holds keep their old slots after a load. A first load, or a load into an image whose workbench is disabled, also
+one where it was enabled before, needs nothing more: enabling it reads its settings and work sessions again from disk.
 
 ## The documentation pages
 
-The user documentation and the skill page of the manager agent are the Lepiter database "Agent Workbench" in
-`lepiter/`. Register it once in the image:
+The user documentation, and the manager agent's skill page, are the Lepiter database "Agent Workbench" in
+`lepiter/`. After loading, register it once in a Playground:
 
 ```smalltalk
 GtLWorkbenchLepiterRegistration current register
 ```
 
-Evaluate it after the load, on its own, in a Playground: the class comes with the package `Gt4Llm-Workbench`, so it works in every
-image that has the workbench, also one built from a Tonel export without the baseline. It adds `lepiter/` of the clone
-that Iceberg holds the workbench package in to the image's Lepiter databases, and does nothing when the image has that
-database already (by its uuid or name, from wherever it was loaded). Its outcome, and its Facts view, say what it did
-and which database it found. Start with the page "Agent Workbench: architecture": find it with Spotter by its
-title, or inspect
+It does nothing when the database is there already, and its answer says what it found. Then open the page
+"Agent Workbench: architecture" with Spotter, or inspect
 
 ```smalltalk
 LeDatabasesRegistry defaultLogicalDatabase pageNamed: 'Agent Workbench: architecture'
@@ -68,7 +65,7 @@ In the image meant to be the manager, once:
 GtLWorkbenchActivation enable
 ```
 
-The Work sessions card then appears in GT's Start section, and New session opens the form.
+The Work sessions card then appears in GT's Start section, and New session… opens the form.
 
 ## For developers
 
@@ -79,7 +76,8 @@ the examples, export the code and build a manager image (`tools/`).
 There is no CI job for this repository yet: run the examples with `doc/tools/runall.st`. Replace `{{OUT}}` in it with
 the absolute path of a file in an existing folder (or pass it as `--var OUT=/absolute/path/runall.txt` to a tool that
 substitutes `{{...}}`). It answers at once and runs in the background, about 4 minutes; the result is in that file:
-the total and the failures, and `<file>.progress` names the example that runs.
+the total and the failures, and `<file>.progress` names the example that runs. `doc/tools/export.st` takes
+`--var DIR=<new absolute folder>` and, optionally, `--var EXTRA=<more package names>`.
 
 ## License
 

@@ -1,11 +1,11 @@
 "
-I am how Claude Code runs for a work session: its Claude folder (configDirectory, nil for Claude's default, which needs no CLAUDE_CONFIG_DIR; GtLClaudeFolder has the rules of a typed folder) and, by my subclass, the Claude settings for the session that the workbench writes: none (GtLNoSettingsClaudeSetup, the default), Bedrock, or a client's. I give the keys the agent folder's Claude settings files get (settingsEntries), add the variables the agent needs, name those it must not inherit, and say where the Claude folder and its trust file are. I take what I lack from the workbench (completeIn:); the workbench offers the subclasses its setting claudeSignInTypes names.
+I am how Claude Code runs for a work session: its Claude folder (claudeFolder, nil for Claude's default, which needs no CLAUDE_CONFIG_DIR; GtLClaudeFolder has the rules of a typed folder) and, by my subclass, the Claude settings for the session that the workbench writes: none (GtLNoSettingsClaudeSetup, the default), Bedrock, or a client's. I give the keys the agent folder's Claude settings files get (settingsEntries), add the variables the agent needs, name those it must not inherit, and say where the Claude folder and its trust file are. I take what I lack from the workbench (completeIn:); the workbench offers the subclasses its setting claudeSignInTypes names.
 "
 Class {
 	#name : 'GtLClaudeSetup',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLAgentSetup',
 	#instVars : [
-		'configDirectory'
+		'claudeFolder'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -19,7 +19,7 @@ GtLClaudeSetup class >> agentKindClass [
 
 { #category : 'variables' }
 GtLClaudeSetup class >> bedrockVariableNames [
-	"What Claude Code reads to reach Bedrock: a setup without Bedrock removes them, so a user's shell profile cannot bring them back."
+	"What Claude Code reads to reach Bedrock: a setup that does not use Bedrock may remove them (as the example GtLExampleGatewayClaudeSetup does), so a user's shell profile cannot bring them back."
 
 	^ #('CLAUDE_CODE_USE_BEDROCK' 'AWS_PROFILE' 'AWS_REGION' 'AWS_BEARER_TOKEN_BEDROCK' 'ANTHROPIC_BEDROCK_BASE_URL')
 		, (self modelFamilies collect: [ :each | self modelVariableFor: each ])
@@ -47,24 +47,36 @@ GtLClaudeSetup class >> modelVariableFor: aFamily [
 	^ 'ANTHROPIC_DEFAULT_' , aFamily asUppercase , '_MODEL'
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeSetup class >> offerSettingName [
-	"How settings.json names me in the setting claudeSignInTypes."
+{ #category : 'setup types' }
+GtLClaudeSetup class >> otherSetupTypeNames [
+	"My JSON type, which differs from my form choice, means me too in the setting claudeSignInTypes."
 
-	^ self new formChoice asString
-]
-
-{ #category : 'sign-in types' }
-GtLClaudeSetup class >> signInTypeAliases [
-	"The other names that still mean me in the setting claudeSignInTypes and in the choice edits: my JSON type and my older JSON types."
-
-	^ {self jsonType} , self jsonTypeAliases collect: [ :each | each asSymbol ]
+	^ {self jsonType}
 ]
 
 { #category : 'environment' }
 GtLClaudeSetup >> addVariablesTo: anAgentEnvironment [
-	configDirectory
-		ifNotNil: [ anAgentEnvironment at: 'CLAUDE_CONFIG_DIR' literal: configDirectory ]
+	claudeFolder
+		ifNotNil: [ anAgentEnvironment at: 'CLAUDE_CONFIG_DIR' literal: claudeFolder ]
+]
+
+{ #category : 'accessing' }
+GtLClaudeSetup >> claudeFolder [
+	^ claudeFolder
+]
+
+{ #category : 'accessing' }
+GtLClaudeSetup >> claudeFolder: aPathOrNil [
+	claudeFolder := self trimmedPathOf: aPathOrNil
+]
+
+{ #category : 'data locations' }
+GtLClaudeSetup >> claudeFolderIn: aResolvedEnvironment home: aHome [
+	"The resolved environment has my folder as CLAUDE_CONFIG_DIR, or one the agent environment sets; else Claude Code's default."
+
+	^ (aResolvedEnvironment at: 'CLAUDE_CONFIG_DIR' ifAbsent: [ nil ])
+		ifNil: [ GtLClaudeFolder defaultDirectoryIn: aHome ]
+		ifNotNil: [ :aPath | aHome fileSystem referenceTo: aPath ]
 ]
 
 { #category : 'validating' }
@@ -72,9 +84,9 @@ GtLClaudeSetup >> claudeFolderNotesForHome: aHome [
 	"A folder chosen as CLAUDE_CONFIG_DIR keeps the login and onboarding of Claude Code in its .claude.json: without one Claude Code stops at its first-run onboarding. aHome is the HOME of the agent, against which the note abbreviates the folder."
 
 	| aFolder |
-	(configDirectory notNil and: [ configDirectory beginsWith: '/' ])
+	(claudeFolder notNil and: [ claudeFolder beginsWith: '/' ])
 		ifFalse: [ ^ #() ].
-	aFolder := GtLClaudeFolder on: (aHome fileSystem referenceTo: configDirectory).
+	aFolder := GtLClaudeFolder on: (aHome fileSystem referenceTo: claudeFolder).
 	aFolder hasLogin ifTrue: [ ^ #() ].
 	^ {'the Claude folder ' , (aFolder textIn: aHome)
 			, (aFolder directory exists
@@ -86,36 +98,24 @@ GtLClaudeSetup >> claudeFolderNotesForHome: aHome [
 			, ', or Claude Code stops at its first-run onboarding'}
 ]
 
-{ #category : 'initialization' }
-GtLClaudeSetup >> completeIn: aWorkbench [
-	"A setup takes what it needs from the workbench that creates the work session unless it has it, such as Bedrock's values. Not the Claude folder: the workbench's claudeFolder is applied once, when a request's Claude Code gets its first setup (GtLClaudeCodeAgentKind>>#newSetupIn:environment:)."
-
-	
-]
-
-{ #category : 'accessing' }
+{ #category : 'deprecated' }
 GtLClaudeSetup >> configDirectory [
-	^ configDirectory
-]
-
-{ #category : 'accessing' }
-GtLClaudeSetup >> configDirectory: aPathOrNil [
-	configDirectory := (aPathOrNil isNil or: [ aPathOrNil trimBoth isEmpty ])
-			ifFalse: [ aPathOrNil trimBoth ]
-]
-
-{ #category : 'data locations' }
-GtLClaudeSetup >> configDirectoryIn: aResolvedEnvironment home: aHome [
-	"The resolved environment has my folder as CLAUDE_CONFIG_DIR, or one the agent environment sets; else Claude Code's default."
-
-	^ (aResolvedEnvironment at: 'CLAUDE_CONFIG_DIR' ifAbsent: [ nil ])
-		ifNil: [ GtLClaudeFolder defaultDirectoryIn: aHome ]
-		ifNotNil: [ :aPath | aHome fileSystem referenceTo: aPath ]
+	^ self claudeFolder
 ]
 
 { #category : 'models' }
 GtLClaudeSetup >> defaultModelAlias [
 	^ 'opus'
+]
+
+{ #category : 'accessing' }
+GtLClaudeSetup >> folderNoun [
+	^ 'the Claude folder'
+]
+
+{ #category : 'accessing' }
+GtLClaudeSetup >> folderPath [
+	^ claudeFolder
 ]
 
 { #category : 'views' }
@@ -125,18 +125,18 @@ GtLClaudeSetup >> folderRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil [
 	| aFolder aFolderText theOrigins |
 	aResolvedEnvironmentOrNil
 		ifNil: [ ^ {{'Claude folder'.
-					configDirectory ifNil: [ '~/.claude (Claude''s default)' ].
-					configDirectory}.
+					claudeFolder ifNil: [ '~/.claude (Claude''s default)' ].
+					claudeFolder}.
 				{'Trust file'.
-					configDirectory
+					claudeFolder
 						ifNil: [ '~/.claude.json' ]
-						ifNotNil: [ configDirectory , '/.claude.json' ].
+						ifNotNil: [ claudeFolder , '/.claude.json' ].
 					nil}} ].
-	aFolder := self configDirectoryIn: aResolvedEnvironmentOrNil home: aHomeOrNil.
+	aFolder := self claudeFolderIn: aResolvedEnvironmentOrNil home: aHomeOrNil.
 	aFolderText := GtLClaudeFolder textOf: aFolder in: aHomeOrNil.
 	theOrigins := OrderedCollection new.
 	(aResolvedEnvironmentOrNil includesKey: 'CLAUDE_CONFIG_DIR')
-		ifTrue: [ configDirectory ifNil: [ theOrigins add: 'the profile''s' ] ]
+		ifTrue: [ claudeFolder ifNil: [ theOrigins add: 'the profile''s' ] ]
 		ifFalse: [ theOrigins add: 'Claude''s default' ].
 	(aFolderText beginsWith: '~')
 		ifTrue: [ theOrigins add: '~ is ' , aHomeOrNil fullName ].
@@ -151,16 +151,11 @@ GtLClaudeSetup >> folderRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil [
 			self trustFileIn: aResolvedEnvironmentOrNil home: aHomeOrNil}}
 ]
 
-{ #category : 'accessing' }
-GtLClaudeSetup >> formChoice [
-	^ self subclassResponsibility
-]
-
 { #category : 'printing' }
-GtLClaudeSetup >> formSummary [
-	"How the Claude Code section sums me up."
-
-	^ self shortLabel
+GtLClaudeSetup >> folderSummaryText [
+	^ claudeFolder
+		ifNil: [ 'Claude''s default folder' ]
+		ifNotNil: [ 'folder ' , claudeFolder ]
 ]
 
 { #category : 'views' }
@@ -202,22 +197,10 @@ GtLClaudeSetup >> gtSetupFor: aView [
 ]
 
 { #category : 'testing' }
-GtLClaudeSetup >> hasRelativeFolder [
-	"A typed folder the rules keep as typed: not absolute, so refused."
-
-	^ configDirectory notNil and: [ (configDirectory beginsWith: '/') not ]
-]
-
-{ #category : 'testing' }
 GtLClaudeSetup >> isWithoutSessionSettings [
 	"Whether I write nothing for the session and have nothing to fill in, so the form needs no part for me when I am all it offers."
 
 	^ false
-]
-
-{ #category : 'accessing' }
-GtLClaudeSetup >> label [
-	^ self class formLabel
 ]
 
 { #category : 'environment' }
@@ -228,6 +211,13 @@ GtLClaudeSetup >> literalEntries [
 	^ (anEnvironment variables associations
 		select: [ :each | (each value at: 'source') = 'literal' ])
 		collect: [ :each | each key -> (each value at: 'value') ]
+]
+
+{ #category : 'login' }
+GtLClaudeSetup >> loginFor: aSpec in: aWorkbench [
+	"Into the Claude folder the Claude Code of aSpec runs with."
+
+	^ GtLClaudeLogin workbench: aWorkbench spec: aSpec
 ]
 
 { #category : 'models' }
@@ -276,21 +266,9 @@ GtLClaudeSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 	^ self notesIn: aWorkbench
 ]
 
-{ #category : 'testing' }
-GtLClaudeSetup >> offersLogin [
-	^ false
-]
-
 { #category : 'accessing' }
-GtLClaudeSetup >> originLabel [
-	^ 'Claude setup (' , self shortLabel , ')'
-]
-
-{ #category : 'validating' }
-GtLClaudeSetup >> problemsFor: aContext [
-	self hasRelativeFolder
-		ifTrue: [ ^ {'the Claude folder must be an absolute path: ' , configDirectory} ].
-	^ #()
+GtLClaudeSetup >> originNoun [
+	^ 'Claude settings type'
 ]
 
 { #category : 'validating' }
@@ -302,7 +280,7 @@ GtLClaudeSetup >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 
 { #category : 'converting' }
 GtLClaudeSetup >> readSpecParameters: aDictionary [
-	configDirectory := aDictionary at: 'configDirectory' ifAbsent: [ nil ]
+	claudeFolder := aDictionary at: 'configDirectory' ifAbsent: [ nil ]
 ]
 
 { #category : 'environment' }
@@ -338,7 +316,7 @@ GtLClaudeSetup >> setupRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil [
 	| anEnvironment |
 	anEnvironment := GtLAgentEnvironment new.
 	self addVariablesTo: anEnvironment.
-	^ {{GtLClaudeCodeAgentKind signInTypeNoun capitalized.
+	^ {{GtLClaudeCodeAgentKind setupTypeNoun capitalized.
 			self typeLabel.
 			self}} , (self folderRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil)
 		, {{'Settings written'.
@@ -394,19 +372,6 @@ GtLClaudeSetup >> shellPrefixWith: theEntries [
 			aStream space ]
 ]
 
-{ #category : 'accessing' }
-GtLClaudeSetup >> shortLabel [
-	^ self subclassResponsibility
-]
-
-{ #category : 'printing' }
-GtLClaudeSetup >> summaryText [
-	^ self label
-		, (configDirectory
-				ifNil: [ ', Claude''s default folder' ]
-				ifNotNil: [ ', folder ' , configDirectory ])
-]
-
 { #category : 'settings files' }
 GtLClaudeSetup >> switchSettingsEntryAt: theKeys on: aBoolean [
 	"A required on/off key, such as the provider switch: '1' or '0', and any spelling Claude Code reads alike agrees."
@@ -442,7 +407,7 @@ GtLClaudeSetup >> usesAws [
 
 { #category : 'converting' }
 GtLClaudeSetup >> writeSpecParametersTo: aDictionary [
-	aDictionary at: 'configDirectory' put: configDirectory
+	aDictionary at: 'configDirectory' put: claudeFolder
 ]
 
 { #category : 'testing' }

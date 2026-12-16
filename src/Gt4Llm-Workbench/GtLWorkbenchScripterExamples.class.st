@@ -201,7 +201,7 @@ GtLWorkbenchScripterExamples >> changingATerminalPropertyAppliesToTheNextRun [
 		assert: (anExpander query // #'header-agent-effort-next') anyOne text asString
 		equals: 'next run: high'.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession resumeAgent: 'Go on') isDone.
+	self assert: (aWorkSession continueConversationWith: 'Go on') isDone.
 	aRun := aWorkSession currentRun.
 	aScript := (aWorkSession fileNamed: 'launch-' , aRun launchId , '.sh') contents.
 	self assert: (aScript includesSubstring: ' --effort high ').
@@ -267,7 +267,7 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 				label: 'Open the Chat tab';
 				onChildFromBlock: [ :anElement | (anElement query // BrTab) all detect: [ :each | each label asString = 'Chat' ] ] ].
 	aScripter pulseUntilReady.
-	theTurns := (aScripter element query // GtLAgentTurnsElement) anyOne
+	theTurns := (aScripter element query // GtLFullChatElement) anyOne
 			turnElements.
 	self assert: theTurns size equals: 2.
 	self
@@ -302,7 +302,7 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 
 { #category : 'support' }
 GtLWorkbenchScripterExamples >> chatTurnsIn: aScripter [
-	^ (aScripter element pages last contentElement query // GtLAgentTurnsElement)
+	^ (aScripter element pages last contentElement query // GtLFullChatElement)
 		anyOne turnElements
 ]
 
@@ -786,7 +786,7 @@ GtLWorkbenchScripterExamples >> headerActionsDropdownIsOnlyTheBurgerIcon [
 { #category : 'examples' }
 GtLWorkbenchScripterExamples >> headerDetailsLineShowsTheRowProblemsAndWhatTheAgentDoesNow [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 with the state and its reason in the title row, the collapsed Details line keeps the rest: the row problems, then what the agent does now'>
+	<gtLRequirement: 'agent-workbench/request-4.4 with the state and its reason in the title row, the collapsed Details line keeps the rest: the row problems, then what the agent does now unless the title row says it (the running tool)'>
 	| aWorkSession aWorkbench aScripter aHeader |
 	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
 	aWorkbench := aWorkSession workbench.
@@ -798,9 +798,8 @@ GtLWorkbenchScripterExamples >> headerDetailsLineShowsTheRowProblemsAndWhatTheAg
 	self assert: aWorkSession nowText notEmpty.
 	aScripter := self toolOn: aWorkSession.
 	aHeader := self headerIn: aScripter.
-	self
-		assert: aHeader details summaryText
-		equals: aWorkSession rowProblems first , ' · ' , aWorkSession nowText.
+	self assert: aWorkSession glanceStatus reason equals: aWorkSession nowText.
+	self assert: aHeader details summaryText equals: aWorkSession rowProblems first.
 	self
 		assert: (aHeader details summaryText includesSubstring: aWorkSession status reason) not.
 	self assertNoRenderingErrorsIn: aScripter.
@@ -840,6 +839,47 @@ GtLWorkbenchScripterExamples >> headerEstimatesTheContextUsedOfATerminalRun [
 	self assert: aWorkSession contextUsage level equals: #warning.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> headerHidesAReasonThatWouldShowAFragment [
+	"The grey reason beside the badge shows only when its words fit whole: in a narrow header, or one where it would be cut to a fragment, it is hidden and the Details line says it instead; in a wide one it shows, and the Details line does not repeat it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the words of the views, menus and composer are said once and plainly'>
+	| aWorkSession aNarrow aCutting aWide |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aNarrow := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	self
+		scripterOn: aNarrow
+		model: aWorkSession
+		extent: 520 @ 220.
+	self
+		assert: aNarrow stateReasonText
+		equals: 'running gt-image: examplesInClassesRun'.
+	self assert: aNarrow isStateReasonShown not.
+	self
+		assert: aNarrow details summaryText
+		equals: 'running gt-image: examplesInClassesRun'.
+	aCutting := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	self
+		scripterOn: aCutting
+		model: aWorkSession
+		extent: 1300 @ 220.
+	self assert: aCutting isStateReasonShown not.
+	self
+		assert: aCutting details summaryText
+		equals: 'running gt-image: examplesInClassesRun'.
+	aWide := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	self
+		scripterOn: aWide
+		model: aWorkSession
+		extent: 1800 @ 220.
+	self assert: aWide isStateReasonShown.
+	self
+		assert: aWide details summaryText
+		equals: 'Details: image, agent, now, ports, installation, conversation and folders'.
+	^ aNarrow
 ]
 
 { #category : 'fixtures' }
@@ -944,11 +984,11 @@ GtLWorkbenchScripterExamples >> headerShowsTheTerminalSessionPropertiesForTheNex
 	self
 		assert: (#(#model #effort #mode #language #setup)
 				collect: [ :aKey | (anExpander query // ('header-agent-' , aKey) asSymbol) anyOne text asString ])
-		equals: #('default' 'default' 'auto' 'English' '~/.claude · Bedrock').
+		equals: #('default' 'default' 'Auto' 'English' '~/.claude · Bedrock').
 	self assert: (anExpander query // #'header-agent-effort-next') all isEmpty.
 	self
 		assert: (anExpander sessionProperties viewRows collect: [ :each | each label ])
-		equals: #('Model' 'Effort' 'Mode' 'Language' 'Setup' 'MCP servers' 'Running with').
+		equals: #('Model' 'Effort' 'Permission mode' 'Language' 'How Claude Code runs' 'MCP servers' 'Running with').
 	self
 		assert: (anExpander query // #'header-agent-setup') anyOne boundsInSpace right
 				<= anExpander boundsInSpace right.
@@ -959,7 +999,7 @@ GtLWorkbenchScripterExamples >> headerShowsTheTerminalSessionPropertiesForTheNex
 { #category : 'home card' }
 GtLWorkbenchScripterExamples >> homeCardFollowsAStoppedSession [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 the Start card follows a state change of a work session it shows, which the workbench announces only as a change of that session: the row''s state and the counts by state change'>
+	<gtLRequirement: 'agent-workbench/request-9.13 the Start card follows a state change of a work session it shows, which the workbench announces only as a change of that session: the row''s state and the counts by status, in the badges'' words, change'>
 	| aWorkbench aScripter aCard aParser |
 	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
 	aScripter := self
@@ -967,14 +1007,14 @@ GtLWorkbenchScripterExamples >> homeCardFollowsAStoppedSession [
 			model: aWorkbench.
 	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
 	aParser := aWorkbench workSessions second.
-	self assert: aCard countsText equals: '3 · 2 Running · 1 Stopped'.
+	self assert: aCard countsText equals: '3 · 2 Working · 1 Stopped'.
 	self assert: aParser stopAgent isDone.
 	self assert: aParser stopImage isDone.
 	aScripter pulseUntilReady.
-	self assert: aCard countsText equals: '3 · 2 Stopped · 1 Running'.
+	self assert: aCard countsText equals: '3 · 2 Stopped · 1 Working'.
 	self
 		assert: (aCard rows detect: [ :each | each workSession == aParser ]) stateText
-		equals: aParser status label.
+		equals: 'installation present, no image process'.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -1000,7 +1040,7 @@ GtLWorkbenchScripterExamples >> homeCardFollowsTheWorkbenchActivatedAtImageStart
 	anAnnouncer announce: (GtLWorkbenchActivated workbench: anActivatedWorkbench).
 	aScripter pulseUntilReady.
 	self assert: aCard workbench == anActivatedWorkbench.
-	self assert: aCard countsText equals: '1 · 1 Running'.
+	self assert: aCard countsText equals: '1 · 1 Working'.
 	self
 		assert: aCard rowTitles
 		equals: (anActivatedWorkbench workSessions collect: [ :each | each title ]) asArray.
@@ -1058,13 +1098,16 @@ GtLWorkbenchScripterExamples >> homeCardListsTheWorkSessionsNewestFirst [
 			self assert: aRow bar barColor equals: aRow workSession appearance marker.
 			self
 				assert: aRow shownLines
-				equals: {aRow workSession title.
-						aRow workSession status label} ].
+				equals: (aRow workSession glanceStatus reason
+						ifEmpty: [ {aRow workSession title} ]
+						ifNotEmpty: [ :aReason | 
+							{aRow workSession title.
+								aReason} ]) ].
 	aCounts := (aCard query // #'home-card-counts') anyOne.
-	self assert: aCounts text asString equals: '3 · 2 Running · 1 Stopped'.
+	self assert: aCounts text asString equals: '3 · 2 Working · 1 Stopped'.
 	self
 		assert: (aCounts parent children collect: [ :each | each text asString ]) asArray
-		equals: #('Work sessions' '3 · 2 Running · 1 Stopped').
+		equals: #('Work sessions' '3 · 2 Working · 1 Stopped').
 	self assert: aCard shownNoteText isEmpty.
 	aFourth := (aWorkbench
 			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
@@ -1072,7 +1115,7 @@ GtLWorkbenchScripterExamples >> homeCardListsTheWorkSessionsNewestFirst [
 					yourself)) workSession.
 	aScripter pulseUntilReady.
 	self assert: aCard rowTitles first equals: aFourth title.
-	self assert: aCard countsText equals: '4 · 3 Running · 1 Stopped'.
+	self assert: aCard countsText equals: '4 · 3 Working · 1 Stopped'.
 	aRescanned := GtLWorkbenchExamples new secondManagerOn: aWorkbench.
 	aRescanned catalog scan.
 	self
@@ -1106,9 +1149,10 @@ GtLWorkbenchScripterExamples >> homeCardOfAReadOnlyManagerShowsWhyAndDisablesNew
 	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
 	self
 		assert: aCard shownNoteText
-		equals: aSecond readOnlyReason , '; this manager does not list its work sessions'.
+		equals: aSecond readOnlyRefusal , '; this manager does not list its work sessions'.
 	self
-		assert: (aCard shownNoteText includesSubstring: 'another manager holds the lease').
+		assert: (aCard shownNoteText
+				includesSubstring: 'another GT image manages these sessions').
 	self assert: aCard countsText isEmpty.
 	self assert: aCard rows isEmpty.
 	self assert: (aCard query // #newSession) anyOne isEnabled not.
@@ -1263,7 +1307,7 @@ GtLWorkbenchScripterExamples >> homeCardShowsWhyTheWorkbenchCouldNotBeActivated 
 	self assert: aCard workbench == aWorkbench.
 	self
 		assert: aCard shownNoteText
-		equals: 'No work sessions yet: New session starts one with its own GT image and agent'.
+		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
 	self assert: (aCard query // #'home-card-error') isEmpty.
 	^ aScripter
 ]
@@ -1280,7 +1324,7 @@ GtLWorkbenchScripterExamples >> homeCardWithoutWorkSessionsSaysHowToStart [
 	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
 	self
 		assert: aCard shownNoteText
-		equals: 'No work sessions yet: New session starts one with its own GT image and agent'.
+		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
 	self assert: aCard rows isEmpty.
 	self assert: aCard countsText isEmpty.
 	self assert: aCard sessionsList isVisible not.
@@ -1299,6 +1343,38 @@ GtLWorkbenchScripterExamples >> idOfProfileNamed: aName in: aWorkbench [
 { #category : 'fixtures' }
 GtLWorkbenchScripterExamples >> listElementIn: aScripter [
 	^ (aScripter element query // GtLWorkbenchListElement) anyOne
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> listRowWrapsItsStateToTwoLinesAndShowsAllOfItAsATooltip [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 a list row wraps its state to two lines, cuts a longer one with … and gives all of it as a tooltip; the header''s reason gives all of it as a tooltip too'>
+	| aWorkSession aScripter aRow aState aHeader |
+	aWorkSession := GtLWorkbenchExamples new crashedImageWithLiveAgent.
+	aScripter := self
+			scripterOn: (GtLWorkbenchListElement new workbench: aWorkSession workbench)
+			model: aWorkSession workbench.
+	aRow := (aScripter element query // GtLWorkSessionRowElement) anyOne.
+	self
+		assert: aWorkSession glanceStatus reason size > GtLWorkSessionRowElement stateCharacters.
+	self assert: (aRow stateText endsWith: '…').
+	self
+		assert: aRow stateText size
+		equals: GtLWorkSessionRowElement stateCharacters.
+	aState := (aRow query // #'row-state') anyOne.
+	self assert: (aState aptitude isKindOf: BrGlamorousWithExplicitTooltipAptitude).
+	self
+		assert: aState children first height > (2 * 12)
+		description: [ 'the state wraps onto a second line' ].
+	self
+		assert: (GtLWorkSessionRowElement cutStateText: 'Stopped · the image saved and quit')
+		equals: 'Stopped · the image saved and quit'.
+	aHeader := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	self
+		assert: ((aHeader query // #'header-state-reason') anyOne aptitude children
+				anySatisfy: [ :each | each isKindOf: BrGlamorousWithExplicitTooltipAptitude ]).
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'list' }
@@ -1320,7 +1396,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 	self
 		assert: aRow shownLines
 		equals: {aWorkSession title.
-				aWorkSession status label.
+				aWorkSession glanceStatus reason.
 				aRow detailsText}.
 	self
 		assert: (aRow shownLines noneSatisfy: [ :each | each includesSubstring: 'hash order' ]).
@@ -1328,7 +1404,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 	aTranscript := anAnswered agentHome / 'transcript.jsonl'.
 	aTranscript
 		writeStreamDo: [ :aStream | 
-			(GtLWorkbenchExamples new conversationTranscriptLines first: 7)
+			(GtLClaudeTranscriptRecords new twoTurnsTheSecondRunning first: 7)
 				do: [ :each | 
 					aStream
 						nextPutAll: each;
@@ -1356,7 +1432,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 	aWorking := GtLWorkSessionRowElement new
 			workSession: GtLWorkbenchExamples new workSessionWithConversation.
 	self
-		assert: (aWorking shownLines includes: 'running mcp__gt-image__examplesInClassesRun').
+		assert: (aWorking shownLines includes: 'running gt-image: examplesInClassesRun').
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -1380,8 +1456,7 @@ GtLWorkbenchScripterExamples >> listShowsWorkSessions [
 	self
 		assert: (aList rows collect: [ :each | each titleText ]) asArray
 		equals: #('Fix the debugger' 'Review the parser').
-	self
-		assert: (aList rows allSatisfy: [ :each | each stateText = 'Running · agent working' ]).
+	self assert: (aList rows allSatisfy: [ :each | each stateText isEmpty ]).
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -1809,6 +1884,7 @@ GtLWorkbenchScripterExamples >> profileToggleShowsTheSelectedProfile [
 GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-14.2 agent-workbench/client-3.8 progress shows the steps, the toolbar is hidden while busy, Cancel stops the operation'>
+	<gtLRequirement: 'agent-workbench/request-15.7 a cancelled creation is Incomplete, not Failed, and the header says at which step it was cancelled'>
 	| aWorkbench aRunner aWaiter anOperation aScripter aHeader aProgress |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRunner := aWorkbench environment processRunner.
@@ -1851,6 +1927,11 @@ GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 	self assert: (aRunner processesOfKind: #long) isEmpty.
 	self assert: aProgress operation isNil.
 	self assert: aHeader toolbarIds notEmpty.
+	self assert: anOperation workSession glanceStatus key equals: #incomplete.
+	self
+		assert: (anOperation workSession status reason beginsWith: 'creation cancelled at ')
+		description: [ anOperation workSession status reason ].
+	self assert: aHeader stateReasonText equals: anOperation workSession status reason.
 	^ aScripter
 ]
 
@@ -1953,7 +2034,7 @@ GtLWorkbenchScripterExamples >> requestFormSendsTheChangesTheProfileSays [
 	aWorkbench addCheckpointNamed: 'Before the fix'.
 	aSpec := GtLWorkbenchProfile
 			claudeInTerminalTemplateFrom: GtLWorkbenchExamples new fakeInstallationSource.
-	aSpec codeTransfer: GtLEpiceaCodeTransfer all.
+	aSpec codeTransfer: GtLSendAtStartCodeTransfer all.
 	aSpec startupSteps addFirst: GtLApplySentChangesStep new.
 	aWorkbench
 		addProfile: (GtLWorkbenchProfile
@@ -1971,9 +2052,9 @@ GtLWorkbenchScripterExamples >> requestFormSendsTheChangesTheProfileSays [
 			aStep
 				label: 'Send no changes';
 				id: #'sendChanges-none' ].
-	self assert: aForm request settings codeTransfer formChoice equals: #none.
+	self assert: aForm request draftSpec codeTransfer formChoice equals: #none.
 	self
-		assert: (aForm request settings startupSteps
+		assert: (aForm request draftSpec startupSteps
 				noneSatisfy: [ :each | each appliesSentChanges ]).
 	self assert: ((self previewTextsOf: aForm) includes: 'Send changes') not.
 	aScripter
@@ -1983,7 +2064,7 @@ GtLWorkbenchScripterExamples >> requestFormSendsTheChangesTheProfileSays [
 				id: #'sendChanges-afterCheckpoint' ].
 	aScripter pulseUntilReady.
 	self
-		assert: aForm request settings codeTransfer formText
+		assert: aForm request draftSpec codeTransfer formText
 		equals: 'Before the fix'.
 	self assert: aForm sendChangesField choice equals: #afterCheckpoint.
 	self
@@ -2109,6 +2190,22 @@ GtLWorkbenchScripterExamples >> restoreListsEveryConversationAndCopiesItsResumeL
 				id: #'copy-resume-3' ].
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> rowSaysTheRunningToolOnce [
+	"A list row says what the agent does now only when its state line does not say it already: the running tool is said once, as in the header."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the words of the views, menus and composer are said once and plainly'>
+	| aRow |
+	aRow := GtLWorkSessionRowElement new
+			workSession: GtLWorkbenchExamples new workSessionWithConversation.
+	self
+		assert: (aRow shownLines
+				count: [ :each | each = 'running gt-image: examplesInClassesRun' ])
+		equals: 1.
+	^ aRow
 ]
 
 { #category : 'examples' }
@@ -2353,7 +2450,7 @@ GtLWorkbenchScripterExamples >> stateChangeRepaintsOnlyItsRow [
 	aScripter pulseUntilReady.
 	self assert: theRows first repaints > theRepaints first.
 	self assert: theRows second repaints equals: theRepaints second.
-	self assert: theRows first stateText equals: 'Running · agent waiting for you'.
+	self assert: theRows first stateText equals: 'waiting for your prompt'.
 	^ aScripter
 ]
 
@@ -2562,10 +2659,10 @@ GtLWorkbenchScripterExamples >> viewsUnderTheHeaderFollowTheStatus [
 		assert: (theTexts includes: aWorkSession status label)
 		description: [ theTexts printString ].
 	self assert: (theTexts noneSatisfy: [ :each | each beginsWith: 'Running' ]).
-	self selectTab: 'Gates' in: aScripter.
+	self selectTab: 'Actions' in: aScripter.
 	theTexts := self visibleViewTextsIn: aScripter.
 	self
-		assert: (theTexts anySatisfy: [ :each | each includesSubstring: '(now Stopped' ])
+		assert: (theTexts anySatisfy: [ :each | each beginsWith: 'needs Running' ])
 		description: [ theTexts printString ].
 	self
 		assert: (theTexts noneSatisfy: [ :each | each includesSubstring: 'while Running' ]).
@@ -2589,7 +2686,7 @@ GtLWorkbenchScripterExamples >> visibleViewTextsIn: aScripter [
 { #category : 'examples - work session' }
 GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every toolbar button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the frequent buttons and the Lifecycle and Actions dropdowns; the state label sits right after the session name, then the state''s reason; a long title is cut before the state is pushed away'>
+	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every toolbar button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the frequent buttons and the Lifecycle and Actions dropdowns; the status badge sits right after the session name, then what the badge does not say (the status''s reason, nothing for a working agent without a running tool); a long title is cut before the state is pushed away'>
 	| theScripters aLongTitle |
 	aLongTitle := 'A very long work session title that does not fit into the header of a pane'.
 	theScripters := {GtLWorkbenchExamples new stoppedWorkSession.
@@ -2607,11 +2704,9 @@ GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton
 				self assert: aHeader titleLabel text asString equals: aWorkSession title.
 				self assert: aHeader titleLabel width > 100.
 				self assert: aHeader details isExpanded not.
-				self
-					assert: aHeader stateText
-					equals: aWorkSession glanceStatus label , ' · ' , aWorkSession status reason.
+				self assert: aHeader stateText equals: aWorkSession glanceStatus printString.
 				theRight := aHeader boundsInSpace right - aHeader padding right.
-				aReason := (aHeader query // #'header-state-reason') anyOne.
+				aReason := aHeader stateReasonPane.
 				self
 					assert: aHeader badge boundsInSpace left >= aHeader titleLabel boundsInSpace right.
 				self assert: aHeader badge boundsInSpace right <= theRight.

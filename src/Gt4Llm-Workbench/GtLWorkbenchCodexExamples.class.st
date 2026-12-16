@@ -84,7 +84,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				commandLineFor: aRun
 				conversation: aConversation
 				in: aWorkSession
-				resume: false)
+				continuing: false)
 		equals: '''codex'' -C ''' , aFolder fullName
 				, ''' -a on-request -s workspace-write -- "$(cat ''' , aPrompt , ''')"'.
 	aKind settings
@@ -99,13 +99,13 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				commandLineFor: aRun
 				conversation: aConversation
 				in: aWorkSession
-				resume: false)
+				continuing: false)
 		equals: '''codex'' -C ''' , aFolder fullName
 				, ''' -m gpt-5.5 -a never -s danger-full-access -c ''model_reasoning_effort="high"'' --search --dangerously-bypass-hook-trust -- "$(cat '''
 				, aPrompt , ''')"'.
 	aKind settings bypassesHookTrust: false.
 	aLine := aKind
-			commandLineResuming: true
+			commandLineContinuing: true
 			conversationId: '019a-77'
 			folder: aFolder
 			prompt: nil
@@ -116,7 +116,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				, ''' -m gpt-5.5 -a never -s danger-full-access -c ''model_reasoning_effort="high"'' --search'.
 	self
 		assert: (aKind
-				commandLineResuming: true
+				commandLineContinuing: true
 				conversationId: nil
 				folder: aFolder
 				prompt: nil
@@ -126,7 +126,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 	aKind setup: (GtLCodexHomeConfigSetup new codexHome: aKind setup codexHome).
 	self
 		assert: (aKind
-				commandLineResuming: false
+				commandLineContinuing: false
 				conversationId: nil
 				folder: aFolder
 				prompt: nil
@@ -185,16 +185,16 @@ GtLWorkbenchCodexExamples >> codexHomeSignInTypeStillReadsItsOlderName [
 					at: 'codexSignInTypes' put: #('agentFolder' 'plain');
 					yourself).
 	self
-		assert: (aRead settings signInTypesOf: GtLCodexAgentKind)
+		assert: (aRead settings setupTypesOf: GtLCodexAgentKind)
 		equals: #(#codexHome #plain).
-	aWorkbench := GtLWorkbenchSignInTypesExamples new defaultWorkbench.
+	aWorkbench := GtLWorkbenchSetupTypesExamples new defaultWorkbench.
 	self
 		assert: (aWorkbench changeSettingAt: #codexSignInTypes to: 'agentFolder, plain') isNil.
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLCodexAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLCodexAgentKind)
 		equals: #(#codexHome #plain).
 	self
-		assert: (aWorkbench offeredSignInTypeClassesOf: GtLCodexAgentKind)
+		assert: (aWorkbench offeredSetupTypeClassesOf: GtLCodexAgentKind)
 		equals: {GtLCodexHomeConfigSetup.
 				GtLPlainCodexSetup}.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -237,7 +237,7 @@ GtLWorkbenchCodexExamples >> codexHooksAreWrittenOnlyWhenChosen [
 					commandLineFor: each currentRun
 					conversation: each currentConversation
 					in: each
-					resume: false ].
+					continuing: false ].
 	self
 		assert: (theLines
 				collect: [ :each | each includesSubstring: '--dangerously-bypass-hook-trust' ])
@@ -300,6 +300,71 @@ GtLWorkbenchCodexExamples >> codexIsAnAgentKindWithItsOwnSignInTypes [
 	^ aRequest
 ]
 
+{ #category : 'examples - mcp' }
+GtLWorkbenchCodexExamples >> codexMcpEntriesAreExactOrRefusedWithTheReason [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 Codex gets an MCP server exactly as configured or refuses it with the reason: a literal stdio variable goes into env, a variable of its own name into env_vars, an Authorization Bearer ${NAME} header into bearer_token_env_var; a renamed or partial reference is refused, since Codex expands no ${NAME}'>
+	| aStdio aRenamed aPartial anHttp aPartialHeader aDelivery |
+	aStdio := GtLStdioMcpServer new
+			name: 'files';
+			command: 'npx';
+			arguments: #('files-mcp');
+			environmentAt: 'FILES_KEY' put: '${FILES_KEY}';
+			environmentAt: 'MODE' put: 'fast';
+			yourself.
+	self
+		assert: ((aStdio codexEntryIn: nil) at: 'env') associations asArray
+		equals: {'MODE' -> 'fast'}.
+	self assert: ((aStdio codexEntryIn: nil) at: 'env_vars') equals: #('FILES_KEY').
+	self assert: aStdio codexRefusalReason isNil.
+	aRenamed := GtLStdioMcpServer new
+			name: 'files';
+			command: 'npx';
+			environmentAt: 'FILES_KEY' put: '${OTHER_SECRET}';
+			yourself.
+	self
+		assert: aRenamed codexRefusalReason
+		equals: 'FILES_KEY of the MCP server files is ${OTHER_SECRET}: Codex forwards a variable only under its own name (FILES_KEY=${FILES_KEY})'.
+	aPartial := GtLStdioMcpServer new
+			name: 'files';
+			command: 'npx';
+			arguments: #('--key=${FILES_KEY}');
+			yourself.
+	self
+		assert: (aPartial codexRefusalReason includesSubstring: 'cannot expand it').
+	anHttp := GtLHttpMcpServer new
+			name: 'github';
+			url: 'https://example.com/mcp';
+			header: 'Authorization' value: 'Bearer ${API_TOKEN}';
+			header: 'X-Team' value: 'core';
+			yourself.
+	self
+		assert: ((anHttp codexEntryIn: nil) at: 'bearer_token_env_var')
+		equals: 'API_TOKEN'.
+	self
+		assert: ((anHttp codexEntryIn: nil) at: 'http_headers') associations asArray
+		equals: {'X-Team' -> 'core'}.
+	self assert: anHttp codexRefusalReason isNil.
+	aPartialHeader := GtLHttpMcpServer new
+			name: 'github';
+			url: 'https://example.com/mcp';
+			header: 'X-Token' value: 'token ${API_TOKEN}';
+			yourself.
+	self
+		assert: aPartialHeader codexRefusalReason
+		equals: 'the header X-Token of the MCP server github is token ${API_TOKEN}: Codex takes a header from the agent environment only as one ${NAME}, or Bearer ${NAME} for Authorization'.
+	aDelivery := GtLCodexAgentKind new mcpDelivery.
+	self
+		assert: (aDelivery
+				problemsOfMcpServers: {aStdio.
+						aRenamed.
+						anHttp.
+						aPartialHeader}
+				in: GtLTerminalLaunchMode new) size
+		equals: 2.
+	^ aRenamed
+]
+
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexMcpServersAreApprovedWhenTheRunActsWithoutAsking [
 	<gtExample>
@@ -345,11 +410,16 @@ GtLWorkbenchCodexExamples >> codexNotesAndProblems [
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: #('the Codex executable /opt/missing/codex does not exist').
 	aRequest agentKind executable: nil.
-	aLogin := aRequest agentKind setup loginIn: aWorkbench.
+	aLogin := (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench) open.
 	self
 		assert: aLogin scriptText lines last
 		equals: 'exec env CODEX_HOME=''' , aHome fullName , ''' ''codex'' login'.
 	self assert: aLogin scriptFile exists.
+	aRequest agentKind executable: '/opt/tools/codex-beta'.
+	self
+		assert: (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench) scriptText lines last
+		equals: 'exec env CODEX_HOME=''' , aHome fullName , ''' ''/opt/tools/codex-beta'' login'.
+	aRequest agentKind executable: nil.
 	aRequest useCodexSetupChoice: #codexHome.
 	self assert: aRequest lastRefusal isNil.
 	self
@@ -405,7 +475,7 @@ GtLWorkbenchCodexExamples >> codexPromptGoesAfterTheEndOfTheOptions [
 			commandLineFor: aWorkSession currentRun
 			conversation: aWorkSession currentConversation
 			in: aWorkSession
-			resume: false.
+			continuing: false.
 	self assert: (aClaudeLine includesSubstring: ' -- ') not.
 	^ aFile
 ]
@@ -470,6 +540,24 @@ GtLWorkbenchCodexExamples >> codexRequest [
 	aRequest useCodexInTerminal.
 	self assert: aRequest lastRefusal isNil.
 	^ aRequest
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexExamples >> codexSummaryLeavesOutWhatTheCodexHomeGives [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the summary of a Codex agent kind (as profiles show it) names what its sign-in type passes: with the type that leaves the model to the Codex home it says so and names no model and no effort'>
+	| aKind |
+	aKind := GtLCodexAgentKind new.
+	aKind setup: GtLCodexHomeConfigSetup new.
+	aKind settings
+		model: 'gpt-5';
+		reasoningEffort: 'high'.
+	self assert: (aKind summaryText includesSubstring: 'Model from the Codex home').
+	self assert: (aKind summaryText includesSubstring: 'gpt-5') not.
+	self assert: (aKind summaryText includesSubstring: 'high') not.
+	aKind setup: GtLPlainCodexSetup new.
+	self assert: (aKind summaryText includesSubstring: 'gpt-5 · high').
+	^ aKind
 ]
 
 { #category : 'examples' }
@@ -584,7 +672,7 @@ GtLWorkbenchCodexExamples >> editsOfOneAgentAreRefusedForTheOther [
 	aRequest useMcpDeliveryChoice: #agentFolder.
 	self
 		assert: aRequest lastRefusal text
-		equals: 'Codex gets its MCP servers one way only, The agent folder''s .codex/config.toml (#codexConfig): #agentFolder is not one'.
+		equals: 'Codex gets its MCP servers one way only: the agent folder''s .codex/config.toml (its one MCP delivery, codexConfig), not agentFolder'.
 	aRequest useMcpDeliveryChoice: #codexConfig.
 	self assert: aRequest lastRefusal isNil.
 	aRequest useClaudeInTerminal.
@@ -595,6 +683,28 @@ GtLWorkbenchCodexExamples >> editsOfOneAgentAreRefusedForTheOther [
 		assert: aClaudeRequest lastRefusal text
 		equals: 'the agent of this request is not Codex: it has no Codex settings'.
 	self assert: (aClaudeRequest offeredChoicesOf: #codexSetup) isEmpty.
+	^ aRequest
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexExamples >> headersHelperIsRefusedForCodexInTerminal [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 Codex reads its MCP servers from .codex/config.toml, which cannot carry a headers helper: a Codex request in Terminal with such a server is refused with the reason, and the server''s Configuration view says so in its Codex part'>
+	| aRequest aServer |
+	aRequest := self codexRequest.
+	aServer := GtLHttpMcpServer new
+			name: 'entra';
+			url: 'https://tools.example.com/mcp';
+			headersHelper: '.claude/helpers/entra-token.sh';
+			yourself.
+	self assert: (aRequest addMcpServerConfiguration: aServer) lastRefusal isNil.
+	self
+		assert: (aRequest validate collect: [ :each | each text ]) asArray
+		equals: #('the headers helper of the MCP server entra needs Claude Code in Terminal: Codex''s .codex/config.toml cannot carry it').
+	self
+		assert: (aServer configurationText
+				includesSubstring: 'Codex in Terminal (.codex/config.toml):' , String cr
+						, 'the headers helper of the MCP server entra needs Claude Code in Terminal').
 	^ aRequest
 ]
 
@@ -680,6 +790,23 @@ GtLWorkbenchCodexExamples >> hooksFileNoLongerChosenIsRemovedAtRefresh [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchCodexExamples >> profileWithTheModelFromTheCodexHomeSaysSoOnce [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a profile whose Codex sign-in type leaves the model to the Codex home says so once in its description, then the settings Codex gets'>
+	| aProfile aText |
+	aProfile := GtLWorkbenchProfile localBuildWithCodexInTerminal.
+	aProfile template agentKind setup: GtLCodexHomeConfigSetup new.
+	aText := aProfile descriptionText.
+	self
+		assert: aText lines last
+		equals: 'Agent: Codex · Model from the Codex home · on-request · workspace-write'.
+	self
+		assert: (aText asLowercase allRangesOfSubstring: 'model from the codex home') size
+		equals: 1.
+	^ aProfile
+]
+
+{ #category : 'examples' }
 GtLWorkbenchCodexExamples >> projectConfigurationNamesSecretsOnlyByName [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 the run''s .codex/config.toml is TOML with one table per MCP server: url for HTTP, command and args for stdio; the environment of a stdio server and a header that is one ${NAME} go by name only, so no value of the agent environment is written into the file'>
@@ -694,30 +821,24 @@ GtLWorkbenchCodexExamples >> projectConfigurationNamesSecretsOnlyByName [
 					at: 'mcp_servers'
 						put: (OrderedDictionary new
 								at: 'gt_8390'
-									put: (aKind
-											projectEntryFrom: (GtLSessionImageMcpServer claudeEntryAt: 'http://127.0.0.1:8390/'));
+									put: ((GtLSessionImageMcpServer
+											service: (GtLServiceSpec mcp
+													port: 8390;
+													yourself)) codexEntryIn: nil);
 								at: 'github'
-									put: (aKind
-											projectEntryFrom: (OrderedDictionary new
-													at: 'type' put: 'http';
-													at: 'url' put: 'https://example.com/mcp';
-													at: 'headers'
-														put: (OrderedDictionary new
-																at: 'X-Token' put: '${GITHUB_TOKEN}';
-																at: 'X-Team' put: 'gt "core"';
-																yourself);
-													yourself));
+									put: ((GtLHttpMcpServer new
+											name: 'github';
+											url: 'https://example.com/mcp';
+											header: 'X-Token' value: '${GITHUB_TOKEN}';
+											header: 'X-Team' value: 'gt "core"';
+											yourself) codexEntryIn: nil);
 								at: 'files tool'
-									put: (aKind
-											projectEntryFrom: (OrderedDictionary new
-													at: 'type' put: 'stdio';
-													at: 'command' put: 'npx';
-													at: 'args' put: #('-y' 'files-mcp');
-													at: 'env'
-														put: (OrderedDictionary new
-																at: 'FILES_KEY' put: '${FILES_KEY}';
-																yourself);
-													yourself));
+									put: ((GtLStdioMcpServer new
+											name: 'files tool';
+											command: 'npx';
+											arguments: #('-y' 'files-mcp');
+											environmentAt: 'FILES_KEY' put: '${FILES_KEY}';
+											yourself) codexEntryIn: nil);
 								yourself);
 					yourself).
 	self
@@ -726,7 +847,7 @@ GtLWorkbenchCodexExamples >> projectConfigurationNamesSecretsOnlyByName [
 web_search = "live"
 
 [mcp_servers.gt_8390]
-url = "http://127.0.0.1:8390/"
+url = "http://localhost:8390/"
 
 [mcp_servers.github]
 url = "https://example.com/mcp"

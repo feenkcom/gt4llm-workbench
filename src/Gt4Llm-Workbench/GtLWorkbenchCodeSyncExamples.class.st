@@ -159,7 +159,7 @@ GtLWorkbenchCodeSyncExamples >> changeCodeSyncPageSaysWhatEachChoiceDoes [
 			model: aPage.
 	theTexts := (aScripter element query // BrLabel) all
 			collect: [ :each | each text asString ].
-	self assert: (theTexts includes: 'Push only when the image''s is older (now)').
+	self assert: (theTexts includes: 'Push when the image''s code is older (now)').
 	GtLWorkbenchScripterExamples new click: #'choose-push' in: aScripter.
 	self assert: aWorkSession spec codeSync class equals: GtLPushCodeSync.
 	self assert: (aPage outcome beginsWith: 'Push the manager''s code').
@@ -182,7 +182,8 @@ GtLWorkbenchCodeSyncExamples >> chosenCodeSyncWinsOverTheImageSourcesDefault [
 	aRequest useReleaseImage: 'v1.2.4'.
 	self assert: aRequest codeSync class equals: GtLNoCodeSync.
 	self
-		assert: ((aRequest useCodeSyncChoice: #sometimes) lastRefusal text includesSubstring: '#pushWhenOlder').
+		assert: ((aRequest useCodeSyncChoice: #sometimes) lastRefusal text
+				includesSubstring: 'pushWhenOlder').
 	aWorkbench := self workbenchWithFirstRelease: 'v1.2.0'.
 	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
 		codeSync: GtLPushCodeSync new.
@@ -424,8 +425,8 @@ GtLWorkbenchCodeSyncExamples >> keptWorkbenchCodeStillLoadsAClientPackageTheImag
 	aRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.2.3';
 			yourself.
-	aRequest settings
-		bootstrapPackages: (aRequest settings bootstrapPackages copyWith: 'Client-Startup').
+	aRequest draftSpec
+		bootstrapPackages: (aRequest draftSpec bootstrapPackages copyWith: 'Client-Startup').
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aRunner loadedPackageNames equals: #('Client-Startup').
@@ -744,7 +745,8 @@ GtLWorkbenchCodeSyncExamples >> releaseWithTheWorkbenchKeepsItsCodeAndWritesItsF
 	self assert: aSpec writesBuiltInConfigurationInTheImage.
 	self assert: (self problemTextsOf: aRequest from: 'Workbench code') isEmpty.
 	self
-		assert: (aRequest codeSyncOutcome includesSubstring: 'only when the image''s is older').
+		assert: (aRequest codeSyncOutcome
+				includesSubstring: 'only when the image''s code is older').
 	^ aRequest
 ]
 
@@ -814,7 +816,8 @@ GtLWorkbenchCodeSyncExamples >> workbenchCodeIsAChoiceOfTheForm [
 	self
 		assert: (aScripter element query // #'code-sync-pushWhenOlder') anyOne isActivated.
 	aCaption := (aScripter element query // #codeSyncCaption) anyOne text asString.
-	self assert: (aCaption includesSubstring: 'only when the image''s is older').
+	self
+		assert: (aCaption includesSubstring: 'only when the image''s code is older').
 	self assert: (aCaption includesSubstring: 'v1.2.3 is not older than v1.2.0').
 	self assert: (aForm imageSummary includesSubstring: 'pushed') not.
 	GtLWorkbenchRequestFormExamples new click: #'code-sync-none' in: aScripter.

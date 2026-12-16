@@ -98,21 +98,6 @@ GtLWorkbenchExamples >> commandLineOf: aWorkSession [
 		contents lines detect: [ :each | each beginsWith: 'exec ' ]
 ]
 
-{ #category : 'agents' }
-GtLWorkbenchExamples >> conversationTranscriptLines [
-	"Two turns as Claude Code writes them: the first with a text, a failed Bash call, an MCP call and the answer; the second still running its first tool call."
-
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:05Z","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking at the filter."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:06Z","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls src","description":"List the sources"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:00:08Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"No such file","is_error":true}]}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:10Z","message":{"id":"m2","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t2","name":"mcp__gt-image__compileMethods","input":{"methods":[]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"compiled"}]}]}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:30Z","message":{"id":"m3","model":"claude-opus-5-5","content":[{"type":"text","text":"Fixed: the filter now keeps the example frames."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:05:00Z","message":{"role":"user","content":"Run the examples"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:05:02Z","message":{"id":"m4","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t3","name":"mcp__gt-image__examplesInClassesRun","input":{"classNames":["GtFooExamples"]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'}
-]
-
 { #category : 'status' }
 GtLWorkbenchExamples >> crashedImageWithLiveAgent [
 	<gtExample>
@@ -167,7 +152,7 @@ GtLWorkbenchExamples >> existingInstallationRequestAsksForBothFolders [
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: #('choose the existing installation: a folder with a .image file' 'choose the existing agent folder').
 	(aFileSystem / 'images' / 'gt-dev') ensureCreateDirectory.
-	aRequest imageSource: (GtLInPlaceImageSource path: '/images/gt-dev').
+	aRequest imageSource: (GtLExistingInstallationImageSource path: '/images/gt-dev').
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray first
 		equals: 'no .image file in /images/gt-dev'.
@@ -317,7 +302,7 @@ GtLWorkbenchExamples >> memoryWorkbench [
 		imageStartTimeout: 2 seconds;
 		channelTimeout: 300 milliSeconds;
 		bedrockAwsRegion: 'eu-central-1';
-		signInTypesOf: GtLClaudeCodeAgentKind put: #(#bedrock #agentFolder).
+		setupTypesOf: GtLClaudeCodeAgentKind put: #(#bedrock #agentFolder).
 
 	aWorkbench addProfile: self fakeProfile.
 	self assert: aWorkbench workSessions isEmpty.
@@ -396,6 +381,23 @@ GtLWorkbenchExamples >> requestIn: aWorkbench [
 		yourself
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchExamples >> resourcesNotYetMeasuredShowADash [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the Resources view shows a dash for the memory and disk of a work session not measured yet, not a blank cell'>
+	| aWorkSession aView |
+	aWorkSession := self createdWorkSession.
+	self assert: aWorkSession resources isNil.
+	aView := aWorkSession workbench gtResourcesFor: GtPhlowEmptyView new.
+	self
+		assert: (#('Memory' 'Disk')
+				collect: [ :aTitle | 
+					((aView columns detect: [ :each | each title asString = aTitle ])
+						formatComputation cull: aWorkSession) asString ])
+		equals: (Array new: 2 withAll: GtLWorkbench notMeasuredText).
+	^ aView
+]
+
 { #category : 'fixtures' }
 GtLWorkbenchExamples >> secondManagerOn: aWorkbench [
 	"A second manager on the same root, as another image makes it: not activated, its catalog not scanned yet."
@@ -426,7 +428,7 @@ GtLWorkbenchExamples >> secondManagerOnTheSameRootIsReadOnly [
 	self assert: aScanned stopImage isRefused.
 	self
 		assert: (aScanned queue lastOperation refusalReason
-				includesSubstring: 'another manager holds the lease').
+				includesSubstring: 'another GT image manages these sessions').
 	aCreate := aSecond
 			create: ((GtLWorkSessionRequest
 					workbench: aSecond
@@ -485,18 +487,6 @@ GtLWorkbenchExamples >> stoppedWorkSession [
 	^ aWorkSession
 ]
 
-{ #category : 'fixtures' }
-GtLWorkbenchExamples >> transcriptLines [
-	"Records as Claude Code writes them: a user prompt, an assistant message in two records with the same id and usage, a tool result, an AI title and a record type the reader does not know."
-
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","version":"2.1.334","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:05Z","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:06Z","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Agent","input":{"description":"Find the filter"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
-		'{"type":"ai-title","aiTitle":"Debugger stack filter"}'.
-		'{"type":"user","timestamp":"2026-12-02T10:01:00Z","message":{"role":"user","content":[{"type":"tool_result","content":"done"}]}}'.
-		'{"type":"api-request-shape","whatever":1}'}
-]
-
 { #category : 'status' }
 GtLWorkbenchExamples >> unresponsiveImage [
 	"The image stops answering after its Start handed it over: the process lives, the channel was lost and a new one times out. A Start whose channel never answers stops its own image instead (see GtLWorkbenchLifecycleExamples>>startHandsTheImageOverOnlyAtItsVerifiedControlChannel)."
@@ -541,7 +531,7 @@ GtLWorkbenchExamples >> workSessionWithConversation [
 	aTranscript := aWorkSession agentHome / 'transcript.jsonl'.
 	aTranscript
 		writeStreamDo: [ :aStream | 
-			self conversationTranscriptLines
+			GtLClaudeTranscriptRecords new twoTurnsTheSecondRunning
 				do: [ :each | 
 					aStream
 						nextPutAll: each;

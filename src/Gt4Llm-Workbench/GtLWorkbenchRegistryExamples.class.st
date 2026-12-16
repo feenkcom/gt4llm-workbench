@@ -155,9 +155,9 @@ GtLWorkbenchRegistryExamples >> clientKindSource [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchRegistryExamples >> everyKindIncludingCreateBuildsItsPlanThroughTheRegistry [
+GtLWorkbenchRegistryExamples >> everyKindIncludingCreateBuildsItsStepsThroughTheRegistry [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 every kind of the registry, Create too, builds its steps through a plan object of its family; the work session keeps no step builder; an operation''s kind is the registry''s kind object and its kindKey the Symbol'>
+	<gtLRequirement: 'agent-workbench/rule-4 every kind of the registry, Create too, builds its steps through a step builder of its family; the work session keeps no step builder; an operation''s kind is the registry''s kind object and its kindKey the Symbol'>
 	| aRequest aPreview aRegistry anOperation |
 	aRequest := GtLWorkbenchExamples new request.
 	aRegistry := aRequest workbench registry.
@@ -176,8 +176,8 @@ GtLWorkbenchRegistryExamples >> everyKindIncludingCreateBuildsItsPlanThroughTheR
 					(each includesSubstring: 'StepsTo:')
 						or: [ (each includesSubstring: 'StepTo:') or: [ each beginsWith: 'createOperation' ] ] ]).
 	self
-		assert: (#(#GtLImageStart #GtLImageStop #GtLImageWorlds #GtLServiceChange #GtLAgentStart #GtLAgentStop #GtLProblemInspection #GtLWorkSessionCreation)
-				allSatisfy: [ :each | (self class environment at: each) inheritsFrom: GtLWorkSessionPlan ]).
+		assert: (#(#GtLImageStartStepBuilder #GtLImageStopStepBuilder #GtLImageWorldsStepBuilder #GtLServiceChangeStepBuilder #GtLAgentStartStepBuilder #GtLAgentStopStepBuilder #GtLProblemInspectionStepBuilder #GtLWorkSessionCreationStepBuilder #GtLImageRefreshStepBuilder)
+				allSatisfy: [ :each | (self class environment at: each) inheritsFrom: GtLOperationStepBuilder ]).
 	^ anOperation
 ]
 
@@ -217,13 +217,13 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 		assert: theKeys asArray
 		equals: #(#launchAgent #resumeAgent #continueFromStopped #answerPermission #applyGatheredChanges #syncChanges #changeCodeSync).
 	self
-		assert: ((aRegistry kindAt: #launchAgent) defaultArgumentsFor: aWorkSession) isResume
+		assert: ((aRegistry kindAt: #launchAgent) defaultArgumentsFor: aWorkSession) isContinuation
 				not.
 	self
-		assert: ((aRegistry kindAt: #resumeAgent) defaultArgumentsFor: aWorkSession) isResume.
+		assert: ((aRegistry kindAt: #resumeAgent) defaultArgumentsFor: aWorkSession) isContinuation.
 	self
 		assert: ((aRegistry kindAt: #continueFromStopped) defaultArgumentsFor: aWorkSession)
-				isResume.
+				isContinuation.
 	self
 		assert: ((aRegistry kindAt: #applyGatheredChanges) defaultArgumentsFor: aWorkSession)
 				isNil.

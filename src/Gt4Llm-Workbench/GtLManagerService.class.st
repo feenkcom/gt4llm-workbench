@@ -30,7 +30,7 @@ GtLManagerService >> gtAgentFolderFor: aView [
 		question: 'Where is the manager agent''s folder, did Serve keep the user''s CLAUDE.md and edits, and which skills does it hold?';
 		items: [ aFolder := GtLAgentFolder directory: aDirectory.
 			{'Folder' -> aDirectory fullName.
-				'Instructions' -> (workbench managerAgentFolderNoteOf: aFolder).
+				'Instructions' -> (workbench managerAgent instructionsNoteOf: aFolder).
 				'Skills' -> (workbench managerAgent skillsNoteOf: aFolder)} ];
 		column: 'Fact'
 			text: [ :each | each key ]
@@ -84,7 +84,7 @@ GtLManagerService >> restore [
 	server isRunning ifTrue: [ ^ self ].
 	server port: aPort.
 	server start.
-	workbench prepareManagerAgentFolderForMcpPort: aPort
+	workbench managerAgent prepareFolderForMcpPort: aPort
 ]
 
 { #category : 'accessing' }
@@ -112,7 +112,7 @@ GtLManagerService >> startOnPort: aPort [
 	"Serves the manager tools on aPort and points the manager agent folder at it. The service is an entry point: it activates its workbench through the gate (lease, trash sweep, scan, monitor), which refuses the image's own workbench while it is not enabled, and records its port in the settings, so the next activation restores it. Again on a running server: stopped first."
 
 	| aGate |
-	aGate := GtLWorkbenchActivation gateOf: workbench.
+	aGate := GtLWorkbenchActivation entryGateOf: workbench.
 	aGate activatedWorkbench
 		ifNil: [ ^ self error: aGate notActivatedReason , '; no manager tools are served' ].
 	server stop.
@@ -120,7 +120,7 @@ GtLManagerService >> startOnPort: aPort [
 	server start.
 	workbench settings managerMcpPort: aPort.
 	workbench saveSettings.
-	^ workbench prepareManagerAgentFolderForMcpPort: aPort
+	^ workbench managerAgent prepareFolderForMcpPort: aPort
 ]
 
 { #category : 'actions' }

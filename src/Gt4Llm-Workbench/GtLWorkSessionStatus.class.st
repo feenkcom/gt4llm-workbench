@@ -37,19 +37,28 @@ GtLWorkSessionStatus class >> facts: aFacts busy: anOperation capabilities: aCap
 
 { #category : 'accessing' }
 GtLWorkSessionStatus >> agentLabel [
-	^ {#none -> 'no agent'.
-		#starting -> 'agent starting'.
-		#working -> 'agent working'.
-		#waitingForYou -> 'agent waiting for you'.
-		#needsPermission -> 'agent needs permission'.
-		#unknown -> 'agent liveness unknown'.
-		#ended -> 'agent ended'.
-		#launchFailed -> 'agent launch failed'} asDictionary at: agentState
+	"The agent's state as a reason of the image's state (label), in the same words as agentStateLabel."
+
+	agentState = #none ifTrue: [ ^ self agentStateLabel ].
+	^ 'agent ' , self agentStateLabel
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionStatus >> agentState [
 	^ agentState
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionStatus >> agentStateLabel [
+	"The agent's state in the words of the Details' and Overview's Agent row and of the At a glance card: what the agent does, without the word agent."
+
+	^ {#none -> 'no agent'.
+		#working -> 'working'.
+		#waitingForYou -> 'waiting for your prompt'.
+		#needsPermission -> 'needs your permission'.
+		#unknown -> 'state unknown'.
+		#ended -> 'ended'.
+		#launchFailed -> 'launch failed'} asDictionary at: agentState
 ]
 
 { #category : 'gates' }
@@ -82,22 +91,21 @@ GtLWorkSessionStatus >> capability: aKey [
 GtLWorkSessionStatus >> continueRefusal [
 	"Why the conversation cannot be continued now, in full and in a few words; nil when it can."
 
-	(self capability: #canResume)
-		ifFalse: [ ^ #('the launch mode cannot resume' 'cannot resume') ].
+	(self capability: #canContinue)
+		ifFalse: [ ^ #('the run mode cannot continue' 'cannot continue') ].
 	(self capability: #hasConversation)
-		ifFalse: [ ^ #('there is no conversation to resume' 'no conversation') ].
+		ifFalse: [ ^ #('there is no conversation to continue' 'no conversation') ].
 	self isAgentRunAlive ifFalse: [ ^ nil ].
 	(self capability: #canSendInput)
-		ifFalse: [ ^ #('an agent run is alive' 'agent running') ].
+		ifFalse: [ ^ #('an agent run is alive' 'stop the agent first') ].
 	^ self isAgentWaitingForYou
 		ifTrue: [ nil ]
-		ifFalse: [ #('the agent is working: Continue when it waits for you, or stop it' 'agent working') ]
-
+		ifFalse: [ #('the agent is working: Continue when it waits for you, or stop it' 'not while Working') ]
 ]
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> deriveAgentState [
-	"An alive run: first what the launch mode reports of the agent (an ACP session says whether it is prompting), then the latest hook event. A run that started without a prompt waits for one until the user sends it (#prompted)."
+	"An alive run: first what the launch mode reports of the agent (an ACP session says whether it is prompting), then whether the user interrupted the turn of the latest prompt (Claude Code runs no hook on an interrupt), then the latest hook event. At a start the agent waits for a prompt when the run has none, or when it ended a turn or the conversation since its latest prompt (it went back to an earlier conversation, GtLAgentRun>>#waitsForAPromptAfterStart); after the agent ended its conversation (/clear) it waits until the next one starts."
 
 	| anEvent aLiveness |
 	facts ifNil: [ ^ #none ].
@@ -108,18 +116,19 @@ GtLWorkSessionStatus >> deriveAgentState [
 			aLiveness needsPermission ifTrue: [ ^ #needsPermission ].
 			aLiveness isWorking
 				ifNotNil: [ :isWorking | ^ isWorking ifTrue: [ #working ] ifFalse: [ #waitingForYou ] ].
+			(self capability: #latestPromptInterrupted) ifTrue: [ ^ #waitingForYou ].
 			anEvent
 				ifNotNil: [ anEvent isPermissionRequest ifTrue: [ ^ #needsPermission ].
-					anEvent isTurnEnd ifTrue: [ ^ #waitingForYou ] ].
+					(anEvent isTurnEnd or: [ anEvent isConversationEnd ])
+						ifTrue: [ ^ #waitingForYou ] ].
 			((anEvent isNil or: [ anEvent isStart ])
-				and: [ (self capability: #currentRunHasPrompt) not ])
+				and: [ self capability: #currentRunWaitsAfterStart ])
 				ifTrue: [ ^ #waitingForYou ].
 			^ #working ].
 	(capabilities at: #lastLaunchFailed ifAbsent: [ false ])
 		ifTrue: [ ^ #launchFailed ].
 	(capabilities at: #hasRuns ifAbsent: [ false ]) ifTrue: [ ^ #ended ].
 	^ #none
-
 ]
 
 { #category : 'deriving' }
@@ -140,10 +149,10 @@ GtLWorkSessionStatus >> deriveState [
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState starting
 				reason: 'the image process is alive and has not reported ready' ].
-	facts isUnresponsive
+	facts isNotResponding
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState unresponsive
-				reason: facts unresponsiveReason ].
+				reason: facts notRespondingReason ].
 	facts isImageRunning
 		ifTrue: [ ^ self
 				state: (facts startedOutside
@@ -153,7 +162,7 @@ GtLWorkSessionStatus >> deriveState [
 	facts installationComplete
 		ifFalse: [ ^ self
 				state: GtLWorkSessionState incomplete
-				reason: 'no complete installation' ].
+				reason: self incompleteReason ].
 	facts foreignPorts
 		ifNotEmpty: [ :thePorts | 
 			^ self
@@ -201,6 +210,23 @@ GtLWorkSessionStatus >> gtGatesFor: aView [
 			text: [ :each | each gateText asRopedText foreground: Color gray ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionStatus >> imageLabel [
+	"The image's state in words: the state, and its reason unless the image runs, where the reason is the agent's state (agentLabel), which the Agent row says."
+
+	^ (#(#running #adopted) includes: state key)
+		ifTrue: [ state label ]
+		ifFalse: [ state label , ' · ' , reason ]
+]
+
+{ #category : 'deriving' }
+GtLWorkSessionStatus >> incompleteReason [
+	"Why the installation is not complete: how this manager's latest Create ended (cancelled or interrupted, at its step), else that there is no complete installation."
+
+	^ (capabilities at: #endedCreation ifAbsent: [ nil ])
+		ifNil: [ 'no complete installation' ]
+]
+
 { #category : 'gates' }
 GtLWorkSessionStatus >> isAgentRunAlive [
 	^ facts notNil and: [ facts agentRunAlive ]
@@ -210,6 +236,13 @@ GtLWorkSessionStatus >> isAgentRunAlive [
 GtLWorkSessionStatus >> isAgentWaitingForYou [
 	^ agentState = #waitingForYou
 
+]
+
+{ #category : 'testing' }
+GtLWorkSessionStatus >> isAgentWorking [
+	"Whether the agent is in the middle of a turn: it works, or it waits for a permission in the middle of its work."
+
+	^ #(#working #needsPermission) includes: agentState
 ]
 
 { #category : 'testing' }
@@ -265,6 +298,17 @@ GtLWorkSessionStatus >> label [
 					aStream
 						nextPutAll: ' · ';
 						nextPutAll: each ] ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionStatus >> noAnswerText [
+	"What a turn the agent did not end says: it has no answer, and why; its texts are not an answer. A turn the user interrupted says so itself (GtLTurnState class>>#interrupted)."
+
+	agentState = #unknown ifTrue: [ ^ 'answer unknown' ].
+	agentState = #ended ifTrue: [ ^ 'no answer: the agent stopped' ].
+	agentState = #launchFailed ifTrue: [ ^ 'no answer: the launch failed' ].
+	agentState = #waitingForYou ifTrue: [ ^ 'no answer: the turn did not end' ].
+	^ GtLTurnState noAnswerText
 ]
 
 { #category : 'printing' }
@@ -334,4 +378,13 @@ GtLWorkSessionStatus >> state [
 GtLWorkSessionStatus >> state: aState reason: aString [
 	state := aState.
 	reason := aString
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionStatus >> workingTurnText [
+	"What the turn the agent works on says: that it works, or waits for your permission in the middle of its work."
+
+	^ agentState = #needsPermission
+		ifTrue: [ 'waiting for your permission' ]
+		ifFalse: [ 'working…' ]
 ]

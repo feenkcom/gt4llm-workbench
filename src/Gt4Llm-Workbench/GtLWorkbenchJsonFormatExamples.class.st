@@ -16,15 +16,15 @@ GtLWorkbenchJsonFormatExamples >> aClientSubclassWithoutATypeOfItsOwnKeepsItsCla
 	<gtLRequirement: 'agent-workbench/request-9.10 a client subclass of a workbench strategy that declares no type of its own is never written as its superclass''s type: its record names its class and reads back as that class while it is loaded; the spec and the registry name the missing type as a problem, and the work session still runs'>
 	| aRecord |
 	self
-		withClassNamed: #GtLExampleUntypedIndependentTransfer
-		under: GtLIndependentCodeTransfer
+		withClassNamed: #GtLExampleUntypedNothingAtStartTransfer
+		under: GtLNothingAtStartCodeTransfer
 		do: [ :aClass | 
 			| aTransfer aDescriptor theProblems aWorkSession |
 			aRecord := aClass new asSpecDictionary.
 			self assert: (aRecord includesKey: 'type') not.
 			self
 				assert: (aRecord at: 'class')
-				equals: 'GtLExampleUntypedIndependentTransfer'.
+				equals: 'GtLExampleUntypedNothingAtStartTransfer'.
 			aTransfer := GtLCodeTransfer fromSpecDictionary: aRecord.
 			self assert: aTransfer class equals: aClass.
 			self assert: aTransfer specCopy class equals: aClass.
@@ -42,7 +42,7 @@ GtLWorkbenchJsonFormatExamples >> aClientSubclassWithoutATypeOfItsOwnKeepsItsCla
 			theProblems := aDescriptor spec typeProblems.
 			self
 				assert: theProblems
-				equals: #('GtLExampleUntypedIndependentTransfer declares no codeTransfer type of its own: its records name its class').
+				equals: #('GtLExampleUntypedNothingAtStartTransfer declares no codeTransfer type of its own: its records name its class').
 			self assert: (GtLStrategyTypes new problems includes: theProblems first).
 			aWorkSession := self createdWorkSessionWith: aClass new.
 			self assert: aWorkSession status state equals: GtLWorkSessionState running.
@@ -52,9 +52,9 @@ GtLWorkbenchJsonFormatExamples >> aClientSubclassWithoutATypeOfItsOwnKeepsItsCla
 				assert: ((((GtLAtomicFile
 						on: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName)) readJson
 						at: 'spec') at: 'codeTransfer') at: 'class')
-				equals: 'GtLExampleUntypedIndependentTransfer' ].
+				equals: 'GtLExampleUntypedNothingAtStartTransfer' ].
 	self
-		assert: (Smalltalk globals includesKey: #GtLExampleUntypedIndependentTransfer) not.
+		assert: (Smalltalk globals includesKey: #GtLExampleUntypedNothingAtStartTransfer) not.
 	self
 		assert: (GtLCodeTransfer fromSpecDictionary: aRecord) reason
 		equals: #classMissing.
@@ -129,7 +129,7 @@ GtLWorkbenchJsonFormatExamples >> aTypeVersionThatIsNotAnIntegerLeavesOnlyItsRec
 	self
 		assert: aSpec imageSource label
 		equals: 'imageSource ''release'' has a typeVersion that is not an integer: ''2'''.
-	self assert: aSpec codeTransfer class equals: GtLEpiceaCodeTransfer.
+	self assert: aSpec codeTransfer class equals: GtLSendAtStartCodeTransfer.
 	self assert: ((aSpec asDictionary at: 'image') at: 'source') equals: aRecord.
 	^ aSpec
 ]
@@ -335,12 +335,12 @@ GtLWorkbenchJsonFormatExamples >> configuredStrategies [
 			requestIn: GtLWorkbenchExamples new memoryWorkbench
 			writer: aConfigurationExamples clientWriter.
 	self assert: (aRequest useMcpDeliveryChoice: #agentFolder) lastRefusal isNil.
-	aContinued := GtLWorkbenchResumeExamples new
-			requestContinuingIn: GtLWorkbenchResumeExamples new workbenchWithAConversationOfADeletedFolder.
+	aContinued := GtLWorkbenchContinueConversationExamples new
+			requestContinuingIn: GtLWorkbenchContinueConversationExamples new workbenchWithAConversationOfADeletedFolder.
 	^ (aRequest spec allStrategies
 		flatCollect: [ :each | each withAllSubStrategies ])
 		, {aContinued conversationToContinue.
-				GtLEpiceaCodeTransfer
+				GtLSendAtStartCodeTransfer
 					after: (GtLCheckpoint
 							fromDictionary: (OrderedDictionary new
 									at: 'name' put: 'Before the fix';
@@ -360,7 +360,7 @@ GtLWorkbenchJsonFormatExamples >> createdWorkSessionWith: aCodeTransfer [
 	| aRequest anOperation |
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
-	aRequest settings codeTransfer: aCodeTransfer.
+	aRequest draftSpec codeTransfer: aCodeTransfer.
 	anOperation := aRequest workbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	^ anOperation workSession
@@ -480,7 +480,7 @@ GtLWorkbenchJsonFormatExamples >> freshRootWritesEveryFileInTheCurrentVersionOfI
 	self assert: aSecond stopImage isDone.
 	self assert: aSecond delete isDone.
 	theFiles := aWorkbench layout root allFiles
-			, (aWorkbench prepareManagerAgentFolderForMcpPort: 8349) manifestFile parent
+			, (aWorkbench managerAgent prepareFolderForMcpPort: 8349) manifestFile parent
 					allFiles select: [ :each | each extension = 'json' ].
 	theFormats := GtLFileFormat declaredFormats.
 	theVersions := theFiles

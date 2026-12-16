@@ -27,7 +27,7 @@ GtLMcpServersFieldElement >> addDeliveryOf: anAgentKind [
 	| aLaunchMode theChoices |
 	aLaunchMode := request spec launchMode.
 	theChoices := anAgentKind
-			mcpDeliveryChoicesFor: aLaunchMode
+			offeredMcpDeliveryChoicesFor: aLaunchMode
 			in: request workbench.
 	theChoices ifEmpty: [ ^ self ].
 	self addChild: (self newCaption: 'How ' , anAgentKind label , ' gets them').
@@ -122,7 +122,7 @@ GtLMcpServersFieldElement >> newAddMenu [
 		add: (self
 				newAddItem: #image
 				label: 'Another MCP server of the image'
-				action: [ request addMcpServer ]).
+				action: [ request addMcpService ]).
 	(request workbench formChoicesUnder: GtLMcpServerConfiguration)
 		do: [ :aChoice | 
 			theItems
@@ -151,7 +151,7 @@ GtLMcpServersFieldElement >> newCheckboxFor: aServer [
 	^ BrCheckbox new
 		aptitude: BrGlamorousCheckboxAptitude;
 		id: (self idFor: 'mcp-enable' of: aServer);
-		checked: (aServer isEnabledIn: request settings);
+		checked: (aServer isEnabledIn: request draftSpec);
 		whenCheckedDo: [ request enableMcpServer: aServer key.
 			onRebuild value ];
 		whenUncheckedDo: [ request disableMcpServer: aServer key.
@@ -168,11 +168,11 @@ GtLMcpServersFieldElement >> newDeliveryChoicesFrom: theChoices of: anAgentKind 
 			toggleGroupOf: theChoices
 			id: #'mcp-delivery'
 			onSelect: [ :aKey | 
-				aKey = (aLaunchMode mcpDeliveryChoiceOf: anAgentKind mcpDelivery)
+				aKey = (anAgentKind mcpDeliveryChoiceIn: aLaunchMode)
 					ifFalse: [ request useMcpDeliveryChoice: aKey.
 						onRebuild value ] ].
 	GtLFormChoices
-		select: (aLaunchMode mcpDeliveryChoiceOf: anAgentKind mcpDelivery)
+		select: (anAgentKind mcpDeliveryChoiceIn: aLaunchMode)
 		in: aGroup.
 	^ aGroup
 ]

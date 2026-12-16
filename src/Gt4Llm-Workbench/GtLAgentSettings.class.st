@@ -33,7 +33,7 @@ GtLAgentSettings >> acpReadOnlyRowsIn: anAcpSessionProperties [
 
 { #category : 'converting' }
 GtLAgentSettings >> acpRequestEntriesFor: aSetup [
-	"What the ACP request of a launch carries for me, with the agent's sign-in type aSetup."
+	"What the ACP request of a launch carries for me, with the agent's setup type aSetup."
 
 	^ self subclassResponsibility
 ]
@@ -47,7 +47,7 @@ GtLAgentSettings >> actsWithoutAsking [
 
 { #category : 'converting' }
 GtLAgentSettings >> commandLineArgumentsFor: aSetup [
-	"The flags a Terminal launch passes for me, with the agent's sign-in type aSetup."
+	"The flags a Terminal launch passes for me, with the agent's setup type aSetup."
 
 	^ self subclassResponsibility
 ]
@@ -128,4 +128,18 @@ GtLAgentSettings >> settingsViewIn: aView rows: aBlock [
 { #category : 'printing' }
 GtLAgentSettings >> summaryText [
 	^ self subclassResponsibility
+]
+
+{ #category : 'printing' }
+GtLAgentSettings >> summaryTextBesideSetup: aSetupOrNil [
+	"As summaryTextFor:, without what the text of aSetupOrNil says already, for a summary that names both."
+
+	^ self summaryTextFor: aSetupOrNil
+]
+
+{ #category : 'printing' }
+GtLAgentSettings >> summaryTextFor: aSetupOrNil [
+	"What I pass to the agent, in one line, under aSetupOrNil, the setup of the agent kind (nil: all of me)."
+
+	^ self summaryText
 ]

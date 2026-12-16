@@ -1,5 +1,5 @@
 "
-I am the manager's own agent, on the manager agent folder, whose .mcp.json points at the port of the manager tools. I take the agent kind, environment and terminal of the first profile of my workbench that is for the manager agent (isForManagerAgent: its launch mode starts the agent from a wrapper script and its agent kind can run the manager agent), and my wrapper is a GtLAgentWrapperScript, as a work session's agent has, that execs the agent kind's command line. The folder keeps no conversation state of mine.
+I am the manager's own agent, on the manager agent folder, whose .mcp.json points at the port of the manager tools. I take the agent kind, environment and terminal of the first profile of my workbench that is for the manager agent (isForManagerAgent: its launch mode starts the agent from a wrapper script and its agent kind can run the manager agent), and my wrapper is a GtLAgentWrapperScript, as a work session's agent has, that execs the agent kind's command line. I prepare my folder for the port of the manager tools (prepareFolderForMcpPort:): my instructions, generated from those tools, as a rules file, the manager's server (serverName) in its .mcp.json, and the skills, settings and configuration parts of configureFolderIn:for:. The folder keeps no conversation state of mine.
 "
 Class {
 	#name : 'GtLManagerAgent',
@@ -52,23 +52,24 @@ GtLManagerAgent >> claudeLogin [
 	"The login into the Claude folder the manager agent's Claude Code runs with (GtLClaudeLogin), as a request's; nil when there is none (claudeLoginRefusal says why)."
 
 	^ self claudeLoginRefusal
-		ifNil: [ GtLClaudeLogin workbench: workbench spec: self spec ]
+		ifNil: [ self spec agentKind setup loginFor: self spec in: workbench ]
 		ifNotNil: [ nil ]
 
 ]
 
 { #category : 'login' }
 GtLManagerAgent >> claudeLoginRefusal [
-	"Why the manager agent has no login, or nil. As in the New session form, only Claude Code with a Claude settings type that offers a login (None) has one; Bedrock signs in through AWS."
+	"Why the manager agent has no login, or nil, with a first clause short enough for the Actions menu (GtLWorkbench>>#menuReasonOf:). As in the New session form, only Claude Code with a Claude settings type that offers a login (None) has one; Bedrock signs in through AWS."
 
 	| aKind |
-	self profile ifNil: [ ^ 'no Claude-in-Terminal profile to take the agent from' ].
+	self profile
+		ifNil: [ ^ 'no Claude-in-Terminal profile to take the agent from' ].
 	aKind := self spec agentKind.
-	aKind acceptsClaudeSettings ifFalse: [ ^ 'the manager agent does not run Claude Code' ].
+	aKind claudeAgentKind
+		ifNil: [ ^ 'no Claude login: the manager agent does not run Claude Code' ].
 	aKind setup offersLogin
-		ifFalse: [ ^ 'the manager agent runs with ' , aKind setup typeLabel , ', which has no Claude login' ].
+		ifFalse: [ ^ 'no Claude login: the manager agent runs with ' , aKind setup typeLabel ].
 	^ nil
-
 ]
 
 { #category : 'actions' }
@@ -85,7 +86,7 @@ GtLManagerAgent >> configureFolderIn: anAgentFolder for: aSpec [
 	(self problemsWith: aSpec) ifNotEmpty: [ ^ anAgentFolder ].
 	anAgentFolder
 		writeSettingsEntries: (aSpec agentKind settingsFileEntriesFor: aSpec)
-				, (aSpec agentKind mcpDelivery enablingEntriesFor: {workbench managerServerName}).
+				, (aSpec agentKind mcpDelivery enablingEntriesFor: {self serverName}).
 	(anAgentFolder groupNamed: self class partsGroupName)
 		replaceOwnedFiles: (anAgentFolder
 				renderedContentsOf: (aSpec configurationParts
@@ -114,6 +115,70 @@ GtLManagerAgent >> folder [
 	^ workbench managerAgentFolder
 ]
 
+{ #category : 'accessing' }
+GtLManagerAgent >> instructions [
+	"Generated from the tools the manager's MCP server serves, so the instructions never name a tool that does not exist."
+
+	^ String
+		streamContents: [ :aStream | 
+			aStream
+				nextPutAll: '# Agent Workbench manager';
+				cr;
+				cr;
+				nextPutAll: 'You control the Agent Workbench of this GT image through the MCP server `';
+				nextPutAll: self serverName;
+				nextPutAll: '`. Each work session has its own GT image and agent. Every tool answers an outcome; a refusal (busy, not allowed in this state, capacity, ...) is an error with the reason.';
+				cr;
+				cr;
+				nextPutAll: self purposeInstructions;
+				cr;
+				cr.
+			(GtLWorkbenchTool allFor: workbench)
+				do: [ :each | 
+					aStream
+						nextPutAll: '- `';
+						nextPutAll: each name;
+						nextPutAll: '`: ';
+						nextPutAll: each description;
+						cr ].
+			aStream
+				cr;
+				nextPutAll: 'A launched agent has no callback. It has finished when its `agentState` is `waitingForYou` (wait for it with `waitUntilWorkSession`); its `lastAnswer` is then its final message. Write the prompt so that the final message holds the result you need. `needsPermission` means it waits for the user in its terminal.';
+				cr ]
+]
+
+{ #category : 'accessing' }
+GtLManagerAgent >> instructionsNoteOf: anAgentFolder [
+	| aNote theEdited |
+	aNote := (self isInstructionsFileEditedIn: anAgentFolder)
+			ifTrue: [ 'kept your ' , self instructionsPath
+					, ' (edited or your own): its workbench instructions are not updated' ]
+			ifFalse: [ 'workbench instructions in ' , self instructionsPath ].
+	((anAgentFolder directory / 'CLAUDE.md') exists
+		and: [ (anAgentFolder ownedFiles includesKey: 'CLAUDE.md') not ])
+		ifTrue: [ aNote := 'kept your CLAUDE.md; ' , aNote ].
+	theEdited := (anAgentFolder groupNamed: self class partsGroupName)
+			in: [ :aGroup | aGroup editedFilesAmong: aGroup ownedFiles keys ].
+	theEdited
+		ifNotEmpty: [ aNote := aNote , '; kept your edited ' , (', ' join: theEdited)
+					, ': the profile''s parts are not updated there' ].
+	^ aNote
+]
+
+{ #category : 'accessing' }
+GtLManagerAgent >> instructionsPath [
+	^ '.claude/rules/workbench.md'
+]
+
+{ #category : 'testing' }
+GtLManagerAgent >> isInstructionsFileEditedIn: anAgentFolder [
+	| aFile aDigest |
+	aFile := anAgentFolder directory resolveString: self instructionsPath.
+	aFile exists ifFalse: [ ^ false ].
+	aDigest := anAgentFolder ownedFiles at: self instructionsPath ifAbsent: [ nil ].
+	^ aDigest isNil or: [ (GtLAtomicFile digestOf: aFile contents) ~= aDigest ]
+]
+
 { #category : 'actions' }
 GtLManagerAgent >> open [
 	^ self openWithPrompt: ''
@@ -138,6 +203,27 @@ GtLManagerAgent >> openWithPrompt: aString [
 				titled: 'Workbench manager'
 				colored: nil
 				in: self)
+]
+
+{ #category : 'actions' }
+GtLManagerAgent >> prepareFolderForMcpPort: aPort [
+	"My folder: outside the root, the same configuration files as a work session's agent folder, with the manager's MCP server whose tools launch, list and shut down work sessions, and the Claude settings of my setup. The instructions are a rules file: the user's CLAUDE.md and the user's edits of that file are kept."
+
+	| aFolder |
+	aFolder := GtLAgentFolder directory: self folder ensureCreateDirectory.
+	(self isInstructionsFileEditedIn: aFolder)
+		ifFalse: [ aFolder writeOwnedFile: self instructionsPath contents: self instructions ].
+	aFolder
+		replaceJsonAt: {'mcpServers'.
+				self serverName}
+		in: '.mcp.json'
+		with: (OrderedDictionary new
+				at: 'type' put: 'http';
+				at: 'url' put: 'http://localhost:' , aPort printString , '/';
+				yourself).
+	self configureFolderIn: aFolder.
+	aFolder saveManifest.
+	^ aFolder
 ]
 
 { #category : 'printing' }
@@ -171,6 +257,14 @@ GtLManagerAgent >> promptFile [
 	^ self folder / 'prompt-manager.md'
 ]
 
+{ #category : 'accessing' }
+GtLManagerAgent >> purposeInstructions [
+	^ 'You control the Agent Workbench through these tools when the user asks you to: to create work sessions or sub-agents in their own images, or to inspect or debug them. Do not create work sessions on your own initiative.'
+		, (workbench settings managerAgentSkillPages
+				ifEmpty: [ '' ]
+				ifNotEmpty: [ ' The skills of this folder (.claude/skills) teach how: use them whenever you act on work sessions.' ])
+]
+
 { #category : 'testing' }
 GtLManagerAgent >> refusalReason [
 	workbench managerService isRunning
@@ -180,6 +274,13 @@ GtLManagerAgent >> refusalReason [
 	(self problemsWith: self spec)
 		ifNotEmpty: [ :theProblems | ^ '; ' join: theProblems ].
 	^ nil
+]
+
+{ #category : 'accessing' }
+GtLManagerAgent >> serverName [
+	"The name I see the manager tools by, in my folder's .mcp.json."
+
+	^ 'workbench'
 ]
 
 { #category : 'initialization' }

@@ -14,9 +14,9 @@ Class {
 	#classInstVars : [
 		'current'
 	],
-	#category : 'Gt4Llm-Workbench-Requirements-Gt4Llm-Workbench-Requirements',
+	#category : 'Gt4Llm-Workbench-Requirements-Model',
 	#package : 'Gt4Llm-Workbench-Requirements',
-	#tag : 'Gt4Llm-Workbench-Requirements'
+	#tag : 'Model'
 }
 
 { #category : 'instance creation' }
@@ -77,9 +77,9 @@ GtLRequirementCoverage >> countedRequirementsOf: aRequirement [
 ]
 
 { #category : 'status' }
-GtLRequirementCoverage >> countsOf: aSource [
+GtLRequirementCoverage >> countsOf: aKind [
 	^ self
-		countsOfRequirements: (aSource requirements flatCollect: [ :each | self countedRequirementsOf: each ])
+		countsOfRequirements: (aKind requirements flatCollect: [ :each | self countedRequirementsOf: each ])
 ]
 
 { #category : 'status' }
@@ -128,7 +128,7 @@ GtLRequirementCoverage >> gtRequirementsFor: aView [
 		priority: 10;
 		question: 'Which requirements, by kind, are proven by examples that ran and passed, which are only named, failing or partly met, and how did each example do when last run through this coverage?';
 		updateWhen: GtLRequirementCoverageChanged in: [ announcer ];
-		items: [ self sources ];
+		items: [ self kinds ];
 		children: [ :each | each coverageChildrenIn: self ];
 		column: 'Kind, requirement or example'
 			text: [ :each | each coverageLabelIn: self ]
@@ -192,6 +192,21 @@ GtLRequirementCoverage >> gtUntaggedFor: aView [
 			width: 360;
 		column: 'Tag' text: [ :each | each tagText ];
 		send: [ :each | each method ]
+]
+
+{ #category : 'accessing' }
+GtLRequirementCoverage >> kinds [
+	"The requirements by kind (request, rule, client), in the order of the data file; a member of a group is below its group."
+
+	| theKinds |
+	theKinds := OrderedDictionary new.
+	self requirements
+		do: [ :each | 
+			(catalog isMember: each)
+				ifFalse: [ (theKinds at: each kindName ifAbsentPut: [ OrderedCollection new ])
+						add: each ] ].
+	^ theKinds associations
+		collect: [ :each | GtLRequirementKind kindName: each key requirements: each value asArray ]
 ]
 
 { #category : 'printing' }
@@ -280,21 +295,6 @@ GtLRequirementCoverage >> setCatalog: aCatalog methods: theMethods [
 			collect: [ :each | GtLCoveredExample method: each catalog: aCatalog ].
 	results := Dictionary new.
 	announcer := Announcer new
-]
-
-{ #category : 'accessing' }
-GtLRequirementCoverage >> sources [
-	"The requirements by kind (request, rule, client), in the order of the data file; a member of a group is below its group."
-
-	| theSources |
-	theSources := OrderedDictionary new.
-	self requirements
-		do: [ :each | 
-			(catalog isMember: each)
-				ifFalse: [ (theSources at: each sourceName ifAbsentPut: [ OrderedCollection new ])
-						add: each ] ].
-	^ theSources associations
-		collect: [ :each | GtLRequirementSource name: each key requirements: each value asArray ]
 ]
 
 { #category : 'status' }

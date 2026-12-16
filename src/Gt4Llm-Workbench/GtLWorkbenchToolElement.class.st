@@ -111,7 +111,7 @@ GtLWorkbenchToolElement >> updateNote [
 	"A workbench that refuses to act, deactivated or read-only: the note says why, and New session is disabled."
 
 	| aReason |
-	aReason := workbench readOnlyReason.
+	aReason := workbench readOnlyRefusal.
 	noteLabel
 		text: (aReason ifNil: [ '' ]);
 		visibility: (aReason ifNil: [ BlVisibility gone ] ifNotNil: [ BlVisibility visible ]).

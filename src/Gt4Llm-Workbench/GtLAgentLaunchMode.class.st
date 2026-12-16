@@ -84,7 +84,7 @@ GtLAgentLaunchMode >> canPromptTheLiveRun: aRun in: aWorkSession [
 GtLAgentLaunchMode >> capabilities [
 	^ Dictionary new
 		at: #hasAgent put: self hasAgent;
-		at: #canResume put: false;
+		at: #canContinue put: false;
 		at: #hasProcess put: false;
 		at: #canSendInput put: false;
 		at: #canAnswerPermissions put: false;
@@ -98,7 +98,7 @@ GtLAgentLaunchMode >> drivesTheAgentThroughAcp [
 
 { #category : 'accessing' }
 GtLAgentLaunchMode >> formChoice [
-	^ #noAgent
+	^ self subclassResponsibility
 ]
 
 { #category : 'testing' }
@@ -175,9 +175,10 @@ GtLAgentLaunchMode >> prepare: aRun in: aWorkSession launch: anAgentLaunch [
 
 { #category : 'validation' }
 GtLAgentLaunchMode >> problemsOfMcpServers: theServers for: anAgentKind [
-	"What I cannot carry of theServers to an agent of anAgentKind."
+	"What the delivery of anAgentKind cannot carry of theServers to the agent in my launches (GtLMcpDelivery>>#problemsOfMcpServers:in:)."
 
-	^ #()
+	(self hasAgent and: [ anAgentKind notNil ]) ifFalse: [ ^ #() ].
+	^ anAgentKind mcpDelivery problemsOfMcpServers: theServers in: self
 ]
 
 { #category : 'permissions' }
@@ -186,7 +187,7 @@ GtLAgentLaunchMode >> readPendingRequestsIn: aWorkSession then: aBlock [
 
 	aBlock
 		value: #()
-		value: 'the launch mode ' , self label , ' cannot answer the agent from the workbench'
+		value: 'the run mode ' , self label , ' cannot answer the agent from the workbench'
 ]
 
 { #category : 'validation' }
@@ -203,7 +204,7 @@ GtLAgentLaunchMode >> resumeLineFor: aConversation in: aWorkSession [
 
 { #category : 'accessing' }
 GtLAgentLaunchMode >> sessionPropertiesOf: aWorkSession [
-	"A Claude that runs cannot be changed from outside: its properties are those of the next run."
+	"An agent that runs cannot be changed from outside: its properties are those of the next run."
 
 	^ GtLNextRunProperties workSession: aWorkSession
 ]

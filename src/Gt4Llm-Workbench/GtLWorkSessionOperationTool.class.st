@@ -1,5 +1,5 @@
 "
-I am an MCP tool of the manager that submits one registry kind to one work session, as the actions do, for a caller that cannot confirm: a plan that needs a confirmation is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason when the operation is refused or fails. One instance per kind: Gather changes, Sync changes, Update image and Stop image.
+I am an MCP tool of the manager that submits one registry kind to one work session, as the actions do, for a caller that cannot confirm: a plan that needs a confirmation is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason when the operation is refused or fails. One instance per kind, made by my class side: stopAgent (Stop agent), startWorkSession (Start image), gatherChanges, syncChanges, updateImage and stopImage; my subclass GtLDeleteWorkSessionTool is deleteWorkSession.
 "
 Class {
 	#name : 'GtLWorkSessionOperationTool',
@@ -15,15 +15,6 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLWorkSessionOperationTool class >> all [
-	^ {self gatherChanges.
-		self syncChanges.
-		self updateImage.
-		self stopImage.
-		GtLDeleteWorkSessionTool deleteOne}
-]
-
-{ #category : 'instance creation' }
 GtLWorkSessionOperationTool class >> gatherChanges [
 	^ self
 		kindKey: #gatherChanges
@@ -37,6 +28,22 @@ GtLWorkSessionOperationTool class >> kindKey: aSymbol name: aName description: a
 		setKindKey: aSymbol
 		name: aName
 		description: aDescription
+]
+
+{ #category : 'instance creation' }
+GtLWorkSessionOperationTool class >> startWorkSession [
+	^ self
+		kindKey: #startImage
+		name: 'startWorkSession'
+		description: 'Starts the image of a stopped work session (its MCP server and control channel); the agent does not start: when the session is running (waitUntilWorkSession state running), give it a prompt with sendPrompt. Answers the summary with the outcome, or an error with the reason when the start is refused (not stopped, busy, capacity, ...).'
+]
+
+{ #category : 'instance creation' }
+GtLWorkSessionOperationTool class >> stopAgent [
+	^ self
+		kindKey: #stopAgent
+		name: 'stopAgent'
+		description: 'Stops the agent of a work session (its process and terminal); the image keeps running, so a later sendPrompt can continue the conversation. Answers the summary with the outcome, or an error with the reason when the stop is refused (no live agent, busy with another operation, ...).'
 ]
 
 { #category : 'instance creation' }

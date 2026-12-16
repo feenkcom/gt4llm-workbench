@@ -1,5 +1,5 @@
 "
-I am announced by a list of the conversations an agent kind can continue (a GtLAgentConversations) when a read of its store ended: the views and the chooser that show the list update.
+I am announced by a list of the conversations an agent kind can continue (a GtLAgentConversationStore) when a read of its store ended: the views and the chooser that show the list update.
 "
 Class {
 	#name : 'GtLContinuableConversationsChanged',

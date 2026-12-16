@@ -66,6 +66,17 @@ GtLAcpSessionDriver >> addContextOf: aSession to: aState [
 ]
 
 { #category : 'private' }
+GtLAcpSessionDriver >> addEndedPromptsOf: aSession to: aState [
+	"How many prompts of aSession ended, and the ACP stop reason of the latest (end_turn, cancelled, ...), so that the manager sees every end of a turn, also one between its probes. A turn that ended has a stop reason; a replayed one has none."
+
+	| theEnded |
+	theEnded := (aSession turns ifNil: [ #() ])
+			select: [ :each | each stopReason notNil ].
+	aState at: 'completedPrompts' put: theEnded size.
+	theEnded ifNotEmpty: [ aState at: 'stopReason' put: theEnded last stopReason ]
+]
+
+{ #category : 'private' }
 GtLAcpSessionDriver >> agentNameOf: aRequestSession in: aSession [
 	"nil for the run's own agent; a sub-agent by its title."
 
@@ -488,7 +499,7 @@ GtLAcpSessionDriver >> mark: theLaunchIds notOpenedWith: aTabState [
 
 { #category : 'accessing' }
 GtLAcpSessionDriver >> markedWorld [
-	"The world the session startup marked with the work session's title (GtLServiceBinder>>markWorldsWithRetriesFor:). A world set from outside wins."
+	"The world the session startup marked with the work session's title (GtLSessionImageEnvironment>>#markWorldsWithRetriesFor:). A world set from outside wins."
 
 	^ world
 		ifNil: [ (BlParallelUniverse all flatCollect: [ :each | each spaces ])
@@ -773,6 +784,7 @@ GtLAcpSessionDriver >> stateOf: aLaunchId [
 				at: 'conversationId' put: aSession remoteSessionId;
 				at: 'working' put: aSession isPrompting;
 				at: 'needsPermission' put: aSession pendingInteractions notEmpty.
+			self addEndedPromptsOf: aSession to: aState.
 			self addContextOf: aSession to: aState ].
 	(tabs at: aLaunchId ifAbsent: [ nil ])
 		ifNotNil: [ :aTab | aState at: 'tab' put: aTab ].

@@ -4,9 +4,9 @@ I am the scheduler of a real workbench: every operation runs in its own backgrou
 Class {
 	#name : 'GtLBackgroundScheduler',
 	#superclass : 'GtLOperationScheduler',
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'scheduling' }

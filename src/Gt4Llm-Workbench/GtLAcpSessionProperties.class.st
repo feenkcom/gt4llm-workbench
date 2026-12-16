@@ -65,7 +65,7 @@ GtLAcpSessionProperties >> claudeLivePairsFrom: aSettings [
 			option: 'effort'.
 		self
 			livePair: #mode
-			label: 'Mode'
+			label: 'Permission mode'
 			option: 'mode'.
 		(GtLAgentSessionProperty
 			key: #language

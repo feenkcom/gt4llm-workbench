@@ -49,7 +49,7 @@ GtLWorkSessionDeletion >> addStepsTo: anOperation [
 					ifEmpty: [ '' ]
 					ifNotEmpty: [ 'loses work that exists nowhere else: ' , ('; ' join: shownLoss) , '; ' ])
 					, 'the work session is gone from here on: its journal closes, the steps after it only clean up'.
-	shownLoss ifNotEmpty: [ aMove beLossy ].
+	shownLoss ifNotEmpty: [ aMove beLosingWork ].
 	self addFinishStepsTo: anOperation.
 	anOperation
 		addEndAction: [ :anEndedOperation | 
@@ -213,8 +213,8 @@ GtLWorkSessionDeletion >> journalDeletionBy: aStep [
 			detect: [ :each | each isEnded ]
 			ifFound: [ :each | each summary ]
 			ifNone: [ 'none' ].
-	workSession workbench
-		appendJournalLine: (OrderedDictionary new
+	workSession workbench journal
+		append: (OrderedDictionary new
 				at: 'event' put: 'workSessionDeleted';
 				at: 'operation' put: (anOperation ifNotNil: [ anOperation id ]);
 				at: 'kind' put: 'delete';

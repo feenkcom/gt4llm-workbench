@@ -18,9 +18,9 @@ Class {
 		'isLifecycleAction',
 		'showsItsPlan'
 	],
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }
 
 { #category : 'built-in kinds' }
@@ -40,13 +40,13 @@ GtLOperationKind class >> answerPermission [
 				addAnswerPermissionStepsTo: anOperation
 				for: aWorkSession
 				answer: aPermissionAnswer ];
-		userAction: [ :aWorkSession :anElement | aWorkSession answerPermissionFrom: anElement ];
+		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLPermissionsPage workSession: aWorkSession) ];
 		yourself
 ]
 
 { #category : 'kinds' }
 GtLOperationKind class >> applyGatheredChanges [
-	"In the Actions menu and the gathered changes' view, not the toolbar: it applies the selection of the latest Gather."
+	"In the Lifecycle menu next to Gather changes and in the gathered changes' view, not the toolbar: it applies the selection of the latest Gather."
 
 	<gtLWorkbenchOperationKind: 112>
 	^ (self
@@ -56,8 +56,9 @@ GtLOperationKind class >> applyGatheredChanges [
 		needs: GtLOperationCondition needsGatheredChanges;
 		defaultArguments: [ :aWorkSession | aWorkSession latestGatheredChanges ];
 		builder: [ :anOperation :aWorkSession :aGatheredChanges | 
-			(GtLChangesApply workSession: aWorkSession changes: aGatheredChanges)
+			(GtLChangesApplyStepBuilder workSession: aWorkSession changes: aGatheredChanges)
 				addStepsTo: anOperation ];
+		beLifecycleAction;
 		yourself
 ]
 
@@ -72,9 +73,9 @@ GtLOperationKind class >> changeCodeSync [
 		states: #(#stopped #incomplete))
 		defaultArguments: [ :aWorkSession | nil ];
 		builder: [ :anOperation :aWorkSession :aCodeSync | 
-			(GtLCodeSyncChange workSession: aWorkSession codeSync: aCodeSync)
+			(GtLCodeSyncChangeStepBuilder workSession: aWorkSession codeSync: aCodeSync)
 				addStepsTo: anOperation ];
-		userAction: [ :aWorkSession :anElement | aWorkSession changeCodeSyncFrom: anElement ];
+		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLCodeSyncPage workSession: aWorkSession) ];
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -88,7 +89,7 @@ GtLOperationKind class >> closeWorlds [
 		label: 'Close all worlds'
 		states: #(#running #adopted))
 		needs: GtLOperationCondition needsWindowedVm;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorlds workSession: aWorkSession) addCloseWorldsStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorldsStepBuilder workSession: aWorkSession) addCloseWorldsStepsTo: anOperation ];
 		yourself
 ]
 
@@ -101,10 +102,10 @@ GtLOperationKind class >> continueFromStopped [
 		states: #(#stopped))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
-		defaultArguments: [ :aWorkSession | GtLAgentLaunch resumeWith: '' ];
+		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
 		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLImageStart workSession: aWorkSession) addStartImageStepsTo: anOperation.
-			(GtLAgentStart workSession: aWorkSession)
+			(GtLImageStartStepBuilder workSession: aWorkSession) addStartImageStepsTo: anOperation.
+			(GtLAgentStartStepBuilder workSession: aWorkSession)
 				addLaunchStepsTo: anOperation
 				launch: anAgentLaunch ];
 		beToolbarAction;
@@ -120,7 +121,7 @@ GtLOperationKind class >> create [
 		label: 'Create'
 		states: #())
 		builder: [ :anOperation :aWorkSession :aRequest | 
-			(GtLWorkSessionCreation workSession: aWorkSession request: aRequest)
+			(GtLWorkSessionCreationStepBuilder workSession: aWorkSession request: aRequest)
 				addStepsTo: anOperation ];
 		beImageStart;
 		yourself
@@ -134,9 +135,13 @@ GtLOperationKind class >> debugStartup [
 		label: 'Debug'
 		states: #(#startupFailed))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLProblemInspection workSession: aWorkSession)
+			(GtLProblemInspectionStepBuilder workSession: aWorkSession)
 				addDebugStartupStepsTo: anOperation ];
-		userAction: [ :aWorkSession :anElement | aWorkSession debugStartupFrom: anElement ];
+		userAction: [ :aWorkSession :anElement | 
+			| anOperation |
+			anOperation := aWorkSession submitOperation: #debugStartup.
+			anElement phlow spawnObject: aWorkSession startupFailure.
+			anOperation ];
 		beToolbarAction;
 		yourself
 ]
@@ -177,13 +182,22 @@ GtLOperationKind class >> deleteWithAgentFolder [
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> gatherChanges [
+	"Its action opens the gathered changes next to the element once the operation is done, where the user applies the selected ones."
+
 	<gtLWorkbenchOperationKind: 110>
 	^ (self
 		key: #gatherChanges
 		label: 'Gather changes'
 		states: #(#running #adopted #stopped #startupFailed #unresponsive #imageDownAgentAlive))
 		builder: [ :anOperation :aWorkSession :theArguments | aWorkSession codeTransfer addGatherStepsTo: anOperation for: aWorkSession ];
-		userAction: [ :aWorkSession :anElement | aWorkSession gatherChangesShownFrom: anElement ];
+		userAction: [ :aWorkSession :anElement | 
+			aWorkSession gatherChanges
+				whenEnded: [ :anEndedOperation | 
+					anEndedOperation isDone
+						ifTrue: [ BlTaskAction
+								enqueueElement: anElement
+								action: [ anElement phlow spawnObject: anEndedOperation result ] ] ];
+				yourself ];
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -198,7 +212,7 @@ GtLOperationKind class >> interruptImage [
 		states: #(#unresponsive))
 		needs: GtLOperationCondition needsLiveImage;
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageInterrupt workSession: aWorkSession)
+			(GtLImageInterruptStepBuilder workSession: aWorkSession)
 				addInterruptImageStepsTo: anOperation ];
 		beLifecycleAction;
 		yourself
@@ -220,7 +234,7 @@ GtLOperationKind class >> killImage [
 		label: 'Kill image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStop workSession: aWorkSession) addKillImageStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addKillImageStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		beDestructive;
@@ -238,7 +252,7 @@ GtLOperationKind class >> launchAgent [
 		needs: GtLOperationCondition needsNoLiveAgentRun;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch newConversationWith: '' ];
 		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLAgentStart workSession: aWorkSession)
+			(GtLAgentStartStepBuilder workSession: aWorkSession)
 				addLaunchStepsTo: anOperation
 				launch: anAgentLaunch ];
 		yourself
@@ -252,9 +266,13 @@ GtLOperationKind class >> openFolder [
 		label: 'Open folder'
 		states: #(#descriptorProblem))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLProblemInspection workSession: aWorkSession)
+			(GtLProblemInspectionStepBuilder workSession: aWorkSession)
 				addOpenFolderStepsTo: anOperation ];
-		userAction: [ :aWorkSession :anElement | aWorkSession openFolderFrom: anElement ];
+		userAction: [ :aWorkSession :anElement | 
+			| anOperation |
+			anOperation := aWorkSession submitOperation: #openFolder.
+			anElement phlow spawnObject: aWorkSession directory.
+			anOperation ];
 		beToolbarAction;
 		yourself
 ]
@@ -270,7 +288,7 @@ GtLOperationKind class >> openWorld [
 		states: #(#running #adopted))
 		needs: (GtLOperationCondition
 				needsWindowedVmHinting: 'stop it and use Start with a GT window');
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorlds workSession: aWorkSession) addOpenWorldStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorldsStepBuilder workSession: aWorkSession) addOpenWorldStepsTo: anOperation ];
 		yourself
 ]
 
@@ -282,7 +300,7 @@ GtLOperationKind class >> reallocatePorts [
 		label: 'Reallocate ports'
 		states: #(#conflict))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLServiceChange workSession: aWorkSession)
+			(GtLServiceChangeStepBuilder workSession: aWorkSession)
 				addReallocatePortsStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
@@ -309,7 +327,9 @@ GtLOperationKind class >> refreshImage [
 		label: 'Refresh image'
 		states: #(#stopped))
 		needs: GtLOperationCondition needsOwnedImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageRefresh workSession: aWorkSession) addRefreshStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | 
+			(GtLImageRefreshStepBuilder workSession: aWorkSession)
+				addRefreshStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
@@ -332,10 +352,10 @@ GtLOperationKind class >> resumeAfterSelfUpdate [
 	<gtLWorkbenchOperationKind: 97>
 	^ (self
 		key: #resumeAfterSelfUpdate
-		label: 'Resume after a self-update'
+		label: 'Continue after a self-update'
 		states: #(#adopted))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageStart workSession: aWorkSession)
+			(GtLImageStartStepBuilder workSession: aWorkSession)
 				addResumeAfterSelfUpdateStepsTo: anOperation ];
 		yourself
 ]
@@ -349,9 +369,9 @@ GtLOperationKind class >> resumeAgent [
 		states: #(#running #adopted))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
-		defaultArguments: [ :aWorkSession | GtLAgentLaunch resumeWith: '' ];
+		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
 		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLAgentStart workSession: aWorkSession)
+			(GtLAgentStartStepBuilder workSession: aWorkSession)
 				addLaunchStepsTo: anOperation
 				launch: anAgentLaunch ];
 		yourself
@@ -365,9 +385,9 @@ GtLOperationKind class >> retry [
 		label: 'Retry'
 		states: #(#incomplete))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLConversationImport pendingIn: aWorkSession)
+			(GtLConversationImportStepBuilder pendingIn: aWorkSession)
 				ifNotNil: [ :anImport | anImport addStepsTo: anOperation ].
-			(GtLImageStart workSession: aWorkSession)
+			(GtLImageStartStepBuilder workSession: aWorkSession)
 				addProvisionAndStartStepsTo: anOperation ];
 		beToolbarAction;
 		beImageStart;
@@ -381,7 +401,7 @@ GtLOperationKind class >> shutdown [
 		key: #shutdown
 		label: 'Shut down'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #imageDownAgentAlive))
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStop workSession: aWorkSession) addShutdownStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addShutdownStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
@@ -396,7 +416,7 @@ GtLOperationKind class >> startImage [
 		label: 'Start image'
 		states: #(#stopped #imageDownAgentAlive))
 		needs: GtLOperationCondition needsFreeInstallation;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStart workSession: aWorkSession) addStartImageStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStartStepBuilder workSession: aWorkSession) addStartImageStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		beImageStart;
@@ -411,7 +431,7 @@ GtLOperationKind class >> startMcpServer [
 		label: 'Start MCP server'
 		states: #(#running #adopted))
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLServiceChange workSession: aWorkSession)
+			(GtLServiceChangeStepBuilder workSession: aWorkSession)
 				addStartMcpServerStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
@@ -430,7 +450,7 @@ GtLOperationKind class >> startWithWindow [
 		needs: GtLOperationCondition needsHeadlessVm;
 		needs: GtLOperationCondition needsFreeInstallation;
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageStart workSession: aWorkSession)
+			(GtLImageStartStepBuilder workSession: aWorkSession)
 				addStartWithAGtWindowStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
@@ -447,7 +467,7 @@ GtLOperationKind class >> stopAgent [
 		states: #(#running #adopted #imageDownAgentAlive))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsLiveAgentRun;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLAgentStop workSession: aWorkSession) addStopAgentStepTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLAgentStopStepBuilder workSession: aWorkSession) addStopAgentStepTo: anOperation ];
 		beToolbarAction;
 		yourself
 ]
@@ -460,7 +480,7 @@ GtLOperationKind class >> stopImage [
 		label: 'Stop image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStop workSession: aWorkSession) addStopImageStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addStopImageStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -476,7 +496,7 @@ GtLOperationKind class >> suspendRestoredProcesses [
 		needs: GtLOperationCondition needsLiveImage;
 		needs: GtLOperationCondition needsRunningRestoredProcess;
 		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLRestoredProcessSuspension workSession: aWorkSession)
+			(GtLRestoredProcessSuspensionStepBuilder workSession: aWorkSession)
 				addSuspendStepsTo: anOperation ];
 		beLifecycleAction;
 		yourself
@@ -489,13 +509,13 @@ GtLOperationKind class >> syncChanges [
 		key: #syncChanges
 		label: 'Sync changes'
 		states: #(#running #adopted))
-		defaultArguments: [ :aWorkSession | GtLSyncRequest allChanges ];
-		builder: [ :anOperation :aWorkSession :aSyncRequest | 
+		defaultArguments: [ :aWorkSession | GtLChangesSelection allChanges ];
+		builder: [ :anOperation :aWorkSession :aSelection | 
 			aWorkSession codeTransfer
 				addSyncStepsTo: anOperation
 				for: aWorkSession
-				after: aSyncRequest checkpoint ];
-		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLSyncPage workSession: aWorkSession) ];
+				after: aSelection checkpoint ];
+		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLSyncChangesPage workSession: aWorkSession) ];
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -509,7 +529,9 @@ GtLOperationKind class >> updateImage [
 		label: 'Update image'
 		states: #(#stopped))
 		needs: GtLOperationCondition needsOwnedImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageRefresh workSession: aWorkSession) addUpdateStepsTo: anOperation ];
+		builder: [ :anOperation :aWorkSession :theArguments | 
+			(GtLImageRefreshStepBuilder workSession: aWorkSession)
+				addUpdateStepsTo: anOperation ];
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
@@ -653,13 +675,20 @@ GtLOperationKind >> printOn: aStream [
 
 { #category : 'gate' }
 GtLOperationKind >> refusalReasonIn: aStatus [
-	"The conditions that hold whatever the state (GtLOperationCondition>>#precedesTheState) come first: a work session without an agent says so in every state."
+	^ self refusalReasonIn: aStatus inTheActionsRow: false
+]
+
+{ #category : 'gate' }
+GtLOperationKind >> refusalReasonIn: aStatus inTheActionsRow: aBoolean [
+	"The conditions that hold whatever the state (GtLOperationCondition>>#precedesTheState) come first: a work session without an agent says so in every state. In a row of the Actions view (aBoolean), beside my label and the badge that shows the state, both are left out: needs Incomplete."
 
 	(self
 		refusingConditionAmong: (conditions select: [ :each | each precedesTheState ])
 		in: aStatus) ifNotNil: [ :aCondition | ^ aCondition refusalReasonIn: aStatus ].
 	(self isAllowedIn: aStatus state)
-		ifFalse: [ ^ label , ' needs ' , self statesText , ' (now ' , aStatus label , ')' ].
+		ifFalse: [ ^ aBoolean
+				ifTrue: [ 'needs ' , self statesText ]
+				ifFalse: [ label , ' needs ' , self statesText , ' (now ' , aStatus label , ')' ] ].
 	^ (self refusingConditionAmong: conditions in: aStatus)
 		ifNotNil: [ :aCondition | aCondition refusalReasonIn: aStatus ]
 ]
@@ -681,14 +710,19 @@ GtLOperationKind >> setKey: aSymbol label: aString states: anArray [
 	startsImage := false
 ]
 
-{ #category : 'gate' }
+{ #category : 'refusal' }
 GtLOperationKind >> shortRefusalReasonIn: aStatus [
-	"refusalReasonIn: in a few words: the state it is refused in, or what a condition misses."
+	"refusalReasonIn: in a few words: the one state it needs, or for a kind several states allow the state it is refused in (GtLWorkSessionState>>#shortLabel, #notWhileText); else what a condition misses."
 
 	(self
 		refusingConditionAmong: (conditions select: [ :each | each precedesTheState ])
 		in: aStatus) ifNotNil: [ :aCondition | ^ aCondition shortRefusalIn: aStatus ].
-	(self isAllowedIn: aStatus state) ifFalse: [ ^ 'while ' , aStatus state label ].
+	(self isAllowedIn: aStatus state)
+		ifFalse: [ ^ stateKeys size = 1
+				ifTrue: [ 'needs '
+						, (GtLWorkSessionState all detect: [ :each | each key = stateKeys anyOne ])
+								shortLabel ]
+				ifFalse: [ aStatus state notWhileText ] ].
 	^ (self refusingConditionAmong: conditions in: aStatus)
 		ifNotNil: [ :aCondition | aCondition shortRefusalIn: aStatus ]
 ]

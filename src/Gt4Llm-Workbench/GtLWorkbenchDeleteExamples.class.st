@@ -13,15 +13,15 @@ Class {
 GtLWorkbenchDeleteExamples >> deleteAfterAGatherThatWasNotAppliedListsTheChanges [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.3 gathered is not kept, because the gathered file lies inside the session folder; only the changes an Apply brought into the manager are safe from Delete, so after a Gather that was never applied the Delete plan says what it loses and the MCP Delete refuses'>
-	| aWorkSession aPlan aLossyStep aTools aCall |
+	| aWorkSession aPlan aStepLosingWork aTools aCall |
 	aWorkSession := GtLWorkbenchTransferExamples new stoppedWorkSessionWithGatherableChanges.
 	aWorkSession submitOperation: #gatherChanges.
 	self assert: aWorkSession latestGatheredChanges entries size equals: 3.
 	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
-	aLossyStep := aPlan steps detect: [ :each | each losesWork ] ifNone: [ nil ].
-	self assert: aLossyStep notNil.
+	aStepLosingWork := aPlan steps detect: [ :each | each losesWork ] ifNone: [ nil ].
+	self assert: aStepLosingWork notNil.
 	self
-		assert: (aLossyStep intent
+		assert: (aStepLosingWork intent
 				includesSubstring: '3 own Epicea changes never applied in the manager (the last Gather is inside this folder)').
 	aTools := GtLWorkbenchManagerToolsExamples new.
 	aCall := aTools

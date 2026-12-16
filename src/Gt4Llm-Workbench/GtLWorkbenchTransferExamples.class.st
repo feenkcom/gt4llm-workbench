@@ -108,9 +108,9 @@ GtLWorkbenchTransferExamples >> changesAfterACheckpointSentAtStart [
 				reference: (self referenceToFirstChangeOf: aWorkbench)).
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest sendChangesAtStart: 'After the first change'.
-	self assert: aRequest settings codeTransfer formChoice equals: #afterCheckpoint.
+	self assert: aRequest draftSpec codeTransfer formChoice equals: #afterCheckpoint.
 	self
-		assert: aRequest settings codeTransfer formText
+		assert: aRequest draftSpec codeTransfer formText
 		equals: 'After the first change'.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self
@@ -328,7 +328,7 @@ GtLWorkbenchTransferExamples >> stoppedWorkSessionWithGatherableChanges [
 	aFirst add: (EpMethodAddition method: GtLCheckpoint >> #name).
 	aFirst add: (EpMethodAddition method: GtLChangesApplyReport >> #summary).
 	aFirst add: (EpMethodAddition method: GtLCheckpoint >> #time).
-	aFirst add: (EpClassRemoval class: GtLFakeServiceBinder).
+	aFirst add: (EpClassRemoval class: GtLFakeSessionImageEnvironment).
 	(GtLEpiceaChangesFile on: anOmbuDirectory / 'Pharo-vm1.ombu')
 		write: (aFirst entriesAfter: nil).
 	aSecond := GtLFakeEpiceaLogAccess new.

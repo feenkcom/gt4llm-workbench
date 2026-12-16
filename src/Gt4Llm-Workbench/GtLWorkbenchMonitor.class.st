@@ -20,7 +20,8 @@ Class {
 		'installationClaims',
 		'pendingTitleWrites',
 		'probesAgain',
-		'lastIdentityScans'
+		'lastIdentityScans',
+		'seenCompletedPrompts'
 	],
 	#category : 'Gt4Llm-Workbench-Status',
 	#package : 'Gt4Llm-Workbench',
@@ -34,14 +35,22 @@ GtLWorkbenchMonitor class >> workbench: aWorkbench [
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> addAgentFactsTo: theFacts for: aWorkSession [
-	"Only a run whose liveness is gone ends; an unknown one keeps it. The agent kind completes what the launch mode sees (GtLAgentKind>>#liveness:of:in:)."
+	"Only a run whose liveness is gone ends; an unknown one keeps it. The agent kind completes what the launch mode sees (GtLAgentKind>>#liveness:of:in:). A launch mode that tells whether the agent works (ACP) reports the ends of its turns (isTurnEndIn:of:in:)."
 
-	| aRun aLiveness |
+	| aRun aModeLiveness aLiveness |
 	aRun := aWorkSession currentRun.
-	aLiveness := aRun
+	aModeLiveness := aRun
 			ifNil: [ GtLAgentLiveness gone ]
+			ifNotNil: [ aWorkSession launchMode livenessOf: aRun in: aWorkSession ].
+	aRun
+		ifNotNil: [ self
+				noteTurnEndIn: aModeLiveness
+				of: aRun
+				in: aWorkSession ].
+	aLiveness := aRun
+			ifNil: [ aModeLiveness ]
 			ifNotNil: [ aWorkSession spec agentKind
-					liveness: (aWorkSession launchMode livenessOf: aRun in: aWorkSession)
+					liveness: aModeLiveness
 					of: aRun
 					in: aWorkSession ].
 	theFacts agentLiveness: aLiveness.
@@ -90,7 +99,7 @@ GtLWorkbenchMonitor >> addImageFactsTo: theFacts status: anImageStatus for: aWor
 		status: anImageStatus
 		identity: anIdentity
 		for: aWorkSession.
-	isAnswering := theFacts notRespondingReason isNil.
+	isAnswering := theFacts pulseNotRespondingReason isNil.
 	isStale := self isStale: anImageStatus of: anIdentity.
 	(isAnswering
 		and: [ aWorkSession isBusy not and: [ theFacts imageState = #ready or: [ isStale ] ] ])
@@ -133,7 +142,7 @@ GtLWorkbenchMonitor >> addPortFactsTo: theFacts for: aWorkSession [
 	thePorts := (aWorkSession services collect: [ :each | each port ])
 			reject: [ :each | each isNil ].
 	theFacts
-		listeningPorts: (theFacts notRespondingReason
+		listeningPorts: (theFacts pulseNotRespondingReason
 				ifNil: [ (thePorts
 						select: [ :each | 
 							theFacts imageAlive
@@ -161,8 +170,8 @@ GtLWorkbenchMonitor >> addPulseFactsTo: theFacts status: anImageStatus identity:
 		and: [ theFacts probedAt - aWorkSession facts probedAt
 				< workbench settings unresponsiveAfter ]) ifFalse: [ ^ self ].
 	theFacts
-		notRespondingReason: (self
-				notRespondingReasonOf: aPulse
+		pulseNotRespondingReason: (self
+				pulseNotRespondingReasonOf: aPulse
 				identity: anIdentity
 				at: theFacts probedAt)
 ]
@@ -183,6 +192,15 @@ GtLWorkbenchMonitor >> adoptIfUnknown: anImageStatus by: aWorkSession [
 		ifLocked: [ nil ]
 ]
 
+{ #category : 'running' }
+GtLWorkbenchMonitor >> announce: anAspect of: aWorkSession [
+	"After what I applied was persisted and its record deleted: a subscriber that fails is noted, and stops neither the tick nor the other work sessions."
+
+	self
+		protect: [ aWorkSession announceAspect: anAspect ]
+		in: 'announcement of ' , aWorkSession name asString
+]
+
 { #category : 'private' }
 GtLWorkbenchMonitor >> announceChange [
 	workbench
@@ -195,30 +213,40 @@ GtLWorkbenchMonitor >> captureIdentities [
 
 	workbench workSessions
 		do: [ :aWorkSession | 
+			| isCaptured |
+			isCaptured := false.
 			(aWorkSession isBusy not
 				and: [ aWorkSession awaitsCapturedIdentity
 						or: [ self takesTheLastIdentityScanOf: aWorkSession ] ])
 				ifTrue: [ self
-						protect: [ aWorkSession critical: [ aWorkSession captureIdentity ] ifLocked: [ nil ] ]
-						in: 'identity of the run of ' , aWorkSession name asString ] ]
+						protect: [ aWorkSession
+								critical: [ isCaptured := aWorkSession captureIdentity ]
+								ifLocked: [ nil ] ]
+						in: 'identity of the run of ' , aWorkSession name asString ].
+			isCaptured ifTrue: [ self announce: #agent of: aWorkSession ] ]
 ]
 
 { #category : 'hooks' }
 GtLWorkbenchMonitor >> consumeRecords: theFiles ofLaunch: aLaunchId [
-	"Each record is applied and persisted, and only then deleted. The records of a busy work session wait for the end of its operation; a record of an unknown launch may belong to a work session not scanned yet: it is kept for an hour."
+	"Each record is applied and persisted, and only then deleted; the change is announced after the last one (announce:of:). The records of a busy work session wait for the end of its operation; a record of an unknown launch may belong to a work session not scanned yet: it is kept for an hour."
 
-	| aWorkSession |
+	| aWorkSession isChanged |
 	aWorkSession := workbench workSessions
 			detect: [ :each | (each runWithLaunchId: aLaunchId) notNil ]
 			ifNone: [ ^ theFiles do: [ :each | self dropIfOld: each ] ].
 	aWorkSession isBusy ifTrue: [ ^ self ].
+	isChanged := false.
 	aWorkSession
 		critical: [ (aWorkSession spec agentKind sortedRecordFiles: theFiles)
 				do: [ :each | 
 					aWorkSession
 						consumeAgentEvent: (aWorkSession spec agentKind eventFromRecordFile: each).
-					each ensureDelete ] ]
-		ifLocked: [ nil ]
+					each ensureDelete.
+					isChanged := true ].
+			aWorkSession moveSameSecondTurnEndAfterItsPrompt
+				ifTrue: [ isChanged := true ] ]
+		ifLocked: [ nil ].
+	isChanged ifTrue: [ self announce: #agent of: aWorkSession ]
 ]
 
 { #category : 'hooks' }
@@ -362,6 +390,17 @@ GtLWorkbenchMonitor >> installationClaims [
 	^ installationClaims ifNil: [ installationClaims := Dictionary new ]
 ]
 
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> isCancelIn: aLaunchModeLiveness of: aRun [
+	"Whether the latest prompt that ended since the previous probe is one the user cancelled (in the ACP tab)."
+
+	^ aLaunchModeLiveness completedPrompts notNil
+		and: [ aLaunchModeLiveness stopReason = 'cancelled'
+				and: [ (self seenCompletedPrompts at: aRun launchId ifAbsent: [ nil ])
+						ifNil: [ false ]
+						ifNotNil: [ :aSeenCount | aLaunchModeLiveness completedPrompts > aSeenCount ] ] ]
+]
+
 { #category : 'running' }
 GtLWorkbenchMonitor >> isProbeDue [
 	^ lastProbe isNil
@@ -392,6 +431,30 @@ GtLWorkbenchMonitor >> isStale: anImageStatus of: anIdentity [
 		and: [ anImageStatus notNil
 				and: [ anImageStatus identity notNil
 						and: [ (anImageStatus identity isSameAs: anIdentity) not ] ] ]
+]
+
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> isTurnEndIn: aLaunchModeLiveness of: aRun in: aWorkSession [
+	"Whether a launch mode that tells whether the agent works (ACP) reports that the agent ended a turn of aRun since the previous probe. A session image that counts the prompts that ended says it: more than at the previous probe, the latest with a stop reason other than cancelled (a cancelled prompt is an interrupted turn); at the first probe (after a restart of the manager), any, while the session does not prompt and aRun has not ended a turn since it was asked; a session that prompts gives the count of the next probe. An older one only says whether the session prompts: it stopped prompting since the previous probe, or aRun was asked, the transcript shows the turn of that prompt and aRun has not ended a turn since."
+
+	aLaunchModeLiveness completedPrompts
+		ifNotNil: [ :aCount | 
+			^ aLaunchModeLiveness isLatestStopReasonATurnEnd
+				and: [ (self seenCompletedPrompts at: aRun launchId ifAbsent: [ nil ])
+						ifNil: [ aCount > 0
+								and: [ aLaunchModeLiveness isWorking = false and: [ aRun isTurnEndedSinceAsked not ] ] ]
+						ifNotNil: [ :aSeenCount | aCount > aSeenCount ] ] ].
+	aLaunchModeLiveness isWorking = false ifFalse: [ ^ false ].
+	(aWorkSession facts notNil
+		and: [ aWorkSession facts agentLiveness notNil
+				and: [ aWorkSession facts agentLiveness isWorking = true ] ])
+		ifTrue: [ ^ true ].
+	^ aRun isAsked
+		and: [ aRun isTurnEndedSinceAsked not
+				and: [ (aWorkSession activity
+						ifNotNil: [ :anActivity | 
+							anActivity turns notEmpty
+								and: [ aRun isTurnOfLatestPrompt: anActivity turns last ] ]) == true ] ]
 ]
 
 { #category : 'identities' }
@@ -461,17 +524,17 @@ GtLWorkbenchMonitor >> measurementsDirectoryOf: aWorkSession [
 	^ workbench layout measurementsDirectory / aWorkSession name
 ]
 
-{ #category : 'probing' }
-GtLWorkbenchMonitor >> notRespondingReasonOf: aPulse identity: anIdentity at: aTime [
-	"Only a silent pulse asks the OS: no Smalltalk runs then, and the process state tells stopped, busy at the timer's priority and blocked in a call apart."
-
-	| aLimit |
-	aLimit := workbench settings unresponsiveAfter.
-	(aPulse isSilentAt: aTime after: aLimit)
-		ifFalse: [ ^ aPulse problemAt: aTime after: aLimit ].
-	^ (self environment processRunner osStateOf: anIdentity)
-		ifNil: [ aPulse problemAt: aTime after: aLimit ]
-		ifNotNil: [ :anOsState | (aPulse silenceTextAt: aTime) , ': ' , anOsState silenceText ]
+{ #category : 'transcripts' }
+GtLWorkbenchMonitor >> moveSameSecondTurnEndIn: aWorkSession [
+	| isMoved |
+	(aWorkSession isBusy or: [ aWorkSession isReadOnly ]) ifTrue: [ ^ self ].
+	isMoved := false.
+	self
+		protect: [ aWorkSession
+				critical: [ isMoved := aWorkSession moveSameSecondTurnEndAfterItsPrompt ]
+				ifLocked: [ nil ] ]
+		in: 'turn end of ' , aWorkSession name asString.
+	isMoved ifTrue: [ self announce: #agent of: aWorkSession ]
 ]
 
 { #category : 'transcripts' }
@@ -483,11 +546,44 @@ GtLWorkbenchMonitor >> noteBacklogOf: aConversation [
 				ifFalse: [ transcriptBacklog removeKey: aConversation conversationId ifAbsent: [ nil ] ] ]
 ]
 
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> noteCancelOf: aRun in: aWorkSession [
+	"The transcript of an ACP session does not say that the user cancelled a prompt: its turn, when the transcript shows the turn of the run's latest prompt, is interrupted."
+
+	| aConversation |
+	aConversation := (aWorkSession conversationOf: aRun) ifNil: [ ^ self ].
+	aConversation transcript
+		critical: [ aConversation activity turns
+				ifNotEmpty: [ :theTurns | 
+					(aRun isTurnOfLatestPrompt: theTurns last)
+						ifTrue: [ theTurns last noteInterrupted ] ] ]
+]
+
 { #category : 'running' }
 GtLWorkbenchMonitor >> noteError: aString [
 	errors addFirst: self environment now -> aString.
 	errors size > 20 ifTrue: [ errors removeLast ].
 	self announceChange
+]
+
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> noteTurnEndIn: aLaunchModeLiveness of: aRun in: aWorkSession [
+	"A turn end the launch mode reports becomes an event of aRun, and a prompt the user cancelled interrupts its turn. The count of ended prompts it reports is kept only once that event is recorded, so that an event the work session's lock refused is recorded at the next probe; the count of a run that ended is forgotten."
+
+	aRun hasEnded
+		ifTrue: [ ^ self seenCompletedPrompts removeKey: aRun launchId ifAbsent: [ nil ] ].
+	(self isCancelIn: aLaunchModeLiveness of: aRun)
+		ifTrue: [ self noteCancelOf: aRun in: aWorkSession ].
+	((self
+		isTurnEndIn: aLaunchModeLiveness
+		of: aRun
+		in: aWorkSession)
+		and: [ (self
+				recordTurnEndOf: aRun
+				reportedBy: aLaunchModeLiveness
+				in: aWorkSession) not ]) ifTrue: [ ^ self ].
+	aLaunchModeLiveness completedPrompts
+		ifNotNil: [ :aCount | self seenCompletedPrompts at: aRun launchId put: aCount ]
 ]
 
 { #category : 'transcripts' }
@@ -500,7 +596,7 @@ GtLWorkbenchMonitor >> pendingTitleWrites [
 { #category : 'probing' }
 GtLWorkbenchMonitor >> portsOfImagesNotResponding [
 	^ (workbench workSessions
-		select: [ :each | each facts notNil and: [ each facts notRespondingReason notNil ] ])
+		select: [ :each | each facts notNil and: [ each facts pulseNotRespondingReason notNil ] ])
 		flatCollect: [ :each | each facts listeningPorts ]
 ]
 
@@ -557,6 +653,13 @@ GtLWorkbenchMonitor >> probeAllInBackground [
 	workbench workSessions
 		do: [ :each | (self isProbing: each) ifFalse: [ self forkProbeOf: each ] ].
 	self probePortRangeInBackground
+]
+
+{ #category : 'probing' }
+GtLWorkbenchMonitor >> probeAtTheNextTick [
+	"Work sessions read again from disk have no facts yet: the next tick probes them, whatever the probe period."
+
+	lastProbe := nil
 ]
 
 { #category : 'probing' }
@@ -627,6 +730,19 @@ GtLWorkbenchMonitor >> protect: aBlock in: aString [
 ]
 
 { #category : 'probing' }
+GtLWorkbenchMonitor >> pulseNotRespondingReasonOf: aPulse identity: anIdentity at: aTime [
+	"Only a silent pulse asks the OS: no Smalltalk runs then, and the process state tells stopped, busy at the timer's priority and blocked in a call apart."
+
+	| aLimit |
+	aLimit := workbench settings unresponsiveAfter.
+	(aPulse isSilentAt: aTime after: aLimit)
+		ifFalse: [ ^ aPulse problemAt: aTime after: aLimit ].
+	^ (self environment processRunner osStateOf: anIdentity)
+		ifNil: [ aPulse problemAt: aTime after: aLimit ]
+		ifNotNil: [ :anOsState | (aPulse silenceTextAt: aTime) , ': ' , anOsState silenceText ]
+]
+
+{ #category : 'probing' }
 GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
 	"Only the lease holder re-marks the worlds of an image: a reader never changes what the holder's images show."
 
@@ -643,7 +759,7 @@ GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
 
 { #category : 'transcripts' }
 GtLWorkbenchMonitor >> readTranscripts [
-	"At most transcriptChunksPerTick chunks per conversation and tick: a first read of a big transcript is spread over ticks and never delays hooks or probes. A changed agent title or agent colour is persisted, never into a busy work session: the write waits until its operation ended."
+	"At most transcriptChunksPerTick chunks per conversation and tick: a first read of a big transcript is spread over ticks and never delays hooks or probes. A turn end of the same second as the prompt after it may belong after it (GtLWorkSession>>#moveSameSecondTurnEndAfterItsPrompt). A changed agent title or agent colour is persisted, never into a busy work session: the write waits until its operation ended."
 
 	workbench workSessions
 		do: [ :aWorkSession | 
@@ -653,14 +769,15 @@ GtLWorkbenchMonitor >> readTranscripts [
 					aTitle := aConversation title.
 					(self
 						protect: [ aWorkSession
-								readActivityOf: aConversation
+								readTranscriptOf: aConversation
 								maxChunks: workbench settings transcriptChunksPerTick ]
 						in: 'transcript of ' , aWorkSession name asString) = true
-						ifTrue: [ aWorkSession announceAspect: #activity.
+						ifTrue: [ self announce: #activity of: aWorkSession.
 							hasNewColor := aWorkSession adoptAgentColorOf: aConversation.
 							(hasNewColor or: [ aConversation title ~= aTitle ])
 								ifTrue: [ self pendingTitleWrites add: aWorkSession ] ].
 					self noteBacklogOf: aConversation ].
+			self moveSameSecondTurnEndIn: aWorkSession.
 			self writePendingTitleOf: aWorkSession ]
 ]
 
@@ -675,6 +792,28 @@ GtLWorkbenchMonitor >> recordEndOf: aRun in: aWorkSession [
 		critical: [ aRun endBecause: 'the agent process is gone' at: self environment now.
 			aWorkSession writeDescriptor ]
 		ifLocked: [ nil ]
+]
+
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> recordTurnEndOf: aRun reportedBy: aLaunchModeLiveness in: aWorkSession [
+	"The end of a turn that only the launch mode saw (an ACP session ended a prompt) becomes an event of aRun, as a Stop hook would, with the stop reason when the launch mode reports it, so that the turn keeps its answer after the agent ends. Answers whether it was recorded: a read-only or locked work session refuses it."
+
+	| isRecorded |
+	aWorkSession isReadOnly ifTrue: [ ^ false ].
+	isRecorded := (aWorkSession
+			critical: [ aWorkSession
+					consumeAgentEvent: ((GtLAgentEvent
+							launchId: aRun launchId
+							kind: #turnEnded
+							time: self environment now)
+							detail: (aLaunchModeLiveness stopReason
+									ifNil: [ 'the ACP session ended its turn' ]
+									ifNotNil: [ :aReason | 'the ACP session ended its turn (' , aReason , ')' ]);
+							yourself).
+				true ]
+			ifLocked: [ false ]) == true.
+	isRecorded ifTrue: [ self announce: #agent of: aWorkSession ].
+	^ isRecorded
 ]
 
 { #category : 'resources' }
@@ -698,6 +837,13 @@ GtLWorkbenchMonitor >> rssKilobytesOf: aWorkSession [
 	^ aResult isSuccess
 		ifTrue: [ aResult output trimBoth asInteger ]
 		ifFalse: [ nil ]
+]
+
+{ #category : 'agents' }
+GtLWorkbenchMonitor >> seenCompletedPrompts [
+	"For each ACP run's launch id that has not ended, how many of its prompts had ended at the latest turn end I recorded or saw."
+
+	^ seenCompletedPrompts ifNil: [ seenCompletedPrompts := Dictionary new ]
 ]
 
 { #category : 'initialization' }

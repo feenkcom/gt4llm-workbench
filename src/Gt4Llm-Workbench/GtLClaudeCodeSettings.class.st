@@ -424,9 +424,9 @@ GtLClaudeCodeSettings >> sessionPairsIn: anAgentSessionProperties next: aNextSet
 			value: [ :each | each effort ifNil: [ 'default' ] ].
 		aPair
 			value: #mode
-			value: 'Mode'
+			value: 'Permission mode'
 			value: [ :each | 
-				(each passed: 'permissionMode' value: [ each permissionMode key ])
+				(each passed: 'permissionMode' value: [ each permissionMode shortLabel ])
 					ifNil: [ anAgentSessionProperties fromAgentFolderTextOf: 'permissionMode' ] ].
 		aPair
 			value: #language
@@ -517,7 +517,7 @@ GtLClaudeCodeSettings >> summaryText [
 	theParts
 		add: ((self leavesToAgentFolder: 'permissionMode')
 				ifTrue: [ 'mode from the agent folder' ]
-				ifFalse: [ self permissionMode key ]);
+				ifFalse: [ self permissionMode shortLabel ]);
 		add: ((self leavesToAgentFolder: 'language')
 				ifTrue: [ 'language from the agent folder' ]
 				ifFalse: [ self language ]).

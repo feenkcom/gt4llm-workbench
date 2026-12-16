@@ -26,5 +26,5 @@ GtLStopDuplicateServersStep >> label [
 
 { #category : 'running' }
 GtLStopDuplicateServersStep >> runIn: aStartupRun [
-	aStartupRun serviceBinder stopInheritedServersFor: aStartupRun
+	aStartupRun imageEnvironment stopInheritedServersFor: aStartupRun
 ]

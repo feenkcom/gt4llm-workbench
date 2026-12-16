@@ -17,6 +17,13 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'texts' }
+GtLWorkbenchLease class >> anotherManagerText [
+	"What a manager that may not write says first: the one owner of these words (readOnlyReason, GtLWorkbench>>#notActivatedReason)."
+
+	^ 'another GT image manages these sessions'
+]
+
 { #category : 'instance creation' }
 GtLWorkbenchLease class >> workbench: aWorkbench holderId: aString [
 	^ self new setWorkbench: aWorkbench holderId: aString
@@ -168,14 +175,17 @@ GtLWorkbenchLease >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLWorkbenchLease >> readOnlyReason [
+	"In plain words, for GtLWorkbench>>#readOnlyReason, which says that the manager is read-only: another GT image manages the sessions, where it runs, when it was last seen, and what lets this manager write."
+
 	self isWithdrawn ifTrue: [ ^ withdrawalReason ].
 	self allowsWriting ifTrue: [ ^ nil ].
-	^ 'read-only: another manager holds the lease'
+	^ self class anotherManagerText
 		, (self currentHolder
 				ifNil: [ '' ]
 				ifNotNil: [ :aHolder | 
-					' (' , (aHolder at: 'imageDirectory' ifAbsent: [ '?' ]) , ', heartbeat '
-						, (aHolder at: 'heartbeat' ifAbsent: [ '?' ]) , ')' ])
+					' (' , (aHolder at: 'imageDirectory' ifAbsent: [ '?' ]) , ', last seen '
+						, (self timeTextOf: (aHolder at: 'heartbeat' ifAbsent: [ nil ])) , ')' ])
+		, '; quit it to manage them here'
 ]
 
 { #category : 'accessing' }
@@ -248,6 +258,14 @@ GtLWorkbenchLease >> state [
 GtLWorkbenchLease >> stopRenewing [
 	renewal ifNotNil: [ :aProcess | aProcess terminate ].
 	renewal := nil
+]
+
+{ #category : 'private' }
+GtLWorkbenchLease >> timeTextOf: aTimestampOrNil [
+	aTimestampOrNil ifNil: [ ^ '?' ].
+	^ [ (DateAndTime fromString: aTimestampOrNil) asLocal asTime print24 ]
+		on: Error
+		do: [ :anError | aTimestampOrNil asString ]
 ]
 
 { #category : 'accessing' }

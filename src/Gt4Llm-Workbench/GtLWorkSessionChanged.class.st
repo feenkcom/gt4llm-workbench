@@ -32,3 +32,8 @@ GtLWorkSessionChanged >> workSession [
 GtLWorkSessionChanged >> workSession: aWorkSession [
 	workSession := aWorkSession
 ]
+
+{ #category : 'accessing' }
+GtLWorkSessionChanged >> workbench [
+	^ workSession workbench
+]

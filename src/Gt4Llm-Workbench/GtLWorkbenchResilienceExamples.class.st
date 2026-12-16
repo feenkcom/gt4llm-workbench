@@ -479,6 +479,7 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.1.10 suspended restored processes are held for resume or terminate'>
+	<gtLRequirement: 'agent-workbench/request-15.8 the Processes view enables Resume and Terminate only while a process is held'>
 	| aWorkSession anAction anOperation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkSession environment processRunner
@@ -488,6 +489,12 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 	anAction := aWorkSession lifecycleActions
 			detect: [ :each | each key = #suspendRestoredProcesses ].
 	self assert: anAction refusalReason isNil.
+	self assert: aWorkSession hasHeldProcesses not.
+	self
+		assert: (aWorkSession
+				newHeldProcessesButton: 'Resume'
+				tooltip: ''
+				action: [  ]) isEnabled not.
 	anOperation := aWorkSession suspendRestoredProcesses.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
@@ -496,6 +503,12 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 	self
 		assert: (aWorkSession processRows collect: [ :each | each key ]) asArray
 		equals: #('restored, suspended').
+	self assert: aWorkSession hasHeldProcesses.
+	self
+		assert: (aWorkSession
+				newHeldProcessesButton: 'Resume'
+				tooltip: ''
+				action: [  ]) isEnabled.
 	self
 		assert: anAction refusalReason
 		equals: 'its snapshot brought back no process that is still running'.
@@ -504,6 +517,7 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 		assert: ((aWorkSession restoredProcessesIn: 'running')
 				collect: [ :each | each at: 'name' ]) asArray
 		equals: #('agent request').
+	self assert: aWorkSession hasHeldProcesses not.
 	self assert: aWorkSession suspendRestoredProcesses isDone.
 	aWorkSession terminateHeldProcesses.
 	self

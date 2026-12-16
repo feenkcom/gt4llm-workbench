@@ -3,7 +3,7 @@ I am a sign-in type of Codex: which Codex home (CODEX_HOME) it uses, by default 
 "
 Class {
 	#name : 'GtLCodexSetup',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLAgentSetup',
 	#instVars : [
 		'codexHome'
 	],
@@ -34,20 +34,6 @@ GtLCodexSetup class >> jsonRole [
 	^ #codexSetup
 ]
 
-{ #category : 'sign-in types' }
-GtLCodexSetup class >> offerSettingName [
-	"How settings.json names me in the setting codexSignInTypes."
-
-	^ self new formChoice asString
-]
-
-{ #category : 'sign-in types' }
-GtLCodexSetup class >> signInTypeAliases [
-	"Older names of my type in the setting codexSignInTypes and in the choice edits, which still mean me: my older JSON types."
-
-	^ self jsonTypeAliases collect: [ :each | each asSymbol ]
-]
-
 { #category : 'environment' }
 GtLCodexSetup >> addVariablesTo: anAgentEnvironment [
 	codexHome ifNotNil: [ anAgentEnvironment at: 'CODEX_HOME' literal: codexHome ]
@@ -60,8 +46,7 @@ GtLCodexSetup >> codexHome [
 
 { #category : 'accessing' }
 GtLCodexSetup >> codexHome: aPathOrNil [
-	codexHome := (aPathOrNil isNil or: [ aPathOrNil trimBoth isEmpty ])
-			ifFalse: [ aPathOrNil trimBoth ]
+	codexHome := self trimmedPathOf: aPathOrNil
 ]
 
 { #category : 'data locations' }
@@ -78,8 +63,18 @@ GtLCodexSetup >> completeIn: aWorkbench [
 ]
 
 { #category : 'accessing' }
-GtLCodexSetup >> formChoice [
-	^ self subclassResponsibility
+GtLCodexSetup >> folderNoun [
+	^ 'the Codex home'
+]
+
+{ #category : 'accessing' }
+GtLCodexSetup >> folderPath [
+	^ codexHome
+]
+
+{ #category : 'printing' }
+GtLCodexSetup >> folderSummaryText [
+	^ 'Codex home ' , (codexHome ifNil: [ '~/.codex' ])
 ]
 
 { #category : 'printing' }
@@ -89,24 +84,16 @@ GtLCodexSetup >> formSummary [
 	^ self shortLabel , ' · ' , (codexHome ifNil: [ '~/.codex' ])
 ]
 
-{ #category : 'accessing' }
-GtLCodexSetup >> label [
-	^ self class formLabel
-]
+{ #category : 'login' }
+GtLCodexSetup >> loginFor: aSpec in: aWorkbench [
+	"codex login with my Codex home, by the executable of aSpec's Codex; the home is shared by the work sessions that use it."
 
-{ #category : 'validating' }
-GtLCodexSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
-	^ #()
-]
-
-{ #category : 'testing' }
-GtLCodexSetup >> offersLogin [
-	^ false
+	^ GtLCodexLogin workbench: aWorkbench agentKind: aSpec agentKind
 ]
 
 { #category : 'accessing' }
-GtLCodexSetup >> originLabel [
-	^ 'Codex sign-in type (' , self shortLabel , ')'
+GtLCodexSetup >> originNoun [
+	^ 'Codex sign-in type'
 ]
 
 { #category : 'testing' }
@@ -116,35 +103,23 @@ GtLCodexSetup >> passesModelSettings [
 	^ true
 ]
 
-{ #category : 'validating' }
-GtLCodexSetup >> problemsFor: aContext [
-	(codexHome notNil and: [ (codexHome beginsWith: '/') not ])
-		ifTrue: [ ^ {'the Codex home must be an absolute path: ' , codexHome} ].
-	^ #()
-]
-
 { #category : 'converting' }
 GtLCodexSetup >> readSpecParameters: aDictionary [
 	codexHome := self string: 'codexHome' in: aDictionary
 ]
 
 { #category : 'environment' }
-GtLCodexSetup >> shellPrefix [
-	"What runs Codex outside a wrapper (a resume line, a login): env with the Codex home."
+GtLCodexSetup >> shellPrefixWith: theEntries [
+	"env with the Codex home and theEntries."
 
-	^ codexHome
-		ifNil: [ '' ]
-		ifNotNil: [ :aPath | 'env CODEX_HOME=' , (GtLCommand shellQuoted: aPath) , ' ' ]
-]
-
-{ #category : 'accessing' }
-GtLCodexSetup >> shortLabel [
-	^ self subclassResponsibility
-]
-
-{ #category : 'printing' }
-GtLCodexSetup >> summaryText [
-	^ self label , ', Codex home ' , (codexHome ifNil: [ '~/.codex' ])
+	| theWords |
+	theWords := (codexHome
+			ifNil: [ #() ]
+			ifNotNil: [ :aPath | {'CODEX_HOME=' , (GtLCommand shellQuoted: aPath)} ])
+			, (theEntries asArray
+					collect: [ :each | each key , '=' , (GtLCommand shellQuoted: each value) ]).
+	theWords ifEmpty: [ ^ '' ].
+	^ 'env ' , (' ' join: theWords) , ' '
 ]
 
 { #category : 'converting' }

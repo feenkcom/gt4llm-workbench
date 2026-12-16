@@ -48,6 +48,13 @@ GtLSessionImageMcpServer >> claudeEntryIn: aWorkSession [
 	^ self class claudeEntryAt: (self urlIn: aWorkSession)
 ]
 
+{ #category : 'entries' }
+GtLSessionImageMcpServer >> codexEntryIn: aWorkSession [
+	^ OrderedDictionary new
+		at: 'url' put: (self urlIn: aWorkSession);
+		yourself
+]
+
 { #category : 'accessing' }
 GtLSessionImageMcpServer >> hasNamePerPort [
 	^ (service options at: 'serverName' ifAbsent: [ 'gtoolkit' ])

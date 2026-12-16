@@ -110,6 +110,27 @@ GtLWorkSessionStatusExamples >> portsTakenByAnotherWorkSessionAreNoConflict [
 ]
 
 { #category : 'examples - gates' }
+GtLWorkSessionStatusExamples >> readOnlyComposerSaysReadOnlyOnce [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 a read-only manager''s refusals say read-only once, with the one reason the workbench gives (GtLWorkbench>>#readOnlyReason), never read-only twice'>
+	| aSecond aWorkSession |
+	aSecond := GtLWorkbenchExamples new secondManagerOnTheSameRootIsReadOnly.
+	aWorkSession := aSecond workSessions first.
+	aSecond monitor probe: aWorkSession.
+	self
+		assert: aWorkSession promptRefusalText
+		equals: 'R' , aSecond readOnlyRefusal allButFirst.
+	self
+		assert: (aWorkSession promptRefusalText asLowercase allRangesOfSubstring: 'read-only')
+				size
+		equals: 1.
+	self
+		assert: (aSecond refusalToChange: aSecond categories)
+		equals: aSecond readOnlyRefusal.
+	^ aWorkSession
+]
+
+{ #category : 'examples - gates' }
 GtLWorkSessionStatusExamples >> readOnlyManagerShowsEveryActionRefusedWithTheLeaseReason [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-4 the gate an action shows is the admission gate; in a read-only manager every action is refused with the lease reason, the toolbar and the menu agree, and a submit is refused with the same reason'>
@@ -197,7 +218,7 @@ GtLWorkSessionStatusExamples >> workObjectsHaveViewsWithQuestions [
 			(GtLCarriedWork workSession: aWorkSession) -> #gtOwnWorkFor:.
 			(GtLSentChanges in: aWorkSession directory) -> #gtFilesFor:.
 			aWorkSession imageController -> #gtImageFor:.
-			(GtLImageStop workSession: aWorkSession) -> #gtStepBuildersFor:.
+			(GtLImageStopStepBuilder workSession: aWorkSession) -> #gtStepsFor:.
 			aWorkSession -> #gtWorkFor:}.
 	theViews
 		do: [ :each | 
@@ -209,7 +230,7 @@ GtLWorkSessionStatusExamples >> workObjectsHaveViewsWithQuestions [
 			self
 				assert: ((each key perform: each value with: GtPhlowView empty) isKindOf: GtPhlowEmptyView) not ].
 	self
-		assert: ((GtLImageStop workSession: aWorkSession) stepBuilderRows
+		assert: ((GtLImageStopStepBuilder workSession: aWorkSession) stepRows
 				anySatisfy: [ :each | each first = #addKillImageStepsTo: and: [ each second = 'Kill image' and: [ each third = 'commit point' ] ] ]).
 	^ theViews
 ]

@@ -71,6 +71,45 @@ GtLStdioMcpServer >> claudeEntryIn: aWorkSession [
 	^ anEntry
 ]
 
+{ #category : 'entries' }
+GtLStdioMcpServer >> codexEntryIn: aWorkSession [
+	"command and args; a variable referred to under its own name is forwarded by name (env_vars), a literal value is set as it is (env), as in Claude's .mcp.json; problemsFor: refuses a literal whose name looks like a secret's (isSecretName:: TOKEN, KEY, SECRET, PASSWORD, AUTHORIZATION), not every secret. codexRefusalReason refuses the other references."
+
+	| anEntry theLiterals theForwarded |
+	anEntry := OrderedDictionary new
+			at: 'command' put: self command;
+			at: 'args' put: self arguments asArray;
+			yourself.
+	theLiterals := OrderedDictionary new.
+	theForwarded := OrderedCollection new.
+	self environment
+		keysAndValuesDo: [ :aName :aValue | 
+			(self class variableNamesIn: aValue)
+				ifEmpty: [ theLiterals at: aName put: aValue ]
+				ifNotEmpty: [ theForwarded add: aName ] ].
+	theLiterals ifNotEmpty: [ anEntry at: 'env' put: theLiterals ].
+	theForwarded ifNotEmpty: [ anEntry at: 'env_vars' put: theForwarded asArray ].
+	^ anEntry
+]
+
+{ #category : 'validating' }
+GtLStdioMcpServer >> codexRefusalReason [
+	"Codex expands no ${NAME}: it forwards a variable of the agent environment only under its own name (env_vars)."
+
+	({self command} , self arguments
+		anySatisfy: [ :each | (self class variableNamesIn: each) notEmpty ])
+		ifTrue: [ ^ 'the command of ' , self problemSubject
+				, ' refers to the agent environment (${NAME}): Codex''s .codex/config.toml cannot expand it' ].
+	self environment
+		keysAndValuesDo: [ :aName :aValue | 
+			((self class variableNamesIn: aValue) notEmpty
+				and: [ (self class variableNameOf: aValue) ~= aName ])
+				ifTrue: [ ^ aName , ' of ' , self problemSubject , ' is ' , aValue
+						, ': Codex forwards a variable only under its own name (' , aName , '=${'
+						, aName , '})' ] ].
+	^ nil
+]
+
 { #category : 'accessing' }
 GtLStdioMcpServer >> command [
 	^ command ifNil: [ '' ]

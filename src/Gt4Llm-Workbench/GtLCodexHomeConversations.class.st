@@ -3,7 +3,7 @@ I am the conversations of one Codex home that a new Codex work session can conti
 "
 Class {
 	#name : 'GtLCodexHomeConversations',
-	#superclass : 'GtLAgentConversations',
+	#superclass : 'GtLAgentConversationStore',
 	#instVars : [
 		'codexHome'
 	],

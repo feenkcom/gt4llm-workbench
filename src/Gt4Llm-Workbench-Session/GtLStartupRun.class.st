@@ -12,13 +12,13 @@ Class {
 		'processIdentity',
 		'logLines',
 		'keptObjects',
-		'serviceBinder',
 		'completedRuns',
 		'portOverrides',
 		'heartbeatProcess',
 		'stepRecords',
 		'heartbeatPeriod',
-		'platform'
+		'platform',
+		'imageEnvironment'
 	],
 	#classVars : [
 		'CompletedRuns',
@@ -291,6 +291,16 @@ GtLStartupRun >> heartbeatProcess [
 	^ heartbeatProcess
 ]
 
+{ #category : 'accessing' }
+GtLStartupRun >> imageEnvironment [
+	^ imageEnvironment ifNil: [ imageEnvironment := GtLSessionImageEnvironment new ]
+]
+
+{ #category : 'accessing' }
+GtLStartupRun >> imageEnvironment: anImageEnvironment [
+	imageEnvironment := anImageEnvironment
+]
+
 { #category : 'shut down' }
 GtLStartupRun >> isOfThisVmSession [
 	^ vmSessionId = Smalltalk session id asString
@@ -371,7 +381,7 @@ GtLStartupRun >> noteQuittingAtShutDown [
 GtLStartupRun >> noteRestoredProcesses [
 	| theProcesses |
 	theProcesses := self
-			keep: (self serviceBinder restoredProcessesFor: self) asArray
+			keep: (self imageEnvironment restoredProcessesFor: self) asArray
 			as: 'restoredProcesses'.
 	status
 		restoredProcesses: (theProcesses collect: [ :each | self restoredDescriptionOf: each ]).
@@ -502,9 +512,9 @@ GtLStartupRun >> run [
 	(self steps anySatisfy: [ :each | each appliesSentChanges ])
 		ifFalse: [ GtLApplySentChangesStep
 				recordBaselineOf: self
-				with: self serviceBinder epiceaLogAccess ].
+				with: self imageEnvironment epiceaLogAccess ].
 	self writeStatus.
-	self serviceBinder guardSocketsFor: self.
+	self imageEnvironment guardSocketsFor: self.
 	self steps do: [ :each | self runStep: each ].
 	status isFailed ifFalse: [ status state: #ready ].
 	self log: 'startup ' , status state.
@@ -549,16 +559,6 @@ GtLStartupRun >> runStep: aStep [
 	aRecord end.
 	self appendTraceOf: aStep.
 	self writeStatus
-]
-
-{ #category : 'accessing' }
-GtLStartupRun >> serviceBinder [
-	^ serviceBinder ifNil: [ serviceBinder := GtLServiceBinder new ]
-]
-
-{ #category : 'accessing' }
-GtLStartupRun >> serviceBinder: aServiceBinder [
-	serviceBinder := aServiceBinder
 ]
 
 { #category : 'accessing' }

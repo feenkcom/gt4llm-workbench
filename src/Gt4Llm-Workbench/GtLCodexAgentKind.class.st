@@ -1,6 +1,5 @@
 "
-I am the Codex agent kind (the codex CLI): its instructions file AGENTS.md, with the rules as its sections, and skills in .agents/skills. Codex reads an agent folder's .codex/config.toml and .codex/hooks.json only when the Codex home's config.toml trusts the folder, and only a Terminal launch adds that trust (GtLCodexTrustFile): so in a Terminal I write before each launch the run's .codex/config.toml with its MCP servers, and the workbench's hooks in .codex/hooks.json only when the work session's settings chose them (one command text for every folder); through ACP, where nothing trusts the folder and the servers come with session/new, I write no .codex file. I hold my settings (GtLCodexSettings), which become the flags of a launch, and my sign-in type (GtLCodexSetup), which names the Codex home (CODEX_HOME).
-A new conversation's id is captured, as Codex takes none at launch: from the SessionStart hook record when the folder has hooks, else from the oldest rollout of the Codex home that started in the agent folder since the launch, of an id no other conversation of the workbench has (capturedIdentityOf:in:, GtLCodexHome); the state comes from the hook records, else from the rollout (liveness:of:in:), and the activity from the rollout (GtLCodexTranscriptReader). The conversations of the Codex home are continued by id, without an import (GtLCodexHomeConversations). Not for Codex yet: the manager's own agent, the agent colour, Bedrock and sub-agents.
+I am the Codex agent kind (the codex CLI): AGENTS.md with the rules as its sections, skills in .agents/skills, and, for a Terminal run, the folder's .codex/config.toml, which I compose and write (prepareAgentFolderFor:in:) from the project keys of my settings and the mcp_servers tables of my MCP delivery (GtLCodexMcpDelivery), and, when chosen, .codex/hooks.json. I hold my settings (GtLCodexSettings) and my sign-in type (GtLCodexSetup), which names the Codex home. Codex takes no id at launch, so I capture a conversation's id and state from a hook record or else its rollout (capturedIdentityOf:in:, liveness:of:in:), and continue a conversation by id without importing it.
 "
 Class {
 	#name : 'GtLCodexAgentKind',
@@ -10,8 +9,8 @@ Class {
 	#tag : 'Agent'
 }
 
-{ #category : 'sign-in types' }
-GtLCodexAgentKind class >> defaultSignInTypes [
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> defaultSetupTypes [
 	"No Bedrock type for Codex yet: a GtLCodexSetup subclass adds it."
 
 	^ #(#plain #codexHome)
@@ -38,24 +37,34 @@ GtLCodexAgentKind class >> projectConfigurationFile [
 	^ '.codex/config.toml'
 ]
 
-{ #category : 'sign-in types' }
-GtLCodexAgentKind class >> signInTypeRoot [
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> setupRowLabel [
+	^ 'Sign-in type'
+]
+
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> setupTypeNoun [
+	^ 'sign-in type'
+]
+
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> setupTypeRoot [
 	^ GtLCodexSetup
 ]
 
-{ #category : 'sign-in types' }
-GtLCodexAgentKind class >> signInTypesSettingKey [
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> setupTypesNoun [
+	^ 'sign-in types'
+]
+
+{ #category : 'setup types' }
+GtLCodexAgentKind class >> setupTypesSettingKey [
 	^ #codexSignInTypes
 ]
 
 { #category : 'trust' }
 GtLCodexAgentKind class >> trustManifestKey [
 	^ 'codexTrust'
-]
-
-{ #category : 'testing' }
-GtLCodexAgentKind >> acceptsCodexSettings [
-	^ true
 ]
 
 { #category : 'acp' }
@@ -66,11 +75,6 @@ GtLCodexAgentKind >> acpAdapter [
 { #category : 'acp' }
 GtLCodexAgentKind >> acpClientClassName [
 	^ 'GtLACPCodexClient'
-]
-
-{ #category : 'data locations' }
-GtLCodexAgentKind >> activityReaderFor: aConversation [
-	^ GtLCodexTranscriptReader on: aConversation transcriptFile
 ]
 
 { #category : 'identity' }
@@ -86,6 +90,11 @@ GtLCodexAgentKind >> capturedIdentityOf: aRun in: aWorkSession [
 			aWorkSession workbench workSessions
 				anySatisfy: [ :each | each hasConversationWithId: anId ] ])
 		ifNotNil: [ :aSession | aSession sessionId -> aSession file ]
+]
+
+{ #category : 'accessing' }
+GtLCodexAgentKind >> codexAgentKind [
+	^ self
 ]
 
 { #category : 'data locations' }
@@ -106,21 +115,7 @@ GtLCodexAgentKind >> codexHomeIn: aWorkSession [
 ]
 
 { #category : 'launching' }
-GtLCodexAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean typing: aPrompt [
-	"The run's prompt file holds aPrompt when it is not empty, as for Claude Code."
-
-	^ self
-		commandLineResuming: aBoolean
-		conversationId: aConversation conversationId
-		folder: aWorkSession agentFolder directory
-		prompt: (aPrompt isEmptyOrNil
-				ifTrue: [ nil ]
-				ifFalse: [ aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md' ])
-		shell: aWorkSession environment platform shell
-]
-
-{ #category : 'launching' }
-GtLCodexAgentKind >> commandLineResuming: aBoolean conversationId: anIdOrNil folder: aFolder prompt: aPromptFileOrNil shell: aShell [
+GtLCodexAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOrNil folder: aFolder prompt: aPromptFileOrNil shell: aShell [
 	"codex [resume <id>] -C <folder> <settings flags> [-- <prompt>]: a conversation whose id was not captured yet starts a new one. Without -C a resumed conversation works in the folder it started in (checked live)."
 
 	^ String
@@ -133,15 +128,28 @@ GtLCodexAgentKind >> commandLineResuming: aBoolean conversationId: anIdOrNil fol
 			aStream
 				nextPutAll: ' -C ';
 				nextPutAll: (aShell quoted: aFolder fullName).
-			(self settings commandLineArgumentsFor: self setup)
-				do: [ :each | 
-					aStream
-						space;
-						nextPutAll: (self shellWord: each in: aShell) ].
+			self
+				putArguments: (self settings commandLineArgumentsFor: self setup)
+				on: aStream
+				in: aShell.
 			aPromptFileOrNil
 				ifNotNil: [ aStream
 						space;
 						nextPutAll: (aShell promptArgumentAfterOptionsFrom: aPromptFileOrNil) ] ]
+]
+
+{ #category : 'launching' }
+GtLCodexAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean typing: aPrompt [
+	"The run's prompt file holds aPrompt when it is not empty, as for Claude Code."
+
+	^ self
+		commandLineContinuing: aBoolean
+		conversationId: aConversation conversationId
+		folder: aWorkSession agentFolder directory
+		prompt: (aPrompt isEmptyOrNil
+				ifTrue: [ nil ]
+				ifFalse: [ aWorkSession promptFileOf: aRun ])
+		shell: aWorkSession environment platform shell
 ]
 
 { #category : 'configuration' }
@@ -173,16 +181,12 @@ GtLCodexAgentKind >> defaultExecutable [
 ]
 
 { #category : 'hooks' }
-GtLCodexAgentKind >> describe: anAgentEvent from: aDictionary [
+GtLCodexAgentKind >> detailOfRecord: aDictionary [
 	"The detail of a start is its source (startup, resume, …), of an end its reason."
 
-	anAgentEvent
-		answer: (aDictionary at: 'last_assistant_message' ifAbsent: [ nil ]);
-		detail: (aDictionary
-				at: 'reason'
-				ifAbsent: [ aDictionary at: 'source' ifAbsent: [ nil ] ]);
-		transcriptPath: (aDictionary at: 'transcript_path' ifAbsent: [ nil ]);
-		conversationId: (aDictionary at: 'session_id' ifAbsent: [ nil ])
+	^ aDictionary
+		at: 'reason'
+		ifAbsent: [ aDictionary at: 'source' ifAbsent: [ nil ] ]
 ]
 
 { #category : 'validating' }
@@ -238,7 +242,7 @@ GtLCodexAgentKind >> formSectionsFor: aForm [
 			title: self label
 			content: aField
 			field: aField
-			summary: [ :aRequest | aRequest agentKind signInSummaryIn: aRequest workbench ].
+			summary: [ :aRequest | aRequest agentKind setupSummaryIn: aRequest workbench ].
 		GtLAgentFormSection
 			id: #model
 			title: 'Model'
@@ -249,7 +253,7 @@ GtLCodexAgentKind >> formSectionsFor: aForm [
 
 { #category : 'conversations' }
 GtLCodexAgentKind >> heldConversationRefusal [
-	^ 'Codex refuses to resume a conversation another process holds'
+	^ 'Codex refuses to continue a conversation another process holds'
 ]
 
 { #category : 'hooks' }
@@ -354,10 +358,17 @@ GtLCodexAgentKind >> mcpDelivery [
 ]
 
 { #category : 'mcp' }
-GtLCodexAgentKind >> mcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
+GtLCodexAgentKind >> mcpDeliveryChoiceIn: aLaunchMode [
+	"My one way, in every launch mode."
+
+	^ self mcpDelivery formChoice
+]
+
+{ #category : 'mcp' }
+GtLCodexAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
 	"My one way, as aLaunchMode names it: the agent folder's .codex/config.toml in a terminal, the ACP request through ACP."
 
-	^ {(aLaunchMode mcpDeliveryChoiceOf: self mcpDelivery)
+	^ {self mcpDelivery formChoice
 			-> (aLaunchMode mcpDeliveryLabelOf: self mcpDelivery)}
 ]
 
@@ -408,18 +419,11 @@ GtLCodexAgentKind >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 
 { #category : 'configuration' }
 GtLCodexAgentKind >> projectConfigurationFor: aRun in: aWorkSession [
-	"The keys of the settings that Codex reads from the project layer, then one table mcp_servers.<name> per server of the run, by the name the agent sees. A run that acts without asking approves the tools of these servers too: Codex asks for MCP tools even with approvals never, and then refuses them (checked live)."
+	"The keys of my settings that Codex reads from the project layer, then the mcp_servers tables of my delivery."
 
 	| aDictionary theServers |
-	aDictionary := self settings projectConfigurationEntriesFor: self setup.
-	theServers := OrderedDictionary new.
-	(self mcpServersOf: aRun in: aWorkSession)
-		do: [ :aServer | 
-			| anEntry |
-			anEntry := self projectEntryFrom: (aServer claudeEntryIn: aWorkSession).
-			self actsWithoutAsking
-				ifTrue: [ anEntry at: 'default_tools_approval_mode' put: 'approve' ].
-			theServers at: (aServer serverNameIn: aWorkSession) put: anEntry ].
+	aDictionary := settings projectConfigurationEntriesFor: setup.
+	theServers := self mcpDelivery mcpServersTableFor: aRun in: aWorkSession.
 	theServers ifNotEmpty: [ aDictionary at: 'mcp_servers' put: theServers ].
 	^ aDictionary
 ]
@@ -432,54 +436,14 @@ GtLCodexAgentKind >> projectConfigurationTextFor: aRun in: aWorkSession [
 		, (GtLTomlWriter toml: (self projectConfigurationFor: aRun in: aWorkSession))
 ]
 
-{ #category : 'configuration' }
-GtLCodexAgentKind >> projectEntryFrom: aServerEntry [
-	"Codex's table of one MCP server from the neutral entry: url for HTTP (a header that is one ${NAME} goes by name, env_http_headers), command and args for stdio, whose environment goes by name only (env_vars): no value is written into the file."
-
-	| anEntry theLiteral theByName |
-	anEntry := OrderedDictionary new.
-	(aServerEntry at: 'type') = 'stdio'
-		ifTrue: [ anEntry
-				at: 'command' put: (aServerEntry at: 'command');
-				at: 'args' put: (aServerEntry at: 'args' ifAbsent: [ #() ]) asArray.
-			(aServerEntry at: 'env' ifAbsent: [ Dictionary new ])
-				ifNotEmpty: [ :theEnvironment | anEntry at: 'env_vars' put: theEnvironment keys asArray ].
-			^ anEntry ].
-	anEntry at: 'url' put: (aServerEntry at: 'url').
-	theLiteral := OrderedDictionary new.
-	theByName := OrderedDictionary new.
-	(aServerEntry at: 'headers' ifAbsent: [ Dictionary new ])
-		keysAndValuesDo: [ :aName :aValue | 
-			(self variableNameOf: aValue)
-				ifNil: [ theLiteral at: aName put: aValue ]
-				ifNotNil: [ :aVariable | theByName at: aName put: aVariable ] ].
-	theLiteral ifNotEmpty: [ anEntry at: 'http_headers' put: theLiteral ].
-	theByName ifNotEmpty: [ anEntry at: 'env_http_headers' put: theByName ].
-	^ anEntry
-]
-
 { #category : 'initialization' }
 GtLCodexAgentKind >> recordWorkbenchSettingsIn: aWorkbench [
 	self settings completeHooksIn: aWorkbench
 ]
 
-{ #category : 'mcp' }
-GtLCodexAgentKind >> refusalOfMcpDeliveryChoice: aChoice [
-	^ aChoice = self mcpDelivery formChoice
-		ifTrue: [ nil ]
-		ifFalse: [ 'Codex gets its MCP servers one way only, ' , self mcpDelivery label , ' ('
-				, self mcpDelivery formChoice printString , '): ' , aChoice printString
-				, ' is not one' ]
-]
-
 { #category : 'accessing' }
 GtLCodexAgentKind >> settingsClass [
 	^ GtLCodexSettings
-]
-
-{ #category : 'command lines' }
-GtLCodexAgentKind >> shellPrefix [
-	^ setup ifNil: [ '' ] ifNotNil: [ setup shellPrefix ]
 ]
 
 { #category : 'configuration' }
@@ -499,6 +463,11 @@ GtLCodexAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
 
 	^ (GtLCodexHome on: (self codexHomeIn: aWorkSession))
 		rolloutOf: aConversationId
+]
+
+{ #category : 'data locations' }
+GtLCodexAgentKind >> transcriptReaderFor: aTranscript [
+	^ GtLCodexTranscriptReader on: aTranscript file
 ]
 
 { #category : 'accessing' }
@@ -546,16 +515,18 @@ GtLCodexAgentKind >> untrust: aFolder in: aWorkSession [
 		untrust: (aRecord at: 'added')
 ]
 
-{ #category : 'configuration' }
-GtLCodexAgentKind >> variableNameOf: aValue [
-	"NAME when aValue is exactly ${NAME}, else nil."
-
-	^ ((aValue beginsWith: '${')
-		and: [ (aValue endsWith: '}') and: [ (aValue allButFirst: 2) allButLast notEmpty ] ])
-		ifTrue: [ | aName |
-			aName := (aValue allButFirst: 2) allButLast.
-			(aName allSatisfy: [ :each | each isAlphaNumeric or: [ each = $_ ] ])
-				ifTrue: [ aName ] ]
+{ #category : 'mcp' }
+GtLCodexAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
+	| aLabel |
+	(aChoice = self mcpDelivery formChoice
+		and: [ theOfferedChoices anySatisfy: [ :each | each key = aChoice ] ])
+		ifTrue: [ ^ nil ].
+	aLabel := aLaunchMode mcpDeliveryLabelOf: self mcpDelivery.
+	^ 'Codex gets its MCP servers one way only: '
+		, aLabel first asLowercase asString , aLabel allButFirst
+		, ' (its one MCP delivery, '
+		, (GtLFormChoices keyText: self mcpDelivery formChoice) , '), not '
+		, (GtLFormChoices keyText: aChoice)
 ]
 
 { #category : 'configuration' }

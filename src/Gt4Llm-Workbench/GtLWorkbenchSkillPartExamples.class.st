@@ -39,7 +39,7 @@ GtLWorkbenchSkillPartExamples >> managerAgentFolderGetsTheWorkbenchSkillByDefaul
 	self
 		assert: aWorkbench settings managerAgentSkillPages
 		equals: {GtLWorkbenchSettings defaultManagerAgentSkillPageTitle}.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	aSkill := aFolder directory / '.claude' / 'skills'
 			/ 'agent-workbench-controlling-work-sessions-skill'.
 	self
@@ -80,7 +80,7 @@ GtLWorkbenchSkillPartExamples >> managerAgentKeepsAnEditedSkillAndDropsAnUnchang
 		pageNamed: GtLWorkbenchSettings defaultManagerAgentSkillPageTitle
 		ifAbsent: [ nil ])
 		addSnippet: (LeTextSnippet string: 'Ask each agent to end with its result.').
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self assert: (aSkill / 'SKILL.md') contents equals: '# My own workbench skill'.
 	aNote := aWorkbench managerAgent
 			skillsNoteOf: (GtLAgentFolder directory: aDirectory).
@@ -88,7 +88,7 @@ GtLWorkbenchSkillPartExamples >> managerAgentKeepsAnEditedSkillAndDropsAnUnchang
 		assert: aNote
 		equals: 'kept your edited .claude/skills/agent-workbench-controlling-work-sessions-skill: the page ''Agent Workbench: controlling work sessions (skill)'' is not updated there'.
 	self assert: (aWorkbench changeSettingAt: #managerAgentSkillPages to: '') isNil.
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self assert: (aSkill / 'workbench-architecture.md') exists not.
 	self assert: (aSkill / 'SKILL.md') contents equals: '# My own workbench skill'.
 	self
@@ -103,7 +103,7 @@ GtLWorkbenchSkillPartExamples >> managerAgentWithoutTheSkillPageGetsNoSkillAndAN
 	<gtLRequirement: 'agent-workbench/request-10.15 agent-workbench/request-14.8 while the Lepiter database has no page of the manager agent''s skill title, Serve writes no skill and the manager service''s Agent folder view says why, naming the expression that registers the workbench''s pages in every image that has the workbench'>
 	| aWorkbench aFolder |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self assert: (aFolder directory / '.claude' / 'rules' / 'workbench.md') exists.
 	self assert: (aFolder directory / '.claude' / 'skills') exists not.
 	self
@@ -132,7 +132,7 @@ GtLWorkbenchSkillPartExamples >> managerRulesUseTheWorkbenchOnlyWhenTheUserAsks 
 				includesSubstring: 'Use it only when the user explicitly asks to use the Agent Workbench').
 	aWorkbench settings managerAgentSkillPages: #().
 	self
-		assert: (aWorkbench managerInstructions includesSubstring: '.claude/skills') not.
+		assert: (aWorkbench managerAgent instructions includesSubstring: '.claude/skills') not.
 	^ aRules
 ]
 

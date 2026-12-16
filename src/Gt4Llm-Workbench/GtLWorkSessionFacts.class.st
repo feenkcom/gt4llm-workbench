@@ -22,9 +22,9 @@ Class {
 		'imageState',
 		'agentLiveness',
 		'pulse',
-		'notRespondingReason',
 		'crash',
-		'installationUser'
+		'installationUser',
+		'pulseNotRespondingReason'
 	],
 	#category : 'Gt4Llm-Workbench-Status',
 	#package : 'Gt4Llm-Workbench',
@@ -66,6 +66,28 @@ GtLWorkSessionFacts >> channelVerified [
 { #category : 'accessing' }
 GtLWorkSessionFacts >> channelVerified: aBoolean [
 	channelVerified := aBoolean
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionFacts >> comparedValues [
+	^ {self hasDirectory.
+		self descriptorProblems size.
+		self rowProblems asArray.
+		self installationComplete.
+		imageStatus ifNotNil: [ :aStatus | aStatus state ].
+		self imageAlive.
+		imageState.
+		self startedOutside.
+		self listeningPorts asArray.
+		self foreignPorts asArray.
+		self mcpAnswers.
+		self channelVerified.
+		self channelTimedOut.
+		self agentRunAlive.
+		self agentLiveness printString.
+		latestAgentEvent ifNotNil: [ :anEvent | anEvent kind ].
+		pulseNotRespondingReason.
+		crash}
 ]
 
 { #category : 'accessing' }
@@ -116,7 +138,7 @@ GtLWorkSessionFacts >> gtFactsFor: aView [
 				'Image process alive (identity)' -> self imageAlive.
 				'Image state (its status file)' -> imageState.
 				'Image pulse (its watchdog)' -> pulse.
-				'Not responding (its pulse)' -> notRespondingReason.
+				'Not responding (its pulse)' -> pulseNotRespondingReason.
 				'Crash (ended while no operation stopped it)' -> crash.
 				'Started outside' -> self startedOutside.
 				'Listening ports' -> self listeningPorts.
@@ -210,17 +232,17 @@ GtLWorkSessionFacts >> isImageStarting [
 ]
 
 { #category : 'testing' }
-GtLWorkSessionFacts >> isStartupFailed [
-	^ self imageAlive and: [ imageState = #failed ]
-]
-
-{ #category : 'testing' }
-GtLWorkSessionFacts >> isUnresponsive [
+GtLWorkSessionFacts >> isNotResponding [
 	"A verified channel is not re-checked, so an image that stops answering after it was ready is known by its pulse."
 
 	^ self imageAlive
-		and: [ notRespondingReason notNil
+		and: [ pulseNotRespondingReason notNil
 				or: [ self channelTimedOut and: [ self mcpAnswers not ] ] ]
+]
+
+{ #category : 'testing' }
+GtLWorkSessionFacts >> isStartupFailed [
+	^ self imageAlive and: [ imageState = #failed ]
 ]
 
 { #category : 'accessing' }
@@ -255,14 +277,8 @@ GtLWorkSessionFacts >> mcpAnswers: aBoolean [
 
 { #category : 'accessing' }
 GtLWorkSessionFacts >> notRespondingReason [
-	"Why the live image's own pulse says that it does not respond, or nil."
-
-	^ notRespondingReason
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionFacts >> notRespondingReason: aString [
-	notRespondingReason := aString
+	^ pulseNotRespondingReason
+		ifNil: [ 'image process alive, control channel and MCP time out' ]
 ]
 
 { #category : 'accessing' }
@@ -286,6 +302,18 @@ GtLWorkSessionFacts >> pulse: aPulse [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionFacts >> pulseNotRespondingReason [
+	"Why the live image's own pulse says that it does not respond, or nil."
+
+	^ pulseNotRespondingReason
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionFacts >> pulseNotRespondingReason: aString [
+	pulseNotRespondingReason := aString
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionFacts >> rowProblems [
 	^ rowProblems ifNil: [ #() ]
 ]
@@ -299,7 +327,7 @@ GtLWorkSessionFacts >> rowProblems: aCollection [
 
 { #category : 'comparing' }
 GtLWorkSessionFacts >> sameFactsAs: aFacts [
-	^ aFacts notNil and: [ self summary = aFacts summary ]
+	^ aFacts notNil and: [ self comparedValues = aFacts comparedValues ]
 ]
 
 { #category : 'accessing' }
@@ -318,34 +346,6 @@ GtLWorkSessionFacts >> stoppedReason [
 	^ installationUser
 		ifNil: [ 'installation present, no image process' ]
 		ifNotNil: [ :aName | 'installation in use by ' , aName ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionFacts >> summary [
-	^ {self hasDirectory.
-		self descriptorProblems size.
-		self rowProblems asArray.
-		self installationComplete.
-		imageStatus ifNotNil: [ :aStatus | aStatus state ].
-		self imageAlive.
-		imageState.
-		self startedOutside.
-		self listeningPorts asArray.
-		self foreignPorts asArray.
-		self mcpAnswers.
-		self channelVerified.
-		self channelTimedOut.
-		self agentRunAlive.
-		self agentLiveness printString.
-		latestAgentEvent ifNotNil: [ :anEvent | anEvent kind ].
-		notRespondingReason.
-		crash}
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionFacts >> unresponsiveReason [
-	^ notRespondingReason
-		ifNil: [ 'image process alive, control channel and MCP time out' ]
 ]
 
 { #category : 'copying' }

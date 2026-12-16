@@ -165,7 +165,7 @@ GtLWorkbenchImageIdentityExamples >> twoWorkSessionsOnTheSharedInstallationOf: a
 			aRequest := (self workSessions requestIn: aWorkbench)
 					title: aTitle;
 					yourself.
-			aRequest imageSource: (GtLInPlaceImageSource path: '/images/shared').
+			aRequest imageSource: (GtLExistingInstallationImageSource path: '/images/shared').
 			anOperation := aWorkbench create: aRequest.
 			self assert: anOperation isDone description: [ anOperation summary ].
 			self assert: anOperation workSession shutdown isDone.

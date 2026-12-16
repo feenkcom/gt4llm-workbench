@@ -20,6 +20,13 @@ Class {
 	#tag : 'Agent'
 }
 
+{ #category : 'accessing' }
+GtLAgentToolCall class >> displayNameOf: aToolName [
+	"A tool's name as the Chat, the header and the MCP servers view show it: <server>: <tool> for an MCP tool (mcp__<server>__<tool>), else the name."
+
+	^ (self new setFrom: (Dictionary with: 'name' -> aToolName)) shortName
+]
+
 { #category : 'instance creation' }
 GtLAgentToolCall class >> fromDictionary: aDictionary [
 	^ self new setFrom: aDictionary

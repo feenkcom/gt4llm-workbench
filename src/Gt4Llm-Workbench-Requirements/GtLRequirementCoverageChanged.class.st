@@ -4,7 +4,7 @@ I am announced by a requirement coverage when it ran examples or refreshed. Its 
 Class {
 	#name : 'GtLRequirementCoverageChanged',
 	#superclass : 'Announcement',
-	#category : 'Gt4Llm-Workbench-Requirements-Gt4Llm-Workbench-Requirements',
+	#category : 'Gt4Llm-Workbench-Requirements-Model',
 	#package : 'Gt4Llm-Workbench-Requirements',
-	#tag : 'Gt4Llm-Workbench-Requirements'
+	#tag : 'Model'
 }

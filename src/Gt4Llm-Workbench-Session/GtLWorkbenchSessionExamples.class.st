@@ -15,16 +15,16 @@ GtLWorkbenchSessionExamples >> aProcessRunningEvaluatedCodeIsTakenForRestored [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.1.10 a process running evaluated code is taken for restored'>
-	| anEvaluated anOwn aSaving aBinder theAnswers |
+	| anEvaluated anOwn aSaving anEnvironment theAnswers |
 	anEvaluated := Smalltalk compiler
 			evaluate: '[ Semaphore new wait ] forkAt: 30 named: ''example evaluated request'''.
 	anOwn := [ Semaphore new wait ] forkAt: 30 named: 'example own process'.
 	aSaving := self processThatSavedTheImage.
-	aBinder := GtLServiceBinder new.
+	anEnvironment := GtLSessionImageEnvironment new.
 	(Delay forMilliseconds: 10) wait.
-	[ theAnswers := {aBinder isRestoredEvaluation: anEvaluated.
-			aBinder isRestoredEvaluation: anOwn.
-			aBinder isRestoredEvaluation: aSaving} ]
+	[ theAnswers := {anEnvironment isRestoredEvaluation: anEvaluated.
+			anEnvironment isRestoredEvaluation: anOwn.
+			anEnvironment isRestoredEvaluation: aSaving} ]
 		ensure: [ anEvaluated terminate.
 			anOwn terminate ].
 	self assert: theAnswers equals: #(true false false).
@@ -259,10 +259,10 @@ GtLWorkbenchSessionExamples >> executedToolCallsFindTheCallByToolUseId [
 GtLWorkbenchSessionExamples >> heartbeatEndsWithItsVmSession [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-4.1 the heartbeat of a startup run belongs to its VM session: the heartbeat a snapshot brought back does not beat in the next VM session, the run of that VM session ends it, and the status file names the new VM session'>
-	| aDirectory aBinder aRestored aGhost aNext aVmSessionId aStatus |
+	| aDirectory anEnvironment aRestored aGhost aNext aVmSessionId aStatus |
 	aDirectory := self descriptorDirectory.
-	aBinder := GtLFakeServiceBinder new.
-	aRestored := (self startupRunOn: aDirectory binder: aBinder)
+	anEnvironment := GtLFakeSessionImageEnvironment new.
+	aRestored := (self startupRunOn: aDirectory environment: anEnvironment)
 			runOnce;
 			startHeartbeat;
 			yourself.
@@ -270,7 +270,7 @@ GtLWorkbenchSessionExamples >> heartbeatEndsWithItsVmSession [
 	self assert: aRestored status isReady.
 	self assert: aRestored beatsInThisVmSession not.
 	aVmSessionId := Smalltalk session id asString.
-	aNext := (self startupRunOn: aDirectory binder: aBinder)
+	aNext := (self startupRunOn: aDirectory environment: anEnvironment)
 			vmSessionId: aVmSessionId;
 			processIdentity: ((GtLProcessIdentity pid: 4343 startTime: 'Wed Dec  2 04:00:00 2026')
 					vmSessionId: aVmSessionId;
@@ -525,7 +525,7 @@ GtLWorkbenchSessionExamples >> startupBindFallbackAvoidsPortsOfOtherWorkSessions
 			descriptorDirectoryWithPortPlan: (self portPlanAvoiding: #(8300 8303 9300)).
 	aRun := self
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder failingOn: #(8301 8302)).
+			environment: (GtLFakeSessionImageEnvironment failingOn: #(8301 8302)).
 	aRun runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
@@ -550,7 +550,7 @@ GtLWorkbenchSessionExamples >> startupBindFallbackUsesTheRangeOfTheServiceKind [
 		equals: 'from a newer workbench'.
 	aRun := self
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder failingOn: #(8301 8302 8300)).
+			environment: (GtLFakeSessionImageEnvironment failingOn: #(8301 8302 8300)).
 	aRun runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
@@ -568,7 +568,7 @@ GtLWorkbenchSessionExamples >> startupRunBindFallback [
 			descriptorDirectoryWithPortPlan: (self portPlanAvoiding: #(8302)).
 	aRun := self
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder failingOn: #(8301 8300)).
+			environment: (GtLFakeSessionImageEnvironment failingOn: #(8301 8300)).
 	aRun runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
@@ -588,7 +588,7 @@ GtLWorkbenchSessionExamples >> startupRunBindFallbackGoesPastTheFirstTenFreePort
 			descriptorDirectoryWithPortPlan: (self portPlanAvoiding: #(8302)).
 	aRun := self
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder failingOn: #(8300 8301) , (8303 to: 8312) asArray).
+			environment: (GtLFakeSessionImageEnvironment failingOn: #(8300 8301) , (8303 to: 8312) asArray).
 	aRun runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
@@ -604,7 +604,7 @@ GtLWorkbenchSessionExamples >> startupRunConfirmsItsIdentityInItsStatusFileOnly 
 	| aDirectory aRun aStatus |
 	aDirectory := self descriptorDirectory.
 	(aDirectory / 'image') ensureCreateDirectory.
-	aRun := self startupRunOn: aDirectory binder: GtLFakeServiceBinder new.
+	aRun := self startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new.
 	aRun runOnce.
 	self assert: (aDirectory / 'image' / GtLInstallationLock fileName) exists not.
 	self assert: (aDirectory / GtLInstallationLock fileName) exists not.
@@ -630,7 +630,7 @@ GtLWorkbenchSessionExamples >> startupRunFatalFailure [
 		beforeIndex: 2.
 	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
 		writeJson: aDescriptor asDictionary.
-	aRun := self startupRunOn: aDirectory binder: GtLFakeServiceBinder new.
+	aRun := self startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new.
 	aRun runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
@@ -643,7 +643,7 @@ GtLWorkbenchSessionExamples >> startupRunFatalFailure [
 				detect: [ :each | (each at: 'label') = 'Start MCP server (mcp)' ])
 				at: 'state')
 		equals: 'skipped'.
-	self assert: aRun serviceBinder startedServers isEmpty.
+	self assert: aRun imageEnvironment startedServers isEmpty.
 	^ aStatus
 ]
 
@@ -653,11 +653,11 @@ GtLWorkbenchSessionExamples >> startupRunListsTheEvaluationsItsSnapshotBroughtBa
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.1.10 startup run lists the evaluations its snapshot brought back'>
-	| aDirectory aRestored aBinder aRun aStatus |
+	| aDirectory aRestored anEnvironment aRun aStatus |
 	aDirectory := self descriptorDirectory.
 	aRestored := [ Semaphore new wait ] forkAt: 30 named: 'agent request'.
-	aBinder := GtLFakeServiceBinder new restoredProcesses: {aRestored}.
-	aRun := self startupRunOn: aDirectory binder: aBinder.
+	anEnvironment := GtLFakeSessionImageEnvironment new restoredProcesses: {aRestored}.
+	aRun := self startupRunOn: aDirectory environment: anEnvironment.
 	[ aRun runOnce ] ensure: [ aRestored terminate ].
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self
@@ -673,7 +673,7 @@ GtLWorkbenchSessionExamples >> startupRunListsTheEvaluationsItsSnapshotBroughtBa
 ]
 
 { #category : 'examples - startup' }
-GtLWorkbenchSessionExamples >> startupRunOn: aDirectory binder: aBinder [
+GtLWorkbenchSessionExamples >> startupRunOn: aDirectory environment: anEnvironment [
 	^ GtLStartupRun new
 		descriptor: (GtLWorkSessionDescriptor readFromDirectory: aDirectory);
 		sessionDirectory: aDirectory;
@@ -681,7 +681,7 @@ GtLWorkbenchSessionExamples >> startupRunOn: aDirectory binder: aBinder [
 		processIdentity: ((GtLProcessIdentity pid: 4242 startTime: 'Wed Dec  2 03:30:00 2026')
 				vmSessionId: 'vm-session-1';
 				yourself);
-		serviceBinder: aBinder;
+		imageEnvironment: anEnvironment;
 		completedRuns: Set new;
 		yourself
 ]
@@ -692,7 +692,7 @@ GtLWorkbenchSessionExamples >> startupRunReachesClientStep [
 	<gtLRequirement: 'agent-workbench/rule-1 agent-workbench/client-4.3 the client step reaches the image startup run; re-runnable from the descriptor alone'>
 	| aDirectory aRun aStatus |
 	aDirectory := self descriptorDirectory.
-	aRun := self startupRunOn: aDirectory binder: GtLFakeServiceBinder new.
+	aRun := self startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new.
 	aRun runOnce.
 	self assert: (aRun keptObjects at: 'sandboxed').
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
@@ -713,7 +713,7 @@ GtLWorkbenchSessionExamples >> startupRunRecordsStepTimesAndWritesItsTrace [
 	<gtLRequirement: 'agent-workbench/client-4.2 the session image''s startup run gives its steps times and writes logs/startup.jsonl, one line per step'>
 	| aDirectory aRun theLines aFirstLine |
 	aDirectory := self descriptorDirectory.
-	aRun := self startupRunOn: aDirectory binder: GtLFakeServiceBinder new.
+	aRun := self startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new.
 	aRun runOnce.
 	aRun steps
 		do: [ :each | 
@@ -740,7 +740,7 @@ GtLWorkbenchSessionExamples >> startupRunSuspendsTheRestoredProcessesAndHoldsThe
 	aRestored := [ Semaphore new wait ] forkAt: 30 named: 'agent request'.
 	aRun := self
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new restoredProcesses: {aRestored}).
+			environment: (GtLFakeSessionImageEnvironment new restoredProcesses: {aRestored}).
 	theAnswers := OrderedCollection new.
 	[ aRun runOnce.
 	theAnswers add: aRun suspendRestoredProcesses.
@@ -764,19 +764,19 @@ GtLWorkbenchSessionExamples >> startupRunSuspendsTheRestoredProcessesAndHoldsThe
 GtLWorkbenchSessionExamples >> startupRunTwiceRunsOnce [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-6 the startup DoIt evaluated twice runs the steps once per VM session'>
-	| aDirectory aBinder aCompletedRuns aSecondRun |
+	| aDirectory anEnvironment aCompletedRuns aSecondRun |
 	aDirectory := self descriptorDirectory.
-	aBinder := GtLFakeServiceBinder new.
+	anEnvironment := GtLFakeSessionImageEnvironment new.
 	aCompletedRuns := Set new.
-	(self startupRunOn: aDirectory binder: aBinder)
+	(self startupRunOn: aDirectory environment: anEnvironment)
 		completedRuns: aCompletedRuns;
 		runOnce.
-	aSecondRun := (self startupRunOn: aDirectory binder: aBinder)
+	aSecondRun := (self startupRunOn: aDirectory environment: anEnvironment)
 			completedRuns: aCompletedRuns;
 			runOnce;
 			yourself.
 	self
-		assert: aBinder startedServers asArray
+		assert: anEnvironment startedServers asArray
 		equals: #('mcp:8301' 'pharoLink:8302').
 	self
 		assert: (aSecondRun logLines last includesSubstring: 'skipped a second run').
@@ -790,7 +790,7 @@ GtLWorkbenchSessionExamples >> startupRunWritesQuittingWhenItsImageQuits [
 	| aDirectory aRun aStatus |
 	aDirectory := self descriptorDirectory.
 	(aDirectory / 'image') ensureCreateDirectory.
-	aRun := self startupRunOn: aDirectory binder: GtLFakeServiceBinder new.
+	aRun := self startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new.
 	aRun runOnce.
 	self assert: aRun isOfThisVmSession not.
 	aRun noteQuitting.

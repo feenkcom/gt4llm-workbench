@@ -12,29 +12,29 @@ Class {
 	#tag : 'Agent'
 }
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> currentSignInTypeNameOf: aName [
-	"The current name of the sign-in type that aName names, also an older name of it (signInTypeAliases); anything that is no name is answered as it is, for the choice to refuse."
+{ #category : 'setup types' }
+GtLAgentKind class >> currentSetupTypeNameOf: aName [
+	"The current name of the setup type that aName names, also an older name of it (setupTypeAliases); anything that is no name is answered as it is, for the choice to refuse."
 
 	aName isString ifFalse: [ ^ aName ].
-	^ (self signInTypeClasses
-		detect: [ :each | each signInTypeAliases includes: aName asSymbol ]
+	^ (self setupTypeClasses
+		detect: [ :each | each setupTypeAliases includes: aName asSymbol ]
 		ifNone: [ nil ])
 		ifNil: [ aName ]
 		ifNotNil: [ :aClass | aClass new formChoice ]
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> currentSignInTypeNamesOf: theNames [
-	"theNames as their current names (currentSignInTypeNameOf:), each once, where it comes first."
+{ #category : 'setup types' }
+GtLAgentKind class >> currentSetupTypeNamesOf: theNames [
+	"theNames as their current names (currentSetupTypeNameOf:), each once, where it comes first."
 
-	^ (theNames collect: [ :each | self currentSignInTypeNameOf: each ])
+	^ (theNames collect: [ :each | self currentSetupTypeNameOf: each ])
 		asOrderedCollection removeDuplicates asArray
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> defaultSignInTypes [
-	"The sign-in types a workbench offers for me until its setting says otherwise, the first one being the type of a new request."
+{ #category : 'setup types' }
+GtLAgentKind class >> defaultSetupTypes [
+	"The setup types a workbench offers for me until its setting says otherwise, the first one being the type of a new request."
 
 	^ #()
 ]
@@ -61,83 +61,86 @@ GtLAgentKind class >> jsonRole [
 	^ #agentKind
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLAgentKind class >> notOfferedText [
 	^ 'not offered by this workbench'
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLAgentKind class >> offerSettingNameOf: aName [
-	"How settings.json keeps the name of one of my sign-in types; a name I do not know is kept as it is."
+	"How settings.json keeps the name of one of my setup types; a name I do not know is kept as it is."
 
-	^ (self signInTypeClasses
+	^ (self setupTypeClasses
 		detect: [ :each | each new formChoice = aName ]
 		ifNone: [ nil ])
 		ifNil: [ aName asString ]
 		ifNotNil: [ :aClass | aClass offerSettingName ]
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLAgentKind class >> setupRowLabel [
-	"How the work session's Overview names my sign-in type."
+	"How the work session's Overview names my setup type."
 
-	^ 'Sign-in type'
+	^ 'Setup type'
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypeClasses [
-	"Every sign-in type I know, in the order of the form. Those that exist only for the examples are not among them: a workbench offers them only where it names them."
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypeClasses [
+	"Every setup type I know, in the order of the form. Those that exist only for the examples are not among them: a workbench offers them only where it names them."
 
-	^ self signInTypeRoot
+	^ self setupTypeRoot
 		ifNil: [ #() ]
 		ifNotNil: [ :aRoot | 
 			((GtLFormChoices classesUnder: aRoot)
 				reject: [ :each | each isOfferedOnlyInExamples ]) asArray ]
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypeNoun [
-	"How my texts name one of my sign-in types; a kind whose types are something else says so."
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypeNoun [
+	"How my texts name one of my setup types; a kind whose types have a name of their own says so."
 
-	^ 'sign-in type'
+	^ 'setup type'
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypeRoot [
-	"The class whose registered subclasses are my sign-in types, as form choices; nil: I have none."
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypeRoot [
+	"The class whose registered subclasses are my setup types, as form choices; nil: I have none."
 
 	^ nil
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypesNoun [
-	"How my texts name my sign-in types together, as the Settings view's type of the setting that offers them."
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypesNoun [
+	"How my texts name my setup types together, as the Settings view's type of the setting that offers them."
 
-	^ 'sign-in types'
+	^ 'setup types'
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypesSetting [
-	^ GtLSignInTypesSetting forAgentKind: self
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypesSetting [
+	^ GtLSetupTypesSetting forAgentKind: self
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypesSettingDescription [
-	^ 'The sign-in types the New session form and the MCP tools offer for '
-		, self formLabel
-		, ', one checkbox each; at least one stays checked. The first one in the list is the sign-in type of a new work session. A request, profile or work session that uses a type no longer offered keeps it: it is shown as not offered by this workbench, and Create still works; a script sets any type programmatically. The settings a sign-in type has of its own show here only while it is offered.'
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypesSettingDescription [
+	^ 'The ' , self setupTypesNoun
+		, ' the New session form and the MCP tools offer for ' , self formLabel
+		, ', one checkbox each; at least one stays checked. The first one in the list is the '
+		, self setupTypeNoun
+		, ' of a new work session. A request, profile or work session that uses a type no longer offered keeps it: it is shown as not offered by this workbench, and Create still works; a script sets any type programmatically. The settings a '
+		, self setupTypeNoun , ' has of its own show here only while it is offered.'
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypesSettingKey [
-	"The key of the workbench setting that lists the sign-in types offered for me; nil: I have no such setting."
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypesSettingKey [
+	"The key of the workbench setting that lists the setup types offered for me; nil: I have no such setting."
 
 	^ nil
 ]
 
-{ #category : 'sign-in types' }
-GtLAgentKind class >> signInTypesSettingLabel [
-	^ self formLabel , ': sign-in types offered'
+{ #category : 'setup types' }
+GtLAgentKind class >> setupTypesSettingLabel [
+	^ self formLabel , ': ' , self setupTypesNoun , ' offered'
 ]
 
 { #category : 'tools' }
@@ -145,16 +148,6 @@ GtLAgentKind class >> toolName [
 	"How the manager's MCP tools name my agent: launchWorkSession's agent, and the agent of listWorkSessions and listProfiles."
 
 	^ self jsonType
-]
-
-{ #category : 'testing' }
-GtLAgentKind >> acceptsClaudeSettings [
-	^ false
-]
-
-{ #category : 'testing' }
-GtLAgentKind >> acceptsCodexSettings [
-	^ false
 ]
 
 { #category : 'acp' }
@@ -174,13 +167,6 @@ GtLAgentKind >> acpClientClassName [
 { #category : 'launching' }
 GtLAgentKind >> acpRequestEntries [
 	^ OrderedDictionary new
-]
-
-{ #category : 'activity' }
-GtLAgentKind >> activityReaderFor: aConversation [
-	"A reader that fills an agent-neutral GtLAgentActivity from the conversation's transcript."
-
-	^ self subclassResponsibility
 ]
 
 { #category : 'testing' }
@@ -212,8 +198,22 @@ GtLAgentKind >> capturedIdentityOf: aRun in: aWorkSession [
 	^ nil
 ]
 
+{ #category : 'accessing' }
+GtLAgentKind >> claudeAgentKind [
+	"Myself when I am Claude Code, else nil: what a request or a work session answers as its Claude Code kind."
+
+	^ nil
+]
+
+{ #category : 'accessing' }
+GtLAgentKind >> codexAgentKind [
+	"Myself when I am Codex, else nil: what a request answers as its Codex kind."
+
+	^ nil
+]
+
 { #category : 'launching' }
-GtLAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean [
+GtLAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean [
 	self subclassResponsibility
 ]
 
@@ -238,7 +238,7 @@ GtLAgentKind >> configurationContributionsIn: aContext [
 
 { #category : 'conversations' }
 GtLAgentKind >> continuableConversationsFor: aRequest [
-	"The conversations of my own store that a work session of aRequest can continue (a GtLAgentConversations), or nil."
+	"The conversations of my own store that a work session of aRequest can continue (a GtLAgentConversationStore), or nil."
 
 	^ nil
 ]
@@ -246,13 +246,6 @@ GtLAgentKind >> continuableConversationsFor: aRequest [
 { #category : 'accessing' }
 GtLAgentKind >> defaultExecutable [
 	^ self subclassResponsibility
-]
-
-{ #category : 'hooks' }
-GtLAgentKind >> describe: anAgentEvent from: aDictionary [
-	"Copies the answer, detail, transcript path and conversation id of one of my hook records into the event."
-
-	
 ]
 
 { #category : 'environment' }
@@ -263,6 +256,13 @@ GtLAgentKind >> entriesOriginLabel [
 { #category : 'environment' }
 GtLAgentKind >> environmentEntries [
 	^ #()
+]
+
+{ #category : 'activity' }
+GtLAgentKind >> estimatedContextUsageOf: anActivity settings: anAgentSettingsOrNil [
+	"How full the context is, estimated from the transcript's latest context size and what the run's settings say, for an agent whose transcript does not report its window; nil when I cannot estimate it."
+
+	^ nil
 ]
 
 { #category : 'hooks' }
@@ -276,13 +276,13 @@ GtLAgentKind >> eventFromRecordFile: aFile [
 					data: aData)
 			time: (DateAndTime fromUnixTime: (GtLAgentEvent epochOfFile: aFile)).
 	anEvent data: aData.
-	self describe: anEvent from: aData.
+	self fillEvent: anEvent fromRecord: aData.
 	^ anEvent
 ]
 
 { #category : 'hooks' }
 GtLAgentKind >> eventKindOfHookNamed: aHookName data: aDictionary [
-	"The agent-neutral kind (#started, #turnEnded, #needsPermission, #ended) of one of my hook records."
+	"The agent-neutral kind (#started, #prompted, #turnEnded, #needsPermission, #conversationEnded, #ended) of one of my hook records."
 
 	^ #unknown
 ]
@@ -295,6 +295,13 @@ GtLAgentKind >> executable [
 { #category : 'accessing' }
 GtLAgentKind >> executable: aString [
 	executable := aString
+]
+
+{ #category : 'hooks' }
+GtLAgentKind >> fillEvent: anAgentEvent fromRecord: aDictionary [
+	"Copies the answer, detail, transcript path and conversation id of one of my hook records into the event; a kind without hook records copies nothing."
+
+	
 ]
 
 { #category : 'folders' }
@@ -325,7 +332,7 @@ GtLAgentKind >> freshCommandLineWithMcpConfiguration: aFile prompt: aPromptFileO
 
 { #category : 'conversations' }
 GtLAgentKind >> heldConversationRefusal [
-	"Why my agent refuses to resume a conversation that a live run of another process holds, or nil when it does not refuse."
+	"Why my agent refuses to continue a conversation that a live run of another process holds, or nil when it does not refuse."
 
 	^ nil
 ]
@@ -421,10 +428,25 @@ GtLAgentKind >> mcpDelivery [
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> mcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
-	"The ways the run's MCP servers can reach my agent that the form offers (choice -> label): none unless a kind offers them."
+GtLAgentKind >> mcpDeliveryChoiceIn: aLaunchMode [
+	"The one of my mcpDeliveryChoicesIn: aLaunchMode that stands for my delivery."
+
+	^ aLaunchMode mcpDeliveryChoiceOf: self mcpDelivery
+]
+
+{ #category : 'mcp' }
+GtLAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
+	"The ways the run's MCP servers can reach my agent in aLaunchMode (choice -> label), the choices useMcpDeliveryChoice:among:in: takes among those the workbench offers (offeredMcpDeliveryChoicesFor:in:): none unless a kind has them."
 
 	^ #()
+]
+
+{ #category : 'mcp' }
+GtLAgentKind >> mcpDeliveryClasses [
+	"The deliveries made for my agent (GtLMcpDelivery class>>#agentKindClass)."
+
+	^ (GtLFormChoices classesUnder: GtLMcpDelivery)
+		select: [ :each | self class includesBehavior: each agentKindClass ]
 ]
 
 { #category : 'mcp' }
@@ -479,6 +501,17 @@ GtLAgentKind >> notesThroughAcp [
 	^ #()
 ]
 
+{ #category : 'mcp' }
+GtLAgentKind >> offeredMcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
+	"My choices in aLaunchMode that aWorkbench offers, as the New session form shows them and the request takes them."
+
+	| theOffered |
+	theOffered := (aWorkbench formChoicesUnder: GtLMcpDelivery)
+			collect: [ :each | each key ].
+	^ (self mcpDeliveryChoicesIn: aLaunchMode)
+		select: [ :each | theOffered includes: each key ]
+]
+
 { #category : 'launching' }
 GtLAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
 	"Writes what the agent folder needs before the run starts, after the run is recorded. Answers what the Prepare launch step says, empty for nothing."
@@ -522,7 +555,7 @@ GtLAgentKind >> resumeLineFor: aConversation in: aWorkSession [
 						yourself)
 				conversation: aConversation
 				in: aWorkSession
-				resume: true)
+				continuing: true)
 ]
 
 { #category : 'configuration' }
@@ -537,6 +570,19 @@ GtLAgentKind >> runsThroughAcp [
 	"Whether an ACP adapter runs my agent inside the session image."
 
 	^ false
+]
+
+{ #category : 'hooks' }
+GtLAgentKind >> sameSecondRecordOrder [
+	"The order of hook records written in one second: the life cycle of a run, as installedHookEvents lists it, except that the end of a turn (Stop) comes before a prompt (UserPromptSubmit). A prompt queued while the agent worked is submitted right after its turn ended. A whole turn within one second also puts its end before its prompt: the transcript tells, and GtLAgentRun>>#moveSameSecondTurnEndAfterItsPromptIn: moves the end after the prompt. Record file names have whole seconds only, and so do file modification times in the VM."
+
+	| theOrder |
+	theOrder := (self installedHookEvents collect: [ :each | each asLowercase ])
+			asOrderedCollection.
+	((theOrder includes: 'stop') and: [ theOrder includes: 'userpromptsubmit' ])
+		ifTrue: [ theOrder remove: 'stop'.
+			theOrder add: 'stop' beforeIndex: (theOrder indexOf: 'userpromptsubmit') ].
+	^ theOrder asArray
 ]
 
 { #category : 'accessing' }
@@ -567,18 +613,32 @@ GtLAgentKind >> settingsFilesFolder [
 	^ nil
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLAgentKind >> setupLongTextFor: aSpec in: aWorkbenchOrNil [
 	"How the work session's Overview, and a form section's summary where the kind says so, name how my agent runs, for an agent of aSpec; nil: I have nothing to say."
 
-	^ self signInTypeTextIn: aWorkbenchOrNil
+	^ self setupTypeTextIn: aWorkbenchOrNil
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLAgentKind >> setupShortTextFor: aSpec in: aWorkbench [
 	"The collapsed header's Setup property: how my agent runs, short; nil: I have nothing to say."
 
 	^ self setupLongTextFor: aSpec in: aWorkbench
+]
+
+{ #category : 'setup types' }
+GtLAgentKind >> setupTypeIsOfferedIn: aWorkbench [
+	"A kind without setup types has nothing the workbench could stop offering."
+
+	^ true
+]
+
+{ #category : 'setup types' }
+GtLAgentKind >> setupTypeTextIn: aWorkbenchOrNil [
+	"How the work session views name my setup type; nil: I have none."
+
+	^ nil
 ]
 
 { #category : 'command lines' }
@@ -586,31 +646,6 @@ GtLAgentKind >> shellPrefix [
 	"What a command line of mine needs in front of it outside a wrapper script: names to remove and literals to set (env …); empty by default."
 
 	^ ''
-]
-
-{ #category : 'launching' }
-GtLAgentKind >> shellWord: aString in: aShell [
-	"Flag values are quoted only when the shell would read them otherwise, so the command line reads as one types it."
-
-	^ (aString notEmpty
-		and: [ aString
-				allSatisfy: [ :each | each isAlphaNumeric or: [ '-_.' includes: each ] ] ])
-		ifTrue: [ aString ]
-		ifFalse: [ aShell quoted: aString ]
-]
-
-{ #category : 'sign-in types' }
-GtLAgentKind >> signInTypeIsOfferedIn: aWorkbench [
-	"A kind without sign-in types has nothing the workbench could stop offering."
-
-	^ true
-]
-
-{ #category : 'sign-in types' }
-GtLAgentKind >> signInTypeTextIn: aWorkbenchOrNil [
-	"How the work session views name my sign-in type; nil: I have none."
-
-	^ nil
 ]
 
 { #category : 'configuration' }
@@ -622,10 +657,10 @@ GtLAgentKind >> skillsFolder [
 
 { #category : 'hooks' }
 GtLAgentKind >> sortedRecordFiles: aCollection [
-	"Records written in the same second are ordered by the life cycle of a run, as installedHookEvents lists it."
+	"Records are ordered by the second their file name says, the records of one second by sameSecondRecordOrder."
 
 	| theOrder |
-	theOrder := self installedHookEvents collect: [ :each | each asLowercase ].
+	theOrder := self sameSecondRecordOrder.
 	^ aCollection asArray
 		sorted: [ :a :b | 
 			| anEpochA anEpochB |
@@ -650,14 +685,14 @@ GtLAgentKind >> summaryText [
 ]
 
 { #category : 'launching' }
-GtLAgentKind >> terminalCommandLineFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean [
+GtLAgentKind >> terminalCommandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean [
 	"The command line a Terminal run starts, which types terminalPromptOf:in: first."
 
 	^ self
 		commandLineFor: aRun
 		conversation: aConversation
 		in: aWorkSession
-		resume: aBoolean
+		continuing: aBoolean
 ]
 
 { #category : 'launching' }
@@ -672,9 +707,16 @@ GtLAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
 	self subclassResponsibility
 ]
 
+{ #category : 'activity' }
+GtLAgentKind >> transcriptReaderFor: aTranscript [
+	"A reader that fills the transcript's agent-neutral GtLAgentActivity from its file, in this agent's own format."
+
+	^ self subclassResponsibility
+]
+
 { #category : 'accessing' }
 GtLAgentKind >> transcriptsPlaceText [
-	"Where my agent keeps its transcripts, for the header: the sign-in type cannot change under them."
+	"Where my agent keeps its transcripts, for the header: the setup type cannot change under them."
 
 	^ 'its agent folder'
 ]
@@ -687,6 +729,14 @@ GtLAgentKind >> trust: aFolder in: aWorkSession [
 { #category : 'trust' }
 GtLAgentKind >> untrust: aFolder in: aWorkSession [
 	^ 'no trust needed'
+]
+
+{ #category : 'mcp' }
+GtLAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
+	"One of theOfferedChoices, my mcpDeliveryChoicesIn: aLaunchMode that the workbench offers: answers why I refuse another, or nil once my runs' servers reach the agent so. A kind without choices refuses each."
+
+	^ 'the agent of this request has no MCP delivery to choose: '
+		, aChoice printString , ' is not one'
 ]
 
 { #category : 'environment' }

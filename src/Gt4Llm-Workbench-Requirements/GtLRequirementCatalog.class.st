@@ -16,8 +16,9 @@ Class {
 	#classVars : [
 		'DataFiles'
 	],
-	#category : 'Gt4Llm-Workbench-Requirements',
-	#package : 'Gt4Llm-Workbench-Requirements'
+	#category : 'Gt4Llm-Workbench-Requirements-Model',
+	#package : 'Gt4Llm-Workbench-Requirements',
+	#tag : 'Model'
 }
 
 { #category : 'settings' }

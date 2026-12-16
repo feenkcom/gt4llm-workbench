@@ -3,11 +3,11 @@ I am the conversations of one Claude folder (projects/*/<id>.jsonl): each projec
 "
 Class {
 	#name : 'GtLClaudeFolderConversations',
-	#superclass : 'GtLAgentConversations',
+	#superclass : 'GtLAgentConversationStore',
 	#instVars : [
-		'configDirectory',
 		'home',
-		'folderText'
+		'folderText',
+		'claudeFolder'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -15,27 +15,22 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLClaudeFolderConversations class >> workbench: aWorkbench configDirectory: aDirectory [
-	^ self new setWorkbench: aWorkbench configDirectory: aDirectory
+GtLClaudeFolderConversations class >> workbench: aWorkbench claudeFolder: aDirectory [
+	^ self new setWorkbench: aWorkbench claudeFolder: aDirectory
 ]
 
 { #category : 'instance creation' }
-GtLClaudeFolderConversations class >> workbench: aWorkbench configDirectory: aDirectory home: aHome [
+GtLClaudeFolderConversations class >> workbench: aWorkbench claudeFolder: aDirectory home: aHome [
 	"aHome is the HOME of the agent that would continue a conversation, against which my texts name the folder."
 
-	^ (self workbench: aWorkbench configDirectory: aDirectory)
+	^ (self workbench: aWorkbench claudeFolder: aDirectory)
 		setHome: aHome;
 		yourself
 ]
 
 { #category : 'accessing' }
 GtLClaudeFolderConversations >> claudeFolder [
-	^ GtLClaudeFolder on: configDirectory
-]
-
-{ #category : 'accessing' }
-GtLClaudeFolderConversations >> configDirectory [
-	^ configDirectory
+	^ claudeFolder
 ]
 
 { #category : 'private' }
@@ -47,7 +42,7 @@ GtLClaudeFolderConversations >> conversationFrom: theCopies noting: theProblems 
 	^ [ (GtLClaudeConversationToContinue
 		fromStoredSession: (GtLACPClaudeCodeStoredSession on: aLatest key)
 		updatedAt: aLatest value
-		configDirectory: configDirectory)
+		claudeFolder: claudeFolder)
 		noteRecordedFolderIn: workbench layout;
 		noteOtherTranscripts: (theCopies allButFirst collect: [ :each | each key fullName ]);
 		yourself ]
@@ -55,7 +50,7 @@ GtLClaudeFolderConversations >> conversationFrom: theCopies noting: theProblems 
 		do: [ :anError | 
 			theProblems
 				add: aLatest key fullName , ': cannot be read ('
-						, (self claudeFolder reasonOf: anError at: aLatest key) , ')'.
+						, (self folderReader reasonOf: anError at: aLatest key) , ')'.
 			nil ]
 ]
 
@@ -64,16 +59,21 @@ GtLClaudeFolderConversations >> conversationWithId: anId [
 	"Found by its file name in the project folders, without reading the whole Claude folder, so it is as fresh as the files."
 
 	| theFiles |
-	theFiles := self claudeFolder transcriptsOf: anId.
+	theFiles := self folderReader transcriptsOf: anId.
 	theFiles
-		ifEmpty: [ ^ GtLClaudeConversationToContinue id: anId configDirectory: configDirectory ].
+		ifEmpty: [ ^ GtLClaudeConversationToContinue id: anId claudeFolder: claudeFolder ].
 	^ (GtLClaudeConversationToContinue
 		fromStoredSession: (GtLACPClaudeCodeStoredSession on: theFiles first)
 		updatedAt: theFiles first modificationTime
-		configDirectory: configDirectory)
+		claudeFolder: claudeFolder)
 		noteRecordedFolderIn: workbench layout;
 		noteOtherTranscripts: (theFiles allButFirst collect: [ :each | each fullName ]);
 		yourself
+]
+
+{ #category : 'accessing' }
+GtLClaudeFolderConversations >> folderReader [
+	^ GtLClaudeFolder on: claudeFolder
 ]
 
 { #category : 'printing' }
@@ -82,7 +82,7 @@ GtLClaudeFolderConversations >> folderText [
 
 	^ folderText
 		ifNil: [ GtLClaudeFolder
-				textOf: configDirectory
+				textOf: claudeFolder
 				in: (home ifNil: [ workbench agentHome ]) ]
 ]
 
@@ -90,7 +90,7 @@ GtLClaudeFolderConversations >> folderText [
 GtLClaudeFolderConversations >> readConversationsNoting: theProblems [
 	"Each project folder and transcript on its own; of several copies of an id the latest is the conversation."
 
-	^ ((self claudeFolder transcriptCopiesNoting: theProblems) values
+	^ ((self folderReader transcriptCopiesNoting: theProblems) values
 		collect: [ :each | self conversationFrom: each noting: theProblems ])
 		reject: [ :each | each isNil ]
 ]
@@ -120,12 +120,12 @@ GtLClaudeFolderConversations >> setHome: aHome [
 ]
 
 { #category : 'initialization' }
-GtLClaudeFolderConversations >> setWorkbench: aWorkbench configDirectory: aDirectory [
+GtLClaudeFolderConversations >> setWorkbench: aWorkbench claudeFolder: aDirectory [
 	self setWorkbench: aWorkbench.
-	configDirectory := aDirectory
+	claudeFolder := aDirectory
 ]
 
 { #category : 'printing' }
 GtLClaudeFolderConversations >> sourceText [
-	^ 'the Claude folder ' , configDirectory fullName
+	^ 'the Claude folder ' , claudeFolder fullName
 ]

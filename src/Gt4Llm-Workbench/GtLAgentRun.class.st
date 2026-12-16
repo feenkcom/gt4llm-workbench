@@ -21,8 +21,11 @@ Class {
 		'events',
 		'startedBy',
 		'latestEvent',
-		'lastAnswer',
-		'claudeSettings'
+		'claudeSettings',
+		'eventAnswer',
+		'pendingTurn',
+		'latestTurnEndAt',
+		'wentOnAt'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -44,20 +47,33 @@ GtLAgentRun >> agentVersion: aString [
 	agentVersion := aString
 ]
 
+{ #category : 'events' }
+GtLAgentRun >> answerEvent [
+	"The latest event that carried an answer (a Stop hook, an ACP turn end), or nil. A run read back keeps only its latest event, without its answer: when that event ended a turn and I keep an answer, it is the answer's event."
+
+	self events
+		ifEmpty: [ ^ (eventAnswer notNil
+				and: [ latestEvent notNil and: [ latestEvent isTurnEnd ] ])
+				ifTrue: [ latestEvent ] ].
+	^ self events reversed detect: [ :each | each answer notNil ] ifNone: [ nil ]
+]
+
 { #category : 'gt-extensions' }
 GtLAgentRun >> answerText [
-	^ self lastAssistantMessage ifNil: [ '' ]
+	^ self eventAnswer ifNil: [ '' ]
 ]
 
 { #category : 'testing' }
 GtLAgentRun >> answersAfter: aTurnOrNil [
-	"Whether my Stop hook's answer is newer than aTurnOrNil, the transcript's last answered turn: I answered since I was last asked, and that turn ended before I was asked, so the transcript does not hold my answer yet."
+	"Whether my answer (eventAnswer) is newer than aTurnOrNil, the last turn the agent ended with a text: it answers a prompt I was given after aTurnOrNil's, or aTurnOrNil does not end with it yet and its event came at or after aTurnOrNil's last record."
 
-	lastAnswer isEmptyOrNil ifTrue: [ ^ false ].
+	eventAnswer isEmptyOrNil ifTrue: [ ^ false ].
 	aTurnOrNil ifNil: [ ^ true ].
 	self isAnsweredSinceAsked ifFalse: [ ^ false ].
-	^ aTurnOrNil lastTime notNil
-		and: [ self askedAt notNil and: [ aTurnOrNil lastTime < self askedAt ] ]
+	(self wasAskedAfter: aTurnOrNil) ifTrue: [ ^ true ].
+	(aTurnOrNil endsWithText: eventAnswer) ifTrue: [ ^ false ].
+	^ aTurnOrNil
+		isLastRecordNotAfter: (self answerEvent ifNotNil: [ :anEvent | anEvent time ])
 ]
 
 { #category : 'converting' }
@@ -69,7 +85,7 @@ GtLAgentRun >> asDictionary [
 GtLAgentRun >> askedAt [
 	"When I was last asked: my start, or a later prompt (a #prompted event)."
 
-	^ (self events reversed
+	^ (self knownEvents reversed
 		detect: [ :each | each isPrompted and: [ each time notNil ] ]
 		ifNone: [ nil ])
 		ifNil: [ startedAt ]
@@ -99,10 +115,27 @@ GtLAgentRun >> consume: anAgentEvent [
 
 	self events add: anAgentEvent.
 	latestEvent := anAgentEvent.
-	anAgentEvent answer ifNotNil: [ :anAnswer | lastAnswer := anAnswer ].
+	anAgentEvent answer ifNotNil: [ :anAnswer | eventAnswer := anAnswer ].
 	(anAgentEvent isEnd and: [ self hasEnded not ])
 		ifTrue: [ endedAt := anAgentEvent time.
 			endReason := anAgentEvent detail ifNil: [ 'the agent reported its end' ] ]
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> continuationAfter: aStartEvent [
+	"The run as it goes on in a new conversation the agent started (aStartEvent): the same launch, process and settings, without the prompt, the answer, the turn ends and the end of the conversation before; it went on at aStartEvent's time."
+
+	^ GtLAgentRun
+		fromDictionary: (self asDictionary copy
+				at: 'prompt' put: nil;
+				at: 'lastAnswer' put: nil;
+				at: 'latestTurnEndAt' put: nil;
+				at: 'endedAt' put: nil;
+				at: 'endReason' put: nil;
+				at: 'latestEvent' put: aStartEvent asDictionary;
+				at: 'wentOnAt'
+					put: (aStartEvent time ifNotNil: [ :aTime | aTime printString ]);
+				yourself)
 ]
 
 { #category : 'outcome' }
@@ -116,9 +149,31 @@ GtLAgentRun >> endReason [
 	^ endReason
 ]
 
+{ #category : 'testing' }
+GtLAgentRun >> endReportOf: aTurn [
+	"Why I report that the agent ended aTurn, or nil when I do not; aTurn is not the turn of a prompt I was given after that end: aTurn ends with the answer I reported, or the agent ended a turn at or after aTurn's last record. A run read back from an older session.json without latestTurnEndAt knows the time of its latest event only when that event ended a turn."
+
+	(self isTurnEndedSinceAsked or: [ self wasAskedAfter: aTurn ])
+		ifFalse: [ ^ nil ].
+	(aTurn endsWithText: eventAnswer)
+		ifTrue: [ ^ 'ended with the answer run ' , launchId asString , ' reported'
+				, (self timeTextOf: (self answerEvent ifNotNil: [ :anEvent | anEvent time ])) ].
+	(aTurn isLastRecordNotAfter: self latestTurnEndTime)
+		ifTrue: [ ^ 'ended by the turn end run ' , launchId asString , ' reported'
+				, (self timeTextOf: self latestTurnEndTime) ].
+	^ nil
+]
+
 { #category : 'accessing' }
 GtLAgentRun >> endedAt [
 	^ endedAt
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> eventAnswer [
+	"The answer the latest agent event that carried one reported (a Stop hook, an ACP turn end); session.json keeps it as lastAnswer."
+
+	^ eventAnswer
 ]
 
 { #category : 'events' }
@@ -141,6 +196,16 @@ GtLAgentRun >> failedStep: aStepLabel [
 	outcome := outcome atStep: aStepLabel
 ]
 
+{ #category : 'events' }
+GtLAgentRun >> goesOnAfter: aStartEvent [
+	"The agent came back to my conversation in the same run (aStartEvent): I go on from its time, and the end the switch to another conversation gave me no longer holds."
+
+	endedAt := nil.
+	endReason := nil.
+	wentOnAt := aStartEvent time.
+	self consume: aStartEvent
+]
+
 { #category : 'views' }
 GtLAgentRun >> gtActionsDropdownFor: anAction [
 	<gtAction>
@@ -150,6 +215,30 @@ GtLAgentRun >> gtActionsDropdownFor: anAction [
 		id: #'run-actions';
 		priority: 5;
 		menuItemsForObject: self fromTarget: GtLAgentRunActionTarget
+]
+
+{ #category : 'views' }
+GtLAgentRun >> gtAskedAndAnsweredFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Asked and answered';
+		priority: 25;
+		question: 'Was this run given a prompt, when was it last asked and with which prompt, did the agent end a turn or answer since, and which turn does the Chat show while the transcript does not show that prompt yet?';
+		items: [ {'Given a prompt' -> self isAsked.
+				'Last asked at' -> self askedAt.
+				'Latest prompt' -> self latestPrompt.
+				'Turn ended since asked' -> self isTurnEndedSinceAsked.
+				'Answered since asked' -> self isAnsweredSinceAsked.
+				'Latest turn end' -> self latestTurnEndTime.
+				'Answer reported' -> eventAnswer.
+				'Answer event' -> self answerEvent.
+				'Pending turn' -> (self isAsked ifTrue: [ self pendingTurn ])} ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 170;
+		column: 'Value'
+			text: [ :each | (each value ifNil: [ '' ]) gtDisplayString ifEmpty: [ '—' ] ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'views' }
@@ -265,12 +354,21 @@ GtLAgentRun >> identity: aProcessIdentity [
 
 { #category : 'testing' }
 GtLAgentRun >> isAnsweredSinceAsked [
-	"Whether an event with an answer came after my latest #prompted event. A run read back keeps no events: its answer is its latest."
+	"Whether an event with an answer came after my latest #prompted event; false without an answer. A run read back keeps only its latest event: without a #prompted one, its answer is its latest."
 
 	| theEvents |
-	theEvents := self events.
-	^ (theEvents findLast: [ :each | each answer notNil ])
+	eventAnswer ifNil: [ ^ false ].
+	theEvents := self knownEvents asArray.
+	^ (theEvents indexOf: self answerEvent)
 		>= (theEvents findLast: [ :each | each isPrompted ])
+]
+
+{ #category : 'testing' }
+GtLAgentRun >> isAsked [
+	"Whether I was given a prompt: at my start or later (a #prompted event)."
+
+	^ self hasPrompt
+		or: [ self knownEvents anySatisfy: [ :each | each isPrompted ] ]
 ]
 
 { #category : 'testing' }
@@ -285,14 +383,38 @@ GtLAgentRun >> isStarted [
 	^ outcome notNil and: [ outcome isStarted ]
 ]
 
-{ #category : 'accessing' }
-GtLAgentRun >> lastAnswer [
-	^ lastAnswer
+{ #category : 'testing' }
+GtLAgentRun >> isTurnEndedSinceAsked [
+	"Whether the agent ended a turn after my latest #prompted event; false when it ended none."
+
+	| theEvents anEndIndex |
+	theEvents := self knownEvents asArray.
+	anEndIndex := theEvents findLast: [ :each | each isTurnEnd ].
+	^ anEndIndex > 0
+		and: [ anEndIndex > (theEvents findLast: [ :each | each isPrompted ]) ]
 ]
 
-{ #category : 'accessing' }
-GtLAgentRun >> lastAssistantMessage [
-	^ lastAnswer
+{ #category : 'testing' }
+GtLAgentRun >> isTurnOfLatestPrompt: aTurn [
+	"Whether aTurn is the turn of the prompt I was last asked: its prompt came then or later, or up to a second before with the text of that prompt (an agent stamps its prompt record a moment before the hook names its record file). A turn before the first prompt (GtLAgentTurn>>#isBeforeFirstPrompt), which has the time of its first record, or a turn without a prompt time is not."
+
+	| anAskedAt |
+	anAskedAt := self askedAt.
+	(aTurn promptTime isNil or: [ aTurn isBeforeFirstPrompt ]) ifTrue: [ ^ false ].
+	anAskedAt ifNil: [ ^ true ].
+	(aTurn isPromptedBefore: anAskedAt) ifFalse: [ ^ true ].
+	^ aTurn prompt notNil
+		and: [ self latestPrompt notNil
+				and: [ aTurn prompt trimBoth = self latestPrompt trimBoth
+						and: [ (aTurn isPromptedBefore: anAskedAt - 1 second) not ] ] ]
+]
+
+{ #category : 'private - events' }
+GtLAgentRun >> knownEvents [
+	"My events; a run read back from session.json keeps none but its latest event."
+
+	^ self events
+		ifEmpty: [ latestEvent ifNil: [ #() ] ifNotNil: [ {latestEvent} ] ]
 ]
 
 { #category : 'events' }
@@ -303,6 +425,33 @@ GtLAgentRun >> latestEvent [
 { #category : 'accessing' }
 GtLAgentRun >> latestEvent: anAgentEvent [
 	latestEvent := anAgentEvent
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> latestPrompt [
+	"The text of my latest prompt: a #prompted event's, or the one I started with; nil when a #prompted event does not say it."
+
+	^ (self knownEvents reversed
+		detect: [ :each | each isPrompted ]
+		ifNone: [ nil ]) ifNil: [ prompt ] ifNotNil: [ :anEvent | anEvent promptText ]
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> latestStartTime [
+	"When my agent last started in my conversation: when it went on in it after it was in another conversation of the same run (wentOnAt), else my start."
+
+	^ wentOnAt ifNil: [ startedAt ]
+]
+
+{ #category : 'events' }
+GtLAgentRun >> latestTurnEndTime [
+	"When the agent last ended a turn of mine (a Stop hook, an ACP end of turn), or nil; session.json keeps it as latestTurnEndAt."
+
+	^ (self knownEvents reversed
+		detect: [ :each | each isTurnEnd and: [ each time notNil ] ]
+		ifNone: [ nil ])
+		ifNil: [ latestTurnEndAt ]
+		ifNotNil: [ :anEvent | anEvent time ]
 ]
 
 { #category : 'accessing' }
@@ -361,6 +510,36 @@ GtLAgentRun >> mergeFrom: aDiskDictionary base: aBaseDictionary [
 	self readFrom: theMine
 ]
 
+{ #category : 'events' }
+GtLAgentRun >> moveSameSecondTurnEndAfterItsPromptIn: theTurns [
+	"Hook records of one second are ordered with the end of a turn before a prompt (GtLAgentKind>>#sameSecondRecordOrder). When my latest prompt and the turn end before it share a second, that end's answer says which turn it ended: the transcript's turn of that prompt (the last of theTurns) ends with it, and the turn before does not, so the whole turn fell within that second and the end came after the prompt. Then I move it there and answer true; else I change nothing and answer false."
+
+	| theEvents anEnd aPrompt aTurn |
+	theEvents := self events.
+	(theEvents size >= 2 and: [ theTurns notEmpty ]) ifFalse: [ ^ false ].
+	anEnd := theEvents at: theEvents size - 1.
+	aPrompt := theEvents last.
+	(anEnd isTurnEnd
+		and: [ aPrompt isPrompted
+				and: [ anEnd answer notNil
+						and: [ anEnd time notNil
+								and: [ aPrompt time notNil and: [ anEnd time asUnixTime = aPrompt time asUnixTime ] ] ] ] ])
+		ifFalse: [ ^ false ].
+	aTurn := theTurns last.
+	((self isTurnOfLatestPrompt: aTurn) and: [ aTurn endsWithText: anEnd answer ])
+		ifFalse: [ ^ false ].
+	(theTurns size > 1
+		and: [ (theTurns at: theTurns size - 1) endsWithText: anEnd answer ])
+		ifTrue: [ ^ false ].
+	theEvents
+		removeLast;
+		removeLast;
+		add: aPrompt;
+		add: anEnd.
+	latestEvent := anEnd.
+	^ true
+]
+
 { #category : 'accessing' }
 GtLAgentRun >> noteFailedStepIfUnknown: aStepLabel [
 	(self hasFailed and: [ self failedStep isNil ])
@@ -381,6 +560,19 @@ GtLAgentRun >> outcome: aLaunchOutcome [
 GtLAgentRun >> outcomeText [
 	^ (outcome ifNil: [ 'pending' ] ifNotNil: [ outcome printString ])
 		, (endReason ifNil: [ '' ] ifNotNil: [ :aReason | ', ended: ' , aReason ])
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> pendingTurn [
+	"The turn of my latest prompt while the transcript does not show it yet (GtLConversationChat>>#workingTurn), without a prompt when a #prompted event does not say it: the same object while that prompt stays my latest, so that the views keep it."
+
+	| anAskedAt aPrompt |
+	anAskedAt := self askedAt.
+	aPrompt := self latestPrompt.
+	(pendingTurn notNil
+		and: [ pendingTurn promptTime = anAskedAt and: [ pendingTurn prompt = aPrompt ] ])
+		ifFalse: [ pendingTurn := GtLAgentTurn prompt: aPrompt at: anAskedAt ].
+	^ pendingTurn
 ]
 
 { #category : 'printing' }
@@ -424,9 +616,13 @@ GtLAgentRun >> readFrom: aDictionary [
 	latestEvent := GtLAgentEvent
 			fromDictionary: (aDictionary at: 'latestEvent' ifAbsent: [ nil ])
 			launchId: launchId.
-	lastAnswer := aDictionary at: 'lastAnswer' ifAbsent: [ nil ].
+	eventAnswer := aDictionary at: 'lastAnswer' ifAbsent: [ nil ].
+	latestTurnEndAt := (aDictionary at: 'latestTurnEndAt' ifAbsent: [ nil ])
+			ifNotNil: [ :aString | DateAndTime fromString: aString ].
 	agentVersion := aDictionary at: 'agentVersion' ifAbsent: [ nil ].
 	claudeSettings := aDictionary at: 'claudeSettings' ifAbsent: [ nil ].
+	wentOnAt := (aDictionary at: 'wentOnAt' ifAbsent: [ nil ])
+			ifNotNil: [ :aString | DateAndTime fromString: aString ].
 	self keepUnknownKeysOf: aDictionary
 ]
 
@@ -452,14 +648,41 @@ GtLAgentRun >> startedBy: aSymbol [
 	startedBy := aSymbol
 ]
 
+{ #category : 'printing' }
+GtLAgentRun >> timeTextOf: aDateAndTimeOrNil [
+	^ aDateAndTimeOrNil
+		ifNil: [ '' ]
+		ifNotNil: [ ' at ' , aDateAndTimeOrNil asLocal asTime print24 ]
+]
+
 { #category : 'gt-extensions' }
 GtLAgentRun >> treeChildren [
 	^ #()
 ]
 
+{ #category : 'testing' }
+GtLAgentRun >> waitsForAPromptAfterStart [
+	"Whether my agent waits for a prompt when its latest event is a start: I was given none, or the agent ended a turn or its conversation after my latest prompt and then came back to my conversation (/resume). A run read back from session.json keeps its latest event only: it waits when it went on in my conversation after the agent was in another (wentOnAt) and it knows a turn end; any other start, such as a compact during a turn, leaves it working."
+
+	| theEvents anEndIndex |
+	self hasPrompt ifFalse: [ ^ true ].
+	self events ifEmpty: [ ^ wentOnAt notNil and: [ latestTurnEndAt notNil ] ].
+	theEvents := self events asArray.
+	anEndIndex := theEvents
+			findLast: [ :each | each isTurnEnd or: [ each isConversationEnd ] ].
+	^ anEndIndex > (theEvents findLast: [ :each | each isPrompted ])
+]
+
+{ #category : 'testing' }
+GtLAgentRun >> wasAskedAfter: aTurn [
+	"Whether aTurn is an earlier turn than the one of the prompt I was last asked."
+
+	^ self askedAt notNil and: [ (self isTurnOfLatestPrompt: aTurn) not ]
+]
+
 { #category : 'converting' }
 GtLAgentRun >> writtenDictionary [
-	"Everything the manager must remember after a restart: the outcome, the latest agent event (turn state), the last answer, the end and who started the run. Every key is written, nil or not, so each key read is a key written."
+	"Everything the manager must remember after a restart: the outcome, the latest agent event (turn state), the last answer and when the agent last ended a turn, the end, who started the run and when it went on in its conversation after the agent was in another (wentOnAt). Every key is written, nil or not, so each key read is a key written."
 
 	| aDictionary |
 	aDictionary := OrderedDictionary new
@@ -471,6 +694,7 @@ GtLAgentRun >> writtenDictionary [
 			at: 'mcpConfiguration' put: self mcpConfigurationFileName;
 			at: 'startedAt' put: (startedAt ifNotNil: [ startedAt printString ]);
 			at: 'startedBy' put: startedBy;
+			at: 'wentOnAt' put: (wentOnAt ifNotNil: [ wentOnAt printString ]);
 			at: 'endedAt' put: (endedAt ifNotNil: [ endedAt printString ]);
 			at: 'endReason' put: endReason;
 			yourself.
@@ -483,7 +707,9 @@ GtLAgentRun >> writtenDictionary [
 	^ aDictionary
 		at: 'claudeSettings' put: claudeSettings;
 		at: 'latestEvent' put: (latestEvent ifNotNil: [ latestEvent asDictionary ]);
-		at: 'lastAnswer' put: lastAnswer;
+		at: 'lastAnswer' put: eventAnswer;
+		at: 'latestTurnEndAt'
+			put: (self latestTurnEndTime ifNotNil: [ :aTime | aTime printString ]);
 		at: 'agentVersion' put: agentVersion;
 		yourself
 ]

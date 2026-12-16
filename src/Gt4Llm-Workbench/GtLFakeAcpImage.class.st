@@ -23,7 +23,9 @@ Class {
 		'tabRequests',
 		'closedTabs',
 		'requestLaunches',
-		'lastLaunchId'
+		'lastLaunchId',
+		'completedPrompts',
+		'stopReason'
 	],
 	#category : 'Gt4Llm-Workbench-Examples',
 	#package : 'Gt4Llm-Workbench',
@@ -291,6 +293,22 @@ GtLFakeAcpImage >> configOptionsTextFor: aSource [
 { #category : 'accessing' }
 GtLFakeAcpImage >> conversationId [
 	^ conversationId
+]
+
+{ #category : 'accessing' }
+GtLFakeAcpImage >> countEndedPrompts [
+	"As a session image whose driver counts the prompts that ended (endAPromptBecause:); an older one does not."
+
+	completedPrompts := 0
+]
+
+{ #category : 'accessing' }
+GtLFakeAcpImage >> endAPromptBecause: aStopReason [
+	"As the real driver reports a prompt that ended: the agent ended its turn (end_turn) or the user cancelled it in the ACP tab (cancelled). The session then waits for a prompt."
+
+	completedPrompts := (completedPrompts ifNil: [ 0 ]) + 1.
+	stopReason := aStopReason.
+	working := false
 ]
 
 { #category : 'accessing' }
@@ -587,6 +605,9 @@ GtLFakeAcpImage >> stateTextFor: aSource [
 	aState := (self launchAt: aLaunchId) copy.
 	aState at: 'needsPermission' put: (self pendingRequestsOf: aLaunchId) notEmpty.
 	working ifNotNil: [ aState at: 'working' put: working ].
+	completedPrompts
+		ifNotNil: [ aState at: 'completedPrompts' put: completedPrompts.
+			stopReason ifNotNil: [ aState at: 'stopReason' put: stopReason ] ].
 	contextUsage
 		ifNotNil: [ aState
 				at: 'contextUsed' put: contextUsage key;

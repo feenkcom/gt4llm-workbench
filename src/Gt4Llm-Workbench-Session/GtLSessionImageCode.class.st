@@ -19,7 +19,7 @@ Class {
 
 { #category : 'explaining' }
 GtLSessionImageCode class >> codeVersionExplanation [
-	^ 'A code version numbers the workbench code an image carries (GtLStartupRun class>>#codeVersion). It counts what the manager relies on in the image: the session.json it reads, the status and the files it writes, the code the manager evaluates there. It is raised when that changes, not at every change of the code; the digest of the loaded code tells two loads of one version apart. Push only when the image''s is older compares code versions, and code from before them counts as 0.'
+	^ 'A code version numbers the workbench code an image carries (GtLStartupRun class>>#codeVersion). It counts what the manager relies on in the image: the session.json it reads, the status and the files it writes, the code the manager evaluates there. It is raised when that changes, not at every change of the code; the digest of the loaded code tells two loads of one version apart. Push when the image''s code is older compares code versions, and code from before them counts as 0.'
 ]
 
 { #category : 'instance creation' }

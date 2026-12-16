@@ -323,7 +323,7 @@ GtLWorkbenchManagerToolsExamples >> launchChoosesTheWindowAndSaysHowAcpPromptsWa
 	self assert: aCall result isGtLlmErrorResult.
 	self
 		assert: (aCall result targetObject errorMessage
-				includesSubstring: 'launch argument window ''sometimes'': no window is offered as ''sometimes'': choose one of #gtWindow, #windowLater, #headless').
+				includesSubstring: 'launch argument window ''sometimes'': no window is offered as ''sometimes'': choose one of gtWindow, windowLater, headless').
 	self
 		call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
 		with: {'prompt' -> 'Run the parser tests'.
@@ -376,7 +376,7 @@ GtLWorkbenchManagerToolsExamples >> launchWithSetupFeedsTheFirstPrompt [
 	self assert: aWorkSession setupResult equals: 'TICKET-42'.
 	self assert: aWorkSession currentRun prompt equals: 'Fix TICKET-42 and report'.
 	aWorkSession stopAgent.
-	aWorkSession resumeAgent: 'And {setup} again?'.
+	aWorkSession continueConversationWith: 'And {setup} again?'.
 	self assert: aWorkSession currentRun prompt equals: 'And {setup} again?'.
 	^ aWorkSession
 ]
@@ -463,7 +463,7 @@ GtLWorkbenchManagerToolsExamples >> managerAgentFolder [
 			aStream
 				nextPutAll: '{"mcpServers":{"other":{"type":"http","url":"http://localhost:9999/"}}}' ].
 	aWorkbench layout managerAgentFolder: aDirectory.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8320.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8320.
 	self
 		assert: ((aDirectory / '.claude' / 'rules' / 'workbench.md') contents includesSubstring: 'listWorkSessions').
 	aMcpJson := NeoJSONReader fromString: (aDirectory / '.mcp.json') contents.
@@ -490,7 +490,7 @@ GtLWorkbenchManagerToolsExamples >> managerServiceServesEveryTool [
 	self
 		assert: theNames
 		equals: #('listProfiles' 'launchWorkSession' 'listWorkSessions' 'waitUntilWorkSession' 'sendPrompt' 'stopAgent' 'startWorkSession' 'shutdownWorkSessions' 'deleteUnusedWorkSessions' 'gatherChanges' 'syncChanges' 'updateImage' 'stopImage' 'deleteWorkSession').
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8425.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8425.
 	self
 		assert: (theNames
 				allSatisfy: [ :each | 
@@ -685,7 +685,7 @@ GtLWorkbenchManagerToolsExamples >> servingOnAnotherPortPointsTheManagerAgentAtI
 	aDirectory := (aWorkbench layout root fileSystem / 'home' / 'gt'
 			/ 'Claude-manager') ensureCreateDirectory.
 	aWorkbench layout managerAgentFolder: aDirectory.
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8320.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8320.
 	aMcpFile := aDirectory / '.mcp.json'.
 	aJson := NeoJSONReader fromString: aMcpFile contents.
 	(aJson at: 'mcpServers')
@@ -696,7 +696,7 @@ GtLWorkbenchManagerToolsExamples >> servingOnAnotherPortPointsTheManagerAgentAtI
 				yourself).
 	aMcpFile ensureDelete.
 	aMcpFile writeStreamDo: [ :aStream | aStream nextPutAll: (NeoJSONWriter toString: aJson) ].
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8321.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8321.
 	aJson := NeoJSONReader fromString: aMcpFile contents.
 	self
 		assert: (((aJson at: 'mcpServers') at: 'workbench') at: 'url')
@@ -718,22 +718,22 @@ GtLWorkbenchManagerToolsExamples >> servingTwiceKeepsTheUsersEditsAndTheUsersOwn
 	aDirectory / 'CLAUDE.md'
 		writeStreamDo: [ :aStream | aStream nextPutAll: '# My manager notes' ].
 	aWorkbench layout managerAgentFolder: aDirectory.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8320.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8320.
 	aRules := aDirectory / '.claude' / 'rules' / 'workbench.md'.
 	self assert: (aRules contents includesSubstring: 'listWorkSessions').
 	self assert: (aDirectory / 'CLAUDE.md') contents equals: '# My manager notes'.
 	self
-		assert: (aWorkbench managerAgentFolderNoteOf: aFolder)
+		assert: (aWorkbench managerAgent instructionsNoteOf: aFolder)
 		equals: 'kept your CLAUDE.md; workbench instructions in .claude/rules/workbench.md'.
 	aRules
 		writeStreamDo: [ :aStream | 
 			aStream
 				setToEnd;
 				nextPutAll: String lf , 'Always ask before Delete.' ].
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8320.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8320.
 	self assert: (aRules contents includesSubstring: 'Always ask before Delete.').
 	self
-		assert: ((aWorkbench managerAgentFolderNoteOf: aFolder)
+		assert: ((aWorkbench managerAgent instructionsNoteOf: aFolder)
 				includesSubstring: 'kept your .claude/rules/workbench.md').
 	aMcpJson := NeoJSONReader fromString: (aDirectory / '.mcp.json') contents.
 	self
@@ -836,12 +836,12 @@ GtLWorkbenchManagerToolsExamples >> stopAgentThenStartTheImageAgain [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	self
-		call: (GtLStopAgentTool new workbench: aWorkbench)
+		call: (GtLWorkSessionOperationTool stopAgent workbench: aWorkbench)
 		with: {'workSessionId' -> aWorkSession id} asDictionary.
 	self assert: aWorkSession status agentState equals: #ended.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	aCall := self
-			call: (GtLStartWorkSessionTool new workbench: aWorkbench)
+			call: (GtLWorkSessionOperationTool startWorkSession workbench: aWorkbench)
 			with: {'workSessionId' -> aWorkSession id} asDictionary.
 	self assert: aCall result isGtLlmErrorResult.
 	self
@@ -852,7 +852,7 @@ GtLWorkbenchManagerToolsExamples >> stopAgentThenStartTheImageAgain [
 	self
 		assert: ((self
 				jsonOf: (self
-						call: (GtLStartWorkSessionTool new workbench: aWorkbench)
+						call: (GtLWorkSessionOperationTool startWorkSession workbench: aWorkbench)
 						with: {'workSessionId' -> aWorkSession id} asDictionary))
 				at: 'lastOutcome')
 		equals: 'Start image done'.
@@ -918,7 +918,7 @@ GtLWorkbenchManagerToolsExamples >> unknownWorkSessionIsAnError [
 	<gtLRequirement: 'agent-workbench/client-13.1 a tool called with an unknown workSessionId answers an error'>
 	| aCall |
 	aCall := self
-			call: (GtLStopAgentTool new workbench: GtLWorkbenchExamples new memoryWorkbench)
+			call: (GtLWorkSessionOperationTool stopAgent workbench: GtLWorkbenchExamples new memoryWorkbench)
 			with: {'workSessionId' -> 'no-such-id'} asDictionary.
 	self assert: aCall result isGtLlmErrorResult.
 	^ aCall

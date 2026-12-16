@@ -142,7 +142,12 @@ GtLPortAllocator >> gtPortsFor: aView [
 		column: 'Kind'
 			text: [ :each | each kind ifNil: [ '' ] ]
 			width: 60;
-		column: 'Work session' text: [ :each | each workSessionName ];
+		column: 'Work session'
+			text: [ :each | self titleOfWorkSessionNamed: each workSessionName ]
+			width: 180;
+		column: 'Folder'
+			text: [ :each | each workSessionName ]
+			width: 110;
 		column: 'Claim' text: [ :each | each reasonText ]
 ]
 
@@ -351,4 +356,14 @@ GtLPortAllocator >> takerOf: aPort [
 		detect: [ :each | each port = aPort ]
 		ifFound: [ :aClaim | ' by ' , aClaim workSessionName , ' (' , aClaim reasonText , ')' ]
 		ifNone: [ ' by another process' ]
+]
+
+{ #category : 'accessing' }
+GtLPortAllocator >> titleOfWorkSessionNamed: aName [
+	"The title the user knows a work session by; the name of a claim no work session of the catalog has any more."
+
+	^ workbench workSessions
+		detect: [ :each | each name = aName ]
+		ifFound: [ :aWorkSession | aWorkSession title ]
+		ifNone: [ aName ]
 ]

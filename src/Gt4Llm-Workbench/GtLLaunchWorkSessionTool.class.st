@@ -246,7 +246,7 @@ GtLLaunchWorkSessionTool >> settingsEdits [
 		at: 'runMode'
 			put: [ :aRequest :aName | self useRunModeNamed: aName in: aRequest ];
 		at: 'setup'
-			put: [ :aRequest :aSource | aRequest runSetup: aSource thenPrompt: (self promptTemplateFor: aRequest prompt) ];
+			put: [ :aRequest :aSource | aRequest runSetupSource: aSource thenPrompt: (self promptTemplateFor: aRequest prompt) ];
 		at: 'withGtWindow'
 			put: [ :aRequest :aBoolean | aRequest withGtWindow: aBoolean ];
 		at: 'window' put: [ :aRequest :aKey | aRequest useWindowChoice: aKey ];

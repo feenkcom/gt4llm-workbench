@@ -148,9 +148,9 @@ GtLWorkbenchEnablementExamples >> aRefusedReactivationSaysWhyTheWorkbenchIsReadO
 	self assert: anEnablement enable == aWorkbench.
 	aScripter pulseUntilReady.
 	self assert: aWorkbench lease state equals: #heldByAnother.
-	self assert: (aWorkbench readOnlyReason includesSubstring: 'another manager').
-	self assert: aTool noteText equals: aWorkbench readOnlyReason.
-	self assert: ((self noteOfCard: aCard) beginsWith: aWorkbench readOnlyReason).
+	self assert: (aWorkbench readOnlyReason includesSubstring: 'another GT image').
+	self assert: aTool noteText equals: aWorkbench readOnlyRefusal.
+	self assert: ((self noteOfCard: aCard) beginsWith: aWorkbench readOnlyRefusal).
 	self assert: (aTool query // #newSession) anyOne isEnabled not.
 	self assert: (aCard query // #newSession) anyOne isEnabled not.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter ]
@@ -343,7 +343,7 @@ GtLWorkbenchEnablementExamples >> disabledWorkbenchShowsNoCardAndServesNoTools [
 			self
 				assert: (GtHomeMultiCardGetStartedSection new cards
 						noneSatisfy: [ :each | each isEmpty ]).
-			self assert: (GtLWorkbenchActivation gateOf: aWorkbench) == anEnablement.
+			self assert: (GtLWorkbenchActivation entryGateOf: aWorkbench) == anEnablement.
 			self
 				assert: ([ GtLListWorkSessionsTool new workbench ]
 						on: Error
@@ -562,6 +562,7 @@ GtLWorkbenchEnablementExamples >> enablingActivatesAndDisablingDeactivates [
 	aWorkbench settings managerMcpPort: 8399.
 	anEnablement := self enablementOf: aWorkbench homes: #().
 	[ self assert: anEnablement enable == aWorkbench.
+	self assert: aWorkbench saveSettings isNil.
 	self assert: anEnablement isEnabled.
 	self
 		assert: (anEnablement sessionManager hasRegistered: GtLWorkbenchActivation name).
@@ -721,7 +722,7 @@ GtLWorkbenchEnablementExamples >> openToolsShowTheDeactivation [
 	self assert: aTool noteText isEmpty.
 	self
 		assert: aSessionTool header stateReasonText
-		equals: aWorkSession status reason asString.
+		equals: aWorkSession glanceStatus reason asString.
 	self assert: (aCard query // #newSession) anyOne isEnabled.
 	self assert: (aTool query // #newSession) anyOne isEnabled.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter ]

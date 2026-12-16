@@ -36,7 +36,7 @@ GtLStartPharoLinkStep >> readSpecParameters: aDictionary [
 GtLStartPharoLinkStep >> runIn: aStartupRun [
 	aStartupRun
 		bindService: self serviceName
-		with: [ :aPort | aStartupRun serviceBinder startPharoLinkOn: aPort for: aStartupRun ]
+		with: [ :aPort | aStartupRun imageEnvironment startPharoLinkOn: aPort for: aStartupRun ]
 ]
 
 { #category : 'accessing' }

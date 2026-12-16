@@ -1,5 +1,5 @@
 "
-I am the header's expander with what a user looks up now and then: collapsed, one line with the row problems and what the agent does now (the state and its reason are in the title row); expanded, one row each for the state, the glance status, now, ports, image, agent, conversation and folder. A click on a row opens its object. I use the coder expander appearance, as the ACP session's configuration does.
+I am the header's expander with what a user looks up now and then: collapsed, one line with the row problems and what the agent does now (the badge and its words are in the title row); expanded, one row each for the Image (the image's state), the Agent (the agent's state), Now, Ports, Installation, Agent folder, Conversation and Session folder, a dash for an empty value. A click on a row opens its object. I use the coder expander appearance, as the ACP session's configuration does.
 "
 Class {
 	#name : 'GtLWorkSessionDetailsExpander',
@@ -7,7 +7,8 @@ Class {
 	#instVars : [
 		'workSession',
 		'summaryLabel',
-		'rowsPane'
+		'rowsPane',
+		'hiddenReason'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -15,47 +16,46 @@ Class {
 }
 
 { #category : 'accessing' }
-GtLWorkSessionDetailsExpander >> agentText [
+GtLWorkSessionDetailsExpander >> agentFolderText [
 	^ (workSession agentFolder ifNotNil: [ :aFolder | aFolder directory ])
-		ifNil: [ workSession agent printString ]
-		ifNotNil: [ :aDirectory | workSession agent printString , ' · ' , aDirectory fullName ]
+		ifNil: [ 'no agent folder' ]
+		ifNotNil: [ :aDirectory | aDirectory fullName ]
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionDetailsExpander >> detailRowsFor: aStatus [
-	"Before Create's first step the work session has no folder yet."
+	"Before Create's first step the work session has no folder yet. The badge in the title row is the status; the Image and Agent rows say the state of each."
 
-	| aGlance aRow |
-	aGlance := GtLGlanceStatus fromStatus: aStatus activity: workSession activity.
+	| aRow |
 	aRow := [ :aLabel :aText :aBlock | 
 		GtLWorkSessionOverviewRow
 			label: aLabel
 			text: aText
 			object: aBlock ].
 	^ {aRow
-			value: 'State'
-			value: aStatus label
+			value: 'Image'
+			value: aStatus imageLabel
 			value: [ aStatus ].
 		aRow
-			value: 'Status'
-			value: aGlance printString
-			value: [ aGlance ].
+			value: 'Agent'
+			value: aStatus agentStateLabel
+			value: [ workSession agent ].
 		aRow
 			value: 'Now'
-			value: workSession nowText
+			value: workSession nowDisplayText
 			value: [ workSession activity ].
 		aRow
 			value: 'Ports'
 			value: workSession portsText
 			value: [ workSession services ].
 		aRow
-			value: 'Image'
-			value: self imageText
+			value: 'Installation'
+			value: self installationText
 			value: [ workSession installation ].
 		aRow
-			value: 'Agent'
-			value: self agentText
-			value: [ workSession agent ].
+			value: 'Agent folder'
+			value: self agentFolderText
+			value: [ workSession agentFolder ].
 		aRow
 			value: 'Conversation'
 			value: workSession currentConversation printString
@@ -66,17 +66,6 @@ GtLWorkSessionDetailsExpander >> detailRowsFor: aStatus [
 					ifNil: [ 'not created yet' ]
 					ifNotNil: [ :aDirectory | aDirectory fullName ])
 			value: [ workSession directory ]}
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionDetailsExpander >> imageText [
-	| theParts |
-	theParts := OrderedCollection new.
-	workSession installation
-		ifNotNil: [ :anInstallation | theParts add: anInstallation printString ].
-	workSession imageProcess
-		ifNotNil: [ :aProcess | theParts add: aProcess printString ].
-	^ theParts ifEmpty: [ 'no installation' ] ifNotEmpty: [ ' · ' join: theParts ]
 ]
 
 { #category : 'initialization' }
@@ -114,6 +103,17 @@ GtLWorkSessionDetailsExpander >> initialize [
 					self expand ] ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionDetailsExpander >> installationText [
+	| theParts |
+	theParts := OrderedCollection new.
+	workSession installation
+		ifNotNil: [ :anInstallation | theParts add: anInstallation printString ].
+	workSession imageProcess
+		ifNotNil: [ :aProcess | theParts add: aProcess printString ].
+	^ theParts ifEmpty: [ 'no installation' ] ifNotEmpty: [ ' · ' join: theParts ]
+]
+
 { #category : 'instance creation' }
 GtLWorkSessionDetailsExpander >> newRowFor: anOverviewRow [
 	| aRow |
@@ -131,7 +131,7 @@ GtLWorkSessionDetailsExpander >> newRowFor: anOverviewRow [
 					BrLabel new
 						aptitude: (BrGlamorousLabelAptitude new fontSize: 12);
 						hMatchParent;
-						text: (anOverviewRow text ifNil: [ '' ] ifNotNil: [ :aText | aText asString ])}.
+						text: anOverviewRow displayText}.
 	aRow
 		when: BlClickEvent
 		do: [ :anEvent | 
@@ -139,6 +139,15 @@ GtLWorkSessionDetailsExpander >> newRowFor: anOverviewRow [
 			anOverviewRow object
 				ifNotNil: [ :anObject | aRow phlow spawnObject: anObject ] ].
 	^ aRow
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionDetailsExpander >> reasonHiddenInHeader: aStringOrNil [
+	"The header's reason, which it hides when its words do not fit (GtLWorkSessionHeaderElement>>#updateStateReasonVisibility), or nil when it shows it."
+
+	hiddenReason = aStringOrNil ifTrue: [ ^ self ].
+	hiddenReason := aStringOrNil.
+	workSession ifNotNil: [ self update ]
 ]
 
 { #category : 'accessing' }
@@ -153,15 +162,22 @@ GtLWorkSessionDetailsExpander >> summaryText [
 
 { #category : 'updating' }
 GtLWorkSessionDetailsExpander >> update [
-	"The state and its reason are in the header's title row; the collapsed line adds the row problems and what the agent does now, or else names what the rows show."
+	"The state and its reason are in the header's title row; the collapsed line adds the reason when the header hides it (reasonHiddenInHeader:), the row problems and what the agent does now, each once and unless the header's reason says it already (GtLGlanceStatus>>#textBesideReason:: the running tool), or else names what the rows show."
 
-	| aStatus theParts |
+	| aStatus aGlanceStatus theParts |
 	aStatus := workSession status.
-	theParts := (aStatus rowProblems asArray copyWith: workSession nowText)
-			reject: [ :each | each isEmptyOrNil ].
+	aGlanceStatus := workSession glanceStatus.
+	theParts := OrderedCollection new.
+	hiddenReason ifNotNil: [ theParts add: hiddenReason ].
+	(aStatus rowProblems asArray copyWith: workSession nowText)
+		do: [ :each | 
+			| aPart |
+			aPart := aGlanceStatus textBesideReason: each.
+			(aPart isEmpty or: [ theParts includes: aPart ])
+				ifFalse: [ theParts add: aPart ] ].
 	summaryLabel
 		text: (theParts
-				ifEmpty: [ 'Details: state, ports, image, agent, conversation and folder' ]
+				ifEmpty: [ 'Details: image, agent, now, ports, installation, conversation and folders' ]
 				ifNotEmpty: [ ' · ' join: theParts ]).
 	rowsPane
 		removeChildren;

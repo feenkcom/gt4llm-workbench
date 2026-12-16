@@ -82,7 +82,7 @@ GtLEpiceaTransferSessionExamples >> epiceaLogWithThreeChanges [
 	| anAccess |
 	anAccess := GtLFakeEpiceaLogAccess new.
 	anAccess add: (EpMethodAddition method: GtLChangesApplyReport >> #summary).
-	anAccess add: (EpClassRemoval class: GtLFakeServiceBinder).
+	anAccess add: (EpClassRemoval class: GtLFakeSessionImageEnvironment).
 	anAccess
 		add: (EpBehaviorNameChange
 				oldName: #GtLOldApplyReport
@@ -103,7 +103,7 @@ GtLEpiceaTransferSessionExamples >> failedChangeIsInTheReport [
 			yourself.
 	aRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new
+			environment: (GtLFakeSessionImageEnvironment new
 					epiceaLogAccess: anImageLog;
 					yourself).
 	aRun runOnce.
@@ -134,7 +134,7 @@ GtLEpiceaTransferSessionExamples >> ombuWrittenAndReadBackWithARemovalAndARename
 				EpBehaviorNameChange}.
 	self
 		assert: theEntries second content behaviorAffectedName
-		equals: #GtLFakeServiceBinder.
+		equals: #GtLFakeSessionImageEnvironment.
 	self assert: theEntries third content oldName equals: #GtLOldApplyReport.
 	self assert: theEntries third content newName equals: #GtLChangesApplyReport.
 	self assert: aFile isApplied not.
@@ -154,13 +154,13 @@ GtLEpiceaTransferSessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop
 			startupRunOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-1'.
-	self assert: aFirst serviceBinder epiceaLogAccess applied size equals: 3.
+	self assert: aFirst imageEnvironment epiceaLogAccess applied size equals: 3.
 	self assert: (aSavedImage holds: aFile).
 	aSecond := self
 			startupRunOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-2'.
-	self assert: aSecond serviceBinder epiceaLogAccess applied isEmpty.
+	self assert: aSecond imageEnvironment epiceaLogAccess applied isEmpty.
 	self assert: (aFile reportFileIn: 'vm-session-2') exists not.
 	self
 		assert: (aSecond logLines
@@ -170,12 +170,12 @@ GtLEpiceaTransferSessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop
 			startupRunOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-3'.
-	self assert: aChangedRun serviceBinder epiceaLogAccess applied size equals: 2.
+	self assert: aChangedRun imageEnvironment epiceaLogAccess applied size equals: 2.
 	aKilledRun := self
 			startupRunOn: aDirectory
 			held: GtLHeldChanges new
 			vmSession: 'vm-session-4'.
-	self assert: aKilledRun serviceBinder epiceaLogAccess applied size equals: 2.
+	self assert: aKilledRun imageEnvironment epiceaLogAccess applied size equals: 2.
 	self
 		assert: ((GtLEpiceaBaseline allIn: aDirectory) collect: [ :each | each vmSessionId ])
 				asArray
@@ -195,7 +195,7 @@ GtLEpiceaTransferSessionExamples >> sentChangesReplayedAtEveryStart [
 	aFirstLog := GtLFakeEpiceaLogAccess new.
 	aRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new
+			environment: (GtLFakeSessionImageEnvironment new
 					epiceaLogAccess: aFirstLog;
 					yourself).
 	aRun vmSessionId: 'vm-session-1'.
@@ -214,7 +214,7 @@ GtLEpiceaTransferSessionExamples >> sentChangesReplayedAtEveryStart [
 	aSecondLog := GtLFakeEpiceaLogAccess new.
 	aSecondRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new
+			environment: (GtLFakeSessionImageEnvironment new
 					epiceaLogAccess: aSecondLog;
 					yourself).
 	aSecondRun vmSessionId: 'vm-session-2'.
@@ -292,7 +292,7 @@ GtLEpiceaTransferSessionExamples >> startupRunOn: aDirectory held: aHeldChanges 
 	| aRun |
 	aRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new
+			environment: (GtLFakeSessionImageEnvironment new
 					epiceaLogAccess: GtLFakeEpiceaLogAccess new;
 					heldChanges: aHeldChanges;
 					yourself).
@@ -314,7 +314,7 @@ GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesRecordsTheGatherBas
 	aLog := self epiceaLogWithThreeChanges.
 	aRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
-			binder: (GtLFakeServiceBinder new
+			environment: (GtLFakeSessionImageEnvironment new
 					epiceaLogAccess: aLog;
 					yourself).
 	aRun runOnce.
@@ -330,9 +330,9 @@ GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesRecordsTheGatherBas
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesUsesTheDefaultServiceBinder [
+GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesUsesTheDefaultImageEnvironment [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.13 live check: a real startup run has no binder set; recording the gather baseline uses its default binder (the image''s own Epicea log) and never fails the startup'>
+	<gtLRequirement: 'agent-workbench/request-1.13 live check: a real startup run has no image environment set; recording the gather baseline uses its default image environment (the image''s own Epicea log) and never fails the startup'>
 	| aDescriptor aDirectory aRun |
 	aDescriptor := GtLWorkbenchSessionExamples new descriptor.
 	aDescriptor spec startupSteps removeAll.
@@ -340,9 +340,9 @@ GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesUsesTheDefaultServi
 			ensureCreateDirectory.
 	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
 		writeJson: aDescriptor asDictionary.
-	aRun := GtLWorkbenchSessionExamples new startupRunOn: aDirectory binder: nil.
+	aRun := GtLWorkbenchSessionExamples new startupRunOn: aDirectory environment: nil.
 	aRun runOnce.
-	self assert: aRun serviceBinder class equals: GtLServiceBinder.
+	self assert: aRun imageEnvironment class equals: GtLSessionImageEnvironment.
 	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
 	self assert: (GtLEpiceaBaseline allIn: aDirectory) size equals: 1.
 	^ aRun

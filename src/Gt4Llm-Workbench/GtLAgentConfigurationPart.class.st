@@ -1,5 +1,5 @@
 "
-I am one optional part of an agent folder configuration (instructions, rules, skills, sub-agents, settings). Profiles select parts; each agent kind maps them to its own files.
+I am one optional part of an agent folder configuration (instructions, rules, skills, Lepiter skills, sub-agents, settings). Profiles select parts; each agent kind maps them to its own files.
 "
 Class {
 	#name : 'GtLAgentConfigurationPart',

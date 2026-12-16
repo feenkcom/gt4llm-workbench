@@ -23,6 +23,13 @@ GtLWorkSessionOverviewRow class >> label: aString text: anObject object: aBlock 
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionOverviewRow >> displayText [
+	"What the row shows: a dash for nothing, never a blank value."
+
+	^ (text ifNil: [ '' ]) gtDisplayString ifEmpty: [ '—' ]
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionOverviewRow >> label [
 	^ label
 ]

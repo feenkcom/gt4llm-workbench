@@ -1,5 +1,5 @@
 "
-I am one MCP server an agent of a work session gets: its name, and the entry Claude Code (--mcp-config) and the ACP adapter (session/new) need for it. Values of secrets are never stored: an entry refers to a variable of the agent environment as ${NAME}, and the names I refer to join the agent environment. Clients add server kinds (a class-side formLabel) or known servers with a fixed configuration (a class-side default with <gtLWorkbenchKnownMcpServer: n>) as my subclasses.
+I am one MCP server an agent of a work session gets: its name, and the entry each agent needs for it, Claude Code's (--mcp-config), the ACP adapter's (session/new) and Codex's (a table of .codex/config.toml), or why one of them cannot carry me (acpRefusalReasonFor:, codexRefusalReason; the delivery of the agent asks, GtLMcpDelivery>>#problemsOfMcpServers:in:). Values of secrets are never stored: an entry refers to a variable of the agent environment as ${NAME}, and the names I refer to join the agent environment. Clients add server kinds (a class-side formLabel) or known servers with a fixed configuration (a class-side default with <gtLWorkbenchKnownMcpServer: n>) as my subclasses.
 "
 Class {
 	#name : 'GtLMcpServerConfiguration',
@@ -124,6 +124,18 @@ GtLMcpServerConfiguration class >> toolPrefixFor: aString [
 ]
 
 { #category : 'accessing' }
+GtLMcpServerConfiguration class >> variableNameOf: aValue [
+	"NAME when aValue is exactly ${NAME}, else nil."
+
+	^ ((aValue beginsWith: '${')
+		and: [ (aValue endsWith: '}') and: [ (aValue allButFirst: 2) allButLast notEmpty ] ])
+		ifTrue: [ | aName |
+			aName := (aValue allButFirst: 2) allButLast.
+			(aName allSatisfy: [ :each | each isAlphaNumeric or: [ each = $_ ] ])
+				ifTrue: [ aName ] ]
+]
+
+{ #category : 'accessing' }
 GtLMcpServerConfiguration class >> variableNamesIn: aString [
 	| theNames aStart anEnd |
 	theNames := OrderedCollection new.
@@ -145,8 +157,8 @@ GtLMcpServerConfiguration >> acpEntryIn: aWorkSession [
 ]
 
 { #category : 'validating' }
-GtLMcpServerConfiguration >> acpRefusalReason [
-	"Why the ACP request (session/new) cannot carry me, or nil."
+GtLMcpServerConfiguration >> acpRefusalReasonFor: aMcpDelivery [
+	"Why the ACP request (session/new) cannot carry me when aMcpDelivery puts the run's servers there, or nil."
 
 	^ nil
 ]
@@ -158,8 +170,31 @@ GtLMcpServerConfiguration >> claudeEntryIn: aWorkSession [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'entries' }
+GtLMcpServerConfiguration >> codexEntryIn: aWorkSession [
+	"My table mcp_servers.<name> in the agent folder's .codex/config.toml. No value of the agent environment is written into the file: a ${NAME} goes by name only."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'validating' }
+GtLMcpServerConfiguration >> codexRefusalReason [
+	"Why Codex's .codex/config.toml cannot carry me, or nil."
+
+	^ nil
+]
+
 { #category : 'views' }
 GtLMcpServerConfiguration >> configurationText [
+	"As the runs of Claude Code get me by default."
+
+	^ self configurationTextFor: GtLClaudeCodeAgentKind new mcpDelivery
+]
+
+{ #category : 'views' }
+GtLMcpServerConfiguration >> configurationTextFor: aMcpDelivery [
+	"What each agent gets for me, the ACP part as aMcpDelivery puts me in the ACP request."
+
 	^ String
 		streamContents: [ :aStream | 
 			aStream
@@ -172,7 +207,20 @@ GtLMcpServerConfiguration >> configurationText [
 				cr;
 				nextPutAll: 'ACP adapter (session/new), one of mcpServers:';
 				cr;
-				nextPutAll: (STONJSON toStringPretty: (self acpEntryIn: nil));
+				nextPutAll: ((self acpRefusalReasonFor: aMcpDelivery)
+						ifNil: [ STONJSON toStringPretty: (self acpEntryIn: nil) ]);
+				cr;
+				cr;
+				nextPutAll: 'Codex in Terminal (.codex/config.toml):';
+				cr;
+				nextPutAll: (self codexRefusalReason
+						ifNil: [ (GtLTomlWriter
+								toml: (OrderedDictionary new
+										at: 'mcp_servers'
+											put: (OrderedDictionary new
+													at: self name put: (self codexEntryIn: nil);
+													yourself);
+										yourself)) withInternalLineEndings trimRight ]);
 				cr;
 				cr;
 				nextPutAll: 'Tools: ';
@@ -192,7 +240,7 @@ GtLMcpServerConfiguration >> gtConfigurationFor: aView [
 	^ aView textEditor
 		title: 'Configuration';
 		priority: 5;
-		question: 'What exactly does the agent get for this MCP server, in Terminal and through ACP?';
+		question: 'What exactly does each agent get for this MCP server: Claude Code, the ACP adapter and Codex?';
 		text: [ self configurationText ]
 ]
 
@@ -317,6 +365,18 @@ GtLMcpServerConfiguration >> serverNameIn: aWorkSession [
 { #category : 'accessing' }
 GtLMcpServerConfiguration >> summaryText [
 	^ self name , ' (' , self kindLabel , ')'
+]
+
+{ #category : 'accessing' }
+GtLMcpServerConfiguration >> toolNamesText [
+	"How the Chat and the header name my tools, and the name the agent gives them (as in permission rules)."
+
+	| aRawName |
+	aRawName := self toolPrefix , '__<tool>'.
+	^ (GtLAgentToolCall displayNameOf: aRawName) asRopedText
+		, (('  ' , aRawName) asRopedText
+				foreground: Color gray;
+				yourself)
 ]
 
 { #category : 'accessing' }

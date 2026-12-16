@@ -26,7 +26,7 @@ GtLWorkbenchChunkedCopyExamples >> chunkedCopyKeepsModesAndLinks [
 		gtlSymlink: 'Shared-1.mcz'
 		at: (aSource / 'pharo-local' / 'package-cache' / 'Latest.mcz') fullName.
 	aRequest := anExamples copyRequestIn: aWorkbench from: aSource.
-	aRequest settings imageSource plan: (GtLCopyPlan plainGt linked: #()).
+	aRequest draftSpec imageSource plan: (GtLCopyPlan plainGt linked: #()).
 	anOperation := aWorkbench create: aRequest.
 	anInstallation := anOperation workSession installation.
 	aCopyStep := anOperation steps

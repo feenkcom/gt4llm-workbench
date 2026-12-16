@@ -90,7 +90,7 @@ GtLImageToolCallExamples >> chatToolCallOffersTheImageToolCall [
 	aScripter := GtLWorkSessionViewsExamples new
 			scripterOn: aWorkSession
 			tab: 'Chat'.
-	aTurn := (aScripter element query // GtLAgentTurnsElement) anyOne turnElements
+	aTurn := (aScripter element query // GtLFullChatElement) anyOne turnElements
 			first.
 	theRows := aTurn toolCallElements.
 	self assert: theRows size equals: 2.
@@ -442,26 +442,26 @@ GtLImageToolCallExamples >> transcriptLinesFrom: aDateAndTime [
 	^ Array
 		streamContents: [ :aStream | 
 			aStream
-				nextPut: (theViews
+				nextPut: (theViews records
 						user: 'Evaluate 3 + 4 in the session image, then list the files.'
 						at: (at value: 0));
-				nextPutAll: (theViews
+				nextPutAll: (theViews records
 						assistant: 'm1'
-						content: {theViews
+						content: {theViews records
 									tool: 'mcp__gtoolkit__smalltalkCodeEvaluation'
 									id: self toolUseId
 									input: {'code' -> '3 + 4'} asOrderedDictionary}
 						context: 16000
 						output: 40
 						at: (at value: 2));
-				nextPut: (theViews
+				nextPut: (theViews records
 						result: self toolUseId
-						content: {theViews text: '7'}
+						content: {theViews records text: '7'}
 						failed: false
 						at: (at value: 3));
-				nextPutAll: (theViews
+				nextPutAll: (theViews records
 						assistant: 'm2'
-						content: {theViews
+						content: {theViews records
 									tool: 'Bash'
 									id: 'toolu_bdrk_02Bash'
 									input: {'command' -> 'ls'.
@@ -469,14 +469,14 @@ GtLImageToolCallExamples >> transcriptLinesFrom: aDateAndTime [
 						context: 16100
 						output: 30
 						at: (at value: 4));
-				nextPut: (theViews
+				nextPut: (theViews records
 						result: 'toolu_bdrk_02Bash'
 						content: 'README.md'
 						failed: false
 						at: (at value: 5));
-				nextPutAll: (theViews
+				nextPutAll: (theViews records
 						assistant: 'm3'
-						content: {theViews text: 'It answers 7; the folder has README.md.'}
+						content: {theViews records text: 'It answers 7; the folder has README.md.'}
 						context: 16200
 						output: 20
 						at: (at value: 6)) ]

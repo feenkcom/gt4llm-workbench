@@ -20,11 +20,11 @@ GtLVersionComparison class >> session: aSessionRelease manager: aManagerRelease 
 
 { #category : 'accessing' }
 GtLVersionComparison >> label [
+	"relationText on its own, as the list's rows show it among other parts."
+
 	^ self relation = #unknown
 		ifTrue: [ 'version unknown' ]
-		ifFalse: [ self relation = #same
-				ifTrue: [ 'same as the manager' ]
-				ifFalse: [ self relation , ' than the manager' ] ]
+		ifFalse: [ self relationText ]
 ]
 
 { #category : 'accessing' }
@@ -43,10 +43,14 @@ GtLVersionComparison >> numbersOf: aRelease [
 { #category : 'printing' }
 GtLVersionComparison >> printOn: aStream [
 	aStream
-		nextPutAll: self label;
-		nextPutAll: ' (';
-		nextPutAll: (sessionRelease ifNil: [ 'unknown' ]);
-		nextPutAll: ', manager ';
+		nextPutAll: self relationText;
+		nextPutAll: ' ('.
+	sessionRelease
+		ifNotNil: [ aStream
+				nextPutAll: sessionRelease;
+				nextPutAll: ', ' ].
+	aStream
+		nextPutAll: 'manager ';
 		nextPutAll: (managerRelease ifNil: [ 'unknown' ]);
 		nextPut: $)
 ]
@@ -63,6 +67,17 @@ GtLVersionComparison >> relation [
 			aMine < aTheirs ifTrue: [ ^ #older ].
 			aMine > aTheirs ifTrue: [ ^ #newer ] ].
 	^ #same
+]
+
+{ #category : 'accessing' }
+GtLVersionComparison >> relationText [
+	"How the session's release relates to the manager's, as a value under the word Version."
+
+	^ self relation = #unknown
+		ifTrue: [ 'unknown' ]
+		ifFalse: [ self relation = #same
+				ifTrue: [ 'same as the manager' ]
+				ifFalse: [ self relation , ' than the manager' ] ]
 ]
 
 { #category : 'accessing' }

@@ -576,7 +576,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "The keys a choice edit takes come from the request itself, as key -> label, so a script or a UI never hard-codes them. The roles are `#agentKind`, `#runMode` (older name `#agent`), `#imageSource`, `#window`, `#claudeSetup`, `#mcpDelivery`, `#agentConfigurationSource`, `#codeSync`, `#permissionMode`, `#codexSetup`, `#codexReasoningEffort`, `#codexApprovalPolicy` and `#codexSandbox`. They follow the request: a Codex request offers no Claude settings type or permission mode, a Claude request no Codex choice, and the Claude settings types (`#claudeSetup`: `#none`, `#bedrock`) and Codex sign-in types (`#codexSetup`) are only those the workbench offers."
+				"string" : "The keys a choice edit takes come from the request itself, as key -> label, so a script or a UI never hard-codes them. The roles are `#agentKind`, `#runMode` (older name `#agent`), `#imageSource`, `#window`, `#claudeSetup`, `#mcpDelivery`, `#agentConfigurationSource`, `#codeSync`, `#permissionMode`, `#codexSetup`, `#codexReasoningEffort`, `#codexApprovalPolicy` and `#codexSandbox`. They follow the request: a Codex request offers no Claude settings type or permission mode, a Claude request no Codex choice, and the Claude settings types (`#claudeSetup`: `#none`, `#bedrock`) and Codex sign-in types (`#codexSetup`) are only those the workbench offers.\n\n`useMcpDeliveryChoice:` takes a delivery the agent offers in the run mode chosen before it, so choose the agent and the run mode first: Claude Code in Terminal offers `#strictRunFile`, `#runFile` and `#agentFolder`, through ACP only `#strictRunFile` and `#agentFolder`, and Codex `#codexConfig` in both. Another key changes nothing and is the request's refusal, as `useMcpDeliveryChoice: #runFile` through ACP: \"no MCP delivery is offered as runFile: choose one of strictRunFile, agentFolder\"."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -674,14 +674,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-15T11:30:22.269411+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.453087+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "oErN3Gl/TZOJatvnilCUlg=="
 				},
-				"code" : "\"Needs aWorkbench and aRequest\"\naRequest useClaudeSetupChoice: #plian.\naRequest validate.               \"Claude Code: no Claude settings type is offered as #plian: choose one of #bedrock, #none\"\naRequest validate first edit.    \"'useClaudeSetupChoice:'\"\naRequest useClaudeSetupChoice: #none.\naRequest validate.               \"the refusal is gone\""
+				"code" : "\"Needs aWorkbench and aRequest\"\naRequest useClaudeSetupChoice: #plian.\naRequest validate.               \"Claude Code: no Claude settings type is offered as plian: choose one of bedrock, none\"\naRequest validate first edit.    \"'useClaudeSetupChoice:'\"\naRequest useClaudeSetupChoice: #none.\naRequest validate.               \"the refusal is gone\""
 			},
 			{
 				"__type" : "textSnippet",
@@ -1005,7 +1005,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Send a prompt and wait for the answer\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#sendAPromptAndContinue}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForTheAnswerOfAPrompt}}.\n\n`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation. It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation.\n\nA wait blocks its process. Waits refuse the UI process, so a script that waits forks and handles `Error`. A timeout signals {{gtClass:GtLWaitTimedOut}}, and a target that can no longer come signals {{gtClass:GtLWaitFailed}}; both have `lastSeen`. A wait across a disable of the workbench fails at once, with the reason of the deactivation. Once the agent waits for you again, `lastResponse` is its new answer."
+				"string" : "# Send a prompt and wait for the answer\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#sendAPromptAndContinue}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForTheAnswerOfAPrompt}}.\n\n`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation. It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation.\n\nA wait blocks its process. Waits refuse the UI process, so a script that waits forks and handles `Error`. A timeout signals {{gtClass:GtLWaitTimedOut}}, and a target that can no longer come signals {{gtClass:GtLWaitFailed}}; both have `lastSeen`. A wait across a disable of the workbench fails at once, with the reason of the deactivation. Once the agent waits for you again, `lastAnswer` is its new answer."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1032,14 +1032,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.607613+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.456835+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "fykPh3P4S7u1xUNi4+xgEA=="
 				},
-				"code" : "\"Needs aWorkSession with an agent\"\r[ [ aWorkSession sendPrompt: 'Also run the parser examples.'.\r\taWorkSession waitUntilAgentState: #waitingForYou within: 10 minutes.\r\tTranscript show: aWorkSession lastResponse text; cr ]\r\ton: Error\r\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
+				"code" : "\"Needs aWorkSession with an agent\"\n[ [ aWorkSession sendPrompt: 'Also run the parser examples.'.\n\taWorkSession waitUntilAgentState: #waitingForYou within: 10 minutes.\n\tTranscript show: aWorkSession lastAnswer text; cr ]\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1076,7 +1076,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "The waits of a work session, `waitUntilState:within:`, `waitUntilAgentState:within:` and `waitUntilState:agentState:within:`, answer its status. They first wait for the operation in flight to end and be probed, so they never answer from the state before it. `waitWithin:` waits for one operation and answers its outcome (see *Stop, shut down and delete*).\n\nThe alternatives to `sendPrompt:` are `launchAgent:`, which always starts a new conversation, and `resumeAgent:`, which always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive."
+				"string" : "The waits of a work session, `waitUntilState:within:`, `waitUntilAgentState:within:` and `waitUntilState:agentState:within:`, answer its status. They first wait for the operation in flight to end and be probed, so they never answer from the state before it. `waitWithin:` waits for one operation and answers its outcome (see *Stop, shut down and delete*).\n\nThe alternatives to `sendPrompt:` are `launchAgent:`, which always starts a new conversation, and `continueConversationWith:`, which always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1542,7 +1542,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The Claude folder\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheClaudeFolder}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#workbenchClaudeFolderIsWhereRequestsAndTheManagerAgentStart}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#typedDefaultClaudeFolderStoresNothingAndSetsNoVariable}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#switchingTheClaudeSettingsKeepsTheFolderTheConversationsComeFrom}}.\n\nClaude Code runs with one Claude folder: its login, user settings, skills and the conversations a new work session can continue. It is Claude's default, `~/.claude`, unless the request types another (`claudeConfigDirectory:`), a profile sets `CLAUDE_CONFIG_DIR`, or the workbench setting `claudeFolder` names one. In a request `~` is the HOME of the agent: the agent home, or the HOME its profile sets; in `claudeFolder` it is the workbench's agent home, and a relative path is refused. Claude's default is stored as no folder and sets no `CLAUDE_CONFIG_DIR`, also when typed as `~/.claude`. `claudeFolderText` answers the folder a request runs with, as `~/…`. The folder's own settings decide the provider, so a folder such as `~/.claude-bedrock` with Bedrock in its `settings.json` needs nothing from the workbench. A switch of the Claude settings written for the session keeps the folder. `claudeFolder` is applied when a request gets its Claude setup, so a request already open keeps its folder."
+				"string" : "# The Claude folder\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheClaudeFolder}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#workbenchClaudeFolderIsWhereRequestsAndTheManagerAgentStart}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#typedDefaultClaudeFolderStoresNothingAndSetsNoVariable}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#switchingTheClaudeSettingsKeepsTheFolderTheConversationsComeFrom}}.\n\nClaude Code runs with one Claude folder: its login, user settings, skills and the conversations a new work session can continue. It is Claude's default, `~/.claude`, unless the request types another (`claudeFolder:`), a profile sets `CLAUDE_CONFIG_DIR`, or the workbench setting `claudeFolder` names one. In a request `~` is the HOME of the agent: the agent home, or the HOME its profile sets; in `claudeFolder` it is the workbench's agent home, and a relative path is refused. Claude's default is stored as no folder and sets no `CLAUDE_CONFIG_DIR`, also when typed as `~/.claude`. `claudeFolderText` answers the folder a request runs with, as `~/…`. The folder's own settings decide the provider, so a folder such as `~/.claude-bedrock` with Bedrock in its `settings.json` needs nothing from the workbench. A switch of the Claude settings written for the session keeps the folder. `claudeFolder` is applied when a request gets its Claude setup, so a request already open keeps its folder."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1569,14 +1569,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-15T11:30:22.274217+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.460588+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "kJVQi3R3TXewEYcqkb4aQg=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings claudeFolder.\naWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the manager agent start\"\naFolderRequest := aWorkbench newRequest.\naFolderRequest claudeFolderText.                        \"'~/.claude-bedrock'\"\naFolderRequest claudeConfigDirectory: '~/.claude'.      \"Claude's default for this request\"\naFolderRequest claudeAgentKind setup configDirectory.   \"nil: no CLAUDE_CONFIG_DIR\"\naFolderRequest continuableConversations.                \"the conversations of the Claude folder ~/.claude\"\naWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]).   \"the previous default back\"\naFolderRequest"
+				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings claudeFolder.\naWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the manager agent start\"\naFolderRequest := aWorkbench newRequest.\naFolderRequest claudeFolderText.                        \"'~/.claude-bedrock'\"\naFolderRequest claudeFolder: '~/.claude'.      \"Claude's default for this request\"\naFolderRequest claudeAgentKind setup claudeFolder.      \"nil: no CLAUDE_CONFIG_DIR\"\naFolderRequest continuableConversations.                \"the conversations of the Claude folder ~/.claude\"\naWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]).   \"the previous default back\"\naFolderRequest"
 			},
 			{
 				"__type" : "textSnippet",
@@ -1613,7 +1613,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSignInTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSignInTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSignInTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSignInTypesExamples>>#signInTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#offerThatNamesPlainReadsAsNoneOnce}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameAndSettingsJsonKeepsAgentFolder}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps None as `agentFolder`, the name older managers know; `agentFolder` and the older `plain` read as `none`, and a typed name that is no choice is refused. For Codex, `codexSignInTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, agentFolder`: Bedrock, then None.)"
+				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSetupTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#setupTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#offerThatNamesPlainReadsAsNoneOnce}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameAndSettingsJsonKeepsAgentFolder}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps None as `agentFolder`, the name older managers know; `agentFolder` and the older `plain` read as `none`, and a typed name that is no choice is refused. For Codex, `codexSignInTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, none`, stored as `bedrock, agentFolder`: Bedrock, then None.)"
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1640,14 +1640,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-15T11:30:22.277443+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.464016+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "GPv/kwInTTyu3hKccLXx1g=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind).\naWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock'.   \"offers Bedrock after None\"\naChoices := aWorkbench newRequest offeredChoicesOf: #claudeSetup.\naWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious.   \"the previous offer back\"\naChoices"
+				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n[ aWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock'.   \"offers Bedrock after None\"\n  aWorkbench newRequest offeredChoicesOf: #claudeSetup ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious ]   \"the previous offer back, also when a line fails\"\n"
 			},
 			{
 				"__type" : "textSnippet",
@@ -1711,14 +1711,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-15T11:30:22.277801+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.464124+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "2jSU+0jDQoaBwWdngYUNYg=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind).\naWorkbench changeSettingAt: #claudeSignInTypes to: 'bedrock'.\naWorkbench newRequest agentKind setup.                  \"a GtLBedrockClaudeSetup\"\naRefusal := (aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text.\naWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious.   \"the previous offer back\"\naRefusal   \"the Claude settings type None: the Claude folder's and the project's own settings (#none) is not offered by this workbench (the setting claudeSignInTypes): choose one of #bedrock, or set it from a script with useClaudeSetup:\""
+				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n[ aWorkbench changeSettingAt: #claudeSignInTypes to: 'bedrock'.\n  aWorkbench newRequest agentKind setup.                  \"a GtLBedrockClaudeSetup\"\n  (aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious ]\n\"the Claude settings type None: the Claude folder's and the project's own settings (none) is not offered by this workbench (the setting claudeSignInTypes): choose one of bedrock, or set it from a script with useClaudeSetup:\"\n"
 			},
 			{
 				"__type" : "textSnippet",
@@ -1782,14 +1782,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.613541+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.464214+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "z9QFIEmGQvyBlO89Apznow=="
 				},
-				"code" : "\"Needs aWorkbench\"\raWorkbench changeSettingAt: #codexSignInTypes to: 'plain'.\raWorkbench changeSettingAt: #codexWritesHooks to: 'true'."
+				"code" : "\"Needs aWorkbench\"\naPreviousOffer := ', ' join: (aWorkbench settings setupTypesOf: GtLCodexAgentKind).\naPreviousHooks := aWorkbench settings codexWritesHooks printString.\n[ aWorkbench changeSettingAt: #codexSignInTypes to: 'plain'.\n  aWorkbench changeSettingAt: #codexWritesHooks to: 'true'.\n  aWorkbench newRequest useCodexInTerminal ]\n\tensure: [ aWorkbench changeSettingAt: #codexSignInTypes to: aPreviousOffer.   \"the previous values back\"\n\t\taWorkbench changeSettingAt: #codexWritesHooks to: aPreviousHooks ]\n"
 			},
 			{
 				"__type" : "textSnippet",
@@ -1924,14 +1924,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.614292+01:00"
+						"dateAndTimeString" : "2026-12-16T12:48:14.464269+01:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "7ZAnTD8HQ+ul8m6fbU/oEQ=="
 				},
-				"code" : "\"Needs aWorkbench\"\raWorkbench changeSettingAt: #maxRunningImages to: '4'."
+				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings maxRunningImages printString.\n[ aWorkbench changeSettingAt: #maxRunningImages to: '4'.\n  aWorkbench settings maxRunningImages ]                        \"4\"\n\tensure: [ aWorkbench changeSettingAt: #maxRunningImages to: aPrevious ]   \"the previous value back\"\n"
 			},
 			{
 				"__type" : "pharoSnippet",

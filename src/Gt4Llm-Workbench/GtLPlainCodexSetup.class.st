@@ -1,5 +1,5 @@
 "
-I run Codex with its own login in my Codex home: Log in runs codex login there once (loginIn:), and a note says when the home has no auth.json yet. Only the existence of auth.json is checked, never its contents.
+I run Codex with its own login in my Codex home: Log in runs codex login there once (GtLCodexSetup>>#loginFor:in:), and a note says when the home has no auth.json yet. Only the existence of auth.json is checked, never its contents.
 "
 Class {
 	#name : 'GtLPlainCodexSetup',
@@ -23,17 +23,6 @@ GtLPlainCodexSetup class >> jsonType [
 { #category : 'accessing' }
 GtLPlainCodexSetup >> formChoice [
 	^ #plain
-]
-
-{ #category : 'actions' }
-GtLPlainCodexSetup >> loginIn: aWorkbench [
-	"Opens a terminal running codex login with my Codex home; the home is shared by the work sessions that use it."
-
-	^ (GtLCodexLogin
-		workbench: aWorkbench
-		agentKind: (GtLCodexAgentKind new
-				setup: self;
-				yourself)) open
 ]
 
 { #category : 'validating' }

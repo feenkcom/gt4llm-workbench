@@ -31,7 +31,7 @@ GtLWorkSessionAgentExamples >> aCancelledLaunchHasACancelledOutcomeWithItsStep [
 ]
 
 { #category : 'examples' }
-GtLWorkSessionAgentExamples >> aResumeAddsARunToTheCurrentConversation [
+GtLWorkSessionAgentExamples >> aContinuationAddsARunToTheCurrentConversation [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-6.5 the launch core of the agent object prepares a pending run in the current conversation and records the outcome the launch mode reports'>
 	| aWorkSession anAgent aConversation anOperation |
@@ -40,7 +40,7 @@ GtLWorkSessionAgentExamples >> aResumeAddsARunToTheCurrentConversation [
 	aConversation := anAgent currentConversation.
 	self assert: aWorkSession stopAgent isDone.
 	self assert: anAgent isRunAlive not.
-	anOperation := aWorkSession resumeAgent: 'Go on'.
+	anOperation := aWorkSession continueConversationWith: 'Go on'.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: anAgent currentConversation == aConversation.
 	self assert: aConversation runs size equals: 2.
@@ -56,7 +56,7 @@ GtLWorkSessionAgentExamples >> aRunGetsTheChosenImageServerAndTheOtherEnabledSer
 	<gtLRequirement: 'agent-workbench/request-6.12 a run gets one server of the session image, the chosen one as before, and every other server the session has: the --mcp-config of each run names them all, and the run keeps their names'>
 	| aRequest anOperation aWorkSession aConfiguration anOtherOperation aSecondServer |
 	aRequest := GtLWorkbenchExamples new request.
-	aRequest addMcpServer.
+	aRequest addMcpService.
 	self
 		assert: (aRequest
 				addMcpServerConfiguration: (GtLHttpMcpServer new
@@ -100,6 +100,53 @@ GtLWorkSessionAgentExamples >> aRunGetsTheChosenImageServerAndTheOtherEnabledSer
 	^ aWorkSession
 ]
 
+{ #category : 'examples' }
+GtLWorkSessionAgentExamples >> aRunReadBackAfterACompactDuringItsTurnStillWorks [
+	"Claude Code starts the conversation again after it compacts it, also during a turn (SessionStart, source compact). A manager that reads the run back keeps only its latest event, that start: the agent still works on the prompt, it does not wait for you, as it does when it came back to its conversation (goingBackToAnEarlierConversationContinuesIt)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.19 a run read back from session.json whose latest event is a start waits for a prompt only when the agent came back to its conversation after it was in another (a /resume back); a start during a turn, such as a compact, leaves it working'>
+	| aWorkSession aConversation aSecondManager aReadBack |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aConversation := aWorkSession currentConversation.
+	aWorkSession environment clock advance: 2 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: Dictionary new.
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	aWorkSession environment clock advance: 2 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'userpromptsubmit'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aConversation conversationId;
+				at: 'prompt' put: 'Question 4';
+				yourself).
+	aWorkSession environment clock advance: 2 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aConversation conversationId;
+				at: 'transcript_path' put: aConversation transcriptFile fullName;
+				at: 'source' put: 'compact';
+				yourself).
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession currentRun latestEvent kind equals: #started.
+	self assert: aWorkSession status agentState equals: #working.
+	aSecondManager := GtLWorkbenchExamples new
+			secondManagerOn: aWorkSession workbench.
+	aSecondManager catalog scan.
+	aReadBack := aSecondManager workSessions
+			detect: [ :each | each name = aWorkSession name ].
+	aSecondManager monitor tick.
+	self assert: aReadBack currentRun events isEmpty.
+	self assert: aReadBack status agentState equals: #working.
+	^ aReadBack
+]
+
 { #category : 'examples - secrets' }
 GtLWorkSessionAgentExamples >> activationDeletesTheEnvironmentFilesOfEndedRuns [
 	<gtExample>
@@ -126,45 +173,6 @@ GtLWorkSessionAgentExamples >> activationDeletesTheEnvironmentFilesOfEndedRuns [
 	self assert: anEnvironmentFile exists not.
 	self assert: aForeign exists.
 	^ aNext
-]
-
-{ #category : 'agents' }
-GtLWorkSessionAgentExamples >> activityTurnsFromTranscript [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity reads the transcript as turns: prompt, answer (the last text), tool calls with failures, work summary'>
-	| aFile anActivity theTurns aFirst aSecond |
-	aFile := FileSystem memory / 'transcript.jsonl'.
-	aFile
-		writeStreamDo: [ :aStream | 
-			GtLWorkbenchExamples new conversationTranscriptLines
-				do: [ :each | 
-					aStream
-						nextPutAll: each;
-						lf ] ].
-	anActivity := GtLAgentActivity new.
-	(GtLClaudeTranscriptReader on: aFile) readInto: anActivity.
-	theTurns := anActivity turns.
-	self assert: theTurns size equals: 2.
-	aFirst := theTurns first.
-	self assert: aFirst prompt equals: 'Fix the debugger stack filter'.
-	self
-		assert: aFirst answer
-		equals: 'Fixed: the filter now keeps the example frames.'.
-	self assert: aFirst hasAnswer.
-	self
-		assert: (aFirst toolCalls collect: [ :each | each shortName ]) asArray
-		equals: #('Bash' 'gt-image: compileMethods').
-	self
-		assert: (aFirst toolCalls collect: [ :each | each statusText ]) asArray
-		equals: #('failed' 'done').
-	self assert: aFirst toolCalls first summary equals: 'List the sources'.
-	self assert: (aFirst workSummary beginsWith: '2 tool calls · ').
-	self assert: (aFirst workSummary endsWith: ' · 1 failed · 30 s').
-	aSecond := theTurns second.
-	self assert: aSecond prompt equals: 'Run the examples'.
-	self assert: aSecond hasAnswer not.
-	self assert: aSecond toolCalls first statusText equals: 'running'.
-	^ anActivity
 ]
 
 { #category : 'examples - secrets' }
@@ -322,7 +330,7 @@ GtLWorkSessionAgentExamples >> agentStateAndLastAnswerSurviveAManagerRestart [
 				yourself).
 	aWorkSession workbench monitor tick.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession currentRun lastAnswer equals: 'READY'.
+	self assert: aWorkSession currentRun eventAnswer equals: 'READY'.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
 			environment: aWorkSession environment.
@@ -330,7 +338,7 @@ GtLWorkSessionAgentExamples >> agentStateAndLastAnswerSurviveAManagerRestart [
 	aScanned := aSecond workSessionNamed: aWorkSession name.
 	self assert: aScanned status state equals: GtLWorkSessionState running.
 	self assert: aScanned status agentState equals: #waitingForYou.
-	self assert: aScanned currentRun lastAnswer equals: 'READY'.
+	self assert: aScanned currentRun eventAnswer equals: 'READY'.
 	self assert: aScanned currentRun latestEvent isTurnEnd.
 	self assert: aScanned currentRun startedBy notNil.
 	^ aScanned
@@ -418,9 +426,34 @@ GtLWorkSessionAgentExamples >> agentTitleSurvivesAManagerRestart [
 	self assert: aScanned currentConversation transcriptReader isNil.
 	self assert: aScanned currentConversation title equals: 'Flaky parser'.
 	aSecond monitor tick.
-	self assert: aScanned currentConversation isActivityCaughtUp.
+	self assert: aScanned currentConversation transcript isCaughtUp.
 	self assert: aScanned currentConversation title equals: 'Flaky parser'.
 	^ aScanned
+]
+
+{ #category : 'examples - hooks' }
+GtLWorkSessionAgentExamples >> anElementOpenedBeforeACodeLoadStopsAtAnActivation [
+	"An element of an earlier version may also follow the workbench's activations with the selector the elements no longer use: an activation that comes before any work session change, as when the workbench is enabled after the load, makes it stop following the workbench and its work session instead of failing the activation."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.16 a failing subscriber never makes the monitor apply a hook record again'>
+	| aWorkSession aWorkbench aStale |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aWorkbench := aWorkSession workbench.
+	aStale := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	aWorkbench announcer weak
+		when: GtLWorkbenchDeactivated , GtLWorkbenchDeactivationLifted
+				, GtLWorkbenchActivated
+		send: #onWorkSessionChanged:
+		to: aStale.
+	aWorkbench announcer announce: (GtLWorkbenchActivated workbench: aWorkbench).
+	self
+		assert: (aWorkbench announcer subscriptions subscriptions
+				noneSatisfy: [ :each | each subscriber == aStale ]).
+	self
+		assert: (aWorkSession announcer subscriptions subscriptions
+				noneSatisfy: [ :each | each subscriber == aStale ]).
+	^ aWorkSession
 ]
 
 { #category : 'examples' }
@@ -455,6 +488,36 @@ GtLWorkSessionAgentExamples >> anImageServerAddedAtRuntimeIsAServerOfTheAgent [
 	^ aWorkSession
 ]
 
+{ #category : 'examples - persistence' }
+GtLWorkSessionAgentExamples >> answerOfARunReadBackKeepsItsTime [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a run read back after a manager restart keeps when its agent last ended a turn: the answer it reported has the time of its latest event, which the Last answer card shows'>
+	| anExamples aWorkSession aStopTime aSecond aScanned anAnswer |
+	anExamples := GtLWorkbenchExamples new.
+	aWorkSession := anExamples createdWorkSession.
+	aWorkSession environment clock advance: 10 seconds.
+	anExamples
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: {'last_assistant_message' -> 'FINAL: DONE'} asDictionary.
+	aWorkSession workbench monitor tick.
+	aStopTime := aWorkSession currentRun latestEvent time.
+	aSecond := GtLWorkbench
+			root: aWorkSession workbench layout root
+			environment: aWorkSession environment.
+	aSecond refresh.
+	aScanned := aSecond workSessionNamed: aWorkSession name.
+	self assert: aScanned currentRun events isEmpty.
+	anAnswer := aScanned lastAnswer.
+	self assert: anAnswer text equals: 'FINAL: DONE'.
+	self assert: anAnswer time equals: aStopTime.
+	self assert: aScanned currentRun latestTurnEndTime equals: aStopTime.
+	self
+		assert: (GtLWorkSessionCard lastAnswerCardFor: aScanned) figure
+		equals: aStopTime asLocal asTime print24.
+	^ aScanned
+]
+
 { #category : 'examples' }
 GtLWorkSessionAgentExamples >> chosenClaudeFolderHoldsTheTrustAndTheTranscripts [
 	<gtExample>
@@ -462,9 +525,9 @@ GtLWorkSessionAgentExamples >> chosenClaudeFolderHoldsTheTrustAndTheTranscripts 
 	| aRequest aFolderPath aWorkSession anEnvironment aFolder aTrustFile aDelete |
 	aRequest := GtLWorkbenchExamples new request.
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
-	aRequest claudeConfigDirectory: '~/.claude-own'.
+	aRequest claudeFolder: '~/.claude-own'.
 	aFolderPath := (aRequest workbench agentHome / '.claude-own') fullName.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolderPath.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolderPath.
 	aWorkSession := (aRequest workbench create: aRequest) workSession.
 	anEnvironment := aWorkSession resolvedAgentEnvironment.
 	self assert: (anEnvironment at: 'CLAUDE_CONFIG_DIR') equals: aFolderPath.
@@ -498,7 +561,7 @@ GtLWorkSessionAgentExamples >> claudeSettingsDefaultToEnglishAutoAndTheModelsOwn
 	self assert: (aSettings modelArgumentFor: GtLBedrockClaudeSetup new) isNil.
 	self assert: aSettings environmentEntries isEmpty.
 	self assert: (aSettings contextWindowFor: nil) equals: 200000.
-	self assert: aSettings summaryText equals: 'default model · auto · English'.
+	self assert: aSettings summaryText equals: 'default model · Auto · English'.
 	aKind := GtLWorkbenchProfile releaseWithClaudeInTerminal template agentKind.
 	self assert: aKind settings asSpecDictionary equals: aSettings asSpecDictionary.
 	aLine := aKind
@@ -535,6 +598,55 @@ GtLWorkSessionAgentExamples >> clientTerminalWithoutALogFileLaunchesItsAgent [
 	^ aWorkSession
 ]
 
+{ #category : 'examples - agent runs' }
+GtLWorkSessionAgentExamples >> continuationOfARunNeverInheritsItsEnd [
+	"A run that goes on in a new conversation of the same launch (GtLAgentRun>>#continuationAfter:) is the same launch and process, but not ended, even when the run before had an end recorded."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.12 a new conversation in the same run is a new conversation'>
+	| aRun aStart aContinuation |
+	aRun := GtLAgentRun new
+			launchId: 'L1';
+			startedAt: (DateAndTime fromString: '2026-12-02T10:00:00Z');
+			yourself.
+	aRun
+		endBecause: 'the agent reported its end'
+		at: (DateAndTime fromString: '2026-12-02T10:05:00Z').
+	aStart := (GtLAgentEvent
+			launchId: 'L1'
+			kind: #started
+			time: (DateAndTime fromString: '2026-12-02T10:05:01Z'))
+			conversationId: 'conversation-after-clear';
+			yourself.
+	aContinuation := aRun continuationAfter: aStart.
+	self assert: aContinuation launchId equals: 'L1'.
+	self assert: aContinuation hasEnded not.
+	self assert: aContinuation endReason isNil.
+	self assert: aRun hasEnded.
+	^ aContinuation
+]
+
+{ #category : 'examples - agent' }
+GtLWorkSessionAgentExamples >> continuedConversation [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-6.5 continuing keeps the current conversation on the MCP service of its last run'>
+	| aWorkSession aConversation anOperation aCommandLine |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aConversation := aWorkSession currentConversation.
+	self assert: aWorkSession stopAgent isDone.
+	anOperation := aWorkSession continueConversationWith: 'Go on'.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: aWorkSession conversations size equals: 1.
+	self assert: aWorkSession currentConversation == aConversation.
+	self assert: aConversation runs size equals: 2.
+	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
+	aCommandLine := (aWorkSession
+			fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh') contents.
+	self assert: (aCommandLine includesSubstring: '--resume ').
+	self assert: aWorkSession status agentState equals: #working.
+	^ aWorkSession
+]
+
 { #category : 'examples - hooks' }
 GtLWorkSessionAgentExamples >> continuingANeverPromptedConversationKeepsItsMcpService [
 	<gtExample>
@@ -543,16 +655,47 @@ GtLWorkSessionAgentExamples >> continuingANeverPromptedConversationKeepsItsMcpSe
 	aWorkSession := GtLWorkbenchExamples new startedSecondMcpServer.
 	aWorkSession stopAgent.
 	aWorkSession launchAgent: '' onMcpServiceNamed: 'mcp-2'.
-	self assert: aWorkSession currentConversation canBeResumed not.
+	self assert: aWorkSession currentConversation canBeContinued not.
 	aWorkSession stopAgent.
 	anOperation := aWorkSession
 			submitOperation: #resumeAgent
-			with: (GtLAgentLaunch resumeWith: 'Go on').
+			with: (GtLAgentLaunch continueConversationWith: 'Go on').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aWorkSession conversations size equals: 3.
 	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp-2').
 	^ aWorkSession
 
+]
+
+{ #category : 'examples - hooks' }
+GtLWorkSessionAgentExamples >> elementOpenedBeforeACodeLoadStopsFollowingTheWorkSession [
+	"An element opened before a code load may still be subscribed with onWorkSessionChanged:, which the elements no longer use (TGtLUpdatesOnAnnouncements): at the first announcement it stops following the work session, and the monitor goes on: over several ticks a hook record is applied once, deleted, and no error is noted."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.16 one failing subscriber never makes the monitor apply a hook record again'>
+	| aWorkSession aStale aRun anEventCount |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aStale := GtLFullChatElement new.
+	aWorkSession announcer weak
+		when: GtLWorkSessionChanged
+		send: #onWorkSessionChanged:
+		to: aStale.
+	aRun := aWorkSession currentRun.
+	anEventCount := aRun events size.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'notification'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'message' put: 'Claude needs your permission';
+				yourself).
+	3 timesRepeat: [ aWorkSession workbench monitor tick ].
+	self assert: aRun events size equals: anEventCount + 1.
+	self assert: aWorkSession workbench layout registryDirectory files isEmpty.
+	self assert: aWorkSession workbench monitor errors isEmpty.
+	self
+		assert: (aWorkSession announcer subscriptions subscriptions
+				noneSatisfy: [ :each | each subscriber == aStale ]).
+	^ aWorkSession
 ]
 
 { #category : 'examples' }
@@ -564,7 +707,7 @@ GtLWorkSessionAgentExamples >> environmentViewSaysWhereEachVariableComesFrom [
 	aWorkbench environment inheritedEnvironment at: 'DOCS_TOKEN' put: 'token-1'.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useClaudeSetupChoice: #none.
-	aRequest claudeConfigDirectory: '~/.claude-own'.
+	aRequest claudeFolder: '~/.claude-own'.
 	aRequest inheritAgentEnvironmentVariable: 'GTL_EXAMPLE_TOKEN'.
 	aRequest claudeContextSize: #standard.
 	aRequest
@@ -582,7 +725,7 @@ GtLWorkSessionAgentExamples >> environmentViewSaysWhereEachVariableComesFrom [
 		equals: 'inherited from the manager'.
 	self
 		assert: (anEntry value: 'CLAUDE_CONFIG_DIR') origin
-		equals: 'Claude setup (no settings written)'.
+		equals: 'Claude settings type (no settings written)'.
 	self
 		assert: (anEntry value: 'CLAUDE_CONFIG_DIR') valueText
 		equals: (aWorkSession agentHome / '.claude-own') fullName.
@@ -630,7 +773,7 @@ GtLWorkSessionAgentExamples >> environmentViewShowsTheNamesASetupRemoves [
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
 		assert: (aRequest useClaudeSetup: GtLExampleGatewayClaudeSetup new) lastRefusal isNil.
-	aRequest settings
+	aRequest draftSpec
 		agentEnvironment: (GtLAgentEnvironment new
 				inherit: 'HOME';
 				inherit: 'CLAUDE_CODE_USE_BEDROCK';
@@ -640,10 +783,40 @@ GtLWorkSessionAgentExamples >> environmentViewShowsTheNamesASetupRemoves [
 			detect: [ :each | each name = 'CLAUDE_CODE_USE_BEDROCK' ].
 	self assert: anEntry source equals: #removed.
 	self assert: anEntry valueText equals: 'removed: not passed'.
-	self assert: anEntry origin equals: 'Claude setup (Gateway)'.
+	self assert: anEntry origin equals: 'Claude settings type (Gateway)'.
 	self
 		assert: (aWorkSession resolvedAgentEnvironment includesKey: 'CLAUDE_CODE_USE_BEDROCK')
 				not.
+	^ aWorkSession
+]
+
+{ #category : 'examples - hooks' }
+GtLWorkSessionAgentExamples >> failingSubscriberNeverMakesTheMonitorApplyARecordAgain [
+	"The monitor announces a hook record's change only after it applied and persisted the record and deleted its file (GtLWorkbenchMonitor>>#announce:of:): a subscriber that fails is noted as an error, and over several ticks the record is applied once."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.16 one failing subscriber never makes the monitor apply a hook record again'>
+	| aWorkSession aRun anEventCount |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aWorkSession announcer
+		when: GtLWorkSessionChanged
+		do: [ :anAnnouncement | self error: 'a failing subscriber' ]
+		for: self.
+	aRun := aWorkSession currentRun.
+	anEventCount := aRun events size.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'notification'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'message' put: 'Claude needs your permission';
+				yourself).
+	3 timesRepeat: [ aWorkSession workbench monitor tick ].
+	self assert: aRun events size equals: anEventCount + 1.
+	self assert: aWorkSession workbench layout registryDirectory files isEmpty.
+	self
+		assert: (aWorkSession workbench monitor errors
+				anySatisfy: [ :each | each value includesSubstring: 'a failing subscriber' ]).
+	aWorkSession announcer unsubscribe: self.
 	^ aWorkSession
 ]
 
@@ -674,7 +847,7 @@ GtLWorkSessionAgentExamples >> hookEventsConsumed [
 	self assert: aWorkSession status agentState equals: #waitingForYou.
 	self
 		assert: aWorkSession status label
-		equals: 'Running · agent waiting for you'.
+		equals: 'Running · agent waiting for your prompt'.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionend'
 		of: aWorkSession
@@ -706,7 +879,7 @@ GtLWorkSessionAgentExamples >> imageMcpServersComeOnlyFromTheServices [
 	self
 		assert: (aRequest addMcpServerConfiguration: anOther) lastRefusal text
 		equals: 'the MCP servers of the session image come from its MCP services: enable or disable a service instead'.
-	self assert: aRequest settings mcpServers isEmpty.
+	self assert: aRequest draftSpec mcpServers isEmpty.
 	self assert: aRequest addedMcpServers isEmpty.
 	^ aRequest
 ]
@@ -727,10 +900,10 @@ GtLWorkSessionAgentExamples >> inheritedBedrockNamesDoNotLeakIntoASetupThatRemov
 			inherit: 'HOME';
 			yourself.
 	theNames do: [ :each | anEnvironment inherit: each ].
-	aRequest settings agentEnvironment: anEnvironment.
+	aRequest draftSpec agentEnvironment: anEnvironment.
 	aRequest
 		useClaudeSetup: (GtLExampleGatewayClaudeSetup new
-				configDirectory: (aWorkbench agentHome / '.claude-gateway') fullName;
+				claudeFolder: (aWorkbench agentHome / '.claude-gateway') fullName;
 				yourself).
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	aResolved := aWorkSession resolvedAgentEnvironment.
@@ -744,7 +917,7 @@ GtLWorkSessionAgentExamples >> inheritedBedrockNamesDoNotLeakIntoASetupThatRemov
 				noneSatisfy: [ :each | aFile contents includesSubstring: 'export ' , each , '=' ]).
 	self assert: (aFile contents includesSubstring: 'export CLAUDE_CONFIG_DIR=').
 	aNoneRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	aNoneRequest settings agentEnvironment: anEnvironment copy.
+	aNoneRequest draftSpec agentEnvironment: anEnvironment copy.
 	self
 		assert: (aNoneRequest useClaudeSetupChoice: #none) lastRefusal isNil.
 	self
@@ -863,7 +1036,7 @@ GtLWorkSessionAgentExamples >> mcpServerSecretsStayVariableReferences [
 { #category : 'examples - agent' }
 GtLWorkSessionAgentExamples >> newConversationOnTheSecondMcpServer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.8 starting a new MCP server for a new conversation is an option; a resume keeps it'>
+	<gtLRequirement: 'agent-workbench/request-1.8 starting a new MCP server for a new conversation is an option; a continuation keeps it'>
 	| aWorkSession anOperation aConfiguration |
 	aWorkSession := GtLWorkbenchExamples new startedSecondMcpServer.
 	self assert: aWorkSession stopAgent isDone.
@@ -880,7 +1053,7 @@ GtLWorkSessionAgentExamples >> newConversationOnTheSecondMcpServer [
 		assert: (GtLWorkSessionSummary of: aWorkSession) mcpUrl
 		equals: 'http://localhost:8302/'.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession resumeAgent: 'Go on') isDone.
+	self assert: (aWorkSession continueConversationWith: 'Go on') isDone.
 	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp-2').
 	self
 		assert: (aWorkSession resumeLine
@@ -958,6 +1131,28 @@ GtLWorkSessionAgentExamples >> olderSpecWithoutMcpServersGetsItsImageServers [
 	^ aWorkSession
 ]
 
+{ #category : 'examples - agent runs' }
+GtLWorkSessionAgentExamples >> pendingTurnOfAPromptWithoutTextHasNoPrompt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 the turn of a prompt the agent got without its text (a #prompted event that does not say it) has no prompt: the model holds no text the views would show as the user''s prompt'>
+	| aRun aTime |
+	aTime := DateAndTime fromString: '2026-12-02T10:00:00+01:00'.
+	aRun := GtLAgentRun new
+			launchId: 'run001';
+			startedAt: aTime;
+			yourself.
+	aRun
+		consume: (GtLAgentEvent
+				launchId: 'run001'
+				kind: #prompted
+				time: aTime + 5 seconds).
+	self assert: aRun isAsked.
+	self assert: aRun pendingTurn prompt isNil.
+	self assert: aRun pendingTurn promptTime equals: aTime + 5 seconds.
+	self assert: aRun pendingTurn == aRun pendingTurn.
+	^ aRun
+]
+
 { #category : 'examples - claude' }
 GtLWorkSessionAgentExamples >> permissionModesKnowTheirCliAndAcpSpellings [
 	<gtExample>
@@ -999,9 +1194,9 @@ GtLWorkSessionAgentExamples >> resumeLineCarriesTheClaudeFolder [
 	self assert: (aBedrockLine includesSubstring: 'env ') not.
 	aRequest := GtLWorkbenchExamples new request.
 	aRequest useClaudeSetupChoice: #none.
-	aRequest claudeConfigDirectory: '~/.claude-own'.
+	aRequest claudeFolder: '~/.claude-own'.
 	aWorkSession := (aRequest workbench create: aRequest) workSession.
-	aFolderPath := aWorkSession spec agentKind setup configDirectory.
+	aFolderPath := aWorkSession spec agentKind setup claudeFolder.
 	aLine := aWorkSession resumeLine.
 	self
 		assert: (aLine
@@ -1029,27 +1224,6 @@ GtLWorkSessionAgentExamples >> resumeLineContinuesTheConversationOutside [
 	^ aLine
 ]
 
-{ #category : 'examples - agent' }
-GtLWorkSessionAgentExamples >> resumedConversation [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-6.5 resume continues the current conversation on the MCP service of its last run'>
-	| aWorkSession aConversation anOperation aCommandLine |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aConversation := aWorkSession currentConversation.
-	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession resumeAgent: 'Go on'.
-	self assert: anOperation isDone description: [ anOperation summary ].
-	self assert: aWorkSession conversations size equals: 1.
-	self assert: aWorkSession currentConversation == aConversation.
-	self assert: aConversation runs size equals: 2.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
-	aCommandLine := (aWorkSession
-			fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh') contents.
-	self assert: (aCommandLine includesSubstring: '--resume ').
-	self assert: aWorkSession status agentState equals: #working.
-	^ aWorkSession
-]
-
 { #category : 'examples - agent runs' }
 GtLWorkSessionAgentExamples >> runEndWithoutSessionEndIsRecorded [
 	<gtExample>
@@ -1072,16 +1246,51 @@ GtLWorkSessionAgentExamples >> runEndWithoutSessionEndIsRecorded [
 	^ aScanned
 ]
 
+{ #category : 'examples - persistence' }
+GtLWorkSessionAgentExamples >> runReadBackWithoutItsTurnEndTimeKnowsItsLatestTurnEnd [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.2 a run read back from a session.json without latestTurnEndAt, whose latest event ended a turn, still reports the end of that turn'>
+	| aViews aWorkSession aTurn aDictionary aRun |
+	aViews := GtLWorkSessionViewsExamples new.
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aViews
+		startHookedTranscriptOf: aWorkSession
+		with: (Array
+				streamContents: [ :aStream | 
+					aStream
+						nextPut: (aViews records user: 'First' at: aWorkSession currentRun startedAt + 2 seconds).
+					aStream
+						nextPutAll: (aViews records
+								assistant: 'm1'
+								content: {aViews records text: 'FIRST DONE'}
+								context: 1000
+								output: 10
+								at: aWorkSession currentRun startedAt + 3 seconds) ]).
+	aWorkSession environment clock advance: 4 seconds.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: Dictionary new.
+	aWorkSession workbench monitor tick.
+	aTurn := aWorkSession activity turns last.
+	aDictionary := aWorkSession currentRun writtenDictionary.
+	aDictionary removeKey: 'latestTurnEndAt'.
+	aRun := GtLAgentRun fromDictionary: aDictionary.
+	self assert: aRun latestTurnEndTime equals: aRun latestEvent time.
+	self assert: (aRun endReportOf: aTurn) notNil.
+	^ aRun
+]
+
 { #category : 'examples' }
 GtLWorkSessionAgentExamples >> setupThenPromptFeedsTheSetupResultIntoThePrompt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-12.3 setup-then-prompt: a setup block runs in the image after it is ready; its string result goes into the prompt'>
+	<gtLRequirement: 'agent-workbench/client-12.3 setup-then-prompt: a setup source runs in the image after it is ready; its string result goes into the prompt'>
 	| aWorkbench aProfile aRequest anOperation aWorkSession theLabels |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aProfile := GtLWorkbenchExamples new fakeProfile.
 	aProfile template
 		managerHooks: {GtLSetupThenPromptHook
-					setup: '(GtLMcpServer current objectStorage store: #ticket) id'
+					setupSource: '(GtLMcpServer current objectStorage store: #ticket) id'
 					prompt: 'Fix the ticket stored as {setup}. {prompt}'}.
 	aWorkbench environment processRunner
 		answer: 'storage-17'
@@ -1149,7 +1358,7 @@ GtLWorkSessionAgentExamples >> terminalCommandLineCarriesTheClaudeSettings [
 		equals: 'German'.
 	self
 		assert: aWorkSession spec agentKind settings summaryText
-		equals: 'opus · 1M · high · ultracode · plan · German'.
+		equals: 'opus · 1M · high · ultracode · Plan · German'.
 	aKind := GtLClaudeCodeAgentKind new.
 	aKind settings permissionMode: GtLClaudePermissionMode manual.
 	self
@@ -1195,54 +1404,6 @@ GtLWorkSessionAgentExamples >> terminalRunStartedWithoutAPromptWaitsUntilAPrompt
 
 ]
 
-{ #category : 'agents' }
-GtLWorkSessionAgentExamples >> transcriptReadInChunks [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.5 first transcript read is chunked; incremental; partial line kept; reset on truncation'>
-	| aFile aReader anActivity |
-	aFile := FileSystem memory / 'transcript.jsonl'.
-	aFile
-		writeStreamDo: [ :aStream | 
-			GtLWorkbenchExamples new transcriptLines
-				do: [ :each | 
-					aStream
-						nextPutAll: each;
-						nextPut: Character lf ].
-			aStream nextPutAll: '{"type":"user","message":{"content":"half' ].
-	aReader := (GtLClaudeTranscriptReader on: aFile)
-			chunkSize: 100;
-			yourself.
-	anActivity := GtLAgentActivity new.
-	self assert: (aReader readInto: anActivity).
-	self assert: aReader chunksRead > 5.
-	self assert: anActivity title equals: 'Debugger stack filter'.
-	self assert: anActivity prompts size equals: 1.
-	self assert: anActivity contextSize equals: 21010.
-	self assert: anActivity outputTokens equals: 5.
-	self assert: anActivity subagents asArray equals: #('Find the filter').
-	self assert: anActivity currentTool isNil.
-	self assert: anActivity lastTool equals: 'Agent'.
-	self assert: anActivity agentVersion equals: '2.1.334'.
-	self assert: (aReader readInto: anActivity) not.
-	aFile
-		writeStreamDo: [ :aStream | 
-			aStream
-				setToEnd;
-				nextPutAll: ' done"}}';
-				nextPut: Character lf ].
-	self assert: (aReader readInto: anActivity).
-	self assert: anActivity lastPrompt equals: 'half done'.
-	aFile
-		ensureDelete;
-		writeStreamDo: [ :aStream | 
-			aStream
-				nextPutAll: GtLWorkbenchExamples new transcriptLines first;
-				nextPut: Character lf ].
-	self assert: (aReader readInto: anActivity).
-	self assert: anActivity prompts size equals: 1.
-	^ anActivity
-]
-
 { #category : 'examples - claude' }
 GtLWorkSessionAgentExamples >> trustGoesToTheClaudeFolderOfTheAgentEnvironment [
 	<gtExample>
@@ -1256,7 +1417,7 @@ GtLWorkSessionAgentExamples >> trustGoesToTheClaudeFolderOfTheAgentEnvironment [
 	aWorkSession := anOperation workSession.
 	anAgentDirectory := aWorkSession agentFolder directory.
 	self
-		assert: (aWorkSession spec agentKind configDirectoryIn: aWorkSession)
+		assert: (aWorkSession spec agentKind claudeFolderIn: aWorkSession)
 		equals: aFolder.
 	aTrustFile := GtLClaudeTrustFile on: aFolder / '.claude.json'.
 	self assert: (aTrustFile isTrusted: anAgentDirectory).
@@ -1266,6 +1427,31 @@ GtLWorkSessionAgentExamples >> trustGoesToTheClaudeFolderOfTheAgentEnvironment [
 	self assert: aWorkSession deleteWithAgentFolder isDone.
 	self assert: (aTrustFile isTrusted: anAgentDirectory) not.
 	^ aTrustFile
+]
+
+{ #category : 'examples - agent runs' }
+GtLWorkSessionAgentExamples >> turnBeforeTheFirstPromptIsNotTheTurnOfTheLatestPrompt [
+	"The turn before the first prompt a transcript shows has the time of its first record, which may come after the run was asked; it is still not the turn of the run's latest prompt, so its interrupt or its end never stands for that prompt's."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
+	| aStart aRun aTurn |
+	aStart := DateAndTime fromString: '2026-12-02T10:00:00Z'.
+	aRun := GtLAgentRun new
+			launchId: 'L1';
+			startedAt: aStart;
+			yourself.
+	aRun
+		consume: (GtLAgentEvent
+				launchId: 'L1'
+				kind: #prompted
+				time: aStart + 1 second).
+	aTurn := GtLAgentTurn beforeFirstPromptAt: aStart + 5 seconds.
+	self assert: (aRun isTurnOfLatestPrompt: aTurn) not.
+	self
+		assert: (aRun
+				isTurnOfLatestPrompt: (GtLAgentTurn prompt: 'Go on' at: aStart + 5 seconds)).
+	^ aRun
 ]
 
 { #category : 'examples - claude' }

@@ -25,8 +25,8 @@ GtLWorkSessionCard class >> agentCardFor: aWorkSession [
 		ifFalse: [ ^ nil ].
 	^ self
 		title: 'Agent'
-		figure: aWorkSession status agentLabel
-		detail: aWorkSession nowText
+		figure: aWorkSession status agentStateLabel
+		detail: aWorkSession nowDisplayText
 		target: aWorkSession agent
 ]
 
@@ -138,15 +138,15 @@ GtLWorkSessionCard class >> imageCardFor: aWorkSession [
 { #category : 'cards' }
 GtLWorkSessionCard class >> lastAnswerCardFor: aWorkSession [
 	<gtLWorkSessionCard: 14>
-	^ aWorkSession lastResponse
-		ifNotNil: [ :aResponse | 
+	^ aWorkSession lastAnswer
+		ifNotNil: [ :anAnswer | 
 			self
 				title: 'Last answer'
-				figure: (aResponse time
+				figure: (anAnswer time
 						ifNil: [ 'from the Stop hook' ]
 						ifNotNil: [ :aTime | aTime asLocal asTime print24 ])
-				detail: (aResponse preview: 90)
-				target: aResponse ]
+				detail: (anAnswer preview: 90)
+				target: anAnswer ]
 ]
 
 { #category : 'cards' }

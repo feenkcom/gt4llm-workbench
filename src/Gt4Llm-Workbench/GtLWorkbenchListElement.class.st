@@ -1,5 +1,5 @@
 "
-I am the fixed narrow list of work sessions, grouped by the workbench's categories (Uncategorised last); a folded category shows its header only. Selecting a row spawns the work session tool in the next pane, so several work sessions can be open side by side; a row dragged onto a category header moves its work session there, and + adds a category. When the list is rebuilt (a create, a delete, a fold), the selection follows its work session, never its index, and opens nothing.
+I am the fixed narrow list of work sessions, grouped by the workbench's categories (Uncategorised last); a folded category shows its header only. Selecting a row spawns the work session tool in the next pane, so several work sessions can be open side by side; a row dragged onto a category header moves its work session there, and Add category adds one (disabled, with the reason, while the workbench is read-only). When the list is rebuilt (a create, a delete, a fold), the selection follows its work session, never its index, and opens nothing.
 "
 Class {
 	#name : 'GtLWorkbenchListElement',
@@ -103,18 +103,22 @@ GtLWorkbenchListElement >> list [
 
 { #category : 'building' }
 GtLWorkbenchListElement >> newAddCategoryButton [
+	"Labelled, so it does not read as a new session; disabled, with the reason under it, while the categories cannot change (updateItems)."
+
 	^ BrButton new
-		aptitude: BrGlamorousButtonWithIconAptitude
+		aptitude: BrGlamorousButtonWithIconAndLabelAptitude
 				+ (BrGlamorousWithExplicitDropdownAptitude
 						handle: [ BrButton new
-								aptitude: BrGlamorousButtonWithIconAptitude - BrGlamorousButtonExteriorAptitude;
+								aptitude: BrGlamorousButtonWithIconAndLabelAptitude - BrGlamorousButtonExteriorAptitude;
 								icon: BrGlamorousVectorIcons add;
+								label: 'Add category';
+								beSmallSize;
 								yourself ]
 						content: [ GtLSessionCategoryEditorElement new
 								workbench: workbench
 								category: nil ]);
 		icon: BrGlamorousVectorIcons add;
-		label: 'Add a category';
+		label: 'Add category';
 		id: #'category-new';
 		margin: (BlInsets right: 8);
 		beSmallSize
@@ -232,13 +236,16 @@ GtLWorkbenchListElement >> showCategoriesProblem: aStringOrNil [
 
 { #category : 'updating' }
 GtLWorkbenchListElement >> updateItems [
-	| theWorkSessions theCategories aSelected theGroups |
+	| theWorkSessions theCategories aSelected theGroups aRefusal |
 	aSelected := self selectedWorkSession.
 	theWorkSessions := workbench workSessions.
 	theCategories := workbench categories.
 	collapsed := theCategories collapsedNames asSet.
 	countLabel text: 'Sessions (' , theWorkSessions size printString , ')'.
-	self showCategoriesProblem: (workbench refusalToChange: theCategories).
+	aRefusal := workbench refusalToChange: theCategories.
+	self showCategoriesProblem: aRefusal.
+	(self query // #'category-new') all
+		do: [ :aButton | aRefusal ifNil: [ aButton enable ] ifNotNil: [ aButton disable ] ].
 	theGroups := (theCategories groupsOf: theWorkSessions)
 			collect: [ :each | self newGroupFor: each ].
 	list groups: theGroups.

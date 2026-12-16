@@ -50,22 +50,22 @@ GtLWorkbenchAgentKindExamples >> anotherAgentKeepsTheRunModeAndThePartsNoAgentOw
 	aRequest
 		useInstructionsText: 'Answer briefly.';
 		agentEnvironmentVariable: 'GTL_EXAMPLE' value: 'yes'.
-	theParts := aRequest settings configurationParts copy.
-	theServers := aRequest settings mcpServers copy.
-	anEnvironment := aRequest settings agentEnvironment asSpecDictionary.
-	aPolicy := aRequest settings agentFolderPolicy.
+	theParts := aRequest draftSpec configurationParts copy.
+	theServers := aRequest draftSpec mcpServers copy.
+	anEnvironment := aRequest draftSpec agentEnvironment asSpecDictionary.
+	aPolicy := aRequest draftSpec agentFolderPolicy.
 	aRequest useAgentKind: GtLScriptAgentKind new.
 	self assert: aRequest lastRefusal isNil.
 	self assert: aRequest agentKind label equals: 'Script agent (example)'.
 	self assert: aRequest agentChoice equals: #terminal.
 	self
-		assert: aRequest settings configurationParts asArray
+		assert: aRequest draftSpec configurationParts asArray
 		equals: theParts asArray.
-	self assert: aRequest settings mcpServers asArray equals: theServers asArray.
+	self assert: aRequest draftSpec mcpServers asArray equals: theServers asArray.
 	self
-		assert: aRequest settings agentEnvironment asSpecDictionary
+		assert: aRequest draftSpec agentEnvironment asSpecDictionary
 		equals: anEnvironment.
-	self assert: aRequest settings agentFolderPolicy == aPolicy.
+	self assert: aRequest draftSpec agentFolderPolicy == aPolicy.
 	self assert: aRequest claudeAgentKind isNil.
 	self assert: (aRequest offeredChoicesOf: #claudeSetup) isEmpty.
 	aRequest useLaunchMode: GtLAcpLaunchMode new.
@@ -77,9 +77,9 @@ GtLWorkbenchAgentKindExamples >> anotherAgentKeepsTheRunModeAndThePartsNoAgentOw
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAgentKindExamples >> builtInProfilesLeaveTheSignInTypeToTheRequest [
+GtLWorkbenchAgentKindExamples >> builtInProfilesLeaveTheSetupTypeToTheRequest [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:runMode:to: for any agent and run mode, local build and release have Claude Code in a Terminal and through ACP, and a built-in template stores no sign-in type: the request takes the agent''s default'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:launchMode:to: for any agent and run mode, local build and release have Claude Code in a Terminal and through ACP, and a built-in template stores no setup type: the request takes the agent''s default'>
 	| aWorkbench aProfile aRequest |
 	aProfile := GtLWorkbenchProfile localBuildWithClaudeThroughAcp.
 	self
@@ -120,8 +120,8 @@ GtLWorkbenchAgentKindExamples >> claudeForwardsGiveTheSpecOfTheClaudeProfiles [
 	self
 		assert: aRequest spec agentKind asSpecDictionary
 		equals: anAcpRequest spec agentKind asSpecDictionary.
-	self assert: aRequest settings launchMode class equals: GtLAcpLaunchMode.
-	self assert: aRequest settings terminalApplication isNil.
+	self assert: aRequest draftSpec launchMode class equals: GtLAcpLaunchMode.
+	self assert: aRequest draftSpec terminalApplication isNil.
 	aRequest
 		useAgentKind: GtLScriptAgentKind new;
 		useClaudeInTerminal.
@@ -147,7 +147,7 @@ GtLWorkbenchAgentKindExamples >> noAgentThenAnAgentGivesThatAgentsDefaults [
 	self assert: aRequest agentKind settings model isNil.
 	self assert: aRequest agentKind setup class equals: GtLBedrockClaudeSetup.
 	self
-		assert: (aRequest settings configurationParts collect: [ :each | each isInstructions ])
+		assert: (aRequest draftSpec configurationParts collect: [ :each | each isInstructions ])
 				asArray
 		equals: #(true).
 	aRequest
@@ -158,7 +158,7 @@ GtLWorkbenchAgentKindExamples >> noAgentThenAnAgentGivesThatAgentsDefaults [
 	aRequest useAgentKindChoice: #gemini.
 	self
 		assert: aRequest lastRefusal text
-		equals: 'no agent is offered as #gemini: choose one of #claudeCode, #codex, #noAgent'.
+		equals: 'no agent is offered as gemini: choose one of claudeCode, codex, noAgent'.
 	^ aRequest
 ]
 
@@ -257,7 +257,7 @@ GtLWorkbenchAgentKindExamples >> runModeEditsAreNamedAfterTheRunMode [
 { #category : 'examples' }
 GtLWorkbenchAgentKindExamples >> switchingBackToAnAgentKeepsItsEdits [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.4 switching the agent of a request and back keeps each agent''s own edits (its settings and sign-in type), while the parts no agent owns stay; No agent or another profile starts the agents from their defaults again'>
+	<gtLRequirement: 'agent-workbench/request-12.4 switching the agent of a request and back keeps each agent''s own edits (its settings and setup type), while the parts no agent owns stay; No agent or another profile starts the agents from their defaults again'>
 	| aRequest |
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.

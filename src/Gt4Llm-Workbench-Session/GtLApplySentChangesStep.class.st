@@ -75,8 +75,8 @@ GtLApplySentChangesStep >> runIn: aStartupRun [
 	"Every start applies the sent files this image does not hold yet, in the order of changes/sent.json, with a report per VM session. An image saved at its stop holds the files it applied; a killed or never saved image holds none and applies them again. Then the gather baseline of this VM session is recorded: the work of the session begins after it."
 
 	| anAccess aHeld |
-	anAccess := aStartupRun serviceBinder epiceaLogAccess.
-	aHeld := aStartupRun serviceBinder heldChanges.
+	anAccess := aStartupRun imageEnvironment epiceaLogAccess.
+	aHeld := aStartupRun imageEnvironment heldChanges.
 	(GtLSentChanges in: aStartupRun sessionDirectory) files
 		do: [ :each | 
 			self

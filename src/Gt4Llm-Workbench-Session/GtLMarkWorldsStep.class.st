@@ -26,5 +26,5 @@ GtLMarkWorldsStep >> label [
 
 { #category : 'running' }
 GtLMarkWorldsStep >> runIn: aStartupRun [
-	aStartupRun serviceBinder markWorldsFor: aStartupRun
+	aStartupRun imageEnvironment markWorldsFor: aStartupRun
 ]

@@ -132,6 +132,37 @@ GtLAgentEvent >> detail: aString [
 	detail := aString
 ]
 
+{ #category : 'gt-extensions' }
+GtLAgentEvent >> gtEventFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Event';
+		priority: 10;
+		question: 'What did the agent report, when, for which run, and what did the hook record say?';
+		items: [ {'Kind' -> kind.
+				'Run' -> launchId.
+				'Time' -> time.
+				'Detail' -> detail.
+				'Answer' -> answer.
+				'Prompt' -> self promptText.
+				'Transcript path' -> transcriptPath.
+				'Conversation id' -> conversationId.
+				'Record data' -> data} ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 130;
+		column: 'Value'
+			text: [ :each | (each value ifNil: [ '' ]) gtDisplayString ifEmpty: [ '—' ] ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'testing' }
+GtLAgentEvent >> isConversationEnd [
+	"Whether the agent ended its conversation but goes on in the same run, in a new conversation whose start follows (Claude Code's SessionEnd of a /clear)."
+
+	^ kind = #conversationEnded
+]
+
 { #category : 'testing' }
 GtLAgentEvent >> isEnd [
 	^ kind = #ended
@@ -174,6 +205,13 @@ GtLAgentEvent >> printOn: aStream [
 		nextPutAll: kind;
 		nextPutAll: ' of ';
 		nextPutAll: launchId
+]
+
+{ #category : 'accessing' }
+GtLAgentEvent >> promptText [
+	"The prompt of a #prompted event, when its record or its sender says it."
+
+	^ data ifNotNil: [ :aData | aData at: 'prompt' ifAbsent: [ nil ] ]
 ]
 
 { #category : 'initialization' }

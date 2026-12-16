@@ -1,5 +1,5 @@
 "
-I am one agent conversation (the agent's session id); I have runs and a cached activity that only the monitor updates. A conversation a work session continued from an agent's own store keeps where it came from as its origin (a GtLConversationToContinue).
+I am one agent conversation (the agent's session id): my runs, and my transcript (a GtLTranscript: the file, its reader, the activity read from it and the snapshot persisted of it), which only the monitor reads. I decide whether the agent ended a turn (endReasonOf:), from the transcript and from what my runs report. A conversation a work session continued from an agent's own store keeps where it came from as its origin (a GtLConversationToContinue).
 "
 Class {
 	#name : 'GtLAgentConversation',
@@ -9,12 +9,9 @@ Class {
 	#instVars : [
 		'conversationId',
 		'identityMode',
-		'transcriptFile',
-		'activity',
 		'runs',
-		'transcriptReader',
-		'snapshot',
-		'origin'
+		'origin',
+		'transcript'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -36,16 +33,12 @@ GtLAgentConversation class >> id: aString identityMode: aSymbol [
 
 { #category : 'accessing' }
 GtLAgentConversation >> activity [
-	^ activity ifNil: [ activity := GtLAgentActivity new ]
+	^ transcript activity
 ]
 
 { #category : 'activity' }
 GtLAgentConversation >> activitySnapshot [
-	"The snapshot read back stays until the transcript was read again up to its end."
-
-	^ (snapshot notNil and: [ self isActivityCaughtUp not ])
-		ifTrue: [ snapshot ]
-		ifFalse: [ transcriptReader ifNotNil: [ self activity snapshot ] ]
+	^ transcript snapshotToWrite
 ]
 
 { #category : 'initialization' }
@@ -53,9 +46,20 @@ GtLAgentConversation >> addRunsFrom: aCollection [
 	aCollection do: [ :each | runs add: (GtLAgentRun fromDictionary: each) ]
 ]
 
+{ #category : 'private - activity' }
+GtLAgentConversation >> answerReportedBy: aRun [
+	^ GtLAgentAnswer
+		text: aRun eventAnswer
+		time: (aRun answerEvent ifNotNil: [ :anEvent | anEvent time ])
+		turn: nil
+		conversation: self
+]
+
 { #category : 'gt-extensions' }
 GtLAgentConversation >> answerText [
-	^ ''
+	"The text of my last answer (lastAnswer), or an empty text."
+
+	^ self lastAnswer ifNil: [ '' ] ifNotNil: [ :anAnswer | anAnswer text ]
 ]
 
 { #category : 'converting' }
@@ -64,13 +68,12 @@ GtLAgentConversation >> asDictionary [
 ]
 
 { #category : 'testing' }
-GtLAgentConversation >> canBeResumed [
+GtLAgentConversation >> canBeContinued [
 	"The agent keeps a conversation only once a run that started was sent a prompt: an adapter cannot load one that never was (ACP answers Resource not found). A prompt typed in the agent's own chat writes the transcript; a failed launch sent nothing."
 
 	^ (runs
-		anySatisfy: [ :each | each isStarted and: [ each hasPrompt or: [ each lastAnswer notNil ] ] ])
-		or: [ transcriptFile notNil and: [ transcriptFile exists ] ]
-
+		anySatisfy: [ :each | each isStarted and: [ each hasPrompt or: [ each eventAnswer notNil ] ] ])
+		or: [ transcript exists ]
 ]
 
 { #category : 'accessing' }
@@ -79,11 +82,10 @@ GtLAgentConversation >> captureFrom: aStartEvent in: aLayout [
 
 	aStartEvent transcriptPath
 		ifNotNil: [ :aPath | 
-			(transcriptFile notNil and: [ transcriptFile fullName = aPath ])
-				ifFalse: [ transcriptFile := transcriptFile
-							ifNil: [ aLayout fileAt: aPath ]
-							ifNotNil: [ transcriptFile fileSystem referenceTo: aPath ].
-					transcriptReader := nil ] ].
+			self
+				transcriptFile: (self transcriptFile
+						ifNil: [ aLayout fileAt: aPath ]
+						ifNotNil: [ :aFile | aFile fileSystem referenceTo: aPath ]) ].
 	identityMode = #captured
 		ifTrue: [ aStartEvent conversationId
 				ifNotNil: [ :anId | self captureId: anId transcriptFile: nil ] ]
@@ -96,6 +98,17 @@ GtLAgentConversation >> captureId: anId transcriptFile: aFileOrNil [
 	conversationId = anId ifTrue: [ ^ self ].
 	conversationId := anId.
 	aFileOrNil ifNotNil: [ self transcriptFile: aFileOrNil ]
+]
+
+{ #category : 'launching' }
+GtLAgentConversation >> continueRun: aRun after: aStartEvent [
+	"aRun of another conversation goes on in me after the agent started me (aStartEvent): my run of its launch when the agent comes back to me, else a continuation of it. Answers the run that goes on."
+
+	^ (self runWithLaunchId: aRun launchId)
+		ifNil: [ runs add: (aRun continuationAfter: aStartEvent) ]
+		ifNotNil: [ :aMyRun | 
+			aMyRun goesOnAfter: aStartEvent.
+			aMyRun ]
 ]
 
 { #category : 'accessing' }
@@ -113,11 +126,27 @@ GtLAgentConversation >> currentRun [
 	^ runs ifEmpty: [ nil ] ifNotEmpty: [ runs last ]
 ]
 
+{ #category : 'testing' }
+GtLAgentConversation >> endReasonOf: aTurn [
+	"Why the agent ended aTurn, or nil while it has not: a later turn follows it in the transcript, the transcript says that it ended (Codex's task_complete), or one of my runs reports its end (GtLAgentRun>>#endReportOf:: a Stop hook, an ACP end of turn). A turn the user interrupted, or that the transcript does not show yet, has not ended."
+
+	| theTurns anIndex |
+	theTurns := self activity turns.
+	anIndex := theTurns identityIndexOf: aTurn.
+	anIndex = 0 ifTrue: [ ^ nil ].
+	aTurn isInterrupted ifTrue: [ ^ nil ].
+	anIndex < theTurns size ifTrue: [ ^ 'ended by the next turn' ].
+	aTurn isEndedInTranscript ifTrue: [ ^ 'ended in the transcript' ].
+	runs
+		do: [ :each | (each endReportOf: aTurn) ifNotNil: [ :aReason | ^ aReason ] ].
+	^ nil
+]
+
 { #category : 'accessing' }
 GtLAgentConversation >> findTranscriptWith: anAgentKind in: aWorkSession [
 	"A captured id may come before the agent writes its transcript (Codex through ACP writes its rollout later): it is looked up again until it is there."
 
-	(transcriptFile isNil
+	(self transcriptFile isNil
 		and: [ conversationId notNil and: [ anAgentKind notNil ] ])
 		ifFalse: [ ^ self ].
 	(anAgentKind transcriptFileFor: conversationId in: aWorkSession)
@@ -174,11 +203,11 @@ GtLAgentConversation >> gtInspectTranscriptActionFor: anAction [
 		id: #'conversation-transcript';
 		priority: 12;
 		menuItemGroup: BrMenuItemGroupConfiguration inspection;
-		menuDisable: [ transcriptFile isNil or: [ transcriptFile exists not ] ];
-		menuItemPreview: [ transcriptFile
+		menuDisable: [ transcript exists not ];
+		menuItemPreview: [ self transcriptFile
 				ifNil: [ 'no transcript yet' ]
 				ifNotNil: [ :aFile | aFile fullName ] ];
-		action: [ :anElement | anElement phlow spawnObject: transcriptFile ]
+		action: [ :anElement | anElement phlow spawnObject: self transcriptFile ]
 ]
 
 { #category : 'gt-extensions' }
@@ -198,6 +227,60 @@ GtLAgentConversation >> gtRunsFor: aView [
 		column: 'Outcome' text: [ :each | each outcomeText ]
 ]
 
+{ #category : 'gt-extensions' }
+GtLAgentConversation >> gtTranscriptFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Transcript';
+		priority: 15;
+		question: 'Which file is this conversation''s transcript, how much of it was read, and does the activity or the persisted snapshot stand for it?';
+		object: [ transcript ];
+		view: #gtReadingFor:
+]
+
+{ #category : 'gt-extensions' }
+GtLAgentConversation >> gtTurnsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Turns';
+		priority: 12;
+		question: 'Which turns does the transcript show, and did the agent end each, and why (endReasonOf:)?';
+		items: [ self turns ];
+		column: '#'
+			text: [ :each | transcript critical: [ self activity turns identityIndexOf: each ] ]
+			width: 35;
+		column: 'Prompt'
+			text: [ :each | GtLAgentAnswer firstLineOf: each promptTitle ]
+			width: 180;
+		column: 'Texts'
+			text: [ :each | each texts size ]
+			width: 45;
+		column: 'Tool calls'
+			text: [ :each | each toolCalls size ]
+			width: 65;
+		column: 'Ended'
+			text: [ :each | 
+				(transcript critical: [ self endReasonOf: each ])
+					ifNil: [ (each isInterrupted ifTrue: [ 'no: interrupted' ] ifFalse: [ 'not yet' ])
+							asRopedText foreground: Color gray ] ];
+		send: [ :each | each ]
+]
+
+{ #category : 'testing' }
+GtLAgentConversation >> hasEnded: aTurn [
+	"Whether the agent ended aTurn (endReasonOf:)."
+
+	^ (self endReasonOf: aTurn) notNil
+]
+
+{ #category : 'merging' }
+GtLAgentConversation >> hasIdOf: aDictionary [
+	"Whether aDictionary persists a conversation with my id."
+
+	^ conversationId notNil
+		and: [ conversationId = (aDictionary at: 'conversationId' ifAbsent: [ nil ]) ]
+]
+
 { #category : 'testing' }
 GtLAgentConversation >> hasOrigin [
 	^ origin notNil
@@ -213,13 +296,13 @@ GtLAgentConversation >> identityMode [
 	^ identityMode
 ]
 
-{ #category : 'activity' }
-GtLAgentConversation >> isActivityCaughtUp [
-	"A transcript that is gone never catches up: its snapshot stays."
+{ #category : 'testing' }
+GtLAgentConversation >> isAnotherConversationThanIn: aStartEvent [
+	"Whether aStartEvent of one of my runs names a conversation other than me: the agent started a new one in the same run (Claude Code after /clear)."
 
-	^ transcriptReader notNil
-		and: [ transcriptFile notNil
-				and: [ transcriptFile exists and: [ transcriptReader remainingBytes = 0 ] ] ]
+	^ conversationId notNil
+		and: [ aStartEvent conversationId notNil
+				and: [ aStartEvent conversationId ~= conversationId ] ]
 ]
 
 { #category : 'testing' }
@@ -231,15 +314,37 @@ GtLAgentConversation >> isAwaitingImport [
 
 { #category : 'merging' }
 GtLAgentConversation >> isPersistedAs: aDictionary [
-	"The same conversation: its id, or, before the id was captured, one of its runs."
+	"The same conversation: its id, or, before the id was captured or after another writer replaced it, one of its runs. After /clear two conversations share a run: GtLWorkSessionAgent>>#conversationPersistedAs:among: and #dictionaryIn:persisting: look for the id first."
 
 	| theLaunchIds |
-	((aDictionary at: 'conversationId' ifAbsent: [ nil ])
-		ifNotNil: [ :anId | anId = conversationId ]) == true ifTrue: [ ^ true ].
+	(self hasIdOf: aDictionary) ifTrue: [ ^ true ].
 	theLaunchIds := (aDictionary at: 'runs' ifAbsent: [ #() ])
 			collect: [ :each | each at: 'launchId' ifAbsent: [ nil ] ].
 	^ runs
 		anySatisfy: [ :each | each launchId notNil and: [ theLaunchIds includes: each launchId ] ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversation >> lastAnswer [
+	"The last answer: the text of the last turn the agent ended (hasEnded:), with its Markdown and its turn; the latest run's own answer comes first when it is newer (GtLAgentRun>>#answersAfter:), before the transcript shows it, and while a manager that read me back reads my transcript up to its end (GtLTranscript>>#isCatchingUp). The texts of a turn the agent has not ended are not an answer."
+
+	| aTurn aRun |
+	aRun := self latestStartedRun.
+	(transcript notNil
+		and: [ transcript isCatchingUp
+				and: [ aRun notNil and: [ aRun eventAnswer isEmptyOrNil not ] ] ])
+		ifTrue: [ ^ self answerReportedBy: aRun ].
+	aTurn := self activity turns reversed
+			detect: [ :each | each hasText and: [ self hasEnded: each ] ]
+			ifNone: [ nil ].
+	(aRun notNil and: [ aRun answersAfter: aTurn ])
+		ifTrue: [ ^ self answerReportedBy: aRun ].
+	^ aTurn
+		ifNotNil: [ GtLAgentAnswer
+				text: aTurn answer
+				time: aTurn lastTime
+				turn: aTurn
+				conversation: self ]
 ]
 
 { #category : 'accessing' }
@@ -249,23 +354,18 @@ GtLAgentConversation >> lastMcpServiceNames [
 		ifNotNil: [ :aRun | aRun mcpServiceNames ]
 ]
 
-{ #category : 'activity' }
-GtLAgentConversation >> lastResponse [
-	"The last answer: the transcript's last answered turn, with its Markdown and its turn, unless the latest run's Stop hook answered after that turn (GtLAgentRun>>#answersAfter:), before the transcript is read or while it lags the hook."
+{ #category : 'accessing' }
+GtLAgentConversation >> latestStartTime [
+	"When the agent last started in me: the latest start of my runs (GtLAgentRun>>#latestStartTime), nil without one."
 
-	| aTurn aRun |
-	aTurn := self activity turns reversed
-			detect: [ :each | each hasAnswer ]
-			ifNone: [ nil ].
-	aRun := self latestStartedRun.
-	(aRun notNil and: [ aRun answersAfter: aTurn ])
-		ifTrue: [ ^ self responseOfTheStopHookOf: aRun ].
-	^ aTurn
-		ifNotNil: [ GtLAgentResponse
-				text: aTurn answer
-				time: aTurn lastTime
-				turn: aTurn
-				conversation: self ]
+	^ runs
+		inject: nil
+		into: [ :aLatest :each | 
+			| aTime |
+			aTime := each latestStartTime.
+			(aLatest isNil or: [ aTime notNil and: [ aTime > aLatest ] ])
+				ifTrue: [ aTime ]
+				ifFalse: [ aLatest ] ]
 ]
 
 { #category : 'accessing' }
@@ -343,6 +443,12 @@ GtLAgentConversation >> outcomeText [
 
 { #category : 'printing' }
 GtLAgentConversation >> printOn: aStream [
+	"A conversation shown from its transcript alone (GtLTranscriptOnlyChatSource) has no id and no run, and never gets them: it prints as its transcript file."
+
+	(conversationId isNil and: [ runs isEmpty and: [ self transcriptFile notNil ] ])
+		ifTrue: [ ^ aStream
+				nextPutAll: 'Conversation of the transcript file ';
+				nextPutAll: self transcriptFile basename ].
 	aStream
 		nextPutAll: 'Conversation ';
 		nextPutAll: (conversationId ifNil: [ '(not captured yet)' ]);
@@ -355,7 +461,7 @@ GtLAgentConversation >> printOn: aStream [
 
 { #category : 'converting' }
 GtLAgentConversation >> read: aKey from: aDictionary in: aLayout [
-	"One key at a time, as a merge takes it from disk: the keys of writtenDictionary are read, any other is kept as it is on disk, and written back. An origin that is not a record, as another writer may have put there, is kept the same way."
+	"One key at a time, as a merge takes it from disk: the keys of writtenDictionary are read, any other is kept as it is on disk, and written back. An origin that is not a record, as another writer may have put there, is kept the same way. Another transcript file is another transcript, with the snapshot persisted with it."
 
 	| aValue |
 	aValue := aDictionary at: aKey ifAbsent: [ nil ].
@@ -363,27 +469,19 @@ GtLAgentConversation >> read: aKey from: aDictionary in: aLayout [
 	aKey = 'identityMode'
 		ifTrue: [ ^ identityMode := (aValue ifNil: [ #preAssigned ]) asSymbol ].
 	aKey = 'transcript'
-		ifTrue: [ transcriptReader := nil.
-			^ transcriptFile := aValue ifNotNil: [ aLayout fileAt: aValue ] ].
+		ifTrue: [ | aTranscript |
+			aTranscript := transcript.
+			self transcriptFile: (aValue ifNotNil: [ aLayout fileAt: aValue ]).
+			transcript == aTranscript
+				ifFalse: [ transcript snapshot: (aDictionary at: 'activity' ifAbsent: [ nil ]) ].
+			^ transcript ].
 	(aKey = 'origin' and: [ aValue isNil or: [ aValue isDictionary ] ])
 		ifTrue: [ self unknownKeys removeKey: aKey ifAbsent: [ nil ].
 			^ origin := aValue ifNotNil: [ self originFrom: aValue in: aLayout ] ].
-	aKey = 'activity' ifTrue: [ ^ snapshot := aValue ].
+	aKey = 'activity' ifTrue: [ ^ transcript snapshot: aValue ].
 	(aDictionary includesKey: aKey)
 		ifTrue: [ self unknownKeys at: aKey put: aValue ]
 		ifFalse: [ self unknownKeys removeKey: aKey ifAbsent: [ nil ] ]
-]
-
-{ #category : 'activity' }
-GtLAgentConversation >> readActivityWith: anAgentKind maxChunks: aCount [
-	"Called only by the monitor. The reader comes from the agent kind."
-
-	transcriptFile ifNil: [ ^ false ].
-	transcriptReader
-		ifNil: [ transcriptReader := anAgentKind
-					ifNil: [ GtLClaudeTranscriptReader on: transcriptFile ]
-					ifNotNil: [ anAgentKind activityReaderFor: self ] ].
-	^ transcriptReader readInto: self activity maxChunks: aCount
 ]
 
 { #category : 'converting' }
@@ -396,13 +494,11 @@ GtLAgentConversation >> readFrom: aDictionary in: aLayout [
 				in: aLayout ]
 ]
 
-{ #category : 'private - activity' }
-GtLAgentConversation >> responseOfTheStopHookOf: aRun [
-	^ GtLAgentResponse
-		text: aRun lastAnswer
-		time: (aRun latestEvent ifNotNil: [ :anEvent | anEvent time ])
-		turn: nil
-		conversation: self
+{ #category : 'activity' }
+GtLAgentConversation >> readTranscriptWith: anAgentKind maxChunks: aCount [
+	"Called only by the monitor."
+
+	^ transcript readWith: anAgentKind maxChunks: aCount
 ]
 
 { #category : 'accessing' }
@@ -419,42 +515,65 @@ GtLAgentConversation >> runs [
 GtLAgentConversation >> setId: aString identityMode: aSymbol [
 	conversationId := aString.
 	identityMode := aSymbol.
-	runs := OrderedCollection new
+	runs := OrderedCollection new.
+	transcript := GtLTranscript on: nil
 ]
 
 { #category : 'activity' }
 GtLAgentConversation >> snapshot: aDictionary [
-	snapshot := aDictionary
+	transcript snapshot: aDictionary
 ]
 
 { #category : 'activity' }
 GtLAgentConversation >> title [
-	"The agent's title: from the snapshot of the last manager until this manager read the transcript up to its end."
+	^ transcript title
+]
 
-	^ (snapshot notNil and: [ self isActivityCaughtUp not ])
-		ifTrue: [ snapshot at: 'title' ifAbsent: [ self activity title ] ]
-		ifFalse: [ self activity title ]
+{ #category : 'accessing' }
+GtLAgentConversation >> transcript [
+	"My GtLTranscript: the file, its reader, the activity read from it and the snapshot persisted of it, which change together."
+
+	^ transcript
+]
+
+{ #category : 'accessing' }
+GtLAgentConversation >> transcript: aTranscript [
+	"A whole transcript, as a tool that shows a transcript file without a work session gives it."
+
+	transcript := aTranscript
 ]
 
 { #category : 'accessing' }
 GtLAgentConversation >> transcriptFile [
-	^ transcriptFile
+	^ transcript file
 ]
 
 { #category : 'accessing' }
-GtLAgentConversation >> transcriptFile: aFile [
-	transcriptFile := aFile.
-	transcriptReader := nil
+GtLAgentConversation >> transcriptFile: aFileOrNil [
+	"Another file is another transcript: its reader, activity and snapshot start empty. The same file keeps what was read of it."
+
+	(aFileOrNil notNil
+		and: [ self transcriptFile notNil
+				and: [ self transcriptFile fullName = aFileOrNil fullName ] ])
+		ifTrue: [ ^ self ].
+	transcript := GtLTranscript on: aFileOrNil
 ]
 
 { #category : 'accessing' }
 GtLAgentConversation >> transcriptReader [
-	^ transcriptReader
+	^ transcript reader
 ]
 
 { #category : 'gt-extensions' }
 GtLAgentConversation >> treeChildren [
 	^ runs reversed
+]
+
+{ #category : 'accessing' }
+GtLAgentConversation >> turns [
+	"My turns as my transcript shows them, read under its lock (GtLTranscript>>#critical:)."
+
+	^ transcript critical: [ self activity turns asArray ]
 ]
 
 { #category : 'converting' }
@@ -463,7 +582,8 @@ GtLAgentConversation >> writtenDictionary [
 	aDictionary := OrderedDictionary new
 			at: 'conversationId' put: conversationId;
 			at: 'identityMode' put: identityMode;
-			at: 'transcript' put: (transcriptFile ifNotNil: [ transcriptFile fullName ]);
+			at: 'transcript'
+				put: (self transcriptFile ifNotNil: [ :aFile | aFile fullName ]);
 			yourself.
 	origin ifNotNil: [ aDictionary at: 'origin' put: origin asSpecDictionary ].
 	^ aDictionary

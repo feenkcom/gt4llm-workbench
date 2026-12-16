@@ -4,6 +4,8 @@ I show the cards of a work session in a flow of small tiles, as the GT home show
 Class {
 	#name : 'GtLWorkSessionCardsElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'flow'
@@ -16,6 +18,7 @@ Class {
 { #category : 'initialization' }
 GtLWorkSessionCardsElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	self matchParent.
 	flow := BlElement new
 			layout: BlFlowLayout horizontal;
@@ -27,11 +30,6 @@ GtLWorkSessionCardsElement >> initialize [
 ]
 
 { #category : 'updating' }
-GtLWorkSessionCardsElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateCards ]
-]
-
-{ #category : 'updating' }
 GtLWorkSessionCardsElement >> updateCards [
 	flow
 		removeChildren;
@@ -39,13 +37,14 @@ GtLWorkSessionCardsElement >> updateCards [
 				collect: [ :each | GtLWorkSessionCardElement new card: each ])
 ]
 
+{ #category : 'updating' }
+GtLWorkSessionCardsElement >> updateFor: theAspects [
+	self updateCards
+]
+
 { #category : 'accessing' }
 GtLWorkSessionCardsElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
+	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateCards
 ]

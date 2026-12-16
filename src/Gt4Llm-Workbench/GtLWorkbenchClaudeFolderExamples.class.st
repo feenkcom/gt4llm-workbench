@@ -79,7 +79,7 @@ GtLWorkbenchClaudeFolderExamples >> claudeFolderSettingIsAnAbsolutePathOrInsideT
 	self
 		assert: (aRead settings refusedValueOf: #claudeFolder)
 		equals: 'settings.json has "claude-custom", not an absolute path or ~/… inside the agent home: the default (empty) is used and written at the next save'.
-	self assert: aRead defaultClaudeConfigDirectory isNil.
+	self assert: aRead defaultClaudeFolder isNil.
 	^ aRead settings
 ]
 
@@ -117,7 +117,7 @@ GtLWorkbenchClaudeFolderExamples >> claudeTextsNameTheClaudeSettingsAndCodexKeep
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
 		assert: (aRequest useClaudeSetupChoice: #bedrock) lastRefusal text
-		equals: 'the Claude settings type Bedrock (#bedrock) is not offered by this workbench (the setting claudeSignInTypes): choose one of #none, or set it from a script with useClaudeSetup:'.
+		equals: 'the Claude settings type Bedrock (bedrock) is not offered by this workbench (the setting claudeSignInTypes): choose one of none, or set it from a script with useClaudeSetup:'.
 	aRequest useClaudeSetup: GtLBedrockClaudeSetup new.
 	self
 		assert: (aRequest notes
@@ -147,9 +147,9 @@ GtLWorkbenchClaudeFolderExamples >> conversationPartNamesTheClaudeFolderItSearch
 		assert: aForm conversationSearchTooltip
 		equals: 'Search the conversations of the Claude folder ~/.claude-custom by title, id or recorded folder, or paste an id'.
 	self
-		assert: aRequest continuableConversations configDirectory
+		assert: aRequest continuableConversations claudeFolder
 		equals: aRequest workbench agentHome / '.claude-custom'.
-	aRequest claudeConfigDirectory: '/Volumes/work/claude'.
+	aRequest claudeFolder: '/Volumes/work/claude'.
 	aForm refresh.
 	self
 		assert: (self textOf: #conversationSearchFolder in: aScripter)
@@ -206,7 +206,7 @@ GtLWorkbenchClaudeFolderExamples >> defaultRequestWritesNoClaudeSettingsAndRemov
 GtLWorkbenchClaudeFolderExamples >> defaultWorkbench [
 	"A workbench with the offer every root starts with: None only."
 
-	^ GtLWorkbenchSignInTypesExamples new defaultWorkbench
+	^ GtLWorkbenchSetupTypesExamples new defaultWorkbench
 ]
 
 { #category : 'examples' }
@@ -223,12 +223,12 @@ GtLWorkbenchClaudeFolderExamples >> editorShowsAFolderNotTypedInsideTheHomeAsTyp
 		assert: (self textOf: #'claude-folder' in: aScripter)
 		equals: '~/.claude-bedrock'.
 	aRequest
-		claudeConfigDirectory: (aWorkbench agentHome / '.claude-custom') fullName.
+		claudeFolder: (aWorkbench agentHome / '.claude-custom') fullName.
 	(aScripter element query // GtLWorkSessionRequestElement) anyOne refresh.
 	self
 		assert: (self textOf: #'claude-folder' in: aScripter)
 		equals: '~/.claude-custom'.
-	aRequest claudeConfigDirectory: '/Volumes/work/claude'.
+	aRequest claudeFolder: '/Volumes/work/claude'.
 	(aScripter element query // GtLWorkSessionRequestElement) anyOne refresh.
 	self
 		assert: (self textOf: #'claude-folder' in: aScripter)
@@ -251,7 +251,7 @@ GtLWorkbenchClaudeFolderExamples >> formKeepsTheClaudeFolderAsItIsTyped [
 		assert: (aScripter element query // #'claude-folder') anyOne text asString
 		equals: '~/.claude-bedrock'.
 	self
-		assert: aRequest claudeAgentKind setup configDirectory
+		assert: aRequest claudeAgentKind setup claudeFolder
 		equals: (aRequest workbench agentHome / '.claude-bedrock') fullName.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -318,14 +318,14 @@ GtLWorkbenchClaudeFolderExamples >> keysOfAnEarlierSetupGoAtTheNextWrite [
 	self assert: aPlan isDone description: [ aPlan summary ].
 	self assert: aFile exists not.
 	aManagerWorkbench := GtLWorkbenchClaudeSettingsExamples new bedrockWorkbench.
-	aManagerFile := (aManagerWorkbench prepareManagerAgentFolderForMcpPort: 8399)
+	aManagerFile := (aManagerWorkbench managerAgent prepareFolderForMcpPort: 8399)
 			directory / '.claude' / 'settings.local.json'.
 	self
 		assert: (((GtLAtomicFile on: aManagerFile) readJson at: 'env')
 				includesKey: 'CLAUDE_CODE_USE_BEDROCK').
 	self
 		assert: (aManagerWorkbench changeSettingAt: #claudeSignInTypes to: 'none') isNil.
-	aManagerWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aManagerWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self assert: aManagerFile exists not.
 	^ aWorkSession
 ]
@@ -390,7 +390,7 @@ GtLWorkbenchClaudeFolderExamples >> loginRunsClaudeOnTheChosenFolderOnlyForNone 
 		assert: (aDefaultLogin scriptFile contents includesSubstring: 'CLAUDE_CONFIG_DIR') not.
 	self
 		assert: (aDefaultLogin scriptFile contents includesSubstring: 'exec env HOME=' , (GtLCommand shellQuoted: aWorkbench agentHome fullName) , ' ''claude''').
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aLogin := aRequest claudeLogin open.
 	self
 		assert: (aLogin scriptFile contents
@@ -414,7 +414,7 @@ GtLWorkbenchClaudeFolderExamples >> newClaudeFolderSaysToLogInFirst [
 	theNotes := [ aRequest notes
 			select: [ :each | each beginsWith: 'the Claude folder ' ] ].
 	self assert: theNotes value isEmpty.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aFolder := aWorkbench agentHome / '.claude-custom'.
 	self
 		assert: theNotes value asArray
@@ -436,7 +436,7 @@ GtLWorkbenchClaudeFolderExamples >> noneIsTheChoiceNameAndSettingsJsonKeepsAgent
 	self
 		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock') isNil.
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none #bedrock).
 	self
 		assert: ((GtLAtomicFile on: aWorkbench layout settingsFile) readJson
@@ -449,7 +449,7 @@ GtLWorkbenchClaudeFolderExamples >> noneIsTheChoiceNameAndSettingsJsonKeepsAgent
 		assert: (aWorkbench changeSettingAt: #codexSignInTypes to: 'plian')
 		equals: 'Codex: sign-in types offered: no sign-in type is named plian: choose among plain, codexHome'.
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none #bedrock).
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	#(#none #agentFolder #plain)
@@ -461,12 +461,12 @@ GtLWorkbenchClaudeFolderExamples >> noneIsTheChoiceNameAndSettingsJsonKeepsAgent
 			memoryWorkbenchWithSettings: (Dictionary new
 					at: 'claudeSignInTypes' put: #('agentFolder' 'future');
 					yourself).
-	aScripter := GtLWorkbenchSignInTypesExamples new settingsScripterOn: aNewer.
+	aScripter := GtLWorkbenchSetupTypesExamples new settingsScripterOn: aNewer.
 	GtLWorkbenchScripterExamples new
 		click: #'setting-claudeSignInTypes-bedrock'
 		in: aScripter.
 	self
-		assert: (aNewer settings signInTypesOf: GtLClaudeCodeAgentKind)
+		assert: (aNewer settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none #future #bedrock).
 	self
 		assert: (aScripter element query // #'refusal-claudeSignInTypes') anyOne text asString
@@ -485,11 +485,11 @@ GtLWorkbenchClaudeFolderExamples >> offerThatNamesPlainReadsAsNoneOnce [
 					at: 'codexSignInTypes' put: #('agentFolder' 'codexHome');
 					yourself).
 	self
-		assert: ((aWorkbench offeredSignInTypeChoicesOf: GtLClaudeCodeAgentKind)
+		assert: ((aWorkbench offeredSetupTypeChoicesOf: GtLClaudeCodeAgentKind)
 				collect: [ :each | each key ]) asArray
 		equals: #(#none #bedrock).
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLCodexAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLCodexAgentKind)
 		equals: #(#codexHome).
 	self assert: (aWorkbench changeSettingAt: #maxRunningImages to: '3') isNil.
 	aJson := (GtLAtomicFile on: aWorkbench layout root / 'settings.json') readJson.
@@ -552,7 +552,7 @@ GtLWorkbenchClaudeFolderExamples >> olderPlainRecordReadsAsNoneWithItsFolder [
 	aKind := GtLAgentKind fromSpecDictionary: (STONJSON fromString: aRecord).
 	aSetup := aKind setup.
 	self assert: aSetup class equals: GtLNoSettingsClaudeSetup.
-	self assert: aSetup configDirectory equals: '/Users/someone/.claude-plain'.
+	self assert: aSetup claudeFolder equals: '/Users/someone/.claude-plain'.
 	self assert: aSetup settingsEntries isEmpty.
 	self assert: aSetup removedVariableNames isEmpty.
 	self assert: (aSetup problemsFor: nil) isEmpty.
@@ -561,7 +561,7 @@ GtLWorkbenchClaudeFolderExamples >> olderPlainRecordReadsAsNoneWithItsFolder [
 			with: '"type":"agentFolder"'.
 	self assert: (STONJSON toString: aKind asSpecDictionary) equals: aNoneRecord.
 	aRequest := GtLWorkbenchExamples new requestIn: self workbench.
-	aRequest claudeConfigDirectory: '/Users/someone/.claude-plain'.
+	aRequest claudeFolder: '/Users/someone/.claude-plain'.
 	self assert: (aRequest useClaudeSetupChoice: #plain) lastRefusal isNil.
 	self assert: aRequest claudeAgentKind setup class equals: GtLNoSettingsClaudeSetup.
 	self
@@ -613,7 +613,7 @@ GtLWorkbenchClaudeFolderExamples >> relativeFolderIsShownAsTyped [
 	<gtLRequirement: 'agent-workbench/request-14.1 agent-workbench/request-14.2 a relative Claude folder, refused at Create, is shown as typed in the Conversation line and the folder text, not as a path under /'>
 	| aRequest aScripter |
 	aRequest := GtLWorkbenchExamples new requestIn: self workbench.
-	aRequest claudeConfigDirectory: '../claude-rel'.
+	aRequest claudeFolder: '../claude-rel'.
 	self assert: aRequest claudeFolderText equals: '../claude-rel'.
 	aScripter := GtLWorkbenchRequestFormExamples new scripterOnFormOf: aRequest.
 	self
@@ -633,7 +633,7 @@ GtLWorkbenchClaudeFolderExamples >> sessionSettingsShowWhenTheOnlyOfferedOneWrit
 	aWorkbench := self defaultWorkbench.
 	aWorkbench exampleFormChoiceClasses: {GtLExampleGatewayClaudeSetup}.
 	aWorkbench settings
-		signInTypesOf: GtLClaudeCodeAgentKind
+		setupTypesOf: GtLClaudeCodeAgentKind
 		put: #(#exampleGateway).
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
@@ -654,7 +654,7 @@ GtLWorkbenchClaudeFolderExamples >> settingsCheckboxesFollowTheOfferOrder [
 	<gtLRequirement: 'agent-workbench/request-14.3 the Settings view shows the Claude settings types checked first, in the order they are offered, so the first checked is visibly the choice of a new work session; an unchecked one goes after the checked ones, and checking it puts it last of them; the description says so'>
 	| aWorkbench aScripter anOrder theNone theBedrock |
 	aWorkbench := self defaultWorkbench.
-	aScripter := GtLWorkbenchSignInTypesExamples new settingsScripterOn: aWorkbench.
+	aScripter := GtLWorkbenchSetupTypesExamples new settingsScripterOn: aWorkbench.
 	theNone := #'setting-claudeSignInTypes-none'.
 	theBedrock := #'setting-claudeSignInTypes-bedrock'.
 	anOrder := [ ({theNone.
@@ -672,7 +672,7 @@ GtLWorkbenchClaudeFolderExamples >> settingsCheckboxesFollowTheOfferOrder [
 	GtLWorkbenchScripterExamples new click: theBedrock in: aScripter.
 	GtLWorkbenchScripterExamples new click: theNone in: aScripter.
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#bedrock).
 	self
 		assert: anOrder value
@@ -680,17 +680,17 @@ GtLWorkbenchClaudeFolderExamples >> settingsCheckboxesFollowTheOfferOrder [
 				theNone}.
 	GtLWorkbenchScripterExamples new click: theNone in: aScripter.
 	self
-		assert: (aWorkbench settings signInTypesOf: GtLClaudeCodeAgentKind)
+		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#bedrock #none).
 	self
 		assert: anOrder value
 		equals: {theBedrock.
 				theNone}.
 	self
-		assert: (GtLClaudeCodeAgentKind signInTypesSettingDescription
+		assert: (GtLClaudeCodeAgentKind setupTypesSettingDescription
 				includesSubstring: 'the first checked is the choice of a new work session').
 	self
-		assert: (GtLClaudeCodeAgentKind signInTypesSettingDescription
+		assert: (GtLClaudeCodeAgentKind setupTypesSettingDescription
 				includesSubstring: 'a type no longer offered').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -732,21 +732,21 @@ GtLWorkbenchClaudeFolderExamples >> switchingTheClaudeSettingsKeepsTheFolderTheC
 	aWorkbench := self workbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aFolder := (aWorkbench agentHome / '.claude-custom') fullName.
 	self
-		assert: aRequest continuableConversations configDirectory fullName
+		assert: aRequest continuableConversations claudeFolder fullName
 		equals: aFolder.
 	self assert: (aRequest useClaudeSetupChoice: #bedrock) lastRefusal isNil.
 	self assert: aRequest claudeAgentKind setup class equals: GtLBedrockClaudeSetup.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	self assert: aRequest loadTheWorkbenchBedrockSettings isNil.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
 	self assert: aRequest claudeAgentKind setup class equals: GtLNoSettingsClaudeSetup.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	self
-		assert: aRequest continuableConversations configDirectory fullName
+		assert: aRequest continuableConversations claudeFolder fullName
 		equals: aFolder.
 	^ aRequest
 ]
@@ -768,15 +768,15 @@ GtLWorkbenchClaudeFolderExamples >> typedClaudeFolderIsJudgedAgainstTheHomeOfThe
 	aRequest := GtLWorkSessionRequest workbench: aWorkbench profile: aProfile.
 	aSetup := [ aRequest claudeAgentKind setup ].
 	aUsed := [ (aRequest claudeAgentKind
-			configDirectoryFor: aRequest spec
+			claudeFolderFor: aRequest spec
 			in: aWorkbench) fullName ].
-	aRequest claudeConfigDirectory: '/profile/home/.claude'.
-	self assert: aSetup value configDirectory isNil.
+	aRequest claudeFolder: '/profile/home/.claude'.
+	self assert: aSetup value claudeFolder isNil.
 	self assert: aUsed value equals: '/profile/home/.claude'.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
-	self assert: aSetup value configDirectory equals: '/profile/home/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
+	self assert: aSetup value claudeFolder equals: '/profile/home/.claude-custom'.
 	self assert: aUsed value equals: '/profile/home/.claude-custom'.
-	aRequest claudeConfigDirectory: '/agents/home/.claude'.
+	aRequest claudeFolder: '/agents/home/.claude'.
 	self assert: aUsed value equals: '/agents/home/.claude'.
 	^ aRequest
 ]
@@ -792,21 +792,21 @@ GtLWorkbenchClaudeFolderExamples >> typedClaudeFolderIsStoredAsAnAbsolutePath [
 	aSetup := [ aRequest claudeAgentKind setup ].
 	#('~' '~/')
 		do: [ :each | 
-			aRequest claudeConfigDirectory: each.
-			self assert: aSetup value configDirectory equals: aHome fullName.
+			aRequest claudeFolder: each.
+			self assert: aSetup value claudeFolder equals: aHome fullName.
 			self assert: (aRequest fileAtTypedPath: each) equals: aHome ].
 	self assert: (aRequest fileAtTypedPath: '~//.aws') equals: aHome / '.aws'.
 	#('~//.claude-custom' '~/.claude-custom')
 		do: [ :each | 
-			aRequest claudeConfigDirectory: each.
+			aRequest claudeFolder: each.
 			self
-				assert: aSetup value configDirectory
+				assert: aSetup value claudeFolder
 				equals: (aHome / '.claude-custom') fullName ].
 	self
 		assert: aSetup value literalEntries asArray
 		equals: {'CLAUDE_CONFIG_DIR' -> (aHome / '.claude-custom') fullName}.
-	aRequest claudeConfigDirectory: 'claude-custom'.
-	self assert: aSetup value configDirectory equals: 'claude-custom'.
+	aRequest claudeFolder: 'claude-custom'.
+	self assert: aSetup value claudeFolder equals: 'claude-custom'.
 	self
 		assert: (aRequest validate
 				anySatisfy: [ :each | each text = 'the Claude folder must be an absolute path: claude-custom' ]).
@@ -822,20 +822,20 @@ GtLWorkbenchClaudeFolderExamples >> typedDefaultClaudeFolderStoresNothingAndSets
 	aHome := aWorkbench agentHome.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aSetup := [ aRequest claudeAgentKind setup ].
-	self assert: aSetup value configDirectory isNil.
+	self assert: aSetup value claudeFolder isNil.
 	{'~/.claude'.
 		(aHome / '.claude') fullName , '/'.
 		'~/x/../.claude'.
 		'~/./.claude/'.
 		(aHome / 'x' / '..' / '.claude') fullName}
 		do: [ :each | 
-			self assert: (aRequest claudeConfigDirectory: each) lastRefusal isNil.
-			self assert: aSetup value configDirectory isNil ].
+			self assert: (aRequest claudeFolder: each) lastRefusal isNil.
+			self assert: aSetup value claudeFolder isNil ].
 	self
 		assert: ((aWorkbench resolvedAgentEnvironmentFor: aRequest spec)
 				includesKey: 'CLAUDE_CONFIG_DIR') not.
 	self
-		assert: (aRequest claudeAgentKind configDirectoryFor: aRequest spec in: aWorkbench)
+		assert: (aRequest claudeAgentKind claudeFolderFor: aRequest spec in: aWorkbench)
 		equals: aHome / '.claude'.
 	self
 		assert: (aSetup value
@@ -899,11 +899,11 @@ GtLWorkbenchClaudeFolderExamples >> useClaudeSetupKeepsTheFolderOfTheRequest [
 	<gtLRequirement: 'agent-workbench/request-14.1 a setup a script gives with useClaudeSetup: keeps the request''s Claude folder unless it has a folder of its own, and Import of the Bedrock settings keeps it too'>
 	| aRequest aFolder anImported |
 	aRequest := GtLWorkbenchExamples new requestIn: self workbench.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aFolder := (aRequest workbench agentHome / '.claude-custom') fullName.
 	self
 		assert: (aRequest useClaudeSetup: GtLBedrockClaudeSetup new) lastRefusal isNil.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	anImported := aRequest workbench layout root fileSystem / 'bedrock-project'.
 	(anImported / '.claude') ensureCreateDirectory.
 	(GtLAtomicFile on: anImported / '.claude' / 'settings.json')
@@ -917,14 +917,14 @@ GtLWorkbenchClaudeFolderExamples >> useClaudeSetupKeepsTheFolderOfTheRequest [
 				yourself).
 	self assert: (aRequest importBedrockSettingsFrom: anImported fullName) isNil.
 	self assert: aRequest claudeAgentKind setup awsRegion equals: 'eu-west-1'.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	self
 		assert: (aRequest
 				useClaudeSetup: (GtLNoSettingsClaudeSetup new
-						configDirectory: '/Volumes/work/claude';
+						claudeFolder: '/Volumes/work/claude';
 						yourself)) lastRefusal isNil.
 	self
-		assert: aRequest claudeAgentKind setup configDirectory
+		assert: aRequest claudeAgentKind setup claudeFolder
 		equals: '/Volumes/work/claude'.
 	^ aRequest
 ]
@@ -936,30 +936,30 @@ GtLWorkbenchClaudeFolderExamples >> useClaudeSetupPassesItsFolderThroughTheFolde
 	| aRequest aHome aGiven |
 	aRequest := GtLWorkbenchExamples new requestIn: self workbench.
 	aHome := aRequest agentHome.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aGiven := GtLNoSettingsClaudeSetup new.
 	aRequest useClaudeSetup: aGiven.
-	self assert: aGiven configDirectory isNil.
+	self assert: aGiven claudeFolder isNil.
 	self
-		assert: aRequest claudeAgentKind setup configDirectory
+		assert: aRequest claudeAgentKind setup claudeFolder
 		equals: (aHome / '.claude-custom') fullName.
-	aGiven configDirectory: (aHome / '.claude') fullName.
+	aGiven claudeFolder: (aHome / '.claude') fullName.
 	aRequest useClaudeSetup: aGiven.
-	self assert: aRequest claudeAgentKind setup configDirectory isNil.
+	self assert: aRequest claudeAgentKind setup claudeFolder isNil.
 	self assert: aRequest claudeAgentKind setup literalEntries isEmpty.
 	aRequest
 		useClaudeSetup: (GtLNoSettingsClaudeSetup new
-				configDirectory: '~/.claude-y';
+				claudeFolder: '~/.claude-y';
 				yourself).
 	self
-		assert: aRequest claudeAgentKind setup configDirectory
+		assert: aRequest claudeAgentKind setup claudeFolder
 		equals: (aHome / '.claude-y') fullName.
 	self
 		assert: (aRequest validate
 				noneSatisfy: [ :each | each text includesSubstring: 'absolute path' ]).
 	aRequest
 		useClaudeSetup: (GtLNoSettingsClaudeSetup new
-				configDirectory: 'claude-y';
+				claudeFolder: 'claude-y';
 				yourself).
 	self
 		assert: (aRequest validate
@@ -974,7 +974,7 @@ GtLWorkbenchClaudeFolderExamples >> workSessionSaysHowClaudeCodeRuns [
 	| aRequest aWorkSession aRow aSetupRows theProperties |
 	aRequest := GtLWorkbenchExamples new requestIn: self workbench.
 	aRequest useClaudeSetupChoice: #none.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	aWorkSession := GtLWorkbenchClaudeSettingsExamples new create: aRequest.
 	aRow := aWorkSession overviewRows
 			detect: [ :each | each label = 'How Claude Code runs' ].
@@ -1036,31 +1036,31 @@ GtLWorkbenchClaudeFolderExamples >> workbenchClaudeFolderIsWhereRequestsAndTheMa
 	<gtLRequirement: 'agent-workbench/request-14.4 the workbench setting claudeFolder (~ for the agent home) is the Claude folder a new request and the manager agent start from; it is applied once, so a request that chose Claude''s default keeps it through a switch of the Claude settings, and a profile that sets CLAUDE_CONFIG_DIR keeps its own folder'>
 	| aWorkbench aFolder aRequest aProfile aSpec |
 	aWorkbench := self workbench.
-	self assert: aWorkbench defaultClaudeConfigDirectory isNil.
+	self assert: aWorkbench defaultClaudeFolder isNil.
 	self
 		assert: (aWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock') isNil.
 	aFolder := (aWorkbench agentHome / '.claude-bedrock') fullName.
-	self assert: aWorkbench defaultClaudeConfigDirectory equals: aFolder.
+	self assert: aWorkbench defaultClaudeFolder equals: aFolder.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	self assert: aRequest claudeAgentKind setup configDirectory equals: aFolder.
+	self assert: aRequest claudeAgentKind setup claudeFolder equals: aFolder.
 	self
-		assert: aWorkbench managerAgent spec agentKind setup configDirectory
+		assert: aWorkbench managerAgent spec agentKind setup claudeFolder
 		equals: aFolder.
-	aRequest claudeConfigDirectory: '~/.claude'.
+	aRequest claudeFolder: '~/.claude'.
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
 	self assert: (aRequest useClaudeSetupChoice: #bedrock) lastRefusal isNil.
-	self assert: aRequest claudeAgentKind setup configDirectory isNil.
+	self assert: aRequest claudeAgentKind setup claudeFolder isNil.
 	aProfile := GtLWorkbenchExamples new fakeProfile.
 	aProfile template agentEnvironment
 		at: 'CLAUDE_CONFIG_DIR'
 		literal: '/elsewhere/.claude-own'.
 	aSpec := aProfile specIn: aWorkbench.
-	self assert: aSpec agentKind setup configDirectory isNil.
+	self assert: aSpec agentKind setup claudeFolder isNil.
 	self
-		assert: (aSpec agentKind configDirectoryFor: aSpec in: aWorkbench) fullName
+		assert: (aSpec agentKind claudeFolderFor: aSpec in: aWorkbench) fullName
 		equals: '/elsewhere/.claude-own'.
 	self assert: (aWorkbench changeSettingAt: #claudeFolder to: '~/.claude') isNil.
-	self assert: aWorkbench defaultClaudeConfigDirectory isNil.
+	self assert: aWorkbench defaultClaudeFolder isNil.
 	^ aWorkbench
 ]
 
@@ -1076,14 +1076,18 @@ GtLWorkbenchClaudeFolderExamples >> workbenchMenuHasNoLoginForABedrockManagerAge
 					menuOf: aWorkbench
 					from: GtLWorkbenchActionTarget)
 			at: #'workbench-log-in-manager-agent'.
-	self assert: aWorkbench managerAgent spec agentKind setup class equals: GtLBedrockClaudeSetup.
+	self
+		assert: aWorkbench managerAgent spec agentKind setup class
+		equals: GtLBedrockClaudeSetup.
 	self assert: (GtLWorkbenchActionsExamples new isDisabled: anAction).
 	self assert: aWorkbench managerAgent claudeLogin isNil.
 	self
+		assert: aWorkbench managerAgent claudeLoginRefusal
+		equals: 'no Claude login: the manager agent runs with Bedrock'.
+	self
 		assert: (GtLWorkbenchActionsExamples new previewOf: anAction)
-		equals: 'the manager agent runs with Bedrock, which has no Claude login'.
+		equals: 'no Claude login'.
 	^ anAction
-
 ]
 
 { #category : 'examples' }

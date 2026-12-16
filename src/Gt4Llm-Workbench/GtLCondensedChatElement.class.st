@@ -1,28 +1,50 @@
 "
-I show a conversation condensed: each prompt and each answer is a bar whose length grows with the size of the message, coloured by who wrote it, with one line of time, tokens and tools. A click opens the turn.
+I show the conversation of a chat model (a GtLConversationChat) condensed: each prompt and each answer is a bar whose length grows with the size of the message, coloured by who wrote it, with one line of time, tokens, tools and the turn's state. As the full chat, I update only when the bars changed, and follow the end only when the user saw the last bar. A click opens the turn.
 "
 Class {
 	#name : 'GtLCondensedChatElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
-		'workSession',
-		'list'
+		'chat',
+		'list',
+		'shownSignature'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'UI'
 }
 
+{ #category : 'accessing' }
+GtLCondensedChatElement >> chat [
+	^ chat
+]
+
+{ #category : 'accessing' }
+GtLCondensedChatElement >> chat: aChat [
+	chat := aChat.
+	self follow: aChat announcer on: GtLConversationChatChanged.
+	self updateMessages
+]
+
 { #category : 'initialization' }
 GtLCondensedChatElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	self
 		matchParent;
 		padding: (BlInsets all: 6).
 	list := BrSimpleList new
 			matchParent;
 			itemStencil: [ GtLCondensedMessageElement new ];
-			itemDataBinder: [ :anElement :aMessage :anIndex | anElement turn: aMessage key role: aMessage value ].
+			itemDataBinder: [ :anElement :aMessage :anIndex | 
+				chat
+					critical: [ anElement
+							turn: aMessage key
+							role: aMessage value
+							at: anIndex
+							state: (chat stateOf: aMessage key) ] ].
 	self
 		addChildren: {BrLabel new
 					id: #condensedEmpty;
@@ -32,6 +54,14 @@ GtLCondensedChatElement >> initialize [
 				list}
 ]
 
+{ #category : 'testing' }
+GtLCondensedChatElement >> isShowingTheLastMessage [
+	| theElements |
+	theElements := self messageElements.
+	theElements ifEmpty: [ ^ true ].
+	^ theElements anySatisfy: [ :each | each index = list items size ]
+]
+
 { #category : 'accessing' }
 GtLCondensedChatElement >> messageElements [
 	^ (list query // GtLCondensedMessageElement) all
@@ -39,42 +69,53 @@ GtLCondensedChatElement >> messageElements [
 
 { #category : 'accessing' }
 GtLCondensedChatElement >> messages [
-	"Each turn's prompt (#user) and answer (#agent), in order; a turn before the first prompt has only an answer."
+	"Each turn's prompt (#user) and answer (#agent), in order, with the turn the agent works on (GtLConversationChat>>#turns); a turn before the first prompt has only an answer."
 
-	^ ((workSession activity
-		ifNil: [ #() ]
-		ifNotNil: [ :anActivity | anActivity turns ])
+	^ (chat turns
 		flatCollect: [ :each | 
-			each prompt
-				ifNil: [ {each -> #agent} ]
-				ifNotNil: [ {each -> #user.
+			each isBeforeFirstPrompt
+				ifTrue: [ {each -> #agent} ]
+				ifFalse: [ {each -> #user.
 						each -> #agent} ] ]) asArray
 ]
 
+{ #category : 'accessing' }
+GtLCondensedChatElement >> signatureOf: theMessages [
+	"What the bars show changes: their number, and the size, tokens, tools and state of the last answer; the state of an earlier one changes only with the text a turn the agent did not end says (chatNoAnswerText)."
+
+	| aTurn |
+	theMessages ifEmpty: [ ^ #() ].
+	aTurn := theMessages last key.
+	^ {theMessages size.
+		aTurn answerSize.
+		aTurn outputTokens.
+		aTurn toolCalls size.
+		aTurn lastTime.
+		chat stateOf: aTurn.
+		chat source chatNoAnswerText}
+]
+
 { #category : 'updating' }
-GtLCondensedChatElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateMessages ]
+GtLCondensedChatElement >> updateFor: theAspects [
+	self updateMessages
 ]
 
 { #category : 'updating' }
 GtLCondensedChatElement >> updateMessages [
-	| theMessages |
-	theMessages := self messages.
+	"As the full chat: rebinds only when the bars changed, and follows the end only when the user saw the last bar before."
+
+	| theMessages aSignature isAtTheEnd |
+	chat
+		critical: [ theMessages := self messages.
+			aSignature := self signatureOf: theMessages ].
+	aSignature = shownSignature ifTrue: [ ^ self ].
+	isAtTheEnd := self isShowingTheLastMessage.
+	shownSignature := aSignature.
 	(self childWithId: #condensedEmpty)
 		visibility: (theMessages isEmpty
 				ifTrue: [ BlVisibility visible ]
 				ifFalse: [ BlVisibility gone ]).
 	list items: theMessages.
-	theMessages ifNotEmpty: [ list scrollToIndex: theMessages size ]
-]
-
-{ #category : 'accessing' }
-GtLCondensedChatElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession announcer unsubscribe: self ].
-	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
-	self updateMessages
+	(isAtTheEnd and: [ theMessages notEmpty ])
+		ifTrue: [ list scrollToIndex: theMessages size ]
 ]

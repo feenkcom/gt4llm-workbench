@@ -1,5 +1,5 @@
 "
-I am how the MCP servers of a run reach Claude Code: the run's own file with --mcp-config, with or without --strict-mcp-config, or the agent folder's .mcp.json, which the workbench writes before each launch. I give the command-line arguments, say whether the ACP request carries the servers, and prepare the folder for a launch. The Claude agent kind holds me (mcpDelivery) and delivers strictly (GtLStrictRunMcpDelivery) unless another is chosen.
+I am how the MCP servers of a run reach the agent: for Claude Code, the run's own file with --mcp-config, with or without --strict-mcp-config, or the agent folder's .mcp.json, which the workbench writes before each launch; for Codex, the mcp_servers tables of its .codex/config.toml (GtLCodexMcpDelivery). I give the command-line arguments, say whether the ACP request carries the servers and which servers I cannot carry in a run mode (problemsOfMcpServers:in:, the one place for both run modes), and prepare the folder for a launch. The agent kind holds me (mcpDelivery) and offers the deliveries made for it (agentKindClass); Claude Code delivers strictly (GtLStrictRunMcpDelivery) unless another is chosen.
 "
 Class {
 	#name : 'GtLMcpDelivery',
@@ -8,6 +8,13 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
+
+{ #category : 'accessing' }
+GtLMcpDelivery class >> agentKindClass [
+	"The agent kind that offers me: Claude Code, unless a subclass says otherwise."
+
+	^ GtLClaudeCodeAgentKind
+]
 
 { #category : 'testing' }
 GtLMcpDelivery class >> isAbstract [
@@ -43,6 +50,13 @@ GtLMcpDelivery >> folderServerNamesOf: theServers [
 { #category : 'accessing' }
 GtLMcpDelivery >> formChoice [
 	^ self subclassResponsibility
+]
+
+{ #category : 'validating' }
+GtLMcpDelivery >> headersHelperRemedy [
+	"What carries a server's headers helper, which the ACP request cannot: for Claude Code, the agent folder's .mcp.json, which the adapter reads, or Claude Code in Terminal."
+
+	^ 'the agent folder''s .mcp.json or Claude Code in Terminal'
 ]
 
 { #category : 'launching' }
@@ -81,6 +95,16 @@ GtLMcpDelivery >> prepareAgentFolderFor: aRun in: aWorkSession [
 	"Writes what the agent folder needs before the run starts. Answers what the Prepare launch step says, empty for nothing."
 
 	^ ''
+]
+
+{ #category : 'validating' }
+GtLMcpDelivery >> problemsOfMcpServers: theServers in: aLaunchMode [
+	"Why I cannot carry some of theServers to the agent in aLaunchMode: through ACP the request carries them when I send them so, and a server that needs more than an ACP server entry is refused; in a terminal what I write carries any."
+
+	(aLaunchMode drivesTheAgentThroughAcp and: [ self sendsServersThroughAcp ])
+		ifFalse: [ ^ #() ].
+	^ (theServers collect: [ :each | each acpRefusalReasonFor: self ])
+		reject: [ :each | each isNil ]
 ]
 
 { #category : 'validating' }

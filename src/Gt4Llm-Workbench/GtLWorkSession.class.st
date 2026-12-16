@@ -36,7 +36,8 @@ Class {
 		'probesStarted',
 		'endsAwaitingAProbe',
 		'endsMutex',
-		'probeFailure'
+		'probeFailure',
+		'chat'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -64,6 +65,25 @@ GtLWorkSession class >> fromDescriptor: aDescriptor in: aWorkbench [
 		yourself
 ]
 
+{ #category : 'agent' }
+GtLWorkSession class >> imageUnblockingOperations [
+	"For a state whose image cannot take a prompt, the operations that unblock it, with what each does; an image that is down names only the first that its state allows."
+
+	^ Dictionary new
+		at: #stopped
+			put: {#continueFromStopped -> 'starts it with the agent'.
+					#retry -> 'completes the creation'.
+					#startImage -> 'starts it'};
+		at: #unresponsive
+			put: {#interruptImage -> 'frees it'.
+					#killImage -> 'ends it'};
+		at: #startupFailed
+			put: {#debugStartup -> 'shows why'.
+					#killImage -> 'ends it'};
+		at: #descriptorProblem put: {#openFolder -> 'shows its folder'};
+		yourself
+]
+
 { #category : 'instance creation' }
 GtLWorkSession class >> newIn: aWorkbench spec: aSpec title: aString [
 	^ self new
@@ -81,6 +101,13 @@ GtLWorkSession class >> problemRowIn: aWorkbench directory: aDirectory problem: 
 		setName: aDirectory basename created: nil;
 		addProblem: aString;
 		yourself
+]
+
+{ #category : 'texts' }
+GtLWorkSession class >> unreadableDescriptorText [
+	"What the Chat and the composer of a work session whose session.json cannot be read both say first."
+
+	^ 'The work session''s session.json cannot be read, so its agent and its conversation are not known'
 ]
 
 { #category : 'accessing' }
@@ -106,7 +133,7 @@ GtLWorkSession >> activityOverviewRows [
 		ifNotNil: [ :anActivity | 
 			{GtLWorkSessionOverviewRow
 					label: 'Now'
-					text: self nowText
+					text: self nowDisplayText
 					object: [ anActivity ].
 				GtLWorkSessionOverviewRow
 					label: 'Context size'
@@ -215,7 +242,7 @@ GtLWorkSession >> agentLaunchChoices [
 							theChoices
 								add: ((GtLAgentLaunch newConversationWith: '') onMcpServiceNamed: each name) ] ] ].
 	(aStatus allows: #resumeAgent)
-		ifTrue: [ theChoices add: (GtLAgentLaunch resumeWith: '') ].
+		ifTrue: [ theChoices add: (GtLAgentLaunch continueConversationWith: '') ].
 	^ theChoices asArray
 ]
 
@@ -223,9 +250,13 @@ GtLWorkSession >> agentLaunchChoices [
 GtLWorkSession >> agentOverviewRows [
 	spec agentKind ifNil: [ ^ #() ].
 	^ {GtLWorkSessionOverviewRow
+			label: 'Agent'
+			text: self status agentStateLabel
+			object: [ agent ].
+		GtLWorkSessionOverviewRow
 			label: 'Conversations'
 			text: self conversationsText
-			object: [ agent ]} , self signInTypeOverviewRows , self originOverviewRows
+			object: [ agent ]} , self setupTypeOverviewRows , self originOverviewRows
 		, {GtLWorkSessionOverviewRow
 					label: 'Resume in a terminal'
 					text: self resumeLine
@@ -248,7 +279,7 @@ GtLWorkSession >> agentSessionProperties [
 GtLWorkSession >> agentSettingsRefusal [
 	"Why neither the agent's settings nor the live agent session may change now; nil when they may."
 
-	workbench isReadOnly ifTrue: [ ^ workbench lease readOnlyReason ].
+	workbench isReadOnly ifTrue: [ ^ workbench readOnlyReason ].
 	self isBusy
 		ifTrue: [ ^ 'an operation runs: change the settings when it has ended' ].
 	^ nil
@@ -283,13 +314,6 @@ GtLWorkSession >> answerPermission: anAnswer thenDo: aBlock [
 	anOperation := self newOperation: #answerPermission with: anAnswer.
 	anOperation whenEnded: aBlock.
 	^ self submit: anOperation
-]
-
-{ #category : 'operations' }
-GtLWorkSession >> answerPermissionFrom: anElement [
-	"Answer permission from the UI: the pending requests and their options open next to anElement, where a click answers."
-
-	^ anElement phlow spawnObject: (GtLPermissionsPage workSession: self)
 ]
 
 { #category : 'accessing' }
@@ -409,8 +433,11 @@ GtLWorkSession >> capabilities [
 	aDictionary addAll: self launchMode capabilities.
 	aDictionary at: #hasConversation put: self currentConversation notNil.
 	aDictionary
-		at: #currentRunHasPrompt
-		put: (self currentRun ifNil: [ false ] ifNotNil: [ :aRun | aRun hasPrompt ]).
+		at: #currentRunWaitsAfterStart
+		put: (self currentRun
+				ifNil: [ true ]
+				ifNotNil: [ :aRun | aRun waitsForAPromptAfterStart ]).
+	aDictionary at: #latestPromptInterrupted put: self isLatestPromptInterrupted.
 	aDictionary at: #hasRuns put: agent hasRuns.
 	aDictionary
 		at: #lastLaunchFailed
@@ -420,22 +447,24 @@ GtLWorkSession >> capabilities [
 		put: (installation notNil and: [ installation isOwnedByWorkSession ]).
 	aDictionary at: #hasWindowedVm put: spec vmMode = #interactive.
 	aDictionary at: #hasGatheredChanges put: self latestGatheredChanges notNil.
+	aDictionary at: #endedCreation put: self endedCreationText.
 	^ aDictionary
 ]
 
 { #category : 'agent' }
 GtLWorkSession >> captureIdentity [
-	"Called only by the monitor, under my mutex, while my current run awaits its id: the agent kind finds it in its own files; once found it is persisted at once, as a hook record's would be."
+	"Called only by the monitor, under my mutex, while my current run awaits its id: the agent kind finds it in its own files; once found it is persisted at once, as a hook record's would be. Answers whether it found it, for the monitor to announce (GtLWorkbenchMonitor>>#announce:of:)."
 
 	| aRun |
 	aRun := self currentRun.
-	(spec agentKind capturedIdentityOf: aRun in: self)
+	^ (spec agentKind capturedIdentityOf: aRun in: self)
+		ifNil: [ false ]
 		ifNotNil: [ :anIdAndFile | 
 			(self conversationOf: aRun)
 				captureId: anIdAndFile key
 				transcriptFile: anIdAndFile value.
 			self isReadOnly ifFalse: [ self writeDescriptor ].
-			self announceAspect: #agent ]
+			true ]
 ]
 
 { #category : 'agent' }
@@ -459,16 +488,64 @@ GtLWorkSession >> changeClaudeSettings: aClaudeCodeSettings [
 ]
 
 { #category : 'code sync' }
-GtLWorkSession >> changeCodeSyncFrom: anElement [
-	"Change workbench code from the UI: the code syncs and what each would do open next to anElement, where a click changes it."
-
-	^ anElement phlow spawnObject: (GtLCodeSyncPage workSession: self)
-]
-
-{ #category : 'code sync' }
 GtLWorkSession >> changeCodeSyncTo: aCodeSync [
 	spec codeSync: aCodeSync specCopy.
 	self writeDescriptor
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chat [
+	"The view model of the current conversation as the Chat, the Timeline and the Last answer tab show it."
+
+	^ chat ifNil: [ chat := GtLConversationChat on: self ]
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatAgentText [
+	^ self status agentLabel
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatConversation [
+	^ self currentConversation
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatIsAgentWorking [
+	^ self status isAgentWorking
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatIsWaitingForPermission [
+	^ self status agentState = #needsPermission
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatNoAgentText [
+	"Why I have no agent, as the Chat says it, or nil. A session.json that cannot be read says nothing of it: the composer below says why and what to do (imageRefusalTextIn:), so the Chat says only what it lacks, and the page says the sentence once."
+
+	| aStatus |
+	aStatus := self status.
+	aStatus state key = #descriptorProblem
+		ifTrue: [ ^ 'No conversation to show: the agent is not known.' ].
+	^ (aStatus capability: #hasAgent)
+		ifTrue: [ nil ]
+		ifFalse: [ 'This work session has no agent, so it has no conversation.' ]
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatNoAnswerText [
+	^ self status noAnswerText
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatNow [
+	^ self now
+]
+
+{ #category : 'chat source' }
+GtLWorkSession >> chatRun [
+	^ self currentRun
 ]
 
 { #category : 'operations' }
@@ -480,13 +557,12 @@ GtLWorkSession >> childrenStoppedBy: anOperation [
 GtLWorkSession >> claudeAgentKind [
 	"The agent kind when it is Claude Code, which has Claude settings; else nil."
 
-	^ spec agentKind
-		ifNotNil: [ :aKind | aKind acceptsClaudeSettings ifTrue: [ aKind ] ifFalse: [ nil ] ]
+	^ spec agentKind ifNotNil: [ :aKind | aKind claudeAgentKind ]
 ]
 
 { #category : 'create' }
 GtLWorkSession >> codeTransfer [
-	^ spec codeTransfer ifNil: [ GtLIndependentCodeTransfer new ]
+	^ spec codeTransfer ifNil: [ GtLNothingAtStartCodeTransfer new ]
 ]
 
 { #category : 'agent' }
@@ -499,24 +575,26 @@ GtLWorkSession >> configurationRecord [
 
 { #category : 'agent' }
 GtLWorkSession >> consumeAgentEvent: anAgentEvent [
-	"Called only by the monitor, under the work session's mutex. The event is applied, persisted, and only then may its record be deleted; it is an observation, so it answers new cached facts at once."
+	"Called only by the monitor, under the work session's mutex. The event is applied and persisted, and only then may its record be deleted; the monitor announces #agent after that (GtLWorkbenchMonitor>>#announce:of:), so a subscriber that fails cannot make it apply the record again. It is an observation, so it answers new cached facts at once. A start event may start a new conversation in the same run (GtLWorkSessionAgent>>#captureStartOf:from:in:)."
 
 	| aRun |
 	aRun := self runWithLaunchId: anAgentEvent launchId.
 	aRun consume: anAgentEvent.
 	anAgentEvent isStart
-		ifTrue: [ (self conversationOf: aRun) captureFrom: anAgentEvent in: workbench layout ].
+		ifTrue: [ aRun := agent
+					captureStartOf: aRun
+					from: anAgentEvent
+					in: workbench layout ].
 	(facts notNil and: [ aRun == self currentRun ])
 		ifTrue: [ facts := facts withLatestAgentEvent: aRun latestEvent ].
-	self isReadOnly ifFalse: [ self writeDescriptor ].
-	self announceAspect: #agent
+	self isReadOnly ifFalse: [ self writeDescriptor ]
 ]
 
 { #category : 'agent' }
 GtLWorkSession >> contextUsage [
-	"How full the current conversation's context is: as the ACP session reports it, else as the transcript reports it with its window (Codex), else estimated from the transcript's latest context size and the window of the run's Claude settings and the model; nil before the agent used any context."
+	"How full the current conversation's context is: as the ACP session reports it, else as the transcript reports it with its window (Codex), else as the agent kind estimates it (GtLAgentKind>>#estimatedContextUsageOf:settings:); nil before the agent used any context."
 
-	| anActivity aKind theSettings aModel aChoice |
+	| anActivity |
 	anActivity := self activity.
 	((facts ifNotNil: [ :theFacts | theFacts agentLiveness ])
 		ifNotNil: [ :aLiveness | aLiveness contextUsage ])
@@ -535,20 +613,17 @@ GtLWorkSession >> contextUsage [
 				from: 'the agent''s transcript')
 				activity: anActivity;
 				yourself ].
-	aKind := self claudeAgentKind ifNil: [ ^ nil ].
-	theSettings := self runAgentSettings ifNil: [ aKind settings ].
-	aModel := anActivity latestModel
-			ifNil: [ theSettings model ifNil: [ aKind setup defaultModelAlias ] ].
-	aChoice := aKind setup modelChoices
-			detect: [ :each | each matches: aModel ]
-			ifNone: [ nil ].
-	^ (GtLContextUsage
-		used: anActivity contextSize
-		of: (theSettings contextWindowFor: aChoice)
-		estimated: true
-		from: 'transcript and the run''s settings')
-		activity: anActivity;
-		yourself
+	^ (spec agentKind
+		ifNotNil: [ :aKind | aKind estimatedContextUsageOf: anActivity settings: self runAgentSettings ])
+		ifNotNil: [ :aUsage | 
+			aUsage
+				activity: anActivity;
+				yourself ]
+]
+
+{ #category : 'api' }
+GtLWorkSession >> continueConversationWith: aPrompt [
+	^ self launch: (GtLAgentLaunch continueConversationWith: aPrompt)
 ]
 
 { #category : 'channel' }
@@ -648,14 +723,6 @@ GtLWorkSession >> currentRun [
 ]
 
 { #category : 'operations' }
-GtLWorkSession >> debugStartupFrom: anElement [
-	| anOperation |
-	anOperation := self submitOperation: #debugStartup.
-	anElement phlow spawnObject: self startupFailure.
-	^ anOperation
-]
-
-{ #category : 'operations' }
 GtLWorkSession >> delete [
 	^ self submitOperation: #delete
 ]
@@ -712,13 +779,6 @@ GtLWorkSession >> descriptorOnDisk [
 		do: [ :anError | anError return: nil ]
 ]
 
-{ #category : 'descriptor' }
-GtLWorkSession >> descriptorReadsAgain [
-	descriptorReadProblem ifNil: [ ^ self ].
-	descriptorReadProblem := nil.
-	self announceAspect: #status
-]
-
 { #category : 'accessing' }
 GtLWorkSession >> descriptorStamp [
 	^ descriptorStamp
@@ -749,6 +809,22 @@ GtLWorkSession >> directory [
 { #category : 'accessing' }
 GtLWorkSession >> directory: aDirectory [
 	directory := aDirectory
+]
+
+{ #category : 'accessing' }
+GtLWorkSession >> endedCreationText [
+	"How the latest Create of this manager ended before it completed: 'creation cancelled at <step>' or 'creation interrupted at <step>', the step when known; nil when it did not end so."
+
+	| aCreate aStep |
+	aCreate := queue history reversed
+			detect: [ :each | each kindKey = #create ]
+			ifNone: [ ^ nil ].
+	(aCreate isCancelled or: [ aCreate isInterrupted ]) ifFalse: [ ^ nil ].
+	aStep := aCreate steps
+			detect: [ :each | #(#cancelled #interrupted) includes: each state ]
+			ifNone: [ nil ].
+	^ 'creation ' , aCreate state
+		, (aStep ifNil: [ '' ] ifNotNil: [ ' at ' , aStep label ])
 ]
 
 { #category : 'private - probes' }
@@ -836,7 +912,7 @@ GtLWorkSession >> failStepWithoutTheLease [
 
 	(workbench mayWrite or: [ GtLCurrentStepRecord value isNil ])
 		ifTrue: [ ^ self ].
-	self error: 'session.json was not written: ' , workbench lease readOnlyReason
+	self error: 'session.json was not written (' , workbench readOnlyRefusal , ')'
 ]
 
 { #category : 'accessing' }
@@ -857,6 +933,13 @@ GtLWorkSession >> followedOperation [
 		ifNotNil: [ :anOperation | anOperation isEndTold ifFalse: [ anOperation ] ]
 ]
 
+{ #category : 'descriptor' }
+GtLWorkSession >> forgetDescriptorReadProblem [
+	descriptorReadProblem ifNil: [ ^ self ].
+	descriptorReadProblem := nil.
+	self announceAspect: #status
+]
+
 { #category : 'actions' }
 GtLWorkSession >> frequentActions [
 	"The toolbar's buttons: the allowed toolbar kinds a user asks for often; the lifecycle kinds are in the Lifecycle menu."
@@ -869,19 +952,6 @@ GtLWorkSession >> gatherChanges [
 	"The manager reads the session's own Epicea changes since its baseline from the installation's ombu files, also of a stopped image; the operation's result is a preview (GtLGatheredChanges) applied selectively in the manager."
 
 	^ self submitOperation: #gatherChanges
-]
-
-{ #category : 'api' }
-GtLWorkSession >> gatherChangesShownFrom: anElement [
-	"Gather from the UI: when the operation is done, its preview opens next to anElement, where the user applies the selected changes."
-
-	^ self gatherChanges
-		whenEnded: [ :anEndedOperation | 
-			anEndedOperation isDone
-				ifTrue: [ BlTaskAction
-						enqueueElement: anElement
-						action: [ anElement phlow spawnObject: anEndedOperation result ] ] ];
-		yourself
 ]
 
 { #category : 'accessing' }
@@ -904,23 +974,29 @@ GtLWorkSession >> gtActionsDropdownFor: anAction [
 				for: self ]
 ]
 
-{ #category : 'views' }
+{ #category : 'gt-extensions' }
 GtLWorkSession >> gtActionsFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Actions';
 		priority: 42;
-		question: 'What can I ask of this work session now, what does each do from its menu, and why is the rest refused?';
+		question: 'What can I ask of this work session now: which operations are allowed, what does each do from its menu, and why is each of the others refused?';
 		items: [ self actions ];
 		column: 'Action'
 			text: [ :each | each label ]
 			width: 180;
-		column: 'From its menu'
+		column: 'Allowed'
+			text: [ :each | 
+				each isAllowed
+					ifTrue: [ 'yes' asRopedText foreground: Color green darker ]
+					ifFalse: [ 'no' asRopedText foreground: Color red ] ]
+			width: 60;
+		column: 'A click'
 			text: [ :each | each menuBehaviourText ]
 			width: 140;
-		column: 'Refused because' text: [ :each | each refusalReason ifNil: [ '' ] ];
+		column: 'Why not'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each whyNotText ];
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ]
-
 ]
 
 { #category : 'gt-extensions' }
@@ -969,7 +1045,7 @@ GtLWorkSession >> gtCancelActionFor: anAction [
 		label: 'Cancel the running operation';
 		id: #'work-session-cancel';
 		priority: 6;
-		menuItemGroup: BrMenuItemGroupConfiguration modification;
+		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Operation);
 		menuDisable: [ queue current isNil ];
 		menuItemPreview: [ queue current
 				ifNil: [ 'no operation runs' ]
@@ -986,14 +1062,14 @@ GtLWorkSession >> gtCardsFor: aView [
 	<gtView>
 	^ aView explicit
 		title: 'At a glance';
-		priority: 13;
+		priority: 11;
 		question: 'What is the state of this work session at a glance (context and how it grew, agent, last answer, tool calls by kind, image, code changes), and which object tells more?';
 		stencil: [ GtLWorkSessionCardsElement new workSession: self ]
 ]
 
 { #category : 'views' }
 GtLWorkSession >> gtChatFor: aView [
-	"The element follows the work session itself; a view update would rebuild every turn and lose the scroll position. The tab's content element is the GtLWorkSessionChatElement the toggle switches."
+	"The elements follow the chat model (GtLConversationChat) themselves: a view update would rebuild every turn and lose the scroll position. The tab's content element is the GtLWorkSessionChatElement the toggle switches; the tab makes the toggle again each time it is selected, and the toggle is set to the mode the Chat shows once both are shown (GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:)."
 
 	<gtView>
 	^ aView explicit
@@ -1006,8 +1082,27 @@ GtLWorkSession >> gtChatFor: aView [
 				label: 'Condensed';
 				tooltip: 'Show the chat condensed: a bar per message, as long as the message';
 				id: #'chat-condensed';
+				isActivated: [ :aToggleElement :aTab | 
+					aToggleElement
+						when: BlElementAddedToSceneGraphEvent
+						do: [ :anEvent | 
+							aToggleElement
+								enqueueTask: (BlTaskAction new
+										action: [ GtLWorkSessionChatElement showModeOfTheChatIn: aTab in: aToggleElement ]) ].
+					false ];
 				activatedAction: [ :aButton :aTab | aTab viewContentElement showCondensed ];
 				deactivatedAction: [ :aButton :aTab | aTab viewContentElement showFull ] ]
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkSession >> gtChatModelFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Chat model';
+		priority: 58;
+		question: 'How is the Chat computed: which conversation and run does it show, which turn does the agent work on and why, how many turns in which states, and what is the last answer? The chat''s Turns view lists each turn with its state and why.';
+		object: [ self chat ];
+		view: #gtOverviewFor:
 ]
 
 { #category : 'views' }
@@ -1019,7 +1114,7 @@ GtLWorkSession >> gtClaudeSettingsFor: aView [
 	theEntries ifEmpty: [ ^ aView empty ].
 	^ aView columnedList
 		title: 'Claude settings';
-		priority: 47;
+		priority: 48;
 		question: 'Which keys does this work session''s configuration write into the agent folder''s Claude settings files, from which part of it, which writer of the folder owns each (the manager, a group, a session image), and what does the folder hold for each?';
 		items: [ theEntries ];
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
@@ -1061,16 +1156,17 @@ GtLWorkSession >> gtConversationsFor: aView [
 		items: [ self conversations reversed ];
 		children: [ :each | each treeChildren ];
 		expandAll;
-		column: 'Conversation / run' text: [ :each | each printString ];
+		column: 'Conversation / run'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each printString ]
+			width: 200;
 		column: 'MCP'
 			text: [ :each | each mcpText ]
-			width: 80;
+			width: 60;
 		column: 'Title / outcome'
-			text: [ :each | each outcomeText ]
-			width: 200;
+			stencil: [ :each | GtLViewCells labelWithTooltip: each outcomeText asString ];
 		column: 'Last answer'
-			text: [ :each | each answerText ]
-			width: 200
+			stencil: [ :each | GtLViewCells labelWithTooltip: each answerText asString ]
+			width: 160
 ]
 
 { #category : 'views' }
@@ -1081,7 +1177,7 @@ GtLWorkSession >> gtCopyResumeLineActionFor: anAction [
 		label: 'Copy the resume line';
 		id: #'work-session-copy-resume-line';
 		priority: 12;
-		menuItemGroup: BrMenuItemGroupConfiguration editing;
+		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Agent);
 		menuDisable: [ self resumeLine isNil ];
 		menuItemPreview: [ self resumeLine ifNil: [ 'no conversation to resume' ] ifNotNil: [ '' ] ];
 		action: [ :anElement | Clipboard clipboardText: self resumeLine ]
@@ -1101,7 +1197,7 @@ GtLWorkSession >> gtDescriptorFor: aView [
 	^ aView textEditor
 		title: 'Descriptor';
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 50;
+		priority: 64;
 		question: 'What does session.json persist for this work session?';
 		aptitude: BrGlamorousCodeEditorAptitude;
 		styler: [ JSONParser gtStyler ];
@@ -1135,7 +1231,7 @@ GtLWorkSession >> gtEnvironmentFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Environment';
-		priority: 46;
+		priority: 47;
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
 		question: 'Which environment variables does the agent get, where does each come from, and which does it not get because the manager lacks it or the setup removes it?';
 		items: [ self agentEnvironmentEntries ];
@@ -1154,7 +1250,7 @@ GtLWorkSession >> gtFactsFor: aView [
 	^ aView forward
 		title: 'Facts';
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 31;
+		priority: 60;
 		question: 'What did the last probe observe, from which the state is derived?';
 		object: [ self ];
 		view: #gtFactsOrEmptyStateFor:
@@ -1170,18 +1266,6 @@ GtLWorkSession >> gtFactsOrEmptyStateFor: aView [
 			aView forward
 				object: theFacts;
 				view: #gtFactsFor: ]
-]
-
-{ #category : 'gt-extensions' }
-GtLWorkSession >> gtGatesFor: aView [
-	<gtView>
-	^ aView forward
-		title: 'Gates';
-		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 35;
-		question: 'Which operations may run in the current state, and why are the others refused?';
-		object: [ self status ];
-		view: #gtGatesFor:
 ]
 
 { #category : 'views' }
@@ -1221,7 +1305,7 @@ GtLWorkSession >> gtInterruptedProcessFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Processes';
-		priority: 48;
+		priority: 63;
 		question: 'Which processes of the image need the user: the one the watchdog suspended to make it answer again, and those running evaluated code that its snapshot brought back?';
 		items: [ self processRows ];
 		column: 'Fact'
@@ -1229,12 +1313,16 @@ GtLWorkSession >> gtInterruptedProcessFor: aView [
 			width: 140;
 		column: 'Value' text: [ :each | each value ];
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		actionButtonLabel: 'Resume'
-			tooltip: 'Resume the held processes: the interrupted one and the suspended restored ones (the image may stop answering again)'
-			action: [ :aButton | self resumeHeldProcesses ];
-		actionButtonLabel: 'Terminate'
-			tooltip: 'Terminate the held processes: the interrupted one and the suspended restored ones'
-			action: [ :aButton | self terminateHeldProcesses ]
+		actionStencil: [ :aTab | 
+			self
+				newHeldProcessesButton: 'Resume'
+				tooltip: 'Resume the held processes: the interrupted one and the suspended restored ones (the image may stop answering again)'
+				action: [ self resumeHeldProcesses ] ];
+		actionStencil: [ :aTab | 
+			self
+				newHeldProcessesButton: 'Terminate'
+				tooltip: 'Terminate the held processes: the interrupted one and the suspended restored ones'
+				action: [ self terminateHeldProcesses ] ]
 ]
 
 { #category : 'views' }
@@ -1243,22 +1331,22 @@ GtLWorkSession >> gtJournalFor: aView [
 	^ aView forward
 		title: 'Journal';
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 32;
+		priority: 61;
 		question: 'What happened to this work session, line by line, as journal.jsonl keeps it across manager restarts?';
 		object: [ self journal ];
 		view: #gtLinesFor:
 ]
 
 { #category : 'views' }
-GtLWorkSession >> gtLastResponseFor: aView [
+GtLWorkSession >> gtLastAnswerFor: aView [
 	<gtView>
 	^ aView forward
-		title: 'Last response';
-		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 12;
+		title: 'Last answer';
+		updateWhen: GtLConversationLastAnswerChanged in: [ self chat announcer ];
+		priority: 10;
 		question: 'What did the agent answer last, when, and in which turn?';
-		object: [ self lastResponse ifNil: [ GtLAgentResponse none ] ];
-		view: #gtResponseFor:
+		object: [ self lastAnswer ifNil: [ GtLAgentAnswer none ] ];
+		view: #gtAnswerFor:
 ]
 
 { #category : 'actions' }
@@ -1292,13 +1380,15 @@ GtLWorkSession >> gtMcpServersFor: aView [
 		column: 'Kind'
 			text: [ :each | each kindLabel ]
 			width: 50;
-		column: 'Where' text: [ :each | each whereText ];
+		column: 'Where'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each whereText ]
+			weight: 1;
 		column: 'Served by the image'
 			text: [ :each | each isServedByTheSessionImage ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
 			width: 120;
-		column: 'Tool prefix'
-			text: [ :each | each toolPrefix ]
-			width: 160;
+		column: 'Tool names'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each toolNamesText ]
+			weight: 1;
 		column: 'Enabled'
 			text: [ :each | (each isEnabledIn: spec) ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
 			width: 60
@@ -1325,7 +1415,7 @@ GtLWorkSession >> gtOperationsFor: aView [
 	^ aView columnedList
 		title: 'Operations';
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 30;
+		priority: 62;
 		question: 'Which operations ran on this work session, also before the manager restarted: when, who asked, and how did each end?';
 		items: [ self operations reversed ];
 		column: 'Started'
@@ -1352,13 +1442,13 @@ GtLWorkSession >> gtOverviewFor: aView [
 	^ aView columnedList
 		title: 'Overview';
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 10;
+		priority: 12;
 		question: 'What is this work session, what state is it in, what does its agent do now, and how do I continue it in a terminal?';
 		items: [ self overviewRows ];
 		column: 'Property'
 			text: [ :each | each label ]
 			width: 140;
-		column: 'Value' text: [ :each | each text ifNil: [ '' ] ];
+		column: 'Value' text: [ :each | each displayText ];
 		send: [ :each | each object ]
 ]
 
@@ -1370,7 +1460,7 @@ GtLWorkSession >> gtPlaygroundActionFor: anAction [
 		label: 'Open a playground on the image';
 		id: #'work-session-playground';
 		priority: 13;
-		menuItemGroup: BrMenuItemGroupConfiguration navigation;
+		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Worlds);
 		action: [ :anElement | anElement phlow spawnObject: self imagePlayground ]
 ]
 
@@ -1424,8 +1514,11 @@ GtLWorkSession >> gtWorkFor: aView [
 		priority: 16;
 		question: 'What own work does this session have, where is it kept, and what would Stop image, Kill image or Delete lose now?';
 		items: [ self workRows ];
-		column: 'Work' text: [ :each | each first ] width: 200;
-		column: 'Now' text: [ :each | each second ];
+		column: 'Work'
+			text: [ :each | each first ]
+			width: 200;
+		column: 'Now'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each second asString ];
 		send: [ :each | each third ]
 ]
 
@@ -1433,13 +1526,22 @@ GtLWorkSession >> gtWorkFor: aView [
 GtLWorkSession >> hasAgent [
 	"Whether my spec has an agent; an Image only work session has none."
 
-	^ self status capability: #hasAgent
+	^ self launchMode hasAgent
 ]
 
 { #category : 'agent' }
 GtLWorkSession >> hasConversationWithId: anId [
 	^ agent notNil
 		and: [ agent conversations anySatisfy: [ :each | each conversationId = anId ] ]
+]
+
+{ #category : 'image processes' }
+GtLWorkSession >> hasHeldProcesses [
+	"A process the watchdog interrupted, or a restored one that stays suspended: what Resume and Terminate of the Processes view act on."
+
+	^ self interruptedProcess notNil
+		or: [ self restoredProcesses
+				anySatisfy: [ :each | (each at: 'state' ifAbsent: [ 'running' ]) = 'suspended' ] ]
 ]
 
 { #category : 'testing' }
@@ -1523,6 +1625,32 @@ GtLWorkSession >> imageProcess: anImageProcess [
 ]
 
 { #category : 'agent' }
+GtLWorkSession >> imageRefusalTextIn: aStatus [
+	"The composer's refusal while the image cannot take a prompt: The image …, with the label of the image's state (more precise than the badge's word: a descriptor problem and a failed startup both show the badge Failed), then what unblocks it, by the operations aStatus allows (imageUnblockingOperations)."
+
+	| aPhrase theOffers |
+	aPhrase := {#unresponsive -> 'The image does not respond'.
+			#startupFailed -> 'The image failed to start'.
+			#descriptorProblem -> self class unreadableDescriptorText} asDictionary
+			at: aStatus state key
+			ifAbsent: [ 'The image is not running' ].
+	theOffers := (self class imageUnblockingOperations
+			at: aStatus state key
+			ifAbsent: [ self class imageUnblockingOperations at: #stopped ])
+			select: [ :each | aStatus allows: each key ].
+	aStatus isImageAlive
+		ifFalse: [ theOffers := theOffers first: (theOffers size min: 1) ].
+	^ aPhrase , ' (' , aStatus state label , ')'
+		, (theOffers
+				ifEmpty: [ '.' ]
+				ifNotEmpty: [ ': '
+						, (', or '
+								join: (theOffers
+										collect: [ :each | (workbench registry kindAt: each key) label , ' ' , each value ]))
+						, '.' ])
+]
+
+{ #category : 'agent' }
 GtLWorkSession >> imageToolCallFor: anAgentToolCall [
 	^ GtLImageToolCall forToolCall: anAgentToolCall in: self
 ]
@@ -1573,6 +1701,20 @@ GtLWorkSession >> isBusy [
 	^ queue current notNil
 ]
 
+{ #category : 'agent' }
+GtLWorkSession >> isLatestPromptInterrupted [
+	"Whether the user interrupted the transcript's turn of the current run's latest prompt (an interrupt record after that prompt): the agent waits for the user, also when no hook says so (Claude Code runs none on an interrupt)."
+
+	| aRun aConversation aTurn |
+	aRun := self currentRun ifNil: [ ^ false ].
+	aConversation := (self conversationOf: aRun) ifNil: [ ^ false ].
+	aTurn := aConversation transcript
+			critical: [ aConversation activity turns
+					ifEmpty: [ ^ false ]
+					ifNotEmpty: [ :theTurns | theTurns last ] ].
+	^ aTurn isInterrupted and: [ aRun isTurnOfLatestPrompt: aTurn ]
+]
+
 { #category : 'testing' }
 GtLWorkSession >> isPersisted [
 	^ name notNil
@@ -1602,6 +1744,13 @@ GtLWorkSession >> killImage [
 ]
 
 { #category : 'accessing' }
+GtLWorkSession >> lastAnswer [
+	"The agent's last answer: text, time and turn (a GtLAgentAnswer), or nil before it answered."
+
+	^ agent lastAnswer
+]
+
+{ #category : 'accessing' }
 GtLWorkSession >> lastOutcome [
 	^ lastOutcome
 ]
@@ -1613,11 +1762,9 @@ GtLWorkSession >> lastOutcomeText [
 		ifNotNil: [ :anOperation | '; last outcome: ' , anOperation summary ]
 ]
 
-{ #category : 'agent' }
+{ #category : 'deprecated' }
 GtLWorkSession >> lastResponse [
-	"The agent's last answer: text, time and turn (a GtLAgentResponse), or nil before it answered."
-
-	^ agent lastResponse
+	^ self lastAnswer
 ]
 
 { #category : 'accessing' }
@@ -1640,8 +1787,16 @@ GtLWorkSession >> lastUsed [
 
 { #category : 'transfer' }
 GtLWorkSession >> latestGatheredChanges [
+	"This manager's operations come after the journaled ones (operations): the latest is among them when it ran here, and the journal is read only otherwise."
+
+	| isGathered |
+	isGathered := [ :each | each kindKey = #gatherChanges and: [ each isDone and: [ each result notNil ] ] ].
+	queue history reversed
+		detect: isGathered
+		ifFound: [ :anOperation | ^ anOperation result ]
+		ifNone: [  ].
 	^ self operations reversed
-		detect: [ :each | each kindKey = #gatherChanges and: [ each isDone and: [ each result notNil ] ] ]
+		detect: isGathered
 		ifFound: [ :anOperation | anOperation result ]
 		ifNone: [ nil ]
 ]
@@ -1797,9 +1952,45 @@ GtLWorkSession >> migrateDescriptorIfNeeded [
 		ifTrue: [ self writeDescriptor ]
 ]
 
+{ #category : 'agent' }
+GtLWorkSession >> moveSameSecondTurnEndAfterItsPrompt [
+	"Called only by the monitor, under my mutex, after it consumed hook records or read the transcript: a whole turn within one second has its end recorded before its prompt (GtLAgentRun>>#moveSameSecondTurnEndAfterItsPromptIn:); once the transcript shows it, the end moves after the prompt, and is persisted. Answers whether it moved, for the monitor to announce (GtLWorkbenchMonitor>>#announce:of:)."
+
+	| aRun aConversation |
+	aRun := self currentRun ifNil: [ ^ false ].
+	aConversation := (self conversationOf: aRun) ifNil: [ ^ false ].
+	(aConversation transcript
+		critical: [ aRun
+				moveSameSecondTurnEndAfterItsPromptIn: aConversation activity turns asArray ])
+		ifFalse: [ ^ false ].
+	facts ifNotNil: [ facts := facts withLatestAgentEvent: aRun latestEvent ].
+	self isReadOnly ifFalse: [ self writeDescriptor ].
+	^ true
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> name [
 	^ name
+]
+
+{ #category : 'views' }
+GtLWorkSession >> newHeldProcessesButton: aLabel tooltip: aTooltip action: aBlock [
+	"A button of the Processes view, disabled while no process is held; it checks again when the pointer reaches it."
+
+	| aButton |
+	aButton := BrButton new
+			aptitude: BrGlamorousButtonWithLabelAptitude new
+					+ (BrGlamorousWithExplicitTooltipAptitude text: aTooltip);
+			label: aLabel;
+			id: ('processes-' , aLabel asLowercase) asSymbol;
+			enabled: self hasHeldProcesses;
+			action: [ :aButtonElement | 
+				aBlock value.
+				aButtonElement enabled: self hasHeldProcesses ].
+	aButton
+		when: BlMouseEnterEvent
+		do: [ :anEvent | aButton enabled: self hasHeldProcesses ].
+	^ aButton
 ]
 
 { #category : 'operations' }
@@ -1847,27 +2038,23 @@ GtLWorkSession >> now [
 ]
 
 { #category : 'accessing' }
-GtLWorkSession >> nowText [
-	"What the agent does now: the running tool, its last answer after a turn, or the last prompt."
+GtLWorkSession >> nowDisplayText [
+	"nowText as the views show it, never empty: while the agent works on its first turn, that it waits for the first answer; else a dash."
 
-	| anActivity |
-	anActivity := self activity.
-	(anActivity notNil and: [ anActivity currentTool notNil ])
-		ifTrue: [ ^ anActivity nowText ].
-	self currentRun
-		ifNotNil: [ :aRun | 
-			aRun lastAssistantMessage
-				ifNotNil: [ :aString | 
-					^ 'answered: '
-						, (aString lines ifEmpty: [ '' ] ifNotEmpty: [ :theLines | theLines first ]) ] ].
-	^ self nowTextWithoutAnswer
+	^ self nowText
+		ifEmpty: [ self status isAgentWorking
+				ifTrue: [ 'waiting for the first answer' ]
+				ifFalse: [ '—' ] ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSession >> nowText [
+	^ self chat nowText
 ]
 
 { #category : 'accessing' }
 GtLWorkSession >> nowTextWithoutAnswer [
-	"What the agent does now without its answer, for the list's rows: the running tool or the last prompt. The answer, usually long, is in the Chat and Last response tabs."
-
-	^ self activity ifNil: [ '' ] ifNotNil: [ :anActivity | anActivity nowText ]
+	^ self chat nowTextWithoutAnswer
 ]
 
 { #category : 'journal' }
@@ -1887,17 +2074,14 @@ GtLWorkSession >> offeredMcpServices [
 		reject: [ :each | spec disabledMcpServices includes: each name ]
 ]
 
-{ #category : 'operations' }
-GtLWorkSession >> openFolderFrom: anElement [
-	| anOperation |
-	anOperation := self submitOperation: #openFolder.
-	anElement phlow spawnObject: self directory.
-	^ anOperation
+{ #category : 'api' }
+GtLWorkSession >> openAGtWindow [
+	^ self submitOperation: #openWorld
 ]
 
-{ #category : 'api' }
+{ #category : 'deprecated' }
 GtLWorkSession >> openWorld [
-	^ self submitOperation: #openWorld
+	^ self openAGtWindow
 ]
 
 { #category : 'private - operations' }
@@ -1967,8 +2151,8 @@ GtLWorkSession >> overviewRows [
 			value: self title
 			value: [ self descriptor ].
 		aRow
-			value: 'State'
-			value: self status label
+			value: 'Image'
+			value: self status imageLabel
 			value: [ self status ]} , self activityOverviewRows , self agentOverviewRows
 		, {aRow
 					value: 'Ports'
@@ -1979,7 +2163,7 @@ GtLWorkSession >> overviewRows [
 					value: created
 					value: [ created ].
 				aRow
-					value: 'Image'
+					value: 'Installation'
 					value: installation
 					value: [ installation ].
 				aRow
@@ -2102,6 +2286,11 @@ GtLWorkSession >> processRows [
 					-> 'none suspended by an interrupt, none brought back by the snapshot'} ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSession >> promptFileOf: aRun [
+	^ self fileNamed: 'prompt-' , aRun launchId , '.md'
+]
+
 { #category : 'agent' }
 GtLWorkSession >> promptFor: aPrompt [
 	^ spec managerHooks
@@ -2116,8 +2305,32 @@ GtLWorkSession >> promptLaunch [
 	| theChoices |
 	theChoices := self agentLaunchChoices.
 	^ theChoices
-		detect: [ :each | each isResume ]
+		detect: [ :each | each isContinuation ]
 		ifNone: [ theChoices ifEmpty: [ nil ] ifNotEmpty: [ theChoices first ] ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> promptRefusalText [
+	"Why the Chat's composer cannot send a prompt now, in full, and what unblocks it: an image that cannot take one says what it is, in the badge's word, and the operation that helps (imageRefusalTextIn:); a live agent in a terminal takes its prompts there."
+
+	| aStatus |
+	aStatus := self status.
+	aStatus state key = #descriptorProblem
+		ifTrue: [ ^ self imageRefusalTextIn: aStatus ].
+	(aStatus capability: #hasAgent)
+		ifFalse: [ ^ 'This work session has no agent.' ].
+	workbench isReadOnly ifTrue: [ ^ 'Read-only: ' , workbench readOnlyReason ].
+	(aStatus isAgentRunAlive and: [ (aStatus capability: #canSendInput) not ])
+		ifTrue: [ ^ aStatus isImageAlive
+				ifTrue: [ 'The agent runs in its terminal: prompt it there, or stop it to prompt it from here.' ]
+				ifFalse: [ 'The agent runs in its terminal while the image is down: prompt it there, or stop it; then Continue starts the image with the agent.' ] ].
+	(aStatus isImageAlive
+		and: [ (#(#unresponsive #startupFailed) includes: aStatus state key) not ])
+		ifTrue: [ ^ (aStatus refusalToContinueTheConversation
+				ifNil: [ (self actions detect: [ :each | each key = #resumeAgent ]) refusalReason ])
+				ifNil: [ '' ]
+				ifNotNil: [ :aReason | aReason first asUppercase asString , aReason allButFirst ] ].
+	^ self imageRefusalTextIn: aStatus
 ]
 
 { #category : 'accessing' }
@@ -2125,13 +2338,13 @@ GtLWorkSession >> queue [
 	^ queue
 ]
 
-{ #category : 'agent' }
-GtLWorkSession >> readActivityOf: aConversation maxChunks: aCount [
+{ #category : 'activity' }
+GtLWorkSession >> readTranscriptOf: aConversation maxChunks: aCount [
 	"Called only by the monitor. The activity knows me, so its tool calls can be looked up in my image."
 
 	aConversation activity workSession: self.
 	aConversation findTranscriptWith: spec agentKind in: self.
-	^ aConversation readActivityWith: spec agentKind maxChunks: aCount
+	^ aConversation readTranscriptWith: spec agentKind maxChunks: aCount
 ]
 
 { #category : 'operations' }
@@ -2197,7 +2410,7 @@ GtLWorkSession >> recordProvisioned: aStep [
 
 { #category : 'api' }
 GtLWorkSession >> refreshImage [
-	"Replace the image-side files of a stopped work session; keep the agent folder and the descriptor (GtLImageRefresh)."
+	"Replace the image-side files of a stopped work session; keep the agent folder and the descriptor (GtLImageRefreshStepBuilder)."
 
 	^ self submitOperation: #refreshImage
 ]
@@ -2232,7 +2445,7 @@ GtLWorkSession >> remarkWorldsIfChanged [
 GtLWorkSession >> rename: aTitle [
 	"The user's title wins over the agent's; the monitor re-marks the image's worlds with it. A read-only manager changes nothing and answers why; nil when renamed."
 
-	workbench isReadOnly ifTrue: [ ^ workbench lease readOnlyReason ].
+	workbench isReadOnly ifTrue: [ ^ workbench readOnlyReason ].
 	title := aTitle.
 	self writeDescriptor.
 	self announceAspect: #title.
@@ -2286,9 +2499,9 @@ GtLWorkSession >> restoredProcessesIn: aState [
 		select: [ :each | (each at: 'state' ifAbsent: [ 'running' ]) = aState ]
 ]
 
-{ #category : 'api' }
+{ #category : 'deprecated' }
 GtLWorkSession >> resumeAgent: aPrompt [
-	^ self launch: (GtLAgentLaunch resumeWith: aPrompt)
+	^ self continueConversationWith: aPrompt
 ]
 
 { #category : 'image processes' }
@@ -2370,9 +2583,9 @@ GtLWorkSession >> sendPrompt: aString [
 	(self status allows: #continueFromStopped)
 		ifTrue: [ ^ self
 				submitOperation: #continueFromStopped
-				with: (GtLAgentLaunch resumeWith: aString) ].
+				with: (GtLAgentLaunch continueConversationWith: aString) ].
 	^ self
-		launch: ((self promptLaunch ifNil: [ GtLAgentLaunch resumeWith: '' ])
+		launch: ((self promptLaunch ifNil: [ GtLAgentLaunch continueConversationWith: '' ])
 				withPrompt: aString)
 ]
 
@@ -2436,6 +2649,19 @@ GtLWorkSession >> setupResult: aString [
 	setupResult := aString
 ]
 
+{ #category : 'views - support' }
+GtLWorkSession >> setupTypeOverviewRows [
+	"How the agent runs, and whether the workbench still offers its type: a work session keeps the type it was created with."
+
+	^ (spec agentKind setupLongTextFor: spec in: workbench)
+		ifNil: [ #() ]
+		ifNotNil: [ :aText | 
+			{GtLWorkSessionOverviewRow
+					label: spec agentKind class setupRowLabel
+					text: aText
+					object: [ spec agentKind inspectableSetupFor: spec in: workbench ]} ]
+]
+
 { #category : 'operations' }
 GtLWorkSession >> shutdown [
 	"Stops the agent when it runs, then the image, whatever state between them the work session is in; the folders stay."
@@ -2446,19 +2672,6 @@ GtLWorkSession >> shutdown [
 { #category : 'operations' }
 GtLWorkSession >> shutdownWithoutConfirmation [
 	^ self submitWithoutConfirmation: #shutdown
-]
-
-{ #category : 'views - support' }
-GtLWorkSession >> signInTypeOverviewRows [
-	"How the agent runs, and whether the workbench still offers its type: a work session keeps the type it was created with."
-
-	^ (spec agentKind setupLongTextFor: spec in: workbench)
-		ifNil: [ #() ]
-		ifNotNil: [ :aText | 
-			{GtLWorkSessionOverviewRow
-					label: spec agentKind class setupRowLabel
-					text: aText
-					object: [ spec agentKind inspectableSetupFor: spec in: workbench ]} ]
 ]
 
 { #category : 'private - waiting' }
@@ -2485,7 +2698,7 @@ GtLWorkSession >> specProblems [
 	spec isNil ifTrue: [ ^ #('the descriptor has no spec') ].
 	spec imageSource isNil ifTrue: [ ^ #('the spec has no image source') ].
 	(spec agentKind notNil and: [ spec launchMode isNil ])
-		ifTrue: [ ^ #('the spec has an agent kind but no launch mode') ].
+		ifTrue: [ ^ #('the spec has an agent kind but no run mode') ].
 	^ #()
 ]
 
@@ -2584,6 +2797,14 @@ GtLWorkSession >> submitWithoutConfirmation: aKey [
 				ifNil: [ aPlan refusalWithoutConfirmation ] ]
 ]
 
+{ #category : 'chat source' }
+GtLWorkSession >> subscribeChat: aChat [
+	self announcer weak
+		when: GtLWorkSessionChanged
+		send: #sourceChanged:
+		to: aChat
+]
+
 { #category : 'image processes' }
 GtLWorkSession >> suspendRestoredProcesses [
 	"The processes that were running evaluated code when the image was saved stop, held for Resume or Terminate."
@@ -2597,7 +2818,7 @@ GtLWorkSession >> syncChangesAfter: aCheckpointOrNil [
 
 	^ self
 		submitOperation: #syncChanges
-		with: (GtLSyncRequest after: aCheckpointOrNil)
+		with: (GtLChangesSelection after: aCheckpointOrNil)
 ]
 
 { #category : 'descriptor' }
@@ -2682,9 +2903,23 @@ GtLWorkSession >> toolbarActions [
 		select: [ :each | each kind isToolbarAction and: [ each isAllowed ] ]
 ]
 
+{ #category : 'agent' }
+GtLWorkSession >> turns [
+	^ self chat turns
+]
+
+{ #category : 'accessing' }
+GtLWorkSession >> turnsOf: aConversation [
+	"aConversation's turns as the Timeline shows them: the current conversation's as the Chat shows them, with the turn the agent works on before its transcript shows it (GtLConversationChat>>#turns), another's as its transcript shows them."
+
+	^ aConversation == self chat conversation
+		ifTrue: [ self chat turns ]
+		ifFalse: [ aConversation turns ]
+]
+
 { #category : 'api' }
 GtLWorkSession >> updateImage [
-	"Refresh, replay the saved changes through the code transfer, start the image again (GtLImageRefresh)."
+	"Refresh, replay the saved changes through the code transfer, start the image again (GtLImageRefreshStepBuilder)."
 
 	^ self submitOperation: #updateImage
 ]
@@ -2730,7 +2965,7 @@ GtLWorkSession >> waitForTheEndOf: anOperation until: aDeadline [
 
 { #category : 'waiting' }
 GtLWorkSession >> waitUntilAgentState: anAgentState within: aDuration [
-	"For instance #waitingForYou: the agent finished its task, and lastResponse has its answer; answers my status then (waitUntilState:agentState:within:)."
+	"For instance #waitingForYou: the agent finished its task, and lastAnswer has its answer; answers my status then (waitUntilState:agentState:within:)."
 
 	^ self
 		waitUntilState: nil

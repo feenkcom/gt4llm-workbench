@@ -4,12 +4,15 @@ I draw a GtLWorkSessionTimeline: a time axis on top and one GtLTimelineLaneEleme
 Class {
 	#name : 'GtLTimelineElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'timeline',
 		'list',
 		'axis',
-		'ticks'
+		'ticks',
+		'shownSignature'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -19,6 +22,7 @@ Class {
 { #category : 'initialization' }
 GtLTimelineElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	self
 		matchParent;
 		padding: (BlInsets all: 8);
@@ -48,16 +52,16 @@ GtLTimelineElement >> laneElements [
 
 { #category : 'initialization' }
 GtLTimelineElement >> newLegend [
-	^ BrHorizontalPane new
+	^ BrHorizontalFlow new
 		hMatchParent;
 		vFitContent;
-		cellSpacing: 10;
 		padding: (BlInsets left: GtLTimelineLaneElement labelWidth);
 		addChildren: (GtLTimelineBar kindNames associations
 				collect: [ :aKindAndName | 
 					BrHorizontalPane new
 						fitContent;
 						alignCenterLeft;
+						margin: (BlInsets right: 10);
 						cellSpacing: 3;
 						addChildren: {BlElement new
 									size: 10 @ 10;
@@ -80,16 +84,27 @@ GtLTimelineElement >> newTick: aFractionAndText [
 		aptitude: (BrGlamorousLabelAptitude new
 				fontSize: 10;
 				foreground: Color gray);
-		text: '│' , aFractionAndText value;
+		text: '|' , aFractionAndText value;
 		relocate: (aFractionAndText key * GtLTimelineLaneElement trackWidth) rounded @ 0;
 		id: #timelineTick
 ]
 
-{ #category : 'updating' }
-GtLTimelineElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction
-		enqueueElement: self
-		action: [ self timeline: (GtLWorkSessionTimeline of: workSession) ]
+{ #category : 'accessing' }
+GtLTimelineElement >> signatureOf: aWorkSession [
+	"What the lanes show: per conversation its runs and how they ended, its turns, and the last turn's time and tool calls; a working turn lasts until now."
+
+	^ aWorkSession conversations asArray
+		collect: [ :each | 
+			| theTurns |
+			theTurns := aWorkSession turnsOf: each.
+			{each runs size.
+				(each runs collect: [ :aRun | aRun outcomeText ]) asArray.
+				theTurns size.
+				theTurns
+					ifEmpty: [ nil ]
+					ifNotEmpty: [ {theTurns last lastTime.
+							theTurns last toolCalls size.
+							theTurns last toolCalls count: [ :aCall | aCall hasResult ]} ]} ]
 ]
 
 { #category : 'accessing' }
@@ -102,13 +117,21 @@ GtLTimelineElement >> timeline: aTimeline [
 		items: (aTimeline isEmpty ifTrue: [ #() ] ifFalse: [ aTimeline lanes asArray ])
 ]
 
+{ #category : 'updating' }
+GtLTimelineElement >> updateFor: theAspects [
+	"Builds the timeline again only when what it shows changed."
+
+	| aSignature |
+	aSignature := self signatureOf: workSession.
+	aSignature = shownSignature ifTrue: [ ^ self ].
+	shownSignature := aSignature.
+	self timeline: (GtLWorkSessionTimeline of: workSession)
+]
+
 { #category : 'accessing' }
 GtLTimelineElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
+	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	shownSignature := self signatureOf: aWorkSession.
 	self timeline: (GtLWorkSessionTimeline of: aWorkSession)
 ]

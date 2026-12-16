@@ -11,12 +11,20 @@ Class {
 		'fileSize',
 		'fileModification',
 		'chunkSize',
-		'chunksRead'
+		'chunksRead',
+		'firstBytes'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
+
+{ #category : 'accessing' }
+GtLAgentTranscriptReader class >> firstBytesSize [
+	"How many of the first bytes the reader keeps to notice a file replaced by another one, longer than the bytes it read."
+
+	^ 1024
+]
 
 { #category : 'instance creation' }
 GtLAgentTranscriptReader class >> on: aFile [
@@ -67,10 +75,47 @@ GtLAgentTranscriptReader >> file [
 	^ file
 ]
 
+{ #category : 'gt-extensions' }
+GtLAgentTranscriptReader >> gtReadingFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Reading';
+		priority: 10;
+		question: 'Where in its file is this reader, what is left to read, is a torn last line waiting for its end, and has the file changed since it was read to its end?';
+		items: [ {'File' -> file.
+				'File size'
+					-> (file exists ifTrue: [ file size ] ifFalse: [ 'the file does not exist' ]).
+				'Offset' -> offset.
+				'Remaining bytes' -> self remainingBytes.
+				'Torn last line (bytes)' -> partialLine size.
+				'Chunk size' -> chunkSize.
+				'Chunks read' -> chunksRead.
+				'Size and time at the end of the last full read'
+					-> (fileSize
+							ifNotNil: [ fileSize printString , ' bytes, ' , fileModification printString ]).
+				'Changed since that read' -> self hasChanged} ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 260;
+		column: 'Value'
+			text: [ :each | (each value ifNil: [ '' ]) gtDisplayString ifEmpty: [ '—' ] ];
+		send: [ :each | each value ]
+]
+
 { #category : 'testing' }
 GtLAgentTranscriptReader >> hasChanged [
 	file exists ifFalse: [ ^ false ].
 	^ file size ~= fileSize or: [ file modificationTime ~= fileModification ]
+]
+
+{ #category : 'testing' }
+GtLAgentTranscriptReader >> isReplaced [
+	"Whether the file no longer starts with the bytes I read first: another file took its place. A file written over with the same first bytes is not noticed."
+
+	firstBytes ifNil: [ ^ false ].
+	offset = 0 ifTrue: [ ^ false ].
+	^ (file binaryReadStreamDo: [ :aStream | aStream next: firstBytes size ])
+		~= firstBytes
 ]
 
 { #category : 'accessing' }
@@ -84,7 +129,7 @@ GtLAgentTranscriptReader >> printOn: aStream [
 		nextPutAll: 'Transcript reader at ';
 		print: offset;
 		nextPutAll: ' of ';
-		print: fileSize;
+		print: (fileSize ifNil: [ file exists ifTrue: [ file size ] ifFalse: [ 0 ] ]);
 		nextPutAll: ' bytes, ';
 		print: chunksRead;
 		nextPutAll: ' chunks'
@@ -97,6 +142,8 @@ GtLAgentTranscriptReader >> readChunkInto: anActivity upTo: aSize [
 			binaryReadStreamDo: [ :aStream | 
 				aStream position: offset.
 				aStream next: (chunkSize min: aSize - offset) ].
+	offset = 0
+		ifTrue: [ firstBytes := theBytes first: (theBytes size min: self class firstBytesSize) ].
 	offset := offset + theBytes size.
 	chunksRead := chunksRead + 1.
 	self consumeLinesIn: partialLine , theBytes into: anActivity
@@ -111,12 +158,12 @@ GtLAgentTranscriptReader >> readInto: anActivity [
 
 { #category : 'reading' }
 GtLAgentTranscriptReader >> readInto: anActivity maxChunks: aCount [
-	"Reads at most aCount chunks of the bytes appended since the last call and yields after each: the rest waits for the next call. Answers whether anything was read."
+	"Reads at most aCount chunks of the bytes appended since the last call and yields after each: the rest waits for the next call. A shorter file, or one that no longer starts with the bytes read first, is read again from its start. Answers whether anything was read."
 
 	| aSize theChunks |
 	self hasChanged ifFalse: [ ^ false ].
 	aSize := file size.
-	aSize < offset
+	(aSize < offset or: [ self isReplaced ])
 		ifTrue: [ self reset.
 			anActivity reset ].
 	theChunks := 0.
@@ -140,6 +187,7 @@ GtLAgentTranscriptReader >> remainingBytes [
 GtLAgentTranscriptReader >> reset [
 	offset := 0.
 	partialLine := ByteArray new.
+	firstBytes := nil.
 	fileSize := nil.
 	fileModification := nil.
 	chunksRead := 0

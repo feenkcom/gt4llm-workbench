@@ -10,8 +10,9 @@ Class {
 		'text',
 		'verdict'
 	],
-	#category : 'Gt4Llm-Workbench-Requirements',
-	#package : 'Gt4Llm-Workbench-Requirements'
+	#category : 'Gt4Llm-Workbench-Requirements-Model',
+	#package : 'Gt4Llm-Workbench-Requirements',
+	#tag : 'Model'
 }
 
 { #category : 'instance creation' }
@@ -94,6 +95,17 @@ GtLRequirement >> id [
 ]
 
 { #category : 'accessing' }
+GtLRequirement >> kindName [
+	"The kind of requirement, from the id: request, rule, client."
+
+	| aLocalId |
+	aLocalId := id copyAfter: $/.
+	^ (aLocalId includes: $-)
+		ifTrue: [ aLocalId copyUpToLast: $- ]
+		ifFalse: [ aLocalId ]
+]
+
+{ #category : 'accessing' }
 GtLRequirement >> localIdIn: aCatalog [
 	^ (id beginsWith: aCatalog idPrefix)
 		ifTrue: [ id allButFirst: aCatalog idPrefix size ]
@@ -112,17 +124,6 @@ GtLRequirement >> setId: anId title: aTitle text: aText verdict: aVerdict [
 	title := aTitle.
 	text := aText.
 	verdict := aVerdict
-]
-
-{ #category : 'accessing' }
-GtLRequirement >> sourceName [
-	"The kind of requirement, from the id: request, rule, client."
-
-	| aLocalId |
-	aLocalId := id copyAfter: $/.
-	^ (aLocalId includes: $-)
-		ifTrue: [ aLocalId copyUpToLast: $- ]
-		ifFalse: [ aLocalId ]
 ]
 
 { #category : 'accessing' }

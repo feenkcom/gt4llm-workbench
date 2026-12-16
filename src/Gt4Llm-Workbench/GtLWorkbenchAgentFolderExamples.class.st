@@ -42,7 +42,7 @@ GtLWorkbenchAgentFolderExamples >> newAgentFolderGetsSkillsSubAgentsRulesSetting
 	(aSources / 'no-saves.md') ensureCreateFile
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'Never save the image.' ].
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	aRequest settings configurationParts
+	aRequest draftSpec configurationParts
 		add: (GtLSkillsPart sources: {(aSources / 'gt-examples') fullName});
 		add: (GtLSubAgentsPart sources: {(aSources / 'reviewer.md') fullName});
 		add: (GtLRulesPart sources: {(aSources / 'no-saves.md') fullName});
@@ -125,7 +125,7 @@ GtLWorkbenchAgentFolderExamples >> refreshConfigurationCallsAMergedFileMerged [
 	anExamples := GtLWorkbenchExamples new.
 	aWorkbench := anExamples memoryWorkbench.
 	aRequest := anExamples requestIn: aWorkbench.
-	aRequest settings configurationParts
+	aRequest draftSpec configurationParts
 		add: (GtLSettingsPart
 				settings: (OrderedDictionary new
 						at: 'includeCoAuthoredBy' put: false;

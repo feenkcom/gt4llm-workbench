@@ -34,9 +34,9 @@ GtLClaudeLogin >> directory [
 
 { #category : 'accessing' }
 GtLClaudeLogin >> folderName [
-	"The folder the work session's Claude Code runs with (GtLClaudeCodeAgentKind>>#configDirectoryFor:in:)."
+	"The folder the work session's Claude Code runs with (GtLClaudeCodeAgentKind>>#claudeFolderFor:in:)."
 
-	^ (self agentKind configDirectoryFor: spec in: workbench) fullName
+	^ (self agentKind claudeFolderFor: spec in: workbench) fullName
 ]
 
 { #category : 'views' }
@@ -101,7 +101,7 @@ GtLClaudeLogin >> sessionEntries [
 
 	| anEnvironment |
 	anEnvironment := workbench resolvedAgentEnvironmentFor: spec.
-	^ ((self agentKind setup configDirectory
+	^ ((self agentKind setup claudeFolder
 		ifNil: [ #('HOME' 'CLAUDE_CONFIG_DIR') ]
 		ifNotNil: [ #('HOME') ]) select: [ :each | anEnvironment includesKey: each ])
 		collect: [ :each | each -> (anEnvironment at: each) ]

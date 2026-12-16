@@ -270,7 +270,7 @@ GtLCodeSyncExamples >> statusTellsTheCodeVersionTheImageRuns [
 	aDirectory := GtLWorkbenchSessionExamples new descriptorDirectory.
 	(GtLWorkbenchSessionExamples new
 		startupRunOn: aDirectory
-		binder: GtLFakeServiceBinder new) runOnce.
+		environment: GtLFakeSessionImageEnvironment new) runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus codeVersion equals: self current.
 	aCode := GtLSessionImageCode fromStatus: aStatus.

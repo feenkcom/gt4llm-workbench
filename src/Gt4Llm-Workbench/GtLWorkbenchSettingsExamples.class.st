@@ -10,6 +10,36 @@ Class {
 }
 
 { #category : 'examples' }
+GtLWorkbenchSettingsExamples >> claudeFolderSaysItInTwoSentencesAndLinksItsPage [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 a long setting says what it changes in two sentences, and its cell in the Settings view links the reference page that tells the rest'>
+	| aSetting aCell aLink |
+	aSetting := GtLWorkbenchSettings all
+			detect: [ :each | each key = #claudeFolder ].
+	self assert: (aSetting description allRangesOfSubstring: '. ') size equals: 1.
+	self assert: (aSetting description endsWith: '.').
+	self
+		assert: aSetting referencePageTitle
+		equals: 'Agent Workbench: agents (reference)'.
+	self
+		assert: (aSetting descriptionText
+				endsWith: 'See the page Agent Workbench: agents (reference)').
+	aCell := GtLSettingEditorElement labelCellFor: aSetting.
+	aLink := (aCell query // #'reference-claudeFolder') anyOne.
+	self
+		assert: aLink text asString
+		equals: 'See the page Agent Workbench: agents (reference)'.
+	self
+		assert: (aCell query // #'description-claudeFolder') anyOne text asString
+		equals: aSetting description.
+	self
+		assert: ((GtLSettingEditorElement
+				labelCellFor: (GtLWorkbenchSettings all detect: [ :each | each key = #mcpPortRange ]))
+				query // #'reference-mcpPortRange') all isEmpty.
+	^ aCell
+]
+
+{ #category : 'examples' }
 GtLWorkbenchSettingsExamples >> everySettingRoundTripsThroughSettingsJson [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-11.4 agent-workbench/request-7.7 agent-workbench/request-9.12 agent-workbench/request-9.17 agent-workbench/request-10.15 agent-workbench/request-12.5 agent-workbench/request-14.4 every setting is one object of one list, with its type, label and key in settings.json; a value typed for each one survives the write and the read, and the keys are the ones settings.json always had, with the Bedrock settings of and the three port ranges of, ''s first release with the workbench, and ''s skill pages of the manager agent; the types each agent offers (Claude settings types for Claude Code, sign-in types for Codex) are a setting of settings.json (claudeSignInTypes, codexSignInTypes), and so are whether new Codex runs in Terminal write the workbench''s hooks (codexWritesHooks) and skip their review (codexBypassesHookTrust), and the Claude folder new requests start from (claudeFolder)'>
@@ -152,7 +182,7 @@ GtLWorkbenchSettingsExamples >> typedTextFor: aSetting [
 		GtLTextSettingType -> 'gt-dev'.
 		GtLModelIdsSettingType
 			-> 'opus=eu.anthropic.claude-opus-5-5, haiku=eu.anthropic.claude-haiku-5-5'.
-		GtLSignInTypesSettingType
+		GtLSetupTypesSettingType
 			-> [ {GtLClaudeCodeAgentKind -> 'bedrock, none'.
 					GtLCodexAgentKind -> 'codexHome, plain'} asDictionary
 					at: aSetting type agentKindClass ].

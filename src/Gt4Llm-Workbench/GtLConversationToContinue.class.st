@@ -56,7 +56,7 @@ GtLConversationToContinue >> aliveRunTextOf: aWorkSession for: aRequest [
 
 	aWorkSession isAgentRunAlive ifFalse: [ ^ '' ].
 	^ ', and its agent run is alive'
-		, ((aRequest settings agentKind
+		, ((aRequest draftSpec agentKind
 				ifNotNil: [ :aKind | aKind heldConversationRefusal ])
 				ifNil: [ '' ]
 				ifNotNil: [ :aReason | ' (' , aReason , ')' ])
@@ -217,7 +217,7 @@ GtLConversationToContinue >> problemsFor: aRequest [
 				add: 'the work session ' , aWorkSession name , ' has this conversation'
 						, (self aliveRunTextOf: aWorkSession for: aRequest) , ': continue it in '
 						, aWorkSession name ].
-	aRequest settings agentKind
+	aRequest draftSpec agentKind
 		ifNil: [ theProblems add: 'continuing a conversation needs an agent' ]
 		ifNotNil: [ :aKind | 
 			(aKind canContinue: self)

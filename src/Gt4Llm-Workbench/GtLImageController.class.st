@@ -322,7 +322,7 @@ GtLImageController >> mayAskTheImage [
 
 	^ controlChannel notNil
 		and: [ controlChannel isVerified
-				and: [ workSession facts isNil or: [ workSession facts isUnresponsive not ] ] ]
+				and: [ workSession facts isNil or: [ workSession facts isNotResponding not ] ] ]
 ]
 
 { #category : 'precondition' }

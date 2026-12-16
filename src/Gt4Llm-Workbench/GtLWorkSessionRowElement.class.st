@@ -1,9 +1,11 @@
 "
-I am one row of the workbench list: the work session's colour as a bar at my start, the title with its glance status badge, the state with its reason, what the agent does now (a running tool or the last prompt, never the answer, which the Chat and Last response tabs show), and the ports and creation time; compact (the Start card), only the bar, the title and the state. I subscribe only to my own work session, so a change repaints only me.
+I am one row of the workbench list: the work session's colour as a bar at my start, the title with its glance status badge, the state with its reason (wrapped to two lines, cut with … beyond, and all of it as a tooltip), what the agent does now (a running tool or the last prompt, never the answer, which the Chat and Last answer tabs show), and the ports and creation time; compact (the Start card), only the bar, the title and the state. I subscribe only to my own work session, so a change repaints only me.
 "
 Class {
 	#name : 'GtLWorkSessionRowElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'bar',
@@ -19,6 +21,22 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'UI'
 }
+
+{ #category : 'accessing' }
+GtLWorkSessionRowElement class >> cutStateText: aString [
+	"aString cut with … beyond stateCharacters, so that it fits in two lines; the tooltip gives all of it."
+
+	^ aString size <= self stateCharacters
+		ifTrue: [ aString ]
+		ifFalse: [ (aString first: self stateCharacters - 1) , '…' ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionRowElement class >> stateCharacters [
+	"About two lines of the row's state at the list's width: a longer state is cut, and its tooltip gives all of it."
+
+	^ 100
+]
 
 { #category : 'accessing' }
 GtLWorkSessionRowElement >> badge [
@@ -61,6 +79,7 @@ GtLWorkSessionRowElement >> detailsText [
 { #category : 'initialization' }
 GtLWorkSessionRowElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	repaints := 0.
 	isCompact := false.
 	self
@@ -74,7 +93,6 @@ GtLWorkSessionRowElement >> initialize [
 	bar := GtLWorkSessionBarElement new.
 	badge := GtLGlanceStatusBadgeElement new margin: (BlInsets left: 6).
 	titleLabel := self newLabel: BrGlamorousLabelAptitude new bold.
-	stateLabel := self newLabel: (BrGlamorousLabelAptitude new fontSize: 12).
 	nowLabel := self
 			newLabel: (BrGlamorousLabelAptitude new
 					fontSize: 12;
@@ -97,7 +115,7 @@ GtLWorkSessionRowElement >> initialize [
 										alignCenterLeft;
 										addChildren: {titleLabel.
 												badge}.
-									stateLabel.
+									self newStateLine.
 									nowLabel.
 									detailsLabel}})
 ]
@@ -110,9 +128,28 @@ GtLWorkSessionRowElement >> newLabel: anAptitude [
 		text: ''
 ]
 
-{ #category : 'updating' }
-GtLWorkSessionRowElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateContent ]
+{ #category : 'initialization' }
+GtLWorkSessionRowElement >> newStateLine [
+	"The state wraps to two lines; the line ignores the mouse, so a click selects the row, and the frame around it shows the whole state as a tooltip."
+
+	stateLabel := BrEditor new
+			aptitude: (BrGlamorousRegularEditorAptitude new fontSize: 12);
+			beReadOnlyWithoutSelection;
+			preventMeAndChildrenMouseEvents;
+			padding: BlInsets empty;
+			hMatchParent;
+			vFitContent;
+			text: ''.
+	^ BrFrame new
+		id: #'row-state';
+		hMatchParent;
+		vFitContent;
+		addAptitude: (BrGlamorousWithExplicitTooltipAptitude
+				content: [ BrLabel new
+						aptitude: BrGlamorousLabelAptitude new;
+						padding: (BlInsets all: 5);
+						text: workSession status label ]);
+		addChild: stateLabel
 ]
 
 { #category : 'accessing' }
@@ -146,23 +183,34 @@ GtLWorkSessionRowElement >> titleText [
 
 { #category : 'updating' }
 GtLWorkSessionRowElement >> updateContent [
-	"The line of what the agent does now is left out while it is empty."
+	"The state line says only what the badge does not (GtLGlanceStatus>>#reason), as the header does, and the line of what the agent does now only what the state line does not (GtLGlanceStatus>>#textBesideReason:); both are left out while they are empty."
 
-	| aStatus aNowText |
+	| aStatus aGlanceStatus aNowText |
 	repaints := repaints + 1.
 	aStatus := workSession status.
 	bar appearance: workSession appearance.
-	badge
-		status: (GtLGlanceStatus fromStatus: aStatus activity: workSession activity).
+	aGlanceStatus := GtLGlanceStatus
+			fromStatus: aStatus
+			activity: workSession activity.
+	badge status: aGlanceStatus.
 	titleLabel text: workSession title.
-	stateLabel text: aStatus label.
-	aNowText := workSession nowTextWithoutAnswer.
+	stateLabel
+		text: (self class cutStateText: aGlanceStatus reason);
+		visibility: (aGlanceStatus reason isEmpty
+				ifTrue: [ BlVisibility gone ]
+				ifFalse: [ BlVisibility visible ]).
+	aNowText := aGlanceStatus textBesideReason: workSession nowTextWithoutAnswer.
 	nowLabel
 		text: aNowText;
 		visibility: ((isCompact == true or: [ aNowText isEmpty ])
 				ifTrue: [ BlVisibility gone ]
 				ifFalse: [ BlVisibility visible ]).
 	detailsLabel text: self detailsText
+]
+
+{ #category : 'updating' }
+GtLWorkSessionRowElement >> updateFor: theAspects [
+	self updateContent
 ]
 
 { #category : 'accessing' }
@@ -172,11 +220,7 @@ GtLWorkSessionRowElement >> workSession [
 
 { #category : 'accessing' }
 GtLWorkSessionRowElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
+	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateContent
 ]

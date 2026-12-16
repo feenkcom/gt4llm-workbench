@@ -84,7 +84,7 @@ GtLWorkbenchAgentColorExamples >> continuedRunWithoutAPromptSetsTheColorAgain [
 		lines: {'{"type":"agent-color","agentColor":"' , anAgentColor , '","sessionId":"'
 					, aWorkSession currentConversation conversationId , '"}'}.
 	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession resumeAgent: ''.
+	anOperation := aWorkSession continueConversationWith: ''.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aRun := aWorkSession currentRun.
 	self

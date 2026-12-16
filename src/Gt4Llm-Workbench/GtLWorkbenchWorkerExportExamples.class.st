@@ -79,7 +79,7 @@ GtLWorkbenchWorkerExportExamples >> managerAgentFolderGetsTheProfilesParts [
 		add: (GtLInstructionsPart text: 'You work in a session image.');
 		add: (GtLSubAgentsPart sources: {(aSources / 'reviewer.md') fullName});
 		add: GtLExampleClientPart new.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	aDirectory := aFolder directory.
 	self
 		assert: (aDirectory / '.claude' / 'agents' / 'reviewer.md') contents
@@ -109,13 +109,13 @@ GtLWorkbenchWorkerExportExamples >> managerAgentFolderKeepsEditedPartsAndDropsRe
 		write: anEdited.
 	aTemplate := aWorkbench managerAgent profile template.
 	aTemplate configurationParts removeLast.
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self
 		assert: (aDirectory / '.claude' / 'agents' / 'reviewer.md') contents
 		equals: anEdited.
 	self assert: (aDirectory / '.claude' / 'client-scope.md') exists not.
 	aNote := aWorkbench
-			managerAgentFolderNoteOf: (GtLAgentFolder directory: aDirectory).
+			managerAgent instructionsNoteOf: (GtLAgentFolder directory: aDirectory).
 	self
 		assert: (aNote
 				endsWith: 'kept your edited .claude/agents/reviewer.md: the profile''s parts are not updated there').
@@ -128,14 +128,14 @@ GtLWorkbenchWorkerExportExamples >> managerAgentWithTheFolderDeliveryEnablesItsS
 	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-9.5 a manager agent whose profile reads the MCP servers from the agent folder''s .mcp.json gets its workbench server enabled there (enabledMcpjsonServers), so that Claude in Terminal does not ask to approve it, and its command line has no MCP flag; with the strict default nothing is enabled'>
 	| aWorkbench aDirectory aLocal |
 	aWorkbench := GtLWorkbenchClaudeSettingsExamples new bedrockWorkbench.
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	aDirectory := aWorkbench managerAgentFolder.
 	aLocal := aDirectory / '.claude' / 'settings.local.json'.
 	self
 		assert: ((GtLAtomicFile on: aLocal) readJson includesKey: 'enabledMcpjsonServers') not.
 	aWorkbench managerAgent profile template agentKind
 		mcpDelivery: GtLFolderMcpDelivery new.
-	aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	self
 		assert: ((GtLAtomicFile on: aLocal) readJson at: 'enabledMcpjsonServers') asArray
 		equals: #('workbench').

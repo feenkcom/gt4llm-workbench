@@ -223,7 +223,7 @@ GtLWorkbenchLifecycleExamples >> clientStepPackageIsBootstrapped [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> continueFromStoppedStartsTheImageThenResumesTheConversation [
+GtLWorkbenchLifecycleExamples >> continueFromStoppedStartsTheImageThenContinuesTheConversation [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-9 Continue on a Stopped row is one relaunch: it starts the image, then continues the last conversation on the new image''s MCP service; resumed without a prompt, the agent waits for one'>
 	| aWorkSession aConversation aKind theLabels anOperation |
@@ -472,7 +472,7 @@ GtLWorkbenchLifecycleExamples >> failedStartupStepRecordsItsStack [
 		beforeIndex: 2.
 	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
 		writeJson: aDescriptor asDictionary.
-	(aSessionExamples startupRunOn: aDirectory binder: GtLFakeServiceBinder new)
+	(aSessionExamples startupRunOn: aDirectory environment: GtLFakeSessionImageEnvironment new)
 		runOnce.
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
@@ -571,7 +571,7 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
-		assert: (aRun serviceBinder epiceaLogAccess applied
+		assert: (aRun imageEnvironment epiceaLogAccess applied
 				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #time ] ]).
 	^ aPlan
 ]
@@ -794,7 +794,7 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingKeepsTheWorkForTheNextStart [
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
-		assert: (aRun serviceBinder epiceaLogAccess applied
+		assert: (aRun imageEnvironment epiceaLogAccess applied
 				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #time ] ]).
 	^ aStop
 ]
@@ -927,6 +927,36 @@ GtLWorkbenchLifecycleExamples >> renameReMarksTheWorldsOnce [
 	^ theCalls
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> resourcesAndPortsNameWorkSessionsByTheirTitle [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.8 the Resources and Ports views name each work session by its title, with its folder beside it'>
+	| aWorkSession aWorkbench aResources aPorts aClaim |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkbench := aWorkSession workbench.
+	aResources := aWorkbench gtResourcesFor: GtPhlowEmptyView new.
+	self
+		assert: ((aResources columns first: 3) collect: [ :each | each title ]) asArray
+		equals: #('Work session' 'Folder' 'Image').
+	self
+		assert: (aResources columns first formatComputation cull: aWorkSession) asString
+		equals: aWorkSession title.
+	aPorts := aWorkbench portAllocator gtPortsFor: GtPhlowEmptyView new.
+	self
+		assert: ((aPorts columns collect: [ :each | each title ]) asArray copyFrom: 3 to: 4)
+		equals: #('Work session' 'Folder').
+	aClaim := aWorkbench portAllocator claims
+			detect: [ :each | each workSessionName = aWorkSession name ].
+	self
+		assert: ((aPorts columns at: 3) formatComputation cull: aClaim) asString
+		equals: aWorkSession title.
+	self
+		assert: (aWorkbench portAllocator titleOfWorkSessionNamed: 'session-gone')
+		equals: 'session-gone'.
+	self assert: aWorkSession title ~= aWorkSession name.
+	^ aResources
+]
+
 { #category : 'examples - hooks' }
 GtLWorkbenchLifecycleExamples >> resumeAfterASelfUpdateRunsTheManagerHooksOnTheRestartedImage [
 	<gtExample>
@@ -1049,7 +1079,7 @@ GtLWorkbenchLifecycleExamples >> shutdownStopsTheAgentWithTheStepOfStopAgent [
 	self assert: (aStepOf value: aShutdown) message equals: (aStepOf value: aStop) message.
 	self assert: ((aStepOf value: aShutdown) message beginsWith: '#') not.
 	aShutdown := GtLWorkbenchExamples new stoppedWorkSession in: [ :aWorkSession | 
-			(GtLImageStop workSession: aWorkSession)
+			(GtLImageStopStepBuilder workSession: aWorkSession)
 				in: [ :anImageStop | aWorkSession newOperation: #shutdown building: [ :anOperation | anImageStop addShutdownStepsTo: anOperation ] ] ].
 	aShutdown buildSteps.
 	self assert: (aStepOf value: aShutdown) intent equals: 'stops the live agent run, if there is one'.
@@ -1172,34 +1202,6 @@ GtLWorkbenchLifecycleExamples >> stopOfAStartupFailedImageQuitsWithoutSaving [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> stopPlansAreBuiltByTheImageStopNotByTheWorkSession [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 the steps of Stop image, Kill image and Shut down are built by one plan object, GtLImageStop, and those of Start image, Retry and Continue by GtLImageStart; the registry kinds ask them, and the work session keeps its state, its facts and the controllers the steps use'>
-	| aWorkSession aStop theLabels |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStop := GtLImageStop workSession: aWorkSession.
-	self assert: aStop stopsBySaving.
-	theLabels := [ :aKey | 
-		((GtLWorkSessionAction
-			kind: (aWorkSession workbench registry kindAt: aKey)
-			workSession: aWorkSession) plan steps collect: [ :each | each label ])
-			asArray ].
-	self
-		assert: (theLabels value: #shutdown)
-		equals: #('Stop agent' 'Find the image process' 'Save and quit image' 'Wait until the image process ended').
-	self
-		assert: (theLabels value: #stopImage)
-		equals: #('Save and quit image' 'Wait until the image process ended').
-	self
-		assert: (theLabels value: #killImage)
-		equals: #('Kill image' 'Wait until the image process ended' 'Keep the unsaved work').
-	self
-		assert: (#(#addStopImageStepsTo: #addKillImageStepsTo: #addShutdownStepsTo: #imageSaveRefusal #quitLabel #addStartImageStepsTo: #addInstallationStepsTo: #addRetryStepsTo:)
-				noneSatisfy: [ :each | GtLWorkSession canUnderstand: each ]).
-	^ aStop
-]
-
-{ #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 Stop image saves the image through the control channel by default, as a traced step that waits until the image is gone, so the session''s own work is in the image at its next start'>
@@ -1230,6 +1232,34 @@ GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 				anySatisfy: [ :each | each includesSubstring: 'saved itself and quit' ]).
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self assert: aWorkSession startImage isDone.
+	^ aStop
+]
+
+{ #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> stopStepsAreBuiltByTheImageStopStepBuilderNotByTheWorkSession [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-10.1 the steps of Stop image, Kill image and Shut down are built by one step builder, GtLImageStopStepBuilder, and those of Start image, Retry and Continue by GtLImageStartStepBuilder; the registry kinds ask them, and the work session keeps its state, its facts and the controllers the steps use'>
+	| aWorkSession aStop theLabels |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aStop := GtLImageStopStepBuilder workSession: aWorkSession.
+	self assert: aStop stopsBySaving.
+	theLabels := [ :aKey | 
+		((GtLWorkSessionAction
+			kind: (aWorkSession workbench registry kindAt: aKey)
+			workSession: aWorkSession) plan steps collect: [ :each | each label ])
+			asArray ].
+	self
+		assert: (theLabels value: #shutdown)
+		equals: #('Stop agent' 'Find the image process' 'Save and quit image' 'Wait until the image process ended').
+	self
+		assert: (theLabels value: #stopImage)
+		equals: #('Save and quit image' 'Wait until the image process ended').
+	self
+		assert: (theLabels value: #killImage)
+		equals: #('Kill image' 'Wait until the image process ended' 'Keep the unsaved work').
+	self
+		assert: (#(#addStopImageStepsTo: #addKillImageStepsTo: #addShutdownStepsTo: #imageSaveRefusal #quitLabel #addStartImageStepsTo: #addInstallationStepsTo: #addRetryStepsTo:)
+				noneSatisfy: [ :each | GtLWorkSession canUnderstand: each ]).
 	^ aStop
 ]
 
@@ -1325,7 +1355,7 @@ GtLWorkbenchLifecycleExamples >> syncSurvivesAQuitWithoutSaving [
 			held: GtLHeldChanges new
 			vmSession: GtLEpiceaChangesFile currentVmSessionId printString
 					, '-after-quit'.
-	self assert: aRun serviceBinder epiceaLogAccess applied size equals: 2.
+	self assert: aRun imageEnvironment epiceaLogAccess applied size equals: 2.
 	^ aRun
 ]
 
@@ -1437,7 +1467,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 	aWorkbench := aWorkSession workbench.
 	self
 		assert: (aWorkbench activityValueAt: 'contextSize' of: aWorkSession)
-		equals: ''.
+		equals: '—'.
 	aConversation := GtLAgentConversation
 			fromDictionary: (Dictionary new
 					at: 'conversationId' put: 'c-table';
@@ -1484,7 +1514,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsWhichSessionsAreOlderThanThe
 	self
 		assert: ((aView columns collect: [ :each | each title asString ])
 				reject: [ :each | each isEmpty ]) asArray
-		equals: #('Title' 'Status' 'State' 'Now' 'Context' 'Output tokens' 'Version' 'Ports' 'Created').
+		equals: #('Title' 'Status' 'Image' 'Now' 'Context' 'Output tokens' 'Version' 'Ports' 'Created').
 	^ aView
 ]
 

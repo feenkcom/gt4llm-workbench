@@ -9,7 +9,8 @@ Class {
 		'label',
 		'type',
 		'description',
-		'signInType'
+		'setupType',
+		'referencePageTitle'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -54,14 +55,20 @@ GtLWorkbenchSetting >> descriptionText [
 				nextPutAll: self defaultText;
 				cr;
 				nextPutAll: 'Key in settings.json: ';
-				nextPutAll: self jsonKey ]
+				nextPutAll: self jsonKey.
+			referencePageTitle
+				ifNotNil: [ :aTitle | 
+					aStream
+						cr;
+						nextPutAll: 'See the page ';
+						nextPutAll: aTitle ] ]
 ]
 
 { #category : 'initialization' }
-GtLWorkbenchSetting >> forSignInType: aSignInTypeClass [
-	"A setting of that sign-in type only, such as a Bedrock setting: the Settings view shows it only while the workbench offers the type."
+GtLWorkbenchSetting >> forSetupType: aSetupTypeClass [
+	"A setting of that setup type only, such as a Bedrock setting: the Settings view shows it only while the workbench offers the type."
 
-	signInType := aSignInTypeClass
+	setupType := aSetupTypeClass
 ]
 
 { #category : 'views' }
@@ -76,9 +83,9 @@ GtLWorkbenchSetting >> gtDescriptionFor: aView [
 
 { #category : 'testing' }
 GtLWorkbenchSetting >> isShownIn: aWorkbench [
-	"A setting of one sign-in type shows only while the workbench offers that type; its value stays in settings.json."
+	"A setting of one setup type shows only while the workbench offers that type; its value stays in settings.json."
 
-	^ signInType isNil or: [ aWorkbench offersSignInTypeClass: signInType ]
+	^ setupType isNil or: [ aWorkbench offersSetupTypeClass: setupType ]
 ]
 
 { #category : 'accessing' }
@@ -126,6 +133,24 @@ GtLWorkbenchSetting >> read: aDictionary into: aSettings [
 	self value: (type valueOfJson: aJson) in: aSettings
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchSetting >> referencePage [
+	^ referencePageTitle
+		ifNotNil: [ :aTitle | LeDatabasesRegistry defaultLogicalDatabase pageNamed: aTitle ifAbsent: [ nil ] ]
+]
+
+{ #category : 'initialization' }
+GtLWorkbenchSetting >> referencePage: aTitle [
+	referencePageTitle := aTitle
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSetting >> referencePageTitle [
+	"The Lepiter page that tells more than my description, or nil."
+
+	^ referencePageTitle
+]
+
 { #category : 'writing' }
 GtLWorkbenchSetting >> set: aString in: aSettings [
 	"Answers the reason when aString is refused, else nil after setting it."
@@ -148,8 +173,8 @@ GtLWorkbenchSetting >> setKey: aSelector label: aLabel type: aSettingType descri
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchSetting >> signInType [
-	^ signInType
+GtLWorkbenchSetting >> setupType [
+	^ setupType
 ]
 
 { #category : 'accessing' }

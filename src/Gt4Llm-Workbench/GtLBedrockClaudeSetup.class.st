@@ -376,7 +376,7 @@ GtLBedrockClaudeSetup >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 	^ {'Claude Code through Bedrock needs an AWS region, and neither '
 			, aWorkbench awsConfiguration fileDescription
 			, ' nor the workbench''s Bedrock settings give one: type one here'
-			, ((aWorkbench offersSignInTypeClass: GtLNoSettingsClaudeSetup)
+			, ((aWorkbench offersSetupTypeClass: GtLNoSettingsClaudeSetup)
 					ifTrue: [ ', or choose ' , GtLNoSettingsClaudeSetup formLabel ]
 					ifFalse: [ '' ])}
 ]
@@ -438,7 +438,7 @@ GtLBedrockClaudeSetup >> userSettingsIn: aWorkbench [
 	"The user settings of the agent's Claude folder, which Claude Code reads below the agent folder's."
 
 	| aFile |
-	aFile := (configDirectory
+	aFile := (claudeFolder
 			ifNil: [ GtLClaudeFolder defaultDirectoryIn: aWorkbench agentHome ]
 			ifNotNil: [ :aPath | aWorkbench agentHome fileSystem referenceTo: aPath ])
 			/ 'settings.json'.

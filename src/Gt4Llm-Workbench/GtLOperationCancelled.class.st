@@ -4,7 +4,7 @@ I am signalled inside an operation's process when the operation is cancelled; th
 Class {
 	#name : 'GtLOperationCancelled',
 	#superclass : 'Error',
-	#category : 'Gt4Llm-Workbench-Status',
+	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Status'
+	#tag : 'Operations'
 }

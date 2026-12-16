@@ -134,7 +134,7 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSessionWithAnotherClaudeFolder [
 	| aRequest aWorkSession aFolderPath |
 	aRequest := self requestIn: self bedrockWorkbench.
 	aFolderPath := (aRequest workbench agentHome / '.claude-work') fullName.
-	self assert: (aRequest claudeConfigDirectory: aFolderPath) lastRefusal isNil.
+	self assert: (aRequest claudeFolder: aFolderPath) lastRefusal isNil.
 	aWorkSession := self create: aRequest.
 	self
 		assert: (aWorkSession resolvedAgentEnvironment at: 'CLAUDE_CONFIG_DIR')
@@ -312,7 +312,7 @@ GtLWorkbenchClaudeSettingsExamples >> claudeSettingsViewSaysWhatTheFolderHolds [
 	self assert: aView title equals: 'Claude settings'.
 	anEntry := aView itemsProviderComputation value first.
 	self assert: anEntry fileName equals: 'settings.local.json'.
-	self assert: anEntry origin equals: 'Claude setup (Bedrock)'.
+	self assert: anEntry origin equals: 'Claude settings type (Bedrock)'.
 	self
 		assert: (self statesOf: aWorkSession) values asSet
 		equals: {'as the workbench wrote it'} asSet.
@@ -622,7 +622,7 @@ GtLWorkbenchClaudeSettingsExamples >> formAndScriptMakeTheSameRequest [
 	aScriptRequest := self requestIn: aWorkbench.
 	aScriptRequest
 		useClaudeSetupChoice: #bedrock;
-		claudeConfigDirectory: aFolderPath;
+		claudeFolder: aFolderPath;
 		bedrockAwsProfile: 'gt-test';
 		bedrockAwsRegion: 'eu-west-1';
 		bedrockModelIds: (OrderedDictionary new
@@ -640,7 +640,7 @@ GtLWorkbenchClaudeSettingsExamples >> formAndScriptMakeTheSameRequest [
 		equals: aScriptRequest spec asDictionary.
 	self
 		assert: aFormRequest spec agentKind settings summaryText
-		equals: 'opus · 1M · high · ultracode · plan · German'.
+		equals: 'opus · 1M · high · ultracode · Plan · German'.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -756,7 +756,7 @@ GtLWorkbenchClaudeSettingsExamples >> formSplitsClaudeCodeFromTheModel [
 	self
 		assert: (aForm summaryOf: #claude)
 		equals: '~/.claude · Bedrock · gt-dev · eu-central-1'.
-	self assert: (aForm summaryOf: #model) equals: 'default model · auto · English'.
+	self assert: (aForm summaryOf: #model) equals: 'default model · Auto · English'.
 	self
 		assert: ((aScripter element query // #'section-content-model') anyOne query
 				// #'claude-model-settings') all size
@@ -820,7 +820,7 @@ GtLWorkbenchClaudeSettingsExamples >> imageSourceValueIsShownWithItsChoice [
 	aForms := GtLWorkbenchRequestFormExamples new.
 	aScripter := aForms scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
-	self assert: aRequest settings imageSource formChoice equals: #profile.
+	self assert: aRequest draftSpec imageSource formChoice equals: #profile.
 	self assert: (aForm imageCaptionText beginsWith: 'The profile''s image: ').
 	self assert: (aForms isShown: #imageValue in: aScripter) not.
 	aForms click: #release in: aScripter.
@@ -844,7 +844,7 @@ GtLWorkbenchClaudeSettingsExamples >> managerAgentFolderGetsTheBedrockSettings [
 	<gtLRequirement: 'agent-workbench/request-7.1 agent-workbench/request-7.2 the manager''s own agent folder gets the Bedrock settings when its tools are served and when its agent opens; written again after the workbench''s Bedrock settings changed, the keys it owns follow them (a family whose id the workbench no longer sets takes its region''s id), and a key the user changed or removed stays so'>
 	| aWorkbench aFolder aFile anEnvironment aJson |
 	aWorkbench := self bedrockWorkbench.
-	aFolder := aWorkbench prepareManagerAgentFolderForMcpPort: 8399.
+	aFolder := aWorkbench managerAgent prepareFolderForMcpPort: 8399.
 	aFile := aFolder directory / '.claude' / 'settings.local.json'.
 	aJson := (GtLAtomicFile on: aFile) readJson.
 	anEnvironment := aJson at: 'env'.

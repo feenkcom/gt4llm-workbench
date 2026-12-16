@@ -128,8 +128,8 @@ GtLSendChangesFieldElement >> newToggle: aChoice [
 GtLSendChangesFieldElement >> refreshFor: aRequest [
 	| aTransfer |
 	request := aRequest.
-	aTransfer := request settings codeTransfer
-			ifNil: [ GtLIndependentCodeTransfer new ].
+	aTransfer := request draftSpec codeTransfer
+			ifNil: [ GtLNothingAtStartCodeTransfer new ].
 	suppressed := true.
 	[ (choices query // BrToggle) all
 		do: [ :each | 

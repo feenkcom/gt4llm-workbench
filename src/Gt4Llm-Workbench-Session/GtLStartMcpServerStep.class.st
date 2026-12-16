@@ -36,7 +36,7 @@ GtLStartMcpServerStep >> readSpecParameters: aDictionary [
 GtLStartMcpServerStep >> runIn: aStartupRun [
 	aStartupRun
 		bindService: self serviceName
-		with: [ :aPort | aStartupRun serviceBinder startMcpServerOn: aPort for: aStartupRun ]
+		with: [ :aPort | aStartupRun imageEnvironment startMcpServerOn: aPort for: aStartupRun ]
 ]
 
 { #category : 'accessing' }

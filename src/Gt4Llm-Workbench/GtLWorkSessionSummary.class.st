@@ -198,7 +198,7 @@ GtLWorkSessionSummary >> runModeDescription [
 	^ MAStringDescription new
 		label: 'Run mode';
 		accessor: #runMode;
-		comment: 'terminal or acp, as launchWorkSession takes it; absent without an agent.'
+		comment: 'terminal or acp, as launchWorkSession takes it, or detached for an agent the workbench did not launch; absent without an agent.'
 ]
 
 { #category : 'initialization' }
@@ -227,8 +227,8 @@ GtLWorkSessionSummary >> setWorkSession: aWorkSession [
 	ports := (aWorkSession services
 			collect: [ :each | each name , ':' , each port printString ]) asArray.
 	mcpUrl := aWorkSession currentMcpService ifNotNil: [ :aService | aService url ].
-	lastAnswer := aWorkSession currentRun
-			ifNotNil: [ :aRun | aRun lastAssistantMessage ].
+	lastAnswer := aWorkSession lastAnswer
+			ifNotNil: [ :anAnswer | anAnswer text ifEmpty: [ nil ] ].
 	lastOutcome := aWorkSession lastOutcome
 ]
 

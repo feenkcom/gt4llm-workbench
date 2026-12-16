@@ -350,7 +350,7 @@ GtLWorkbenchAcpScripterExamples >> requestFormAgentChoiceIsFilledByTheProfileAnd
 	self
 		assert: ((self scripters previewTextsOf: aForm) includes: 'Provision the ACP adapter')
 				not.
-	self assert: aForm request settings configurationParts size equals: 1.
+	self assert: aForm request draftSpec configurationParts size equals: 1.
 	aScripter
 		clickStep: [ :aStep | 
 			aStep

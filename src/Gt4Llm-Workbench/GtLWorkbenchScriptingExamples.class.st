@@ -154,7 +154,7 @@ GtLWorkbenchScriptingExamples >> aWorkSessionWithoutAnAgentSaysSo [
 	aWorkSession
 		pendingRequestsThen: [ :theRequests :aRefusal | aReason := aRefusal ].
 	theRunning := ({[ aWorkSession sendPrompt: 'Hello' ].
-			[ aWorkSession resumeAgent: 'Go on.' ].
+			[ aWorkSession continueConversationWith: 'Go on.' ].
 			[ aWorkSession answerPermission: nil ].
 			[ aWorkSession stopAgent ]}
 			collect: [ :anOperation | anOperation value refusalReason ]) asSet.
@@ -217,12 +217,11 @@ GtLWorkbenchScriptingExamples >> activationSaysWhenAnotherManagerHoldsTheRoot [
 			do: [ :aSignal | aSignal messageText ] ]
 		ensure: [ GtLWorkbenchActivation deactivate: aSecond ].
 	self
-		assert: (aRefusal
-				beginsWith: 'not activated: read-only: another manager holds the lease').
+		assert: (aRefusal beginsWith: 'not activated: another GT image manages these sessions').
 	self assert: (aRefusal includesSubstring: 'one manager per root').
 	self
 		assert: (aSecondRefusal
-				beginsWith: 'not activated: read-only: another manager holds the lease').
+				beginsWith: 'not activated: another GT image manages these sessions').
 	^ aRefusal
 ]
 
@@ -273,7 +272,7 @@ GtLWorkbenchScriptingExamples >> anEarlierRefusalNeverDecidesAWait [
 									'timeoutSeconds' -> 60} asDictionary) ].
 	self assert: aRefusedDelete isRefused.
 	self assert: aRefusedStart isRefused.
-	self assert: theSeen equals: 'Running · agent waiting for you'.
+	self assert: theSeen equals: 'Running · agent waiting for your prompt'.
 	self assert: (aSummary at: 'agentState') equals: 'waitingForYou'.
 	self assert: (aSummary at: 'lastAnswer') equals: 'DONE'.
 	^ aSummary
@@ -395,7 +394,7 @@ GtLWorkbenchScriptingExamples >> chooseTheClaudeFolder [
 		assert: (aWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock') isNil.
 	aRequest := aWorkbench newRequest.
 	self assert: aRequest claudeFolderText equals: '~/.claude-bedrock'.
-	aRequest claudeConfigDirectory: '~/.claude-custom'.
+	aRequest claudeFolder: '~/.claude-custom'.
 	self assert: aRequest claudeFolderText equals: '~/.claude-custom'.
 	self
 		assert: (aWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ])) isNil.
@@ -404,7 +403,7 @@ GtLWorkbenchScriptingExamples >> chooseTheClaudeFolder [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchScriptingExamples >> chooseTheSignInTypesAWorkbenchOffers [
+GtLWorkbenchScriptingExamples >> chooseTheSetupTypesAWorkbenchOffers [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.5 a script sets the types a workbench offers per agent: for Claude Code the Claude settings types, the Claude settings it writes, Bedrock offered after None, a Bedrock-only workbench whose new request is Bedrock and refuses None with the reason, the Codex sign-in types, and the Codex hook settings, which a new work session records'>
 	| aWorkbench |
@@ -427,7 +426,7 @@ GtLWorkbenchScriptingExamples >> chooseTheSignInTypesAWorkbenchOffers [
 		equals: GtLBedrockClaudeSetup.
 	self
 		assert: ((aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text
-				includesSubstring: '(#none) is not offered by this workbench').
+				includesSubstring: '(none) is not offered by this workbench').
 	self
 		assert: (aWorkbench changeSettingAt: #codexSignInTypes to: 'plain')
 		equals: nil.
@@ -447,13 +446,13 @@ GtLWorkbenchScriptingExamples >> chooseTheSignInTypesAWorkbenchOffers [
 GtLWorkbenchScriptingExamples >> continueAConversationInANewWorkSession [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-10.7 a script continues a conversation of the Claude folder in a new work session: it lists the conversations the request can continue, chooses one by its id, and Create brings it into the new agent folder'>
-	| aResumeExamples aWorkbench aRequest theConversations anOperation |
-	aResumeExamples := GtLWorkbenchResumeExamples new.
+	| aContinueExamples aWorkbench aRequest theConversations anOperation |
+	aContinueExamples := GtLWorkbenchContinueConversationExamples new.
 	aWorkbench := self workbench.
-	aResumeExamples addConversationsTo: aWorkbench.
+	aContinueExamples addConversationsTo: aWorkbench.
 	aRequest := aWorkbench newRequest.
 	theConversations := aRequest continuableConversations.
-	aRequest continueConversationWithId: aResumeExamples conversationId.
+	aRequest continueConversationWithId: aContinueExamples conversationId.
 	anOperation := aWorkbench create: aRequest.
 	self
 		assert: (theConversations conversations collect: [ :each | each title ]) asSet
@@ -462,7 +461,7 @@ GtLWorkbenchScriptingExamples >> continueAConversationInANewWorkSession [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: anOperation workSession currentConversation conversationId
-		equals: aResumeExamples conversationId.
+		equals: aContinueExamples conversationId.
 	^ anOperation workSession
 ]
 
@@ -540,14 +539,14 @@ GtLWorkbenchScriptingExamples >> everyRefusedEditSaysWhy [
 		addConfigurationPart: aPart.
 	self
 		assert: theRefusals
-		equals: {'no run mode is offered as #claudeInTheCloud: choose one of #terminal, #acp, #noAgent'.
-				'no image source is offered as #nightly: choose one of #localBuild, #release, #copyOfInstallation, #existingInstallation, #profile'.
-				'no window is offered as #fullScreen: choose one of #gtWindow, #windowLater, #headless'.
-				'no MCP delivery is offered as #email: choose one of #strictRunFile, #runFile, #agentFolder'.
-				'no writer of the agent folder is offered as #nobody: choose one of #manager, #sessionImage'.
-				'no permission mode is #yolo: choose one of manual, acceptEdits, auto, plan, dontAsk, bypassPermissions'.
+		equals: {'no run mode is offered as claudeInTheCloud: choose one of terminal, acp, noAgent'.
+				'no image source is offered as nightly: choose one of localBuild, release, copyOfInstallation, existingInstallation, profile'.
+				'no window is offered as fullScreen: choose one of gtWindow, windowLater, headless'.
+				'no MCP delivery is offered as email: choose one of strictRunFile, runFile, agentFolder'.
+				'no writer of the agent folder is offered as nobody: choose one of manager, sessionImage'.
+				'no permission mode is yolo: choose one of manual, acceptEdits, auto, plan, dontAsk, bypassPermissions'.
 				'no effort is ''ultra'': choose one of low, medium, high, xhigh, max'.
-				'no context size is #huge: choose one of #modelDefault, #extended, #standard'.
+				'no context size is huge: choose one of modelDefault, extended, standard'.
 				'no Claude setting named ''model'' can be left to the agent folder: permissionMode, language'.
 				'a port is a whole number from 1 to 65535, not 99999'.
 				'no service is named ''nosuch'': one of mcp, control'.
@@ -706,14 +705,15 @@ GtLWorkbenchScriptingExamples >> refusedEditsAreKeptAsProblems [
 						each text} ]) asArray
 		equals: {{'Claude Code'.
 					'useClaudeSetupChoice:'.
-					'no Claude settings type is offered as #plian: choose one of #bedrock, #none'}}.
+					'no Claude settings type is offered as plian: choose one of bedrock, none'}}.
 	self
 		assert: aRequest validate first printString
-		equals: 'Claude Code: no Claude settings type is offered as #plian: choose one of #bedrock, #none'.
+		equals: 'Claude Code: no Claude settings type is offered as plian: choose one of bedrock, none'.
 	aRefused := aWorkbench create: aRequest.
 	self assert: aRefused isRefused.
 	self
-		assert: (aRefused refusalReason beginsWith: 'no Claude settings type is offered as #plian').
+		assert: (aRefused refusalReason
+				beginsWith: 'no Claude settings type is offered as plian').
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
 	self assert: aRequest validate isEmpty.
 	aCreate := aWorkbench create: aRequest.
@@ -913,10 +913,10 @@ GtLWorkbenchScriptingExamples >> transcriptOf: aWorkSession prompt: aPrompt answ
 		ensureCreateFile;
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
-			{theExamples user: aPrompt at: aDateAndTime}
-				, (theExamples
+			{theExamples records user: aPrompt at: aDateAndTime}
+				, (theExamples records
 						assistant: 'm-' , aDateAndTime asUnixTime printString
-						content: {theExamples text: anAnswer}
+						content: {theExamples records text: anAnswer}
 						context: 1000
 						output: 10
 						at: aDateAndTime + 2 seconds)
@@ -983,7 +983,7 @@ GtLWorkbenchScriptingExamples >> waitForTheAgent [
 	aFailure := self
 			inAProcessOfItsOwn: [ self failureOf: [ aWorkSession waitUntilState: #running within: 1 minute ] ].
 	self assert: (aStatus isInAgentState: #waitingForYou).
-	self assert: aWorkSession lastResponse text equals: 'READY'.
+	self assert: aWorkSession lastAnswer text equals: 'READY'.
 	self
 		assert: aFailure messageText
 		equals: 'the work session cannot reach running: the work session is Stopped · '
@@ -995,7 +995,7 @@ GtLWorkbenchScriptingExamples >> waitForTheAgent [
 { #category : 'examples - agent' }
 GtLWorkbenchScriptingExamples >> waitForTheAnswerOfAPrompt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 after sendPrompt: waitUntilAgentState: first waits for the operation it follows to end and be probed, and the last response it reads then is the new answer, the Stop hook''s while the transcript lags it, the transcript''s turn once the transcript holds it; with the real background scheduler'>
+	<gtLRequirement: 'agent-workbench/request-10.7 after sendPrompt: waitUntilAgentState: first waits for the operation it follows to end and be probed, and the last answer it reads then is the new answer, the Stop hook''s while the transcript lags it, the transcript''s turn once the transcript holds it; with the real background scheduler'>
 	| aWorkSession anAgent theSeen |
 	aWorkSession := self
 			inTheBackground: (self acpWorkSessionThatAnswered: 'OLD ANSWER').
@@ -1016,8 +1016,8 @@ GtLWorkbenchScriptingExamples >> waitForTheAnswerOfAPrompt [
 				aStatus := aWorkSession waitUntilAgentState: #waitingForYou within: 1 minute.
 				{aSend isDone.
 					aStatus isInAgentState: #waitingForYou.
-					aWorkSession lastResponse text.
-					aWorkSession lastResponse turn} ].
+					aWorkSession lastAnswer text.
+					aWorkSession lastAnswer turn} ].
 	(anAgent waitTimeoutMilliseconds: 10000)
 		ifTrue: [ self error: 'the fake agent did not answer' ].
 	self
@@ -1032,8 +1032,8 @@ GtLWorkbenchScriptingExamples >> waitForTheAnswerOfAPrompt [
 		answer: 'NEW **ANSWER**'
 		at: aWorkSession now.
 	aWorkSession workbench monitor readTranscripts.
-	self assert: aWorkSession lastResponse text equals: 'NEW **ANSWER**'.
-	self assert: aWorkSession lastResponse turnNumber equals: 2.
+	self assert: aWorkSession lastAnswer text equals: 'NEW **ANSWER**'.
+	self assert: aWorkSession lastAnswer turnNumber equals: 2.
 	^ aWorkSession
 ]
 

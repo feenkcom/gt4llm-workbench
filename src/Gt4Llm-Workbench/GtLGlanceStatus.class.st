@@ -1,5 +1,5 @@
 "
-I am the glance status of a work session, the one badge that the header, the Sessions list and the Table show, so that the user sees at once what a work session does and whether it needs them: busy, not probed, failed, not responding, starting, stopped, agent unknown, asked you, working, ready for input, done or idle, with a reason. I am derived from the work session's status (state, facts, agent state) and the transcript's running tool by my class-side rules, in order: the first that matches wins. Each kind has a reserved colour that no work session colour of the palette uses, and says which facts it is built from.
+I am the glance status of a work session, the one badge that the header, the Sessions list and the Table show, so that the user sees at once what a work session does and whether it needs them: busy, not probed, failed, incomplete (a creation that was cancelled or interrupted), not responding, starting, stopped, agent unknown, asked you, working, ready for input, done or idle, with a reason: the words the badge does not say, or none. I am derived from the work session's status (state, facts, agent state) and the transcript's running tool by my class-side rules, in order: the first that matches wins. Each kind has a reserved colour that no work session colour of the palette uses, and says which facts it is built from.
 "
 Class {
 	#name : 'GtLGlanceStatus',
@@ -52,7 +52,7 @@ GtLGlanceStatus class >> askedReasonOf: aStatus activity: anActivity [
 	| aTool |
 	aStatus agentState = #needsPermission
 		ifTrue: [ ^ 'the agent waits for your permission' ].
-	(#(#working #starting) includes: aStatus agentState) ifFalse: [ ^ nil ].
+	aStatus isAgentWorking ifFalse: [ ^ nil ].
 	aTool := anActivity ifNotNil: [ anActivity currentTool ].
 	^ (self questionToolNames includes: aTool)
 		ifTrue: [ 'the agent asked you a question (' , aTool , ')' ]
@@ -91,12 +91,12 @@ GtLGlanceStatus class >> failed [
 		key: #failed
 		label: 'Failed'
 		color: '881337'
-		builtFrom: 'the state is Descriptor problem, Startup failed, Conflict, Incomplete or Image down with the agent alive; or the image crashed (its crash facts); or the latest agent launch failed (its outcome)'
+		builtFrom: 'the state is Descriptor problem, Startup failed, Conflict or Image down with the agent alive; or the image crashed (its crash facts); or the latest agent launch failed (its outcome)'
 ]
 
 { #category : 'deriving' }
 GtLGlanceStatus class >> failedStateKeys [
-	^ #(#descriptorProblem #startupFailed #conflict #incomplete #imageDownAgentAlive)
+	^ #(#descriptorProblem #startupFailed #conflict #imageDownAgentAlive)
 ]
 
 { #category : 'deriving' }
@@ -137,6 +137,15 @@ GtLGlanceStatus class >> idle [
 		label: 'Idle'
 		color: '64748B'
 		builtFrom: 'the image runs and no agent run was started'
+]
+
+{ #category : 'statuses' }
+GtLGlanceStatus class >> incomplete [
+	^ self
+		key: #incomplete
+		label: 'Incomplete'
+		color: 'FACC15'
+		builtFrom: 'the state is Incomplete: the installation is not complete, as after a creation that was cancelled or interrupted (the step it stopped at, when this manager ran it)'
 ]
 
 { #category : 'instance creation' }
@@ -180,6 +189,8 @@ GtLGlanceStatus class >> rules [
 		self unknown
 			-> [ :aStatus :anActivity | aStatus facts isNil ifTrue: [ aStatus reason ] ].
 		self failed -> [ :aStatus :anActivity | self failedStateReasonOf: aStatus ].
+		self incomplete
+			-> [ :aStatus :anActivity | aStatus state key = #incomplete ifTrue: [ aStatus reason ] ].
 		self notResponding
 			-> [ :aStatus :anActivity | aStatus state key = #unresponsive ifTrue: [ aStatus reason ] ].
 		self starting
@@ -195,12 +206,12 @@ GtLGlanceStatus class >> rules [
 			-> [ :aStatus :anActivity | self askedReasonOf: aStatus activity: anActivity ].
 		self working
 			-> [ :aStatus :anActivity | 
-				(#(#working #starting) includes: aStatus agentState)
+				aStatus isAgentWorking
 					ifTrue: [ self workingReasonOf: anActivity ] ].
 		self readyForInput
 			-> [ :aStatus :anActivity | 
 				aStatus agentState = #waitingForYou
-					ifTrue: [ 'the agent waits for your prompt' ] ].
+					ifTrue: [ 'waiting for your prompt' ] ].
 		self failed
 			-> [ :aStatus :anActivity | aStatus agentState = #launchFailed ifTrue: [ 'the latest agent launch failed' ] ].
 		self done
@@ -208,7 +219,7 @@ GtLGlanceStatus class >> rules [
 				aStatus agentState = #ended
 					ifTrue: [ 'the agent run ended; the image still runs' ] ].
 		self idle
-			-> [ :aStatus :anActivity | aStatus state label , ': the image runs; no agent run was started' ]}
+			-> [ :aStatus :anActivity | 'no agent run was started' ]}
 ]
 
 { #category : 'statuses' }
@@ -249,9 +260,11 @@ GtLGlanceStatus class >> working [
 
 { #category : 'deriving' }
 GtLGlanceStatus class >> workingReasonOf: anActivity [
+	"The badge says Working: the reason adds only the running tool."
+
 	^ (anActivity ifNotNil: [ anActivity currentTool ])
-		ifNil: [ 'the agent run is alive and has not ended its turn' ]
-		ifNotNil: [ :aTool | 'running ' , aTool ]
+		ifNil: [ '' ]
+		ifNotNil: [ :aTool | 'running ' , (GtLAgentToolCall displayNameOf: aTool) ]
 ]
 
 { #category : 'comparing' }
@@ -328,6 +341,13 @@ GtLGlanceStatus >> setKey: aSymbol label: aString color: aColor builtFrom: aDesc
 { #category : 'initialization' }
 GtLGlanceStatus >> setReason: aString [
 	reason := aString
+]
+
+{ #category : 'accessing' }
+GtLGlanceStatus >> textBesideReason: aText [
+	"aText as a line beside my reason shows it: empty when my reason says it already (the running tool), so that the header and a list row say it once."
+
+	^ (aText isEmptyOrNil or: [ aText = reason ]) ifTrue: [ '' ] ifFalse: [ aText ]
 ]
 
 { #category : 'accessing' }

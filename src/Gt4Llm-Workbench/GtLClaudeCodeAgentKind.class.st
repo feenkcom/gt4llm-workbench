@@ -20,8 +20,8 @@ GtLClaudeCodeAgentKind class >> agentColorNames [
 	^ #('red' 'blue' 'green' 'yellow' 'purple' 'orange' 'pink' 'cyan')
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> defaultSignInTypes [
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> defaultSetupTypes [
 	"None only: the workbench writes no Claude settings for the session, and the form shows no choice of them; Bedrock only where the workbench offers it."
 
 	^ #(#none)
@@ -38,53 +38,43 @@ GtLClaudeCodeAgentKind class >> jsonType [
 	^ 'claudeCode'
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLClaudeCodeAgentKind class >> setupRowLabel [
 	^ 'How Claude Code runs'
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypeNoun [
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> setupTypeNoun [
 	"My setups are not ways to sign in: they are the type of Claude settings the workbench writes for the session, apart from the Claude folder. The one noun of every text that names them."
 
 	^ 'Claude settings type'
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypeRoot [
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> setupTypeRoot [
 	^ GtLClaudeSetup
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypesNoun [
-	"signInTypeNoun for the setting that offers several."
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> setupTypesNoun [
+	"setupTypeNoun for the setting that offers several."
 
 	^ 'Claude settings types'
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypesSettingDescription [
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> setupTypesSettingDescription [
 	^ 'The Claude settings types the workbench can write for a session: what it writes into the Claude settings of a work session''s agent folder (.claude/settings.local.json), apart from the Claude folder Claude Code runs with. The type None (none) writes nothing: the settings of the Claude folder and of the agent folder decide, the provider included; settings.json keeps it as agentFolder, its older name. The type Bedrock (bedrock) writes the Bedrock settings. The New session form and the MCP tools offer the checked types, one checkbox each, in the order shown; at least one stays checked, and the first checked is the choice of a new work session. While only None is checked, the form shows only the Claude folder. A request, profile or work session that uses a type no longer offered keeps it: it is shown as not offered by this workbench, and Create still works; a script sets any type. The settings of a type, such as the Bedrock ones, show here only while it is offered.'
 ]
 
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypesSettingKey [
+{ #category : 'setup types' }
+GtLClaudeCodeAgentKind class >> setupTypesSettingKey [
 	^ #claudeSignInTypes
-]
-
-{ #category : 'sign-in types' }
-GtLClaudeCodeAgentKind class >> signInTypesSettingLabel [
-	^ self formLabel , ': ' , self signInTypesNoun , ' offered'
 ]
 
 { #category : 'tools' }
 GtLClaudeCodeAgentKind class >> toolName [
 	^ 'claude'
-]
-
-{ #category : 'testing' }
-GtLClaudeCodeAgentKind >> acceptsClaudeSettings [
-	^ true
 ]
 
 { #category : 'acp' }
@@ -97,23 +87,39 @@ GtLClaudeCodeAgentKind >> acpClientClassName [
 	^ 'GtLACPClaudeCodeClient'
 ]
 
-{ #category : 'activity' }
-GtLClaudeCodeAgentKind >> activityReaderFor: aConversation [
-	^ GtLClaudeTranscriptReader on: aConversation transcriptFile
-]
-
 { #category : 'testing' }
 GtLClaudeCodeAgentKind >> canRunTheManagerAgent [
 	^ true
 ]
 
+{ #category : 'accessing' }
+GtLClaudeCodeAgentKind >> claudeAgentKind [
+	^ self
+]
+
+{ #category : 'data locations' }
+GtLClaudeCodeAgentKind >> claudeFolderFor: aSpec in: aWorkbench [
+	"The Claude folder an agent of aSpec uses, before a work session exists: the request's."
+
+	| anEnvironment |
+	anEnvironment := aWorkbench resolvedAgentEnvironmentFor: aSpec.
+	^ self setup
+		claudeFolderIn: anEnvironment
+		home: (aWorkbench agentHomeIn: anEnvironment)
+]
+
+{ #category : 'data locations' }
+GtLClaudeCodeAgentKind >> claudeFolderIn: aWorkSession [
+	^ self claudeFolderFor: aWorkSession spec in: aWorkSession workbench
+]
+
 { #category : 'data locations' }
 GtLClaudeCodeAgentKind >> claudeFolderTextFor: aSpec in: aWorkbench [
-	"The Claude folder an agent of aSpec runs with (configDirectoryFor:in:), as ~/… inside its HOME; a relative one as typed."
+	"The Claude folder an agent of aSpec runs with (claudeFolderFor:in:), as ~/… inside its HOME; a relative one as typed."
 
-	setup hasRelativeFolder ifTrue: [ ^ setup configDirectory ].
+	setup hasRelativeFolder ifTrue: [ ^ setup claudeFolder ].
 	^ GtLClaudeFolder
-		textOf: (self configDirectoryFor: aSpec in: aWorkbench)
+		textOf: (self claudeFolderFor: aSpec in: aWorkbench)
 		in: (aWorkbench agentHomeFor: aSpec)
 ]
 
@@ -136,12 +142,11 @@ GtLClaudeCodeAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOr
 				ifNotNil: [ aStream
 						nextPutAll: (aBoolean ifTrue: [ ' --resume ' ] ifFalse: [ ' --session-id ' ]);
 						nextPutAll: (aShell quoted: anIdOrNil) ].
-			(self settings commandLineArgumentsFor: self setup)
-				, (self mcpDelivery argumentsFor: aFile)
-				do: [ :each | 
-					aStream
-						space;
-						nextPutAll: (self shellWord: each in: aShell) ].
+			self
+				putArguments: (self settings commandLineArgumentsFor: self setup)
+						, (self mcpDelivery argumentsFor: aFile)
+				on: aStream
+				in: aShell.
 			aPromptFileOrNil
 				ifNotNil: [ aStream
 						space;
@@ -149,7 +154,7 @@ GtLClaudeCodeAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOr
 ]
 
 { #category : 'launching' }
-GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession resume: aBoolean typing: aPrompt [
+GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean typing: aPrompt [
 	"The run's prompt file holds aPrompt when it is not empty: the command line types it first."
 
 	^ self
@@ -158,24 +163,8 @@ GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: a
 		mcpConfiguration: (aWorkSession mcpConfigurationFileOf: aRun)
 		prompt: (aPrompt
 				ifEmpty: [ nil ]
-				ifNotEmpty: [ aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md' ])
+				ifNotEmpty: [ aWorkSession promptFileOf: aRun ])
 		shell: aWorkSession environment platform shell
-]
-
-{ #category : 'data locations' }
-GtLClaudeCodeAgentKind >> configDirectoryFor: aSpec in: aWorkbench [
-	"The Claude folder an agent of aSpec uses, before a work session exists: the request's."
-
-	| anEnvironment |
-	anEnvironment := aWorkbench resolvedAgentEnvironmentFor: aSpec.
-	^ self setup
-		configDirectoryIn: anEnvironment
-		home: (aWorkbench agentHomeIn: anEnvironment)
-]
-
-{ #category : 'data locations' }
-GtLClaudeCodeAgentKind >> configDirectoryIn: aWorkSession [
-	^ self configDirectoryFor: aWorkSession spec in: aWorkSession workbench
 ]
 
 { #category : 'configuration' }
@@ -195,41 +184,17 @@ GtLClaudeCodeAgentKind >> continuableConversationsFor: aRequest [
 	"Those of the Claude folder of the request's setup, kept by the workbench per folder as the request names it and per HOME, against which it is named."
 
 	| aFolder aHome aFolderText |
-	aFolder := self configDirectoryFor: aRequest spec in: aRequest workbench.
+	aFolder := self claudeFolderFor: aRequest spec in: aRequest workbench.
 	aHome := aRequest agentHome.
 	aFolderText := self claudeFolderTextFor: aRequest spec in: aRequest workbench.
 	^ aRequest workbench
 		continuableConversationsAt: aFolderText , ' from ' , aHome fullName
 		ifAbsentPut: [ (GtLClaudeFolderConversations
 				workbench: aRequest workbench
-				configDirectory: aFolder
+				claudeFolder: aFolder
 				home: aHome)
 				setFolderText: aFolderText;
 				yourself ]
-]
-
-{ #category : 'conversations' }
-GtLClaudeCodeAgentKind >> copyTranscript: aSource of: anId to: aTarget [
-	"The source is the target when the new agent folder is the recorded one, in the same Claude folder: nothing moves. A different file already at the target is never replaced; the same one is kept, and a sidecar folder a copy left half done is completed."
-
-	| aSidecar aTargetSidecar theMissing |
-	aSource fullName = aTarget fullName ifTrue: [ ^ #inPlace ].
-	(aTarget exists and: [ aTarget binaryContents ~= aSource binaryContents ])
-		ifTrue: [ self
-				error: 'another transcript is at ' , aTarget fullName , ': nothing was copied' ].
-	aSidecar := aSource parent / anId.
-	aTargetSidecar := aTarget parent / anId.
-	theMissing := self filesOf: aSidecar missingIn: aTargetSidecar.
-	aTarget exists
-		ifFalse: [ aTarget parent ensureCreateDirectory.
-			aSource copyTo: aTarget ].
-	theMissing
-		do: [ :each | 
-			| aCopy |
-			aCopy := aTargetSidecar resolve: (each relativeTo: aSidecar).
-			aCopy parent ensureCreateDirectory.
-			each copyTo: aCopy ].
-	^ #copied
 ]
 
 { #category : 'accessing' }
@@ -238,14 +203,10 @@ GtLClaudeCodeAgentKind >> defaultExecutable [
 ]
 
 { #category : 'hooks' }
-GtLClaudeCodeAgentKind >> describe: anAgentEvent from: aDictionary [
-	anAgentEvent
-		answer: (aDictionary at: 'last_assistant_message' ifAbsent: [ nil ]);
-		detail: (aDictionary
-				at: 'notification_type'
-				ifAbsent: [ aDictionary at: 'reason' ifAbsent: [ nil ] ]);
-		transcriptPath: (aDictionary at: 'transcript_path' ifAbsent: [ nil ]);
-		conversationId: (aDictionary at: 'session_id' ifAbsent: [ nil ])
+GtLClaudeCodeAgentKind >> detailOfRecord: aDictionary [
+	^ aDictionary
+		at: 'notification_type'
+		ifAbsent: [ aDictionary at: 'reason' ifAbsent: [ nil ] ]
 ]
 
 { #category : 'environment' }
@@ -253,32 +214,40 @@ GtLClaudeCodeAgentKind >> entriesOriginLabel [
 	^ 'Claude Code settings'
 ]
 
+{ #category : 'activity' }
+GtLClaudeCodeAgentKind >> estimatedContextUsageOf: anActivity settings: anAgentSettingsOrNil [
+	"The window of the run's Claude settings for the model of the transcript, else of the settings, else of my setup's default."
+
+	| theSettings aModel aChoice |
+	theSettings := anAgentSettingsOrNil ifNil: [ self settings ].
+	aModel := anActivity latestModel
+			ifNil: [ theSettings model ifNil: [ self setup defaultModelAlias ] ].
+	aChoice := self setup modelChoices
+			detect: [ :each | each matches: aModel ]
+			ifNone: [ nil ].
+	^ GtLContextUsage
+		used: anActivity contextSize
+		of: (theSettings contextWindowFor: aChoice)
+		estimated: true
+		from: 'transcript and the run''s settings'
+]
+
 { #category : 'hooks' }
 GtLClaudeCodeAgentKind >> eventKindOfHookNamed: aHookName data: aDictionary [
-	"Claude Code also notifies when it has been idle for a minute after a turn (notification_type idle_prompt): only a permission prompt needs the user."
+	"Claude Code also notifies when it has been idle for a minute after a turn (notification_type idle_prompt): only a permission prompt needs the user. Its SessionEnd when the user leaves a conversation for another one in the same run (reason clear for /clear, resume for /resume) ends the conversation, not the run: the SessionStart of the next conversation follows."
 
 	aHookName = 'sessionstart' ifTrue: [ ^ #started ].
 	aHookName = 'userpromptsubmit' ifTrue: [ ^ #prompted ].
 	aHookName = 'stop' ifTrue: [ ^ #turnEnded ].
-	aHookName = 'sessionend' ifTrue: [ ^ #ended ].
+	aHookName = 'sessionend'
+		ifTrue: [ ^ (#('clear' 'resume') includes: (aDictionary at: 'reason' ifAbsent: [ nil ]))
+				ifTrue: [ #conversationEnded ]
+				ifFalse: [ #ended ] ].
 	aHookName = 'notification'
 		ifTrue: [ ^ (self isPermissionPrompt: aDictionary)
 				ifTrue: [ #needsPermission ]
 				ifFalse: [ #turnEnded ] ].
 	^ #unknown
-
-]
-
-{ #category : 'conversations' }
-GtLClaudeCodeAgentKind >> filesOf: aSidecar missingIn: aTargetSidecar [
-	aSidecar isDirectory ifFalse: [ ^ #() ].
-	^ aSidecar allFiles
-		reject: [ :each | 
-			| aCopy |
-			aCopy := aTargetSidecar resolve: (each relativeTo: aSidecar).
-			aCopy exists
-				and: [ aCopy binaryContents = each binaryContents
-						or: [ self error: 'another file is at ' , aCopy fullName , ': nothing was copied' ] ] ]
 ]
 
 { #category : 'data locations' }
@@ -286,13 +255,13 @@ GtLClaudeCodeAgentKind >> folderInUseNoteFor: aSpec in: aWorkbench typed: aTyped
 	"Without a folder of my setup's own, the agent's environment may make Claude Code run with another folder than the agent home's .claude: a CLAUDE_CONFIG_DIR, or a HOME of its own, a profile's for instance. nil otherwise. aTypedText is what the editor holds then: nothing, or a spelling of Claude's default."
 
 	| anEnvironment aHome aTyped |
-	setup configDirectory ifNotNil: [ ^ nil ].
+	setup claudeFolder ifNotNil: [ ^ nil ].
 	anEnvironment := aWorkbench resolvedAgentEnvironmentFor: aSpec.
 	aHome := aWorkbench agentHomeIn: anEnvironment.
 	aTyped := (aTypedText ifNil: [ '' ]) trimBoth.
 	(anEnvironment includesKey: 'CLAUDE_CONFIG_DIR')
 		ifTrue: [ | aFolder |
-			aFolder := setup configDirectoryIn: anEnvironment home: aHome.
+			aFolder := setup claudeFolderIn: anEnvironment home: aHome.
 			^ aTyped
 				ifEmpty: [ 'empty: Claude Code runs with ' , (GtLClaudeFolder textOf: aFolder in: aHome)
 						, ', the CLAUDE_CONFIG_DIR of the agent''s environment (its profile); type a folder to choose another' ]
@@ -312,7 +281,7 @@ GtLClaudeCodeAgentKind >> folderInUseNoteFor: aSpec in: aWorkbench typed: aTyped
 GtLClaudeCodeAgentKind >> folderNameFormOf: aName [
 	"Two folders beside each other share Claude's project when their slugs are equal, in any case on a case-insensitive volume."
 
-	^ (self slugOfPath: aName) asLowercase
+	^ (GtLClaudeFolder slugOfPath: aName) asLowercase
 ]
 
 { #category : 'form' }
@@ -332,7 +301,7 @@ GtLClaudeCodeAgentKind >> formSectionsFor: aForm [
 			title: 'Model'
 			content: aField settingsPane
 			field: aField
-			summary: [ :aRequest | aRequest agentKind settings summaryText ]}
+			summary: [ :aRequest | aRequest agentKind settings summaryTextFor: aRequest agentKind setup ]}
 ]
 
 { #category : 'launching' }
@@ -388,23 +357,24 @@ GtLClaudeCodeAgentKind >> imageMcpEntriesIn: aContext [
 GtLClaudeCodeAgentKind >> importConversation: aConversationToContinue into: aWorkSession [
 	"Claude Code finds a conversation it resumes in the project of the folder it runs in: the latest transcript of the id is copied there, so the hook's path, the workbench's and the file Claude appends to are one."
 
-	| anId aSource aTarget aTransfer theSetAside |
+	| anId aSource aDirectory aClaudeFolder aTarget aTransfer theSetAside |
 	anId := aConversationToContinue conversationId.
 	aSource := (aConversationToContinue
 			latestTranscriptFileIn: aWorkSession workbench layout)
 			ifNil: [ self error: 'the transcript of ' , anId , ' is gone' ].
-	aTarget := self transcriptFileFor: anId in: aWorkSession.
-	aTransfer := self
+	aDirectory := aWorkSession agentFolder directory.
+	aClaudeFolder := GtLClaudeFolder on: (self claudeFolderIn: aWorkSession).
+	aTarget := aClaudeFolder transcriptFileOf: anId in: aDirectory.
+	aTransfer := aClaudeFolder
 			copyTranscript: aSource
 			of: anId
-			to: aTarget.
+			into: aDirectory.
 	theSetAside := (self
 			setsAsideOtherTranscriptsOf: aConversationToContinue
 			in: aWorkSession)
-			ifTrue: [ self
+			ifTrue: [ aClaudeFolder
 					setAsideTranscriptsOf: anId
 					besides: aTarget
-					in: (self configDirectoryIn: aWorkSession)
 					at: aWorkSession now ]
 			ifFalse: [ #() ].
 	^ (GtLAgentConversation
@@ -479,9 +449,28 @@ GtLClaudeCodeAgentKind >> mcpDelivery: aMcpDelivery [
 ]
 
 { #category : 'mcp' }
-GtLClaudeCodeAgentKind >> mcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
+GtLClaudeCodeAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
+	"The deliveries made for Claude Code, as aLaunchMode tells them apart."
+
 	^ aLaunchMode
-		mcpDeliveryChoicesFrom: (aWorkbench formChoicesUnder: GtLMcpDelivery)
+		mcpDeliveryChoicesFrom: (self mcpDeliveryClasses
+				collect: [ :each | each new formChoice -> each formLabel ])
+]
+
+{ #category : 'converting' }
+GtLClaudeCodeAgentKind >> mcpDeliveryFrom: aRecord [
+	| aDelivery |
+	aDelivery := GtLMcpDelivery fromSpecDictionary: aRecord.
+	(aDelivery isResolved not
+		or: [ self class includesBehavior: aDelivery class agentKindClass ])
+		ifTrue: [ ^ aDelivery ].
+	^ (GtLUnresolvedStrategy
+		dictionary: aRecord
+		role: GtLMcpDelivery jsonRole
+		reason: #unreadable)
+		readError: 'it is a delivery of ' , aDelivery class agentKindClass new label , ', not of '
+				, self label;
+		yourself
 ]
 
 { #category : 'mcp' }
@@ -499,7 +488,7 @@ GtLClaudeCodeAgentKind >> newSetupIn: aWorkbench environment: anAgentEnvironment
 	aSetup := super newSetupIn: aWorkbench environment: anAgentEnvironmentOrNil.
 	(anAgentEnvironmentOrNil notNil
 		and: [ anAgentEnvironmentOrNil variables includesKey: 'CLAUDE_CONFIG_DIR' ])
-		ifFalse: [ aSetup configDirectory: aWorkbench defaultClaudeConfigDirectory ].
+		ifFalse: [ aSetup claudeFolder: aWorkbench defaultClaudeFolder ].
 	^ aSetup
 ]
 
@@ -521,11 +510,6 @@ GtLClaudeCodeAgentKind >> notesThroughAcp [
 		ifFalse: [ #() ]
 ]
 
-{ #category : 'launching' }
-GtLClaudeCodeAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
-	^ self mcpDelivery prepareAgentFolderFor: aRun in: aWorkSession
-]
-
 { #category : 'validating' }
 GtLClaudeCodeAgentKind >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 	^ self setup problemsIn: aWorkbench folder: anAgentFolderOrNil
@@ -533,11 +517,11 @@ GtLClaudeCodeAgentKind >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 
 { #category : 'converting' }
 GtLClaudeCodeAgentKind >> readSpecParameters: aDictionary [
-	"A spec without mcpDelivery delivers strictly and one without setsAgentColor sends no /color, as before these keys."
+	"A spec without mcpDelivery delivers strictly and one without setsAgentColor sends no /color, as before these keys. A delivery made for another agent kind is not read: it stays a problem of the spec."
 
 	super readSpecParameters: aDictionary.
 	mcpDelivery := (aDictionary at: 'mcpDelivery' ifAbsent: [ nil ])
-			ifNotNil: [ :aRecord | GtLMcpDelivery fromSpecDictionary: aRecord ].
+			ifNotNil: [ :aRecord | self mcpDeliveryFrom: aRecord ].
 	setsAgentColor := (aDictionary at: 'setsAgentColor' ifAbsent: [ false ]) = true
 ]
 
@@ -549,20 +533,6 @@ GtLClaudeCodeAgentKind >> removedVariableNames [
 { #category : 'configuration' }
 GtLClaudeCodeAgentKind >> rulesFolder [
 	^ '.claude/rules'
-]
-
-{ #category : 'conversations' }
-GtLClaudeCodeAgentKind >> setAsideTranscriptsOf: anId besides: aTarget in: aClaudeFolder at: aDateAndTime [
-	"Every other <anId>.jsonl of aClaudeFolder is renamed to <anId>.superseded-<yyyymmdd-hhmm>.jsonl in its own folder, which Claude Code and gt4llm's store skip; its sidecar folder stays. Answers the from -> to paths."
-
-	^ (((GtLClaudeFolder on: aClaudeFolder) transcriptsOf: anId)
-		reject: [ :each | each fullName = aTarget fullName ])
-		collect: [ :each | 
-			| aFrom aRenamed |
-			aFrom := each fullName.
-			aRenamed := self supersededFileFor: each at: aDateAndTime.
-			each renameTo: aRenamed basename.
-			aFrom -> aRenamed fullName ]
 ]
 
 { #category : 'accessing' }
@@ -601,60 +571,26 @@ GtLClaudeCodeAgentKind >> settingsFilesFolder [
 	^ '.claude'
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLClaudeCodeAgentKind >> setupLongTextFor: aSpec in: aWorkbenchOrNil [
 	"The Claude folder, then the Claude settings for the session with their values and whether the workbench still offers them: ~/.claude-bedrock · Bedrock · dev · eu-central-1."
 
 	(setup isNil or: [ aWorkbenchOrNil isNil ])
 		ifTrue: [ ^ super setupLongTextFor: aSpec in: aWorkbenchOrNil ].
 	^ (self claudeFolderTextFor: aSpec in: aWorkbenchOrNil) , ' · '
-		, (self signInSummaryIn: aWorkbenchOrNil)
+		, (self setupSummaryIn: aWorkbenchOrNil)
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'setup types' }
 GtLClaudeCodeAgentKind >> setupShortTextFor: aSpec in: aWorkbench [
 	"The Claude folder and what the workbench writes for the session: ~/.claude · no settings written."
 
 	^ (self claudeFolderTextFor: aSpec in: aWorkbench) , ' · ' , setup shortLabel
 ]
 
-{ #category : 'command lines' }
-GtLClaudeCodeAgentKind >> shellPrefix [
-	^ self setup shellPrefixWith: self environmentEntries
-]
-
 { #category : 'configuration' }
 GtLClaudeCodeAgentKind >> skillsFolder [
 	^ '.claude/skills'
-]
-
-{ #category : 'data locations' }
-GtLClaudeCodeAgentKind >> slugOf: aFolder [
-	^ self slugOfPath: aFolder fullName
-]
-
-{ #category : 'data locations' }
-GtLClaudeCodeAgentKind >> slugOfPath: aString [
-	"Claude Code's project folder name: every character but an ASCII letter or digit becomes -, as it named the project of a folder with a space, +, é and parentheses (claude 2.1.345)."
-
-	^ aString
-		collect: [ :each | 
-			(each isAlphaNumeric and: [ each asInteger < 128 ])
-				ifTrue: [ each ]
-				ifFalse: [ $- ] ]
-]
-
-{ #category : 'conversations' }
-GtLClaudeCodeAgentKind >> stampOf: aDateAndTime [
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: (aDateAndTime year printPaddedWith: $0 to: 4);
-				nextPutAll: (aDateAndTime month printPaddedWith: $0 to: 2);
-				nextPutAll: (aDateAndTime dayOfMonth printPaddedWith: $0 to: 2);
-				nextPut: $-;
-				nextPutAll: (aDateAndTime hour printPaddedWith: $0 to: 2);
-				nextPutAll: (aDateAndTime minute printPaddedWith: $0 to: 2) ]
 ]
 
 { #category : 'configuration' }
@@ -669,20 +605,6 @@ GtLClaudeCodeAgentKind >> subStrategies [
 		self mcpDelivery} reject: [ :each | each isNil ]
 ]
 
-{ #category : 'conversations' }
-GtLClaudeCodeAgentKind >> supersededFileFor: aTranscript at: aDateAndTime [
-	| aBase aFile anAttempt |
-	aBase := aTranscript basenameWithoutExtension , '.superseded-'
-			, (self stampOf: aDateAndTime).
-	aFile := aTranscript parent / (aBase , '.jsonl').
-	anAttempt := 1.
-	[ aFile exists ]
-		whileTrue: [ anAttempt := anAttempt + 1.
-			aFile := aTranscript parent
-					/ (aBase , '-' , anAttempt printString , '.jsonl') ].
-	^ aFile
-]
-
 { #category : 'launching' }
 GtLClaudeCodeAgentKind >> terminalPromptOf: aRun in: aWorkSession [
 	"A Terminal run without a prompt opens with /color when I set the agent colour (a local command of Claude Code: no turn)."
@@ -693,9 +615,14 @@ GtLClaudeCodeAgentKind >> terminalPromptOf: aRun in: aWorkSession [
 
 { #category : 'data locations' }
 GtLClaudeCodeAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
-	^ (GtLClaudeFolder on: (self configDirectoryIn: aWorkSession))
+	^ (GtLClaudeFolder on: (self claudeFolderIn: aWorkSession))
 		transcriptFileOf: aConversationId
 		in: aWorkSession agentFolder directory
+]
+
+{ #category : 'activity' }
+GtLClaudeCodeAgentKind >> transcriptReaderFor: aTranscript [
+	^ GtLClaudeTranscriptReader on: aTranscript file
 ]
 
 { #category : 'accessing' }
@@ -720,6 +647,17 @@ GtLClaudeCodeAgentKind >> trustFileIn: aWorkSession [
 GtLClaudeCodeAgentKind >> untrust: aFolder in: aWorkSession [
 	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
 		untrustKey: (aWorkSession environment platform claudeTrustKeyFor: aFolder)
+]
+
+{ #category : 'mcp' }
+GtLClaudeCodeAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
+	(theOfferedChoices anySatisfy: [ :each | each key = aChoice ])
+		ifFalse: [ ^ GtLFormChoices
+				refusalOf: aChoice
+				among: theOfferedChoices
+				named: 'MCP delivery' ].
+	self mcpDelivery: (GtLFormChoices classUnder: GtLMcpDelivery at: aChoice) new.
+	^ nil
 ]
 
 { #category : 'converting' }

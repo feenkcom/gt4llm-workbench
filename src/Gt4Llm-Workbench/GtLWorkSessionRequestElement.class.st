@@ -1,5 +1,5 @@
 "
-I am the New session form over a work session request: the profiles on the left, and on the right first the agent (Claude Code, Codex or none, and how it runs: Terminal or ACP, a mode the agent cannot run in disabled with its reason), then the conversation (new, or one to continue, searched in the list of those the agent can continue), the title, the first prompt and the settings in sections, each summed up in one line and opened by a click on it: Image, the sections of the agent's own settings that its kind gives (GtLAgentKind>>#formSectionsFor:), Agent folder, MCP servers, Instructions, At start and Folder name. I name no agent: changing it keeps what no agent owns. Every field edits the request; I validate on every change, show the problems and the plan, and enable Create only without problems. In a dropdown I edit the workbench's draft request (GtLWorkbench>>#newSessionDraft), so closing me loses nothing (dropdownOn:menu:).
+I am the New session form over a work session request: the profiles on the left (the chosen one stays the starting point and says what changed since: GtLWorkSessionRequest>>#profileChangesText), and on the right first the agent (Claude Code, Codex or none, and how it runs: Terminal or ACP, a mode the agent cannot run in disabled with its reason), then the conversation (new, or one to continue, searched in the list of those the agent can continue), the title, the first prompt and the settings in sections, each summed up in one line and opened by a click on it: Image, the sections of the agent's own settings that its kind gives (GtLAgentKind>>#formSectionsFor:), Agent folder, MCP servers, Instructions, At start and Folder name. I name no agent: changing it keeps what no agent owns. Every field edits the request; I validate on every change, show the problems and the plan, and enable Create only without problems. In a dropdown I edit the workbench's draft request (GtLWorkbench>>#newSessionDraft), so closing me loses nothing (dropdownOn:menu:).
 "
 Class {
 	#name : 'GtLWorkSessionRequestElement',
@@ -68,6 +68,16 @@ Class {
 	#tag : 'UI'
 }
 
+{ #category : 'accessing' }
+GtLWorkSessionRequestElement class >> captionText: aString hint: aHint [
+	"A short caption in bold and the rule of its field as a grey hint after it, for the form and its agent fields."
+
+	^ aString asRopedText bold
+		, (('  ' , aHint) asRopedText
+				foreground: Color gray;
+				yourself)
+]
+
 { #category : 'instance creation' }
 GtLWorkSessionRequestElement class >> continueConversationButtonOn: aWorkbench [
 	^ BrButton new
@@ -124,10 +134,10 @@ GtLWorkSessionRequestElement class >> newSessionButtonOn: aWorkbench [
 								aptitude: BrGlamorousButtonWithIconAndLabelAptitude new
 										- BrGlamorousButtonExteriorAptitude;
 								icon: BrGlamorousVectorIcons add;
-								label: 'New session' ]
+								label: 'New session…' ]
 						content: [ :aMenu | self dropdownOn: aWorkbench newSessionDraft menu: aMenu ]);
 		icon: BrGlamorousVectorIcons add;
-		label: 'New session';
+		label: 'New session…';
 		id: #newSession
 ]
 
@@ -157,7 +167,7 @@ GtLWorkSessionRequestElement >> agentChoice [
 GtLWorkSessionRequestElement >> agentFolderSummary [
 	| aPolicy theParts |
 	request hasAgent ifFalse: [ ^ 'no agent' ].
-	aPolicy := request settings agentFolderPolicy
+	aPolicy := request draftSpec agentFolderPolicy
 			ifNil: [ GtLNewAgentFolderPolicy new ].
 	theParts := OrderedCollection new.
 	theParts
@@ -344,7 +354,7 @@ GtLWorkSessionRequestElement >> imageChoice [
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> imageSummary [
 	| aSource theParts |
-	aSource := request settings imageSource.
+	aSource := request draftSpec imageSource.
 	theParts := OrderedCollection new.
 	theParts
 		add: (aSource formChoice = #profile
@@ -358,7 +368,7 @@ GtLWorkSessionRequestElement >> imageSummary [
 		add: (request savesOnStop
 				ifTrue: [ 'saves on stop' ]
 				ifFalse: [ 'quits without saving' ]).
-	(request settings serviceNamed: 'control')
+	(request draftSpec serviceNamed: 'control')
 		ifNotNil: [ theParts
 				add: ((request explicitPortForService: 'control')
 						ifNil: [ 'control port allocated' ]
@@ -373,7 +383,7 @@ GtLWorkSessionRequestElement >> imageText [
 
 { #category : 'actions' }
 GtLWorkSessionRequestElement >> imageTextChanged: aString [
-	request useImageChoice: request settings imageSource formChoice text: aString
+	request useImageChoice: request draftSpec imageSource formChoice text: aString
 ]
 
 { #category : 'initialization' }
@@ -393,7 +403,7 @@ GtLWorkSessionRequestElement >> initialize [
 	titleEditor := self
 			newEditor: #title
 			onChange: [ :aString | request title: aString ].
-	folderNameCaption := (self newCaption: 'Folder name')
+	folderNameCaption := self newHintCaption
 			id: #folderNameCaption;
 			yourself.
 	folderNameEditor := self
@@ -420,7 +430,7 @@ GtLWorkSessionRequestElement >> initialize [
 	controlPortEditor := self
 			newEditor: #controlPort
 			onChange: [ :aString | self controlPortText: aString ].
-	controlPortCaption := (self newCaption: 'Control port')
+	controlPortCaption := self newHintCaption
 			id: #controlPortCaption;
 			yourself.
 	controlPortPane := self
@@ -526,7 +536,7 @@ GtLWorkSessionRequestElement >> initializeAgentBlock [
 
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> initializeConversation [
-	"The conversation comes first in the form: a new one, or one to continue that the Spotter of the conversations the agent can continue finds (GtLAgentConversations>>#gtSearchByTitleFor: and the other searches there), the latest first, by title, id or recorded folder, or by a pasted id; the line under it names the store it searches (GtLAgentConversations>>#searchCaption). Clear goes back to a new conversation."
+	"The conversation comes first in the form: a new one, or one to continue that the Spotter of the conversations the agent can continue finds (GtLAgentConversationStore>>#gtSearchByTitleFor: and the other searches there), the latest first, by title, id or recorded folder, or by a pasted id; the line under it names the store it searches (GtLAgentConversationStore>>#searchCaption). Clear goes back to a new conversation."
 
 	conversationCaption := self newCaption: 'Conversation'.
 	conversationLabel := (self newWrappedText: '')
@@ -644,7 +654,7 @@ GtLWorkSessionRequestElement >> initializeInstructions [
 			vFitContentLimited;
 			constraintsDo: [ :c | c maxHeight: 220 ].
 	instructionsTextPane := self
-			newPaneWith: {self newCaption: 'Text (used while there is no page; Create page starts the page from it)'.
+			newPaneWith: {self newCaption: 'Text' hint: 'used while there is no page; Create page starts the page from it'.
 					instructionsEditor}.
 	instructionsFileCaption := self newCaption: ''.
 	instructionsPreview := BrEditor new
@@ -688,7 +698,7 @@ GtLWorkSessionRequestElement >> initializeSections [
 	self
 		newSection: #instructions
 		title: 'Instructions'
-		with: {self newCaption: 'Lepiter page (empty: the text below)'.
+		with: {self newCaption: 'Lepiter page' hint: 'empty: the text below'.
 				instructionsPageEditor.
 				BrHorizontalPane new
 					hMatchParent;
@@ -853,7 +863,9 @@ GtLWorkSessionRequestElement >> mcpSummary [
 									ifTrue: [ each name ]
 									ifFalse: [ each summaryText ] ]) ].
 	request mcpDelivery
-		ifNotNil: [ :aDelivery | aDelivery isDefault ifFalse: [ aText := aText , ' · ' , aDelivery label ] ].
+		ifNotNil: [ :aDelivery | 
+			aDelivery isDefault
+				ifFalse: [ aText := aText , ' · ' , request mcpDeliveryLabel ] ].
 	^ aText
 ]
 
@@ -867,10 +879,18 @@ GtLWorkSessionRequestElement >> newCaption: aString [
 		margin: (BlInsets top: 6)
 ]
 
+{ #category : 'instance creation' }
+GtLWorkSessionRequestElement >> newCaption: aString hint: aHint [
+	^ self newHintCaption text: (self class captionText: aString hint: aHint)
+]
+
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> newChoices: theChoices onSelect: aBlock [
 	^ BrToggleGroup new
 		aptitude: BrGlamorousToggleGroupAptitude new;
+		layout: BlFlowLayout horizontal;
+		hMatchParent;
+		vFitContent;
 		margin: (BlInsets bottom: 4);
 		addToggles: (theChoices
 				collect: [ :aChoice | 
@@ -952,6 +972,14 @@ GtLWorkSessionRequestElement >> newEditor: anId onChange: aBlock [
 ]
 
 { #category : 'instance creation' }
+GtLWorkSessionRequestElement >> newHintCaption [
+	"A caption whose text gives the bold and the grey parts itself (captionText:hint:)."
+
+	^ (self newLabel: (BrGlamorousLabelAptitude new fontSize: 12))
+		margin: (BlInsets top: 6)
+]
+
+{ #category : 'instance creation' }
 GtLWorkSessionRequestElement >> newInspectPlanButton [
 	^ BrButton new
 		aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
@@ -1014,7 +1042,11 @@ GtLWorkSessionRequestElement >> newProfileItem: aProfile at: anIndex [
 					vFitContent;
 					text: (aProfile description asRopedText
 							fontSize: 11;
-							foreground: Color gray)};
+							foreground: Color gray).
+				((self newWrappedText: '')
+					id: #'profile-changes';
+					preventMeAndChildrenMouseEvents;
+					visibility: BlVisibility gone)};
 		when: BlClickEvent
 			do: [ :anEvent | 
 				anEvent consumed: true.
@@ -1235,10 +1267,12 @@ GtLWorkSessionRequestElement >> refreshFields [
 	self showProfile: request profile.
 	titleEditor text: (request title ifNil: [ '' ]).
 	folderNameCaption
-		text: 'Folder name (empty: ' , request profile namingPolicy label , ')'.
+		text: (self class
+				captionText: 'Folder name'
+				hint: 'empty: ' , request profile namingPolicy label).
 	folderNameEditor text: (request folderName ifNil: [ '' ]).
 	promptEditor text: (request prompt ifNil: [ '' ]).
-	aSource := request settings imageSource.
+	aSource := request draftSpec imageSource.
 	self select: aSource formChoice in: imageChoices.
 	(self toggle: #profile in: imageChoices)
 		visibility: (self visibleIf: request profile template imageSource formChoice = #profile).
@@ -1258,10 +1292,11 @@ GtLWorkSessionRequestElement >> refreshFields [
 		select: (request savesOnStop ifTrue: [ #saveOnStop ] ifFalse: [ #quitWithoutSaving ])
 		in: self saveChoices.
 	controlPortPane
-		visibility: (self visibleIf: (request settings serviceNamed: 'control') notNil).
+		visibility: (self visibleIf: (request draftSpec serviceNamed: 'control') notNil).
 	controlPortCaption
-		text: 'Control port (empty: from '
-				, (request workbench settings portRangeTextOfKind: #control) , ')'.
+		text: (self class
+				captionText: 'Control port'
+				hint: 'empty: from ' , (request workbench settings portRangeTextOfKind: #control)).
 	controlPortEditor
 		text: ((request explicitPortForService: 'control')
 				ifNil: [ '' ]
@@ -1274,7 +1309,7 @@ GtLWorkSessionRequestElement >> refreshFields [
 	(sections at: #agentFolder ifAbsent: [ nil ])
 		ifNotNil: [ :aSection | aSection visibility: (self visibleIf: request hasAgent) ].
 	(sections at: #instructions) visibility: (self visibleIf: request hasAgent).
-	aFolderPolicy := request settings agentFolderPolicy
+	aFolderPolicy := request draftSpec agentFolderPolicy
 			ifNil: [ GtLNewAgentFolderPolicy new ].
 	self select: aFolderPolicy formChoice in: folderChoices.
 	GtLFormChoices
@@ -1310,7 +1345,7 @@ GtLWorkSessionRequestElement >> request: aRequest [
 										bold;
 										fontSize: 16);
 								hMatchParent;
-								text: 'New work session'.
+								text: 'New session'.
 							self newInspectPlanButton.
 							createButton}.
 				problemsPane.
@@ -1326,7 +1361,7 @@ GtLWorkSessionRequestElement >> request: aRequest [
 										self newCaption: 'Title'.
 										titleEditor.
 										self
-											newCaption: 'First prompt (empty: start the agent without a prompt)'.
+											newCaption: 'First prompt' hint: 'empty: the agent starts without a prompt'.
 										promptEditor} , self sectionElements , {planLabel})
 								margin: (BlInsets top: 4)}}.
 	self refresh
@@ -1401,9 +1436,16 @@ GtLWorkSessionRequestElement >> sendChangesField [
 
 { #category : 'private' }
 GtLWorkSessionRequestElement >> showProfile: aProfile [
+	| aText |
 	shownProfile := aProfile.
+	aText := request profileChangesText.
 	profileItems
 		keysAndValuesDo: [ :eachProfile :anItem | 
+			(anItem query // #'profile-changes') anyOne
+				text: ((eachProfile == aProfile ifTrue: [ aText ] ifFalse: [ '' ]) asRopedText
+						fontSize: 11;
+						foreground: (Color fromHexString: '92400E'));
+				visibility: (self visibleIf: (eachProfile == aProfile and: [ aText notEmpty ])).
 			anItem
 				background: (eachProfile == aProfile
 						ifTrue: [ BrGlamorousColors primaryBorderColor alpha: 0.18 ]
@@ -1447,7 +1489,7 @@ GtLWorkSessionRequestElement >> showSectionsOf: anAgentKindOrNil [
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> startSummary [
 	| aTransfer |
-	aTransfer := request settings codeTransfer ifNil: [ GtLIndependentCodeTransfer new ].
+	aTransfer := request draftSpec codeTransfer ifNil: [ GtLNothingAtStartCodeTransfer new ].
 	aTransfer formChoice = #all ifTrue: [ ^ 'sends all Epicea changes' ].
 	aTransfer formChoice = #afterCheckpoint
 		ifTrue: [ ^ 'sends the changes after checkpoint ' , aTransfer formText ].
@@ -1522,7 +1564,7 @@ GtLWorkSessionRequestElement >> updateInstructions [
 	createPageButton visibility: (self visibleIf: (aPage notNil and: [ aPage exists not ])).
 	instructionsTextPane visibility: (self visibleIf: (aPage isNil or: [ aPage exists not ])).
 	instructionsFileCaption
-		text: (request settings agentKind
+		text: (request draftSpec agentKind
 				ifNil: [ 'Instructions file' ]
 				ifNotNil: [ :aKind | aKind instructionsFileName , ', as Create writes it' ]).
 	aFileText := request instructionsFileText.

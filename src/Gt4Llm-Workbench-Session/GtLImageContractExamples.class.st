@@ -167,7 +167,7 @@ GtLImageContractExamples >> statusNamesTheImagesContract [
 	aDirectory := GtLWorkbenchSessionExamples new descriptorDirectory.
 	(GtLWorkbenchSessionExamples new
 		startupRunOn: aDirectory
-		binder: GtLFakeServiceBinder new) runOnce.
+		environment: GtLFakeSessionImageEnvironment new) runOnce.
 	self
 		assert: ((GtLAtomicFile on: aDirectory / GtLImageStatus fileName) readJson
 				at: 'contract') keys asArray

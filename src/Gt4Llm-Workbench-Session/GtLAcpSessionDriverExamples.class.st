@@ -66,6 +66,42 @@ GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 ]
 
 { #category : 'examples' }
+GtLAcpSessionDriverExamples >> acpDriverCountsTheEndedPromptsWithTheLatestStopReason [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.4 the session image''s state of an ACP run says how many of its prompts ended and the ACP stop reason of the latest, so that the manager sees every end of a turn, also one between its probes; a turn replayed from a loaded conversation and the turn in progress did not end'>
+	| aDriver aSession aState |
+	aDriver := self
+			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].
+	aDriver startFromSton: (self requestFor: 'run1' resume: nil).
+	aState := self stateOf: 'run1' in: aDriver.
+	self assert: (aState at: 'completedPrompts') equals: 0.
+	self assert: (aState includesKey: 'stopReason') not.
+	aSession := aDriver sessionAt: 'run1'.
+	aSession turns
+		add: (GtLACPPromptTurn new
+				session: aSession;
+				state: GtLACPPromptTurnReplayedState new;
+				yourself).
+	#('end_turn' 'cancelled')
+		do: [ :aReason | 
+			| aTurn |
+			aTurn := GtLACPPromptTurn new
+					session: aSession;
+					yourself.
+			aSession turns add: aTurn.
+			aTurn performComplete: aReason ].
+	aSession turns
+		add: (GtLACPPromptTurn new
+				session: aSession;
+				yourself).
+	aState := STON fromString: (aDriver stateOf: 'run1').
+	self assert: (aState at: 'completedPrompts') equals: 2.
+	self assert: (aState at: 'stopReason') equals: 'cancelled'.
+	aDriver stop: 'run1'.
+	^ aDriver
+]
+
+{ #category : 'examples' }
 GtLAcpSessionDriverExamples >> acpDriverExpandsMcpVariablesFromTheRequestEnvironment [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-6.12 an MCP server of the ACP session names its secrets as ${NAME}: the session image expands them in the URL, the command, the arguments, the headers and env from the environment of the request it is started with; a name the environment does not set stays as written'>

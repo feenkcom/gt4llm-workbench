@@ -123,7 +123,7 @@ GtLWorkbenchImageSourceExamples >> copyLinksSharedEntriesOnDisk [
 	aSource := self
 			sourceInstallationAt: (aDirectory / 'gt-dev') ensureCreateDirectory.
 	aRequest := self copyRequestIn: aWorkbench from: aSource.
-	aRequest settings imageSource
+	aRequest draftSpec imageSource
 		plan: (GtLCopyPlan plainGt perFileLinked: #('GlamorousToolkit.app')).
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
@@ -170,7 +170,7 @@ GtLWorkbenchImageSourceExamples >> copyOfTheManagerImageCopiesItsSavedFiles [
 		assert: (theTexts
 				noneSatisfy: [ :each | each includesSubstring: 'running manager image' ]).
 	self
-		assert: (aRequest settings imageSource formCaption includesSubstring: 'last saved files').
+		assert: (aRequest draftSpec imageSource formCaption includesSubstring: 'last saved files').
 	aSource := GtLCopyInstallationImageSource new.
 	self
 		assert: {aSource isManagerImageFolder: aFolder fullName , '/.'.
@@ -323,7 +323,7 @@ GtLWorkbenchImageSourceExamples >> editedLocalBuildVersionKeepsTheProfileParamet
 				timeout: 10 minutes;
 				yourself).
 	aRequest useLocalBuild: 'v1.1.725'.
-	theParameters := aRequest settings imageSource asSpecDictionary.
+	theParameters := aRequest draftSpec imageSource asSpecDictionary.
 	self
 		assert: (#('buildVersion' 'openGtWorld' 'installerPath' 'icebergLocation' 'timeoutSeconds')
 				collect: [ :each | theParameters at: each ])
@@ -392,7 +392,7 @@ GtLWorkbenchImageSourceExamples >> localBuildProblemsBeforeCreate [
 	aWorkbench := self memoryWorkbenchWithInstaller: #builds.
 	aWorkbench environment processRunner freeBytes: 1024 * 1024 * 1024.
 	aRequest := self localBuildRequestIn: aWorkbench.
-	aRequest settings imageSource
+	aRequest draftSpec imageSource
 		buildVersion: 'v1.2';
 		installerPath: '/opt/gt/gt-installer'.
 	theTexts := aRequest validate collect: [ :each | each text ].
@@ -470,7 +470,7 @@ GtLWorkbenchImageSourceExamples >> memoryCopyRequestIn: aWorkbench [
 			sourceInstallationAt: (aWorkbench layout root fileSystem / 'installations' / 'gt-dev')
 					ensureCreateDirectory.
 	aRequest := self copyRequestIn: aWorkbench from: aSource.
-	aRequest settings imageSource plan: (GtLCopyPlan plainGt linked: #()).
+	aRequest draftSpec imageSource plan: (GtLCopyPlan plainGt linked: #()).
 	^ aRequest
 ]
 
@@ -493,7 +493,7 @@ GtLWorkbenchImageSourceExamples >> preCopyHookRunsBeforeTheCopy [
 	aHook := GtLBlockPreCopyHook
 			label: 'Check the source repositories'
 			source: '[ :aSourceDirectory :aStep | aStep message: (aSourceDirectory / ''pharo-local'' / ''iceberg'') children size printString , '' owners of repositories in '' , aSourceDirectory basename ]'.
-	aRequest settings imageSource addPreCopyHook: aHook.
+	aRequest draftSpec imageSource addPreCopyHook: aHook.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	theLabels := anOperation steps collect: [ :each | each label ].
@@ -650,7 +650,7 @@ GtLWorkbenchImageSourceExamples >> stageCountFollowsTheGtWorldOption [
 				| aWorkbench aRequest anOperation |
 				aWorkbench := self memoryWorkbenchWithInstaller: #fails.
 				aRequest := self localBuildRequestIn: aWorkbench.
-				aRequest settings imageSource openGtWorld: aBoolean.
+				aRequest draftSpec imageSource openGtWorld: aBoolean.
 				anOperation := aWorkbench create: aRequest.
 				self assert: anOperation isFailed.
 				(self buildStepOf: anOperation) progressText ].
@@ -725,7 +725,7 @@ GtLWorkbenchImageSourceExamples >> timedOutLocalBuildStopsTheInstaller [
 	aWorkbench := self memoryWorkbenchWithInstaller: #hangs.
 	aRunner := aWorkbench environment processRunner.
 	aRequest := self localBuildRequestIn: aWorkbench.
-	aRequest settings imageSource timeout: 1 minute.
+	aRequest draftSpec imageSource timeout: 1 minute.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isFailed.
 	self

@@ -24,7 +24,7 @@ Class {
 GtLWorkbenchActivation class >> activate: aWorkbench [
 	"A workbench a script made on another root (GtLWorkbench root:environment:) gets the lease, a scan and the monitor, without which nothing probes its work sessions; the image's own workbench goes through its enablement. Answers aWorkbench, or signals GtLWorkbenchNotActivated with the reason, also when another live manager holds that root."
 
-	^ self activatedThrough: (self gateOf: aWorkbench)
+	^ self activatedThrough: (self entryGateOf: aWorkbench)
 ]
 
 { #category : 'private' }
@@ -130,11 +130,16 @@ GtLWorkbenchActivation class >> enablement [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchActivation class >> gateOf: aWorkbench [
+GtLWorkbenchActivation class >> entryGateOf: aWorkbench [
 	"What decides whether aWorkbench may be activated, answering activatedWorkbench and notActivatedReason: the image's enablement for its own workbench, an activation of its own for a workbench on another root."
 
 	(self enablement decidesAbout: aWorkbench) ifTrue: [ ^ self enablement ].
 	^ self workbench: aWorkbench imageDirectory: Smalltalk imageDirectory
+]
+
+{ #category : 'deprecated' }
+GtLWorkbenchActivation class >> gateOf: aWorkbench [
+	^ self entryGateOf: aWorkbench
 ]
 
 { #category : 'gt-extensions' }

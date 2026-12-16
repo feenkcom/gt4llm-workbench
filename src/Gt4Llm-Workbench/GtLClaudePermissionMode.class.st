@@ -207,3 +207,10 @@ GtLClaudePermissionMode >> setKey: aKey label: aLabel cliName: aCliName acpId: a
 	acpId := anAcpId.
 	description := aDescription
 ]
+
+{ #category : 'accessing' }
+GtLClaudePermissionMode >> shortLabel [
+	"The label without its explanation, as the header and the summaries show it: Manual, Accept edits, Auto."
+
+	^ (self label copyUpTo: $:) trimBoth
+]

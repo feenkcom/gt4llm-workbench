@@ -72,7 +72,7 @@ GtLImagePlayground >> gtResultsFor: aView [
 		question: 'What did each evaluation in the session image answer, or why did it fail?';
 		items: [ results ];
 		column: 'Source'
-			text: [ :each | each source lines ifEmpty: [ '' ] ifNotEmpty: [ :theLines | theLines first ] ]
+			text: [ :each | GtLAgentAnswer firstLineOf: each source ]
 			width: 200;
 		column: 'Result'
 			text: [ :each | 

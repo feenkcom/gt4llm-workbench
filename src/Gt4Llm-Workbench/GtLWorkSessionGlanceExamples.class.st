@@ -139,16 +139,18 @@ GtLWorkSessionGlanceExamples >> aQuestionToolIsAskedYou [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	anActivity := GtLAgentActivity new.
 	anActivity
-		addToolUse: (Dictionary new
-				at: 'name' put: 'AskUserQuestion';
-				yourself).
+		addToolCall: (GtLAgentToolCall
+				fromDictionary: (Dictionary new
+						at: 'name' put: 'AskUserQuestion';
+						yourself)).
 	self
 		assert: (GtLGlanceStatus fromStatus: aWorkSession status activity: anActivity) key
 		equals: #asked.
 	anActivity
-		addToolUse: (Dictionary new
-				at: 'name' put: 'Bash';
-				yourself).
+		addToolCall: (GtLAgentToolCall
+				fromDictionary: (Dictionary new
+						at: 'name' put: 'Bash';
+						yourself)).
 	self
 		assert: (GtLGlanceStatus fromStatus: aWorkSession status activity: anActivity) key
 		equals: #working.
@@ -557,10 +559,30 @@ GtLWorkSessionGlanceExamples >> editCategoryIn: aScripter typing: aName clicking
 	aScripter pulseUntilReady
 ]
 
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> emptyValuesShowADashOrAPhrase [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Now of a session whose agent has not started a turn, the Table''s activity columns before an activity, any Overview or Details row without a text'>
+	| aStopped |
+	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
+	self assert: aStopped nowText isEmpty.
+	self assert: aStopped nowDisplayText equals: '—'.
+	self
+		assert: (aStopped workbench activityValueAt: 'contextSize' of: aStopped)
+		equals: '—'.
+	self
+		assert: (GtLWorkSessionOverviewRow
+				label: 'Title'
+				text: ''
+				object: [ nil ]) displayText
+		equals: '—'.
+	^ aStopped
+]
+
 { #category : 'examples - glance status' }
 GtLWorkSessionGlanceExamples >> everyStateOfTheTableHasItsBadge [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 every state of the state table has its badge: Starting its own, the problem states Failed, Not responding its own, a live image the agent''s badge, Stopped grey; a crash is Failed with the crash reason, a quit by itself stays Stopped'>
+	<gtLRequirement: 'agent-workbench/request-4.4 every state of the state table has its badge: Starting its own, the problem states Failed, Incomplete its own amber badge, Not responding its own, a live image the agent''s badge, Stopped grey; a crash is Failed with the crash reason, a quit by itself stays Stopped'>
 	| aWorkSession theLiveStates theExpected theBadges |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	theLiveStates := #(#busy #descriptorProblem #starting #startupFailed #unresponsive #running #adopted).
@@ -572,7 +594,7 @@ GtLWorkSessionGlanceExamples >> everyStateOfTheTableHasItsBadge [
 			at: #unresponsive put: #notResponding;
 			at: #running put: #working;
 			at: #adopted put: #working;
-			at: #incomplete put: #failed;
+			at: #incomplete put: #incomplete;
 			at: #conflict put: #failed;
 			at: #imageDownAgentAlive put: #failed;
 			at: #stopped put: #stopped;
@@ -708,7 +730,7 @@ GtLWorkSessionGlanceExamples >> glanceStatusesHaveReservedColours [
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> headerDetailsExpandToRowsThatOpenTheirObjects [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 the details expander shows, expanded, the state, status, now line, ports, image, agent, conversation and folder; a click on a row opens its object'>
+	<gtLRequirement: 'agent-workbench/request-4.4 the details expander shows, expanded, the image, the agent, what it does now, the ports, the installation, the agent folder, the conversation and the session folder, while the header line keeps the state; a click on a row opens its object'>
 	| aWorkSession aScripter aHeader |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
@@ -722,7 +744,7 @@ GtLWorkSessionGlanceExamples >> headerDetailsExpandToRowsThatOpenTheirObjects [
 	self assert: aHeader details isExpanded.
 	self
 		assert: aHeader details rowNames asArray
-		equals: #('State' 'Status' 'Now' 'Ports' 'Image' 'Agent' 'Conversation' 'Session folder').
+		equals: #('Image' 'Agent' 'Now' 'Ports' 'Installation' 'Agent folder' 'Conversation' 'Session folder').
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
@@ -760,6 +782,21 @@ GtLWorkSessionGlanceExamples >> headerOf: aCategory in: aList [
 ]
 
 { #category : 'examples' }
+GtLWorkSessionGlanceExamples >> headerSaysTheRunningToolOnce [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 the header says the running tool once: beside the badge, not again in the collapsed Details line'>
+	| aWorkSession aDetails |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	self
+		assert: aWorkSession glanceStatus reason
+		equals: 'running gt-image: examplesInClassesRun'.
+	aDetails := GtLWorkSessionDetailsExpander new workSession: aWorkSession.
+	self
+		assert: (aDetails summaryText includesSubstring: 'examplesInClassesRun') not.
+	^ aDetails
+]
+
+{ #category : 'examples' }
 GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisablesTheRefused [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle dropdown of the header (menuItemsForObject:fromTarget:) lists every lifecycle kind; a refused one is a disabled item with a few words why beside it; the toolbar no longer has them'>
@@ -790,7 +827,7 @@ GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisab
 	self assert: (theEnabled at: #'work-session-action-stopImage').
 	self assert: (theEnabled at: #'work-session-action-startImage') not.
 	self assert: (theEnabled at: #'work-session-action-delete') not.
-	self assert: ((theTexts at: #'work-session-action-delete') includesSubstring: 'while Running').
+	self assert: ((theTexts at: #'work-session-action-delete') includesSubstring: 'not while Running').
 	self assert: ((theTexts at: #'work-session-action-stopImage') includesSubstring: 'while') not.
 	self
 		assert: ((aWorkSession lifecycleActions detect: [ :each | each key = #delete ])
@@ -952,9 +989,9 @@ GtLWorkSessionGlanceExamples >> overviewOfAnImageOnlySessionHasNoAgentRows [
 	theLabels := aWorkSession overviewRows collect: [ :each | each label ].
 	self
 		assert: (theLabels
-				includesAny: #('Now' 'Context size' 'Tokens' 'Tool calls' 'Sub-agents' 'Conversations' 'Resume in a terminal' 'Agent folder'))
+				includesAny: #('Agent' 'Now' 'Context size' 'Tokens' 'Tool calls' 'Sub-agents' 'Conversations' 'Resume in a terminal' 'Agent folder'))
 				not.
-	self assert: (theLabels includes: 'State').
+	self assert: (theLabels includes: 'Image').
 	self
 		assert: ((aWorkbench newRequest preview workSession overviewRows
 				collect: [ :each | each label ]) includes: 'Resume in a terminal').
@@ -1005,7 +1042,7 @@ GtLWorkSessionGlanceExamples >> overviewRowsOpenTheirObjects [
 	theObjects := (aView itemsProviderComputation value
 			collect: [ :each | each label -> (aView transformation transformedValueFrom: each selection: #(1)) ])
 			asOrderedDictionary.
-	self assert: (theObjects at: 'State') class equals: GtLWorkSessionStatus.
+	self assert: (theObjects at: 'Image') class equals: GtLWorkSessionStatus.
 	self
 		assert: (theObjects at: 'Resume in a terminal') class
 		equals: GtLResumeCommand.
@@ -1128,18 +1165,22 @@ GtLWorkSessionGlanceExamples >> playgroundOnAnUnresponsiveImageAnswersAtOnce [
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> readOnlyManagerCannotChangeCategories [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.12 agent-workbench/rule-3 only the lease holder writes categories.json: a second manager on the same root refuses to add a category with the lease as its reason, shows that reason above its Sessions list, and leaves the file as it was'>
+	<gtLRequirement: 'agent-workbench/request-4.12 agent-workbench/rule-3 only the lease holder writes categories.json: a second manager on the same root refuses to add a category with the lease as its reason, shows that reason above its Sessions list, disables its labelled Add category button, and leaves the file as it was'>
 	| aFirst aSecond aRefusal aScripter aList |
 	aFirst := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
 	self assert: aFirst lease acquire.
 	self assert: (aFirst addCategory: 'Parser') isNil.
 	aSecond := GtLWorkbenchExamples new secondManagerOn: aFirst.
 	aRefusal := aSecond addCategory: 'Mine'.
-	self assert: (aRefusal includesSubstring: 'another manager holds the lease').
+	self assert: (aRefusal includesSubstring: 'another GT image manages these sessions').
 	self assert: aSecond categories names asArray equals: #('Parser').
 	aScripter := GtLWorkbenchScripterExamples new listScripterOn: aSecond.
 	aList := GtLWorkbenchScripterExamples new listElementIn: aScripter.
 	self assert: aList categoriesProblemText equals: aRefusal.
+	self
+		assert: (aList query // #'category-new') anyOne label asString
+		equals: 'Add category'.
+	self assert: (aList query // #'category-new') anyOne isEnabled not.
 	^ aScripter
 ]
 
@@ -1166,7 +1207,7 @@ GtLWorkSessionGlanceExamples >> readOnlyManagerFoldsInMemory [
 		equals: #(true true).
 	self assert: aList rows isEmpty.
 	aRefusal := aSecond toggleCategory: 'Parser'.
-	self assert: (aRefusal includesSubstring: 'another manager holds the lease').
+	self assert: (aRefusal includesSubstring: 'another GT image manages these sessions').
 	self assert: (aSecond isCategoryCollapsed: 'Parser') not.
 	self assert: (aFirst layout root / 'categories.json') contents equals: aBefore.
 	self assert: (aFirst isCategoryCollapsed: 'Parser').

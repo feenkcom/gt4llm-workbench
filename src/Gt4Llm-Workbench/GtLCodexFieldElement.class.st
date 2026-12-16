@@ -39,7 +39,7 @@ GtLCodexFieldElement >> idPrefix [
 GtLCodexFieldElement >> initialize [
 	super initialize.
 	shownModelNames := #().
-	self initializeSignIn.
+	self initializeSetup.
 	self initializeSettingsPane
 ]
 
@@ -79,7 +79,8 @@ GtLCodexFieldElement >> initializeSettingsPane [
 			cellSpacing: 4;
 			addChildren: {modelNote.
 					self
-						newCaption: 'Which model (a suggestion, or type any model Codex knows; empty: Codex''s default)'.
+						newCaption: 'Which model'
+						hint: 'a suggestion, or type any model Codex knows; empty: Codex''s default'.
 					modelPane.
 					modelEditor.
 					self newCaption: 'Reasoning effort'.
@@ -96,7 +97,7 @@ GtLCodexFieldElement >> initializeSettingsPane [
 ]
 
 { #category : 'initialization' }
-GtLCodexFieldElement >> initializeSignIn [
+GtLCodexFieldElement >> initializeSetup [
 	homeCaption := self
 			newCaption: 'Codex home (CODEX_HOME, shared by the work sessions that use it; empty: ~/.codex of the agent home)'.
 	homeEditor := self
@@ -121,7 +122,7 @@ GtLCodexFieldElement >> initializeSignIn [
 
 { #category : 'editing' }
 GtLCodexFieldElement >> logIn [
-	^ request codexAgentKind setup loginIn: request workbench
+	^ (request codexAgentKind setup loginFor: request spec in: request workbench) open
 ]
 
 { #category : 'updating' }

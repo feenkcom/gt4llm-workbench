@@ -454,6 +454,13 @@ GtLCodexSettings >> settingsViewIn: aView rows: aBlock [
 ]
 
 { #category : 'printing' }
+GtLCodexSettings >> summaryPartsBesideTheModel [
+	^ {self approvalPolicy.
+		self sandbox.
+		self webSearch ifTrue: [ 'web search' ]} reject: [ :each | each isNil ]
+]
+
+{ #category : 'printing' }
 GtLCodexSettings >> summaryText [
 	^ ' · '
 		join: ({model ifNil: [ 'default model' ].
@@ -464,16 +471,21 @@ GtLCodexSettings >> summaryText [
 ]
 
 { #category : 'printing' }
+GtLCodexSettings >> summaryTextBesideSetup: aSetupOrNil [
+	"A sign-in type that leaves the model to the Codex home says so in its own text."
+
+	(aSetupOrNil isNil or: [ aSetupOrNil passesModelSettings ])
+		ifTrue: [ ^ self summaryText ].
+	^ ' · ' join: self summaryPartsBesideTheModel
+]
+
+{ #category : 'printing' }
 GtLCodexSettings >> summaryTextFor: aSetupOrNil [
 	"As summaryText, with what aSetupOrNil passes: a sign-in type that leaves the model to the Codex home passes no model and no effort."
 
 	(aSetupOrNil isNil or: [ aSetupOrNil passesModelSettings ])
 		ifTrue: [ ^ self summaryText ].
-	^ ' · '
-		join: ({'model from the Codex home'.
-				self approvalPolicy.
-				self sandbox.
-				self webSearch ifTrue: [ 'web search' ]} reject: [ :each | each isNil ])
+	^ ' · ' join: {'model from the Codex home'} , self summaryPartsBesideTheModel
 ]
 
 { #category : 'accessing' }

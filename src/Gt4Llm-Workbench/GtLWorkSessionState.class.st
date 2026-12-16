@@ -202,6 +202,17 @@ GtLWorkSessionState >> label [
 	^ label
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionState >> notWhileText [
+	"A refusal in a few words beside a menu item that I refuse: not while <my label>, or the image's condition when my label is long."
+
+	^ {#unresponsive -> 'image not responding'.
+		#imageDownAgentAlive -> 'image down'.
+		#descriptorProblem -> 'descriptor problem'} asDictionary
+		at: key
+		ifAbsent: [ 'not while ' , self shortLabel ]
+]
+
 { #category : 'printing' }
 GtLWorkSessionState >> printOn: aStream [
 	aStream nextPutAll: label
@@ -212,4 +223,12 @@ GtLWorkSessionState >> setKey: aSymbol label: aString color: aColor [
 	key := aSymbol.
 	label := aString.
 	color := aColor
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionState >> shortLabel [
+	"My label in a few words, for a refusal beside a menu item (needs …): a long label is shortened."
+
+	^ {#adopted -> 'adopted image'.
+		#imageDownAgentAlive -> 'Image down'} asDictionary at: key ifAbsent: [ label ]
 ]

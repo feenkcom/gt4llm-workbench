@@ -12,7 +12,7 @@ Class {
 { #category : 'form' }
 GtLPushWhenOlderCodeSync class >> formLabel [
 	<gtLWorkbenchFormChoice: 20>
-	^ 'Push only when the image''s is older'
+	^ 'Push when the image''s code is older'
 ]
 
 { #category : 'persistence' }
@@ -51,12 +51,12 @@ GtLPushWhenOlderCodeSync >> loadDecisionSourceWithDigest: aDigest [
 
 { #category : 'accessing' }
 GtLPushWhenOlderCodeSync >> summaryText [
-	^ 'the manager''s code pushed only when the image''s is older'
+	^ 'the manager''s code pushed only when the image''s code is older'
 ]
 
 { #category : 'predicting' }
 GtLPushWhenOlderCodeSync >> undecidedOutcomeFor: aSessionImageCode [
 	^ self managerCodeText
-		, ' is pushed at the start only when the image''s is older or missing; the image has '
+		, ' is pushed at the start only when the image''s code is older or missing; the image has '
 		, aSessionImageCode description
 ]

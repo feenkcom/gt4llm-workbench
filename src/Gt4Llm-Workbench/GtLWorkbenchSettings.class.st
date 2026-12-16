@@ -36,10 +36,10 @@ Class {
 		'refusedValues',
 		'firstReleaseWithWorkbench',
 		'managerAgentSkillPages',
-		'signInTypes',
 		'codexBypassesHookTrust',
 		'codexWritesHooks',
-		'claudeFolder'
+		'claudeFolder',
+		'setupTypes'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -73,14 +73,15 @@ GtLWorkbenchSettings class >> all [
 			description: 'The ports the workbench chooses from, first and last included, for every other service of a work session, such as a daemon that a client hook starts.'.
 		GtLWorkbenchSetting
 			key: #agentHome
-			label: 'Agent HOME (empty: the account''s home)'
+			label: 'Agent HOME'
 			type: aPath
 			description: 'The HOME of the agents the workbench starts, unless their profile sets HOME itself. Empty: the home of the account the image runs as, never the HOME variable of the manager image.'.
-		GtLWorkbenchSetting
+		(GtLWorkbenchSetting
 			key: #claudeFolder
-			label: 'Claude folder (empty: Claude''s default, ~/.claude)'
+			label: 'Claude folder'
 			type: GtLHomePathSettingType new
-			description: 'The Claude folder (CLAUDE_CONFIG_DIR) that new requests for Claude Code and the manager''s own agent start from: its login, user settings, skills and conversations, the ones the New session form offers to continue. ~ is the agent home. Empty, or ~/.claude: Claude''s default, the .claude folder of the agent home, with no CLAUDE_CONFIG_DIR. Keep one folder per setup you use (~/.claude-bedrock with Bedrock in its own settings.json, ~/.claude-custom …): a request can choose another folder, and a profile that sets CLAUDE_CONFIG_DIR keeps its own. It applies when a request gets its first setup, and a change reaches the next new request, not one already open; a CLAUDE_CONFIG_DIR added later to the request''s environment does not replace it: type the folder in the request instead.'.
+			description: 'The Claude folder (CLAUDE_CONFIG_DIR) that new requests for Claude Code and the manager''s own agent start from: its login, settings, skills and the conversations the New session form offers to continue. Empty or ~/.claude is Claude''s default in the agent home (~); a request can choose another folder, and a change reaches the next new request.')
+			referencePage: 'Agent Workbench: agents (reference)'.
 		GtLWorkbenchSetting
 			key: #maxRunningImages
 			label: 'Running images at most'
@@ -191,7 +192,7 @@ GtLWorkbenchSettings class >> all [
 			label: 'First GT release with the workbench'
 			type: GtLTextSettingType new
 			description: 'The tag of the first GT release whose image carries the workbench code, such as v1.2.0. It decides who writes the agent folder of a new work session: its session image on this release or a later one, the manager on an older one. The code goes in by the code sync: by default the manager pushes its code only into an image whose code is older or missing, so a release with newer workbench code keeps its own. Empty: the manager writes the folder, and knows that a release has no workbench code only when the release is not newer than the manager''s own GT and that GT does not ship the workbench.'}
-		, self signInTypesSettings , self codexSettings , self bedrockSettings
+		, self setupTypesSettings , self codexSettings , self bedrockSettings
 ]
 
 { #category : 'settings' }
@@ -220,7 +221,7 @@ GtLWorkbenchSettings class >> bedrockSettings [
 				label: 'Bedrock: AWS login refresh command'
 				type: aText
 				description: 'The command Claude Code runs when the AWS credentials are missing or expired (awsAuthRefresh). Empty: aws sso login --profile <profile> for an SSO profile of ~/.aws/config, else none.'}.
-	theSettings do: [ :each | each forSignInType: GtLBedrockClaudeSetup ].
+	theSettings do: [ :each | each forSetupType: GtLBedrockClaudeSetup ].
 	^ theSettings
 ]
 
@@ -282,12 +283,12 @@ GtLWorkbenchSettings class >> named: aKey ifNone: aBlock [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchSettings class >> signInTypesSettings [
-	"One setting per registered agent kind with sign-in types: claudeSignInTypes, and the key each other kind names."
+GtLWorkbenchSettings class >> setupTypesSettings [
+	"One setting per registered agent kind with setup types: claudeSignInTypes, and the key each other kind names."
 
 	^ ((GtLFormChoices classesUnder: GtLAgentKind)
-		select: [ :each | each signInTypesSettingKey notNil ])
-		collect: [ :each | each signInTypesSetting ]
+		select: [ :each | each setupTypesSettingKey notNil ])
+		collect: [ :each | each setupTypesSetting ]
 ]
 
 { #category : 'accessing' }
@@ -405,7 +406,7 @@ GtLWorkbenchSettings >> channelTimeout: aDuration [
 
 { #category : 'accessing' }
 GtLWorkbenchSettings >> claudeFolder [
-	"The Claude folder as typed in the Settings view (~ allowed), or nil for Claude's default; GtLWorkbench>>#defaultClaudeConfigDirectory says what it means."
+	"The Claude folder as typed in the Settings view (~ allowed), or nil for Claude's default; GtLWorkbench>>#defaultClaudeFolder says what it means."
 
 	^ claudeFolder
 ]
@@ -682,33 +683,38 @@ GtLWorkbenchSettings >> saveTimeout: aDuration [
 	saveTimeout := aDuration
 ]
 
+{ #category : 'setup types' }
+GtLWorkbenchSettings >> setupTypesOf: anAgentKindClass [
+	"The names of the setup types offered for that agent kind, in the order of the offer (GtLSetupTypesSettingType); an older name of a type reads as its current one, once."
+
+	^ anAgentKindClass
+		currentSetupTypeNamesOf: ((setupTypes ifNil: [ Dictionary new ])
+				at: anAgentKindClass setupTypesSettingKey
+				ifAbsent: [ anAgentKindClass defaultSetupTypes ])
+]
+
+{ #category : 'setup types' }
+GtLWorkbenchSettings >> setupTypesOf: anAgentKindClass put: theNamesOrNil [
+	"nil: the agent kind's default."
+
+	setupTypes ifNil: [ setupTypes := Dictionary new ].
+	theNamesOrNil
+		ifNil: [ setupTypes
+				removeKey: anAgentKindClass setupTypesSettingKey
+				ifAbsent: [ nil ] ]
+		ifNotNil: [ setupTypes
+				at: anAgentKindClass setupTypesSettingKey
+				put: theNamesOrNil asArray ]
+]
+
 { #category : 'testing' }
 GtLWorkbenchSettings >> shouldStopSessionsAtQuit [
 	^ self stopSessionsOnQuit or: [ self stopAllAtNextQuit ]
 ]
 
-{ #category : 'sign-in types' }
+{ #category : 'deprecated' }
 GtLWorkbenchSettings >> signInTypesOf: anAgentKindClass [
-	"The names of the sign-in types offered for that agent kind, in the order of the offer (GtLSignInTypesSettingType); an older name of a type reads as its current one, once."
-
-	^ anAgentKindClass
-		currentSignInTypeNamesOf: ((signInTypes ifNil: [ Dictionary new ])
-				at: anAgentKindClass signInTypesSettingKey
-				ifAbsent: [ anAgentKindClass defaultSignInTypes ])
-]
-
-{ #category : 'sign-in types' }
-GtLWorkbenchSettings >> signInTypesOf: anAgentKindClass put: theNamesOrNil [
-	"nil: the agent kind's default."
-
-	signInTypes ifNil: [ signInTypes := Dictionary new ].
-	theNamesOrNil
-		ifNil: [ signInTypes
-				removeKey: anAgentKindClass signInTypesSettingKey
-				ifAbsent: [ nil ] ]
-		ifNotNil: [ signInTypes
-				at: anAgentKindClass signInTypesSettingKey
-				put: theNamesOrNil asArray ]
+	^ self setupTypesOf: anAgentKindClass
 ]
 
 { #category : 'accessing' }

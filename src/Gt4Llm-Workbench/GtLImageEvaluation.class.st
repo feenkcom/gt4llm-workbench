@@ -74,7 +74,7 @@ GtLImageEvaluation >> object [
 { #category : 'printing' }
 GtLImageEvaluation >> printOn: aStream [
 	aStream
-		nextPutAll: (source lines ifEmpty: [ '' ] ifNotEmpty: [ :theLines | theLines first ]);
+		nextPutAll: (GtLAgentAnswer firstLineOf: source);
 		nextPutAll: ' → '.
 	result
 		ifNil: [ aStream nextPutAll: 'evaluating…' ]

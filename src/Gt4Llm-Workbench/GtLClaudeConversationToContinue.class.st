@@ -5,9 +5,9 @@ Class {
 	#name : 'GtLClaudeConversationToContinue',
 	#superclass : 'GtLConversationToContinue',
 	#instVars : [
-		'configDirectory',
 		'otherTranscripts',
-		'setAside'
+		'setAside',
+		'claudeFolder'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -15,26 +15,26 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLClaudeConversationToContinue class >> fromStoredSession: aStoredSession updatedAt: aDateAndTime configDirectory: aDirectory [
+GtLClaudeConversationToContinue class >> fromStoredSession: aStoredSession updatedAt: aDateAndTime claudeFolder: aDirectory [
 	"aStoredSession is gt4llm's GtLACPClaudeCodeStoredSession; its recorded folder is a disk reference, so only its path is kept."
 
 	^ self new
 		setId: aStoredSession sessionId
 		title: aStoredSession title
-		configDirectory: aDirectory fullName
+		claudeFolder: aDirectory fullName
 		transcript: aStoredSession file fullName
 		directory: (aStoredSession directory ifNotNil: [ :aFolder | aFolder fullName ])
 		updatedAt: aDateAndTime
 ]
 
 { #category : 'instance creation' }
-GtLClaudeConversationToContinue class >> id: anId configDirectory: aDirectory [
+GtLClaudeConversationToContinue class >> id: anId claudeFolder: aDirectory [
 	"A pasted id whose transcript is not in aDirectory: validation says so."
 
 	^ self new
 		setId: anId
 		title: nil
-		configDirectory: aDirectory fullName
+		claudeFolder: aDirectory fullName
 		transcript: nil
 		directory: nil
 		updatedAt: nil
@@ -56,16 +56,16 @@ GtLClaudeConversationToContinue >> agentName [
 ]
 
 { #category : 'accessing' }
-GtLClaudeConversationToContinue >> configDirectory [
-	^ configDirectory
+GtLClaudeConversationToContinue >> claudeFolder [
+	^ claudeFolder
 ]
 
 { #category : 'accessing' }
 GtLClaudeConversationToContinue >> latestTranscriptFileIn: aLayout [
 	"The copy Create brings in: the latest one at that time, whichever was listed or chosen."
 
-	^ configDirectory
-		ifNotNil: [ ((GtLClaudeFolder on: (aLayout fileAt: configDirectory))
+	^ claudeFolder
+		ifNotNil: [ ((GtLClaudeFolder on: (aLayout fileAt: claudeFolder))
 				transcriptsOf: conversationId)
 				ifEmpty: [ nil ]
 				ifNotEmpty: [ :theFiles | theFiles first ] ]
@@ -98,10 +98,10 @@ GtLClaudeConversationToContinue >> notesFor: aRequest [
 						, ' in other projects of the Claude folder: Create copies the latest, '
 						, transcript ].
 	aFolder := aRequest continuableConversations
-			ifNotNil: [ :theConversations | theConversations configDirectory fullName ].
-	(aFolder notNil and: [ aFolder ~= configDirectory ])
+			ifNotNil: [ :theConversations | theConversations claudeFolder fullName ].
+	(aFolder notNil and: [ aFolder ~= claudeFolder ])
 		ifTrue: [ theNotes
-				add: 'the conversation is in the Claude folder ' , configDirectory
+				add: 'the conversation is in the Claude folder ' , claudeFolder
 						, ': Create copies it into ' , aFolder , ', the folder of this session' ].
 	(aRequest setsAsideOtherTranscripts and: [ aFolder notNil ])
 		ifTrue: [ theNotes
@@ -113,7 +113,7 @@ GtLClaudeConversationToContinue >> notesFor: aRequest [
 
 { #category : 'testing' }
 GtLClaudeConversationToContinue >> offersToKeepOtherTranscriptsIn: aRequest [
-	^ aRequest settings launchModeOrNoAgent
+	^ aRequest draftSpec launchModeOrNoAgent
 		setsAsideOtherTranscriptsOfAContinuedConversation
 ]
 
@@ -129,8 +129,8 @@ GtLClaudeConversationToContinue >> overviewRows [
 	^ super overviewRows
 		, {GtLWorkSessionOverviewRow
 					label: 'Claude folder'
-					text: configDirectory
-					object: [ configDirectory ifNotNil: [ self fileAt: configDirectory ] ].
+					text: claudeFolder
+					object: [ claudeFolder ifNotNil: [ self fileAt: claudeFolder ] ].
 				GtLWorkSessionOverviewRow
 					label: 'Transcript'
 					text: transcript
@@ -156,7 +156,7 @@ GtLClaudeConversationToContinue >> overviewRows [
 { #category : 'converting' }
 GtLClaudeConversationToContinue >> readSpecParameters: aDictionary [
 	super readSpecParameters: aDictionary.
-	configDirectory := self string: 'configDirectory' in: aDictionary.
+	claudeFolder := self string: 'configDirectory' in: aDictionary.
 	self readTranscriptAndFolderFrom: aDictionary.
 	otherTranscripts := self strings: 'otherTranscripts' in: aDictionary.
 	setAside := self setAsideIn: aDictionary
@@ -184,14 +184,14 @@ GtLClaudeConversationToContinue >> setAsideIn: aDictionary [
 ]
 
 { #category : 'initialization' }
-GtLClaudeConversationToContinue >> setId: anId title: aTitle configDirectory: aConfigPath transcript: aTranscriptPath directory: aDirectoryPath updatedAt: aDateAndTime [
+GtLClaudeConversationToContinue >> setId: anId title: aTitle claudeFolder: aConfigPath transcript: aTranscriptPath directory: aDirectoryPath updatedAt: aDateAndTime [
 	self
 		setId: anId
 		title: aTitle
 		transcript: aTranscriptPath
 		directory: aDirectoryPath
 		updatedAt: aDateAndTime.
-	configDirectory := aConfigPath
+	claudeFolder := aConfigPath
 ]
 
 { #category : 'validating' }
@@ -200,7 +200,7 @@ GtLClaudeConversationToContinue >> transcriptProblemsIn: aLayout [
 		ifFalse: [ ^ {'a conversation id has only letters, digits and -: '
 					, conversationId printString} ].
 	transcript
-		ifNil: [ ^ {'the Claude folder ' , configDirectory , ' has no conversation '
+		ifNil: [ ^ {'the Claude folder ' , claudeFolder , ' has no conversation '
 					, conversationId} ].
 	(self transcriptFileIn: aLayout) exists
 		ifFalse: [ ^ {'the transcript of the conversation is gone: ' , transcript} ].
@@ -223,8 +223,8 @@ GtLClaudeConversationToContinue >> transferText [
 { #category : 'converting' }
 GtLClaudeConversationToContinue >> writeSpecParametersTo: aDictionary [
 	super writeSpecParametersTo: aDictionary.
-	configDirectory
-		ifNotNil: [ aDictionary at: 'configDirectory' put: configDirectory ].
+	claudeFolder
+		ifNotNil: [ aDictionary at: 'configDirectory' put: claudeFolder ].
 	self writeTranscriptAndFolderTo: aDictionary.
 	self otherTranscripts
 		ifNotEmpty: [ :thePaths | aDictionary at: 'otherTranscripts' put: thePaths asArray ].

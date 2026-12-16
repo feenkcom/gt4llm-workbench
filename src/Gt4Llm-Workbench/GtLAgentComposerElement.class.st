@@ -4,6 +4,8 @@ I am the composer under a work session's chat, as the ACP chat has one: a prompt
 Class {
 	#name : 'GtLAgentComposerElement',
 	#superclass : 'BrVerticalPane',
+	#traits : 'TGtLUpdatesOnAnnouncements',
+	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'editor',
@@ -25,6 +27,7 @@ GtLAgentComposerElement >> editor [
 { #category : 'initialization' }
 GtLAgentComposerElement >> initialize [
 	super initialize.
+	self initializePendingUpdates.
 	self
 		hMatchParent;
 		vFitContent;
@@ -63,11 +66,14 @@ GtLAgentComposerElement >> initialize [
 	otherChoices := BrToolbar new
 			aptitude: BrGlamorousToolbarAptitude new;
 			fitContent.
-	reasonLabel := BrLabel new
+	reasonLabel := BrEditor new
 			id: #'chat-send-refusal';
-			aptitude: (BrGlamorousLabelAptitude new
+			aptitude: (BrGlamorousRegularEditorAptitude new
 					fontSize: 11;
 					foreground: Color gray);
+			beReadOnlyWithoutSelection;
+			hMatchParent;
+			vFitContent;
 			margin: (BlInsets left: 8);
 			constraintsDo: [ :c | c linear vertical alignCenter ];
 			text: ''.
@@ -95,12 +101,6 @@ GtLAgentComposerElement >> launch: anAgentLaunch [
 
 ]
 
-{ #category : 'updating' }
-GtLAgentComposerElement >> onWorkSessionChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateChoices ]
-
-]
-
 { #category : 'accessing' }
 GtLAgentComposerElement >> otherChoiceIds [
 	^ otherChoices items collect: [ :each | each id asSymbol ]
@@ -121,13 +121,9 @@ GtLAgentComposerElement >> reasonText [
 
 { #category : 'accessing' }
 GtLAgentComposerElement >> refusalText [
-	"Why the current conversation cannot be continued now, in a few words."
+	"Why no prompt can be sent now, in full, and what unblocks it."
 
-	^ (workSession actions
-		detect: [ :each | each key = #resumeAgent ]
-		ifFound: [ :anAction | anAction shortRefusalReason ]
-		ifNone: [ nil ]) ifNil: [ 'no agent launch now' ]
-
+	^ workSession promptRefusalText
 ]
 
 { #category : 'actions' }
@@ -174,14 +170,14 @@ GtLAgentComposerElement >> updateChoices [
 
 ]
 
+{ #category : 'updating' }
+GtLAgentComposerElement >> updateFor: theAspects [
+	self updateChoices
+]
+
 { #category : 'accessing' }
 GtLAgentComposerElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	aWorkSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #onWorkSessionChanged:
-		to: self.
+	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateChoices
-
 ]
