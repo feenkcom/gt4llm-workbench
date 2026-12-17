@@ -106,12 +106,12 @@ GtLWorkbenchPlanExamples >> deletePlansSayWhatEachKindDoesWithTheAgentFolder [
 { #category : 'examples' }
 GtLWorkbenchPlanExamples >> everyStepOfARunningSessionsKindsSaysWhatItDoes [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 every step of Stop image, Kill image, Shut down, Stop agent, Start MCP server, Gather and Sync changes has an intent; after the agent stopped, so has every step of a launch (New conversation, Continue the conversation)'>
+	<gtLRequirement: 'agent-workbench/rule-14 every step of Stop image, Stop without saving, Kill image, Shut down, Stop agent and Start MCP server has an intent; after the agent stopped, so has every step of a launch (New conversation, Continue the conversation)'>
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self
 		assert: (self
-				stepsWithoutIntentOf: #(#stopImage #killImage #shutdown #stopAgent #startMcpServer #gatherChanges #syncChanges)
+				stepsWithoutIntentOf: #(#stopImage #stopImageWithoutSaving #killImage #shutdown #stopAgent #startMcpServer)
 				in: aWorkSession) asArray
 		equals: #().
 	self assert: aWorkSession stopAgent isDone.

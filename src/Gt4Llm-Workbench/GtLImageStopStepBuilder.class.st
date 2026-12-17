@@ -1,5 +1,5 @@
 "
-I build the steps of Stop image, Kill image and Shut down for a work session. Stop image either saves the image through its verified control channel and quits, or quits without saving and keeps the work session's own work since its latest start for its next start (GtLUnsavedWork); which one is decided from the facts the plan shows. Kill never saves and says what it loses.
+I build the steps of Stop image, Stop without saving, Kill image and Shut down for a work session. Stop image either saves the image through its verified control channel and quits, or quits without saving and keeps the work session's own work since its latest start for its next start (GtLUnsavedWork); which one is decided from the facts the plan shows. Stop without saving always quits the second way. Kill never saves and says what it loses.
 "
 Class {
 	#name : 'GtLImageStopStepBuilder',
@@ -30,22 +30,23 @@ GtLImageStopStepBuilder >> addKillImageStepsTo: anOperation [
 ]
 
 { #category : 'steps' }
-GtLImageStopStepBuilder >> addQuitKeepingTheWorkStepsTo: anOperation [
+GtLImageStopStepBuilder >> addQuitKeepingTheWorkStepsTo: anOperation labelled: aString [
 	"A quit without saving keeps the session's own work since its latest start in a file its next start replays; only work that cannot be read now is lost."
 
 	| anUnsavedWork aQuit |
 	anUnsavedWork := GtLUnsavedWork workSession: workSession.
 	aQuit := anOperation
-			addStep: self quitLabel
+			addStep: aString
 			do: [ :aStep | self imageController quit: aStep ].
 	anUnsavedWork isReadable
 		ifTrue: [ aQuit
-				beCommitPoint: 'the image quits without saving (through the control channel, else TERM to its process tree); its unsaved work ('
+				beCommitPoint: 'the image quits without saving (through the control channel, else TERM to its process tree): what changed in it since its latest save is lost, except its own code changes: its unsaved work ('
 						, self imageController unsavedChangesText
 						, ') is kept for its next start by the last step' ]
 		ifFalse: [ aQuit
 				beCommitPoint: 'the image quits without saving (through the control channel, else TERM to its process tree): its unsaved work is lost ('
-						, self imageController unsavedChangesText , ')';
+						, self imageController unsavedChangesText
+						, '), and all else that changed in it since its latest save';
 				beLosingWork ].
 	self addWaitForImageExitStepTo: anOperation.
 	anUnsavedWork addStepsTo: anOperation
@@ -71,15 +72,25 @@ GtLImageStopStepBuilder >> addShutdownStepsTo: anOperation [
 
 { #category : 'steps' }
 GtLImageStopStepBuilder >> addStopImageStepsTo: anOperation [
-	"Whether the image saves is decided here, from the facts the plan shows: the step does not do less than its plan says. Both ways keep the session's own work."
+	"Whether the image saves is decided here, from the facts the plan shows: it saves when it can, and the step does not do less than its plan says. Both ways keep the session's own work."
 
 	workSession spec managerHooks
 		do: [ :each | each addBeforeStopStepsTo: anOperation for: workSession ].
-	workSession codeTransfer addStepsBeforeStopTo: anOperation for: workSession.
 	self stopsBySaving
 		ifTrue: [ self addSaveAndQuitStepTo: anOperation.
 			self addWaitForImageExitStepTo: anOperation ]
-		ifFalse: [ self addQuitKeepingTheWorkStepsTo: anOperation ]
+		ifFalse: [ self
+				addQuitKeepingTheWorkStepsTo: anOperation
+				labelled: self quitLabel ]
+]
+
+{ #category : 'steps' }
+GtLImageStopStepBuilder >> addStopWithoutSavingStepsTo: anOperation [
+	workSession spec managerHooks
+		do: [ :each | each addBeforeStopStepsTo: anOperation for: workSession ].
+	self
+		addQuitKeepingTheWorkStepsTo: anOperation
+		labelled: self quitWithoutSavingLabel
 ]
 
 { #category : 'steps' }
@@ -113,12 +124,20 @@ GtLImageStopStepBuilder >> label [
 
 { #category : 'accessing' }
 GtLImageStopStepBuilder >> quitLabel [
-	workSession spec saveOnStop ifFalse: [ ^ 'Quit image' ].
-	workSession facts imageAlive = false ifTrue: [ ^ 'Quit image (not running: nothing to quit)' ].
+	"Stop image quits without saving only when the image cannot save."
+
+	workSession facts imageAlive = false ifTrue: [ ^ self quitWithoutSavingLabel ].
 	^ 'Quit image (cannot save: ' , self imageSaveRefusal , ')'
+]
+
+{ #category : 'accessing' }
+GtLImageStopStepBuilder >> quitWithoutSavingLabel [
+	workSession facts imageAlive = false
+		ifTrue: [ ^ 'Quit image (not running: nothing to quit)' ].
+	^ 'Quit image'
 ]
 
 { #category : 'testing' }
 GtLImageStopStepBuilder >> stopsBySaving [
-	^ workSession spec saveOnStop and: [ self imageSaveRefusal isNil ]
+	^ self imageSaveRefusal isNil
 ]

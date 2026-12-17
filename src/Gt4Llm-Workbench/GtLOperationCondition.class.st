@@ -59,18 +59,6 @@ GtLOperationCondition class >> needsFreeInstallation [
 ]
 
 { #category : 'conditions' }
-GtLOperationCondition class >> needsGatheredChanges [
-	^ (self
-		label: 'changes gathered by a Gather'
-		refusal: [ :aStatus | 
-			(aStatus capability: #hasGatheredChanges)
-				ifTrue: [ nil ]
-				ifFalse: [ 'nothing is gathered yet: Gather changes first' ] ])
-		shortRefusal: 'nothing gathered';
-		yourself
-]
-
-{ #category : 'conditions' }
 GtLOperationCondition class >> needsHeadlessVm [
 	^ (self
 		label: 'an image that starts headless'

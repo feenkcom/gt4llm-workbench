@@ -1,5 +1,5 @@
 "
-I am the live checks of the manager tools, the worker orchestrator and the Epicea code transfer between real images. I am not run by default (<noTest>) and never on CI: I download a GT release into liveRoot, the folder manager of GtLWorkbenchLiveExamples root (set it with GtLWorkbenchLiveExamples root: before running me), start worker images on ports 8420-8437 and serve the manager tools on 8439. Each check forks its work and writes its progress to scratch/live-*.log of that root; the workbench stays on my class side (live) for inspection until forgetLive.
+I am the live checks of the manager tools, and the worker orchestrator in real images. I am not run by default (<noTest>) and never on CI: I download a GT release into liveRoot, the folder manager of GtLWorkbenchLiveExamples root (set it with GtLWorkbenchLiveExamples root: before running me), start worker images on ports 8420-8437 and serve the manager tools on 8439. Each check forks its work and writes its progress to scratch/live-*.log of that root; the workbench stays on my class side (live) for inspection until forgetLive.
 "
 Class {
 	#name : 'GtLWorkbenchManagerLiveExamples',
@@ -61,38 +61,6 @@ GtLWorkbenchManagerLiveExamples >> call: aToolName with: aDictionary timeout: aS
 		log: aToolName , ' isError='
 				, (aResult at: 'isError' ifAbsent: [ false ]) printString , ': ' , aText.
 	^ aResult
-]
-
-{ #category : 'transfer' }
-GtLWorkbenchManagerLiveExamples >> createWorker: aTitle sending: aChoice in: aWorkbench [
-	"A worker image (no agent) whose start applies the manager's changes given by aChoice: 'none', 'all' or a checkpoint name."
-
-	| anOperation |
-	anOperation := aWorkbench
-			create: ((GtLWorkSessionRequest
-					workbench: aWorkbench
-					profile: (aWorkbench profileNamed: 'Worker image (no agent)'))
-					title: aTitle;
-					sendChangesAtStart: aChoice;
-					yourself).
-	self waitUntilEnded: anOperation seconds: 600.
-	anOperation isDone ifFalse: [ self error: anOperation summary ].
-	^ anOperation workSession
-]
-
-{ #category : 'transfer' }
-GtLWorkbenchManagerLiveExamples >> epiceaTransferInRealImages [
-	"Live check B: a class made in this image after the checkpoint 'w3 live B' is sent to a new worker image at its start, changed there, gathered back into this image, then synced to a second worker. Forked; progress in scratch/live-b.log."
-
-	<gtExample>
-	<noTest>
-	<gtLRequirement: 'agent-workbench/request-1.12 agent-workbench/request-1.13 send at start, gather with preview and selective apply, explicit sync, with real session images'>
-	| aWorkbench |
-	self logTo: 'live-b.log'.
-	aWorkbench := self liveWorkbench.
-	^ self
-		fork: [ self runTransferCheckIn: aWorkbench ]
-		named: 'GtL w3 live check B'
 ]
 
 { #category : 'transfer' }
@@ -396,86 +364,6 @@ GtLWorkbenchManagerLiveExamples >> runOrchestratorCheckIn: aWorkbench [
 	anOrchestrator readyWorkers
 		do: [ :each | self waitUntilEnded: each shutdown seconds: 120 ] ]
 		ensure: [ aWorkbench settings maxRunningImages: aPrevious ]
-]
-
-{ #category : 'transfer' }
-GtLWorkbenchManagerLiveExamples >> runSkippedCheckIn: aWorkbench [
-	| aWorker aReport |
-	aWorker := self
-			createWorker: 'Live B third'
-			sending: 'w3 live B'
-			in: aWorkbench.
-	aReport := GtLChangesApplyReport
-			fromFile: aWorker directory / 'changes' / 'start.report.json'.
-	self log: 'start report: ' , aReport summary.
-	aReport rows do: [ :each | self log: '   ' , each printString ].
-	self evaluateIn: aWorker source: 'GtLW3LiveProbe new answer'.
-	self
-		evaluateIn: aWorker
-		source: '(Smalltalk includesKey: #GtLWorkbenchManagerLiveExamples)'.
-	self waitUntilEnded: aWorker shutdown seconds: 120.
-	self log: 'state: ' , aWorker status label
-]
-
-{ #category : 'transfer' }
-GtLWorkbenchManagerLiveExamples >> runTransferCheckIn: aWorkbench [
-	| aCheckpoint aFirst aSecond aReport anOperation aGathered |
-	aCheckpoint := aWorkbench checkpoints
-			named: 'w3 live B'
-			ifNone: [ self error: 'make the checkpoint w3 live B first' ].
-	self log: 'send at start: the changes after ' , aCheckpoint printString.
-	aFirst := self
-			createWorker: 'Live B first'
-			sending: aCheckpoint name
-			in: aWorkbench.
-	aReport := GtLChangesApplyReport
-			fromFile: aFirst directory / 'changes' / 'start.report.json'.
-	self log: 'start report: ' , aReport summary.
-	aReport rows do: [ :each | self log: '   ' , each printString ].
-	self evaluateIn: aFirst source: 'GtLW3LiveProbe new answer'.
-	self
-		evaluateIn: aFirst
-		source: 'GtLW3LiveProbe compile: ''answer ^ 2'' classified: ''accessing''. GtLW3LiveProbe new answer'.
-	anOperation := self waitUntilEnded: aFirst gatherChanges seconds: 120.
-	aGathered := anOperation result.
-	self log: 'gathered: ' , aGathered printString.
-	aGathered entries do: [ :each | self log: '   ' , each content printString ].
-	aReport := aGathered applySelected.
-	self
-		log: 'applied in the manager: ' , aReport summary , '; GtLW3LiveProbe new answer = '
-				, (Smalltalk at: #GtLW3LiveProbe) new answer printString.
-	aSecond := self
-			createWorker: 'Live B second'
-			sending: 'none'
-			in: aWorkbench.
-	self evaluateIn: aSecond source: '(Smalltalk includesKey: #GtLW3LiveProbe)'.
-	anOperation := self
-			waitUntilEnded: (aSecond syncChangesAfter: aCheckpoint)
-			seconds: 120.
-	self log: 'sync report: ' , anOperation result printString.
-	anOperation result rows do: [ :each | self log: '   ' , each printString ].
-	self evaluateIn: aSecond source: 'GtLW3LiveProbe new answer'.
-	{aFirst.
-		aSecond} do: [ :each | self waitUntilEnded: each shutdown seconds: 120 ].
-	self
-		log: 'states: '
-				, ({aFirst.
-						aSecond} collect: [ :each | each status label ]) asArray printString
-]
-
-{ #category : 'transfer' }
-GtLWorkbenchManagerLiveExamples >> sentChangesOfMissingClassesAreSkipped [
-	"Live check B2: the changes after 'w3 live B' include methods of a manager-only class; the session image reports them as skipped, not applied. Forked; progress in scratch/live-b2.log."
-
-	<gtExample>
-	<noTest>
-	<gtLRequirement: 'agent-workbench/client-10.2 the per-entry report of a real session image says which changes did not apply'>
-	| aWorkbench |
-	self logTo: 'live-b2.log'.
-	aWorkbench := self liveWorkbench.
-	^ self
-		fork: [ self runSkippedCheckIn: aWorkbench ]
-		named: 'GtL w3 live check B2'
 ]
 
 { #category : 'manager' }

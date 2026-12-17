@@ -1,5 +1,5 @@
 "
-I am the New session form over a work session request: the profiles on the left (the chosen one stays the starting point and says what changed since: GtLWorkSessionRequest>>#profileChangesText), and on the right first the agent (Claude Code, Codex or none, and how it runs: Terminal or ACP, a mode the agent cannot run in disabled with its reason), then the conversation (new, or one to continue, searched in the list of those the agent can continue), the title, the first prompt and the settings in sections, each summed up in one line and opened by a click on it: Image, the sections of the agent's own settings that its kind gives (GtLAgentKind>>#formSectionsFor:), Agent folder, MCP servers, Instructions, At start and Folder name. I name no agent: changing it keeps what no agent owns. Every field edits the request; I validate on every change, show the problems and the plan, and enable Create only without problems. In a dropdown I edit the workbench's draft request (GtLWorkbench>>#newSessionDraft), so closing me loses nothing (dropdownOn:menu:).
+I am the New session form over a work session request: the profiles on the left (the chosen one stays the starting point and says what changed since: GtLWorkSessionRequest>>#profileChangesText), and on the right first the agent (Claude Code, Codex or none, and how it runs: Terminal or ACP, a mode the agent cannot run in disabled with its reason), then the conversation (new, or one to continue, searched in the list of those the agent can continue), the title, the first prompt and the settings in sections, each summed up in one line and opened by a click on it: Image, the sections of the agent's own settings that its kind gives (GtLAgentKind>>#formSectionsFor:), Agent folder, MCP servers, Instructions and Folder name. I name no agent: changing it keeps what no agent owns. Every field edits the request; I validate on every change, show the problems and the plan, and enable Create only without problems. In a dropdown I edit the workbench's draft request (GtLWorkbench>>#newSessionDraft), so closing me loses nothing (dropdownOn:menu:).
 "
 Class {
 	#name : 'GtLWorkSessionRequestElement',
@@ -35,9 +35,7 @@ Class {
 		'problemsPane',
 		'planLabel',
 		'createButton',
-		'sendChangesField',
 		'previewed',
-		'saveChoices',
 		'windowCaption',
 		'mcpField',
 		'configurationPartsField',
@@ -364,10 +362,6 @@ GtLWorkSessionRequestElement >> imageSummary [
 		add: request windowChoice summary.
 	request isDefaultCodeSync
 		ifFalse: [ theParts add: request codeSyncSummaryText ].
-	theParts
-		add: (request savesOnStop
-				ifTrue: [ 'saves on stop' ]
-				ifFalse: [ 'quits without saving' ]).
 	(request draftSpec serviceNamed: 'control')
 		ifNotNil: [ theParts
 				add: ((request explicitPortForService: 'control')
@@ -684,8 +678,6 @@ GtLWorkSessionRequestElement >> initializeSections [
 				self newCaption: 'Window'.
 				windowChoices.
 				windowCaption.
-				self newCaption: 'When the image stops'.
-				self saveChoices.
 				controlPortPane}.
 	self
 		newSection: #agentFolder
@@ -711,10 +703,6 @@ GtLWorkSessionRequestElement >> initializeSections [
 				instructionsTextPane.
 				instructionsFileCaption.
 				instructionsPreview}.
-	self
-		newSection: #start
-		title: 'At start'
-		with: {self sendChangesField}.
 	self
 		newSection: #folder
 		title: 'Folder name'
@@ -1288,9 +1276,6 @@ GtLWorkSessionRequestElement >> refreshFields [
 	codeSyncCaption text: request codeSyncOutcome.
 	self select: request windowChoice key in: windowChoices.
 	windowCaption text: request windowChoice caption.
-	self
-		select: (request savesOnStop ifTrue: [ #saveOnStop ] ifFalse: [ #quitWithoutSaving ])
-		in: self saveChoices.
 	controlPortPane
 		visibility: (self visibleIf: (request draftSpec serviceNamed: 'control') notNil).
 	controlPortCaption
@@ -1320,8 +1305,7 @@ GtLWorkSessionRequestElement >> refreshFields [
 		visibility: (self visibleIf: aFolderPolicy formChoice = #existingFolder).
 	instructionsPageEditor text: (request instructionsPageTitle ifNil: [ '' ]).
 	instructionsEditor text: request instructions.
-	self configurationPartsField refreshFor: request.
-	self sendChangesField refreshFor: request
+	self configurationPartsField refreshFor: request
 ]
 
 { #category : 'accessing' }
@@ -1387,20 +1371,6 @@ GtLWorkSessionRequestElement >> runModeTooltipOf: aChoice [
 				, ' runs in ' , (self labelOf: aChoice in: GtLAgentLaunchMode formChoices) ]
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> saveChoice [
-	^ self activatedChoiceIn: self saveChoices
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> saveChoices [
-	^ saveChoices
-		ifNil: [ saveChoices := self
-					newChoices: {#saveOnStop -> 'Save the image when it stops'.
-							#quitWithoutSaving -> 'Quit without saving'}
-					onSelect: [ :aChoice | request saveOnStop: aChoice = #saveOnStop ] ]
-]
-
 { #category : 'private' }
 GtLWorkSessionRequestElement >> sectionElements [
 	"The Image section, the sections of the agent's own settings (refreshAgentSections), then the others."
@@ -1417,7 +1387,6 @@ GtLWorkSessionRequestElement >> sectionSummaries [
 		at: #agentFolder put: [ self agentFolderSummary ];
 		at: #mcp put: [ self mcpSummary ];
 		at: #instructions put: [ self instructionsSummary ];
-		at: #start put: [ self startSummary ];
 		at: #folder put: [ self folderSummary ];
 		yourself
 ]
@@ -1426,12 +1395,6 @@ GtLWorkSessionRequestElement >> sectionSummaries [
 GtLWorkSessionRequestElement >> select: aChoice in: aToggleGroup [
 	(aToggleGroup query // BrToggle) all
 		do: [ :each | each activated: each id asSymbol = aChoice ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> sendChangesField [
-	^ sendChangesField
-		ifNil: [ sendChangesField := GtLSendChangesFieldElement onChange: [ self refresh ] ]
 ]
 
 { #category : 'private' }
@@ -1484,17 +1447,6 @@ GtLWorkSessionRequestElement >> showSectionsOf: anAgentKindOrNil [
 						with: {each content}).
 			(anIndex <= theOpen size and: [ theOpen at: anIndex ])
 				ifTrue: [ self expandSection: each id ] ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> startSummary [
-	| aTransfer |
-	aTransfer := request draftSpec codeTransfer ifNil: [ GtLNothingAtStartCodeTransfer new ].
-	aTransfer formChoice = #all ifTrue: [ ^ 'sends all Epicea changes' ].
-	aTransfer formChoice = #afterCheckpoint
-		ifTrue: [ ^ 'sends the changes after checkpoint ' , aTransfer formText ].
-	^ 'sends no changes'
-
 ]
 
 { #category : 'accessing' }

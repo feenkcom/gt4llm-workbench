@@ -1,8 +1,8 @@
 # Agent Workbench: the plan of the current application
 
 This plan describes the Agent Workbench as it is now, so that a person or an agent can understand it and work on it. It
-describes the code of the packages `Gt4Llm-Workbench` and `Gt4Llm-Workbench-Session` as of 2026-12-16 (452 classes and a trait,
-and 94 classes and a trait; 1265 examples, 1252 of them non-live, all green), and the baseline `BaselineOfGt4LlmWorkbench`
+describes the code of the packages `Gt4Llm-Workbench` and `Gt4Llm-Workbench-Session` as of 2026-12-17 (447 classes and a trait,
+and 94 classes and a trait; 1296 examples, 1285 of them non-live, all green), and the baseline `BaselineOfGt4LlmWorkbench`
 (section 3.1). The optional package `Gt4Llm-Workbench-Requirements` (8 classes, 13 examples) is described in section 7.
 Class and method names are as in the code. The reasons
 behind the main choices are in [`DECISIONS.md`](DECISIONS.md) (ids `DEC-n`), how to work on the workbench in
@@ -28,7 +28,7 @@ starting with the page "Agent Workbench: architecture", are the repository gt4ll
    - 4.11 [The monitor](#411-the-monitor)
    - 4.12 [Ports](#412-ports)
    - 4.13 [Files and formats](#413-files-and-formats)
-   - 4.14 [Code transfer, checkpoints and sync](#414-code-transfer-checkpoints-and-sync)
+   - 4.14 [The session's own work](#414-the-sessions-own-work)
    - 4.15 [Code sync and the image contract](#415-code-sync-and-the-image-contract)
    - 4.16 [The platform seam](#416-the-platform-seam)
    - 4.17 [Manager agent, manager tools and workers](#417-manager-agent-manager-tools-and-workers)
@@ -75,7 +75,8 @@ stays in control at all times.
   Codex: its own login in a Codex home (`~/.codex` by default), or the model and provider of the Codex home's
   `config.toml` (its sign-in types). Codex has no Bedrock type yet.
 - A GT window, no window yet (one can be opened later), or a headless image.
-- Code that moves between images only on request: send at start, gather, sync, apply.
+- No code moves between images: each image commits and pushes from its own repositories, and its own Epicea work is
+  kept across Stop without saving, Kill, Refresh and Update.
 - The workbench code either pushed from the manager into the session image or kept from the image.
 - The agent folder written by the manager or by the session image.
 
@@ -163,7 +164,7 @@ stays in control at all times.
 | Code version | The number of the workbench code an image carries: what the manager relies on in the image | `GtLStartupRun class>>codeVersion` |
 | Bootstrap export | The Tonel export a session image loads | `GtLBootstrapExport` |
 | Image contract | The versions of the files each side writes for the other | `GtLImageContract` |
-| Checkpoint | A named point in the manager's Epicea log | `GtLCheckpoint` |
+| Own work | A session image's own Epicea changes since its first start, read from its stores on disk | `GtLWorkSessionEpiceaStores` |
 | Worker | A session image with no agent, used by another agent | `GtLWorkerOrchestrator` |
 | Manager agent | The manager image's own agent | `GtLManagerAgent` |
 | Manager tools | The MCP tools of the manager image | `GtLWorkbenchTool` |
@@ -176,7 +177,7 @@ stays in control at all times.
 | Package | Runs in | Holds |
 |---|---|---|
 | `Gt4Llm-Workbench` | the manager image | The workbench, work sessions, operations, monitor, agents and launch modes, image sources, UI, manager tools, fakes and examples |
-| `Gt4Llm-Workbench-Session` | the manager and every session image | The descriptor and spec, strategies and their types, file formats and the image contract, the startup run and its steps, the agent-folder core (manifest, records, Claude settings files, configuration writers and plans), the ACP session driver, Epicea transfer, platform, port plan, traces |
+| `Gt4Llm-Workbench-Session` | the manager and every session image | The descriptor and spec, strategies and their types, file formats and the image contract, the startup run and its steps, the agent-folder core (manifest, records, Claude settings files, configuration writers and plans), the ACP session driver, the replay of the session's own Epicea work, platform, port plan, traces |
 
 The session package is **self-contained**. It uses nothing of the manager package. The example
 `sessionPackageNeedsNoMethodOfTheManagerPackage` checks this. It must also work in older GT releases (v1.1.721 is the
@@ -258,7 +259,6 @@ what decided it. Under the root:
 | `manager.lock` | the lease | the manager |
 | `settings.json` | `GtLWorkbenchSettings` | lease holder |
 | `categories.json` | `GtLSessionCategories` | lease holder |
-| `checkpoints.json` | `GtLCheckpoints` | lease holder |
 | `journal.jsonl` | the workbench journal | lease holder |
 | `sessions/<folder>/` | one work session (section 4.13 *Files and formats*) | manager; image writes its own files |
 | `agents/<folder>/` | agent folders the workbench created | manager or session image |
@@ -360,7 +360,7 @@ directory (`GtLWorkbench>>privateDirectory`).
 
 - **`GtLWorkbench`** is the root of the model and of the API.
   - It holds the layout, the profiles, the catalog, the environment, the port allocator, the settings, the monitor,
-    the lease, the capacity, the operation registry, the manager service, the checkpoints, the categories and the
+    the lease, the capacity, the operation registry, the manager service, the categories and the
     New session draft (`newSessionDraft`).
   - Its public API answers operations, never remote results. Every mutating call goes through a work session's queue.
 - **`GtLWorkSessionCatalog`** scans `sessions/*/session.json`.
@@ -444,7 +444,7 @@ directory (`GtLWorkbench>>privateDirectory`).
     `forSetupType: GtLBedrockClaudeSetup`, and the Settings view leaves them out while Bedrock is not offered; their
     values stay in `settings.json`.
 - **`GtLWorkbenchEnvironment`** holds every seam to the outside world: process runner, port probe, clock, waiter, id
-  generator, downloader, channel connector, agent home, scheduler, inherited environment, Epicea, private directory,
+  generator, downloader, channel connector, agent home, scheduler, inherited environment, private directory,
   package exporter, platform, manager GT base, manager directory and the VM session id of the lease holder. Examples
   fake each one (section 7 *Testing*).
 - **`GtLImageCapacity`** enforces `maxRunningImages`. An operation that starts an image reserves a place at
@@ -453,17 +453,17 @@ directory (`GtLWorkbench>>privateDirectory`).
   lease holder changes it (`GtLWorkbench>>changeCategories:`). Delete forgets a session's category.
 - **Views of the workbench:**
   - Sessions (`gtListFor:`), Table, Restore (resume lines derived from the descriptors), Profiles, Ports, Resources;
-  - Monitor, Layout, Settings, Checkpoints, Quit policy, Journal, Formats, Strategy types.
+  - Monitor, Layout, Settings, Quit policy, Journal, Formats, Strategy types.
 - **Actions of the workbench:** New session…, Continue a conversation… (the New session form with its conversation
   Spotter open), Stop all,
-  Delete unused sessions…, Add a checkpoint, Serve manager tools on port …, Open the manager agent, Log in Claude Code
+  Delete unused sessions…, Serve manager tools on port …, Open the manager agent, Log in Claude Code
   for the manager agent (section 4.17 *Manager agent, manager tools and workers*).
 - **Announcements.** `aWorkbench announcer` announces `GtLWorkbenchSessionsChanged` (sessions added or removed),
   `GtLWorkbenchCategoriesChanged` (its subclass, for the categories), `GtLWorkbenchMonitorChanged` and
   `GtLWorkbenchSettingsChanged`; a work session announces `GtLWorkSessionChanged` (section 4.11), and
   `GtLAgentConversationStore` announces `GtLContinuableConversationsChanged`. A client UI updates from them.
 - **`GtLWorkbenchLayout`** names the files and folders of the root of section 3.3 (`leaseFile`, `settingsFile`,
-  `categoriesFile`, `checkpointsFile`, `journalFile`, `sessionsDirectory`, `registryDirectory`, …).
+  `categoriesFile`, `journalFile`, `sessionsDirectory`, `registryDirectory`, …).
 
 ### 4.2 Work sessions, requests, specs and strategies
 
@@ -473,7 +473,7 @@ directory (`GtLWorkbench>>privateDirectory`).
     `useRunModeChoice:`, `useCodexThroughAcp`, `useNoAgent`, `useWindowChoice:`, `claudeModel:`,
     `usePermissionModeChoice:`, `codexReasoningEffort:`, `bedrockAwsProfile:`, `addMcpServerConfiguration:`,
     `port:forService:`, `addConfigurationPart:`, `inheritAgentEnvironmentVariable:`,
-    `agentEnvironmentVariable:value:`, `continueConversationWithId:`, `sendChangesAtStartAfter:`,
+    `agentEnvironmentVariable:value:`, `continueConversationWithId:`,
     `useCodeSyncChoice:` and `useAgentConfigurationSourceChoice:`.
   - **The agent and the run mode are two choices** (DEC-50):
     - `useAgentKindChoice:` takes a key of the role `#agentKind` (`#claudeCode`, `#codex`, `#noAgent`), and
@@ -576,8 +576,8 @@ directory (`GtLWorkbench>>privateDirectory`).
   3. the trust and agent-folder rules;
   4. the tree delete (`GtLSafeDeletion`, links removed as links).
 
-  Work that exists nowhere else makes the Delete plan lossy: uncommitted git work (`GtLRepositoryWork`), or unsaved
-  Epicea work. The UI shows the loss and waits for Run; the MCP tools and `deleteUnlessItLosesWork` refuse it; a script's
+  Work that exists nowhere else makes the Delete plan lossy: uncommitted git work (`GtLRepositoryWork`), or the image's own
+  Epicea work (section 4.14 *The session's own work*). The UI shows the loss and waits for Run; the MCP tools and `deleteUnlessItLosesWork` refuse it; a script's
   `delete` runs the plan it builds, as `submitOperation:` does (rule 22). An
   agent folder another session uses is never touched. A trash marker (`GtLTrashEntry`) lets the lease holder finish an
   interrupted delete. Delete frees the session's ports and forgets its category.
@@ -594,12 +594,12 @@ directory (`GtLWorkbench>>privateDirectory`).
     "…").
 - **Built-in kinds:**
   - create, retry;
-  - Start image, Start with a GT window, Stop image, Kill image, Shut down;
+  - Start image, Start with a GT window, Stop image, Stop without saving, Kill image, Shut down;
   - Interrupt the busy process, Suspend the restored processes;
   - Reallocate ports, Start MCP server;
   - New conversation, Continue the conversation, Start and continue, Stop agent, Answer permission;
   - Open a GT window, Close all worlds, Resume after a self-update;
-  - Gather changes, Apply gathered changes, Sync changes, Refresh configuration, Debug (startup), Open folder;
+  - Refresh configuration, Debug (startup), Open folder;
   - Refresh image, Update image, Change workbench code;
   - Delete, Delete with agent folder.
 - **`GtLOperationQueue`** admits one mutating operation per work session at a time. Admission needs the operation's gate, the
@@ -627,7 +627,7 @@ directory (`GtLWorkbench>>privateDirectory`).
     `GtLImageRefreshStepBuilder`;
   - `GtLAgentStartStepBuilder`, `GtLAgentStopStepBuilder`, `GtLConversationImportStepBuilder`;
   - `GtLImageWorldsStepBuilder`, `GtLImageInterruptStepBuilder`, `GtLRestoredProcessSuspensionStepBuilder`;
-  - `GtLServiceChangeStepBuilder`, `GtLChangesApplyStepBuilder`, `GtLCodeSyncChangeStepBuilder`, `GtLProblemInspectionStepBuilder`.
+  - `GtLServiceChangeStepBuilder`, `GtLCodeSyncChangeStepBuilder`, `GtLProblemInspectionStepBuilder`.
 
   A step can be marked as a guard (it only checks) or as the commit point (stopping after it no longer undoes the
   operation), and it has an intent. Menus show a kind's plan before it runs; kinds that lose work show it first
@@ -711,7 +711,7 @@ tells the version and whether the session owns the installation, and says what i
 - **`GtLImageRefreshStepBuilder`** builds Refresh image and Update image.
   - It provisions `image.new`, then swaps by renames only. Nothing is removed before the new image exists.
   - The kept parts (`keptOnRefresh`) move into the new image.
-  - Update also carries the session's own Epicea work (`GtLCarriedWork`).
+  - Refresh and Update carry the session's own Epicea work into the new image (`GtLCarriedWork`).
 
 ### 4.6 Session image start
 
@@ -723,7 +723,7 @@ tells the version and whether the session owns the installation, and says what i
   5. wait until `startup-status.json` says ready;
   6. connect and verify the control channel.
 
-  The manager hooks and the code transfer run around these steps.
+  The manager hooks run around these steps.
 - **`startup.st`.**
   1. Its code-sync block asks the spec's code sync whether to load the manager's packages (section 4.15 *Code sync and
      the image contract*).
@@ -734,7 +734,7 @@ tells the version and whether the session owns the installation, and says what i
   image whose code is already in place can also start through `GtLWorkSessionCommandLineHandler` (`gtWorkSession
   --descriptor=`).
 - **`GtLStartupRun`** runs the spec's `GtLStartupStep`s once per VM session.
-  - It writes `logs/startup.log` and the status `GtLImageStatus`: state, steps, identity, bound ports, Epicea head, code
+  - It writes `logs/startup.log` and the status `GtLImageStatus`: state, steps, identity, bound ports, code
     digest, code version, contract, heartbeat.
   - A step is fatal or best effort. Ready means every fatal step is done.
   - Its watchdog (`GtLImageWatchdog`) writes `pulse.json` (`GtLImagePulse`).
@@ -743,7 +743,7 @@ tells the version and whether the session owns the installation, and says what i
   - `GtLStartMcpServerStep`: the MCP service, a `GtLSessionMcpServer` on a `GtLGuardedHttpServer`;
   - `GtLStartPharoLinkStep`: the control service;
   - `GtLMarkWorldsStep`: window title, tint, top-bar label (`GtLWorldMarking`);
-  - `GtLApplySentChangesStep`: replays sent Epicea changes once;
+  - `GtLApplySentChangesStep`: replays, once, the files of the session's own work recorded in `changes/sent.json`;
   - `GtLWriteAgentConfigurationStep`: the image writes the agent folder (section 4.9 *The agent folder, its writers and
     ownership records*);
   - `GtLBlockStartupStep`: a client's block, for example a sandbox step.
@@ -761,8 +761,13 @@ tells the version and whether the session owns the installation, and says what i
   Processes view then offers Resume or Terminate.
 - **Restored processes.** Processes that a saved image brought back can be suspended at start and held for Resume or
   Terminate (`GtLRestoredProcessSuspensionStepBuilder`).
-- **Stopping.** `GtLImageStopStepBuilder` either saves through the verified channel and quits, or quits without saving and keeps
-  the session's own Epicea work for the next start (`GtLUnsavedWork`). Kill never saves and says what it loses.
+- **Stopping** (DEC-63). Stop image, Shut down and Stop all save when the image can (`GtLImageStopStepBuilder`: a ready
+  image behind a verified channel saves and quits), else they quit without saving and keep the session's own Epicea work
+  for the next start (`GtLUnsavedWork`). Stop without saving (`#stopImageWithoutSaving`, Lifecycle › Image, its plan
+  shown first) always quits without saving and keeps that work too; its plan says that the rest of what changed in
+  the image since its latest save is lost. Every stop runs the manager hooks' before-stop steps right before it quits
+  the image. Kill never saves and says what it loses. Whether to save is a choice of each stop, not a setting of the
+  session.
 
 ### 4.7 The control channel
 
@@ -778,7 +783,6 @@ tells the version and whether the session owns the installation, and says what i
   - the ACP driver;
   - permission answers;
   - Refresh configuration in the image;
-  - Sync;
   - tool-call lookup (`GtLImageToolCall`);
   - the image playground (`GtLImagePlayground`, `GtLImageEvaluation`).
 
@@ -1282,8 +1286,8 @@ These are DEC-15 and DEC-16.
 | `logs/startup.log`, `logs/image.log` | image, VM | text |
 | `mcp-<launchId>.json` (Claude's MCP configuration), `acp-<launchId>.json` (the ACP request) | manager | — , record |
 | `launch-<launchId>.sh` (the wrapper), `prompt-<launchId>.md`, `run-<launchId>.pid` | manager (Terminal launch) | — |
-| `changes/start.ombu`, `changes/*.ombu`, `changes/sent.json` | manager | Epicea / durable |
-| `changes/*.report.json`, `changes/baselines/<vm>.json` | image | record |
+| `changes/carried-<n>.ombu`, `changes/unsaved-<n>.ombu`, `changes/sent.json` | manager | Epicea / durable |
+| `changes/reports/<vm>/<name>.report.json`, `changes/baselines/<vm>.json` | image | record |
 | `image/` | image source | the GT installation (`workbench.lock` inside, owned by the manager) |
 
 **Agent folder:** for Claude Code `CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`,
@@ -1329,36 +1333,36 @@ and `.gtl-image-configuration.json` (durable).
 - **Lenient** files are read leniently, and a newer one is a problem only.
 - Records carry `typeVersion`.
 - **Every format is version 1 today** (the format reset, DEC-13). The mechanism stays.
-- Durable files: `session.json`, `settings.json`, `categories.json`, `checkpoints.json`, the trash marker, `sent.json`,
+- Durable files: `session.json`, `settings.json`, `categories.json`, the trash marker, `sent.json`,
   `.gtl-workbench.json`, `.gtl-image-configuration.json`.
 - Record and lenient files: `startup-status.json`, baselines, apply reports, `agent-<port>.json`, hook records,
   `acp-<launchId>.json` (the ACP request; the driver refuses a newer one, `GtLAcpSessionDriver class>>requestFormat`).
 - `GtLAtomicFile` writes with a temporary name and rename(2). `GtLOwnedLock` is created exclusively with link(2) and
   taken over by rename after a second read.
 
-### 4.14 Code transfer, checkpoints and sync
+### 4.14 The session's own work
 
-Code moves only on request (DEC-26).
-- **At the first start.** `GtLCodeTransfer` decides what goes. `GtLNothingAtStartCodeTransfer`, the profiles' default,
-  sends nothing. `GtLSendAtStartCodeTransfer` sends the manager's Epicea changes, all or those after a `GtLCheckpoint`: they
-  are written with OmFileStore to `changes/start.ombu` before the start and recorded in `GtLSentChanges`.
-- **In the image.** `GtLApplySentChangesStep` applies each sent file once and writes a `GtLChangesApplyReport`.
-  `GtLHeldChanges` remembers what a saved image holds. `GtLEpiceaBaseline` marks where the session's own work
-  begins.
-- **Gather.** `GtLWorkSessionEpiceaStores` reads the session's own work from the installation's
-  `pharo-local/ombu-sessions` on disk, also when the image is stopped or crashed. The result is a
-  `GtLGatheredChanges` preview. Apply gathered changes (`GtLChangesApplyStepBuilder`) applies the selected changes to the manager
-  and reports per change.
-- **Sync.** The manager's changes after a checkpoint are applied in the running image (`GtLSyncChangesPage`,
-  `GtLChangesSelection`; from a script `syncChangesAfter:`, nil for all). They are recorded in `changes/sent.json` like the
-  changes sent at start and replayed at every later start by `GtLApplySentChangesStep`, which the first sync or Update
-  adds to the spec (`GtLWorkSession>>#ensureReplayAtStart:`). With Change workbench code, this is the only change of a
-  spec after Create.
-- **Checkpoints.** `GtLCheckpoints` (`checkpoints.json`) holds references into the manager's Epicea log, so they
-  survive a manager that quits without saving.
-- **Refresh and Update.** Update carries the session's own work into the new image (`GtLCarriedWork`).
-- **Git.** The work session may also commit and push from its own repositories. `GtLRepositoryWork` refuses to delete
-  unpushed work.
+No code moves between images (DEC-62). Each session image commits and pushes from its own repositories
+(`GtLRepositoryWork` refuses to delete unpushed work), and the workbench keeps the image's own Epicea work in that image.
+An earlier design that sent the manager's changes to session images and gathered theirs back is archived outside this
+repository.
+- **Baselines.** At every start the image records the head of its Epicea store after the bootstrap and the replay as a
+  `GtLEpiceaBaseline` (`changes/baselines/<vmSessionId>.json`): the session's own work of that VM session begins after
+  it.
+- **Own work.** `GtLWorkSessionEpiceaStores` reads it from the installation's `pharo-local/ombu-sessions` on disk, also
+  when the image is stopped or crashed: per store, the code changes after its baseline, without the entries a replay
+  logged.
+- **Kept and carried.** Stop without saving, a Stop that cannot save and Kill keep the own work since the latest start
+  (`GtLUnsavedWork`, `changes/unsaved-<n>.ombu`); Refresh image and Update image carry the own work since the first
+  start into the new image (`GtLCarriedWork`, `changes/carried-<n>.ombu`). Each file is written with OmFileStore
+  (`GtLEpiceaChangesFile`) and recorded in `changes/sent.json` (`GtLSentChanges`). The first one adds the replay step
+  to the spec (`GtLWorkSession>>#ensureReplayAtStart:`); with Change workbench code, this is the only change of a spec
+  after Create.
+- **Replay.** `GtLApplySentChangesStep` applies each recorded file once and writes a `GtLChangesApplyReport`
+  (`changes/reports/<vmSessionId>/<name>.report.json`); a change of a class the image lacks is skipped with its
+  reason. `GtLHeldChanges` remembers what a saved image holds, so a start after a saved stop does not apply it again.
+- **Delete.** The own work exists only in the image's stores: the Delete plan counts it as lost ("3 own Epicea changes
+  (kept only in this image's Epicea stores)"), and the tools refuse such a plan.
 
 ### 4.15 Code sync and the image contract
 
@@ -1489,7 +1493,7 @@ Code moves only on request (DEC-26).
   | `waitUntilWorkSession` | `GtLWaitUntilWorkSessionTool` |
   | `shutdownWorkSessions` | `GtLShutdownWorkSessionsTool` |
   | `deleteUnusedWorkSessions` | `GtLDeleteUnusedWorkSessionsTool` |
-  | `deleteWorkSession`, `gatherChanges`, `syncChanges`, `updateImage`, `stopImage` | `GtLDeleteWorkSessionTool`, `GtLWorkSessionOperationTool` |
+  | `deleteWorkSession`, `updateImage`, `stopImage` | `GtLDeleteWorkSessionTool`, `GtLWorkSessionOperationTool` |
 
   They answer `GtLWorkSessionSummary`, `GtLWorkSessionSummaries`, `GtLProfileSummary` and `GtLProfileSummaries`, which
   have LLM data views (`<gtLlmDataView>`). The completion signal is `agentState` waitingForYou with `lastAnswer`.
@@ -1535,7 +1539,7 @@ of `GtLWorkbenchScriptingExamples`, which runs it on a memory workbench with the
 - **The request.** `newRequest` starts from the default profile (the local build), `profile:` takes another
   (`profileNamed:`). Every edit answers the request (section 4.2 *Work sessions, requests, specs and strategies*);
   `validate`, `createPlan`, then `create:` or the plan's `run`. Some edits behind form fields: `useImageChoice:text:`
-  (a key of `offeredChoicesOf: #imageSource`, also a client's image source), `saveOnStop:`, `claudeContextSize:`,
+  (a key of `offeredChoicesOf: #imageSource`, also a client's image source), `claudeContextSize:`,
   `claudePermissionMode:`, `claudeFolder:`, `enableMcpServer:` / `disableMcpServer:` /
   `removeMcpServerNamed:`, `removeConfigurationPart:`, `skillSources:`, `keepsOriginalTranscript:`,
   `runSetupSource:thenPrompt:`. The Bedrock box: Load is `loadTheWorkbenchBedrockSettings`, Save is
@@ -1560,12 +1564,12 @@ of `GtLWorkbenchScriptingExamples`, which runs it on a memory workbench with the
   (`deactivationReason`). The queue runs one operation at a time, so a sequence is a chain of `whenEnded:` blocks.
 - **The agent.** `sendPrompt:` (continue, else a new conversation), `launchAgent:`, `continueConversationWith:`, `stopAgent`,
   `pendingRequestsThen:` and `answerPermission:`, then `lastAnswer`.
-- **The image and the folders.** `startImage`, `stopImage`, `shutdown`, `delete`, `deleteWithAgentFolder`. A deleted
+- **The image and the folders.** `startImage`, `stopImage`, `stopImageWithoutSaving`, `shutdown`, `delete`,
+  `deleteWithAgentFolder`. A deleted
   work session refuses every operation and wait.
 - **Other operations.** Image and processes: `killImage`, `interruptImage`, `resumeInterruptedProcess`,
   `terminateInterruptedProcess`, `suspendRestoredProcesses`, `reallocatePorts`, `startMcpServer`, `refreshImage`,
-  `updateImage`, `openWorld`. Code: `gatherChanges` (then `latestGatheredChanges applySelected`), `syncChangesAfter:`,
-  `changeCodeSyncTo:`. Others: `rename:`, `retry`, `cancel`. `submitWithoutConfirmation:` refuses a plan that loses
+  `updateImage`, `openWorld`, `changeCodeSyncTo:`. Others: `rename:`, `retry`, `cancel`. `submitWithoutConfirmation:` refuses a plan that loses
   work, as the manager tools do; `deleteUnlessItLosesWork` and `shutdownWithoutConfirmation` are the same for Delete
   and Shutdown.
 - **The workbench.** `workSessions`, `workSessionNamed:`, `changeSettingAt:to:`, `stopAllBlocking`,
@@ -1667,7 +1671,7 @@ offers are `GtLWorkbenchScriptingExamples>>chooseTheSetupTypesAWorkbenchOffers`,
     the badge does not say (the running tool, waiting for your prompt, the failure), shown only when its words fit
     whole in the room the row leaves (`GtLWorkSessionHeaderElement>>#updateStateReasonVisibility`), else the Details
     line says it (`GtLWorkSessionDetailsExpander>>#reasonHiddenInHeader:`), the context in percent,
-    the frequent operations, Lifecycle (`GtLWorkSessionLifecycleTarget`, grouped Image, Processes, Code, Installation,
+    the frequent operations, Lifecycle (`GtLWorkSessionLifecycleTarget`, grouped Image, Processes, Installation,
     Removal) and Actions (☰, `GtLWorkSessionActionTarget`, no kind in both menus).
   - Under it are the Details expander (`GtLWorkSessionDetailsExpander`; rows Image, Agent, Now, Ports, Installation,
     Agent folder, Conversation, Session folder, each opening its object) and the agent session properties expander
@@ -1693,7 +1697,7 @@ offers are `GtLWorkbenchScriptingExamples>>chooseTheSetupTypesAWorkbenchOffers`,
     The context size reads the same in the cards, the sessions list's row and the workbench Table
     (`GtLWorkSessionCard class>>#contextSizeText:`, "19.8k tokens"); the Table's Output tokens column is compact as
     the Output tokens card is ("14.5k"). A card without its value yet keeps its place with a dash (Context: "no
-    messages yet", Last answer: "no answer yet", Code changes: "not gathered yet"). The Agent card's figure is a phrase
+    messages yet", Last answer: "no answer yet"). The Agent card's figure is a phrase
     and is drawn smaller (`GtLWorkSessionCard>>#beFigureAPhrase`). The Output tokens card says that its second number
     counts all the tokens, input and output.
   - Timeline: `GtLTimelineElement` draws a `GtLWorkSessionTimeline` (lanes of bars, `GtLTimelineLane`,
@@ -1789,8 +1793,8 @@ story step by step, on the fixtures of `GtLClaudeTranscriptRecords`.
     goes back to a new conversation; for Claude through ACP, Keep the other transcripts. Choosing fills the title.
   - Title and First prompt.
   - Sections, each summed up in one line when folded:
-    - Image: the image source and its value, the workbench code in the image (code sync), the window, what happens
-      when the image stops, the control port;
+    - Image: the image source and its value, the workbench code in the image (code sync), the window, the control
+      port;
     - the agent's own sections, from the kind (`GtLAgentKind>>#formSectionsFor:`, each a `GtLAgentFormSection`, with
       a field element of the kind, `GtLAgentFieldElement`). Claude Code (`GtLClaudeFieldElement`): the section
       Claude Code, captioned How Claude Code runs and summed up as `~/.claude · no settings written`
@@ -1819,7 +1823,6 @@ story step by step, on the fixtures of `GtLClaudeTranscriptRecords`.
       one line (the agent folder's `.codex/config.toml`, or In the ACP request);
     - Instructions (the Lepiter page, Open page, Create page, the fallback text, and the kind's file as Create writes
       it: `CLAUDE.md` or `AGENTS.md`);
-    - At start: the changes to send (`GtLSendChangesFieldElement`);
     - Folder name, last: by default the profile's naming.
 
   Choices come from `GtLFormChoices`: classes with a class-side `formLabel` and `<gtLWorkbenchFormChoice: n>`. The form
@@ -1833,7 +1836,7 @@ story step by step, on the fixtures of `GtLClaudeTranscriptRecords`.
 - **The Coder of `GtLWorkbenchActivation`**: the Workbench enabled toggle and the Enablement view (section 3.4 *One
   manager per root, activation*).
 - **Other pages:**
-  - `GtLPermissionsPage`, `GtLCodeSyncPage`, `GtLSyncChangesPage`;
+  - `GtLPermissionsPage`, `GtLCodeSyncPage`;
   - `GtLDeleteUnusedElement`, `GtLSettingEditorElement`;
   - the image playground (`GtLImagePlayground`);
   - the Restore view.
@@ -1856,7 +1859,6 @@ these extension points: no folder names, file names or naming schemes of a clien
 | Agent folder written in the image | Subclass `GtLImageAgentConfigurationWriter` or `GtLRenderedFolderConfigurationWriter` in the client's package, used by a `GtLWriteAgentConfigurationStep`. The spec bootstraps that package into the image |
 | Startup steps | Subclass `GtLStartupStep`, or `GtLBlockStartupStep` |
 | Manager hooks | Subclass `GtLManagerHook`, for example a service the manager starts and passes on the image's command line |
-| Code transfer | Subclass `GtLCodeTransfer`, for example snapshot-based |
 | Agent kinds and launch modes | Subclass `GtLCodingAgentKind` (or `GtLAgentKind`), `GtLAgentLaunchMode`, `GtLTerminalApplication`; see below |
 | Naming | Subclass `GtLWorkSessionNamingPolicy` (`candidateNameFor:in:attempt:`) |
 | Worker export | Subclass `GtLWorkerExport` or `GtLClaudeSubAgentWorkerExport` |
@@ -1906,8 +1908,9 @@ these extension points: no folder names, file names or naming schemes of a clien
 - A persisted client strategy declares its own `jsonType` in a `vendor.name` namespace. A client subclass without a type
   keeps its class name, and reads back only while it is loaded.
 - Client-shaped examples prove each point: `GtLExampleClientPart`, `GtLExampleClientStartupStep`,
-  `GtLExampleImageConfigurationWriter`, `GtLExampleDaemonHook`, `GtLExampleSnapshotTransfer`,
-  `GtLTimestampNamingPolicy`, `GtLExampleWorkerSubAgentExport`, `GtLExampleClientMcpServer`, `GtLExampleOtherPlatform`.
+  `GtLExampleImageConfigurationWriter`, `GtLExampleDaemonHook`, `GtLExampleSnapshotHook` (a type alias, a type
+  migration and a step before every stop), `GtLTimestampNamingPolicy`, `GtLExampleWorkerSubAgentExport`,
+  `GtLExampleClientMcpServer`, `GtLExampleOtherPlatform`.
 - Example-only choices appear only on workbenches that name them (`exampleFormChoiceClasses:`).
 
 - **A client's own New session UI.** The example package `Gt4Llm-Workbench-ClientUiExample` (kept outside the
@@ -1915,7 +1918,7 @@ these extension points: no folder names, file names or naming schemes of a clien
   the agent fixed. It shows refused edits as problems, keeps the input after a refused or failed Create, and takes no
   edit while its Create runs.
 - **A client's own way of running sessions** is built on these points in the client's package: a launch mode, an image source,
-  startup steps, a manager hook, a code transfer and a worker export. A brief for an agent working in the client's
+  startup steps, a manager hook and a worker export. A brief for an agent working in the client's
   image, which first verifies every assumption against both images, is kept with the client's material, outside the
   repository.
 
@@ -2237,6 +2240,13 @@ packages do not depend on it. Its use and upkeep are in `HOW-TO-WORK.md` §13 *R
 - **Names:**
   - the run record key `claudeSettings` (`GtLAgentRun`) holds the settings of every agent; renaming it needs a format
     step;
+- **A session image that quits by itself without saving** (GT's Quit without saving, an agent's `snapshot: false
+  andQuit: true`): the workbench is not involved, so its own work since the latest start stays only in its Epicea
+  stores; no step records it for the next start, as Stop without saving and Kill do. The next start could keep it
+  (`GtLUnsavedWork`) once it can tell whether that quit saved.
+- **Moving code between images.** No code moves between images (DEC-62). The design that sent the manager's Epicea
+  changes to session images (at start, after a checkpoint, and while they ran) and gathered theirs back into the
+  manager is archived outside this repository, with its code, as the starting point if it is needed again.
 - **Agent kinds.** Other agents than Claude Code and Codex are not built; section 6 *Extension points* says what a new
   kind implements.
 
@@ -2277,7 +2287,7 @@ A change that breaks a rule is a decision (`DECISIONS.md`) and changes the rule 
 12. **Shared state is locked.** Shared mutable state is locked, and each lock is named: admission and capacity, port
    reservation, a work session's files, the root's lease, one image per installation, one download or install at a time.
 13. **Persist before you forget.** The manager image is never saved, so everything it needs after a restart is a file. A
-   session image is saved at Stop by default; the processes its start forks end when the VM session changes. A hook
+   session image is saved at Stop when it can; the processes its start forks end when the VM session changes. A hook
    record is applied, persisted, then deleted.
 14. **Guards, then a commit point.** Every step is a guard, a commit point or lossy, or states its intent. After the
    commit point a cancel undoes nothing; Delete first moves the folder to the trash, links are removed as links, and a

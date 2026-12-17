@@ -108,7 +108,7 @@ GtLWorkbenchImageSourceScripterExamples >> toolbarUpdatesAStoppedCopy [
 	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#startImage #gatherChanges #refreshImage #updateImage #changeCodeSync #delete #deleteWithAgentFolder).
+		equals: #(#startImage #refreshImage #updateImage #changeCodeSync #delete #deleteWithAgentFolder).
 	self scripterExamples clickLifecycleAction: #updateImage in: aScripter.
 	self assert: aWorkSession queue lastOperation kindKey equals: #updateImage.
 	self assert: aWorkSession queue lastOperation isDone.

@@ -305,43 +305,6 @@ GtLWorkbenchScripterExamples >> chatTurnsIn: aScripter [
 		anyOne turnElements
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> checkpointAddedFromTheWorkbenchView [
-	"Wide enough that the Checkpoints tab lies inside the inspector's tab bar with the fonts of every GT release."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.12 the workbench view lists the checkpoints and its action adds one at the current Epicea head'>
-	| aWorkbench aScripter aCheckpoint |
-	aWorkbench := GtLWorkbenchTransferExamples new workbenchWithThreeChanges.
-	aScripter := self
-			scripterOn: (GtInspectorTool forObject: aWorkbench)
-			model: aWorkbench
-			extent: 2600 @ 1800.
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Open the Checkpoints view';
-				// BrTab;
-				@ [ :each | each label asString = 'Checkpoints' ] ].
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Add a checkpoint';
-				id: #addCheckpoint ].
-	aScripter pulseUntilReady.
-	self assert: aWorkbench checkpoints all size equals: 1.
-	aCheckpoint := aWorkbench checkpoints all first.
-	self
-		assert: aCheckpoint reference
-		equals: aWorkbench environment epicea headReference.
-	self assert: aWorkbench layout checkpointsFile exists.
-	self
-		assert: ((aScripter element query // BrLabel) all
-				anySatisfy: [ :each | each text asString = aCheckpoint name and: [ each isVisibleInSpace ] ]).
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
 { #category : 'support' }
 GtLWorkbenchScripterExamples >> click: anId in: aScripter [
 	aScripter
@@ -659,40 +622,10 @@ GtLWorkbenchScripterExamples >> formIn: aScripter [
 
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> formSavesTheImageWhenItStopsByDefault [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 the form shows Save the image when it stops, chosen by default for every profile; the user can choose to quit without saving, and the created spec keeps the choice'>
-	| aWorkbench aScripter aForm aToggle |
-	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	self
-		assert: (aWorkbench profiles allSatisfy: [ :each | each template saveOnStop ]).
-	aScripter := self
-			scripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
-			model: aWorkbench.
-	aForm := self formIn: aScripter.
-	self assert: aForm saveChoice equals: #saveOnStop.
-	aToggle := (aForm query // #saveOnStop) anyOne.
-	self assert: aToggle isVisibleInSpace.
-	self assert: aToggle label asString equals: 'Save the image when it stops'.
-	aScripter
-		clickStep: [ :s | 
-			s
-				label: 'Quit without saving';
-				id: #quitWithoutSaving ].
-	self assert: aForm saveChoice equals: #quitWithoutSaving.
-	self assert: aForm request spec saveOnStop not.
-	self
-		assert: (GtLWorkSessionSpec fromDictionary: aForm request spec asDictionary) saveOnStop
-				not.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
 { #category : 'tool' }
 GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the toolbar and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Start and continue with a continuable conversation; Gather, Sync and Shut down are offered where the registry allows them; a running image offers Kill image; the toolbar keeps the frequent kinds (Stop agent, Start and continue); the Lifecycle dropdown offers the lifecycle kinds the state allows'>
+	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the toolbar and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Start and continue with a continuable conversation; Shut down is offered where the registry allows it; a running image offers Kill image; the toolbar keeps the frequent kinds (Stop agent, Start and continue); the Lifecycle dropdown offers the lifecycle kinds the state allows'>
 	| aWorkSession aScripter aHeader theLaunchIds |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := self toolOn: aWorkSession.
@@ -702,7 +635,7 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds asArray equals: #(#stopAgent).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #killImage #startMcpServer #gatherChanges #syncChanges #shutdown).
+		equals: #(#stopImage #stopImageWithoutSaving #killImage #startMcpServer #shutdown).
 	self assert: theLaunchIds value isEmpty.
 	aScripter
 		clickStep: [ :aStep | 
@@ -714,42 +647,15 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds isEmpty.
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #killImage #startMcpServer #gatherChanges #syncChanges #shutdown).
+		equals: #(#stopImage #stopImageWithoutSaving #killImage #startMcpServer #shutdown).
 	self assert: theLaunchIds value equals: #(#'launchAgent-mcp' #resumeAgent).
 	self clickLifecycleAction: #stopImage in: aScripter.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#startImage #gatherChanges #refreshImage #updateImage #changeCodeSync #delete #deleteWithAgentFolder).
+		equals: #(#startImage #refreshImage #updateImage #changeCodeSync #delete #deleteWithAgentFolder).
 	self assert: theLaunchIds value isEmpty.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> gatherFromTheToolbarOpensThePreviewAndAppliesTheSelected [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.3 Gather is reachable from the work session tool, gated by the registry: the toolbar starts it, its preview opens next to the tool, and Apply selected applies the chosen changes'>
-	| aWorkSession aScripter |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
-	aScripter := self toolOn: aWorkSession.
-	self assert: ((self headerIn: aScripter) lifecycleIds includes: #gatherChanges).
-	self clickLifecycleAction: #gatherChanges in: aScripter.
-	self assert: aWorkSession queue lastOperation isDone.
-	self
-		assert: ((aScripter element query // BrTab) all
-				anySatisfy: [ :each | each label asString = 'Changes' and: [ each isVisibleInSpace ] ]).
-	self assert: aWorkSession environment epicea applied isEmpty.
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Apply the selected changes';
-				// BrButton;
-				@ [ :each | each label asString = 'Apply selected' ] ].
-	aScripter pulseUntilReady.
-	self assert: aWorkSession environment epicea applied size equals: 3.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -2026,54 +1932,6 @@ GtLWorkbenchScripterExamples >> refusedPropertyChangeShowsItsReason [
 	^ aScripter
 ]
 
-{ #category : 'examples - transfer' }
-GtLWorkbenchScripterExamples >> requestFormSendsTheChangesTheProfileSays [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.12 the changes to send at start are an editable setting the profile fills (none / all / after a checkpoint)'>
-	| aWorkbench aSpec aScripter aForm |
-	aWorkbench := GtLWorkbenchTransferExamples new workbenchWithThreeChanges.
-	aWorkbench addCheckpointNamed: 'Before the fix'.
-	aSpec := GtLWorkbenchProfile
-			claudeInTerminalTemplateFrom: GtLWorkbenchExamples new fakeInstallationSource.
-	aSpec codeTransfer: GtLSendAtStartCodeTransfer all.
-	aSpec startupSteps addFirst: GtLApplySentChangesStep new.
-	aWorkbench
-		addProfile: (GtLWorkbenchProfile
-				name: 'Fake installation + all changes'
-				description: 'For examples'
-				template: aSpec).
-	aScripter := self
-			tallScripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
-			model: aWorkbench.
-	aForm := self formIn: aScripter.
-	self assert: aForm sendChangesField choice equals: #all.
-	self assert: ((self previewTextsOf: aForm) includes: 'Send changes').
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Send no changes';
-				id: #'sendChanges-none' ].
-	self assert: aForm request draftSpec codeTransfer formChoice equals: #none.
-	self
-		assert: (aForm request draftSpec startupSteps
-				noneSatisfy: [ :each | each appliesSentChanges ]).
-	self assert: ((self previewTextsOf: aForm) includes: 'Send changes') not.
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Send the changes after a checkpoint';
-				id: #'sendChanges-afterCheckpoint' ].
-	aScripter pulseUntilReady.
-	self
-		assert: aForm request draftSpec codeTransfer formText
-		equals: 'Before the fix'.
-	self assert: aForm sendChangesField choice equals: #afterCheckpoint.
-	self
-		assert: (aScripter element query // #checkpointName) anyOne isVisibleInSpace.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
 { #category : 'form' }
 GtLWorkbenchScripterExamples >> requestFormTypedIntoValidatesAndCreates [
 	<gtExample>
@@ -2207,33 +2065,6 @@ GtLWorkbenchScripterExamples >> rowSaysTheRunningToolOnce [
 				count: [ :each | each = 'running gt-image: examplesInClassesRun' ])
 		equals: 1.
 	^ aRow
-]
-
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> runInTheSubmenuOfGatherOpensTheGatheredChanges [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 Run in the submenu of a kind with its own user action does what a click on the item does: Gather changes opens the gathered changes next to the tool'>
-	| aWorkSession aScripter |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
-	aScripter := self toolOn: aWorkSession.
-	self openLifecycleSubmenuOf: #gatherChanges in: aScripter.
-	self
-		assert: ((aScripter space root query // #'plan-run-and-inspect') all isEmpty).
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Run in the submenu of Gather changes';
-				onSpaceRoot;
-				id: #'plan-run' ].
-	aScripter pulseUntilReady.
-	self assert: aWorkSession queue lastOperation isDone.
-	self
-		assert: ((aScripter element query // BrTab) all
-				anySatisfy: [ :each | each label asString = 'Changes' and: [ each isVisibleInSpace ] ]).
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-
 ]
 
 { #category : 'examples' }
@@ -2452,49 +2283,6 @@ GtLWorkbenchScripterExamples >> stateChangeRepaintsOnlyItsRow [
 	self assert: theRows first repaints > theRepaints first.
 	self assert: theRows second repaints equals: theRepaints second.
 	self assert: theRows first stateText equals: 'waiting for your prompt'.
-	^ aScripter
-]
-
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> syncFromTheToolbarOffersTheCheckpointsAndSyncsTheChosen [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.2 Sync is reachable from the work session tool, gated by the registry: the toolbar opens the choice next to the tool (all my changes, or after each checkpoint), and the chosen one runs the Sync operation'>
-	| aWorkSession anImageLog aScripter anOperation |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment
-		epicea: GtLEpiceaTransferSessionExamples new epiceaLogWithThreeChanges.
-	aWorkSession workbench checkpoints
-		add: (GtLCheckpoint
-				named: 'the first change'
-				at: aWorkSession now
-				reference: (GtLWorkbenchTransferExamples new
-						referenceToFirstChangeOf: aWorkSession workbench)).
-	anImageLog := GtLFakeEpiceaLogAccess new.
-	aWorkSession environment processRunner
-		answer: [ :aSource | 
-			((GtLEpiceaChangesFile on: aWorkSession directory / 'changes' / 'sync-1.ombu')
-				applyWith: anImageLog) summary ]
-		toEvaluationsIncluding: 'GtLApplySentChangesStep applyFile:'.
-	aScripter := self toolOn: aWorkSession.
-	self assert: ((self headerIn: aScripter) lifecycleIds includes: #syncChanges).
-	self clickLifecycleAction: #syncChanges in: aScripter.
-	self
-		assert: ((aScripter element query // BrButton) all
-				select: [ :each | #('All my changes' 'After the first change') includes: each label asString ])
-				size
-		equals: 2.
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Sync the changes after the checkpoint';
-				// BrButton;
-				@ [ :each | each label asString = 'After the first change' ] ].
-	aScripter pulseUntilReady.
-	anOperation := aWorkSession queue lastOperation.
-	self assert: anOperation isDone description: [ anOperation summary ].
-	self assert: anOperation result summary equals: '2 applied, 0 failed'.
-	self assert: anImageLog applied size equals: 2.
-	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
 

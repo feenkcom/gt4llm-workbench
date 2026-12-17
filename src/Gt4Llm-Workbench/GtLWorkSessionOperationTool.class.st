@@ -1,5 +1,5 @@
 "
-I am an MCP tool of the manager that submits one registry kind to one work session, as the actions do, for a caller that cannot confirm: a plan that needs a confirmation is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason when the operation is refused or fails. One instance per kind, made by my class side: stopAgent (Stop agent), startWorkSession (Start image), gatherChanges, syncChanges, updateImage and stopImage; my subclass GtLDeleteWorkSessionTool is deleteWorkSession.
+I am an MCP tool of the manager that submits one registry kind to one work session, as the actions do, for a caller that cannot confirm: a plan that needs a confirmation is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason when the operation is refused or fails. One instance per kind, made by my class side: stopAgent (Stop agent), startWorkSession (Start image), updateImage and stopImage; my subclass GtLDeleteWorkSessionTool is deleteWorkSession.
 "
 Class {
 	#name : 'GtLWorkSessionOperationTool',
@@ -13,14 +13,6 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Manager'
 }
-
-{ #category : 'instance creation' }
-GtLWorkSessionOperationTool class >> gatherChanges [
-	^ self
-		kindKey: #gatherChanges
-		name: 'gatherChanges'
-		description: 'Gathers the work session image''s own code changes into the manager for review, through the session''s code transfer (by default read from its Epicea stores on disk); nothing is applied to the manager. Answers the summary with the outcome, or an error with the reason when Gather is refused or fails.'
-]
 
 { #category : 'instance creation' }
 GtLWorkSessionOperationTool class >> kindKey: aSymbol name: aName description: aDescription [
@@ -52,14 +44,6 @@ GtLWorkSessionOperationTool class >> stopImage [
 		kindKey: #stopImage
 		name: 'stopImage'
 		description: 'Stops only the image of a work session: Save and quit, or Quit keeping the unsaved work for the next start when the image cannot save. A plan that would lose work is refused, and the error says what would be lost.'
-]
-
-{ #category : 'instance creation' }
-GtLWorkSessionOperationTool class >> syncChanges [
-	^ self
-		kindKey: #syncChanges
-		name: 'syncChanges'
-		description: 'Sends all the manager''s code changes to the running work session image through its code transfer, and records them so that every later start replays them. Answers the summary with the outcome, or an error with the reason when Sync is refused (the image does not run, another operation runs, ...) or fails.'
 ]
 
 { #category : 'instance creation' }

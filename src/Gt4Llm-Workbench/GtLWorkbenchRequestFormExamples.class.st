@@ -566,13 +566,12 @@ GtLWorkbenchRequestFormExamples >> formSectionsSumUpTheirSettingsAndOpenOnAClick
 	self assert: (aForm isSectionExpanded: #image) not.
 	self
 		assert: (aForm summaryOf: #image)
-		equals: 'Create a fake installation · GT window · saves on stop · control port allocated'.
+		equals: 'Create a fake installation · GT window · control port allocated'.
 	self assert: (aForm summaryOf: #agentFolder) equals: 'new folder'.
 	self
 		assert: (aForm summaryOf: #claude)
 		equals: '~/.claude · Bedrock · no AWS profile · eu-central-1'.
 	self assert: (aForm summaryOf: #model) equals: 'default model · Auto · English'.
-	self assert: (aForm summaryOf: #start) equals: 'sends no changes'.
 	self
 		assert: aForm planSummaryString
 		equals: 'Create runs ' , aForm previewed steps size printString
@@ -583,7 +582,7 @@ GtLWorkbenchRequestFormExamples >> formSectionsSumUpTheirSettingsAndOpenOnAClick
 	self click: #headless in: aScripter.
 	self
 		assert: (aForm summaryOf: #image)
-		equals: 'Create a fake installation · headless · saves on stop · control port allocated'.
+		equals: 'Create a fake installation · headless · control port allocated'.
 	self click: #'section-header-image' in: aScripter.
 	self assert: (aForm isSectionExpanded: #image) not.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
@@ -672,7 +671,7 @@ GtLWorkbenchRequestFormExamples >> imageServerPortsAreEditedInTheirMcpRows [
 	self assert: (aRequest explicitPortForService: 'control') equals: 8322.
 	self
 		assert: (aForm summaryOf: #image)
-		equals: 'Create a fake installation · GT window · saves on stop · control port 8322'.
+		equals: 'Create a fake installation · GT window · control port 8322'.
 	self assert: (aRequest spec serviceNamed: 'mcp') port equals: 8321.
 	^ aScripter
 ]

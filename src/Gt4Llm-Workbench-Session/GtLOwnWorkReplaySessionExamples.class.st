@@ -1,8 +1,8 @@
 "
-I am the examples of the image side of the Epicea code transfer, on a memory file system and an in-memory Epicea log: an ombu file written and read back, the entries after a reference, and sent changes applied once with a per-entry report.
+I am the examples of the image side of the session's own work, on a memory file system and an in-memory Epicea log: an ombu file written and read back, the files recorded in changes/sent.json replayed once with a per-entry report, and the Epicea baseline every start records.
 "
 Class {
-	#name : 'GtLEpiceaTransferSessionExamples',
+	#name : 'GtLOwnWorkReplaySessionExamples',
 	#superclass : 'Object',
 	#category : 'Gt4Llm-Workbench-Session-Examples',
 	#package : 'Gt4Llm-Workbench-Session',
@@ -10,30 +10,32 @@ Class {
 }
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> anEntryThatCannotBeCheckedIsAFailedRow [
+GtLOwnWorkReplaySessionExamples >> anEntryThatCannotBeCheckedIsAFailedRow [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/client-10.2 the replay never aborts a file on one entry; an entry whose change cannot even be checked is a failed row, and the entries after it are still applied'>
+	<gtLRequirement: 'agent-workbench/client-10.1 the replay never aborts a file on one entry; an entry whose change cannot even be checked is a failed row, and the entries after it are still applied'>
 	| anImageLog theEntries aReport |
 	anImageLog := GtLFakeEpiceaLogAccess new.
-	theEntries := { OmEntry content: Object new } , (self epiceaLogWithThreeChanges entriesAfter: nil) asArray.
+	theEntries := {OmEntry content: Object new}
+			, self epiceaLogWithThreeChanges log entries asArray.
 	aReport := GtLChangesApplyReport apply: theEntries with: anImageLog.
 	self assert: aReport rows size equals: theEntries size.
 	self assert: (aReport rows first at: 'state') equals: 'failed'.
-	self assert: (aReport rows allButFirst allSatisfy: [ :each | (each at: 'state') = 'applied' ]).
+	self
+		assert: (aReport rows allButFirst allSatisfy: [ :each | (each at: 'state') = 'applied' ]).
 	self assert: anImageLog applied size equals: theEntries size - 1.
 	^ aReport
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> changeOfAMissingClassIsSkipped [
+GtLOwnWorkReplaySessionExamples >> changeOfAMissingClassIsSkipped [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.2 a change of a class the image lacks is reported as skipped with the reason, never as applied (EpApplyVisitor does nothing for it; live: 5 such methods were reported applied)'>
+	<gtLRequirement: 'agent-workbench/client-10.4 a change of a class the image lacks is reported as skipped with the reason, never as applied (EpApplyVisitor does nothing for it; live: 5 such methods were reported applied)'>
 	| anImageLog aReport aRow |
 	anImageLog := GtLFakeEpiceaLogAccess new
 			missingBehaviorNames: #(#GtLChangesApplyReport);
 			yourself.
 	aReport := GtLChangesApplyReport
-			apply: (self epiceaLogWithThreeChanges entriesAfter: nil)
+			apply: self epiceaLogWithThreeChanges log entries
 			with: anImageLog.
 	aRow := aReport rows first.
 	self
@@ -49,34 +51,8 @@ GtLEpiceaTransferSessionExamples >> changeOfAMissingClassIsSkipped [
 	^ aReport
 ]
 
-{ #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> entriesAfterAReference [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.12 the entries after a checkpoint (exclusive), oldest first; all of them without a checkpoint; a reference not in the log is an error'>
-	| anAccess theEntries aFirst aMessage |
-	anAccess := self epiceaLogWithThreeChanges.
-	theEntries := anAccess entriesAfter: nil.
-	self
-		assert: (theEntries collect: [ :each | each content class ]) asArray
-		equals: {EpMethodAddition.
-				EpClassRemoval.
-				EpBehaviorNameChange}.
-	aFirst := anAccess log referenceTo: theEntries first.
-	self
-		assert: ((anAccess entriesAfter: aFirst) collect: [ :each | each content class ])
-				asArray
-		equals: {EpClassRemoval.
-				EpBehaviorNameChange}.
-	self assert: (anAccess entriesAfter: anAccess headReference) isEmpty.
-	aMessage := [ anAccess
-			entriesAfter: (OmReference globalName: 'elsewhere' localName: '7').
-		nil ] on: Error do: [ :anError | anError messageText ].
-	self assert: (aMessage includesSubstring: 'is not in the Epicea log').
-	^ theEntries
-]
-
 { #category : 'fixtures' }
-GtLEpiceaTransferSessionExamples >> epiceaLogWithThreeChanges [
+GtLOwnWorkReplaySessionExamples >> epiceaLogWithThreeChanges [
 	"A method addition, a class removal and a class rename, in a log in memory: nothing is applied to this image."
 
 	| anAccess |
@@ -92,12 +68,12 @@ GtLEpiceaTransferSessionExamples >> epiceaLogWithThreeChanges [
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> failedChangeIsInTheReport [
+GtLOwnWorkReplaySessionExamples >> failedChangeIsInTheReport [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.2 a change that fails to apply is listed with its error in the report; the other changes are applied and the startup is ready'>
+	<gtLRequirement: 'agent-workbench/client-10.4 a change that fails to apply is listed with its error in the report; the other changes are applied and the startup is ready'>
 	| aDirectory anImageLog aRun aReport |
 	aDirectory := self
-			sessionDirectorySendingChanges: (self epiceaLogWithThreeChanges entriesAfter: nil).
+			sessionDirectoryReplaying: self epiceaLogWithThreeChanges log entries.
 	anImageLog := GtLFakeEpiceaLogAccess new
 			failOnSelectors: #(#summary);
 			yourself.
@@ -108,7 +84,7 @@ GtLEpiceaTransferSessionExamples >> failedChangeIsInTheReport [
 					yourself).
 	aRun runOnce.
 	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
-	aReport := (GtLEpiceaChangesFile on: aDirectory / 'changes' / 'start.ombu')
+	aReport := (GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu')
 			report.
 	self assert: aReport summary equals: '2 applied, 1 failed'.
 	self
@@ -118,13 +94,13 @@ GtLEpiceaTransferSessionExamples >> failedChangeIsInTheReport [
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> ombuWrittenAndReadBackWithARemovalAndARename [
+GtLOwnWorkReplaySessionExamples >> ombuWrittenAndReadBackWithARemovalAndARename [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.12 changes written with OmFileStore to changes/<name>.ombu and read back with EpLog fromFile: in order, a removal and a rename included'>
+	<gtLRequirement: 'agent-workbench/client-10.1 changes written with OmFileStore to changes/<name>.ombu and read back with EpLog fromFile: in order, a removal and a rename included'>
 	| aFile theEntries |
 	aFile := GtLEpiceaChangesFile
-			on: FileSystem memory / 'sessions' / 'fix-a1b2' / 'changes' / 'start.ombu'.
-	aFile write: (self epiceaLogWithThreeChanges entriesAfter: nil).
+			on: FileSystem memory / 'sessions' / 'fix-a1b2' / 'changes' / 'unsaved-1.ombu'.
+	aFile write: self epiceaLogWithThreeChanges log entries.
 	self assert: aFile file exists.
 	theEntries := aFile entries.
 	self
@@ -142,13 +118,13 @@ GtLEpiceaTransferSessionExamples >> ombuWrittenAndReadBackWithARemovalAndARename
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop [
+GtLOwnWorkReplaySessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/client-10.4 agent-workbench/rule-13 an image saved at its stop holds the sent files it applied, so its next start skips them; a file changed or added later is applied; a killed image holds nothing it applied after its last save and applies the files again'>
 	| theSent aDirectory aSavedImage aFirst aSecond aFile aChangedRun aKilledRun |
-	theSent := self epiceaLogWithThreeChanges entriesAfter: nil.
-	aDirectory := self sessionDirectorySendingChanges: theSent.
-	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'start.ombu'.
+	theSent := self epiceaLogWithThreeChanges log entries.
+	aDirectory := self sessionDirectoryReplaying: theSent.
+	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
 	aSavedImage := GtLHeldChanges new.
 	aFirst := self
 			startupRunOn: aDirectory
@@ -164,13 +140,15 @@ GtLEpiceaTransferSessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop
 	self assert: (aFile reportFileIn: 'vm-session-2') exists not.
 	self
 		assert: (aSecond logLines
-				anySatisfy: [ :each | each endsWith: 'held by the saved image: start.ombu' ]).
+				anySatisfy: [ :each | each endsWith: 'held by the saved image: unsaved-1.ombu' ]).
 	aFile write: theSent allButLast.
 	aChangedRun := self
 			startupRunOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-3'.
-	self assert: aChangedRun imageEnvironment epiceaLogAccess applied size equals: 2.
+	self
+		assert: aChangedRun imageEnvironment epiceaLogAccess applied size
+		equals: 2.
 	aKilledRun := self
 			startupRunOn: aDirectory
 			held: GtLHeldChanges new
@@ -184,13 +162,13 @@ GtLEpiceaTransferSessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> sentChangesReplayedAtEveryStart [
+GtLOwnWorkReplaySessionExamples >> sentChangesReplayedAtEveryStart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.12 an image that holds none of the sent files (killed, or quit without saving) replays every sent file at every start (a fresh image log in each VM session), in the order of changes/sent.json, with a report per VM session, and records the gather baseline of each VM session'>
+	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 an image that holds none of the recorded files (killed, or quit without saving) replays every recorded file at every start (a fresh image log in each VM session), in the order of changes/sent.json, with a report per VM session, and records the Epicea baseline of each VM session'>
 	| aSent theSent aDirectory aFirstLog aRun aStatus aSecondLog aSecondRun aFile theBaselines |
 	aSent := self epiceaLogWithThreeChanges.
-	theSent := aSent entriesAfter: nil.
-	aDirectory := self sessionDirectorySendingChanges: theSent.
+	theSent := aSent log entries.
+	aDirectory := self sessionDirectoryReplaying: theSent.
 	(GtLEpiceaChangesFile on: aDirectory / 'changes' / 'stray.ombu') write: theSent.
 	aFirstLog := GtLFakeEpiceaLogAccess new.
 	aRun := GtLWorkbenchSessionExamples new
@@ -203,13 +181,13 @@ GtLEpiceaTransferSessionExamples >> sentChangesReplayedAtEveryStart [
 	aStatus := GtLImageStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self assert: aFirstLog applied size equals: 3.
-	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'start.ombu'.
+	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
 	self assert: (aFile reportFileIn: 'vm-session-1') exists.
 	self
 		assert: (aFile report rows collect: [ :each | each at: 'state' ]) asArray
 		equals: #('applied' 'applied' 'applied').
 	self
-		assert: aStatus epiceaHead
+		assert: (GtLEpiceaBaseline allIn: aDirectory) first head
 		equals: (GtLEpiceaLogAccess stringFromReference: aFirstLog headReference).
 	aSecondLog := GtLFakeEpiceaLogAccess new.
 	aSecondRun := GtLWorkbenchSessionExamples new
@@ -232,8 +210,8 @@ GtLEpiceaTransferSessionExamples >> sentChangesReplayedAtEveryStart [
 ]
 
 { #category : 'fixtures' }
-GtLEpiceaTransferSessionExamples >> sessionDirectorySendingChanges: theEntries [
-	"A session folder whose spec applies sent changes, with theEntries sent as changes/start.ombu and recorded as sent."
+GtLOwnWorkReplaySessionExamples >> sessionDirectoryReplaying: theEntries [
+	"A session folder whose spec replays the recorded files, with theEntries kept as changes/unsaved-1.ombu, as a quit without saving keeps them, and recorded in changes/sent.json."
 
 	| aDirectory aDescriptor aFile |
 	aDirectory := (GtLWorkbenchSessionExamples new sessionsDirectory / 'sent-a1b2')
@@ -242,7 +220,7 @@ GtLEpiceaTransferSessionExamples >> sessionDirectorySendingChanges: theEntries [
 	aDescriptor spec startupSteps add: GtLApplySentChangesStep new.
 	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
 		writeJson: aDescriptor asDictionary.
-	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'start.ombu'.
+	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
 	aFile write: theEntries.
 	(GtLSentChanges in: aDirectory)
 		record: aFile
@@ -252,43 +230,7 @@ GtLEpiceaTransferSessionExamples >> sessionDirectorySendingChanges: theEntries [
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> sessionPackageNeedsNoMethodOfTheManagerPackage [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-27 a session image loads only the session package, so none of its methods may send a selector that only the manager package implements, or name a class of the manager package'>
-	| aSession aManager theManagerSelectors theElsewhere theGaps |
-	aSession := 'Gt4Llm-Workbench-Session' asPackage.
-	aManager := 'Gt4Llm-Workbench' asPackage.
-	theManagerSelectors := (aManager methods collect: [ :each | each selector ]) asSet.
-	theElsewhere := Set new.
-	SystemNavigation default
-		allBehaviorsDo: [ :aBehavior | 
-			aBehavior
-				methodsDo: [ :each | 
-					((theManagerSelectors includes: each selector) and: [ each package ~~ aManager ])
-						ifTrue: [ theElsewhere add: each selector ] ] ].
-	theGaps := OrderedCollection new.
-	aSession methods
-		do: [ :aMethod | 
-			((aMethod ast allChildren select: [ :each | each isMessage ])
-				collect: [ :each | each selector ]
-				as: Set)
-				do: [ :aSelector | 
-					((theManagerSelectors includes: aSelector)
-						and: [ (theElsewhere includes: aSelector) not ])
-						ifTrue: [ theGaps add: aMethod printString , ' sends #' , aSelector ] ].
-			(({ aMethod } , aMethod allBlocks asArray) flatCollect: [ :each | each literals ])
-				do: [ :aLiteral | 
-					(aLiteral isVariableBinding
-						and: [ aLiteral value isClass and: [ aLiteral value package == aManager ] ])
-						ifTrue: [ theGaps add: aMethod printString , ' names ' , aLiteral key ] ] ].
-	self
-		assert: theGaps isEmpty
-		description: [ 'the session package needs the manager package: ' , (', ' join: theGaps) ].
-	^ theGaps
-]
-
-{ #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> startupRunOn: aDirectory held: aHeldChanges vmSession: anId [
+GtLOwnWorkReplaySessionExamples >> startupRunOn: aDirectory held: aHeldChanges vmSession: anId [
 	| aRun |
 	aRun := GtLWorkbenchSessionExamples new
 			startupRunOn: aDirectory
@@ -303,9 +245,9 @@ GtLEpiceaTransferSessionExamples >> startupRunOn: aDirectory held: aHeldChanges 
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesRecordsTheGatherBaseline [
+GtLOwnWorkReplaySessionExamples >> startupWithoutSentChangesRecordsTheOwnWorkBaseline [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.13 live check: a work session created without sent changes can be gathered: every start records the gather baseline of its VM session'>
+	<gtLRequirement: 'agent-workbench/client-10.1 live check: also without the replay step, every start records the Epicea baseline of its VM session, where the session''s own work begins'>
 	| aDirectory aLog aRun theBaselines |
 	aDirectory := GtLWorkbenchSessionExamples new descriptorDirectory.
 	self
@@ -330,9 +272,9 @@ GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesRecordsTheGatherBas
 ]
 
 { #category : 'examples' }
-GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesUsesTheDefaultImageEnvironment [
+GtLOwnWorkReplaySessionExamples >> startupWithoutSentChangesUsesTheDefaultImageEnvironment [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.13 live check: a real startup run has no image environment set; recording the gather baseline uses its default image environment (the image''s own Epicea log) and never fails the startup'>
+	<gtLRequirement: 'agent-workbench/client-10.1 live check: a real startup run has no image environment set; recording the Epicea baseline uses its default image environment (the image''s own Epicea log) and never fails the startup'>
 	| aDescriptor aDirectory aRun |
 	aDescriptor := GtLWorkbenchSessionExamples new descriptor.
 	aDescriptor spec startupSteps removeAll.
@@ -340,7 +282,9 @@ GtLEpiceaTransferSessionExamples >> startupWithoutSentChangesUsesTheDefaultImage
 			ensureCreateDirectory.
 	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
 		writeJson: aDescriptor asDictionary.
-	aRun := GtLWorkbenchSessionExamples new startupRunOn: aDirectory environment: nil.
+	aRun := GtLWorkbenchSessionExamples new
+			startupRunOn: aDirectory
+			environment: nil.
 	aRun runOnce.
 	self assert: aRun imageEnvironment class equals: GtLSessionImageEnvironment.
 	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.

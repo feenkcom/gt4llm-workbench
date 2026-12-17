@@ -1,5 +1,5 @@
 "
-I am where the work session's own Epicea work of one VM session begins (changes/baselines/<vmSessionId>.json): the head of the image's Epicea store after the bootstrap and the replay of the sent changes. The image writes me at every start; the manager gathers the work session's work by reading, from disk, the entries after each of my instances in the installation's pharo-local/ombu-sessions, also when the image is stopped.
+I am where the work session's own Epicea work of one VM session begins (changes/baselines/<vmSessionId>.json): the head of the image's Epicea store after the bootstrap and the replay of the recorded files. The image writes me at every start; the manager reads the work session's own work, from disk, as the entries after each of my instances in the installation's pharo-local/ombu-sessions, also when the image is stopped.
 "
 Class {
 	#name : 'GtLEpiceaBaseline',
@@ -9,9 +9,9 @@ Class {
 		'head',
 		'recordedAt'
 	],
-	#category : 'Gt4Llm-Workbench-Session-Transfer',
+	#category : 'Gt4Llm-Workbench-Session-OwnWork',
 	#package : 'Gt4Llm-Workbench-Session',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'accessing' }

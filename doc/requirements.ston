@@ -27,13 +27,13 @@
 	},
 	{
 		#id : 'agent-workbench/request-1.12',
-		#title : 'Never save the manager; send changes',
-		#text : 'The manager image is never saved, as things run in it. A session image starts clean by default; at start it can be sent the manager\'s Epicea changes: all of them, or those after a checkpoint the user saved in the manager.'
+		#title : 'Never save the manager',
+		#text : 'The manager image is never saved, as things run in it. A session image starts from its image source; the manager sends it no Epicea changes.'
 	},
 	{
 		#id : 'agent-workbench/request-1.13',
-		#title : 'Code moves only on request',
-		#text : 'Code moves between images in two ways: each session image commits and pushes on its own, or its changes are gathered into the manager, where the user commits them and may sync them to other running images. Nothing moves automatically.'
+		#title : 'No code moves between images',
+		#text : 'No code moves between images: each session image commits and pushes from its own repositories. The workbench keeps a session image\'s own changes in that image across its stops and updates.'
 	},
 	{
 		#id : 'agent-workbench/request-1.15',
@@ -108,7 +108,7 @@
 	{
 		#id : 'agent-workbench/request-4.7',
 		#title : 'Lifecycle and action menus',
-		#text : 'The rare lifecycle actions (stop, kill, start, gather changes) are in their own dropdown; the other actions are behind a burger icon. These menus and the New session form can be pinned like GT\'s context menus.'
+		#text : 'The rare lifecycle actions (start, stop, stop without saving, kill) are in their own dropdown; the other actions are behind a burger icon. These menus and the New session form can be pinned like GT\'s context menus.'
 	},
 	{
 		#id : 'agent-workbench/request-4.8',
@@ -878,7 +878,7 @@
 	{
 		#id : 'agent-workbench/client-9',
 		#title : 'Lifecycle operations',
-		#text : 'The operations on a session, each gated by its status: create and launch, continue the agent, relaunch, reconnect, open or close worlds, sync, review, update image, shut down (also blocking), shut down and delete, delete unused sessions since a date.'
+		#text : 'The operations on a session, each gated by its status: create and launch, continue the agent, relaunch, reconnect, open or close worlds, update image, shut down (also blocking), shut down and delete, delete unused sessions since a date.'
 	},
 	{
 		#id : 'agent-workbench/client-9.1',
@@ -900,16 +900,6 @@
 		#title : 'Save changes at shutdown',
 		#text : 'MUST Uncommitted changes of a session are saved to a file in its workspace at shutdown and loaded after the relaunch; a session image closed by hand offers to save its changes and quit.',
 		#verdict : 'partly met: a session image closed by hand does not offer to save its changes'
-	},
-	{
-		#id : 'agent-workbench/client-10.2',
-		#title : 'Sync the main image to a session',
-		#text : 'MUST Recent changes of the main image can be pushed to a running session, and the time of the sync is recorded.'
-	},
-	{
-		#id : 'agent-workbench/client-10.3',
-		#title : 'Review session changes',
-		#text : 'SHOULD A review and merge tool brings the changes of a session back into the main image.'
 	},
 	{
 		#id : 'agent-workbench/client-10.4',

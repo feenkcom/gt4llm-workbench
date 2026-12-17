@@ -439,6 +439,43 @@ GtLWorkbenchSessionExamples >> sentRequestTo: aPort [
 	^ aSocket
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchSessionExamples >> sessionPackageNeedsNoMethodOfTheManagerPackage [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-27 a session image loads only the session package, so none of its methods may send a selector that only the manager package implements, or name a class of the manager package'>
+	| aSession aManager theManagerSelectors theElsewhere theGaps |
+	aSession := 'Gt4Llm-Workbench-Session' asPackage.
+	aManager := 'Gt4Llm-Workbench' asPackage.
+	theManagerSelectors := (aManager methods collect: [ :each | each selector ])
+			asSet.
+	theElsewhere := Set new.
+	SystemNavigation default
+		allBehaviorsDo: [ :aBehavior | 
+			aBehavior
+				methodsDo: [ :each | 
+					((theManagerSelectors includes: each selector) and: [ each package ~~ aManager ])
+						ifTrue: [ theElsewhere add: each selector ] ] ].
+	theGaps := OrderedCollection new.
+	aSession methods
+		do: [ :aMethod | 
+			((aMethod ast allChildren select: [ :each | each isMessage ])
+				collect: [ :each | each selector ]
+				as: Set)
+				do: [ :aSelector | 
+					((theManagerSelectors includes: aSelector)
+						and: [ (theElsewhere includes: aSelector) not ])
+						ifTrue: [ theGaps add: aMethod printString , ' sends #' , aSelector ] ].
+			({aMethod} , aMethod allBlocks asArray flatCollect: [ :each | each literals ])
+				do: [ :aLiteral | 
+					(aLiteral isVariableBinding
+						and: [ aLiteral value isClass and: [ aLiteral value package == aManager ] ])
+						ifTrue: [ theGaps add: aMethod printString , ' names ' , aLiteral key ] ] ].
+	self
+		assert: theGaps isEmpty
+		description: [ 'the session package needs the manager package: ' , (', ' join: theGaps) ].
+	^ theGaps
+]
+
 { #category : 'examples - descriptor' }
 GtLWorkbenchSessionExamples >> sessionsDirectory [
 	<gtExample>
@@ -500,19 +537,19 @@ GtLWorkbenchSessionExamples >> specWithMissingStrategyClass [
 	| aDictionary aSpec |
 	aDictionary := self specWithClientStep asDictionary.
 	aDictionary
-		at: 'codeTransfer'
-		put: (OrderedDictionary new
-				at: 'class' put: 'ClientSnapshotCodeTransfer';
-				at: 'snapshotFile' put: 'changes.snapshot';
-				yourself).
+		at: 'managerHooks'
+		put: {OrderedDictionary new
+					at: 'class' put: 'ClientSnapshotHook';
+					at: 'snapshotFile' put: 'changes.snapshot';
+					yourself}.
 	aSpec := GtLWorkSessionSpec fromDictionary: aDictionary.
-	self assert: aSpec codeTransfer isResolved not.
+	self assert: aSpec managerHooks first isResolved not.
 	self assert: aSpec unresolvedStrategies size equals: 1.
 	self
-		assert: ((aSpec problemsFor: nil) first includesSubstring: 'ClientSnapshotCodeTransfer').
+		assert: ((aSpec problemsFor: nil) first includesSubstring: 'ClientSnapshotHook').
 	self
-		assert: (aSpec asDictionary at: 'codeTransfer')
-		equals: (aDictionary at: 'codeTransfer').
+		assert: (aSpec asDictionary at: 'managerHooks')
+		equals: (aDictionary at: 'managerHooks').
 	^ aSpec
 ]
 

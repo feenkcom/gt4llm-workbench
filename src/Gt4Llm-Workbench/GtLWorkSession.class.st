@@ -446,7 +446,6 @@ GtLWorkSession >> capabilities [
 		at: #ownsReplaceableImage
 		put: (installation notNil and: [ installation isOwnedByWorkSession ]).
 	aDictionary at: #hasWindowedVm put: spec vmMode = #interactive.
-	aDictionary at: #hasGatheredChanges put: self latestGatheredChanges notNil.
 	aDictionary at: #endedCreation put: self endedCreationText.
 	^ aDictionary
 ]
@@ -558,11 +557,6 @@ GtLWorkSession >> claudeAgentKind [
 	"The agent kind when it is Claude Code, which has Claude settings; else nil."
 
 	^ spec agentKind ifNotNil: [ :aKind | aKind claudeAgentKind ]
-]
-
-{ #category : 'create' }
-GtLWorkSession >> codeTransfer [
-	^ spec codeTransfer ifNil: [ GtLNothingAtStartCodeTransfer new ]
 ]
 
 { #category : 'agent' }
@@ -855,7 +849,8 @@ GtLWorkSession >> ensureReplayAtStart: aStep [
 		ifTrue: [ ^ self ].
 	spec startupSteps addFirst: GtLApplySentChangesStep new.
 	self writeDescriptor.
-	aStep decided: 'added the startup step that replays the sent changes'
+	aStep
+		decided: 'added the startup step that replays the session''s own changes files'
 ]
 
 { #category : 'image' }
@@ -952,13 +947,6 @@ GtLWorkSession >> frequentActions [
 	"The toolbar's buttons: the allowed toolbar kinds a user asks for often; the lifecycle kinds are in the Lifecycle menu."
 
 	^ self toolbarActions reject: [ :each | each kind isLifecycleAction ]
-]
-
-{ #category : 'api' }
-GtLWorkSession >> gatherChanges [
-	"The manager reads the session's own Epicea changes since its baseline from the installation's ombu files, also of a stopped image; the operation's result is a preview (GtLGatheredChanges) applied selectively in the manager."
-
-	^ self submitOperation: #gatherChanges
 ]
 
 { #category : 'accessing' }
@@ -1070,7 +1058,7 @@ GtLWorkSession >> gtCardsFor: aView [
 	^ aView explicit
 		title: 'At a glance';
 		priority: 11;
-		question: 'What is the state of this work session at a glance (context and how it grew, agent, last answer, tool calls by kind, image, code changes), and which object tells more?';
+		question: 'What is the state of this work session at a glance (context and how it grew, agent, last answer, tool calls by kind, image), and which object tells more?';
 		stencil: [ GtLWorkSessionCardsElement new workSession: self ]
 ]
 
@@ -1363,7 +1351,7 @@ GtLWorkSession >> gtLifecycleDropdownFor: anAction [
 	<gtAction>
 	^ anAction dropdown
 		label: 'Lifecycle';
-		tooltip: 'Start, stop, kill or shut down the image, gather or sync changes, refresh, update or delete';
+		tooltip: 'Start, stop, kill or shut down the image, refresh, update or delete';
 		withDropdownIndicator;
 		id: #'work-session-lifecycle';
 		priority: 6;
@@ -1792,22 +1780,6 @@ GtLWorkSession >> lastUsed [
 			aConversation activity lastActivity
 				ifNotNil: [ :aTime | theTimes add: aTime ] ].
 	^ theTimes ifEmpty: [ nil ] ifNotEmpty: [ theTimes max ]
-]
-
-{ #category : 'transfer' }
-GtLWorkSession >> latestGatheredChanges [
-	"This manager's operations come after the journaled ones (operations): the latest is among them when it ran here, and the journal is read only otherwise."
-
-	| isGathered |
-	isGathered := [ :each | each kindKey = #gatherChanges and: [ each isDone and: [ each result notNil ] ] ].
-	queue history reversed
-		detect: isGathered
-		ifFound: [ :anOperation | ^ anOperation result ]
-		ifNone: [  ].
-	^ self operations reversed
-		detect: isGathered
-		ifFound: [ :anOperation | anOperation result ]
-		ifNone: [ nil ]
 ]
 
 { #category : 'agent' }
@@ -2770,6 +2742,11 @@ GtLWorkSession >> stopImage [
 ]
 
 { #category : 'operations' }
+GtLWorkSession >> stopImageWithoutSaving [
+	^ self submitOperation: #stopImageWithoutSaving
+]
+
+{ #category : 'operations' }
 GtLWorkSession >> submit: anOperation [
 	^ queue submit: anOperation
 ]
@@ -2819,15 +2796,6 @@ GtLWorkSession >> suspendRestoredProcesses [
 	"The processes that were running evaluated code when the image was saved stop, held for Resume or Terminate."
 
 	^ self submitOperation: #suspendRestoredProcesses
-]
-
-{ #category : 'api' }
-GtLWorkSession >> syncChangesAfter: aCheckpointOrNil [
-	"An explicit sync of the manager's changes after the checkpoint (all of them for nil) to this running image; the operation's result is the image's report."
-
-	^ self
-		submitOperation: #syncChanges
-		with: (GtLChangesSelection after: aCheckpointOrNil)
 ]
 
 { #category : 'descriptor' }
@@ -2928,7 +2896,7 @@ GtLWorkSession >> turnsOf: aConversation [
 
 { #category : 'api' }
 GtLWorkSession >> updateImage [
-	"Refresh, replay the saved changes through the code transfer, start the image again (GtLImageRefreshStepBuilder)."
+	"Refresh, carrying the session's own work into the new image, then start the image again (GtLImageRefreshStepBuilder)."
 
 	^ self submitOperation: #updateImage
 ]
@@ -3042,22 +3010,15 @@ GtLWorkSession >> workRows [
 						(GtLUnsavedWork workSession: self) ownEntriesText.
 						GtLUnsavedWork workSession: self} ].
 	directory
-		ifNotNil: [ | aSent aGathered |
+		ifNotNil: [ | aSent |
 			aSent := GtLSentChanges in: directory.
-			aGathered := (GtLEpiceaExchange workSession: self) gatheredFile.
 			theRows
-				add: {'Sent files'. aSent files size printString , ' replayed at every start'. aSent};
-				add: {'Gathered'.
-						aGathered file exists
-							ifTrue: [ ([ aGathered entries size printString ] on: Error do: [ :anError | '?' ])
-									, ' changes in ' , aGathered file basename , ', inside this folder' ]
-							ifFalse: [ 'nothing gathered' ].
-						aGathered file};
-				add: {'Applied in the manager'.
-						(GtLWorkSessionDeletion workSession: self withAgentFolder: false)
-							changesAppliedInTheManager printString , ' changes'.
-						nil} ].
-	#(#stopImage #killImage #delete) do: [ :aKey | theRows add: (self lossRowOf: aKey) ].
+				add: {'Files replayed at every start'.
+						(aSent files size printString , ' file'
+							, (aSent files size = 1 ifTrue: [ '' ] ifFalse: [ 's' ])).
+						aSent} ].
+	#(#stopImage #stopImageWithoutSaving #killImage #delete)
+		do: [ :aKey | theRows add: (self lossRowOf: aKey) ].
 	^ theRows asArray
 ]
 

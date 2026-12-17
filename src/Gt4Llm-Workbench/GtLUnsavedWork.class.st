@@ -1,12 +1,12 @@
 "
-I keep a work session's own work when its image quits without saving. After the image process ended I read the work session's own Epicea entries of its latest VM session from its stores, write them as a changes file and record it as sent, so its next start replays them. Only work I cannot read is lost, and then the plan says so.
+I keep a work session's own work when its image quits without saving. After the image process ended I read the work session's own Epicea entries of its latest VM session from its stores, write them as a changes file and record it in changes/sent.json, so its next start replays them. Only work I cannot read is lost, and then the plan says so.
 "
 Class {
 	#name : 'GtLUnsavedWork',
 	#superclass : 'GtLCarriedWork',
-	#category : 'Gt4Llm-Workbench-Transfer',
+	#category : 'Gt4Llm-Workbench-OwnWork',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'steps' }
@@ -17,7 +17,7 @@ GtLUnsavedWork >> addStepsTo: anOperation [
 		intent: 'writes the session''s ' , self ownEntriesText
 				, ' since its latest start (from its Epicea stores) to changes/'
 				, file file basename
-				, ' and records it as sent: its next start replays them'
+				, ' and records it in changes/sent.json: its next start replays them'
 ]
 
 { #category : 'accessing' }

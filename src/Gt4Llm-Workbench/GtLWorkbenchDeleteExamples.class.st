@@ -10,36 +10,6 @@ Class {
 }
 
 { #category : 'examples - delete' }
-GtLWorkbenchDeleteExamples >> deleteAfterAGatherThatWasNotAppliedListsTheChanges [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.3 gathered is not kept, because the gathered file lies inside the session folder; only the changes an Apply brought into the manager are safe from Delete, so after a Gather that was never applied the Delete plan says what it loses and the MCP Delete refuses'>
-	| aWorkSession aPlan aStepLosingWork aTools aCall |
-	aWorkSession := GtLWorkbenchTransferExamples new stoppedWorkSessionWithGatherableChanges.
-	aWorkSession submitOperation: #gatherChanges.
-	self assert: aWorkSession latestGatheredChanges entries size equals: 3.
-	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
-	aStepLosingWork := aPlan steps detect: [ :each | each losesWork ] ifNone: [ nil ].
-	self assert: aStepLosingWork notNil.
-	self
-		assert: (aStepLosingWork intent
-				includesSubstring: '3 own Epicea changes never applied in the manager (the last Gather is inside this folder)').
-	aTools := GtLWorkbenchManagerToolsExamples new.
-	aCall := aTools
-			call: (GtLDeleteWorkSessionTool deleteOne workbench: aWorkSession workbench)
-			with: {'workSessionId' -> aWorkSession id} asDictionary.
-	self assert: aCall result isGtLlmErrorResult.
-	self
-		assert: ((aTools jsonOf: aCall) at: 'errorMessage')
-		equals: 'Delete refused: it would lose work that exists nowhere else: 3 own Epicea changes never applied in the manager (the last Gather is inside this folder)'.
-	self assert: aWorkSession directory exists.
-	aWorkSession submitOperation: #applyGatheredChanges.
-	self assert: aWorkSession operations last isDone.
-	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
-	self assert: (aPlan steps noneSatisfy: [ :each | each losesWork ]).
-	^ aPlan
-]
-
-{ #category : 'examples - delete' }
 GtLWorkbenchDeleteExamples >> deleteGoesThroughTrash [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 delete: guards, then the folder is renamed to trash/<name>-<id>, then deleted with the monitor''s measurements of it; a late writer (the monitor, an operation) cannot bring the folder back'>
@@ -93,6 +63,33 @@ GtLWorkbenchDeleteExamples >> deleteLeavesAWorkbenchJournalLine [
 		assert: (GtLWorkSessionJournal whatOf: aLine value)
 		equals: 'deleted, asked by actions menu; its last operation: ' , (aLine value at: 'lastOutcome').
 	^ aLine
+]
+
+{ #category : 'examples - delete' }
+GtLWorkbenchDeleteExamples >> deleteOfASessionWithOwnChangesListsThem [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 the session image''s own Epicea changes exist only in its Epicea stores: the Delete plan says how many it loses and the MCP Delete refuses'>
+	| aWorkSession aPlan aStepLosingWork aTools aCall |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
+	aStepLosingWork := aPlan steps
+			detect: [ :each | each losesWork ]
+			ifNone: [ nil ].
+	self assert: aStepLosingWork notNil.
+	self
+		assert: (aStepLosingWork intent
+				includesSubstring: '3 own Epicea changes (kept only in this image''s Epicea stores)').
+	aTools := GtLWorkbenchManagerToolsExamples new.
+	aCall := aTools
+			call: (GtLDeleteWorkSessionTool deleteOne workbench: aWorkSession workbench)
+			with: {'workSessionId' -> aWorkSession id} asDictionary.
+	self assert: aCall result isGtLlmErrorResult.
+	self
+		assert: ((aTools jsonOf: aCall) at: 'errorMessage')
+		equals: 'Delete refused: it would lose work that exists nowhere else: 3 own Epicea changes (kept only in this image''s Epicea stores)'.
+	self assert: aWorkSession directory exists.
+	^ aPlan
 ]
 
 { #category : 'examples - delete' }

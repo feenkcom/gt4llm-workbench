@@ -1,5 +1,5 @@
 "
-I am startup-status.json, written only by the session image, so that the manager knows how the image started without asking it: the startup state (starting, ready, failed or quitting), the state of each startup step, the process identity and VM session id, the ports it bound, the Epicea head after bootstrap, the loaded code digest and the code version of the code that runs, the image's contract with the manager (GtLImageContract) and a heartbeat. A manager reads me leniently: keys a newer image adds are kept, and a newer protocol is only a problem.
+I am startup-status.json, written only by the session image, so that the manager knows how the image started without asking it: the startup state (starting, ready, failed or quitting), the state of each startup step, the process identity and VM session id, the ports it bound, the loaded code digest and the code version of the code that runs, the image's contract with the manager (GtLImageContract) and a heartbeat. A manager reads me leniently: keys a newer image adds are kept, and a newer protocol is only a problem.
 "
 Class {
 	#name : 'GtLImageStatus',
@@ -12,7 +12,6 @@ Class {
 		'identity',
 		'imageDirectory',
 		'boundPorts',
-		'epiceaHead',
 		'codeDigest',
 		'protocolVersion',
 		'heartbeat',
@@ -109,16 +108,6 @@ GtLImageStatus >> descriptorFormat [
 	"The session.json format the image's workbench code reads; nil when its status does not say, which reads none (readsDescriptorFormat:)."
 
 	^ descriptorFormat
-]
-
-{ #category : 'accessing' }
-GtLImageStatus >> epiceaHead [
-	^ epiceaHead
-]
-
-{ #category : 'accessing' }
-GtLImageStatus >> epiceaHead: aString [
-	epiceaHead := aString
 ]
 
 { #category : 'gt-extensions' }
@@ -237,7 +226,6 @@ GtLImageStatus >> readFrom: aDictionary [
 	imageDirectory := aDictionary at: 'imageDirectory' ifAbsent: [ nil ].
 	boundPorts := (aDictionary at: 'boundPorts' ifAbsent: [ OrderedDictionary new ])
 			copy.
-	epiceaHead := aDictionary at: 'epiceaHead' ifAbsent: [ nil ].
 	codeDigest := aDictionary at: 'codeDigest' ifAbsent: [ nil ].
 	codeVersion := aDictionary at: 'codeVersion' ifAbsent: [ nil ].
 	contract := aDictionary at: 'contract' ifAbsent: [ nil ].
@@ -322,7 +310,6 @@ GtLImageStatus >> writtenDictionary [
 		at: 'identity' put: (identity ifNotNil: [ identity asDictionary ]);
 		at: 'imageDirectory' put: imageDirectory;
 		at: 'boundPorts' put: self boundPorts;
-		at: 'epiceaHead' put: epiceaHead;
 		at: 'codeDigest' put: codeDigest;
 		at: 'codeVersion' put: codeVersion;
 		at: 'protocolVersion' put: self class protocolVersion;

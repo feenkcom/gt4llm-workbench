@@ -64,8 +64,7 @@ GtLWorkSessionRequest class >> labelOfPart: aPart [
 		#mcpServer -> 'MCP servers'.
 		#addedMcpServer -> 'MCP servers'.
 		#port -> 'Ports'.
-		#service -> 'Services'.
-		#changesAtStart -> 'At start'} asDictionary at: aPart
+		#service -> 'Services'} asDictionary at: aPart
 ]
 
 { #category : 'private - refusals' }
@@ -1683,75 +1682,6 @@ GtLWorkSessionRequest >> saveBedrockValuesAsTheWorkbenchSettings [
 	"An action of the Bedrock section, not an edit: the Bedrock values of this request become the workbench's Bedrock settings. Answers why it is refused, or nil."
 
 	^ self bedrockRefusalOr: [ :aSetup | workbench useBedrockSettingsOf: aSetup ]
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> saveOnStop: aBoolean [
-	draftSpec saveOnStop: aBoolean
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequest >> savesOnStop [
-	^ draftSpec saveOnStop
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> sendAllChangesAtStart [
-	^ self
-		edit: 'sendAllChangesAtStart'
-		of: #changesAtStart
-		do: [ self sendChangesAtStartWith: GtLSendAtStartCodeTransfer all.
-			nil ]
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> sendChangesAtStart: aString [
-	"none, all, or the name of a checkpoint of the workbench (the form's and the launch tool's text)."
-
-	^ self
-		edit: 'sendChangesAtStart:'
-		of: #changesAtStart
-		do: [ aString = 'none'
-				ifTrue: [ self sendNoChangesAtStart.
-					nil ]
-				ifFalse: [ aString = 'all'
-						ifTrue: [ self sendAllChangesAtStart.
-							nil ]
-						ifFalse: [ (workbench checkpoints named: aString ifNone: [ nil ])
-								ifNil: [ 'there is no checkpoint named ' , aString printString ]
-								ifNotNil: [ :aCheckpoint | 
-									self sendChangesAtStartAfter: aCheckpoint.
-									nil ] ] ] ]
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> sendChangesAtStartAfter: aCheckpoint [
-	^ self
-		edit: 'sendChangesAtStartAfter:'
-		of: #changesAtStart
-		do: [ self sendChangesAtStartWith: (GtLSendAtStartCodeTransfer after: aCheckpoint).
-			nil ]
-]
-
-{ #category : 'private' }
-GtLWorkSessionRequest >> sendChangesAtStartWith: aSendAtStartCodeTransfer [
-	"The image applies the sent changes first, before its services and agent start."
-
-	draftSpec codeTransfer: aSendAtStartCodeTransfer.
-	(draftSpec startupSteps anySatisfy: [ :each | each appliesSentChanges ])
-		ifFalse: [ draftSpec startupSteps addFirst: GtLApplySentChangesStep new ]
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> sendNoChangesAtStart [
-	^ self
-		edit: 'sendNoChangesAtStart'
-		of: #changesAtStart
-		do: [ draftSpec codeTransfer: GtLNothingAtStartCodeTransfer new.
-			draftSpec
-				startupSteps: (draftSpec startupSteps reject: [ :each | each appliesSentChanges ])
-						asOrderedCollection.
-			nil ]
 ]
 
 { #category : 'private - refusals' }

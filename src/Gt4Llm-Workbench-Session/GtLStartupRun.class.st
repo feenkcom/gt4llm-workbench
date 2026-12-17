@@ -217,15 +217,6 @@ GtLStartupRun >> copiedStackOf: anError [
 ]
 
 { #category : 'accessing' }
-GtLStartupRun >> currentEpiceaHead [
-	^ [ | aReference |
-	aReference := EpMonitor current log headReference.
-	aReference globalName , ':' , aReference localName printString ]
-		on: Error
-		do: [ :anError | nil ]
-]
-
-{ #category : 'accessing' }
 GtLStartupRun >> descriptor [
 	^ descriptor
 ]
@@ -483,7 +474,7 @@ GtLStartupRun >> rewriteAgentConfigurationDryRun: aBoolean [
 
 { #category : 'running' }
 GtLStartupRun >> run [
-	"The image confirms its identity and VM session id in its status file only; workbench.lock is the manager's. The heartbeat and the watchdog of the previous run, brought back by a snapshot, end before this run writes. Every start records the gather baseline of its VM session: the step that applies sent changes records it after the replay, otherwise it is recorded before the steps, so every work session can be gathered."
+	"The image confirms its identity and VM session id in its status file only; workbench.lock is the manager's. The heartbeat and the watchdog of the previous run, brought back by a snapshot, end before this run writes. Every start records the Epicea baseline of its VM session, where the session's own work begins: the step that replays the files of changes/sent.json records it after the replay, otherwise it is recorded before the steps."
 
 	Current
 		ifNotNil: [ :aPrevious | 
@@ -497,7 +488,6 @@ GtLStartupRun >> run [
 			imageDirectory: Smalltalk imageDirectory fullName;
 			codeDigest: self class loadedCodeDigest;
 			codeVersion: self class codeVersion;
-			epiceaHead: self currentEpiceaHead;
 			heartbeat: DateAndTime now;
 			yourself.
 	self log: 'startup of ' , descriptor name , ' in VM session ' , vmSessionId.

@@ -531,10 +531,11 @@ GtLImageController >> spawn: aStep [
 
 { #category : 'accessing' }
 GtLImageController >> unsavedChangesText [
-	"The gather source counts the session's own changes since the image's latest start: a kill loses them, a quit without saving keeps them in a file its next start replays."
+	"The session's Epicea stores count the session's own changes since the image's latest start: a kill loses them, a quit without saving keeps them in a file its next start replays."
 
 	^ [ | aCount |
-	aCount := (GtLWorkSessionEpiceaStores of: workSession) entriesSinceLastStart size.
+	aCount := (GtLWorkSessionEpiceaStores of: workSession) entriesSinceLastStart
+			size.
 	aCount printString , ' own change'
 		, (aCount = 1 ifTrue: [ '' ] ifFalse: [ 's' ]) , ' since its latest start' ]
 		on: Error

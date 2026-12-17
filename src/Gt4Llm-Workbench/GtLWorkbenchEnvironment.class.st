@@ -1,5 +1,5 @@
 "
-I am the outside world of a workbench as seams, injected per workbench so that examples run the workbench with fakes, without processes, images or network: the process runner, port probe, clock (stamps only), waiter (real time with timeouts), id generator, downloader, control channel connector, operation scheduler, Epicea log access, package exporter, the platform (GtLPlatform) and what the manager knows of its GT (GtLManagerGtBase). I also hold the agent home, the manager's inherited environment variables, its VM session id and its private and manager directories.
+I am the outside world of a workbench as seams, injected per workbench so that examples run the workbench with fakes, without processes, images or network: the process runner, port probe, clock (stamps only), waiter (real time with timeouts), id generator, downloader, control channel connector, operation scheduler, package exporter, the platform (GtLPlatform) and what the manager knows of its GT (GtLManagerGtBase). I also hold the agent home, the manager's inherited environment variables, its VM session id and its private and manager directories.
 "
 Class {
 	#name : 'GtLWorkbenchEnvironment',
@@ -14,7 +14,6 @@ Class {
 		'channelConnector',
 		'scheduler',
 		'vmSessionId',
-		'epicea',
 		'packageExporter',
 		'managerGtBase',
 		'machineState',
@@ -69,16 +68,6 @@ GtLWorkbenchEnvironment >> downloader [
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> downloader: aDownloader [
 	downloader := aDownloader
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> epicea [
-	^ epicea ifNil: [ epicea := GtLEpiceaLogAccess new ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> epicea: anEpiceaLogAccess [
-	epicea := anEpiceaLogAccess
 ]
 
 { #category : 'accessing' }

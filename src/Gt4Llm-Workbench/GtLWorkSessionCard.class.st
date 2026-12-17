@@ -63,23 +63,6 @@ GtLWorkSessionCard class >> cardsFor: aWorkSession [
 		asSortedCollection: [ :a :b | a priority <= b priority ]) asArray
 ]
 
-{ #category : 'cards' }
-GtLWorkSessionCard class >> codeChangesCardFor: aWorkSession [
-	<gtLWorkSessionCard: 50>
-	^ aWorkSession latestGatheredChanges
-		ifNil: [ self
-				title: 'Code changes'
-				figure: nil
-				detail: 'not gathered yet: Gather changes reads them from the image''s Epicea stores'
-				target: aWorkSession ]
-		ifNotNil: [ :theChanges | 
-			self
-				title: 'Code changes'
-				figure: theChanges entries size printString , ' gathered'
-				detail: theChanges selectedEntries size printString , ' selected to apply'
-				target: theChanges ]
-]
-
 { #category : 'printing' }
 GtLWorkSessionCard class >> compact: aNumber [
 	aNumber ifNil: [ ^ '–' ].
@@ -92,7 +75,7 @@ GtLWorkSessionCard class >> compact: aNumber [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> contextCardFor: aWorkSession [
-	"Before a message the card keeps its place, with a dash, as the Last answer and Code changes cards do."
+	"Before a message the card keeps its place, with a dash, as the Last answer card does."
 
 	<gtLWorkSessionCard: 10>
 	^ aWorkSession activity
@@ -156,7 +139,7 @@ GtLWorkSessionCard class >> imageCardFor: aWorkSession [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> lastAnswerCardFor: aWorkSession [
-	"Without an answer yet the card keeps its place, with a dash, as the Code changes card does."
+	"Without an answer yet the card keeps its place, with a dash, as the Context card does."
 
 	<gtLWorkSessionCard: 14>
 	(aWorkSession capabilities at: #hasAgent ifAbsent: [ false ])

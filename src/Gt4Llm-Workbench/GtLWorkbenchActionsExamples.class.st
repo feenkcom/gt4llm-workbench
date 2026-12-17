@@ -330,8 +330,7 @@ GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle and Actions items show what a click does: play runs at once and opens nothing, playinspect runs the kind''s own action and opens its page, no icon and a label that ends with … pins the submenu with the plan, for a kind that asks for it or a plan that loses work; the Actions view says it too'>
 	| aStopped aRunning theItems |
-	aStopped := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aStopped := GtLWorkbenchLifecycleExamples new stoppedWorkSessionWithOwnChanges.
 	aRunning := GtLWorkbenchExamples new createdWorkSession.
 	theItems := (self menuOf: aStopped from: GtLWorkSessionLifecycleTarget)
 			, (self menuOf: aStopped from: GtLWorkSessionActionTarget)
@@ -341,7 +340,6 @@ GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
 				select: [ :each | each isAllowed ]
 				thenCollect: [ :each | each key -> each menuIconName ]) asSet
 		equals: {#startImage -> #play.
-				#gatherChanges -> #playinspect.
 				#refreshImage -> #empty.
 				#updateImage -> #empty.
 				#changeCodeSync -> #playinspect.
@@ -355,7 +353,7 @@ GtLWorkbenchActionsExamples >> menuItemsSayWhatAClickDoes [
 				#openWorld -> #play.
 				#closeWorlds -> #play.
 				#startMcpServer -> #play.
-				#syncChanges -> #playinspect.
+				#stopImageWithoutSaving -> #empty.
 				#shutdown -> #empty} asSet.
 	self
 		assert: (aRunning actions detect: [ :each | each key = #killImage ]) needsConfirmation.
@@ -431,8 +429,8 @@ GtLWorkbenchActionsExamples >> refusedItemsSayInAFewWordsWhy [
 		assert: (theReasons at: 'continueFromStopped running')
 		equals: 'needs Stopped'.
 	self
-		assert: (theReasons at: 'applyGatheredChanges running')
-		equals: 'nothing gathered'.
+		assert: (theReasons at: 'suspendRestoredProcesses running')
+		equals: 'nothing restored'.
 	self
 		assert: (theReasons at: 'resumeAgent running')
 		equals: 'stop the agent first'.
@@ -574,19 +572,21 @@ GtLWorkbenchActionsExamples >> stopImageFromTheActions [
 { #category : 'examples - confirmation' }
 GtLWorkbenchActionsExamples >> stopThatLosesWorkAsksForConfirmationWithItsPlan [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.1 agent-workbench/rule-13 confirmation is decided by the plan: Stop image and Shut down keep the work both with a save and with Quit without saving, so they run at once; they ask first, as Kill does, only when the unsaved work cannot be kept'>
+	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.1 agent-workbench/rule-13 confirmation is decided by the plan: Stop image, Stop without saving and Shut down keep the work both with a save and with a quit without saving, so they run at once; they ask first, as Kill does, only when the unsaved work cannot be kept'>
 	| aWorkSession theAsking aStopPlan |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	theAsking := [ ((aWorkSession actions
 			select: [ :each | each needsConfirmation ]) collect: [ :each | each key ])
 			asArray ].
-	self assert: (theAsking value includesAny: #(#stopImage #shutdown)) not.
+	self
+		assert: (theAsking value includesAny: #(#stopImage #stopImageWithoutSaving #shutdown))
+				not.
 	self assert: (theAsking value includes: #killImage).
-	aWorkSession spec saveOnStop: false.
-	self assert: (theAsking value includesAny: #(#stopImage #shutdown)) not.
 	aWorkSession := GtLWorkbenchManagerToolsExamples new
-			runningWorkSessionWhoseUnsavedWorkCannotBeRead.
-	self assert: (theAsking value includesAll: #(#stopImage #shutdown #killImage)).
+			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
+	self
+		assert: (theAsking value
+				includesAll: #(#stopImage #stopImageWithoutSaving #shutdown #killImage)).
 	aStopPlan := (aWorkSession actions detect: [ :each | each key = #stopImage ])
 			plan.
 	self assert: aStopPlan losesWork.
@@ -663,14 +663,14 @@ GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> workbenchMenuOffersItsActions [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-2.5 agent-workbench/client-13.1 the workbench''s actions menu has New session, Stop all, Delete unused, Add a checkpoint and the manager''s tools and agent; Open the manager agent is disabled and says why until the tools are served; Stop all opens its plan first, and Run shuts the sessions down, asked by the actions menu'>
+	<gtLRequirement: 'agent-workbench/client-2.5 agent-workbench/client-13.1 the workbench''s actions menu has New session, Stop all, Delete unused and the manager''s tools and agent; Open the manager agent is disabled and says why until the tools are served; Stop all opens its plan first, and Run shuts the sessions down, asked by the actions menu'>
 	| aWorkSession aWorkbench theActions aStopAll anElement aPlan |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	theActions := self menuOf: aWorkbench from: GtLWorkbenchActionTarget.
 	self
-		assert: ((theActions collect: [ :each | each id ]) first: 7) asArray
-		equals: #(#'workbench-new-session' #'workbench-continue-conversation' #'workbench-stop-all' #'workbench-delete-unused' #'workbench-add-checkpoint' #'workbench-serve-manager-tools' #'workbench-open-manager-agent').
+		assert: ((theActions collect: [ :each | each id ]) first: 6) asArray
+		equals: #(#'workbench-new-session' #'workbench-continue-conversation' #'workbench-stop-all' #'workbench-delete-unused' #'workbench-serve-manager-tools' #'workbench-open-manager-agent').
 	self
 		assert: (self isDisabled: (self menu: theActions at: #'workbench-open-manager-agent')).
 	self

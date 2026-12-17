@@ -532,14 +532,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-15T11:30:22.266437+01:00"
+						"dateAndTimeString" : "2026-12-17T17:16:18.219441+02:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "W3u/uIP+SvORV/6cgSM/iw=="
 				},
-				"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheSession;                  \"or useNewAgentFolder, useExistingAgentFolder: aPath\"\n\tuseAgentConfigurationSourceChoice: #manager;     \"or #sessionImage\"\n\tuseCodeSyncChoice: #pushWhenOlder;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tsendNoChangesAtStart;                            \"or sendAllChangesAtStart, sendChangesAtStartAfter: aCheckpoint\"\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the manager's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
+				"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheSession;                  \"or useNewAgentFolder, useExistingAgentFolder: aPath\"\n\tuseAgentConfigurationSourceChoice: #manager;     \"or #sessionImage\"\n\tuseCodeSyncChoice: #pushWhenOlder;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the manager's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
 			},
 			{
 				"__type" : "textSnippet",

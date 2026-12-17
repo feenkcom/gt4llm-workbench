@@ -122,7 +122,7 @@ GtLWorkbenchStrategy class >> typeProblem [
 
 { #category : 'testing' }
 GtLWorkbenchStrategy >> appliesSentChanges [
-	"Answers true for the image-side step that applies the code changes sent at start (GtLApplySentChangesStep)."
+	"Answers true for the image-side step that replays the files recorded in changes/sent.json (GtLApplySentChangesStep)."
 
 	^ false
 ]

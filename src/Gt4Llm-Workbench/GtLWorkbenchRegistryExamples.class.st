@@ -200,7 +200,6 @@ GtLWorkbenchRegistryExamples >> gatesOnlyForImplementedOperations [
 	self
 		assert: ((GtLWorkSessionState stopped allowedOperationsIn: aRegistry)
 				includes: #refreshImage).
-	self assert: (theKeys includes: #sendChanges) not.
 	self
 		assert: ((GtLWorkSessionState running allowedOperationsIn: aRegistry)
 				includesAll: #(#openWorld #closeWorlds)).
@@ -219,23 +218,18 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 			collect: [ :each | each key ].
 	self
 		assert: theKeys asArray
-		equals: #(#launchAgent #resumeAgent #continueFromStopped #answerPermission #applyGatheredChanges #syncChanges #changeCodeSync).
+		equals: #(#launchAgent #resumeAgent #continueFromStopped #answerPermission #changeCodeSync).
 	self
-		assert: ((aRegistry kindAt: #launchAgent) defaultArgumentsFor: aWorkSession) isContinuation
-				not.
+		assert: ((aRegistry kindAt: #launchAgent) defaultArgumentsFor: aWorkSession)
+				isContinuation not.
 	self
-		assert: ((aRegistry kindAt: #resumeAgent) defaultArgumentsFor: aWorkSession) isContinuation.
+		assert: ((aRegistry kindAt: #resumeAgent) defaultArgumentsFor: aWorkSession)
+				isContinuation.
 	self
 		assert: ((aRegistry kindAt: #continueFromStopped) defaultArgumentsFor: aWorkSession)
 				isContinuation.
 	self
-		assert: ((aRegistry kindAt: #applyGatheredChanges) defaultArgumentsFor: aWorkSession)
-				isNil.
-	self
 		assert: ((aRegistry kindAt: #answerPermission) defaultArgumentsFor: aWorkSession) isNil.
-	self
-		assert: ((aRegistry kindAt: #syncChanges) defaultArgumentsFor: aWorkSession) printString
-		equals: 'all my changes'.
 	^ aRegistry
 ]
 

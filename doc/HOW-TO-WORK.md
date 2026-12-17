@@ -364,7 +364,7 @@ Every versioned JSON file declares a `GtLFileFormat` on its class side with `<gt
 
 | Kind | Files | A newer file is |
 |---|---|---|
-| durable | `session.json`, `settings.json`, `categories.json`, `checkpoints.json`, the trash marker, `sent.json`, `.gtl-workbench.json`, `.gtl-image-configuration.json` | read, not written over unless it declares `compatibleFormat` |
+| durable | `session.json`, `settings.json`, `categories.json`, the trash marker, `sent.json`, `.gtl-workbench.json`, `.gtl-image-configuration.json` | read, not written over unless it declares `compatibleFormat` |
 | record | baselines, apply reports, `agent-<port>.json`, the ACP request | left out by its readers, with a problem |
 | lenient | `startup-status.json`, hook records | read leniently, with a problem |
 

@@ -12,9 +12,9 @@ Class {
 		'loggedAfter',
 		'loggedUpTo'
 	],
-	#category : 'Gt4Llm-Workbench-Session-Transfer',
+	#category : 'Gt4Llm-Workbench-Session-OwnWork',
 	#package : 'Gt4Llm-Workbench-Session',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'instance creation' }
@@ -97,11 +97,6 @@ GtLChangesApplyReport >> appliedAt: aDateAndTime [
 	appliedAt := aDateAndTime
 ]
 
-{ #category : 'accessing' }
-GtLChangesApplyReport >> appliedCount [
-	^ rows count: [ :each | (each at: 'state') = 'applied' ]
-]
-
 { #category : 'applying' }
 GtLChangesApplyReport >> apply: anEntry with: anEpiceaLogAccess [
 	"A change of a class the image lacks is skipped with its reason: Epicea would do nothing and the report would claim it applied."
@@ -171,7 +166,7 @@ GtLChangesApplyReport >> loggedAfter [
 
 { #category : 'accessing' }
 GtLChangesApplyReport >> loggedAfter: aHeadString upTo: anotherHeadString [
-	"Provenance: applying logged the image's Epicea entries after aHeadString up to anotherHeadString; gather leaves them out."
+	"Provenance: applying logged the image's Epicea entries after aHeadString up to anotherHeadString; the session's own work leaves them out."
 
 	loggedAfter := aHeadString.
 	loggedUpTo := anotherHeadString

@@ -1,5 +1,5 @@
 "
-I know where a workbench keeps its files, so that the folder structure is defined in one place: sessions/, agents/, downloads/, exports/, registry/, measurements/, backups/ and trash/ under the root, its files (settings.json, manager.lock, categories.json, checkpoints.json, journal.jsonl), and the manager's own agent folder outside the root. A client may give another default root with a class-side method marked <gtLWorkbenchLayout: n> of a higher n; the image's workbench may be on another root still (GtLWorkbenchRootChoice), with my other names (withRoot:).
+I know where a workbench keeps its files, so that the folder structure is defined in one place: sessions/, agents/, downloads/, exports/, registry/, measurements/, backups/ and trash/ under the root, its files (settings.json, manager.lock, categories.json, journal.jsonl), and the manager's own agent folder outside the root. A client may give another default root with a class-side method marked <gtLWorkbenchLayout: n> of a higher n; the image's workbench may be on another root still (GtLWorkbenchRootChoice), with my other names (withRoot:).
 "
 Class {
 	#name : 'GtLWorkbenchLayout',
@@ -49,11 +49,6 @@ GtLWorkbenchLayout >> backupsDirectory [
 { #category : 'accessing' }
 GtLWorkbenchLayout >> categoriesFile [
 	^ self root / 'categories.json'
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchLayout >> checkpointsFile [
-	^ self root / 'checkpoints.json'
 ]
 
 { #category : 'creating' }

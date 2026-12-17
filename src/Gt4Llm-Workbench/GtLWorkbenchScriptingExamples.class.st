@@ -513,7 +513,7 @@ GtLWorkbenchScriptingExamples >> enablementOf: aWorkbench [
 { #category : 'examples - request' }
 GtLWorkbenchScriptingExamples >> everyRefusedEditSaysWhy [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 an edit that cannot apply is refused with the reason, never a DNU, an Error or a silent no-op: an unknown choice of any kind lists the choices; an unknown permission mode, effort or context size; a port outside 1-65535 or of a service that does not exist; an unknown MCP server or checkpoint; an agent environment variable without a name; the instructions part; a Claude setting that cannot be left to the agent folder; and the agent''s parts of a request without an agent. A part added twice is kept once, without a refusal'>
+	<gtLRequirement: 'agent-workbench/request-10.7 an edit that cannot apply is refused with the reason, never a DNU, an Error or a silent no-op: an unknown choice of any kind lists the choices; an unknown permission mode, effort or context size; a port outside 1-65535 or of a service that does not exist; an unknown MCP server; an agent environment variable without a name; the instructions part; a Claude setting that cannot be left to the agent folder; and the agent''s parts of a request without an agent. A part added twice is kept once, without a refusal'>
 	| aWorkbench aRequest aPart theRefusals |
 	aWorkbench := self workbench.
 	aRequest := aWorkbench newRequest.
@@ -530,7 +530,6 @@ GtLWorkbenchScriptingExamples >> everyRefusedEditSaysWhy [
 			[ aRequest port: 99999 forService: 'mcp' ].
 			[ aRequest port: 8345 forService: 'nosuch' ].
 			[ aRequest enableMcpServer: 'nosuch' ].
-			[ aRequest sendChangesAtStart: 'No such checkpoint' ].
 			[ aRequest inheritAgentEnvironmentVariable: '' ].
 			[ aRequest removeConfigurationPart: aRequest instructionsPart ]}
 			collect: [ :anEdit | anEdit value lastRefusal text ].
@@ -551,7 +550,6 @@ GtLWorkbenchScriptingExamples >> everyRefusedEditSaysWhy [
 				'a port is a whole number from 1 to 65535, not 99999'.
 				'no service is named ''nosuch'': one of mcp, control'.
 				'no MCP server is named ''nosuch'': one of mcp'.
-				'there is no checkpoint named ''No such checkpoint'''.
 				'an agent environment variable needs a name'.
 				'the instructions are set with useInstructionsText: or useInstructionsPage:'}.
 	self assert: aRequest lastRefusal isNil.
@@ -750,7 +748,7 @@ GtLWorkbenchScriptingExamples >> replacingOrRemovingAPartDropsItsRefusals [
 { #category : 'examples - request' }
 GtLWorkbenchScriptingExamples >> requestConfiguredPartByPart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 every part the New session form configures has an edit of the request, and every edit answers the request, so one cascade configures them: image source, window, agent kind and launch mode, Claude setup and settings, MCP servers and their delivery, agent folder and who writes it, code sync, instructions, folder name, ports, changes to send, a client''s configuration part and the agent environment, inherited or given; the spec shows them'>
+	<gtLRequirement: 'agent-workbench/request-10.7 every part the New session form configures has an edit of the request, and every edit answers the request, so one cascade configures them: image source, window, agent kind and launch mode, Claude setup and settings, MCP servers and their delivery, agent folder and who writes it, code sync, instructions, folder name, ports, a client''s configuration part and the agent environment, inherited or given; the spec shows them'>
 	| aRequest aSpec aClaudeKind |
 	aRequest := self workbench newRequest.
 	aRequest
@@ -775,7 +773,6 @@ GtLWorkbenchScriptingExamples >> requestConfiguredPartByPart [
 		useInstructionsText: 'Work only in the parser package.';
 		folderName: 'parser-fix';
 		port: 8345 forService: 'mcp';
-		sendNoChangesAtStart;
 		addConfigurationPart: GtLExampleClientPart new;
 		inheritAgentEnvironmentVariable: 'DOCS_TOKEN';
 		agentEnvironmentVariable: 'DOCS_URL' value: 'https://docs.example.com'.

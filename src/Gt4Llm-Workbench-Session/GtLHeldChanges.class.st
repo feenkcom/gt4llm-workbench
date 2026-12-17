@@ -10,9 +10,9 @@ Class {
 	#classVars : [
 		'Current'
 	],
-	#category : 'Gt4Llm-Workbench-Session-Transfer',
+	#category : 'Gt4Llm-Workbench-Session-OwnWork',
 	#package : 'Gt4Llm-Workbench-Session',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'accessing' }

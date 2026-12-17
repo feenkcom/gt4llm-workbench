@@ -1,5 +1,5 @@
 "
-I am one kind of operation of a workbench's registry: my key and label, my gate (the states that allow me and the conditions I need), my builder (a block that adds the steps of an operation), my default arguments when I take some (a prompt, a checkpoint), what the toolbar does for me, whether I start an image, and whether my menu item shows my plan first. Built-in and client kinds are class-side methods with the pragma <gtLWorkbenchOperationKind:>.
+I am one kind of operation of a workbench's registry: my key and label, my gate (the states that allow me and the conditions I need), my builder (a block that adds the steps of an operation), my default arguments when I take some (a prompt), what the toolbar does for me, whether I start an image, and whether my menu item shows my plan first. Built-in and client kinds are class-side methods with the pragma <gtLWorkbenchOperationKind:>.
 "
 Class {
 	#name : 'GtLOperationKind',
@@ -41,24 +41,6 @@ GtLOperationKind class >> answerPermission [
 				for: aWorkSession
 				answer: aPermissionAnswer ];
 		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLPermissionsPage workSession: aWorkSession) ];
-		yourself
-]
-
-{ #category : 'kinds' }
-GtLOperationKind class >> applyGatheredChanges [
-	"In the Lifecycle menu next to Gather changes and in the gathered changes' view, not the toolbar: it applies the selection of the latest Gather."
-
-	<gtLWorkbenchOperationKind: 112>
-	^ (self
-		key: #applyGatheredChanges
-		label: 'Apply gathered changes'
-		states: #(#running #adopted #stopped #startupFailed #unresponsive #imageDownAgentAlive))
-		needs: GtLOperationCondition needsGatheredChanges;
-		defaultArguments: [ :aWorkSession | aWorkSession latestGatheredChanges ];
-		builder: [ :anOperation :aWorkSession :aGatheredChanges | 
-			(GtLChangesApplyStepBuilder workSession: aWorkSession changes: aGatheredChanges)
-				addStepsTo: anOperation ];
-		beLifecycleAction;
 		yourself
 ]
 
@@ -178,29 +160,6 @@ GtLOperationKind class >> deleteWithAgentFolder [
 		beLifecycleAction;
 		beShowingItsPlan;
 		beDestructive;
-		yourself
-]
-
-{ #category : 'built-in kinds' }
-GtLOperationKind class >> gatherChanges [
-	"Its action opens the gathered changes next to the element once the operation is done, where the user applies the selected ones."
-
-	<gtLWorkbenchOperationKind: 110>
-	^ (self
-		key: #gatherChanges
-		label: 'Gather changes'
-		states: #(#running #adopted #stopped #startupFailed #unresponsive #imageDownAgentAlive))
-		builder: [ :anOperation :aWorkSession :theArguments | aWorkSession codeTransfer addGatherStepsTo: anOperation for: aWorkSession ];
-		userAction: [ :aWorkSession :anElement | 
-			aWorkSession gatherChanges
-				whenEnded: [ :anEndedOperation | 
-					anEndedOperation isDone
-						ifTrue: [ BlTaskAction
-								enqueueElement: anElement
-								action: [ anElement phlow spawnObject: anEndedOperation result ] ] ];
-				yourself ];
-		beToolbarAction;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -487,6 +446,22 @@ GtLOperationKind class >> stopImage [
 		yourself
 ]
 
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> stopImageWithoutSaving [
+	<gtLWorkbenchOperationKind: 41>
+	^ (self
+		key: #stopImageWithoutSaving
+		label: 'Stop without saving'
+		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
+		needs: GtLOperationCondition needsLiveImage;
+		builder: [ :anOperation :aWorkSession :theArguments | 
+			(GtLImageStopStepBuilder workSession: aWorkSession)
+				addStopWithoutSavingStepsTo: anOperation ];
+		beLifecycleAction;
+		beShowingItsPlan;
+		yourself
+]
+
 { #category : 'kinds' }
 GtLOperationKind class >> suspendRestoredProcesses [
 	<gtLWorkbenchOperationKind: 46>
@@ -499,25 +474,6 @@ GtLOperationKind class >> suspendRestoredProcesses [
 		builder: [ :anOperation :aWorkSession :theArguments | 
 			(GtLRestoredProcessSuspensionStepBuilder workSession: aWorkSession)
 				addSuspendStepsTo: anOperation ];
-		beLifecycleAction;
-		yourself
-]
-
-{ #category : 'built-in kinds' }
-GtLOperationKind class >> syncChanges [
-	<gtLWorkbenchOperationKind: 120>
-	^ (self
-		key: #syncChanges
-		label: 'Sync changes'
-		states: #(#running #adopted))
-		defaultArguments: [ :aWorkSession | GtLChangesSelection allChanges ];
-		builder: [ :anOperation :aWorkSession :aSelection | 
-			aWorkSession codeTransfer
-				addSyncStepsTo: anOperation
-				for: aWorkSession
-				after: aSelection checkpoint ];
-		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLSyncChangesPage workSession: aWorkSession) ];
-		beToolbarAction;
 		beLifecycleAction;
 		yourself
 ]
@@ -587,7 +543,7 @@ GtLOperationKind >> conditions [
 
 { #category : 'arguments' }
 GtLOperationKind >> defaultArguments: aBlock [
-	"A kind that takes arguments (a prompt, a checkpoint) answers its default arguments for a work session: [ :aWorkSession | ... ]."
+	"A kind that takes arguments (a prompt) answers its default arguments for a work session: [ :aWorkSession | ... ]."
 
 	defaultArguments := aBlock
 ]
@@ -633,7 +589,7 @@ GtLOperationKind >> isDestructive [
 
 { #category : 'testing' }
 GtLOperationKind >> isLifecycleAction [
-	"A lifecycle kind (start, stop, kill, gather, sync, update, delete) is offered by the Lifecycle menu, not by the toolbar's buttons."
+	"A lifecycle kind (start, stop, kill, update, delete) is offered by the Lifecycle menu, not by the toolbar's buttons."
 
 	^ isLifecycleAction == true
 ]

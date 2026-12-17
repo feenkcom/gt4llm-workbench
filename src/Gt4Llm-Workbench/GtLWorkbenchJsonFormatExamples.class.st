@@ -16,47 +16,45 @@ GtLWorkbenchJsonFormatExamples >> aClientSubclassWithoutATypeOfItsOwnKeepsItsCla
 	<gtLRequirement: 'agent-workbench/request-9.10 a client subclass of a workbench strategy that declares no type of its own is never written as its superclass''s type: its record names its class and reads back as that class while it is loaded; the spec and the registry name the missing type as a problem, and the work session still runs'>
 	| aRecord |
 	self
-		withClassNamed: #GtLExampleUntypedNothingAtStartTransfer
-		under: GtLNothingAtStartCodeTransfer
+		withClassNamed: #GtLExampleUntypedSnapshotHook
+		under: GtLExampleSnapshotHook
 		do: [ :aClass | 
-			| aTransfer aDescriptor theProblems aWorkSession |
+			| aHook aDescriptor theProblems aWorkSession |
 			aRecord := aClass new asSpecDictionary.
 			self assert: (aRecord includesKey: 'type') not.
-			self
-				assert: (aRecord at: 'class')
-				equals: 'GtLExampleUntypedNothingAtStartTransfer'.
-			aTransfer := GtLCodeTransfer fromSpecDictionary: aRecord.
-			self assert: aTransfer class equals: aClass.
-			self assert: aTransfer specCopy class equals: aClass.
+			self assert: (aRecord at: 'class') equals: 'GtLExampleUntypedSnapshotHook'.
+			aHook := GtLManagerHook fromSpecDictionary: aRecord.
+			self assert: aHook class equals: aClass.
+			self assert: aHook specCopy class equals: aClass.
 			aDescriptor := GtLWorkSessionDescriptor
 					fromDictionary: (OrderedDictionary new
 							at: 'formatVersion' put: GtLWorkSessionDescriptor currentFormatVersion;
 							at: 'spec'
 								put: (OrderedDictionary new
-										at: 'codeTransfer' put: aRecord;
+										at: 'managerHooks' put: {aRecord};
 										yourself);
 							yourself)
 					directory: nil.
-			self assert: aDescriptor spec codeTransfer class equals: aClass.
+			self assert: aDescriptor spec managerHooks first class equals: aClass.
 			self assert: aDescriptor allProblems isEmpty.
 			theProblems := aDescriptor spec typeProblems.
 			self
 				assert: theProblems
-				equals: #('GtLExampleUntypedNothingAtStartTransfer declares no codeTransfer type of its own: its records name its class').
+				equals: #('GtLExampleUntypedSnapshotHook declares no managerHook type of its own: its records name its class').
 			self assert: (GtLStrategyTypes new problems includes: theProblems first).
 			aWorkSession := self createdWorkSessionWith: aClass new.
 			self assert: aWorkSession status state equals: GtLWorkSessionState running.
 			self assert: aWorkSession problems isEmpty.
-			self assert: aWorkSession spec codeTransfer class equals: aClass.
+			self assert: aWorkSession spec managerHooks first class equals: aClass.
 			self
 				assert: ((((GtLAtomicFile
 						on: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName)) readJson
-						at: 'spec') at: 'codeTransfer') at: 'class')
-				equals: 'GtLExampleUntypedNothingAtStartTransfer' ].
+						at: 'spec') at: 'managerHooks') first at: 'class')
+				equals: 'GtLExampleUntypedSnapshotHook' ].
 	self
-		assert: (Smalltalk globals includesKey: #GtLExampleUntypedNothingAtStartTransfer) not.
+		assert: (Smalltalk globals includesKey: #GtLExampleUntypedSnapshotHook) not.
 	self
-		assert: (GtLCodeTransfer fromSpecDictionary: aRecord) reason
+		assert: (GtLManagerHook fromSpecDictionary: aRecord) reason
 		equals: #classMissing.
 	^ aRecord
 ]
@@ -90,17 +88,17 @@ GtLWorkbenchJsonFormatExamples >> aRecordWithoutTypeReadsAsItsSingleClassRole [
 GtLWorkbenchJsonFormatExamples >> aRenamedTypeReadsThroughItsAlias [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a type renamed keeps its old name as an alias: a record of the old name reads as the class and is written with the new name'>
-	| aTransfer |
-	aTransfer := GtLCodeTransfer
+	| aHook |
+	aHook := GtLManagerHook
 			fromSpecDictionary: (OrderedDictionary new
 					at: 'type' put: 'example.oldSnapshot';
 					at: 'typeVersion' put: 2;
 					at: 'snapshotName' put: 'nightly';
 					yourself).
-	self assert: aTransfer class equals: GtLExampleSnapshotTransfer.
-	self assert: aTransfer snapshotName equals: 'nightly'.
-	self assert: (aTransfer asSpecDictionary at: 'type') equals: 'example.snapshot'.
-	^ aTransfer
+	self assert: aHook class equals: GtLExampleSnapshotHook.
+	self assert: aHook snapshotName equals: 'nightly'.
+	self assert: (aHook asSpecDictionary at: 'type') equals: 'example.snapshot'.
+	^ aHook
 ]
 
 { #category : 'examples - types' }
@@ -119,17 +117,17 @@ GtLWorkbenchJsonFormatExamples >> aTypeVersionThatIsNotAnIntegerLeavesOnlyItsRec
 						put: (OrderedDictionary new
 								at: 'source' put: aRecord;
 								yourself);
-					at: 'codeTransfer'
-						put: (OrderedDictionary new
-								at: 'type' put: 'epicea';
-								yourself);
+					at: 'managerHooks'
+						put: {OrderedDictionary new
+									at: 'type' put: 'example.daemon';
+									yourself};
 					yourself).
 	self assert: aSpec imageSource isResolved not.
 	self assert: aSpec imageSource reason equals: #unreadableTypeVersion.
 	self
 		assert: aSpec imageSource label
 		equals: 'imageSource ''release'' has a typeVersion that is not an integer: ''2'''.
-	self assert: aSpec codeTransfer class equals: GtLSendAtStartCodeTransfer.
+	self assert: aSpec managerHooks first class equals: GtLExampleDaemonHook.
 	self assert: ((aSpec asDictionary at: 'image') at: 'source') equals: aRecord.
 	^ aSpec
 ]
@@ -281,53 +279,9 @@ GtLWorkbenchJsonFormatExamples >> categoriesKeepAKeyOfANewerWorkbench [
 	^ aCategories
 ]
 
-{ #category : 'examples - other files' }
-GtLWorkbenchJsonFormatExamples >> checkpointsOfANewerFormatAreNotWrittenOver [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 checkpoints.json keeps the keys a newer workbench added, at the top and in each checkpoint, when a checkpoint is added; a checkpoints.json of a newer format is read and never written over'>
-	| aFile aCheckpoints aWritten aCheckpoint |
-	aFile := FileSystem memory root / 'checkpoints.json'.
-	aCheckpoint := [ :aName | 
-		OrderedDictionary new
-			at: 'name' put: aName;
-			at: 'time' put: '2026-12-09T10:00:00+01:00';
-			at: 'globalName' put: 'store';
-			at: 'localName' put: '1';
-			yourself ].
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
-				at: 'formatVersion' put: 1;
-				at: 'checkpoints'
-					put: {(aCheckpoint value: 'first')
-								at: 'note' put: 'kept';
-								yourself};
-				at: 'exportedBy' put: 'a newer workbench';
-				yourself).
-	aCheckpoints := GtLCheckpoints on: aFile.
-	aCheckpoints add: (GtLCheckpoint fromDictionary: (aCheckpoint value: 'second')).
-	aWritten := (GtLAtomicFile on: aFile) readJson.
-	self assert: (aWritten at: 'exportedBy') equals: 'a newer workbench'.
-	self assert: ((aWritten at: 'checkpoints') first at: 'note') equals: 'kept'.
-	self assert: (aWritten at: 'checkpoints') size equals: 2.
-	GtLFileFormatExamples new rewrite: aFile asFormat: 2.
-	aCheckpoints := GtLCheckpoints on: aFile.
-	self assert: aCheckpoints readProblem notNil.
-	self
-		assert: (aCheckpoints readProblem
-				beginsWith: 'checkpoints.json format 2 is newer than 1').
-	self
-		assert: ([ aCheckpoints
-				add: (GtLCheckpoint fromDictionary: (aCheckpoint value: 'third')).
-			false ] on: Error do: [ :anError | true ]).
-	self
-		assert: ((GtLAtomicFile on: aFile) readJson at: 'checkpoints') size
-		equals: 2.
-	^ aCheckpoints
-]
-
 { #category : 'private' }
 GtLWorkbenchJsonFormatExamples >> configuredStrategies [
-	"Strategies whose optional parameters are set: those of a request whose image writes the agent configuration and whose servers come from the agent folder, a conversation to continue, a transfer after a checkpoint and Claude settings that leave a setting to the agent folder."
+	"Strategies whose optional parameters are set: those of a request whose image writes the agent configuration and whose servers come from the agent folder, a conversation to continue and Claude settings that leave a setting to the agent folder."
 
 	| aConfigurationExamples aRequest aContinued |
 	aConfigurationExamples := GtLWorkbenchImageConfigurationExamples new.
@@ -336,31 +290,24 @@ GtLWorkbenchJsonFormatExamples >> configuredStrategies [
 			writer: aConfigurationExamples clientWriter.
 	self assert: (aRequest useMcpDeliveryChoice: #agentFolder) lastRefusal isNil.
 	aContinued := GtLWorkbenchContinueConversationExamples new
-			requestContinuingIn: GtLWorkbenchContinueConversationExamples new workbenchWithAConversationOfADeletedFolder.
+			requestContinuingIn: GtLWorkbenchContinueConversationExamples new
+					workbenchWithAConversationOfADeletedFolder.
 	^ (aRequest spec allStrategies
 		flatCollect: [ :each | each withAllSubStrategies ])
 		, {aContinued conversationToContinue.
-				GtLSendAtStartCodeTransfer
-					after: (GtLCheckpoint
-							fromDictionary: (OrderedDictionary new
-									at: 'name' put: 'Before the fix';
-									at: 'time' put: '2026-12-08T14:29:39+01:00';
-									at: 'globalName' put: 'manager';
-									at: 'localName' put: '42';
-									yourself)).
 				GtLClaudeCodeSettings new
 					leaveToAgentFolder: 'permissionMode';
 					yourself}
 ]
 
 { #category : 'private' }
-GtLWorkbenchJsonFormatExamples >> createdWorkSessionWith: aCodeTransfer [
-	"A work session of the fake profile created with aCodeTransfer."
+GtLWorkbenchJsonFormatExamples >> createdWorkSessionWith: aManagerHook [
+	"A work session of the fake profile created with aManagerHook."
 
 	| aRequest anOperation |
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
-	aRequest draftSpec codeTransfer: aCodeTransfer.
+	aRequest draftSpec managerHooks add: aManagerHook.
 	anOperation := aRequest workbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	^ anOperation workSession
@@ -448,7 +395,7 @@ GtLWorkbenchJsonFormatExamples >> extraKeyPaths [
 		#('spec' 'agent' 'configurationParts' 1 'clientPart') -> 'kept'.
 		#('spec' 'agent' 'environment' 'clientEnvironment') -> 'kept'.
 		#('spec' 'agent' 'folderPolicy' 'clientPolicy') -> 'kept'.
-		#('spec' 'codeTransfer' 'clientTransfer') -> 'kept'.
+		#('spec' 'managerHooks' 1 'clientHook') -> 'kept'.
 		#('installation' 'clientInstallation') -> 'kept'.
 		#('imageProcess' 'clientProcess') -> 'kept'.
 		#('imageProcess' 'identity' 'clientIdentity') -> 'kept'.
@@ -463,12 +410,11 @@ GtLWorkbenchJsonFormatExamples >> extraKeyPaths [
 { #category : 'examples - other files' }
 GtLWorkbenchJsonFormatExamples >> freshRootWritesEveryFileInTheCurrentVersionOfItsFormat [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a fresh workbench root taken through Create, Stop, Start, a checkpoint, a setting, a folded category and Delete, and the manager agent''s folder, hold every file of the workbench in the current version of its declared format; no other JSON file there, such as Claude''s own in .claude, names a formatVersion'>
+	<gtLRequirement: 'agent-workbench/request-9.10 a fresh workbench root taken through Create, Stop, Start, a setting, a folded category and Delete, and the manager agent''s folder, hold every file of the workbench in the current version of its declared format; no other JSON file there, such as Claude''s own in .claude, names a formatVersion'>
 	| aWorkSession aWorkbench aSecond theFiles theFormats theVersions |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
 	self assert: aWorkSession startImage isDone.
-	aWorkbench addCheckpointNamed: 'Before the fix'.
 	self assert: (aWorkbench setting: #maxRunningImages to: 4) isNil.
 	aWorkbench categories
 		add: 'Parser';
@@ -504,7 +450,7 @@ GtLWorkbenchJsonFormatExamples >> freshRootWritesEveryFileInTheCurrentVersionOfI
 	self
 		assert: ((theVersions select: [ :each | each value notNil ])
 				collect: [ :each | each key asFileReference basename ]) asSet
-		equals: #('session.json' 'settings.json' 'categories.json' 'checkpoints.json' '.gtl-workbench.json' 'startup-status.json')
+		equals: #('session.json' 'settings.json' 'categories.json' '.gtl-workbench.json' 'startup-status.json')
 				asSet.
 	^ theVersions
 ]
@@ -575,7 +521,7 @@ GtLWorkbenchJsonFormatExamples >> noStrategyWritesAReservedKey [
 	theConfigured := self configuredStrategies.
 	self
 		assert: ((theConfigured flatCollect: [ :each | (self parametersOf: each) keys ]) asSet
-				includesAll: #('page' 'writer' 'mcpDelivery' 'fromAgentFolder' 'checkpoint' 'conversationId' 'transcript')).
+				includesAll: #('page' 'writer' 'mcpDelivery' 'fromAgentFolder' 'conversationId' 'transcript')).
 	theProbed := (theWriters collect: [ :each | each new ]) , theConfigured.
 	theProbed
 		do: [ :aStrategy | 
@@ -590,22 +536,22 @@ GtLWorkbenchJsonFormatExamples >> noStrategyWritesAReservedKey [
 GtLWorkbenchJsonFormatExamples >> olderRecordOfAClientTypeIsMigratedByItsClass [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a client changes its own record without a workbench file version: its class declares a type version and the steps from older ones; an older record is migrated when read and written in the new version'>
-	| aTransfer aRecord |
+	| aHook aRecord |
 	aRecord := OrderedDictionary new
 			at: 'type' put: 'example.snapshot';
 			at: 'snapshot' put: 'nightly';
 			yourself.
-	aTransfer := GtLCodeTransfer fromSpecDictionary: aRecord.
-	self assert: aTransfer snapshotName equals: 'nightly'.
+	aHook := GtLManagerHook fromSpecDictionary: aRecord.
+	self assert: aHook snapshotName equals: 'nightly'.
 	self
-		assert: aTransfer asSpecDictionary
+		assert: aHook asSpecDictionary
 		equals: (OrderedDictionary new
 				at: 'type' put: 'example.snapshot';
 				at: 'typeVersion' put: 2;
 				at: 'snapshotName' put: 'nightly';
 				yourself).
 	self assert: (aRecord includesKey: 'snapshot').
-	^ aTransfer
+	^ aHook
 ]
 
 { #category : 'private' }
@@ -782,11 +728,14 @@ GtLWorkbenchJsonFormatExamples >> takesItsVersionFromAFormat: aMethod [
 { #category : 'examples - unknown keys' }
 GtLWorkbenchJsonFormatExamples >> unknownKeysSurviveARoundTripInEveryRecord [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a key that a newer workbench or a client wrote into session.json survives when this manager reads the file and writes it again, in every record it reads into an object: the top, the spec and its image and agent groups, the image source, a service, a startup step, the agent kind with its settings and its setup, the launch mode, a configuration part, the agent environment, the agent folder policy, the code transfer, the installation, the image process and its identity, a conversation, a run and its latest event, the appearance, the port plan and the last outcome'>
+	<gtLRequirement: 'agent-workbench/request-9.10 a key that a newer workbench or a client wrote into session.json survives when this manager reads the file and writes it again, in every record it reads into an object: the top, the spec and its image and agent groups, the image source, a service, a startup step, the agent kind with its settings and its setup, the launch mode, a configuration part, the agent environment, the agent folder policy, a manager hook, the installation, the image process and its identity, a conversation, a run and its latest event, the appearance, the port plan and the last outcome'>
 	| aWorkSession aFile aDictionary aWritten |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aFile := aWorkSession fileNamed: GtLWorkSessionDescriptor fileName.
 	aDictionary := (GtLAtomicFile on: aFile) readJson.
+	(aDictionary at: 'spec')
+		at: 'managerHooks'
+		put: {GtLExampleSnapshotHook new asSpecDictionary}.
 	self extraKeyPaths
 		do: [ :each | 
 			self assert: (self in: aDictionary at: each key) isNil.
@@ -819,24 +768,22 @@ GtLWorkbenchJsonFormatExamples >> unknownKeysSurviveARoundTripInEveryRecord [
 GtLWorkbenchJsonFormatExamples >> unknownTypeIsKeptVerbatimWithItsRole [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a record whose type no loaded class of its role declares (a client package that is not loaded) is unresolved with its role and the reason, a problem of the spec, and is written back as it is'>
-	| aRecord aSpec aTransfer |
+	| aRecord aSpec aHook |
 	aRecord := OrderedDictionary new
 			at: 'type' put: 'client.snapshot';
 			at: 'store' put: 'nightly';
 			yourself.
 	aSpec := GtLWorkSessionSpec
 			fromDictionary: (OrderedDictionary new
-					at: 'codeTransfer' put: aRecord;
+					at: 'managerHooks' put: {aRecord};
 					yourself).
-	aTransfer := aSpec codeTransfer.
-	self assert: aTransfer isResolved not.
-	self assert: aTransfer role equals: #codeTransfer.
-	self assert: aTransfer reason equals: #unknownType.
-	self
-		assert: aTransfer label
-		equals: 'Unknown codeTransfer type ''client.snapshot'''.
-	self assert: (aSpec unresolvedStrategies includes: aTransfer).
-	self assert: (aSpec asDictionary at: 'codeTransfer') equals: aRecord.
+	aHook := aSpec managerHooks first.
+	self assert: aHook isResolved not.
+	self assert: aHook role equals: #managerHook.
+	self assert: aHook reason equals: #unknownType.
+	self assert: aHook label equals: 'Unknown managerHook type ''client.snapshot'''.
+	self assert: (aSpec unresolvedStrategies includes: aHook).
+	self assert: (aSpec asDictionary at: 'managerHooks') first equals: aRecord.
 	^ aSpec
 ]
 

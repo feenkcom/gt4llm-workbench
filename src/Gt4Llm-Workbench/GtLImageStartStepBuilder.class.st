@@ -1,5 +1,5 @@
 "
-I build the steps that provision a work session's installation and start its image, for Create, Retry, Start image, Start and continue, and Update. Provisioning is bracketed by the core's own steps so that no image source can forget them; a start checks that no image of the installation runs, reserves ports, writes the startup script, spawns the image, waits until it is ready and connects its control channel, with the manager hooks and the code transfer around it.
+I build the steps that provision a work session's installation and start its image, for Create, Retry, Start image, Start and continue, and Update. Provisioning is bracketed by the core's own steps so that no image source can forget them; a start checks that no image of the installation runs, reserves ports, writes the startup script, spawns the image, waits until it is ready and connects its control channel, with the manager hooks around it.
 "
 Class {
 	#name : 'GtLImageStartStepBuilder',
@@ -24,7 +24,6 @@ GtLImageStartStepBuilder >> addInstallationStepsTo: anOperation [
 		addStep: 'Record the installation'
 		do: [ :aStep | workSession recordProvisioned: aStep ])
 		intent: 'checks that the installation is complete (an image file and the VM) and records it; an incomplete one stops Create before any process starts'.
-	workSession codeTransfer addStepsBeforeStartTo: anOperation for: workSession.
 	workSession spec agentKind
 		ifNotNil: [ :anAgentKind | 
 			(anOperation
@@ -96,9 +95,6 @@ GtLImageStartStepBuilder >> addStartStepsAfterTheGuardTo: anOperation [
 		addStep: 'Connect control channel'
 		do: [ :aStep | self imageController connectChannel: aStep ])
 		beCommitPoint: 'connects to the image''s control service and checks it answers; from here the image is handed over: stopping it means quitting or killing it'.
-	workSession codeTransfer
-		addStepsAfterEveryStartTo: anOperation
-		for: workSession.
 	workSession spec managerHooks
 		do: [ :each | each addAfterImageReadyStepsTo: anOperation for: workSession ]
 ]

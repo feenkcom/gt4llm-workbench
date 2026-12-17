@@ -19,7 +19,6 @@ Class {
 		'capacity',
 		'registry',
 		'managerService',
-		'checkpoints',
 		'builtInProfiles',
 		'lepiterDatabase',
 		'newSessionDraft',
@@ -59,11 +58,10 @@ GtLWorkbench class >> layout: aLayout environment: anEnvironment [
 
 { #category : 'menu' }
 GtLWorkbench class >> menuGroupNamed: aSymbol [
-	"The groups of the workbench's Actions menu in their order: the sessions, the code, the manager agent, inspection and removal."
+	"The groups of the workbench's Actions menu in their order: the sessions, the manager agent, inspection and removal."
 
 	| anIndex |
-	anIndex := #(#Sessions #Code #'Manager agent' #Inspection #Removal)
-			indexOf: aSymbol.
+	anIndex := #(#Sessions #'Manager agent' #Inspection #Removal) indexOf: aSymbol.
 	^ BrMenuItemGroupConfiguration new
 		name: aSymbol;
 		priority: anIndex * 10
@@ -133,17 +131,6 @@ GtLWorkbench >> activitySnapshotOf: aWorkSession [
 { #category : 'categories' }
 GtLWorkbench >> addCategory: aName [
 	^ self changeCategories: [ :theCategories | theCategories add: aName ]
-]
-
-{ #category : 'code transfer' }
-GtLWorkbench >> addCheckpointNamed: aName [
-	"The head of the manager image's Epicea log now: the changes after it are those made from now on."
-
-	^ self checkpoints
-		add: (GtLCheckpoint
-				named: aName
-				at: environment now
-				reference: environment epicea headReference)
 ]
 
 { #category : 'manager' }
@@ -407,14 +394,6 @@ GtLWorkbench >> changeSettingAt: aSettingKey to: aString [
 		ifNotNil: [ :aSetting | self change: aSetting to: aString ]
 ]
 
-{ #category : 'code transfer' }
-GtLWorkbench >> checkpoints [
-	^ (checkpoints
-		ifNil: [ checkpoints := GtLCheckpoints on: layout checkpointsFile ])
-		epicea: environment epicea;
-		yourself
-]
-
 { #category : 'conversations' }
 GtLWorkbench >> continuableConversationsAt: aKey ifAbsentPut: aBlock [
 	"The lists of conversations an agent kind can continue, one per store (a Claude folder), kept so a store is read once until its Refresh."
@@ -616,41 +595,11 @@ GtLWorkbench >> gtActionsDropdownFor: anAction [
 	<gtAction>
 	^ anAction dropdown
 		label: 'Actions';
-		tooltip: 'Workbench actions: new session, stop all, delete the unused work sessions, add a checkpoint';
+		tooltip: 'Workbench actions: new session, stop all, delete the unused work sessions';
 		icon: BrGlamorousVectorIcons hamburger;
 		id: #'workbench-actions';
 		priority: 5;
 		menuItemsForObject: self fromTarget: GtLWorkbenchActionTarget
-]
-
-{ #category : 'views' }
-GtLWorkbench >> gtAddCheckpointActionFor: anAction [
-	<gtAction>
-	^ anAction button
-		target: GtLWorkbenchActionTarget;
-		label: 'Add a checkpoint';
-		id: #'workbench-add-checkpoint';
-		priority: 40;
-		menuItemGroup: (self class menuGroupNamed: #Code);
-		menuItemPreview: [ self nextCheckpointName ];
-		action: [ self addCheckpointNamed: self nextCheckpointName ]
-]
-
-{ #category : 'gt-extensions' }
-GtLWorkbench >> gtCheckpointsFor: aView [
-	<gtView>
-	^ aView forward
-		title: 'Checkpoints';
-		priority: 60;
-		question: 'Which points of this image''s Epicea log can I send or sync the changes after?';
-		object: [ self checkpoints ];
-		view: #gtCheckpointsFor:;
-		actionButtonIcon: BrGlamorousVectorIcons add
-			id: #addCheckpoint
-			tooltip: 'Add a checkpoint at the current Epicea head'
-			action: [ :aButton :aTab | 
-				self addCheckpointNamed: self nextCheckpointName.
-				aTab viewContentElement phlow syncUpdate ]
 ]
 
 { #category : 'views' }
@@ -1287,11 +1236,6 @@ GtLWorkbench >> newSessionFormExtent [
 GtLWorkbench >> newSessionFormExtent: aPoint [
 	newSessionFormExtent := aPoint
 
-]
-
-{ #category : 'code transfer' }
-GtLWorkbench >> nextCheckpointName [
-	^ 'Checkpoint ' , (self checkpoints all size + 1) printString
 ]
 
 { #category : 'activation' }

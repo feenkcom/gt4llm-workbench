@@ -81,14 +81,6 @@ GtLWorkSessionDeletion >> agentFolderIntent [
 				, ' and its configuration backups (Delete with agent folder removes them)' ]
 ]
 
-{ #category : 'guards' }
-GtLWorkSessionDeletion >> changesAppliedInTheManager [
-	^ workSession operations reversed
-		detect: [ :each | each kindKey = #applyGatheredChanges and: [ each isDone and: [ each result notNil ] ] ]
-		ifFound: [ :anOperation | anOperation result appliedCount ]
-		ifNone: [ 0 ]
-]
-
 { #category : 'steps' }
 GtLWorkSessionDeletion >> checkGuards: aStep [
 	"On fresh state: the folder is a session folder, no VM of this work session is alive (nor any VM of an installation the delete removes; another work session's VM on a shared installation does not block), no agent run is alive, no other work session keeps its agent folder inside this folder or links into it, and the work that would be lost is the work the plan showed. The agent folder's manifest and the trust it records are read here, before the folder may move: after the rename only steps that cannot fail on a read remain."
@@ -255,7 +247,7 @@ GtLWorkSessionDeletion >> liveClaimsAgainstDeletion [
 
 { #category : 'guards' }
 GtLWorkSessionDeletion >> lostWork [
-	"Work that exists nowhere else and leaves with the folder: git work in the repositories of an installation inside the folder, and own Epicea changes that no Apply brought into the manager."
+	"Work that exists nowhere else and leaves with the folder: git work in the repositories of an installation inside the folder, and the image's own Epicea changes."
 
 	| theLost anInstallation |
 	theLost := OrderedCollection new.
@@ -266,7 +258,7 @@ GtLWorkSessionDeletion >> lostWork [
 		ifTrue: [ theLost
 				addAll: ((GtLRepositoryWork runner: workSession environment processRunner)
 						lostWorkIn: anInstallation directory) ].
-	self unappliedChangesText ifNotNil: [ :aText | theLost add: aText ].
+	self ownChangesText ifNotNil: [ :aText | theLost add: aText ].
 	^ theLost asArray
 ]
 
@@ -306,6 +298,26 @@ GtLWorkSessionDeletion >> moveToTrash: aStep [
 { #category : 'accessing' }
 GtLWorkSessionDeletion >> otherUsersOfAgentFolder [
 	^ workSession otherWorkSessionsUsingAgentFolder
+]
+
+{ #category : 'guards' }
+GtLWorkSessionDeletion >> ownChangesText [
+	"A row without an installation record has no Epicea stores to read."
+
+	| aStores aCount |
+	(workSession installation isNil
+		or: [ workSession installation directory isNil ]) ifTrue: [ ^ nil ].
+	aStores := GtLWorkSessionEpiceaStores of: workSession.
+	aStores baselines ifEmpty: [ ^ nil ].
+	aCount := [ aStores entries size ]
+			on: Error
+			do: [ :anError | 
+				^ 'own Epicea changes that cannot be read now (' , anError messageText asString
+					, ')' ].
+	aCount > 0 ifFalse: [ ^ nil ].
+	^ aCount printString , ' own Epicea change'
+		, (aCount = 1 ifTrue: [ '' ] ifFalse: [ 's' ])
+		, ' (kept only in this image''s Epicea stores)'
 ]
 
 { #category : 'printing' }
@@ -384,29 +396,4 @@ GtLWorkSessionDeletion >> trustIntent [
 		ifTrue: [ 'removes the trust entry the workbench added for '
 				, aFolder directory fullName ]
 		ifFalse: [ 'keeps the trust entry: the workbench did not add it' ]
-]
-
-{ #category : 'guards' }
-GtLWorkSessionDeletion >> unappliedChangesText [
-	"Only changes an Apply brought into the manager left the folder: the gathered file lies inside it and goes with it. An Apply restored from the journal keeps no report, so it counts as nothing applied. A row without an installation record has no Epicea stores to read."
-
-	| aStores aCount aGathered anApplied aLost |
-	(workSession installation isNil
-		or: [ workSession installation directory isNil ]) ifTrue: [ ^ nil ].
-	aStores := GtLWorkSessionEpiceaStores of: workSession.
-	aStores baselines ifEmpty: [ ^ nil ].
-	aCount := [ aStores entries size ]
-			on: Error
-			do: [ :anError | 
-				^ 'own Epicea changes that cannot be read now (' , anError messageText asString
-					, ')' ].
-	aGathered := [ (GtLEpiceaExchange workSession: workSession) gatheredFile
-			entries size ] on: Error do: [ :anError | 0 ].
-	anApplied := self changesAppliedInTheManager.
-	aLost := aCount - anApplied.
-	aLost > 0 ifFalse: [ ^ nil ].
-	^ aLost printString , ' own Epicea change' , (aLost = 1 ifTrue: [ '' ] ifFalse: [ 's' ])
-		, (aGathered > anApplied
-				ifTrue: [ ' never applied in the manager (the last Gather is inside this folder)' ]
-				ifFalse: [ ' never gathered' ])
 ]

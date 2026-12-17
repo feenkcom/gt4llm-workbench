@@ -1,5 +1,5 @@
 "
-I am the step builder of Refresh image and Update image. Refresh replaces the image folder of a stopped work session that owns it and removes nothing before the new image exists: a guard on fresh state, the image source provisions image.new, then a swap by renames only that moves the kept parts (keptOnRefresh) into the new image; a refresh that fails before the swap leaves the old image as it was. Update is Refresh, then the code transfer's before-start steps, then a start of the image; when the code transfer replays nothing, Update says first that the image's own changes are not replayed.
+I am the step builder of Refresh image and Update image. Refresh replaces the image folder of a stopped work session that owns it and removes nothing before the new image exists: a guard on fresh state, the image source provisions image.new, the session's own work is carried into it (GtLCarriedWork), then a swap by renames only that moves the kept parts (keptOnRefresh) into the new image; a refresh that fails before the swap leaves the old image as it was. Update is Refresh, then a start of the image.
 "
 Class {
 	#name : 'GtLImageRefreshStepBuilder',
@@ -16,7 +16,7 @@ Class {
 
 { #category : 'steps' }
 GtLImageRefreshStepBuilder >> addRefreshStepsTo: anOperation [
-	"Nothing is removed before the new image exists: the guards ask the image source on fresh state, the source provisions image.new, the code transfer carries the session's own work while the old image's Epicea stores still exist, and only then the folders are swapped by rename and the descriptor names the new image. A failed refresh leaves the old image as it was."
+	"Nothing is removed before the new image exists: the guards ask the image source on fresh state, the source provisions image.new, the session's own work is carried while the old image's Epicea stores still exist, and only then the folders are swapped by rename and the descriptor names the new image. A failed refresh leaves the old image as it was."
 
 	(anOperation
 		addStep: 'Check the image can be replaced'
@@ -29,7 +29,7 @@ GtLImageRefreshStepBuilder >> addRefreshStepsTo: anOperation [
 	workSession spec imageSource
 		addProvisioningStepsTo: anOperation
 		for: workSession.
-	workSession codeTransfer addStepsForUpdateTo: anOperation for: workSession.
+	(GtLCarriedWork workSession: workSession) addStepsTo: anOperation.
 	(anOperation
 		addStep: 'Swap in the new image'
 		do: [ :aStep | self swapIn: aStep ])
@@ -40,8 +40,8 @@ GtLImageRefreshStepBuilder >> addRefreshStepsTo: anOperation [
 { #category : 'steps' }
 GtLImageRefreshStepBuilder >> addUpdateStepsTo: anOperation [
 	self addRefreshStepsTo: anOperation.
-	workSession codeTransfer addStepsBeforeStartTo: anOperation for: workSession.
-	(GtLImageStartStepBuilder workSession: workSession) addStartImageStepsTo: anOperation
+	(GtLImageStartStepBuilder workSession: workSession)
+		addStartImageStepsTo: anOperation
 ]
 
 { #category : 'steps' }

@@ -42,7 +42,6 @@ workbench. Each entry gives:
 | [DEC-23](#dec-23-for-acp-other-copies-are-set-aside-never-deleted) | For ACP, other copies are set aside |
 | [DEC-24](#dec-24-the-agent-folder-is-written-by-the-manager-or-by-the-session-image) | The manager or the session image writes the agent folder |
 | [DEC-25](#dec-25-folders-are-named-by-time-not-by-title) | Folders are named by time |
-| [DEC-26](#dec-26-code-moves-only-on-request-through-epicea-files) | Code moves only on request |
 | [DEC-27](#dec-27-the-platform-is-a-seam-posix-only) | The platform seam, POSIX only |
 | [DEC-28](#dec-28-code-sync-never-downgrades-a-session-image) | Code sync never downgrades |
 | [DEC-29](#dec-29-no-claude-and-no-images-on-ci-fakes-of-the-outside-world) | No Claude and no images on CI |
@@ -78,6 +77,8 @@ workbench. Each entry gives:
 | [DEC-59](#dec-59-one-name-per-concept-responsibilities-in-the-owning-objects-a-clearer-ui-2026-12-15) | One name per concept, responsibilities in the owning objects, a clearer UI |
 | [DEC-60](#dec-60-the-timeline-draws-each-lane-in-one-element-2026-12-16) | The Timeline draws each lane in one element |
 | [DEC-61](#dec-61-the-user-chooses-the-workbench-folder-it-is-saved-with-the-image-2026-12-17) | The user chooses the workbench folder; it is saved with the image |
+| [DEC-62](#dec-62-no-code-moves-between-images-a-sessions-own-epicea-work-stays-in-its-image-2026-12-17) | No code moves between images; a session's own Epicea work stays in its image |
+| [DEC-63](#dec-63-stop-saves-when-it-can-stopping-without-saving-is-an-action-not-a-setting-of-the-session-2026-12-17) | Stop saves when it can; stopping without saving is an action |
 
 ---
 
@@ -233,7 +234,7 @@ workbench. Each entry gives:
 - **From:** the user (the current image is not saved, since things can be running in it).
 - **Decision:**
   - Everything the manager needs after a restart is a file under the root or the session folders: descriptors,
-    journals, categories, settings, checkpoints, the lease.
+    journals, categories, settings, the lease.
   - At start the manager resets what a snapshot brought back, scans, sweeps the trash and adopts running images.
 - **Context:**
   - A saved image restores forked processes and class-side caches.
@@ -247,10 +248,9 @@ workbench. Each entry gives:
   - Home cards rebind on `GtLWorkbenchActivated`, and the activation at start rebuilds the homes.
   - Whether the workbench is enabled is the one state that is saved with the image (DEC-43). Since DEC-61 the
     folder chosen for the workbench is saved with it too.
-  - Checkpoints live in `checkpoints.json`, not in the image.
   - The journal rebuilds operations for the views.
 - **In the code:** `GtLWorkbenchEnablement>>#resetAfterImageStart`, `GtLWorkbenchActivated`,
-  `GtLWorkSessionJournal`, `GtLCheckpoints`.
+  `GtLWorkSessionJournal`.
 
 ### DEC-08 Every change is an operation of a registered kind; the plan shown is the plan run
 
@@ -321,8 +321,8 @@ workbench. Each entry gives:
 - **From:** the user (a session package and a manager package). The move is from the design.
 - **Decision:**
   - `Gt4Llm-Workbench-Session` holds everything that runs in a session image, and uses nothing of the manager package.
-    That covers the descriptor, strategies, formats, startup run, agent-folder core, ACP driver, Epicea transfer and
-    platform.
+    That covers the descriptor, strategies, formats, startup run, agent-folder core, ACP driver, the replay of the
+    session's own Epicea work and platform.
   - Methods that need a work session are manager extensions.
 - **Context:** session images can be older GT releases (v1.1.721). They may run an older session package, or keep
   their own code.
@@ -687,27 +687,6 @@ workbench. Each entry gives:
 - **In the code:** `GtLWorkSessionNamingPolicy`, `GtLExplicitNamingPolicy`, `GtLClaudeFolder class>>#slugOfPath:`,
   `GtLWorkSessionRequest>>folderName:`.
 
-### DEC-26 Code moves only on request, through Epicea files
-
-- **When:** 2026-12-01, built 2026-12-02/03.
-- **From:** the user (sync is not automatic and each image has its own repositories; start a clean image, then replay
-  changes or send them when starting; the Epicea changes since a checkpoint, with the checkpoints in the manager).
-- **Decision:**
-  - By default nothing is sent at the first start. Sessions commit and push from their own repositories.
-  - On request the manager sends its Epicea changes, all or those after a checkpoint, at the first start or with Sync.
-  - Gather reads a session's own work from its ombu files on disk. Apply brings the selected changes into the manager.
-  - Sent files are replayed once per image (`GtLSentChanges`, `GtLHeldChanges`).
-- **Context:** sessions work in parallel on the same code. Automatic sync would mix unfinished work.
-- **Reasoning:**
-  - Sharing Iceberg repositories between images was rejected.
-  - Gathering through the channel would fail on a stopped or crashed image, so it reads files.
-  - Checkpoints live in a file, because the manager is not saved (DEC-07).
-- **Consequences:**
-  - Refresh and Update carry a session's own work into the new image.
-  - Delete refuses to lose ungathered work.
-- **In the code:** `GtLCodeTransfer`, `GtLSendAtStartCodeTransfer`, `GtLNothingAtStartCodeTransfer`, `GtLEpiceaExchange`,
-  `GtLWorkSessionEpiceaStores`, `GtLGatheredChanges`, `GtLCheckpoints`, `GtLApplySentChangesStep`.
-
 ### DEC-27 The platform is a seam, POSIX only
 
 - **When:** 2026-12-11.
@@ -926,7 +905,7 @@ workbench. Each entry gives:
     point.
   - Then they finish the work, removing links as links.
   - Work that exists nowhere else refuses the operation, or asks a person with the list: uncommitted or unpushed git
-    work, ungathered Epicea work.
+    work, the image's own Epicea work.
   - The lease holder's sweep finishes interrupted deletes.
   - Kill never saves, and says what it loses.
 - **Context:** sessions hold the only copy of experiments. `FileReference>>delete` follows directory links.
@@ -965,7 +944,7 @@ workbench. Each entry gives:
   The tool shape and the loss rule are from the design.
 - **Decision:**
   - The manager MCP server serves only workbench tools: list, launch, start, send a prompt, stop, wait, shut down,
-    delete, gather, sync, update.
+    delete, update, stop the image.
   - Tools never call a session image. They answer from cached facts, and mutating tools only submit operations.
   - A plan that needs confirmation is refused with what it would lose.
   - The completion signal is `agentState` waitingForYou with `lastAnswer`.
@@ -991,7 +970,7 @@ workbench. Each entry gives:
   name the client).
 - **Decision:**
   - A client extends the workbench through pragmas (profiles, layouts, operation kinds, cards, known MCP servers, form
-    choices) and subclasses (image sources, Claude setups, writers, startup steps, manager hooks, code transfers,
+    choices) and subclasses (image sources, Claude setups, writers, startup steps, manager hooks,
     naming, worker exports, platforms), with its own `vendor.name` types.
   - Since DEC-61 a client layout decides the root only while no folder is chosen in the image and `GTL_WORKBENCH_ROOT`
     is not set; its other names hold on any root.
@@ -1008,7 +987,7 @@ workbench. Each entry gives:
     that is not loaded into GT, and a brief for a client's agent, which adds the client's way of running sessions on these
     points after verifying every assumption in both images, stay outside the repository.
 - **In the code:** `GtLFormChoices`, `GtLExampleImageConfigurationWriter`, `GtLExampleDaemonHook`,
-  `GtLExampleSnapshotTransfer`, `GtLExampleGatewayClaudeSetup`, `GtLExampleOtherPlatform`,
+  `GtLExampleSnapshotHook`, `GtLExampleGatewayClaudeSetup`, `GtLExampleOtherPlatform`,
   `GtLWorkbench>>exampleFormChoiceClasses:`.
 
 
@@ -1062,17 +1041,18 @@ workbench. Each entry gives:
 ### DEC-42 Stop saves only through a verified channel; unsaved work is kept
 
 - **When:** 2026-12-03.
+- **Status:** since DEC-63 saving is not a setting of the session: Stop image always saves when it can, and Stop
+  without saving is its own action.
 - **From:** the design. The user did not answer this question, so the default was taken.
 - **Decision:**
-  - Stop image saves the image (`saveOnStop`, true in the built-in profiles) only when it is ready behind a verified
-    control channel.
+  - Stop image saves the image only when it is ready behind a verified control channel.
   - Otherwise it quits without saving, and keeps the session's own Epicea work of that VM session for the next start.
   - Kill keeps what Epicea wrote, and its plan says so.
 - **Context:** a busy or unresponsive image cannot be saved safely. Its work must not be lost.
 - **Reasoning:**
   - Never saving loses in-image state such as open tools and data.
   - Always saving can hang on a stuck image.
-- **Consequences:** sent and unsaved changes are replayed at start, once per file.
+- **Consequences:** carried and unsaved changes are replayed at start, once per file.
 - **In the code:** `GtLImageStopStepBuilder`, `GtLUnsavedWork`, `GtLCarriedWork`, `GtLSentChanges`, `GtLHeldChanges`.
 
 ### DEC-43 The workbench is enabled per image, by a setting saved with the image, off by default
@@ -1510,6 +1490,7 @@ workbench. Each entry gives:
 ### DEC-56 The New session form starts with the agent
 
 - **When:** 2026-12-13.
+- **Status:** since DEC-62 the form has no At start section.
 - **From:** the user (a deep planning of how best to restructure the New session dialog, still configurable
   programmatically; the interface is one way).
 - **Decision:**
@@ -1714,6 +1695,8 @@ workbench. Each entry gives:
 ### DEC-59 One name per concept, responsibilities in the owning objects, a clearer UI (2026-12-15)
 
 - **When:** 2026-12-15.
+- **Status:** since DEC-62 the changes selection and the code transfers are removed; they are archived outside this
+  repository.
 - **From:** the user, after a deep review of the code, the documents and the UI (clear, well-defined code; a good
   object-oriented domain model; intention-revealing names, the same name for the same concept everywhere; comments and
   documents in sync; only changes that improve the system).
@@ -1723,9 +1706,8 @@ workbench. Each entry gives:
     `GtLAgentAnswer`, the view Last answer), step builder (`GtLOperationStepBuilder` and its subclasses; a plan is an
     operation shown before it runs), Claude folder (`claudeFolder…`), continue (`continueConversationWith:`,
     `#canContinue`), entry gate (`entryGateOf:`), session image environment (`GtLSessionImageEnvironment`), changes
-    selection (`GtLChangesSelection`), the code transfers by what they send at start (`GtLSendAtStartCodeTransfer`,
-    `GtLNothingAtStartCodeTransfer`), conversation store (`GtLAgentConversationStore`), requirement kind
-    (`GtLRequirementKind`), existing installation (`GtLExistingInstallationImageSource`).
+    selection, the code transfers by what they send at start, conversation store (`GtLAgentConversationStore`),
+    requirement kind (`GtLRequirementKind`), existing installation (`GtLExistingInstallationImageSource`).
   - Responsibilities move to the object that owns the data: the manager agent's folder to `GtLManagerAgent`, the Claude
     transcript files to `GtLClaudeFolder`, the Codex MCP configuration to `GtLCodexMcpDelivery`, the shared setup
     protocol to `GtLAgentSetup`, the agent-specific questions to the agent kind (no type tests), the workbench journal
@@ -1962,3 +1944,59 @@ workbench. Each entry gives:
   `#root`, `#gtWorkbenchFolderFor:`, `GtLWorkbenchLayout>>#withRoot:`, `GtLWorkbenchRootFormElement`.
 - **Examples:** `GtLWorkbenchRootChoiceExamples` (all sixteen),
   `GtLWorkbenchRegistryExamples>>#aClientLayoutIsTheLayoutTheManagerStartsWith`.
+
+### DEC-62 No code moves between images; a session's own Epicea work stays in its image (2026-12-17)
+
+- **When:** 2026-12-17.
+- **From:** the user ("we do not need that part where epicea changes are gathered from the session image and brought
+  back to the current workbench image"; "we still need to keep all the parts related to each individual image"; the
+  New session form's choice to send changes at start goes too; the design is archived, as a starting point if the
+  exchange is needed again; the archive is kept outside the repository).
+- **Decision:**
+  - No code moves between images. Each session image commits and pushes from its own repositories.
+  - The manager sends no Epicea changes to a session image (at start or later) and gathers none back: no checkpoints,
+    no Sync, no Gather, no Apply, no Code changes card, no code transfer role in the spec.
+  - The session's own Epicea work stays in its image: Stop without saving, a Stop that cannot save and Kill keep it for
+    the next start (`GtLUnsavedWork`), Refresh and Update carry it into the new image (`GtLCarriedWork`), and Delete
+    counts it as lost.
+- **Context:** the first version of the workbench manages several session images; bringing their changes back into
+  the manager is not needed now, and the exchange made the form, the menus and the model larger.
+- **Reasoning:**
+  - Keeping the exchange behind a default of "nothing" kept its cost (a spec role, a form section, three operation
+    kinds, two tools, a card and a file in the root) for a feature not used.
+  - Removing the per-image part too would lose a session's work at Stop without saving, Kill, Refresh and Update.
+- **Consequences:**
+  - It replaces DEC-26 (Code moves only on request, through Epicea files), which is archived outside this repository
+    with the design, the removed code and the passages of these documents.
+  - The record `changes/sent.json` and the step `GtLApplySentChangesStep` (type `applySentChanges`) keep their names;
+    they now hold only the session's own work.
+  - The status file no longer writes the Epicea head: the baseline files hold it.
+- **In the code:** `GtLWorkSessionEpiceaStores`, `GtLUnsavedWork`, `GtLCarriedWork`, `GtLSentChanges`,
+  `GtLApplySentChangesStep`, `GtLEpiceaBaseline`, `GtLWorkSessionDeletion>>#ownChangesText`.
+- **Examples:** `GtLOwnWorkReplaySessionExamples`, `GtLWorkbenchLifecycleExamples>>#updateCarriesTheSessionsOwnWorkIntoTheNewImage`,
+  `GtLWorkbenchDeleteExamples>>#deleteOfASessionWithOwnChangesListsThem`.
+
+### DEC-63 Stop saves when it can; stopping without saving is an action, not a setting of the session (2026-12-17)
+
+- **When:** 2026-12-17.
+- **From:** the user ("ideally we do not need any option for that"; the lifecycle actions should say what happens when
+  the image exits), who chose a Lifecycle action Stop without saving and kept the label Stop image.
+- **Decision:**
+  - The New session form has no "When the image stops" choice, and the spec no `saveOnStop`.
+  - Stop image, Shut down and Stop all save when the image can (DEC-42), else quit keeping the own work.
+  - Lifecycle › Image has Stop without saving (`#stopImageWithoutSaving`), after Stop image: the manager hooks' steps
+    before a stop, then a quit without saving that keeps the own work; its menu item shows its plan first.
+  - The MCP tool `stopImage` saves when it can; there is no tool that stops without saving.
+- **Context:** the choice was set per session at Create, but whether to save is decided at each stop; no profile set it
+  to false.
+- **Reasoning:**
+  - A workbench setting instead was rejected: the user asked for no option.
+  - Without a new action only Kill would stop without saving, abruptly.
+  - A Shut down without saving is Stop agent, then Stop without saving; no third kind is needed.
+- **Consequences:** a session image that quits by itself without saving keeps its own work only in its Epicea stores;
+  this is an open point of PLAN section 9.
+- **In the code:** `GtLOperationKind class>>#stopImageWithoutSaving`, `GtLImageStopStepBuilder>>#addStopWithoutSavingStepsTo:`,
+  `#addQuitKeepingTheWorkStepsTo:labelled:`, `#quitWithoutSavingLabel`, `GtLWorkSession>>#stopImageWithoutSaving`.
+- **Examples:** `GtLWorkbenchLifecycleExamples>>#stopWithoutSavingIsALifecycleActionWithItsPlan`,
+  `#stopWithoutSavingCountsTheKeptChanges`, `#everyStopRunsTheManagerHooksBeforeItQuitsTheImage`,
+  `#quitWithoutSavingKeepsTheWorkForTheNextStart`, `#stopSavesTheImageThroughTheControlChannel`.

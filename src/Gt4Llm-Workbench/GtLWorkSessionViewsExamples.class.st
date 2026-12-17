@@ -169,7 +169,7 @@ GtLWorkSessionViewsExamples >> atAGlanceBeforeAnyMessageSaysSo [
 			collect: [ :each | each text asString ].
 	self assert: (theTexts includes: 'no messages yet').
 	self assert: (theTexts includes: 'no tool calls yet').
-	self assert: (theTexts includes: 'Code changes').
+	self assert: (theTexts includes: 'Last answer').
 	^ aCards
 ]
 
@@ -218,7 +218,7 @@ GtLWorkSessionViewsExamples >> cardsBeforeAnyActivitySayWhatIsMissing [
 			cardsFor: GtLWorkbenchExamples new memoryWorkbench newRequest preview workSession.
 	self
 		assert: (theCards collect: [ :each | each title ]) asArray
-		equals: #('Agent' 'Last answer' 'Conversations' 'Image' 'Operations' 'Code changes').
+		equals: #('Agent' 'Last answer' 'Conversations' 'Image' 'Operations').
 	self assert: theCards first figure equals: 'no agent'.
 	self
 		assert: (theCards detect: [ :each | each title = 'Operations' ]) detail
@@ -229,7 +229,7 @@ GtLWorkSessionViewsExamples >> cardsBeforeAnyActivitySayWhatIsMissing [
 { #category : 'examples - cards' }
 GtLWorkSessionViewsExamples >> cardsShowTheSessionAtAGlanceAndOpenTheirObjects [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.5 the At a glance view shows one fact per card (context, agent, last answer, tool calls, sub-agents, tokens, conversations, image, operations, code changes); a click opens the object behind the card in the next pane'>
+	<gtLRequirement: 'agent-workbench/request-4.5 the At a glance view shows one fact per card (context, agent, last answer, tool calls, sub-agents, tokens, conversations, image, operations); a click opens the object behind the card in the next pane'>
 	| aWorkSession aScripter theCards anInspected |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'At a glance'.
@@ -843,7 +843,7 @@ GtLWorkSessionViewsExamples >> descriptorIsHighlightedJsonWithItsDictionaryDescr
 { #category : 'examples - cards' }
 GtLWorkSessionViewsExamples >> emptyContextCardKeepsItsPlaceWithADash [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Context card of a conversation without a message keeps its place with a dash, as the Last answer and Code changes cards do'>
+	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Context card of a conversation without a message keeps its place with a dash, as the Last answer card does'>
 	| aWorkSession aCard |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession activity messageCount equals: 0.
@@ -2286,8 +2286,8 @@ GtLWorkSessionViewsExamples >> viewsComeInTheOrderTheDocumentationGives [
 			asArray.
 	self
 		assert: (theWorkbenchLabels
-				select: [ :each | #('Settings' 'Checkpoints' 'Quit policy' 'Journal') includes: each ])
-		equals: #('Settings' 'Checkpoints' 'Quit policy' 'Journal').
+				select: [ :each | #('Settings' 'Quit policy' 'Journal') includes: each ])
+		equals: #('Settings' 'Quit policy' 'Journal').
 	^ aScripter
 ]
 

@@ -50,7 +50,7 @@ GtLWorkSessionStatusExamples >> adoptionClosesTheOldChannel [
 { #category : 'examples - gates' }
 GtLWorkSessionStatusExamples >> fullCapacityShowsStartImageRefusedWithItsReason [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-10.3 with the image capacity reached, Start image shows the capacity reason the queue answers, before a click'>
+	<gtLRequirement: 'agent-workbench/rule-4 with the image capacity reached, Start image shows the capacity reason the queue answers, before a click'>
 	| aWorkSession anAction aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkSession workbench settings maxRunningImages: 0.
@@ -211,7 +211,8 @@ GtLWorkSessionStatusExamples >> workObjectsHaveViewsWithQuestions [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-25 the objects that decide lost work (the Epicea stores, the unsaved and carried work, the sent changes, the image controller) and the plan objects have views, each with its question'>
 	| aWorkSession theViews |
-	aWorkSession := GtLWorkbenchTransferExamples new stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	theViews := {(GtLWorkSessionEpiceaStores of: aWorkSession) -> #gtOwnChangesFor:.
 			(GtLWorkSessionEpiceaStores of: aWorkSession) -> #gtBaselinesFor:.
 			(GtLUnsavedWork workSession: aWorkSession) -> #gtOwnWorkFor:.
@@ -228,31 +229,48 @@ GtLWorkSessionStatusExamples >> workObjectsHaveViewsWithQuestions [
 			self assert: (aMethod hasPragmaNamed: #gtView).
 			self assert: (aMethod sendsSelector: #question:).
 			self
-				assert: ((each key perform: each value with: GtPhlowView empty) isKindOf: GtPhlowEmptyView) not ].
+				assert: ((each key perform: each value with: GtPhlowView empty)
+						isKindOf: GtPhlowEmptyView) not ].
 	self
 		assert: ((GtLImageStopStepBuilder workSession: aWorkSession) stepRows
-				anySatisfy: [ :each | each first = #addKillImageStepsTo: and: [ each second = 'Kill image' and: [ each third = 'commit point' ] ] ]).
+				anySatisfy: [ :each | 
+					each first = #addKillImageStepsTo:
+						and: [ each second = 'Kill image' and: [ each third = 'commit point' ] ] ]).
 	^ theViews
 ]
 
 { #category : 'examples - status' }
 GtLWorkSessionStatusExamples >> workViewSaysWhatEachStopWouldLose [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.3 the Work view of a work session answers what own work it has, where that work is kept, and what Stop image, Kill image or Delete would lose now'>
-	| aWorkSession theRows |
-	aWorkSession := GtLWorkbenchTransferExamples new stoppedWorkSessionWithGatherableChanges.
+	<gtLRequirement: 'agent-workbench/client-13.3 the Work view of a work session answers what own work it has, where that work is kept, how many files every start replays, and what Stop image, Stop without saving, Kill image or Delete would lose now'>
+	| aWorkSession theRows aFile |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	theRows := aWorkSession workRows.
 	self
 		assert: (theRows detect: [ :each | each first = 'Own Epicea changes' ]) second
 		equals: '3 after the baselines of 2 VM sessions'.
 	self
-		assert: (theRows detect: [ :each | each first = 'Gathered' ]) second
-		equals: 'nothing gathered'.
+		assert: (theRows detect: [ :each | each first = 'Files replayed at every start' ])
+				second
+		equals: '0 files'.
 	self
 		assert: ((theRows detect: [ :each | each first = 'Delete loses' ]) second
-				includesSubstring: '3 own Epicea changes never gathered').
+				includesSubstring: '3 own Epicea changes (kept only in this image''s Epicea stores)').
 	self
 		assert: ((theRows detect: [ :each | each first = 'Stop image loses' ]) second
 				beginsWith: 'not allowed now: ').
+	self
+		assert: ((theRows detect: [ :each | each first = 'Stop without saving loses' ]) second
+				beginsWith: 'not allowed now: ').
+	aFile := (aWorkSession directory / 'changes' / 'own-1.ombu') ensureCreateFile.
+	(GtLSentChanges in: aWorkSession directory)
+		record: (GtLEpiceaChangesFile on: aFile)
+		changes: 1
+		at: DateAndTime now.
+	self
+		assert: (aWorkSession workRows
+				detect: [ :each | each first = 'Files replayed at every start' ]) second
+		equals: '1 file'.
 	^ theRows
 ]

@@ -33,9 +33,9 @@ user gets a task, starts a session for it, and stays in control of every session
 - **Manage the lifecycle.** Start, stop, kill, resume and delete sessions. Continue a conversation, including one whose
   folders are gone but which the agent's own store still keeps. The form says where it searches: for Claude Code the
   one Claude folder the session runs with, no other. Recover from crashed, stuck or unresponsive images.
-- **Move code only on request.** Each image has its own repositories and can commit and push. Changes can also be sent
-  at start from checkpoints in the manager's Epicea log, gathered back into the manager, and synced to other sessions.
-  None of it is automatic.
+- **No code moves between images.** Each image has its own repositories, and commits and pushes from them. The
+  workbench keeps each image's own changes across its stops and updates. Sending the manager's changes to session images
+  and gathering theirs back is not needed for now; its design is archived outside this repository.
 - **Configure each agent explicitly, with its own interface.** Each agent has its own settings object, sharing little
   with the other: for Claude Code model, context size, effort, ultracode, permission mode and language (English by
   default); for Codex model, reasoning effort, approvals, sandbox and web search. How an agent runs is a strategy.

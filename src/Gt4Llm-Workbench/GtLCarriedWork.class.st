@@ -1,5 +1,5 @@
 "
-I carry a work session's own work into the image that replaces its image (Refresh, Update). I read the work session's own Epicea entries since its first start from the old image's stores, write them as a changes file and record it as sent, so every start of the new image replays it. I add the startup step that replays sent changes when the spec has none.
+I carry a work session's own work into the image that replaces its image (Refresh, Update). I read the work session's own Epicea entries since its first start from the old image's stores, write them as a changes file and record it in changes/sent.json, so every start of the new image replays it. I add the startup step that replays the files of changes/sent.json when the spec has none.
 "
 Class {
 	#name : 'GtLCarriedWork',
@@ -9,9 +9,9 @@ Class {
 		'file',
 		'stores'
 	],
-	#category : 'Gt4Llm-Workbench-Transfer',
+	#category : 'Gt4Llm-Workbench-OwnWork',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'instance creation' }
@@ -30,7 +30,7 @@ GtLCarriedWork >> addStepsTo: anOperation [
 			intent: 'writes the session''s ' , self ownEntriesText
 					, ' since its first start (from the old image''s Epicea stores) to changes/'
 					, file file basename
-					, ' and records it as sent: every start of the new image replays it; if the image is not swapped in, the file and its record are removed again'.
+					, ' and records it in changes/sent.json: every start of the new image replays it; if the image is not swapped in, the file and its record are removed again'.
 	anOperation
 		addEndAction: [ :anEndedOperation | 
 			(anEndedOperation isDone or: [ anEndedOperation isCommittedAfter: aCarry ])

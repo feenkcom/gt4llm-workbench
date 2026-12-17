@@ -16,7 +16,6 @@ Class {
 		'terminalApplication',
 		'controlChannelKind',
 		'configurationParts',
-		'codeTransfer',
 		'agentEnvironment',
 		'agentFolderPolicy',
 		'agentFolder',
@@ -26,7 +25,6 @@ Class {
 		'managesSessions',
 		'profileName',
 		'profileDigest',
-		'saveOnStop',
 		'mcpServers',
 		'disabledMcpServices',
 		'unknownImageKeys',
@@ -171,8 +169,7 @@ GtLWorkSessionSpec >> allStrategies [
 				terminalApplication.
 				controlChannelKind};
 		addAll: self configurationParts;
-		addAll: {codeTransfer.
-				agentEnvironment.
+		addAll: {agentEnvironment.
 				agentFolderPolicy};
 		addAll: self mcpServers;
 		yourself) reject: [ :each | each isNil ]
@@ -221,16 +218,6 @@ GtLWorkSessionSpec >> codeSync [
 { #category : 'accessing' }
 GtLWorkSessionSpec >> codeSync: aCodeSync [
 	codeSync := aCodeSync
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> codeTransfer [
-	^ codeTransfer
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> codeTransfer: aValue [
-	codeTransfer := aValue
 ]
 
 { #category : 'accessing' }
@@ -494,9 +481,6 @@ GtLWorkSessionSpec >> readFrom: aDictionary [
 	self
 		readAgent: (aDictionary at: 'agent' ifAbsent: [ Dictionary new ])
 		types: theTypes.
-	codeTransfer := theTypes
-			strategyFrom: (aDictionary at: 'codeTransfer' ifAbsent: [ nil ])
-			role: #codeTransfer.
 	managerHooks := self
 			strategiesAt: 'managerHooks'
 			in: aDictionary
@@ -513,7 +497,6 @@ GtLWorkSessionSpec >> readImage: aDictionary types: theTypes [
 			role: #imageSource.
 	vmMode := (aDictionary at: 'vmMode' ifAbsent: [ #headless ]) asSymbol.
 	initialWorlds := (aDictionary at: 'initialWorlds' ifAbsent: [ #none ]) asSymbol.
-	saveOnStop := aDictionary at: 'saveOnStop' ifAbsent: [ true ].
 	bootstrapPackages := (aDictionary at: 'bootstrapPackages' ifAbsent: [ #() ])
 			asOrderedCollection.
 	codeSync := theTypes
@@ -535,18 +518,6 @@ GtLWorkSessionSpec >> readImage: aDictionary types: theTypes [
 	unknownImageKeys := GtLPersistedKeys
 			unknownIn: aDictionary
 			besides: self writtenImageDictionary
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> saveOnStop [
-	"Stop image saves the image before it quits, so the session's own work is in it at the next start."
-
-	^ saveOnStop ifNil: [ saveOnStop := true ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> saveOnStop: aBoolean [
-	saveOnStop := aBoolean
 ]
 
 { #category : 'accessing' }
@@ -683,7 +654,6 @@ GtLWorkSessionSpec >> writtenDictionary [
 					yourself);
 		at: 'image' put: self imageDictionary;
 		at: 'agent' put: self agentDictionary;
-		at: 'codeTransfer' put: (self dictionaryOf: codeTransfer);
 		at: 'managerHooks' put: (self dictionariesOf: self managerHooks);
 		at: 'managesSessions' put: self managesSessions;
 		yourself
@@ -696,7 +666,6 @@ GtLWorkSessionSpec >> writtenImageDictionary [
 			at: 'source' put: (self dictionaryOf: imageSource);
 			at: 'vmMode' put: self vmMode;
 			at: 'initialWorlds' put: self initialWorlds;
-			at: 'saveOnStop' put: self saveOnStop;
 			at: 'bootstrapPackages' put: self bootstrapPackages asArray;
 			yourself.
 	codeSync

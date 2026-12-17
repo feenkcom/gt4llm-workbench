@@ -116,7 +116,7 @@ GtLWorkbenchSettings class >> all [
 			key: #unresponsiveAfter
 			label: 'Not responding after (s)'
 			type: aDuration
-			description: 'How long the processes of a session image may not run, as the pulse of its watchdog says, before its work session is Unresponsive, with Stop (without saving) and Kill offered at once.'.
+			description: 'How long the processes of a session image may not run, as the pulse of its watchdog says, before its work session is Unresponsive, with Stop image (which cannot save then), Stop without saving and Kill offered at once.'.
 		GtLWorkbenchSetting
 			key: #heartbeatPeriod
 			label: 'Heartbeat period of the images (s)'

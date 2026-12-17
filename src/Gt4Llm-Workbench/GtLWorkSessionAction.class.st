@@ -35,9 +35,9 @@ GtLWorkSessionAction class >> menuGroupNamed: aSymbol [
 GtLWorkSessionAction class >> menuGroups [
 	"The groups of the Lifecycle and Actions menus in their order, with the kinds of each: the Lifecycle kinds first, then the Actions menu's. A group without kinds holds only actions of the work session itself (menuGroupNamed:)."
 
-	^ {#Image -> #(#startImage #startWithWindow #stopImage #killImage #shutdown).
+	^ {#Image
+			-> #(#startImage #startWithWindow #stopImage #stopImageWithoutSaving #killImage #shutdown).
 		#Processes -> #(#interruptImage #suspendRestoredProcesses).
-		#Code -> #(#gatherChanges #applyGatheredChanges #syncChanges).
 		#Installation
 			-> #(#refreshImage #updateImage #changeCodeSync #reallocatePorts #startMcpServer).
 		#Removal -> #(#delete #deleteWithAgentFolder).
@@ -147,13 +147,12 @@ GtLWorkSessionAction >> label [
 
 { #category : 'menu' }
 GtLWorkSessionAction >> menuBehaviour [
-	"What a click on my menu item does: #runs runs me, #opensAPage runs my kind's own user action and opens its page (the gathered changes, the sync choice), #showsItsPlan pins the submenu with my plan, because my kind asks for it or my plan loses work."
+	"What a click on my menu item does: #runs runs me, #opensAPage runs my kind's own user action and opens its page (the code sync choice), #showsItsPlan pins the submenu with my plan, because my kind asks for it or my plan loses work."
 
 	^ menuBehaviour
 		ifNil: [ menuBehaviour := (kind showsItsPlan or: [ self needsConfirmation ])
 					ifTrue: [ #showsItsPlan ]
 					ifFalse: [ kind hasUserAction ifTrue: [ #opensAPage ] ifFalse: [ #runs ] ] ]
-
 ]
 
 { #category : 'menu' }

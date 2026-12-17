@@ -1,5 +1,5 @@
 "
-I am the target of the workbench's actions menu: new work session, stop all, delete unused work sessions, add a checkpoint. Each is a <gtAction> method of the workbench that names me.
+I am the target of the workbench's actions menu: new work session, stop all, delete unused work sessions. Each is a <gtAction> method of the workbench that names me.
 "
 Class {
 	#name : 'GtLWorkbenchActionTarget',

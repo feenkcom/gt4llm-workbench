@@ -98,7 +98,7 @@ GtLWorkSessionActionPlanElement >> newText: aText [
 
 { #category : 'building' }
 GtLWorkSessionActionPlanElement >> newToolbar [
-	"Run does what a click on the item does: a kind with its own user action (Gather, Sync) runs it and opens its page, any other submits the plan shown."
+	"Run does what a click on the item does: a kind with its own user action (Change workbench code) runs it and opens its page, any other submits the plan shown."
 
 	| theButtons |
 	theButtons := action menuBehaviour = #opensAPage
@@ -124,11 +124,10 @@ GtLWorkSessionActionPlanElement >> newToolbar [
 		padding: (BlInsets top: 4);
 		addChildren: theButtons
 				, {self
-						newButton: 'Inspect plan'
-						icon: BrGlamorousVectorIcons inspect
-						id: #'plan-inspect'
-						action: [ self inspectPlan ]}
-
+							newButton: 'Inspect plan'
+							icon: BrGlamorousVectorIcons inspect
+							id: #'plan-inspect'
+							action: [ self inspectPlan ]}
 ]
 
 { #category : 'accessing' }

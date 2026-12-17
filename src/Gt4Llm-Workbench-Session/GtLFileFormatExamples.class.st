@@ -183,7 +183,7 @@ GtLFileFormatExamples >> sentChangesKeepAKeyOfANewerWorkbenchAndANewerFormatRefu
 	(GtLAtomicFile on: aSent recordFile) writeJson: aRecord.
 	aSent
 		record: (GtLEpiceaChangesFile
-				on: aSessionDirectory / 'changes' / 'sync-1.ombu')
+				on: aSessionDirectory / 'changes' / 'unsaved-1.ombu')
 		changes: 1
 		at: (DateAndTime fromString: '2026-12-09T11:00:00+01:00').
 	aRecord := (GtLAtomicFile on: aSent recordFile) readJson.
@@ -193,7 +193,7 @@ GtLFileFormatExamples >> sentChangesKeepAKeyOfANewerWorkbenchAndANewerFormatRefu
 	self assert: aSent entries size equals: 2.
 	self
 		assert: aSent readProblem
-		equals: 'sent.json format 2 is newer than 1: read-only: changes are not sent or carried'.
+		equals: 'sent.json format 2 is newer than 1: read-only: changes are not carried or kept'.
 	anError := [ aSent forget: aFile.
 		nil ] on: Error do: [ :each | each ].
 	self assert: anError messageText equals: aSent readProblem.

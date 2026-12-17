@@ -75,7 +75,7 @@ GtLLaunchWorkSessionTool >> continueConversationDescription [
 
 { #category : 'accessing' }
 GtLLaunchWorkSessionTool >> description [
-	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the session image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless; withGtWindow is its older true/false form), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, sendChangesAtStart (none, all, or a checkpoint name: the manager''s Epicea changes the new image applies once), continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer permission) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Answers its summary at once; the session goes on in the background. A refused launch (capacity, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
+	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the session image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless; withGtWindow is its older true/false form), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer permission) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Answers its summary at once; the session goes on in the background. A refused launch (capacity, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
 ]
 
 { #category : 'magritte' }
@@ -227,15 +227,6 @@ GtLLaunchWorkSessionTool >> runModeDescription [
 		yourself
 ]
 
-{ #category : 'magritte' }
-GtLLaunchWorkSessionTool >> sendChangesAtStartDescription [
-	<magritteDescription>
-	^ MAStringDescription new
-		label: 'Send changes at start';
-		accessor: #sendChangesAtStart;
-		comment: 'none, all, or the name of a checkpoint of the manager: the manager''s Epicea changes (all, or those after the checkpoint) that the new image applies once at its first start.'
-]
-
 { #category : 'executing' }
 GtLLaunchWorkSessionTool >> settingsEdits [
 	"The launch arguments that change the settings the profile filled, each through the request's intention-revealing edit, as the New session form does. The agent and the run mode come first, so that the other edits apply to the agent the session gets."
@@ -246,7 +237,10 @@ GtLLaunchWorkSessionTool >> settingsEdits [
 		at: 'runMode'
 			put: [ :aRequest :aName | self useRunModeNamed: aName in: aRequest ];
 		at: 'setup'
-			put: [ :aRequest :aSource | aRequest runSetupSource: aSource thenPrompt: (self promptTemplateFor: aRequest prompt) ];
+			put: [ :aRequest :aSource | 
+				aRequest
+					runSetupSource: aSource
+					thenPrompt: (self promptTemplateFor: aRequest prompt) ];
 		at: 'withGtWindow'
 			put: [ :aRequest :aBoolean | aRequest withGtWindow: aBoolean ];
 		at: 'window' put: [ :aRequest :aKey | aRequest useWindowChoice: aKey ];
@@ -261,8 +255,6 @@ GtLLaunchWorkSessionTool >> settingsEdits [
 			put: [ :aRequest :aString | aRequest useInstructionsText: aString ];
 		at: 'mcpPort'
 			put: [ :aRequest :aNumber | aRequest port: aNumber asNumber asInteger forService: 'mcp' ];
-		at: 'sendChangesAtStart'
-			put: [ :aRequest :aString | aRequest sendChangesAtStart: aString ];
 		at: 'continueConversation'
 			put: [ :aRequest :anId | aRequest continueConversationWithId: anId ];
 		yourself

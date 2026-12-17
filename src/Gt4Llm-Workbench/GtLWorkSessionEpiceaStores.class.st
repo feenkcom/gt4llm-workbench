@@ -1,5 +1,5 @@
 "
-I am the Epicea work of a work session as it lies on disk: the ombu stores of its installation (pharo-local/ombu-sessions, one per VM session, kept on Refresh) and the baselines its image recorded at each start. Its work is, per store, the code changes after the baseline of that VM session (a store whose first entry continues a baseline counts whole), without the entries that replaying or syncing sent changes logged (the ranges in the apply reports). I read files only: gather works on a stopped image, after a crash and across VM sessions, without the control channel.
+I am the Epicea work of a work session as it lies on disk: the ombu stores of its installation (pharo-local/ombu-sessions, one per VM session, kept on Refresh) and the baselines its image recorded at each start. Its work is, per store, the code changes after the baseline of that VM session (a store whose first entry continues a baseline counts whole), without the entries that replaying the recorded files logged (the ranges in the apply reports). I read files only: the own work is read on a stopped image, after a crash and across VM sessions, without the control channel.
 "
 Class {
 	#name : 'GtLWorkSessionEpiceaStores',
@@ -8,9 +8,9 @@ Class {
 		'sessionDirectory',
 		'ombuDirectory'
 	],
-	#category : 'Gt4Llm-Workbench-Transfer',
+	#category : 'Gt4Llm-Workbench-OwnWork',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'instance creation' }
@@ -154,7 +154,7 @@ GtLWorkSessionEpiceaStores >> loggedRangeOf: aReport [
 
 { #category : 'accessing' }
 GtLWorkSessionEpiceaStores >> loggedRanges [
-	"globalName -> {after. upTo} localNames of the entries that applying sent changes logged."
+	"globalName -> {after. upTo} localNames of the entries that replaying the changes files of changes/sent.json logged."
 
 	^ (self reportFiles collect: [ :each | self readReport: each ])
 		select: [ :each | each notNil and: [ each loggedUpTo notNil ] ]

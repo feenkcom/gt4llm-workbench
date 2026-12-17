@@ -839,7 +839,7 @@ GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisab
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle menu groups its kinds as Image, Processes, Code, Installation and Removal; an item''s submenu shows the steps of its plan, so Stop on an image that does not respond says it quits without saving'>
+	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle menu groups its kinds as Image, Processes, Installation and Removal; an item''s submenu shows the steps of its plan, so Stop on an image that does not respond says it quits without saving, and Stop without saving says it keeps the unsaved work'>
 	| aWorkSession theResilience aScripter theGroups aSubmenu theSteps |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	theResilience := GtLWorkbenchResilienceExamples new.
@@ -851,7 +851,9 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 		for: aWorkSession.
 	aWorkSession workbench monitor probe: aWorkSession.
 	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
-	aSubmenu := GtLWorkbenchScripterExamples new openLifecycleSubmenuOf: #stopImage in: aScripter.
+	aSubmenu := GtLWorkbenchScripterExamples new
+			openLifecycleSubmenuOf: #stopImage
+			in: aScripter.
 	theGroups := OrderedDictionary new.
 	(self lifecycleMenuItemsIn: aScripter)
 		do: [ :each | 
@@ -860,32 +862,34 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 				ifNotNil: [ :anId | theGroups values last add: anId ] ].
 	self
 		assert: theGroups keys asArray
-		equals: #('Image' 'Processes' 'Code' 'Installation' 'Removal').
+		equals: #('Image' 'Processes' 'Installation' 'Removal').
 	self
 		assert: (theGroups at: 'Image') asArray
-		equals: #(#'work-session-action-startImage' #'work-session-action-startWithWindow' #'work-session-action-stopImage' #'work-session-action-killImage' #'work-session-action-shutdown').
+		equals: #(#'work-session-action-startImage' #'work-session-action-startWithWindow' #'work-session-action-stopImage' #'work-session-action-stopImageWithoutSaving' #'work-session-action-killImage' #'work-session-action-shutdown').
 	self
 		assert: (theGroups at: 'Processes') asArray
 		equals: #(#'work-session-action-interruptImage' #'work-session-action-suspendRestoredProcesses').
 	theSteps := aSubmenu plan steps collect: [ :each | each label ].
-	self assert: (theSteps includes: 'Quit image (cannot save: the image does not respond)').
+	self
+		assert: (theSteps includes: 'Quit image (cannot save: the image does not respond)').
 	self
 		assert: ((aSubmenu query // BrEditor) all
-				anySatisfy: [ :each | each text asString includesSubstring: 'Quit image (cannot save: the image does not respond)' ]).
+				anySatisfy: [ :each | 
+					each text asString
+						includesSubstring: 'Quit image (cannot save: the image does not respond)' ]).
 	aScripter
 		mouseMoveOverStep: [ :aStep | 
 			aStep
-				label: 'Hover Gather changes';
+				label: 'Hover Stop without saving';
 				onSpaceRoot;
-				id: #'work-session-action-gatherChanges' ].
+				id: #'work-session-action-stopImageWithoutSaving' ].
 	aScripter pulseUntilReady.
 	aSubmenu := (aScripter space root query // GtLWorkSessionActionPlanElement) all
-			detect: [ :each | each plan kindKey = #gatherChanges ].
+			detect: [ :each | each plan kindKey = #stopImageWithoutSaving ].
 	self
-		assert: ((aSubmenu plan steps collect: [ :each | each label ])
-				anySatisfy: [ :each | each includesSubstring: 'Read the Epicea baselines' ]).
+		assert: (aSubmenu plan steps collect: [ :each | each label ]) asArray
+		equals: #('Quit image' 'Wait until the image process ended' 'Keep the unsaved work').
 	^ theGroups
-
 ]
 
 { #category : 'support' }

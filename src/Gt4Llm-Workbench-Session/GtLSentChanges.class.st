@@ -1,5 +1,5 @@
 "
-I am the record of the Epicea code a work session was sent (changes/sent.json): the ombu files in the order they were sent. At every start the session image replays, in my order, each file I list that it does not already hold (GtLHeldChanges), so an image that was killed or quit without saving replays all of them; a file I do not list (a partial write, an unknown file) is never replayed. The manager writes me after the ombu file got its name; the image only reads me.
+I am the record of the Epicea changes files the manager wrote for a work session (changes/sent.json): the ombu files of the session's own work (carried into a new image, or kept at a quit without saving) in the order they were written. At every start the session image replays, in my order, each file I list that it does not already hold (GtLHeldChanges), so an image that was killed or quit without saving replays all of them; a file I do not list (a partial write, an unknown file) is never replayed. The manager writes me after the ombu file got its name; the image only reads me.
 "
 Class {
 	#name : 'GtLSentChanges',
@@ -7,9 +7,9 @@ Class {
 	#instVars : [
 		'directory'
 	],
-	#category : 'Gt4Llm-Workbench-Session-Transfer',
+	#category : 'Gt4Llm-Workbench-Session-OwnWork',
 	#package : 'Gt4Llm-Workbench-Session',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'instance creation' }
@@ -91,17 +91,6 @@ GtLSentChanges >> jsonFile [
 	^ GtLJsonFile on: self recordFile format: self class jsonFormat
 ]
 
-{ #category : 'accessing' }
-GtLSentChanges >> nextSyncFile [
-	"Numbered from the record, not from the files that exist: a partial file of a failed sync is overwritten."
-
-	^ GtLEpiceaChangesFile
-		on: directory
-				/ ('sync-'
-						, ((self entries count: [ :each | (each at: 'name') beginsWith: 'sync-' ]) + 1)
-								printString , '.ombu')
-]
-
 { #category : 'printing' }
 GtLSentChanges >> printOn: aStream [
 	aStream
@@ -119,11 +108,11 @@ GtLSentChanges >> readProblem [
 			on: Error
 			do: [ :anError | 
 				^ 'sent.json is unreadable (' , anError messageText asString
-					, '): repair it before changes are sent or carried' ].
+					, '): repair it before changes are carried or kept' ].
 	(aReading dictionary includesKey: 'files')
-		ifFalse: [ ^ 'sent.json is unreadable (no files): repair it before changes are sent or carried' ].
+		ifFalse: [ ^ 'sent.json is unreadable (no files): repair it before changes are carried or kept' ].
 	^ aReading readOnlyProblem
-		ifNotNil: [ :aProblem | aProblem , ': changes are not sent or carried' ]
+		ifNotNil: [ :aProblem | aProblem , ': changes are not carried or kept' ]
 ]
 
 { #category : 'actions' }

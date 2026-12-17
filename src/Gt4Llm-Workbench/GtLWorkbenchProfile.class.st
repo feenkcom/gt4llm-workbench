@@ -173,7 +173,6 @@ GtLWorkbenchProfile class >> imageTemplateFrom: anImageSource [
 		add: (GtLStartMcpServerStep service: 'mcp');
 		add: (GtLStartPharoLinkStep service: 'control');
 		add: GtLMarkWorldsStep new.
-	aSpec codeTransfer: GtLNothingAtStartCodeTransfer new.
 	^ aSpec
 ]
 

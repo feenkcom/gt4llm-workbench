@@ -23,8 +23,6 @@ GtLWorkbenchTool class >> allFor: aWorkbench [
 		GtLWorkSessionOperationTool startWorkSession.
 		GtLShutdownWorkSessionsTool new.
 		GtLDeleteUnusedWorkSessionsTool new.
-		GtLWorkSessionOperationTool gatherChanges.
-		GtLWorkSessionOperationTool syncChanges.
 		GtLWorkSessionOperationTool updateImage.
 		GtLWorkSessionOperationTool stopImage.
 		GtLDeleteWorkSessionTool deleteOne}

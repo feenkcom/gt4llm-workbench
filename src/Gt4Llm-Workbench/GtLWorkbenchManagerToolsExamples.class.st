@@ -24,8 +24,8 @@ GtLWorkbenchManagerToolsExamples >> deletePlanShowsTheWholeIntentOfEachStep [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 the Plan view has one row per step with its whole intent; a step''s Intent view shows a long intent, such as the list of work a Delete loses, one part per line, so the list is never cut'>
 	| aWorkSession aPlan aStep theLines aScripter aList theTexts |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
 	aStep := aPlan steps detect: [ :each | each losesWork ].
 	self assert: aStep intent size > 120.
@@ -34,24 +34,28 @@ GtLWorkbenchManagerToolsExamples >> deletePlanShowsTheWholeIntentOfEachStep [
 	self
 		assert: (theLines reject: [ :each | each isEmpty ]) allButFirst
 		equals: (aStep intent splitOn: '; ') asArray.
-	self assert: (aStep intentText asString includesSubstring: 'own Epicea changes never gathered').
-	self assert: (aStep gtIntentFor: GtPhlowEmptyView new) title asString equals: 'Intent'.
+	self
+		assert: (aStep intentText asString
+				includesSubstring: 'own Epicea changes (kept only in this image''s Epicea stores)').
+	self
+		assert: (aStep gtIntentFor: GtPhlowEmptyView new) title asString
+		equals: 'Intent'.
 	aScripter := GtLWorkbenchScripterExamples new
 			scripterOn: (GtInspectorTool forObject: aPlan)
 			model: aWorkSession workbench.
 	aList := (aScripter element query // BrColumnedList) anyOne.
 	self assert: aList viewModel itemCount equals: aPlan steps size.
-	theTexts := (aList query // BlTextElement) all collect: [ :each | each text asString ].
+	theTexts := (aList query // BlTextElement) all
+			collect: [ :each | each text asString ].
 	self assert: (theTexts includes: aStep intent).
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aStep
-
 ]
 
 { #category : 'examples - delete' }
 GtLWorkbenchManagerToolsExamples >> deleteRefusesWorkThatAppearedAfterThePlanWasShown [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 the guard of Delete reads the git work and the never gathered changes again; work the confirmed plan did not show refuses the delete, nothing is moved'>
+	<gtLRequirement: 'agent-workbench/rule-14 the guard of Delete reads the git work and the own Epicea changes again; work the confirmed plan did not show refuses the delete, nothing is moved'>
 	| aWorkSession aPlan |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
@@ -73,10 +77,10 @@ GtLWorkbenchManagerToolsExamples >> deleteRefusesWorkThatAppearedAfterThePlanWas
 { #category : 'examples - delete' }
 GtLWorkbenchManagerToolsExamples >> deleteUnusedRefusesASessionWithWorkAndAnswersWhatWouldBeLost [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-13.3 agent-workbench/rule-14 Delete and Delete unused check the git work of the session''s repositories and its Epicea changes never gathered; the manager agent cannot confirm, so the MCP tool refuses and answers what would be lost; the plan in the inspector lists the same work and asks first'>
+	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-13.3 agent-workbench/rule-14 Delete and Delete unused check the git work of the session''s repositories and its own Epicea changes; the manager agent cannot confirm, so the MCP tool refuses and answers what would be lost; the plan in the inspector lists the same work and asks first'>
 	| aWorkSession aWorkbench aRepository aJson anOutcome aPlan |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aWorkbench := aWorkSession workbench.
 	aRepository := aWorkSession installation directory / 'pharo-local' / 'iceberg'
 			/ 'feenkcom' / 'gtoolkit'.
@@ -93,7 +97,9 @@ GtLWorkbenchManagerToolsExamples >> deleteUnusedRefusesASessionWithWorkAndAnswer
 	self
 		assert: (anOutcome
 				includesSubstring: 'pharo-local/iceberg/feenkcom/gtoolkit has uncommitted changes').
-	self assert: (anOutcome includesSubstring: 'own Epicea changes never gathered').
+	self
+		assert: (anOutcome
+				includesSubstring: 'own Epicea changes (kept only in this image''s Epicea stores)').
 	self assert: aWorkSession directory exists.
 	self assert: (aWorkbench workSessions includes: aWorkSession).
 	aPlan := (aWorkSession actions detect: [ :each | each key = #delete ]) plan.
@@ -112,8 +118,8 @@ GtLWorkbenchManagerToolsExamples >> deleteUnusedShowsASessionWithWorkAsKept [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 Delete unused sessions… never loses work: a session whose Delete would lose work is shown as kept, with what it would lose, and is not in the set Confirm deletes'>
 	| aWorkSession aWorkbench anElement theTexts |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aWorkbench := aWorkSession workbench.
 	aWorkbench environment clock advance: 8 days.
 	self assert: (aWorkbench unusedForAWeek includes: aWorkSession).
@@ -124,7 +130,8 @@ GtLWorkbenchManagerToolsExamples >> deleteUnusedShowsASessionWithWorkAsKept [
 		assert: (theTexts
 				anySatisfy: [ :each | 
 					(each beginsWith: aWorkSession name , ': ')
-						and: [ each includesSubstring: 'own Epicea changes never gathered' ] ]).
+						and: [ each
+								includesSubstring: 'own Epicea changes (kept only in this image''s Epicea stores)' ] ]).
 	self assert: anElement previewedPlans isEmpty.
 	self
 		assert: (anElement children anySatisfy: [ :each | each isKindOf: BrButton ]) not.
@@ -174,40 +181,6 @@ GtLWorkbenchManagerToolsExamples >> finishedAgentIsWaitingWithItsLastAnswer [
 		assert: (aSummary at: 'lastAnswer')
 		equals: 'The test depends on the hash order.'.
 	^ aSummary
-]
-
-{ #category : 'examples' }
-GtLWorkbenchManagerToolsExamples >> gatherSyncAndUpdateToolsAnswerASummaryOrTheRefusal [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.1 Gather, Sync and Update are manager tools through the registry: each answers the summary with the outcome, or an error with the reason when the kind is refused'>
-	| aWorkSession aWorkbench aGather aSync anUpdate theNames |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
-	aWorkbench := aWorkSession workbench.
-	theNames := (GtLWorkbenchTool allFor: aWorkbench)
-			collect: [ :each | each name ].
-	self
-		assert: (#('gatherChanges' 'syncChanges' 'updateImage' 'stopImage' 'deleteWorkSession')
-				allSatisfy: [ :each | theNames includes: each ]).
-	aGather := self
-			call: (GtLWorkSessionOperationTool gatherChanges workbench: aWorkbench)
-			with: {'workSessionId' -> aWorkSession id} asDictionary.
-	self
-		assert: ((self jsonOf: aGather) at: 'lastOutcome')
-		equals: 'Gather changes done'.
-	aSync := self
-			call: (GtLWorkSessionOperationTool syncChanges workbench: aWorkbench)
-			with: {'workSessionId' -> aWorkSession id} asDictionary.
-	self assert: aSync result isGtLlmErrorResult.
-	self assert: aWorkSession queue lastOperation isRefused.
-	self assert: aWorkSession queue lastOperation kindKey equals: #syncChanges.
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	anUpdate := self
-			call: (GtLWorkSessionOperationTool updateImage workbench: aWorkSession workbench)
-			with: {'workSessionId' -> aWorkSession id} asDictionary.
-	self assert: anUpdate result isGtLlmErrorResult.
-	self assert: aWorkSession status state equals: GtLWorkSessionState running.
-	^ aGather
 ]
 
 { #category : 'fixtures' }
@@ -267,11 +240,11 @@ GtLWorkbenchManagerToolsExamples >> launchAnswersTheIdOfABackgroundCreate [
 { #category : 'examples' }
 GtLWorkbenchManagerToolsExamples >> launchArgumentErrorIsAnErrorThatNamesTheArgument [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/rule-5 a launch argument the request cannot take (an installation folder that does not exist, an unknown checkpoint) is an MCP error with the reason, not a stack dump, and creates nothing; a bad folder is a request problem, so the launch is refused'>
+	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/rule-5 a launch argument the request cannot take (an installation folder that does not exist, a window that is not offered) is an MCP error with the reason, not a stack dump, and creates nothing; a bad folder is a request problem, so the launch is refused'>
 	| aWorkbench theCalls theMessages |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	theCalls := {{'existingInstallation' -> '/nonexistent/dir'}.
-			{'sendChangesAtStart' -> 'no such checkpoint'}}
+			{'window' -> 'nosuch'}}
 			collect: [ :theEdits | 
 				self
 					call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
@@ -284,8 +257,7 @@ GtLWorkbenchManagerToolsExamples >> launchArgumentErrorIsAnErrorThatNamesTheArgu
 	self
 		assert: (theMessages first includesSubstring: 'no folder /nonexistent/dir').
 	self
-		assert: (theMessages second
-				beginsWith: 'launch argument sendChangesAtStart ''no such checkpoint'': ').
+		assert: (theMessages second beginsWith: 'launch argument window ''nosuch'': ').
 	self assert: aWorkbench workSessions isEmpty.
 	^ theMessages
 ]
@@ -478,7 +450,7 @@ GtLWorkbenchManagerToolsExamples >> managerAgentFolder [
 { #category : 'examples' }
 GtLWorkbenchManagerToolsExamples >> managerServiceServesEveryTool [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.1 the manager MCP server is the workbench''s own GtLMcpServer with the full tool set, including Gather, Sync, Update, Stop image and Delete one; the manager agent folder''s instructions name every tool'>
+	<gtLRequirement: 'agent-workbench/client-13.1 the manager MCP server is the workbench''s own GtLMcpServer with the full tool set, including Update, Stop image and Delete one; the manager agent folder''s instructions name every tool'>
 	| aWorkbench aService theNames aDirectory |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aDirectory := aWorkbench layout root fileSystem / 'home' / 'gt'
@@ -489,7 +461,7 @@ GtLWorkbenchManagerToolsExamples >> managerServiceServesEveryTool [
 	theNames := (aService server tools collect: [ :each | each name ]) asArray.
 	self
 		assert: theNames
-		equals: #('listProfiles' 'launchWorkSession' 'listWorkSessions' 'waitUntilWorkSession' 'sendPrompt' 'stopAgent' 'startWorkSession' 'shutdownWorkSessions' 'deleteUnusedWorkSessions' 'gatherChanges' 'syncChanges' 'updateImage' 'stopImage' 'deleteWorkSession').
+		equals: #('listProfiles' 'launchWorkSession' 'listWorkSessions' 'waitUntilWorkSession' 'sendPrompt' 'stopAgent' 'startWorkSession' 'shutdownWorkSessions' 'deleteUnusedWorkSessions' 'updateImage' 'stopImage' 'deleteWorkSession').
 	aWorkbench managerAgent prepareFolderForMcpPort: 8425.
 	self
 		assert: (theNames
@@ -503,9 +475,9 @@ GtLWorkbenchManagerToolsExamples >> managerServiceServesEveryTool [
 { #category : 'examples' }
 GtLWorkbenchManagerToolsExamples >> mcpShutdownOfAllLeavesASessionWhosePlanLosesWorkRunning [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-22 agent-workbench/client-13.1 shutdownWorkSessions without an id never runs a plan that loses work: that session keeps running and its summary says why'>
+	<gtLRequirement: 'agent-workbench/rule-22 agent-workbench/client-13.1 shutdownWorkSessions without an id never runs a plan that loses work: that session''s image keeps running and its summary says why'>
 	| aWorkSession aJson anOutcome |
-	aWorkSession := self runningWorkSessionWhoseUnsavedWorkCannotBeRead.
+	aWorkSession := self unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
 	aJson := self
 			jsonOf: (self
 					call: (GtLShutdownWorkSessionsTool new workbench: aWorkSession workbench)
@@ -526,7 +498,7 @@ GtLWorkbenchManagerToolsExamples >> mcpShutdownRefusesAPlanThatLosesWorkAndNames
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-22 agent-workbench/client-13.1 the manager agent cannot confirm, so shutdownWorkSessions refuses a plan that loses work; the error names the lossy step and what it loses, and the image keeps running'>
 	| aWorkSession aCall aMessage |
-	aWorkSession := self runningWorkSessionWhoseUnsavedWorkCannotBeRead.
+	aWorkSession := self unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
 	aCall := self
 			call: (GtLShutdownWorkSessionsTool new workbench: aWorkSession workbench)
 			with: {'workSessionId' -> aWorkSession id} asDictionary.
@@ -536,7 +508,7 @@ GtLWorkbenchManagerToolsExamples >> mcpShutdownRefusesAPlanThatLosesWorkAndNames
 		assert: (aMessage
 				beginsWith: 'Shut down refused: Shut down needs a confirmation in the workbench: Quit image').
 	self assert: (aMessage includesSubstring: 'its unsaved work is lost').
-	self assert: aWorkSession status state equals: GtLWorkSessionState running.
+	self assert: aWorkSession status state equals: GtLWorkSessionState unresponsive.
 	self
 		assert: (aWorkSession environment processRunner processesOfKind: #image) size
 		equals: 1.
@@ -598,26 +570,6 @@ GtLWorkbenchManagerToolsExamples >> profilesNameWhatLaunchTakes [
 				at: 'agent')
 		equals: 'none'.
 	^ theProfiles
-]
-
-{ #category : 'fixtures' }
-GtLWorkbenchManagerToolsExamples >> runningWorkSessionWhoseUnsavedWorkCannotBeRead [
-	"Its Stop quits without saving, and the Epicea stores that would keep the unsaved work are not readable: the plan loses work."
-
-	| aWorkSession aStores |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession spec saveOnStop: false.
-	(GtLEpiceaBaseline
-		vmSessionId: 'vm-3'
-		head: 'Pharo-vm3:''1'''
-		at: aWorkSession now) writeIn: aWorkSession directory.
-	aStores := aWorkSession installation directory / 'pharo-local'
-			/ 'ombu-sessions'.
-	aStores parent ensureCreateDirectory.
-	aStores ensureDeleteAll.
-	aStores
-		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
-	^ aWorkSession
 ]
 
 { #category : 'examples' }
@@ -941,6 +893,48 @@ GtLWorkbenchManagerToolsExamples >> unknownWorkSessionIsAnError [
 			with: {'workSessionId' -> 'no-such-id'} asDictionary.
 	self assert: aCall result isGtLlmErrorResult.
 	^ aCall
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchManagerToolsExamples >> unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead [
+	"Its image does not respond, so it cannot save and Stop quits without saving, and the Epicea stores that would keep the unsaved work are not readable: the plan loses work."
+
+	| aWorkSession aStores |
+	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
+	(GtLEpiceaBaseline
+		vmSessionId: 'vm-3'
+		head: 'Pharo-vm3:''1'''
+		at: aWorkSession now) writeIn: aWorkSession directory.
+	aStores := aWorkSession installation directory / 'pharo-local'
+			/ 'ombu-sessions'.
+	aStores parent ensureCreateDirectory.
+	aStores ensureDeleteAll.
+	aStores
+		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchManagerToolsExamples >> updateToolAnswersASummaryOrTheRefusal [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-13.1 Update image is a manager tool through the registry: it answers the summary with the outcome, or an error with the reason when the kind is refused'>
+	| aWorkSession anUpdate aRefused |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	anUpdate := self
+			call: (GtLWorkSessionOperationTool updateImage workbench: aWorkSession workbench)
+			with: {'workSessionId' -> aWorkSession id} asDictionary.
+	self
+		assert: ((self jsonOf: anUpdate) at: 'lastOutcome')
+		equals: 'Update image done'.
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aRefused := self
+			call: (GtLWorkSessionOperationTool updateImage workbench: aWorkSession workbench)
+			with: {'workSessionId' -> aWorkSession id} asDictionary.
+	self assert: aRefused result isGtLlmErrorResult.
+	self assert: aWorkSession queue lastOperation isRefused.
+	self assert: aWorkSession status state equals: GtLWorkSessionState running.
+	^ anUpdate
 ]
 
 { #category : 'examples' }

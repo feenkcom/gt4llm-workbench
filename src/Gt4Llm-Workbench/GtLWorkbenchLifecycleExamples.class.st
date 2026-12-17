@@ -1,5 +1,5 @@
 "
-I am the examples of a work session's lifecycle with fakes: Stop saves the image, Kill never does and says what is lost, Refresh and Update carry the work session's own work into the new image, a client code transfer hooks into Stop, every start and Update, and a live identity always has a way out.
+I am the examples of a work session's lifecycle with fakes: Stop saves the image, Kill never does and says what is lost, Refresh and Update carry the work session's own work into the new image, Stop without saving keeps it for the next start, and a live identity always has a way out.
 "
 Class {
 	#name : 'GtLWorkbenchLifecycleExamples',
@@ -170,34 +170,6 @@ GtLWorkbenchLifecycleExamples >> clientLayoutKeepsSessionsInAFolderOfItsOwn [
 		assert: (anotherWorkbench catalog scan collect: [ :each | each name ]) asArray
 		equals: {aWorkSession name}.
 	^ aWorkbench
-]
-
-{ #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> clientSnapshotTransferHooksIntoStopStartAndUpdate [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.4 agent-workbench/client-10.5 a client code transfer (a snapshot transfer) adds its steps before Stop image, after every start and to Update, without changing the core'>
-	| aWorkSession aStop aStart anUpdate |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession spec codeTransfer: GtLExampleSnapshotTransfer new.
-	self assert: aWorkSession stopAgent isDone.
-	aStop := aWorkSession stopImage.
-	self assert: aStop isDone description: [ aStop summary ].
-	self
-		assert: (aStop steps collect: [ :each | each label ]) asArray
-		equals: #('Take a snapshot of the image' 'Save and quit image' 'Wait until the image process ended').
-	aStart := aWorkSession startImage.
-	self assert: aStart isDone description: [ aStart summary ].
-	self
-		assert: (aStart steps collect: [ :each | each label ]) asArray last
-		equals: 'Restore the snapshot'.
-	anUpdate := self planOf: #updateImage in: aWorkSession.
-	self
-		assert: ((anUpdate steps collect: [ :each | each label ])
-				includes: 'Keep the snapshot for the new image').
-	self
-		assert: ((anUpdate steps collect: [ :each | each label ])
-				includes: 'Carry the session''s own work') not.
-	^ aStop
 ]
 
 { #category : 'examples - bootstrap' }
@@ -482,6 +454,39 @@ GtLWorkbenchLifecycleExamples >> debugOnAStartupFailedRowOpensTheFailedStepWithI
 	^ aSpawned
 ]
 
+{ #category : 'examples - stop' }
+GtLWorkbenchLifecycleExamples >> everyStopRunsTheManagerHooksBeforeItQuitsTheImage [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.7 every way to stop a session image runs the manager hooks'' before-stop steps right before it quits the image: Stop image and Stop without saving start with a client hook''s snapshot step, and Shut down runs it after stopping the agent'>
+	| aWorkSession thePlans |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkSession spec
+		managerHooks: {GtLExampleSnapshotHook new
+					snapshotName: 'nightly';
+					yourself}.
+	thePlans := #(#stopImage #stopImageWithoutSaving #shutdown)
+			collect: [ :aKey | aKey -> (self planOf: aKey in: aWorkSession) ].
+	thePlans
+		do: [ :aPlan | 
+			| theLabels anIndex |
+			theLabels := (aPlan value steps collect: [ :each | each label ]) asArray.
+			anIndex := theLabels indexOf: 'Take the snapshot nightly'.
+			self
+				assert: anIndex > 0
+				description: [ aPlan key , ' has no hook step: ' , theLabels printString ].
+			self
+				assert: (aPlan value steps at: anIndex + 1) isCommitPoint
+				description: [ aPlan key , ' does not quit right after the hook step: '
+						, theLabels printString ] ].
+	self
+		assert: ((thePlans first: 2) collect: [ :each | each value steps first label ]) asArray
+		equals: #('Take the snapshot nightly' 'Take the snapshot nightly').
+	self
+		assert: ((thePlans last value steps collect: [ :each | each label ]) first: 3) asArray
+		equals: #('Stop agent' 'Find the image process' 'Take the snapshot nightly').
+	^ thePlans
+]
+
 { #category : 'examples - support' }
 GtLWorkbenchLifecycleExamples >> failInTheImageWith: aString [
 	"Plays the session image's side of a failed evaluation as PharoLink does: a PharoLinkRemoteError signalled in the caller's process."
@@ -530,8 +535,8 @@ GtLWorkbenchLifecycleExamples >> failedSwapRollsBackTheCarriedWork [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.4 when Update carries the session''s own work but the swap fails, the old image stays and already has that work, so the carried file and its sent record are removed: the old image does not replay its own work at its next start'>
 	| aWorkSession aTrash anUpdate |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aTrash := aWorkSession workbench layout trashDirectory.
 	aTrash ensureDeleteAll.
 	aTrash
@@ -583,9 +588,9 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 			/ 'ombu-sessions') ensureCreateDirectory.
 	aLog := GtLFakeEpiceaLogAccess new.
 	aLog add: (EpMethodAddition method: GtLChangesApplyReport >> #summary).
-	aLog add: (EpMethodAddition method: GtLCheckpoint >> #time).
+	aLog add: (EpMethodAddition method: GtLSentChanges >> #files).
 	(GtLEpiceaChangesFile on: anOmbuDirectory / 'Pharo-vm3.ombu')
-		write: (aLog entriesAfter: nil).
+		write: aLog log entries.
 	(GtLEpiceaBaseline
 		vmSessionId: 'vm-3'
 		head: 'Pharo-vm3:''1'''
@@ -601,13 +606,13 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 	aKill := aWorkSession queue submit: aPlan.
 	self assert: aPlan isDone description: [ aPlan summary ].
 	self assert: (aWorkSession directory / 'changes' / 'unsaved-1.ombu') exists.
-	aRun := GtLEpiceaTransferSessionExamples new
+	aRun := GtLOwnWorkReplaySessionExamples new
 			startupRunOn: aWorkSession directory
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
 		assert: (aRun imageEnvironment epiceaLogAccess applied
-				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #time ] ]).
+				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #files ] ]).
 	^ aPlan
 ]
 
@@ -796,22 +801,22 @@ GtLWorkbenchLifecycleExamples >> planOf: aKey in: aWorkSession [
 { #category : 'examples - stop' }
 GtLWorkbenchLifecycleExamples >> quitWithoutSavingKeepsTheWorkForTheNextStart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 Stop without saving keeps the session''s own work too: a method added since the latest start is written to a changes file recorded as sent, the plan loses nothing and asks nothing, and the next start replays the method'>
+	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 Stop without saving keeps the session''s own work too: a method added since the latest start is written to a changes file recorded in changes/sent.json, the plan loses nothing and asks nothing, and the next start replays the method'>
 	| aWorkSession anOmbuDirectory aLog aPlan aStop aRun |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession spec saveOnStop: false.
 	anOmbuDirectory := (aWorkSession installation directory / 'pharo-local'
 			/ 'ombu-sessions') ensureCreateDirectory.
 	aLog := GtLFakeEpiceaLogAccess new.
 	aLog add: (EpMethodAddition method: GtLChangesApplyReport >> #summary).
-	aLog add: (EpMethodAddition method: GtLCheckpoint >> #time).
+	aLog add: (EpMethodAddition method: GtLSentChanges >> #files).
 	(GtLEpiceaChangesFile on: anOmbuDirectory / 'Pharo-vm3.ombu')
-		write: (aLog entriesAfter: nil).
+		write: aLog log entries.
 	(GtLEpiceaBaseline
 		vmSessionId: 'vm-3'
 		head: 'Pharo-vm3:''1'''
 		at: aWorkSession now) writeIn: aWorkSession directory.
-	aPlan := (aWorkSession actions detect: [ :each | each key = #stopImage ]) plan.
+	aPlan := (aWorkSession actions
+			detect: [ :each | each key = #stopImageWithoutSaving ]) plan.
 	self assert: aPlan needsConfirmation not.
 	self
 		assert: (aPlan steps collect: [ :each | each label ]) asArray
@@ -819,18 +824,18 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingKeepsTheWorkForTheNextStart [
 	self
 		assert: (aPlan steps last intent
 				includesSubstring: '1 own change since its latest start').
-	aStop := aWorkSession stopImage.
+	aStop := aWorkSession stopImageWithoutSaving.
 	self assert: aStop isDone description: [ aStop summary ].
 	self assert: (aWorkSession directory / 'changes' / 'unsaved-1.ombu') exists.
 	self
 		assert: ((GtLSentChanges in: aWorkSession directory) includes: 'unsaved-1.ombu').
-	aRun := GtLEpiceaTransferSessionExamples new
+	aRun := GtLOwnWorkReplaySessionExamples new
 			startupRunOn: aWorkSession directory
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
 		assert: (aRun imageEnvironment epiceaLogAccess applied
-				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #time ] ]).
+				anySatisfy: [ :each | each class = EpMethodAddition and: [ each methodAdded selector = #files ] ]).
 	^ aStop
 ]
 
@@ -840,7 +845,6 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingLosesOnlyWorkItCannotRead [
 	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 agent-workbench/rule-22 when the session''s own work cannot be read, Stop without saving says that it loses the unsaved work and asks first'>
 	| aWorkSession aStores aPlan |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession spec saveOnStop: false.
 	(GtLEpiceaBaseline
 		vmSessionId: 'vm-3'
 		head: 'Pharo-vm3:''1'''
@@ -851,7 +855,8 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingLosesOnlyWorkItCannotRead [
 	aStores ensureDeleteAll.
 	aStores
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
-	aPlan := (aWorkSession actions detect: [ :each | each key = #stopImage ]) plan.
+	aPlan := (aWorkSession actions
+			detect: [ :each | each key = #stopImageWithoutSaving ]) plan.
 	self assert: aPlan needsConfirmation.
 	self
 		assert: ((aPlan steps detect: [ :each | each losesWork ]) planText
@@ -1255,10 +1260,9 @@ GtLWorkbenchLifecycleExamples >> stopOfAStartupFailedImageQuitsWithoutSaving [
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 Stop image saves the image through the control channel by default, as a traced step that waits until the image is gone, so the session''s own work is in the image at its next start'>
+	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 Stop image saves the image through the control channel when it can, as a traced step that waits until the image is gone, so the session''s own work is in the image at its next start'>
 	| aWorkSession aChannel aPlan aStop theTrace |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self assert: aWorkSession spec saveOnStop.
 	aChannel := aWorkSession controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	aPlan := self planOf: #stopImage in: aWorkSession.
@@ -1348,21 +1352,20 @@ GtLWorkbenchLifecycleExamples >> stopWithoutAVerifiedChannelSaysItCannotSave [
 	^ aQuitPlan
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> stopWithoutSavingCountsTheLostChanges [
+{ #category : 'examples - stop' }
+GtLWorkbenchLifecycleExamples >> stopWithoutSavingCountsTheKeptChanges [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 without Save the image when it stops, the plan of Stop image counts the session''s own changes since its latest start, from the gather source, and keeps them for its next start; Kill counts the same changes and keeps them too'>
+	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 the plan of Stop without saving counts the session''s own changes since its latest start, from its Epicea stores, and keeps them for its next start, and says that the rest of what changed in the image since its latest save is lost; Kill counts the same changes and keeps them too'>
 	| aWorkSession aStop aKill |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
-	aWorkSession spec saveOnStop: false.
-	aStop := self planOf: #stopImage in: aWorkSession.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	aStop := self planOf: #stopImageWithoutSaving in: aWorkSession.
 	self
 		assert: (aStop steps detect: [ :each | each isCommitPoint ]) label
-		equals: 'Quit image'.
+		equals: 'Quit image (not running: nothing to quit)'.
 	self
 		assert: ((aStop steps detect: [ :each | each isCommitPoint ]) planText
-				includesSubstring: 'its unsaved work (1 own change since its latest start) is kept for its next start').
+				includesSubstring: 'what changed in it since its latest save is lost, except its own code changes: its unsaved work (1 own change since its latest start) is kept for its next start').
 	self assert: aStop losesWork not.
 	aKill := self planOf: #killImage in: aWorkSession.
 	self
@@ -1371,43 +1374,81 @@ GtLWorkbenchLifecycleExamples >> stopWithoutSavingCountsTheLostChanges [
 	^ aStop
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> syncSurvivesAQuitWithoutSaving [
+{ #category : 'examples - stop' }
+GtLWorkbenchLifecycleExamples >> stopWithoutSavingIsALifecycleActionWithItsPlan [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/client-10.4 agent-workbench/rule-13 a Sync into a session whose transfer is independent adds the startup step that replays sent files, like the carry; after a quit without saving, the next start of the image applies the synced changes again'>
-	| aWorkSession aCheckpoint aSync aStop aRun |
+	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/request-4.7 stopping without saving is a choice of each stop, not a setting of the session: Lifecycle › Image offers Stop without saving after Stop image, shows its plan first, and quits through the control channel without saving'>
+	| aWorkSession aChannel aStop |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self
-		assert: (aWorkSession spec startupSteps anySatisfy: [ :each | each appliesSentChanges ])
-				not.
-	aWorkSession environment
-		epicea: GtLEpiceaTransferSessionExamples new epiceaLogWithThreeChanges.
-	aCheckpoint := GtLCheckpoint
-			named: 'After the first change'
-			at: aWorkSession now
-			reference: (GtLWorkbenchTransferExamples new
-					referenceToFirstChangeOf: aWorkSession workbench).
-	aWorkSession environment processRunner
-		answer: [ :aSource | 
-			((GtLEpiceaChangesFile on: aWorkSession directory / 'changes' / 'sync-1.ombu')
-				applyWith: GtLFakeEpiceaLogAccess new) summary ]
-		toEvaluationsIncluding: 'GtLApplySentChangesStep applyFile:'.
-	aSync := aWorkSession syncChangesAfter: aCheckpoint.
-	self assert: aSync isDone description: [ aSync summary ].
+		assert: ((GtLWorkSessionAction menuGroups detect: [ :each | each key = #Image ]) value
+				copyFrom: 3
+				to: 4)
+		equals: #(#stopImage #stopImageWithoutSaving).
 	self
-		assert: ((GtLWorkSessionDescriptor readFromDirectory: aWorkSession directory) spec
-				startupSteps anySatisfy: [ :each | each appliesSentChanges ]).
-	aWorkSession spec saveOnStop: false.
-	aStop := aWorkSession stopImage.
+		assert: (aWorkSession actions detect: [ :each | each key = #stopImageWithoutSaving ])
+				menuBehaviour
+		equals: #showsItsPlan.
+	self
+		assert: (aWorkSession workbench registry kindAt: #stopImageWithoutSaving)
+				isToolbarAction not.
+	aChannel := aWorkSession controlChannel.
+	self assert: aWorkSession stopAgent isDone.
+	aStop := aWorkSession stopImageWithoutSaving.
 	self assert: aStop isDone description: [ aStop summary ].
-	self assert: aStop steps first label equals: 'Quit image'.
-	aRun := GtLEpiceaTransferSessionExamples new
-			startupRunOn: aWorkSession directory
-			held: GtLHeldChanges new
-			vmSession: GtLEpiceaChangesFile currentVmSessionId printString
-					, '-after-quit'.
-	self assert: aRun imageEnvironment epiceaLogAccess applied size equals: 2.
-	^ aRun
+	self
+		assert: (aChannel evaluations
+				noneSatisfy: [ :each | each includesSubstring: 'snapshot: true' ]).
+	self
+		assert: (aChannel evaluations
+				anySatisfy: [ :each | each includesSubstring: 'snapshot: false andQuit: true' ]).
+	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
+	^ aStop
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchLifecycleExamples >> stoppedWorkSessionWithOwnChanges [
+	"A stopped work session whose installation holds Epicea changes of two VM sessions with their baselines, and the report of a replay whose logged changes are not the session's own."
+
+	| aWorkSession anOmbuDirectory aFirst aSecond aReport |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	anOmbuDirectory := (aWorkSession installation directory / 'pharo-local'
+			/ 'ombu-sessions') ensureCreateDirectory.
+	aFirst := GtLFakeEpiceaLogAccess new.
+	aFirst add: (EpMethodAddition method: GtLEpiceaBaseline >> #vmSessionId).
+	aFirst add: (EpMethodAddition method: GtLChangesApplyReport >> #summary).
+	aFirst add: (EpMethodAddition method: GtLSentChanges >> #files).
+	aFirst add: (EpClassRemoval class: GtLFakeSessionImageEnvironment).
+	(GtLEpiceaChangesFile on: anOmbuDirectory / 'Pharo-vm1.ombu')
+		write: aFirst log entries.
+	aSecond := GtLFakeEpiceaLogAccess new.
+	aSecond add: (EpMethodAddition method: GtLEpiceaBaseline >> #vmSessionId).
+	aSecond
+		add: (EpBehaviorNameChange
+				oldName: #GtLOldApplyReport
+				newName: #GtLChangesApplyReport
+				class: GtLChangesApplyReport).
+	(GtLEpiceaChangesFile on: anOmbuDirectory / 'Pharo-vm2.ombu')
+		write: aSecond log entries.
+	(GtLEpiceaBaseline
+		vmSessionId: 'vm-1'
+		head: 'Pharo-vm1:''1'''
+		at: aWorkSession now) writeIn: aWorkSession directory.
+	(GtLEpiceaBaseline
+		vmSessionId: 'vm-2'
+		head: 'Pharo-vm2:''1'''
+		at: aWorkSession now + 1 hour) writeIn: aWorkSession directory.
+	aReport := GtLChangesApplyReport new
+			fileName: 'unsaved-1.ombu';
+			vmSessionId: 'vm-1';
+			appliedAt: aWorkSession now;
+			loggedAfter: 'Pharo-vm1:''2''' upTo: 'Pharo-vm1:''3''';
+			yourself.
+	(aWorkSession directory / 'changes' / 'reports' / 'vm-1') ensureCreateDirectory.
+	(GtLAtomicFile
+		on: aWorkSession directory / 'changes' / 'reports' / 'vm-1'
+				/ 'unsaved-1.report.json') writeJson: aReport asDictionary.
+	^ aWorkSession
 ]
 
 { #category : 'examples - catalog' }
@@ -1433,8 +1474,8 @@ GtLWorkbenchLifecycleExamples >> updateCarriesTheSessionsOwnWorkIntoTheNewImage 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.4 Update replaces the image; its plan carries the session''s own changes since its first start into the new image as a sent file that every start replays'>
 	| aWorkSession aPlan aCarry anUpdate aSent |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	self
 		assert: (aWorkSession spec startupSteps noneSatisfy: [ :each | each appliesSentChanges ]).
 	aPlan := self planOf: #updateImage in: aWorkSession.
@@ -1465,8 +1506,8 @@ GtLWorkbenchLifecycleExamples >> updateFailsWhenTheOwnWorkCannotBeRead [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.4 when the session''s own work cannot be read, the Update plan says so, the carry step fails and the old image is not replaced'>
 	| aWorkSession aStores aPlan aCarry anUpdate |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aStores := aWorkSession installation directory / 'pharo-local'
 			/ 'ombu-sessions'.
 	aStores ensureDeleteAll.
@@ -1491,12 +1532,41 @@ GtLWorkbenchLifecycleExamples >> updateFailsWhenTheOwnWorkCannotBeRead [
 ]
 
 { #category : 'examples - update' }
+GtLWorkbenchLifecycleExamples >> updateRefusesToWriteOverAnUnreadableSentRecord [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-10.4 an unreadable sent.json is never written over: the carry of an Update fails with the reason, the record keeps its bytes, and the row shows the problem'>
+	| aWorkSession aRecord theBytes anUpdate |
+	aWorkSession := self stoppedWorkSessionWithOwnChanges.
+	aRecord := aWorkSession directory / 'changes' / 'sent.json'.
+	aRecord ensureDelete
+		writeStreamDo: [ :aStream | 
+			aStream
+				nextPutAll: '{"formatVersion":1,"files":[{"name":"carried-1.ombu"},{"name":"unsaved-1.om' ].
+	theBytes := aRecord contents.
+	anUpdate := aWorkSession updateImage.
+	self assert: anUpdate isFailed.
+	self assert: anUpdate failedStep label equals: 'Carry the session''s own work'.
+	self
+		assert: (anUpdate failure messageText includesSubstring: 'sent.json is unreadable').
+	self assert: aRecord contents equals: theBytes.
+	self assert: (aWorkSession directory / 'changes' / 'carried-1.ombu') exists not.
+	aWorkSession workbench monitor probe: aWorkSession.
+	self
+		assert: aWorkSession status state
+		equals: GtLWorkSessionState descriptorProblem.
+	self
+		assert: (aWorkSession facts descriptorProblems
+				anySatisfy: [ :each | each includesSubstring: 'sent.json is unreadable' ]).
+	^ anUpdate
+]
+
+{ #category : 'examples - update' }
 GtLWorkbenchLifecycleExamples >> updateWhoseNewImageFailsToStartKeepsTheCarriedWork [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.4 when the new image of an Update fails to start after the swap, the carried work and its sent record stay: the new image replays them at its next start'>
 	| aWorkSession anUpdate |
-	aWorkSession := GtLWorkbenchTransferExamples new
-			stoppedWorkSessionWithGatherableChanges.
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
 	aWorkSession environment processRunner imageBehavior: #exitsAtOnce.
 	anUpdate := aWorkSession updateImage.
 	self assert: anUpdate isFailed.

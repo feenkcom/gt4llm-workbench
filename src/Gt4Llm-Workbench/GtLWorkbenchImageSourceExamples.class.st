@@ -738,7 +738,7 @@ GtLWorkbenchImageSourceExamples >> timedOutLocalBuildStopsTheInstaller [
 { #category : 'examples - refresh' }
 GtLWorkbenchImageSourceExamples >> updatedCopyStartsTheImageAgain [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.4 Update image = refresh, the session''s own work carried before the swap, the code transfer before start, the image started again; the agent is not relaunched'>
+	<gtLRequirement: 'agent-workbench/client-10.4 Update image = refresh, the session''s own work carried before the swap, the image started again; the agent is not relaunched'>
 	| aWorkbench aWorkSession anOperation theLabels |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := self stoppedCopyIn: aWorkbench.

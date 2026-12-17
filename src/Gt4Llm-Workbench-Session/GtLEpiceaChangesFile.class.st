@@ -1,5 +1,5 @@
 "
-I am one ombu file of Epicea code changes in a session folder (changes/<name>.ombu): written with OmFileStore by the side that sends them, read back with EpLog fromFile:, and applied once by the side that receives them. Applied means that my report (<name>.report.json, written by the applying image) exists.
+I am one ombu file of Epicea code changes in a session folder (changes/<name>.ombu): written with OmFileStore by the manager from the session's own work, read back with EpLog fromFile:, and applied once by the session image. Applied means that my report (<name>.report.json, written by the applying image) exists.
 "
 Class {
 	#name : 'GtLEpiceaChangesFile',
@@ -7,31 +7,19 @@ Class {
 	#instVars : [
 		'file'
 	],
-	#category : 'Gt4Llm-Workbench-Session-Transfer',
+	#category : 'Gt4Llm-Workbench-Session-OwnWork',
 	#package : 'Gt4Llm-Workbench-Session',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
-
-{ #category : 'accessing' }
-GtLEpiceaChangesFile class >> currentVmSessionId [
-	^ GtLStartupRun current
-		ifNil: [ Smalltalk session id asString ]
-		ifNotNil: [ :aRun | aRun vmSessionId ifNil: [ Smalltalk session id asString ] ]
-]
 
 { #category : 'instance creation' }
 GtLEpiceaChangesFile class >> on: aFileReference [
 	^ self new setFile: aFileReference
 ]
 
-{ #category : 'applying' }
-GtLEpiceaChangesFile >> applyWith: anEpiceaLogAccess [
-	^ self applyWith: anEpiceaLogAccess vmSession: self class currentVmSessionId
-]
-
 { #category : 'actions' }
 GtLEpiceaChangesFile >> applyWith: anEpiceaLogAccess vmSession: aVmSessionId [
-	"Applies my entries in this VM session and writes its report. The report names the Epicea entries the apply logged, which gather leaves out."
+	"Applies my entries in this VM session and writes its report. The report names the Epicea entries the apply logged, which the session's own work leaves out."
 
 	| aReport aBefore |
 	aBefore := self headOf: anEpiceaLogAccess.

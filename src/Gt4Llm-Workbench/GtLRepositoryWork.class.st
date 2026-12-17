@@ -7,9 +7,9 @@ Class {
 	#instVars : [
 		'processRunner'
 	],
-	#category : 'Gt4Llm-Workbench-Transfer',
+	#category : 'Gt4Llm-Workbench-OwnWork',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Transfer'
+	#tag : 'OwnWork'
 }
 
 { #category : 'instance creation' }
