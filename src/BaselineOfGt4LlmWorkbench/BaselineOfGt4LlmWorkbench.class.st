@@ -8,6 +8,13 @@ Class {
 	#package : 'BaselineOfGt4LlmWorkbench'
 }
 
+{ #category : 'loading' }
+BaselineOfGt4LlmWorkbench class >> loadLepiter [
+	"Registers the Lepiter database of this repository's checkout. Unlike the loadLepiter of other baselines it neither reloads every database nor registers an absolute path: GtLWorkbenchLepiterRegistration adds only this database, relative to the image directory, and does nothing when it is there already. The baseline is loaded before the class exists."
+
+	^ (Smalltalk at: #GtLWorkbenchLepiterRegistration) current register
+]
+
 { #category : 'baselines' }
 BaselineOfGt4LlmWorkbench >> baseline: spec [
 	<baseline>

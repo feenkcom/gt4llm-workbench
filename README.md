@@ -44,13 +44,14 @@ one where it was enabled before, needs nothing more: enabling it reads its setti
 ## The documentation pages
 
 The user documentation, and the manager agent's skill page, are the Lepiter database "Agent Workbench" in
-`lepiter/`. After loading, register it once in a Playground:
+`lepiter/`. After loading, register it once in a Playground, as for other repositories:
 
 ```smalltalk
-GtLWorkbenchLepiterRegistration current register
+BaselineOfGt4LlmWorkbench loadLepiter
 ```
 
-It does nothing when the database is there already, and its answer says what it found. Then open the page
+It does nothing when the database is there already, and its answer says what it found. In an image without the
+baseline (one built from a Tonel export) the same is `GtLWorkbenchLepiterRegistration current register`. Then open the page
 "Agent Workbench: architecture" with Spotter, or inspect
 
 ```smalltalk

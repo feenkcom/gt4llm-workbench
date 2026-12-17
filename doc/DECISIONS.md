@@ -1662,7 +1662,9 @@ workbench. Each entry gives:
     already, by the uuid or name of its `lepiter.properties`, and the outcome names the database found and where it
     is from; no reload, no popup. Nothing registers it on its own. The expression is the same in every image that has
     the workbench, also one built from a Tonel export without the baseline, and the build script registers the same
-    way.
+    way. Since 2026-12-17 `BaselineOfGt4LlmWorkbench class>>#loadLepiter`, the name of GT's convention, answers the
+    same registration, so the workbench's pages load as other repositories' do, without the convention's reload and
+    absolute path.
   - The files of the repository are found through the package too: the requirements catalog reads
     `doc/requirements.ston` of the checkout of the repository that holds its packages.
 - **Context:**

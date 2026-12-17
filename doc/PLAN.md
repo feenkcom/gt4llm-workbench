@@ -198,6 +198,8 @@ repository gt4llm-workbench (DEC-58); the package names stay those of the time t
   database, opens nothing, and answers itself with the outcome, which names the database found and where it is from
   (view Facts). No lookup calls it; the note of a missing skill page whose title starts
   with "Agent Workbench:" names it (`GtLLepiterSkillPart>>#registrationHint`).
+  `BaselineOfGt4LlmWorkbench class>>#loadLepiter`, the name other baselines use for the same, answers
+  `GtLWorkbenchLepiterRegistration current register`.
 - The files of the repository are found the same way: `GtLRequirementCatalog>>#repositoryLocationIn:` takes the
   checkout of the first repository that holds one of the catalog's packages.
 
