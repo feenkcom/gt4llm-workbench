@@ -146,8 +146,12 @@ GtLWorkbenchHomeCardElement >> newInspectErrorButton [
 
 { #category : 'initialization' }
 GtLWorkbenchHomeCardElement >> newWorkbenchButton [
+	"Its tooltip names the workbench folder, which the image may have chosen (GtLWorkbenchActivation enableIn:)."
+
 	^ BrButton new
-		aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
+		aptitude: BrGlamorousButtonWithIconAndLabelAptitude new
+				+ (BrGlamorousWithExplicitTooltipAptitude
+						text: 'Open the workbench of the folder ' , workbench layout root fullName);
 		icon: BrGlamorousVectorIcons inspect;
 		label: 'Workbench';
 		id: #openWorkbench;

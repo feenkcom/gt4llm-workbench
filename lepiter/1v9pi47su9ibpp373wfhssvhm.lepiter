@@ -208,7 +208,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.601076+01:00"
+						"dateAndTimeString" : "2026-12-17T14:39:13.110942+02:00"
 					}
 				},
 				"uid" : {
@@ -218,7 +218,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Enabling makes this image the manager of the workbench's root (`~/gt/workbench` by default): it takes the root's lease, scans the work sessions, starts the monitor and shows the card in every open world. Do it only in an image meant to be a manager, never in a copy of an image: the copy has the same root, whose lease it would take. People usually enable it with the toggle in the Coder of {{gtClass:GtLWorkbenchActivation}}, which enables in the background; `enable` in a script answers once the workbench is active."
+				"string" : "Enabling makes this image the manager of the workbench's root (`~/gt/workbench` by default): it takes the root's lease, scans the work sessions, starts the monitor and shows the card in every open world. Do it only in an image meant to be a manager, never in a copy of an image: the copy has the same root, whose lease it would take. People usually enable it with the toggle in the Coder of {{gtClass:GtLWorkbenchActivation}}, which enables in the background; `enable` in a script answers once the workbench is active. To keep the work sessions in another folder, `GtLWorkbenchActivation enableIn: '/path/to/folder'` enables there (the folder is made when missing, an existing workbench is read) and keeps the folder as this image's choice; `GtLWorkbenchActivation root` answers the folder in use. On an enabled workbench it switches: disabled on the current folder, which keeps its work sessions and their files (only its `manager.lock` is removed), enabled on the new one; refused, with the reason and nothing changed, while work sessions or operations run; a switch that fails on the new folder goes back to the current one. `GTL_WORKBENCH_ROOT` at an image start names the folder for that start; it is checked like a typed folder, and a refused one is shown with its reason. The Workbench folder… dropdown beside the toggle does the same. Examples: {{gtMethod:GtLWorkbenchRootChoiceExamples>>#enablingInAChosenFolderKeepsItAsTheImagesChoice}}, {{gtMethod:GtLWorkbenchRootChoiceExamples>>#aSwitchReadsTheWorkSessionsOfAnExistingWorkbench}}."
 			},
 			{
 				"__type" : "pharoSnippet",

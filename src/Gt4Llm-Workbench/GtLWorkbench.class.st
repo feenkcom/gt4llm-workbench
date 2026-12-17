@@ -42,17 +42,19 @@ Class {
 
 { #category : 'private' }
 GtLWorkbench class >> default [
-	"The internal maker of the image's own workbench, on the root of GtLWorkbenchLayout current: the enablement makes it once the workbench is enabled (GtLWorkbenchEnablement>>#defaultWorkbench), so it is never activated from here. Scripts take GtLWorkbenchActivation workbench, which says why when the workbench is not enabled."
+	"The internal maker of the image's own workbench (newDefault): the enablement makes it once the workbench is enabled (GtLWorkbenchEnablement>>#defaultWorkbench), so it is never activated from here. Scripts take GtLWorkbenchActivation workbench, which says why when the workbench is not enabled."
 
-	^ Default
-		ifNil: [ Default := self new
-					setLayout: GtLWorkbenchLayout current
-					environment: GtLWorkbenchEnvironment new ]
+	^ Default ifNil: [ Default := self newDefault ]
 ]
 
 { #category : 'testing' }
 GtLWorkbench class >> defaultIfMade [
 	^ Default
+]
+
+{ #category : 'instance creation' }
+GtLWorkbench class >> layout: aLayout environment: anEnvironment [
+	^ self new setLayout: aLayout environment: anEnvironment
 ]
 
 { #category : 'menu' }
@@ -67,6 +69,15 @@ GtLWorkbench class >> menuGroupNamed: aSymbol [
 		priority: anIndex * 10
 ]
 
+{ #category : 'private' }
+GtLWorkbench class >> newDefault [
+	"A new workbench on the layout the image's enablement decides (GtLWorkbenchRootChoice>>#layout), as the image's own workbench is made."
+
+	^ self
+		layout: GtLWorkbenchActivation enablement workbenchLayout
+		environment: GtLWorkbenchEnvironment new
+]
+
 { #category : 'accessing' }
 GtLWorkbench class >> notMeasuredText [
 	"What the Resources view shows for a work session the monitor did not measure yet."
@@ -76,9 +87,14 @@ GtLWorkbench class >> notMeasuredText [
 
 { #category : 'instance creation' }
 GtLWorkbench class >> root: aDirectory environment: anEnvironment [
-	^ self new
-		setLayout: (GtLWorkbenchLayout root: aDirectory)
-		environment: anEnvironment
+	^ self layout: (GtLWorkbenchLayout root: aDirectory) environment: anEnvironment
+]
+
+{ #category : 'private' }
+GtLWorkbench class >> useAsDefault: aWorkbench [
+	"Only the enablement, when the image's workbench moves to another root or a failed switch forgets the one it made (GtLWorkbenchEnablement>>#replaceWorkbenchBy:, #forgetTheWorkbench)."
+
+	Default := aWorkbench
 ]
 
 { #category : 'actions' }
@@ -729,8 +745,9 @@ GtLWorkbench >> gtLayoutFor: aView [
 	^ aView columnedList
 		title: 'Layout';
 		priority: 50;
-		question: 'Where does the workbench keep its files?';
+		question: 'Where does the workbench keep its files, and what decided its root?';
 		items: [ {'Root' -> layout root.
+				'Root decided by' -> self rootOriginText.
 				'Sessions' -> layout sessionsDirectory.
 				'Agent folders' -> layout agentsDirectory.
 				'Downloads' -> layout downloadsDirectory.
@@ -743,7 +760,10 @@ GtLWorkbench >> gtLayoutFor: aView [
 			text: [ :each | each key ]
 			width: 160;
 		column: 'Location'
-			text: [ :each | each value ifNil: [ '' ] ifNotNil: [ :aFile | aFile fullName ] ];
+			text: [ :each | 
+				each value
+					ifNil: [ '' ]
+					ifNotNil: [ :aValue | aValue isString ifTrue: [ aValue ] ifFalse: [ aValue fullName ] ] ];
 		send: [ :each | each value ]
 ]
 
@@ -1181,13 +1201,14 @@ GtLWorkbench >> managerAgent [
 
 { #category : 'manager' }
 GtLWorkbench >> managerAgentFolder [
-	"A workbench whose root is not on the disk keeps its default folder on the root's file system, under its environment's home: an example that forgets to set the folder never writes into the real home."
+	"A workbench whose root is not on the disk keeps the default folder on the root's file system, under its environment's home: an example that forgets to set the folder never writes into the real home."
 
 	^ settings managerAgentFolder
-		ifNil: [ layout root fileSystem isDiskFileSystem
-				ifTrue: [ layout managerAgentFolder ]
-				ifFalse: [ layout root fileSystem
-						referenceTo: (environment agentHome / 'gt' / 'Claude-manager') path ] ]
+		ifNil: [ (layout hasDefaultManagerAgentFolder
+				and: [ layout root fileSystem isDiskFileSystem not ])
+				ifTrue: [ layout root fileSystem
+						referenceTo: (environment agentHome / 'gt' / 'Claude-manager') path ]
+				ifFalse: [ layout managerAgentFolder ] ]
 		ifNotNil: [ :aName | layout root fileSystem referenceTo: aName ]
 ]
 
@@ -1458,11 +1479,12 @@ GtLWorkbench >> renameCategory: anOldName to: aNewName [
 
 { #category : 'activation' }
 GtLWorkbench >> resetAfterImageStart [
-	"The objects of a snapshot in a new VM session: the saved monitor process stops and the lease is a new one, not asked for yet. A workbench saved while deactivated reads again what it read from disk, as liftDeactivation does, since its new lease is no longer withdrawn."
+	"The objects of a snapshot in a new VM session: the saved monitor process stops, the lease is a new one, not asked for yet, and the environment reads the machine again. A workbench saved while deactivated reads again what it read from disk, as liftDeactivation does, since its new lease is no longer withdrawn."
 
 	[ monitor stop ] on: Error do: [ :anError | anError return: nil ].
 	self isDeactivated ifTrue: [ self forgetWhatWasReadFromDisk ].
-	lease := nil
+	lease := nil.
+	environment resetAfterImageStart
 ]
 
 { #category : 'agent environment' }
@@ -1484,6 +1506,16 @@ GtLWorkbench >> restoreEntries [
 		flatCollect: [ :aWorkSession | 
 			aWorkSession conversations reversed
 				collect: [ :aConversation | GtLRestoreEntry workSession: aWorkSession conversation: aConversation ] ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> rootOriginText [
+	"The image's workbench says what decided its folder (GtLWorkbenchRootChoice); one it replaced says why it is deactivated (where the image's workbench went); another was made on its root by a script or an example."
+
+	^ (GtLWorkbenchActivation enablement decidesAbout: self)
+		ifTrue: [ GtLWorkbenchActivation enablement rootChoice originText ]
+		ifFalse: [ self deactivationReason
+				ifNil: [ 'made on it by a script or an example (GtLWorkbench root:environment:)' ] ]
 ]
 
 { #category : 'settings' }

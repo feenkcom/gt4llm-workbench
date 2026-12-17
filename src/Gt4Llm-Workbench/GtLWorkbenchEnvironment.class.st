@@ -12,16 +12,13 @@ Class {
 		'idGenerator',
 		'downloader',
 		'channelConnector',
-		'agentHome',
 		'scheduler',
-		'inheritedEnvironment',
 		'vmSessionId',
 		'epicea',
-		'privateDirectory',
-		'managerDirectory',
 		'packageExporter',
-		'platform',
-		'managerGtBase'
+		'managerGtBase',
+		'machineState',
+		'givenState'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -32,15 +29,16 @@ Class {
 GtLWorkbenchEnvironment >> agentHome [
 	"The home of the account the image runs as, from the platform's account database: a copied, headless or CI manager image may run with another HOME. Only a platform without that database falls back to the image's home."
 
-	^ agentHome
-		ifNil: [ agentHome := self platform accountHomePath
-					ifNil: [ FileLocator home asFileReference ]
-					ifNotNil: [ :aPath | aPath asFileReference ] ]
+	^ self
+		givenAt: #agentHome
+		orRead: [ self platform accountHomePath
+				ifNil: [ FileLocator home asFileReference ]
+				ifNotNil: [ :aPath | aPath asFileReference ] ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> agentHome: aDirectory [
-	agentHome := aDirectory
+	self given: #agentHome put: aDirectory
 ]
 
 { #category : 'accessing' }
@@ -84,6 +82,32 @@ GtLWorkbenchEnvironment >> epicea: anEpiceaLogAccess [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchEnvironment >> fromThisMachine: aKey read: aBlock [
+	"What aBlock reads of the machine and the VM session the image runs in, read once per image start: a copied image forgets what the saving one read (resetAfterImageStart) and reads it again where it runs."
+
+	^ (machineState ifNil: [ machineState := Dictionary new ])
+		at: aKey
+		ifAbsentPut: aBlock
+]
+
+{ #category : 'private' }
+GtLWorkbenchEnvironment >> given: aKey put: aValueOrNil [
+	"An example's or a client's own value for aKey, kept apart from what is read of the machine; nil gives it back to the machine."
+
+	aValueOrNil
+		ifNil: [ givenState ifNotNil: [ :theValues | theValues removeKey: aKey ifAbsent: [ nil ] ] ]
+		ifNotNil: [ (givenState ifNil: [ givenState := Dictionary new ]) at: aKey put: aValueOrNil ]
+]
+
+{ #category : 'private' }
+GtLWorkbenchEnvironment >> givenAt: aKey orRead: aBlock [
+	"The value given for aKey (given:put:), else what aBlock reads of this machine once per image start (fromThisMachine:read:)."
+
+	givenState ifNotNil: [ :theValues | theValues at: aKey ifPresent: [ :aValue | ^ aValue ] ].
+	^ self fromThisMachine: aKey read: aBlock
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchEnvironment >> idGenerator [
 	^ idGenerator ifNil: [ idGenerator := GtLIdGenerator new ]
 ]
@@ -95,26 +119,28 @@ GtLWorkbenchEnvironment >> idGenerator: anIdGenerator [
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> inheritedEnvironment [
-	^ inheritedEnvironment
-		ifNil: [ inheritedEnvironment := Smalltalk os environment asDictionary ]
+	^ self
+		givenAt: #inheritedEnvironment
+		orRead: [ Smalltalk os environment asDictionary ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> inheritedEnvironment: aDictionary [
-	inheritedEnvironment := aDictionary
+	self given: #inheritedEnvironment put: aDictionary
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> managerDirectory [
 	"The installation of the manager image, whose release the work sessions are compared with."
 
-	^ managerDirectory
-		ifNil: [ managerDirectory := FileLocator imageDirectory asFileReference ]
+	^ self
+		givenAt: #managerDirectory
+		orRead: [ FileLocator imageDirectory asFileReference ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> managerDirectory: aDirectory [
-	managerDirectory := aDirectory
+	self given: #managerDirectory put: aDirectory
 ]
 
 { #category : 'accessing' }
@@ -148,12 +174,14 @@ GtLWorkbenchEnvironment >> packageExporter: aPackageExporter [
 GtLWorkbenchEnvironment >> platform [
 	"The operating system as the workbench uses it: process ids, the shell of its scripts and hooks, the default terminal, the names of GT's downloads (GtLPlatform). The one a client gives (platform:), else the platform class that runs on this system (GtLPlatform class>>forOSPlatform:)."
 
-	^ platform ifNil: [ platform := GtLPlatform forOSPlatform: OSPlatform current ]
+	^ self
+		givenAt: #platform
+		orRead: [ GtLPlatform forOSPlatform: OSPlatform current ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> platform: aPlatform [
-	platform := aPlatform
+	self given: #platform put: aPlatform
 ]
 
 { #category : 'accessing' }
@@ -170,14 +198,14 @@ GtLWorkbenchEnvironment >> portProbe: aPortProbe [
 GtLWorkbenchEnvironment >> privateDirectory [
 	"Files with secret values, outside every session folder."
 
-	^ privateDirectory
-		ifNil: [ privateDirectory := FileLocator temp asFileReference
-					/ self platform privateDirectoryName ]
+	^ self
+		givenAt: #privateDirectory
+		orRead: [ FileLocator temp asFileReference / self platform privateDirectoryName ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> privateDirectory: aDirectory [
-	privateDirectory := aDirectory
+	self given: #privateDirectory put: aDirectory
 ]
 
 { #category : 'accessing' }
@@ -188,6 +216,13 @@ GtLWorkbenchEnvironment >> processRunner [
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> processRunner: aProcessRunner [
 	processRunner := aProcessRunner
+]
+
+{ #category : 'session management' }
+GtLWorkbenchEnvironment >> resetAfterImageStart [
+	"A snapshot keeps what the saving image read of its machine: its environment variables (HOME, PATH, ...), the account's home, the image's folder, the temp folder and the platform. This start reads them again; what an example or a client gave (given:put:) stays."
+
+	machineState := nil
 ]
 
 { #category : 'accessing' }

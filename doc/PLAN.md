@@ -98,6 +98,8 @@ stays in control at all times.
 - `GtLWorkbenchActivation enable` and `disable` switch it and refresh the home of every open world, so the card appears
   or disappears. The Coder of `GtLWorkbenchActivation` has the same toggle (section 3.4 *One manager per root,
   activation*).
+- The workbench folder is `~/gt/workbench` unless the image chose another (`GtLWorkbenchActivation enableIn:`, the
+  Workbench folder… dropdown of the Coder) or `GTL_WORKBENCH_ROOT` names one at the image start (section 3.3, DEC-61).
 
 ## 2. Glossary
 
@@ -128,6 +130,7 @@ stays in control at all times.
 | Monitor | The only background worker of a workbench | `GtLWorkbenchMonitor` |
 | Lease | `manager.lock`: one manager may write a root | `GtLWorkbenchLease` |
 | Enablement | The image's setting that makes the workbench active, off by default; also the entry gate of the image's own workbench | `GtLWorkbenchEnablement` |
+| Root choice | What decides the folder (root) of the image's workbench: `GTL_WORKBENCH_ROOT`, the folder chosen in the image, the code's layout; it also judges a folder offered for the choice | `GtLWorkbenchRootChoice` |
 | Activation | What starts and stops a workbench with the image: lease, scan, monitor, manager service | `GtLWorkbenchActivation` |
 | Agent kind | The kind of agent a work session runs: Claude Code, Codex, a script (examples) | `GtLAgentKind`, `GtLCodingAgentKind`, `GtLClaudeCodeAgentKind`, `GtLCodexAgentKind` |
 | Run mode (launch mode) | Where and how a run is launched: Terminal, ACP, detached, none. The form and the tools say run mode | `GtLAgentLaunchMode` |
@@ -234,7 +237,21 @@ session image (pushed or own workbench code)                         agent (Clau
 ### 3.3 The root folder
 
 `GtLWorkbenchLayout` (default `~/gt/workbench`; a client may add a class-side method with a higher
-`<gtLWorkbenchLayout: n>`):
+`<gtLWorkbenchLayout: n>`). The root of the image's workbench is decided in one place, `GtLWorkbenchRootChoice>>#layout`
+(DEC-61), in this order:
+
+| Order | Root | Where it comes from |
+|---|---|---|
+| 1 | the folder `GTL_WORKBENCH_ROOT` names | the environment of this image start (scripts, builds), checked like a typed folder; a refused one is skipped, with its reason in the Folder row and the dropdown; a start without it goes back to 2 |
+| 2 | the folder chosen in this image | `GtLWorkbenchActivation enableIn:` or the Workbench folder… dropdown; kept by `GtLWorkbenchEnablement>>#chosenRoot` and saved with the image |
+| 3 | the root of the code's layout | `GtLWorkbenchLayout current`: `~/gt/workbench`, or a client layout's root |
+
+Whatever decides the root, the other names of the code's layout stay (`GtLWorkbenchLayout>>#withRoot:`).
+`GtLWorkbench class>>#default` makes the image's workbench on that layout (`GtLWorkbenchEnablement>>#workbenchLayout`);
+at every image start (after the activation is reset) and at an `enable` of a disabled workbench it follows the root
+decided then (`GtLWorkbenchEnablement>>#followTheRootChoice`); a workbench it replaces is deactivated, with a reason
+that says where the image's workbench went (`GtLWorkbenchEnablement>>#useWorkbench:`). `GtLWorkbenchActivation root` answers the folder in use, `rootChoice`
+what decided it. Under the root:
 
 | Path | Content | Writer |
 |---|---|---|
@@ -252,7 +269,9 @@ session image (pushed or own workbench code)                         agent (Clau
 | `backups/format-migration-<stamp>/` | copies of older-format files before their first write | manager |
 | `trash/` | folders being deleted | manager |
 
-The manager agent's folder is outside the root (default `~/gt/Claude-manager`, `GtLWorkbenchLayout>>managerAgentFolder`).
+The manager agent's folder is outside the root (`GtLWorkbenchLayout>>managerAgentFolder`): `~/gt/Claude-manager` for
+the root of the code's layout, and beside any other root `<parent>/Claude-manager-<root name>`, so that two manager
+images on two roots never share its `.mcp.json` (DEC-61); the setting `managerAgentFolder` decides when set.
 Files with secret values go into a private directory outside every session folder: one per root, under the temp
 directory (`GtLWorkbench>>privateDirectory`).
 
@@ -271,6 +290,8 @@ directory (`GtLWorkbench>>privateDirectory`).
   |---|---|
   | `isEnabled` | whether the setting is on |
   | `enable` | turns it on, registers the startup handler, activates the image's workbench and refreshes the home of every open world (`GtWorld requestAllInstancesHomeUpdate`), so the Start card appears. Answers the workbench, or nil in a session image |
+  | `enableIn:` | enables on a folder (a path or a folder reference), made when missing, and keeps it as the image's choice. Enabled on another folder it switches: `disable` there, a new workbench on the new root with the same environment becomes the image's (`Default`, the activation), `enable` activates it, reading the work sessions there. Refused with `GtLWorkbenchRootRefused` and nothing changed for a relative path, a file, a folder inside a workbench's `sessions/` or `agents/`, while `GTL_WORKBENCH_ROOT` decides, while operations run or work sessions of the current folder live, and while another live manager holds the new folder. A switch that fails after the disabling (the enabling fails, or another manager took the new folder's lease meanwhile) puts the old choice and the old workbench back, enables the old folder again when it was enabled (a disabled one keeps its reason) and is refused with the reason; only a switch that succeeded deactivates the old workbench with the moved reason. No file moves: the old folder keeps its work sessions and their files, only its `manager.lock` is removed (a disk measurement started before may still finish writing its files); it can be chosen again |
+  | `root`, `rootChoice` | the folder of the image's workbench, enabled or not; what decided it (`GtLWorkbenchRootChoice`) |
   | `enableAtNextStart` | for build scripts: turns it on and registers the handler, but the entry gate answers nil until the image starts again, so the build image takes no lease before its save |
   | `disable` | stops the manager service (its port stays in the settings), applies the quit policy, stops the monitor, withdraws the lease, unregisters the handler and refreshes the homes. Refused with `GtLWorkbenchDisableRefused` while operations run; answers at once when already disabled; answers what is left running |
   | `disableStoppingOperations` | cancels the running operations first, then disables |
@@ -278,8 +299,11 @@ directory (`GtLWorkbench>>privateDirectory`).
 
   - While a disabling runs, `enable`, `enableAtNextStart` and a second `disable` signal `GtLWorkbenchEnablementBusy`.
     During it the lease is *being withdrawn*: only the quit policy's shutdowns are admitted.
-  - The Coder of `GtLWorkbenchActivation` has a "Workbench enabled" / "Workbench disabled" toggle (a class action) and
-    an Enablement view. Turning it on enables in a protected background process, so the activation (lease, scan,
+  - The Coder of `GtLWorkbenchActivation` has a "Workbench enabled" / "Workbench disabled" toggle (a class action), a
+    "Workbench folder…" dropdown (`GtLWorkbenchRootFormElement`: the folder in use and what decided it, a field with
+    that folder, what a typed folder holds or why it is refused, and Enable, or Switch while enabled, with a note that
+    a switch disables the workbench on the current folder and is refused while its work sessions or operations run;
+    the toggle never asks for a folder) and an Enablement view, whose Folder row names the folder and what decided it. Turning it on enables in a protected background process, so the activation (lease, scan,
     monitor) never blocks the UI; `enable` in a script stays synchronous. Turning it off runs a `GtLWorkbenchDisabling`
     in the background, which shows what was left running, or the refusal with a "Cancel them and disable" action.
   - For all manager images of an account, a Pharo startup script may hold
@@ -316,8 +340,9 @@ directory (`GtLWorkbench>>privateDirectory`).
   `GtLWorkSessionOperation>>#onEnd:`, which forwards to `addEndAction:`. Load while no operation runs, and reopen the
   open workbench tools after loading.
 - **Activation.** While enabled, `GtLWorkbenchActivation` is a SessionManager handler.
-  - At image start it resets the state the snapshot brought back (`GtLWorkbenchEnablement>>#resetAfterImageStart`)
-    and activates the image's workbench (`activateAtImageStart`), unless this is a session or worker image whose spec
+  - At image start it resets the state the snapshot brought back (`GtLWorkbenchEnablement>>#resetAfterImageStart`:
+    the activation's environment variables, the monitor, the lease, and what the workbench's environment read of the
+    saving machine, `GtLWorkbenchEnvironment>>#resetAfterImageStart`) and activates the image's workbench (`activateAtImageStart`), unless this is a session or worker image whose spec
     does not manage sessions. An activation saved from an earlier session is reset at the entry gate
     (`resetIfFromAnEarlierSession`).
   - It then announces `GtLWorkbenchActivated` and rebuilds the homes. Saved home cards rebind to the new workbench.
@@ -1412,7 +1437,7 @@ Code moves only on request (DEC-26).
   rules file `.claude/rules/workbench.md` (`GtLManagerAgent>>#instructions`; the user's `CLAUDE.md` and the user's
   edits of that file are kept), the
   `.mcp.json` entry of the manager server, and the Claude settings its setup writes (none for None).
-- **`GtLManagerAgent`** runs on that folder (`~/gt/Claude-manager`), with the kind, environment and terminal of the
+- **`GtLManagerAgent`** runs on that folder (`~/gt/Claude-manager` for the default root, section 3.3), with the kind, environment and terminal of the
   first profile that `isForManagerAgent` (a Claude Code profile: only that kind answers `canRunTheManagerAgent`).
   The workbench's action Log in Claude Code for the manager agent (`GtLWorkbench>>#gtLogInManagerAgentActionFor:`,
   after Open the manager agent) opens the login of the New session form on the Claude folder the manager agent runs
@@ -1821,7 +1846,7 @@ these extension points: no folder names, file names or naming schemes of a clien
 | What | How |
 |---|---|
 | Profiles | Class-side extension methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>` |
-| Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>`; it may also name the sessions folder (`sessionsFolderName:`) |
+| Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>`; it may also name the sessions folder (`sessionsFolderName:`). Its root holds while the image chose no folder and `GTL_WORKBENCH_ROOT` is not set; its other names hold on any root (DEC-61) |
 | Image sources | Subclass `GtLImageSource` (or use `GtLBlockImageSource`). A class-side `formLabel` with `<gtLWorkbenchFormChoice: n>` puts it in the form |
 | Pre-copy hooks | Subclass `GtLPreCopyHook` |
 | Claude settings written for a session, Codex sign-in types | Subclass `GtLClaudeSetup` or `GtLAbstractBedrockClaudeSetup` for Claude settings the workbench writes into the agent folder (`settingsEntries`; it may also set variables), for example a gateway (`GtLExampleGatewayClaudeSetup`); the Claude folder stays the request's. A type that writes nothing and has nothing to fill in answers `isWithoutSessionSettings`, so the form hides the part when it is all a workbench offers. Subclass `GtLCodexSetup` for a Codex sign-in type (a Bedrock type for Codex would be one). A class-side `formLabel` with `<gtLWorkbenchFormChoice: n>` makes it a type the setting of its kind can offer |
@@ -1944,7 +1969,8 @@ these extension points: no folder names, file names or naming schemes of a clien
   if there is none (the build runs with `--interactive`: a world opened in a headless run keeps a Morphic window host,
   and the saved image then opens with no window), enables the workbench from the next start (`GtLWorkbenchActivation enableAtNextStart`) and saves; a
   failed load saves nothing. The build image takes no lease; the saved image activates at its next start and shows the
-  card. Loading the code without this step leaves the workbench disabled. Loading into a manager that runs is
+  card. The build chooses no folder: the saved image starts on `~/gt/workbench`, or on the folder
+  `GTL_WORKBENCH_ROOT` names when it is started (DEC-61); `GtLWorkbenchActivation enableIn:` in it chooses one for good. Loading the code without this step leaves the workbench disabled. Loading into a manager that runs is
   section 3.4 *One manager per root, activation*: load while no operation runs, and reopen the open workbench tools
   after loading. With `GTL_WORKBENCH_LEPITER` set to the `lepiter` folder of a gt4llm-workbench checkout, the build adds
   that Lepiter database to the image, so the manager agent's skill page ("Agent Workbench: controlling work sessions
@@ -2087,6 +2113,16 @@ packages do not depend on it. Its use and upkeep are in `HOW-TO-WORK.md` §13 *R
   `GtLWorkbenchOneWriterExamples>>#leaseIsRenewedInItsOwnProcessWhileTheMonitorDoesNotTick` fails when run from a
   start-up script in a manager image started with its workbench enabled (seen in clones of two manager images built on
   different days); it passes in the build and in the development copy. It is older than the Codex support.
+- **The workbench folder (DEC-61):**
+  - the Workbench folder… dropdown reads the state when it opens and after its own Enable or Switch, so it lags a
+    scripted `enableIn:` or a toggle used while it is open;
+  - a switch refuses while work sessions of the current folder live; there is no switch that leaves them running
+    for a later manager of that folder;
+  - the class-side `startUp:` itself has no example (it would reset the image's own workbench); its two steps
+    (`resetAfterImageStart; activateAtImageStart`) run on an example enablement in
+    `GtLWorkbenchRootChoiceExamples>>#anImageStartOnAnotherFolderStopsTheSavedWorkbench`;
+  - a disk measurement the old workbench started before a switch (a detached `du`) may still write its `du.out` and
+    `du.exit` into the old folder's `measurements/` after the switch.
 - **Enablement:**
   - `isDisabling` is a flag, not a mutex: two `disable` calls at the same instant from two processes could both pass
     the check;

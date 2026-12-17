@@ -77,6 +77,7 @@ workbench. Each entry gives:
 | [DEC-58](#dec-58-the-workbench-has-its-own-repository-loaded-on-demand-its-lepiter-database-registered-explicitly) | The workbench has its own repository, loaded on demand; its Lepiter database registered explicitly |
 | [DEC-59](#dec-59-one-name-per-concept-responsibilities-in-the-owning-objects-a-clearer-ui-2026-12-15) | One name per concept, responsibilities in the owning objects, a clearer UI |
 | [DEC-60](#dec-60-the-timeline-draws-each-lane-in-one-element-2026-12-16) | The Timeline draws each lane in one element |
+| [DEC-61](#dec-61-the-user-chooses-the-workbench-folder-it-is-saved-with-the-image-2026-12-17) | The user chooses the workbench folder; it is saved with the image |
 
 ---
 
@@ -244,7 +245,8 @@ workbench. Each entry gives:
 - **Consequences:**
   - In an image where the workbench is enabled, `GtLWorkbenchEnablement>>#resetAfterImageStart` runs at every start.
   - Home cards rebind on `GtLWorkbenchActivated`, and the activation at start rebuilds the homes.
-  - Whether the workbench is enabled is the one state that is saved with the image (DEC-43).
+  - Whether the workbench is enabled is the one state that is saved with the image (DEC-43). Since DEC-61 the
+    folder chosen for the workbench is saved with it too.
   - Checkpoints live in `checkpoints.json`, not in the image.
   - The journal rebuilds operations for the views.
 - **In the code:** `GtLWorkbenchEnablement>>#resetAfterImageStart`, `GtLWorkbenchActivated`,
@@ -991,6 +993,8 @@ workbench. Each entry gives:
   - A client extends the workbench through pragmas (profiles, layouts, operation kinds, cards, known MCP servers, form
     choices) and subclasses (image sources, Claude setups, writers, startup steps, manager hooks, code transfers,
     naming, worker exports, platforms), with its own `vendor.name` types.
+  - Since DEC-61 a client layout decides the root only while no folder is chosen in the image and `GTL_WORKBENCH_ROOT`
+    is not set; its other names hold on any root.
   - Client-shaped examples prove each point without client code.
 - **Context:** a client runs its sessions its own way, with its own Claude folder layout and platform needs.
 - **Reasoning:**
@@ -1076,6 +1080,8 @@ workbench. Each entry gives:
 - **When:** 2026-12-12.
 - **Status:** the packages do not ship with GT: they are loaded on demand from their own repository (DEC-58). Off
   by default holds for any image that loads them.
+  Since DEC-61 the enablement also owns the folder chosen for the workbench (`enableIn:`), and the Coder has a
+  Workbench folder… dropdown beside the toggle.
 - **From:** the user (all the code loaded in GT, the workbench not active by default; a setting that enables it, and a
   utility that enables it and refreshes the worlds so that the card appears or disappears; no other actions at startup,
   no other files). The design chose where it lives.
@@ -1849,3 +1855,110 @@ workbench. Each entry gives:
   `GtLWorkSessionViewsExamples>>#timelineToolCallsOnTheSamePixelsAreOneSpan`,
   `GtLWorkSessionViewsExamples>>#timelinePointerMeansTheToolCallUnderAFailedCallsWidenedPart`,
   `GtLWorkSessionViewsExamples>>#timelineTooltipFollowsALaneBuiltAgainUnderThePointer`.
+
+### DEC-61 The user chooses the workbench folder; it is saved with the image (2026-12-17)
+
+- **When:** 2026-12-17.
+- **From:** the user ("we need it to be customisable if the user would want to configure the workbench folder to a
+  different location"), who decided: the folder is stored in the image, with the enablement; an environment variable
+  overrides it at an image start; choosing another folder switches and keeps the old one; enabling offers the folder.
+- **Decision:**
+  - The folder of the image's workbench (its root) is decided in one place, `GtLWorkbenchRootChoice>>#layout`, in this
+    order: the folder that `GTL_WORKBENCH_ROOT` names at this image start; the folder chosen in this image
+    (`GtLWorkbenchEnablement>>#chosenRoot`, saved with the image, so a copy keeps it); the root of the code's layout
+    (`GtLWorkbenchLayout current`: `~/gt/workbench`, or the root of a client layout with a higher
+    `<gtLWorkbenchLayout: n>`). Whatever decides the root, the other names of the code's layout stay
+    (`GtLWorkbenchLayout>>#withRoot:`). `GtLWorkbench class>>#default` makes the image's workbench on that layout
+    (`GtLWorkbenchEnablement>>#workbenchLayout`).
+  - `GtLWorkbenchActivation enableIn: aPathOrFolder` enables on a folder, made when missing, and keeps it as the
+    choice (choosing the code's own root clears the choice). `GtLWorkbenchActivation root` answers the folder in use,
+    `rootChoice` what decided it; the Enablement view has a Folder row, the workbench's Layout view a "Root decided
+    by" row, and the home card's Workbench button names the folder in its tooltip.
+  - Enabled on another folder, `enableIn:` is a switch: the workbench is disabled there (`disable`: the manager
+    service stops keeping its port, the quit policy, the monitor stops, the lease is withdrawn), then a new
+    `GtLWorkbench` is made on the new root with the same environment, it becomes the image's (`GtLWorkbench`'s
+    `Default`, the enablement's activation through `GtLWorkbenchActivation>>#forWorkbench:`), and `enable` activates
+    it: its lease, a scan that reads the work sessions there, its monitor, and its own manager service from its own
+    settings. No file moves: the old folder keeps its work sessions and their files; the withdrawal of its lease removes
+    its `manager.lock`, and a disk measurement its monitor started before (a detached `du`) may still finish writing
+    `du.out` and `du.exit`. It can be chosen again, which makes a new workbench on it that reads it as usual. Once the
+    switch succeeded, the replaced workbench is deactivated again with a reason that names the new folder ("the
+    image's workbench moved to /second (chosen in this image): GtLWorkbenchActivation enableIn: '/workbench' switches
+    back"), which its open tools and its Layout view's "Root decided by" row show; a tool that fails on that
+    announcement does not undo the switch (`GtLWorkbenchEnablement>>#deactivateReplaced:`).
+  - After the disabling, the choice, the new workbench becoming the image's (`replaceWorkbenchBy:`) and `enable` are
+    one protected step (`GtLWorkbenchEnablement>>#failureOfSwitchingTo:choosing:`). When it fails (a step raises, or
+    another manager took the new folder's lease between the check and the acquire), the old choice and the old
+    workbench come back, enabled again when they were, and a workbench that was disabled keeps its reason ("the
+    workbench is disabled in this image…"); the dropped new workbench is stopped (manager service, monitor, lease)
+    and names no move; with no workbench made before the switch, none is the image's again
+    (`GtLWorkbenchEnablement>>#switchBackFrom:to:choice:enabled:`). The switch is refused with the reason.
+  - Refused with the reason (`GtLWorkbenchRootRefused`), with nothing changed (nothing chosen, nothing made, the
+    workbench enabled and active where it was): a relative path, a file, a folder inside the `sessions/` or `agents/`
+    of a workbench (`GtLWorkbenchRootChoice>>#refusalOf:`); while `GTL_WORKBENCH_ROOT` decides (the variable is
+    judged the same way: a refused one is not used, the chosen folder or the default decides, and the Folder row and
+    the dropdown say why); while operations run;
+    while work sessions of the current folder live (`GtLStopAll>>#liveWorkSessions`: they keep absolute paths of that
+    folder); while another live manager holds the new folder's lease (its usual `readOnlyReason`).
+  - At every image start (`GtLWorkbenchEnablement>>#resetAfterImageStart`: the activation is reset first, so the
+    saved monitor stops and the lease is a new one) and at an `enable` of a disabled workbench, the workbench follows
+    the folder decided now (`followTheRootChoice`): a start with `GTL_WORKBENCH_ROOT` moves to its folder, a later
+    start without it goes back to the chosen one; the workbench it replaces is deactivated (`useWorkbench:`: its
+    monitor, lease renewal and manager service stop), so a saved workbench never keeps writing in its old folder.
+  - The environment variables have one holder, the enablement (`GtLWorkbenchEnablement>>#environmentVariables`, nil
+    in the image: those of the VM session); every activation, also one for a workbench on another root, gets them
+    from it (`newActivationOn:`) and has none of its own.
+  - A start also makes the workbench's environment read the machine again (`GtLWorkbenchEnvironment>>#resetAfterImageStart`):
+    what it read of the saving machine (the inherited environment variables such as `HOME` and `PATH`, the account's
+    home, the image's folder, the temp folder, the platform; `fromThisMachine:read:`) is forgotten, so a copied
+    manager image gives its agents and session images this start's values. Values an example or a client gives
+    (`inheritedEnvironment:`, `agentHome:`, `managerDirectory:`, `privateDirectory:`, `platform:`) are kept apart in
+    `givenState` (`given:put:`, `givenAt:orRead:`) and stay. The five slots that cached these readings before are
+    gone, so loading this version into a manager image saved with them drops the saved readings (a Monticello load
+    migrates the other slots by name) and its next start reads the machine. This is older than the folder choice:
+    before it, a saved workbench kept the saving image's variables.
+  - The UI: the brief asked for the folder in "the home card's Enable", but there is none: while disabled the Start
+    section shows no card (DEC-43). So the form is a dropdown beside the enable toggle in the Coder of
+    `GtLWorkbenchActivation`, "Workbench folder…" (`GtLWorkbenchRootFormElement`): the folder in use and what decided
+    it, a field with that folder, what a typed folder holds ("a workbench with 3 work sessions", "a new folder…") or
+    why it is refused, and Enable, or Switch while enabled, whose note says that a switch disables the workbench on
+    the current folder and is refused while its work sessions or operations run. The toggle stays as it was and never
+    asks for a folder: it enables on the folder in use.
+  - **The manager agent folder.** A layout moved to another root (`withRoot:`) has its manager agent folder beside
+    that root, `<parent>/Claude-manager-<root name>`; the root of the code's layout keeps `~/gt/Claude-manager`, and
+    the setting `managerAgentFolder` (per root) still decides when set.
+- **Context:**
+  - The root was chosen in code only, by the layout pragma; `settings.json` is inside the root, so the choice cannot
+    live there.
+  - The manager agent folder was `~/gt/Claude-manager` for every root. Serving writes the entry `workbench` of its
+    `.mcp.json` with the serving manager's port (`GtLManagerAgent>>#prepareFolderForMcpPort:`): two manager images on
+    two roots with that default rewrote one entry, the last one served won, and the manager agent of the other talked
+    to the wrong manager. A probe with two workbenches sharing one manager agent folder, served on 8301 and 8302, left
+    one `.mcp.json` naming 8302 only.
+- **Reasoning:**
+  - In the image, not in a file: a file outside every root would be read by every image of the account; the choice
+    belongs to the one manager image, as the enablement does (DEC-43). The environment variable serves scripts and
+    builds without saving the image.
+  - Switch rather than move: installations and running session images hold absolute paths of their folder.
+  - Refusing while work sessions live, rather than leaving them behind: the next manager of the old folder would find
+    them, but this one would no longer manage them.
+  - The manager agent folder: a refusal when the folder names another manager's port was rejected (the user would
+    have to set a path first); a folder inside the root was rejected (the root's folders are the workbench's, swept and
+    listed). Beside the root is the simplest default
+    that differs per root and keeps today's folder for today's root.
+  - `GtLWorkbenchRootChoice` is an object so that the precedence, the folder judgement and the texts the UI shows
+    have one owner, with a view.
+- **Consequences:**
+  - It changes DEC-07: whether the workbench is enabled is no longer the only state saved with the image; the chosen
+    folder is saved too. It extends DEC-43 (the enablement owns the choice) and DEC-39 (a client layout decides the
+    root only when nothing is chosen and the variable is not set).
+  - A manager image built for another root needs no change of the build: start it with `GTL_WORKBENCH_ROOT`, or call
+    `enableIn:` once in it.
+  - A workbench on a chosen folder starts a manager agent folder of its own: the user's edits of
+    `~/gt/Claude-manager` stay with the default root.
+- **In the code:** `GtLWorkbenchRootChoice`, `GtLWorkbenchRootRefused`, `GtLWorkbenchEnablement>>#enableIn:`,
+  `#refusalToMoveTo:`, `#failureOfSwitchingTo:choosing:`, `#switchBackFrom:to:choice:enabled:`, `#useWorkbench:`,
+  `#followTheRootChoice`, `GtLWorkbenchEnvironment>>#resetAfterImageStart`, `GtLWorkbenchActivation class>>#enableIn:`,
+  `#root`, `#gtWorkbenchFolderFor:`, `GtLWorkbenchLayout>>#withRoot:`, `GtLWorkbenchRootFormElement`.
+- **Examples:** `GtLWorkbenchRootChoiceExamples` (all sixteen),
+  `GtLWorkbenchRegistryExamples>>#aClientLayoutIsTheLayoutTheManagerStartsWith`.

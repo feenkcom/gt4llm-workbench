@@ -1,5 +1,5 @@
 "
-I know where a workbench keeps its files, so that the folder structure is defined in one place: sessions/, agents/, downloads/, exports/, registry/, measurements/, backups/ and trash/ under the root, its files (settings.json, manager.lock, categories.json, checkpoints.json, journal.jsonl), and the manager's own agent folder outside the root. A client may give another default root with a class-side method marked <gtLWorkbenchLayout: n> of a higher n.
+I know where a workbench keeps its files, so that the folder structure is defined in one place: sessions/, agents/, downloads/, exports/, registry/, measurements/, backups/ and trash/ under the root, its files (settings.json, manager.lock, categories.json, checkpoints.json, journal.jsonl), and the manager's own agent folder outside the root. A client may give another default root with a class-side method marked <gtLWorkbenchLayout: n> of a higher n; the image's workbench may be on another root still (GtLWorkbenchRootChoice), with my other names (withRoot:).
 "
 Class {
 	#name : 'GtLWorkbenchLayout',
@@ -99,6 +99,11 @@ GtLWorkbenchLayout >> folderLike: aFileReference for: aNameForm [
 ]
 
 { #category : 'testing' }
+GtLWorkbenchLayout >> hasDefaultManagerAgentFolder [
+	^ managerAgentFolder isNil
+]
+
+{ #category : 'testing' }
 GtLWorkbenchLayout >> isLink: aFileReference [
 	^ aFileReference isSymlink
 ]
@@ -122,9 +127,10 @@ GtLWorkbenchLayout >> leaseFile [
 
 { #category : 'accessing' }
 GtLWorkbenchLayout >> managerAgentFolder [
+	"Outside the root. By default under the home, for the root of the code's layout; a layout moved to another root has its own beside that root (withRoot:)."
+
 	^ managerAgentFolder
-		ifNil: [ managerAgentFolder := FileLocator home asFileReference / 'gt'
-					/ 'Claude-manager' ]
+		ifNil: [ FileLocator home asFileReference / 'gt' / 'Claude-manager' ]
 ]
 
 { #category : 'accessing' }
@@ -184,4 +190,15 @@ GtLWorkbenchLayout >> trashDirectory [
 	"Delete renames a session folder here first: the row leaves the scan at once and stray writers cannot resurrect it."
 
 	^ root / 'trash'
+]
+
+{ #category : 'copying' }
+GtLWorkbenchLayout >> withRoot: aDirectory [
+	"The same names on another root. Its manager agent folder is beside that root (Claude-manager-<root name>), since the manager agent's .mcp.json names one manager's port: two managers on two roots never share it. The same root answers myself."
+
+	aDirectory = root ifTrue: [ ^ self ].
+	^ self copy
+		root: aDirectory;
+		managerAgentFolder: aDirectory parent / ('Claude-manager-' , aDirectory basename);
+		yourself
 ]

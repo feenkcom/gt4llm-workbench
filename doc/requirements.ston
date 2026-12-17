@@ -416,6 +416,36 @@
 		#text : 'The Timeline of a long session (hundreds of turns, thousands of tool calls) opens and follows the agent without keeping the UI busy: each lane draws its bars in one element, and the labels of its bars are computed only when they are shown. Bars of one kind that overlap on a lane are drawn as one bar, each at least three pixels wide, without a gap the bars do not leave; a failed tool call stays visible over the tool calls. The tooltip and the click are those of the bars whose time lies in the pointer\'s pixel column, of the topmost kind there, else of the bar nearest to it in the bar drawn there: one bar keeps its tooltip and the object its click opens, also inside a dense stretch; several (tool calls or turns that start in one column) are counted in one tooltip with their time and the first few, and a click opens the list of their objects. The tooltip shows after GT\'s tooltip delay, follows the pointer from bar to bar at once, hides after GT\'s hide delay when the pointer leaves the bars, and when the lanes are built again under it, stays for the same things, switches to other bars at once, or hides when nothing lies there.'
 	},
 	{
+		#id : 'agent-workbench/request-16.1',
+		#title : 'The user chooses the workbench folder',
+		#text : 'The workbench folder can be another folder than ~/gt/workbench: enabling in a folder (GtLWorkbenchActivation enableIn:, or the Workbench folder… dropdown of the Coder of GtLWorkbenchActivation) makes the folder when missing, enables the workbench there and keeps the folder as the choice of this image, saved with it; a copy of the image keeps it. Without a choice the folder is the root of the code\'s layout, which a client layout may decide; a chosen folder keeps that layout\'s other names. GtLWorkbenchActivation root answers the folder in use.'
+	},
+	{
+		#id : 'agent-workbench/request-16.2',
+		#title : 'GTL_WORKBENCH_ROOT names the folder for one image start',
+		#text : 'The environment variable GTL_WORKBENCH_ROOT at an image start names the workbench folder over the folder chosen in the image, which stays chosen: a start without the variable goes back to it. A start that changes the folder deactivates the workbench saved on the old one (its monitor and lease stop), whose open tools say where the workbench went. The variable is checked like a typed folder: a refused one is not used, the chosen folder or the default decides, and the folder shown says why. While the variable decides, choosing another folder is refused with the reason.'
+	},
+	{
+		#id : 'agent-workbench/request-16.3',
+		#title : 'Choosing another folder switches and keeps the old one',
+		#text : 'Choosing another folder while the workbench is enabled disables it on the current folder and enables it on the new one: an empty folder, or a workbench there that is read as usual with its work sessions. No file moves: the old folder keeps its work sessions and their files (only its manager.lock is removed; a disk measurement started before may still finish writing its files) and can be chosen again. The switch is refused with the reason, and nothing changes, while work sessions of the current folder run, while operations run, and while another live manager holds the new folder. A switch that fails on the new folder (another manager took its lease meanwhile, or the enabling fails) puts the old choice back and enables the old folder again, with the reason.'
+	},
+	{
+		#id : 'agent-workbench/request-16.4',
+		#title : 'A workbench folder is checked before it is used',
+		#text : 'A workbench folder is an absolute path of a folder, or a path in the home of the account (~/…); a relative path, a file, and a folder inside the work sessions or agent folders of a workbench are refused with the reason, and nothing changes.'
+	},
+	{
+		#id : 'agent-workbench/request-16.5',
+		#title : 'Enabling offers the folder',
+		#text : 'The Workbench folder… dropdown beside the enable toggle in the Coder of GtLWorkbenchActivation shows the folder in use and what decided it, offers that folder (~/gt/workbench by default), says what a typed folder holds (a workbench and its number of work sessions, or a new folder) or why it is refused, and enables there. While the workbench is enabled its button is Switch, and it says that a switch disables the workbench on the current folder and is refused while work sessions or operations run. The toggle never asks for a folder.'
+	},
+	{
+		#id : 'agent-workbench/request-16.6',
+		#title : 'Each workbench folder has its own manager agent folder',
+		#text : 'The manager agent folder of a workbench on a folder other than the root of the code\'s layout is beside that folder (Claude-manager-<folder name>), so that two manager images on two folders never write one .mcp.json with each other\'s port; the root of the code\'s layout keeps ~/gt/Claude-manager, and the setting managerAgentFolder still decides when it is set.'
+	},
+	{
 		#id : 'agent-workbench/rule-1',
 		#title : 'A spec, not a profile name',
 		#text : 'Rule 1 of the design rules in PLAN.md.'

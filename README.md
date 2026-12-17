@@ -68,6 +68,23 @@ GtLWorkbenchActivation enable
 
 The Work sessions card then appears in GT's Start section, and New session… opens the form.
 
+The workbench keeps its work sessions in a folder, `~/gt/workbench` by default. To use another one, enable it there,
+from the Workbench folder… dropdown beside the toggle in the Coder of `GtLWorkbenchActivation`, or in a Playground:
+
+```smalltalk
+GtLWorkbenchActivation enableIn: '/path/to/workbench'
+```
+
+The folder is made when missing, and an existing workbench there is read with its work sessions. The choice is saved
+with the image; `GtLWorkbenchActivation root` answers the folder in use. Choosing another folder later switches: the
+workbench is disabled on the current folder and enabled on the new one. The current folder keeps its work sessions
+and their files; only its `manager.lock` is removed (a disk measurement started before may still finish writing its
+files). The switch is refused while work sessions or operations of the current folder run; a switch that fails on the
+new folder goes back to the current one. When the environment variable `GTL_WORKBENCH_ROOT` is set at an image start,
+it names the folder for that start; it is checked like a typed folder, and when refused the chosen folder (or the
+default) is used and the Folder row of the Enablement view and the dropdown say why. A workbench on another folder than `~/gt/workbench` has its
+manager agent folder beside it (`Claude-manager-<folder name>`), unless the setting `managerAgentFolder` names one.
+
 ## For developers
 
 `doc/` has the plan of the current application (`PLAN.md`), the decisions (`DECISIONS.md`), how to work on it

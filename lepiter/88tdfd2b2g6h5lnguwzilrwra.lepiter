@@ -205,7 +205,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.738407+01:00"
+						"dateAndTimeString" : "2026-12-17T14:39:13.126428+02:00"
 					}
 				},
 				"uid" : {
@@ -215,7 +215,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Enabling and disabling\n\nThe code can be part of GT while the workbench does nothing. {{gtClass:GtLWorkbenchEnablement}} is that setting: image-level, saved with the image, off by default. Its façade is the class side of {{gtClass:GtLWorkbenchActivation}}:\n- `isEnabled`;\n- `enable`: registers the startup handler, activates the image's workbench (lease, trash sweep, scan, monitor, the manager service of the settings) and shows the card in every open world;\n- `enableAtNextStart`: for a build script that saves the image; the workbench activates at the next start;\n- `disable`: stops the manager service (keeping its port), applies the quit policy, stops the monitor, withdraws the lease of the root (every writer then refuses with the reason), unregisters the startup handler and hides the card. Refused while operations run or while a disabling runs; it answers what is left running;\n- `disableStoppingOperations`: cancels the running operations first."
+				"string" : "# Enabling and disabling\n\nThe code can be part of GT while the workbench does nothing. {{gtClass:GtLWorkbenchEnablement}} is that setting: image-level, saved with the image, off by default. Its façade is the class side of {{gtClass:GtLWorkbenchActivation}}:\n- `isEnabled`;\n- `enable`: registers the startup handler, activates the image's workbench (lease, trash sweep, scan, monitor, the manager service of the settings) and shows the card in every open world;\n- `enableIn:`: enables on a folder of the user's choice, made when missing, kept as the image's choice ({{gtClass:GtLWorkbenchRootChoice}}: `GTL_WORKBENCH_ROOT` at an image start, else the chosen folder, else `~/gt/workbench` or a client layout's root). On an enabled workbench it switches folders: refused with {{gtClass:GtLWorkbenchRootRefused}} while work sessions or operations of the current folder run, while the variable decides, and while another live manager holds the new folder; no file moves (the old folder keeps its work sessions and their files, only its `manager.lock` is removed), and a switch that fails after the disabling goes back to the old folder. The Coder's Workbench folder… dropdown ({{gtClass:GtLWorkbenchRootFormElement}}) offers it; the toggle never asks for a folder;\n- `root`, `rootChoice`: the folder in use, and what decided it;\n- `enableAtNextStart`: for a build script that saves the image; the workbench activates at the next start;\n- `disable`: stops the manager service (keeping its port), applies the quit policy, stops the monitor, withdraws the lease of the root (every writer then refuses with the reason), unregisters the startup handler and hides the card. Refused while operations run or while a disabling runs; it answers what is left running;\n- `disableStoppingOperations`: cancels the running operations first."
 			},
 			{
 				"__type" : "pharoSnippet",

@@ -177,7 +177,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.579403+01:00"
+						"dateAndTimeString" : "2026-12-17T14:39:13.107738+02:00"
 					}
 				},
 				"uid" : {
@@ -187,7 +187,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The root folder\n\nA workbench owns one root, `~/gt/workbench` by default ({{gtClass:GtLWorkbenchLayout}}):\n\n- `manager.lock`: the lease, which says which manager may write here.\n- `settings.json`: the workbench settings.\n- `categories.json`, `checkpoints.json`, `journal.jsonl`: the session groups, the Epicea checkpoints, the workbench journal.\n- `sessions/<name>/`: one work session, with `session.json`, `startup.st`, `startup-status.json`, `journal.jsonl`, `logs/`, `changes/` and the installation in `image/`.\n- `agents/<name>/`: the agent folders the workbench created.\n- `downloads/`, `exports/`: GT releases, installers and the ACP adapter; the workbench code a session image loads.\n- `registry/`: the hook records the agents drop.\n- `measurements/`, `backups/`, `trash/`: resource measurements, copies of older-format files, folders being deleted.\n\nThe manager's own agent folder is outside the root (`~/gt/Claude-manager` by default). Everything the manager needs after a restart is a file here, so the manager image is never saved for the workbench's sake."
+				"string" : "# The root folder\n\nA workbench owns one root, `~/gt/workbench` by default ({{gtClass:GtLWorkbenchLayout}}). The image may choose another folder ({{gtMethod:GtLWorkbenchActivation class>>#enableIn:}}), saved with it, and `GTL_WORKBENCH_ROOT` names one for an image start ({{gtClass:GtLWorkbenchRootChoice}}). Under the root:\n\n- `manager.lock`: the lease, which says which manager may write here.\n- `settings.json`: the workbench settings.\n- `categories.json`, `checkpoints.json`, `journal.jsonl`: the session groups, the Epicea checkpoints, the workbench journal.\n- `sessions/<name>/`: one work session, with `session.json`, `startup.st`, `startup-status.json`, `journal.jsonl`, `logs/`, `changes/` and the installation in `image/`.\n- `agents/<name>/`: the agent folders the workbench created.\n- `downloads/`, `exports/`: GT releases, installers and the ACP adapter; the workbench code a session image loads.\n- `registry/`: the hook records the agents drop.\n- `measurements/`, `backups/`, `trash/`: resource measurements, copies of older-format files, folders being deleted.\n\nThe manager's own agent folder is outside the root: `~/gt/Claude-manager` for `~/gt/workbench`, and `Claude-manager-<folder name>` beside any other root, so two managers never share it. Everything the manager needs after a restart is a file here, so the manager image is never saved for the workbench's sake."
 			},
 			{
 				"__type" : "textSnippet",

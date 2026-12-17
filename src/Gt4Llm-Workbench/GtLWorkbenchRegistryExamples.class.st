@@ -54,8 +54,11 @@ GtLWorkbenchRegistryExamples >> aClientKindLoadedAfterTheWorkbenchExistsIsOffere
 { #category : 'examples - client layout' }
 GtLWorkbenchRegistryExamples >> aClientLayoutIsTheLayoutTheManagerStartsWith [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-2.1 a client package that adds a class-side layout method with a higher <gtLWorkbenchLayout: n> chooses the layout of the workbench the image starts (GtLWorkbench default), without core edits; once the client removes it, the default layout is back'>
-	| aLayout |
+	<gtLRequirement: 'agent-workbench/client-2.1 agent-workbench/request-16.1 a client package that adds a class-side layout method with a higher <gtLWorkbenchLayout: n> chooses the layout of the workbench the image starts (GtLWorkbench default), without core edits; once the client removes it, the default layout is back. Without a folder chosen in the image or named by GTL_WORKBENCH_ROOT, the client layout decides the root too'>
+	| aLayout anEnablement |
+	anEnablement := GtLWorkbenchEnablement new
+			environmentVariables: Dictionary new;
+			yourself.
 	self
 		assert: GtLWorkbenchLayout current root
 		equals: GtLWorkbenchLayout default root.
@@ -66,14 +69,15 @@ GtLWorkbenchRegistryExamples >> aClientLayoutIsTheLayoutTheManagerStartsWith [
 		sessionsFolderName: ''client_sessions'';
 		yourself'
 		classified: 'examples - client layout'.
-	aLayout := GtLWorkbenchLayout current.
+	aLayout := (GtLWorkbenchActivation
+			useEnablement: anEnablement
+			during: [ GtLWorkbench newDefault ]) layout.
 	self assert: aLayout sessionsFolderName equals: 'client_sessions'.
 	self assert: aLayout root basename equals: 'client' ]
 		ensure: [ GtLWorkbenchLayout class removeSelectorSilently: #exampleClientLayout ].
 	self
-		assert: GtLWorkbenchLayout current root
+		assert: anEnablement workbenchLayout root
 		equals: GtLWorkbenchLayout default root.
-	self assert: (GtLWorkbench class >> #default sendsSelector: #current).
 	^ aLayout
 ]
 
