@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 GtLSendPromptTool >> description [
-	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. An agent in Terminal that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); an agent through ACP that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
+	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. The prompt must not be empty. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. An agent in Terminal that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); an agent through ACP that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (an empty prompt, not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
 ]
 
 { #category : 'executing' }
@@ -50,9 +50,16 @@ GtLSendPromptTool >> newConversationDescription [
 
 { #category : 'executing' }
 GtLSendPromptTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
+	"An empty prompt is refused: it would only continue the conversation without a message, and lastAnswer would still answer the previous turn."
+
 	^ self
 		workSessionIn: aToolCall
-		ifFound: [ :aWorkSession | self outcomeOf: (aWorkSession launch: (self launchFrom: aToolCall arguments)) ]
+		ifFound: [ :aWorkSession | 
+			((aToolCall arguments at: 'prompt' ifAbsent: [ '' ]) ifNil: [ '' ]) trimBoth
+				ifEmpty: [ ^ GtLWorkbenchToolProblem
+						workSession: aWorkSession
+						reason: 'sendPrompt refused: the prompt is empty; give the message to the agent' ].
+			self outcomeOf: (aWorkSession launch: (self launchFrom: aToolCall arguments)) ]
 ]
 
 { #category : 'magritte' }
@@ -61,7 +68,7 @@ GtLSendPromptTool >> promptDescription [
 	^ MAStringDescription new
 		label: 'Prompt';
 		accessor: #prompt;
-		comment: 'The message to the agent.';
+		comment: 'The message to the agent; not empty.';
 		beRequired
 ]
 

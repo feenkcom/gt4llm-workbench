@@ -225,7 +225,7 @@ GtLWorkbenchLifecycleExamples >> clientStepPackageIsBootstrapped [
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> continueFromStoppedStartsTheImageThenContinuesTheConversation [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-9 Continue on a Stopped row is one relaunch: it starts the image, then continues the last conversation on the new image''s MCP service; resumed without a prompt, the agent waits for one'>
+	<gtLRequirement: 'agent-workbench/client-9 Start and continue on a Stopped row is one relaunch: it starts the image, then continues the last conversation on the new image''s MCP service; resumed without a prompt, the agent waits for one'>
 	| aWorkSession aConversation aKind theLabels anOperation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aConversation := aWorkSession currentConversation.
@@ -365,6 +365,41 @@ GtLWorkbenchLifecycleExamples >> createSubmittedTwiceMakesOneSession [
 	self assert: aWorkbench capacity admitted isEmpty.
 	self assert: aWorkSession stopAgent isDone.
 	^ anAgain
+]
+
+{ #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> createdDateIsTheViewersLocalDate [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-14.1 the Created date of a work session is the day in the viewer''s zone: a session created by a manager in another zone shows the local day of that instant in its row and the workbench Table'>
+	| aWorkSession aLocal aFile aJson aSecond aRead |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aLocal := DateAndTime
+			year: 2026
+			month: 12
+			day: 3
+			hour: 1
+			minute: 0
+			second: 0.
+	aFile := aWorkSession directory / GtLWorkSessionDescriptor fileName.
+	aJson := NeoJSONReader fromString: aFile contents.
+	aJson at: 'created' put: (aLocal offset: aLocal offset - 5 hours) printString.
+	aFile
+		ensureDelete;
+		writeStreamDo: [ :aStream | aStream nextPutAll: (NeoJSONWriter toString: aJson) ].
+	aSecond := GtLWorkbench
+			root: aWorkSession workbench layout root
+			environment: aWorkSession workbench environment.
+	aSecond refresh.
+	aRead := aSecond workSessionNamed: aWorkSession name.
+	self assert: aRead created asDate yyyymmdd equals: '2026-12-02'.
+	self assert: aRead createdDate yyyymmdd equals: '2026-12-03'.
+	self
+		assert: ((GtLWorkSessionRowElement new workSession: aRead) detailsText
+				includesSubstring: '2026-12-03').
+	self
+		assert: (GtLWorkbenchExamples new tableCell: 'Created' of: aRead)
+		equals: '3 December 2026'.
+	^ aRead
 ]
 
 { #category : 'examples - hooks' }
@@ -1053,6 +1088,22 @@ GtLWorkbenchLifecycleExamples >> servicesAreStartedByTheImageOnly [
 	^ aService
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> sessionImageRunsInItsWorkSessionFolder [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-2.3 the session image runs with its work session''s folder, which holds its copy, as its working directory, so that relative paths resolve to the copy and never to the main installation'>
+	| aWorkSession aRunner |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aRunner := aWorkSession environment processRunner.
+	self
+		assert: (aRunner
+				workingDirectoryOf: aWorkSession imageController imageProcess identity pid)
+		equals: aWorkSession directory fullName.
+	self
+		assert: (aWorkSession installation directory isContainedBy: aWorkSession directory).
+	^ aWorkSession
+]
+
 { #category : 'examples - stop' }
 GtLWorkbenchLifecycleExamples >> shutdownOfACrashedImageSaysTheImageIsNotRunning [
 	<gtExample>
@@ -1238,7 +1289,7 @@ GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> stopStepsAreBuiltByTheImageStopStepBuilderNotByTheWorkSession [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 the steps of Stop image, Kill image and Shut down are built by one step builder, GtLImageStopStepBuilder, and those of Start image, Retry and Continue by GtLImageStartStepBuilder; the registry kinds ask them, and the work session keeps its state, its facts and the controllers the steps use'>
+	<gtLRequirement: 'agent-workbench/client-10.1 the steps of Stop image, Kill image and Shut down are built by one step builder, GtLImageStopStepBuilder, and those of Start image, Retry, and Start and continue by GtLImageStartStepBuilder; the registry kinds ask them, and the work session keeps its state, its facts and the controllers the steps use'>
 	| aWorkSession aStop theLabels |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aStop := GtLImageStopStepBuilder workSession: aWorkSession.
@@ -1461,12 +1512,15 @@ GtLWorkbenchLifecycleExamples >> updateWhoseNewImageFailsToStartKeepsTheCarriedW
 { #category : 'examples - views' }
 GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurrentConversation [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.7 (found by the live check): the Table''s Context and Output tokens come from the current conversation''s activity snapshot, a dictionary the descriptor keeps; a work session without a conversation shows them empty'>
+	<gtLRequirement: 'agent-workbench/client-3.7 (found by the live check): the Table''s Context and Output tokens come from the current conversation''s activity snapshot, a dictionary the descriptor keeps; a work session without a conversation shows a dash for them; both read compact, as the cards show them'>
 	| aWorkSession aWorkbench aConversation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
 	self
-		assert: (aWorkbench activityValueAt: 'contextSize' of: aWorkSession)
+		assert: (GtLWorkbenchExamples new tableCell: 'Context' of: aWorkSession)
+		equals: '—'.
+	self
+		assert: (GtLWorkbenchExamples new tableCell: 'Output tokens' of: aWorkSession)
 		equals: '—'.
 	aConversation := GtLAgentConversation
 			fromDictionary: (Dictionary new
@@ -1475,7 +1529,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 					at: 'activity'
 						put: (Dictionary new
 								at: 'contextSize' put: 22072;
-								at: 'outputTokens' put: 4;
+								at: 'outputTokens' put: 14490;
 								yourself);
 					at: 'runs'
 						put: {Dictionary new
@@ -1490,11 +1544,11 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 	aWorkSession agent setWorkSession: aWorkSession conversations: {aConversation}.
 	self assert: aWorkSession currentConversation == aConversation.
 	self
-		assert: (aWorkbench activityValueAt: 'contextSize' of: aWorkSession)
-		equals: 22072.
+		assert: (GtLWorkbenchExamples new tableCell: 'Context' of: aWorkSession)
+		equals: '22.1k tokens'.
 	self
-		assert: (aWorkbench activityValueAt: 'outputTokens' of: aWorkSession)
-		equals: 4.
+		assert: (GtLWorkbenchExamples new tableCell: 'Output tokens' of: aWorkSession)
+		equals: '14.5k'.
 	^ aWorkbench gtWorkSessionsFor: GtPhlowEmptyView new
 ]
 

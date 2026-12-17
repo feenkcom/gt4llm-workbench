@@ -294,7 +294,8 @@ GtLWorkSessionAgentExamples >> agentRenameWinsWhenTheUserGaveNoTitle [
 	aTranscript
 		writeStreamDo: [ :aStream | 
 			aStream
-				nextPutAll: '{"type":"user","timestamp":"2026-12-02T10:00:00Z","message":{"role":"user","content":"Find why the parser test is flaky"}}';
+				nextPutAll: '{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 0)
+						, '","message":{"role":"user","content":"Find why the parser test is flaky"}}';
 				lf;
 				nextPutAll: '{"type":"custom-title","customTitle":"Flaky parser"}';
 				lf ].
@@ -544,6 +545,21 @@ GtLWorkSessionAgentExamples >> chosenClaudeFolderHoldsTheTrustAndTheTranscripts 
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self assert: (aTrustFile isTrusted: aWorkSession agentFolder directory) not.
 	^ aTrustFile
+]
+
+{ #category : 'examples' }
+GtLWorkSessionAgentExamples >> claudeSessionIdIsMadeBeforeTheLaunch [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-1.1 the manager makes a Claude conversation''s id before the launch and gives it to Claude with --session-id: the id is known before the agent runs, never discovered afterwards'>
+	| aWorkSession aConversation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aConversation := aWorkSession currentConversation.
+	self assert: aConversation identityMode equals: #preAssigned.
+	self assert: aConversation conversationId notNil.
+	self
+		assert: ((GtLWorkbenchExamples new commandLineOf: aWorkSession)
+				includesSubstring: '--session-id ''' , aConversation conversationId , '''').
+	^ aWorkSession
 ]
 
 { #category : 'examples - claude' }

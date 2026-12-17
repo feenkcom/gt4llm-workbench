@@ -1,5 +1,5 @@
 "
-I build the steps that launch the agent of a work session for New conversation, Continue the conversation, Continue and Create: a pending run, the launch mode's start steps, which record the outcome, and the manager hooks after the launch. A run still pending when the operation ends is recorded as failed. Continuing a live run whose launch mode takes prompts (ACP) sends the prompt into that run instead of launching a new one.
+I build the steps that launch the agent of a work session for New conversation, Continue the conversation, Start and continue, and Create: a pending run, the launch mode's start steps, which record the outcome, and the manager hooks after the launch. A run still pending when the operation ends is recorded as failed. Continuing a live run whose launch mode takes prompts (ACP) sends the prompt into that run instead of launching a new one.
 "
 Class {
 	#name : 'GtLAgentStartStepBuilder',

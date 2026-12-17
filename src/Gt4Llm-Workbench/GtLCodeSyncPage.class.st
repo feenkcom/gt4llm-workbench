@@ -77,7 +77,7 @@ GtLCodeSyncPage >> gtCodeSyncsFor: aView [
 
 { #category : 'testing' }
 GtLCodeSyncPage >> isCurrent: aCodeSync [
-	^ workSession spec codeSync class == aCodeSync class
+	^ workSession spec codeSync isSameChoiceAs: aCodeSync
 ]
 
 { #category : 'accessing' }

@@ -77,6 +77,22 @@ GtLCodexAgentKind >> acpClientClassName [
 	^ 'GtLACPCodexClient'
 ]
 
+{ #category : 'data locations' }
+GtLCodexAgentKind >> awaitedTranscriptFileOf: aConversation in: aWorkSession [
+	"Codex files the rollout of a session under the day it started: the conversation's session started in one of its runs, so only the day folders since its first run started are looked at, and at most the week up to tomorrow (GtLCodexHome>>#dayFoldersFrom:to:): the rollout of a first run older than that is not found."
+
+	| theStarts |
+	theStarts := aConversation runs
+			collect: [ :each | each startedAt ]
+			thenReject: [ :each | each isNil ].
+	theStarts
+		ifEmpty: [ ^ self transcriptFileFor: aConversation conversationId in: aWorkSession ].
+	^ (GtLCodexHome on: (self codexHomeIn: aWorkSession))
+		rolloutOf: aConversation conversationId
+		since: theStarts min
+		until: aWorkSession now
+]
+
 { #category : 'identity' }
 GtLCodexAgentKind >> capturedIdentityOf: aRun in: aWorkSession [
 	"Without a SessionStart hook record (the user has not trusted the hooks): the oldest session of the Codex home that started in the agent folder since the launch, of an id no other conversation of the workbench has."

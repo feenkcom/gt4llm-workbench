@@ -267,8 +267,7 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 				label: 'Open the Chat tab';
 				onChildFromBlock: [ :anElement | (anElement query // BrTab) all detect: [ :each | each label asString = 'Chat' ] ] ].
 	aScripter pulseUntilReady.
-	theTurns := (aScripter element query // GtLFullChatElement) anyOne
-			turnElements.
+	theTurns := (aScripter element query // GtLFullChatElement) anyOne turnElements.
 	self assert: theTurns size equals: 2.
 	self
 		assert: theTurns first promptString
@@ -276,7 +275,8 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 	self
 		assert: theTurns first answerString
 		equals: 'Fixed: the filter now keeps the example frames.'.
-	self assert: (theTurns first workString endsWith: '1 failed · 30 s').
+	self assert: (theTurns first workString endsWith: '1 failed').
+	self assert: (theTurns first answerCaptionString includesSubstring: ' · 30 s').
 	self assert: theTurns second answerString equals: 'working…'.
 	aScripter
 		clickStep: [ :s | 
@@ -297,7 +297,6 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 				collect: [ :each | each label asString ]) asArray includes: 'Tool calls').
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
-
 ]
 
 { #category : 'support' }
@@ -693,7 +692,7 @@ GtLWorkbenchScripterExamples >> formSavesTheImageWhenItStopsByDefault [
 { #category : 'tool' }
 GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the toolbar and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Continue with a continuable conversation; Gather, Sync and Shut down are offered where the registry allows them; a running image offers Kill image; the toolbar keeps the frequent kinds (Stop agent, Continue); the Lifecycle dropdown offers the lifecycle kinds the state allows'>
+	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the toolbar and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Start and continue with a continuable conversation; Gather, Sync and Shut down are offered where the registry allows them; a running image offers Kill image; the toolbar keeps the frequent kinds (Stop agent, Start and continue); the Lifecycle dropdown offers the lifecycle kinds the state allows'>
 	| aWorkSession aScripter aHeader theLaunchIds |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := self toolOn: aWorkSession.
@@ -1992,8 +1991,10 @@ GtLWorkbenchScripterExamples >> quitPolicyToggleWritesSettings [
 
 { #category : 'examples - chat' }
 GtLWorkbenchScripterExamples >> readyTranscriptLines [
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","message":{"role":"user","content":"Reply with the word READY and nothing else."}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:05Z","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"READY"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'}
+	^ {'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 0)
+			, '","message":{"role":"user","content":"Reply with the word READY and nothing else."}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 5)
+			, '","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"READY"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'}
 ]
 
 { #category : 'examples - agent properties' }
@@ -2581,11 +2582,12 @@ GtLWorkbenchScripterExamples >> transcriptLinesUsingContexts: theTokenCounts [
 GtLWorkbenchScripterExamples >> transcriptLinesUsingModelsAndContexts: theModelsAndCounts [
 	"One prompt, then an answer per model and count whose usage puts the context at that count."
 
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","message":{"role":"user","content":"Read the sources."}}'}
+	^ {'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 0)
+			, '","message":{"role":"user","content":"Read the sources."}}'}
 		, (theModelsAndCounts
 				collectWithIndex: [ :aModelAndCount :anIndex | 
-					'{"type":"assistant","timestamp":"2026-12-02T10:00:0' , anIndex printString
-						, 'Z","message":{"id":"m' , anIndex printString , '","model":"'
+					'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: anIndex)
+						, '","message":{"id":"m' , anIndex printString , '","model":"'
 						, aModelAndCount key
 						, '","content":[{"type":"text","text":"Read."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":'
 						, (aModelAndCount value - 10) printString , '}}}' ])

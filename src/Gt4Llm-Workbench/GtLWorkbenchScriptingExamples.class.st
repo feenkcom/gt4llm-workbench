@@ -145,7 +145,7 @@ GtLWorkbenchScriptingExamples >> aWaitAcrossADisableEndsWithTheDisabling [
 { #category : 'examples - agent' }
 GtLWorkbenchScriptingExamples >> aWorkSessionWithoutAnAgentSaysSo [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 no agent is one object, GtLNoAgentLaunchMode, also for the Image only profile; every agent call of a work session without an agent answers that it has no agent, in every state: pendingRequestsThen: sendPrompt: resumeAgent: answerPermission: stopAgent, Continue and the waits for an agent state; its request offers none of the choices of Claude Code'>
+	<gtLRequirement: 'agent-workbench/request-10.7 no agent is one object, GtLNoAgentLaunchMode, also for the Image only profile; every agent call of a work session without an agent answers that it has no agent, in every state: pendingRequestsThen: sendPrompt: resumeAgent: answerPermission: stopAgent, Start and continue, and the waits for an agent state; its request offers none of the choices of Claude Code'>
 	| aWorkbench aRequest aWorkSession aReason theRunning theStopped |
 	aWorkbench := self workbench.
 	aRequest := aWorkbench newRequest
@@ -840,7 +840,7 @@ GtLWorkbenchScriptingExamples >> runningWorkSession [
 { #category : 'examples - agent' }
 GtLWorkbenchScriptingExamples >> sendAPromptAndContinue [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 sendPrompt: is what sending a prompt to a work session means: it continues the current conversation when the state allows it, starting a stopped image first (Continue), and is refused with the reason while a Claude in Terminal run is alive'>
+	<gtLRequirement: 'agent-workbench/request-10.7 sendPrompt: is what sending a prompt to a work session means: it continues the current conversation when the state allows it, starting a stopped image first (Start and continue), and is refused with the reason while a Claude in Terminal run is alive'>
 	| aWorkSession aRefused aResume aContinue |
 	aWorkSession := self runningWorkSession.
 	aRefused := aWorkSession sendPrompt: 'Also run the parser examples.'.

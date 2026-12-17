@@ -98,13 +98,14 @@ GtLOperationKind class >> continueFromStopped [
 	<gtLWorkbenchOperationKind: 85>
 	^ (self
 		key: #continueFromStopped
-		label: 'Continue'
+		label: 'Start and continue'
 		states: #(#stopped))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
 		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLImageStartStepBuilder workSession: aWorkSession) addStartImageStepsTo: anOperation.
+			(GtLImageStartStepBuilder workSession: aWorkSession)
+				addStartImageStepsTo: anOperation.
 			(GtLAgentStartStepBuilder workSession: aWorkSession)
 				addLaunchStepsTo: anOperation
 				launch: anAgentLaunch ];
@@ -352,7 +353,7 @@ GtLOperationKind class >> resumeAfterSelfUpdate [
 	<gtLWorkbenchOperationKind: 97>
 	^ (self
 		key: #resumeAfterSelfUpdate
-		label: 'Continue after a self-update'
+		label: 'Resume after a self-update'
 		states: #(#adopted))
 		builder: [ :anOperation :aWorkSession :theArguments | 
 			(GtLImageStartStepBuilder workSession: aWorkSession)

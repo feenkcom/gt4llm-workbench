@@ -179,6 +179,13 @@ GtLAgentKind >> addVariablesTo: anAgentEnvironment [
 	
 ]
 
+{ #category : 'data locations' }
+GtLAgentKind >> awaitedTranscriptFileOf: aConversation in: aWorkSession [
+	"The transcript of aConversation, which has an id but had no transcript yet when it got it; asked at every read until it is there."
+
+	^ self transcriptFileFor: aConversation conversationId in: aWorkSession
+]
+
 { #category : 'conversations' }
 GtLAgentKind >> canContinue: aConversationToContinue [
 	^ aConversationToContinue isContinuedBy: self

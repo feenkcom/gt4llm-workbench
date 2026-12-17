@@ -11,7 +11,8 @@ Class {
 		'target',
 		'priority',
 		'color',
-		'chart'
+		'chart',
+		'figureFontSize'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -23,11 +24,13 @@ GtLWorkSessionCard class >> agentCardFor: aWorkSession [
 	<gtLWorkSessionCard: 12>
 	(aWorkSession capabilities at: #hasAgent ifAbsent: [ false ])
 		ifFalse: [ ^ nil ].
-	^ self
+	^ (self
 		title: 'Agent'
 		figure: aWorkSession status agentStateLabel
 		detail: aWorkSession nowDisplayText
-		target: aWorkSession agent
+		target: aWorkSession agent)
+		beFigureAPhrase;
+		yourself
 ]
 
 { #category : 'collecting' }
@@ -89,14 +92,22 @@ GtLWorkSessionCard class >> compact: aNumber [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> contextCardFor: aWorkSession [
+	"Before a message the card keeps its place, with a dash, as the Last answer and Code changes cards do."
+
 	<gtLWorkSessionCard: 10>
 	^ aWorkSession activity
 		ifNotNil: [ :anActivity | 
-			self
-				title: 'Context'
-				figure: (self compact: anActivity contextSize) , ' tokens'
-				detail: 'after ' , anActivity messageCount printString , ' messages'
-				target: anActivity ]
+			anActivity messageCount = 0
+				ifTrue: [ self
+						title: 'Context'
+						figure: nil
+						detail: 'no messages yet'
+						target: anActivity ]
+				ifFalse: [ self
+						title: 'Context'
+						figure: (self contextSizeText: anActivity contextSize)
+						detail: 'after ' , anActivity messageCount printString , ' messages'
+						target: anActivity ] ]
 ]
 
 { #category : 'cards' }
@@ -106,11 +117,19 @@ GtLWorkSessionCard class >> contextChartCardFor: aWorkSession [
 	anActivity := aWorkSession activity ifNil: [ ^ nil ].
 	^ (self
 		title: 'Context over time'
-		figure: (self compact: anActivity contextSize) , ' tokens now'
+		figure: (self contextSizeText: anActivity contextSize) , ' now'
 		detail: 'a column per message, as high as the context after it'
 		target: anActivity contextSamples asArray)
 		chart: [ GtLWorkSessionCharts contextChartFor: anActivity ];
 		yourself
+]
+
+{ #category : 'printing' }
+GtLWorkSessionCard class >> contextSizeText: aNumber [
+	"The context size as every view shows it (the At a glance cards, the list row, the workbench Overview): compact, in tokens; a dash without one."
+
+	aNumber ifNil: [ ^ '–' ].
+	^ (self compact: aNumber) , ' tokens'
 ]
 
 { #category : 'cards' }
@@ -137,8 +156,17 @@ GtLWorkSessionCard class >> imageCardFor: aWorkSession [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> lastAnswerCardFor: aWorkSession [
+	"Without an answer yet the card keeps its place, with a dash, as the Code changes card does."
+
 	<gtLWorkSessionCard: 14>
+	(aWorkSession capabilities at: #hasAgent ifAbsent: [ false ])
+		ifFalse: [ ^ nil ].
 	^ aWorkSession lastAnswer
+		ifNil: [ self
+				title: 'Last answer'
+				figure: nil
+				detail: 'no answer yet'
+				target: aWorkSession ]
 		ifNotNil: [ :anAnswer | 
 			self
 				title: 'Last answer'
@@ -197,9 +225,11 @@ GtLWorkSessionCard class >> tokensCardFor: aWorkSession [
 			self
 				title: 'Output tokens'
 				figure: (self compact: anActivity outputTokens)
-				detail: (self compact: anActivity totalTokens) , ' in all, '
-						, anActivity tokensByModel size printString , ' '
-						, ('model' asPluralBasedOn: anActivity tokensByModel size)
+				detail: (anActivity totalTokens = 0
+						ifTrue: [ 'no tokens yet' ]
+						ifFalse: [ (self compact: anActivity totalTokens) , ' tokens in all (input and output), '
+								, anActivity tokensByModel size printString , ' '
+								, ('model' asPluralBasedOn: anActivity tokensByModel size) ])
 				target: anActivity ]
 ]
 
@@ -234,6 +264,13 @@ GtLWorkSessionCard class >> toolKindsCardFor: aWorkSession [
 		yourself
 ]
 
+{ #category : 'initialization' }
+GtLWorkSessionCard >> beFigureAPhrase [
+	"A figure that is a phrase (an agent state), not a number, is drawn smaller, so that it fits its card."
+
+	figureFontSize := 14
+]
+
 { #category : 'accessing' }
 GtLWorkSessionCard >> chart [
 	"Nil for a small card; a block answering the element of a wide card."
@@ -264,6 +301,11 @@ GtLWorkSessionCard >> detail [
 { #category : 'accessing' }
 GtLWorkSessionCard >> figure [
 	^ figure ifNil: [ '–' ] ifNotNil: [ :aValue | aValue asString ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionCard >> figureFontSize [
+	^ figureFontSize ifNil: [ 20 ]
 ]
 
 { #category : 'testing' }

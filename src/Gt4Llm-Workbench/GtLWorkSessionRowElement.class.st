@@ -65,13 +65,14 @@ GtLWorkSessionRowElement >> detailsText [
 	workSession activity
 		ifNotNil: [ :anActivity | 
 			anActivity contextSize > 0
-				ifTrue: [ theParts add: 'context ' , (anActivity contextSize // 1000) printString , 'k' ].
+				ifTrue: [ theParts
+						add: 'context ' , (GtLWorkSessionCard contextSizeText: anActivity contextSize) ].
 			anActivity subagents
 				ifNotEmpty: [ :theSubagents | 
 					theParts
 						add: theSubagents size printString , ' '
 								, ('sub-agent' asPluralBasedOn: theSubagents size) ] ].
-	workSession created ifNotNil: [ :aTime | theParts add: aTime asDate yyyymmdd ].
+	workSession createdDate ifNotNil: [ :aDate | theParts add: aDate yyyymmdd ].
 	theParts add: workSession versionComparison label.
 	^ ' · ' join: (theParts reject: [ :each | each isEmpty ])
 ]

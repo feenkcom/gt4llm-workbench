@@ -385,7 +385,7 @@ GtLAgentTurnElement >> turn: aTurn at: anIndex state: aTurnState [
 						ifFalse: [ (self markdownTextOf: anAnswer) copy foreground: Color gray ] ]).
 	answerPreview
 		text: (self previewOf: (aTurn answer ifEmpty: [ aTurnState text ]) limit: 180).
-	workSummary text: aTurn workSummary.
+	workSummary text: aTurn toolCallsSummary.
 	workExpander
 		visibility: (aTurn toolCalls
 				ifEmpty: [ BlVisibility gone ]

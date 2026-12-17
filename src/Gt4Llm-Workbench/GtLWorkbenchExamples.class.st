@@ -487,6 +487,16 @@ GtLWorkbenchExamples >> stoppedWorkSession [
 	^ aWorkSession
 ]
 
+{ #category : 'fixtures' }
+GtLWorkbenchExamples >> tableCell: aTitle of: aWorkSession [
+	"The text of aWorkSession's cell in the column aTitle of the workbench Table, computed by the column itself."
+
+	| aView |
+	aView := aWorkSession workbench gtWorkSessionsFor: GtPhlowEmptyView new.
+	^ ((aView columns detect: [ :each | each title asString = aTitle ])
+		formatComputation cull: aWorkSession) asString
+]
+
 { #category : 'status' }
 GtLWorkbenchExamples >> unresponsiveImage [
 	"The image stops answering after its Start handed it over: the process lives, the channel was lost and a new one times out. A Start whose channel never answers stops its own image instead (see GtLWorkbenchLifecycleExamples>>startHandsTheImageOverOnlyAtItsVerifiedControlChannel)."

@@ -14,6 +14,11 @@ GtLSkillsPart class >> jsonType [
 	^ 'skills'
 ]
 
+{ #category : 'testing' }
+GtLSkillsPart >> isSkills [
+	^ true
+]
+
 { #category : 'accessing' }
 GtLSkillsPart >> kindLabel [
 	^ 'Skills'

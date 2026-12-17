@@ -755,13 +755,15 @@ GtLAcpSessionDriver >> startFromSton: aString [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> stateNameOf: aLaunchId [
-	(failures includesKey: aLaunchId) ifTrue: [ ^ 'failed' ].
-	(sessions at: aLaunchId ifAbsent: [ nil ])
-		ifNotNil: [ :aSession | ^ self stateNameOfSession: aSession ].
+	"A start leaves starting only after it recorded its session (start:) or its failure (startFromSton:), so starting is asked first: a launch is never answered unknown, or with its session's state, while its start ends."
+
 	(starting includes: aLaunchId)
 		ifTrue: [ ^ (abandoned includes: aLaunchId)
 				ifTrue: [ 'stopping' ]
 				ifFalse: [ 'starting' ] ].
+	(failures includesKey: aLaunchId) ifTrue: [ ^ 'failed' ].
+	(sessions at: aLaunchId ifAbsent: [ nil ])
+		ifNotNil: [ :aSession | ^ self stateNameOfSession: aSession ].
 	^ (abandoned includes: aLaunchId) ifTrue: [ 'ended' ] ifFalse: [ 'unknown' ]
 ]
 

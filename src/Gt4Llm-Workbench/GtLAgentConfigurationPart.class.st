@@ -32,6 +32,11 @@ GtLAgentConfigurationPart >> isInstructions [
 	^ false
 ]
 
+{ #category : 'testing' }
+GtLAgentConfigurationPart >> isSkills [
+	^ false
+]
+
 { #category : 'writing' }
 GtLAgentConfigurationPart >> kindWritingInto: anAgentKindOrNil [
 	"A folder written without an agent kind (the manager's own, an example's) gets Claude Code's layout, as before the parts asked the kind."

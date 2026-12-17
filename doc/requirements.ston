@@ -411,6 +411,11 @@
 		#text : 'A run read back from session.json whose latest event is a start waits for a prompt only when the agent came back to its conversation after it was in another (a /resume back) and the run knows a turn end; a start during a turn, such as a compact, shows the agent working.'
 	},
 	{
+		#id : 'agent-workbench/request-15.20',
+		#title : 'The Timeline stays responsive in a long session',
+		#text : 'The Timeline of a long session (hundreds of turns, thousands of tool calls) opens and follows the agent without keeping the UI busy: each lane draws its bars in one element, and the labels of its bars are computed only when they are shown. Bars of one kind that overlap on a lane are drawn as one bar, each at least three pixels wide, without a gap the bars do not leave; a failed tool call stays visible over the tool calls. The tooltip and the click are those of the bars whose time lies in the pointer\'s pixel column, of the topmost kind there, else of the bar nearest to it in the bar drawn there: one bar keeps its tooltip and the object its click opens, also inside a dense stretch; several (tool calls or turns that start in one column) are counted in one tooltip with their time and the first few, and a click opens the list of their objects. The tooltip shows after GT\'s tooltip delay, follows the pointer from bar to bar at once, hides after GT\'s hide delay when the pointer leaves the bars, and when the lanes are built again under it, stays for the same things, switches to other bars at once, or hides when nothing lies there.'
+	},
+	{
 		#id : 'agent-workbench/rule-1',
 		#title : 'A spec, not a profile name',
 		#text : 'Rule 1 of the design rules in PLAN.md.'

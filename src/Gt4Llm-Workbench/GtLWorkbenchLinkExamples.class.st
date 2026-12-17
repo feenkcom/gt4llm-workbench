@@ -12,7 +12,7 @@ Class {
 { #category : 'examples' }
 GtLWorkbenchLinkExamples >> linkedCopyOfALinkedCopyPointsAtTheRealTargetAndGuardsItsSource [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.4 agent-workbench/client-3.10 links point at resolved real targets, never at a link; Delete and Refresh of a work session refuse while another work session links into its folder'>
+	<gtLRequirement: 'agent-workbench/client-3.4 agent-workbench/client-3.10 agent-workbench/client-3.3 links are symbolic links, which a user without administrator rights makes; they point at resolved real targets, never at a link; Delete and Refresh of a work session refuse while another work session links into its folder'>
 	| theCopies aDirectory aWorkbench aSource aFirst aSecond aLink theFacts |
 	theCopies := GtLWorkbenchImageSourceExamples new.
 	aDirectory := (FileLocator temp / ('gtl-links-' , UUID new asString36))

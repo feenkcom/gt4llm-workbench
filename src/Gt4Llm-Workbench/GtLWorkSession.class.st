@@ -685,6 +685,13 @@ GtLWorkSession >> created [
 	^ created
 ]
 
+{ #category : 'accessing' }
+GtLWorkSession >> createdDate [
+	"The day I was created, in the viewer's zone: the time comes in the zone of the manager that created me."
+
+	^ created ifNotNil: [ :aTime | aTime asLocal asDate ]
+]
+
 { #category : 'locking' }
 GtLWorkSession >> critical: aBlock [
 	"The work session's mutex, shared by its operations and the monitor. It is re-entrant."
@@ -1165,7 +1172,9 @@ GtLWorkSession >> gtConversationsFor: aView [
 		column: 'Title / outcome'
 			stencil: [ :each | GtLViewCells labelWithTooltip: each outcomeText asString ];
 		column: 'Last answer'
-			stencil: [ :each | GtLViewCells labelWithTooltip: each answerText asString ]
+			stencil: [ :each | 
+				GtLViewCells
+					labelWithTooltip: (GtLAgentAnswer plainTextOf: each answerText asString) ]
 			width: 160
 ]
 
@@ -2323,7 +2332,7 @@ GtLWorkSession >> promptRefusalText [
 	(aStatus isAgentRunAlive and: [ (aStatus capability: #canSendInput) not ])
 		ifTrue: [ ^ aStatus isImageAlive
 				ifTrue: [ 'The agent runs in its terminal: prompt it there, or stop it to prompt it from here.' ]
-				ifFalse: [ 'The agent runs in its terminal while the image is down: prompt it there, or stop it; then Continue starts the image with the agent.' ] ].
+				ifFalse: [ 'The agent runs in its terminal while the image is down: prompt it there, or stop it; then Start and continue starts the image with the agent.' ] ].
 	(aStatus isImageAlive
 		and: [ (#(#unresponsive #startupFailed) includes: aStatus state key) not ])
 		ifTrue: [ ^ (aStatus refusalToContinueTheConversation
@@ -2572,7 +2581,7 @@ GtLWorkSession >> runsOlderWorkbenchCode [
 
 { #category : 'api' }
 GtLWorkSession >> sendPrompt: aString [
-	"What sending a prompt to me means: continue the current conversation when it can be continued, starting my stopped image first (Continue); else start a new conversation, as the Chat's Send does. Refused with the reason when neither can run: I have no agent, or a Claude in Terminal run is alive."
+	"What sending a prompt to me means: continue the current conversation when it can be continued, starting my stopped image first (Start and continue); else start a new conversation, as the Chat's Send does. Refused with the reason when neither can run: I have no agent, or a Claude in Terminal run is alive."
 
 	self hasAgent
 		ifFalse: [ ^ queue

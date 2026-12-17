@@ -43,10 +43,10 @@ GtLCodexHome >> cachedModelNames [
 
 { #category : 'reading' }
 GtLCodexHome >> dayFoldersFrom: aStart to: anEnd [
-	"Codex files a session under the local date it started; the day before the start is looked at too, for a clock or a time zone that differs, and at most the last week."
+	"Codex files a session under the local date it started, in its own zone; the day before the start and the day after the end are looked at too, for a clock or a time zone that differs (the image keeps the zone it started with), and at most the last week."
 
 	| aDate aLastDate theFolders |
-	aLastDate := anEnd asLocal asDate.
+	aLastDate := anEnd asLocal asDate next.
 	aDate := aStart asLocal asDate previous.
 	(aLastDate subtractDate: aDate) > 7 ifTrue: [ aDate := aLastDate addDays: -7 ].
 	theFolders := OrderedCollection new.
@@ -94,13 +94,28 @@ GtLCodexHome >> rolloutFilesIn: aFolder [
 GtLCodexHome >> rolloutOf: anId [
 	"The rollout of the conversation, or nil; of several files (an older copy) the latest, by the time in its name."
 
-	| theFiles |
+	^ self rolloutOf: anId in: (self rolloutFilesIn: directory / 'sessions')
+]
+
+{ #category : 'reading' }
+GtLCodexHome >> rolloutOf: anId in: theFiles [
+	| theRollouts |
 	(anId isNil or: [ anId isEmpty ]) ifTrue: [ ^ nil ].
-	theFiles := (self rolloutFilesIn: directory / 'sessions')
+	theRollouts := theFiles
 			select: [ :each | each basename endsWith: '-' , anId , '.jsonl' ].
-	^ theFiles
+	^ theRollouts
 		ifEmpty: [ nil ]
-		ifNotEmpty: [ (theFiles asSortedCollection: [ :a :b | a basename >= b basename ]) first ]
+		ifNotEmpty: [ (theRollouts asSortedCollection: [ :a :b | a basename >= b basename ]) first ]
+]
+
+{ #category : 'reading' }
+GtLCodexHome >> rolloutOf: anId since: aDateAndTime until: aNow [
+	"The rollout of the conversation among those filed since aDateAndTime (dayFoldersFrom:to:), or nil: a conversation that waits for the rollout of a session it started looks only there, not through the whole home at every read."
+
+	^ self
+		rolloutOf: anId
+		in: ((self dayFoldersFrom: aDateAndTime to: aNow)
+				flatCollect: [ :each | self rolloutFilesIn: each ])
 ]
 
 { #category : 'reading' }

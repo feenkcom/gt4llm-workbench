@@ -100,19 +100,18 @@ GtLWorkbench >> activate [
 	self announcer announce: (GtLWorkbenchActivated workbench: self)
 ]
 
+{ #category : 'accessing' }
+GtLWorkbench >> activityNumberAt: aKey of: aWorkSession [
+	"A number of the current conversation's activity snapshot, which the descriptor keeps across manager restarts; nil before there is one."
+
+	^ (self activitySnapshotOf: aWorkSession)
+		ifNotNil: [ :aSnapshot | aSnapshot at: aKey ifAbsent: [ nil ] ]
+]
+
 { #category : 'private' }
 GtLWorkbench >> activitySnapshotOf: aWorkSession [
 	^ aWorkSession currentConversation
 		ifNotNil: [ :aConversation | aConversation activitySnapshot ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbench >> activityValueAt: aKey of: aWorkSession [
-	"A value of the current conversation's activity snapshot, which the descriptor keeps across manager restarts; a dash before there is one."
-
-	^ (self activitySnapshotOf: aWorkSession)
-		ifNil: [ '—' ]
-		ifNotNil: [ :aSnapshot | (aSnapshot at: aKey ifAbsent: [ nil ]) ifNil: [ '—' ] ]
 ]
 
 { #category : 'categories' }
@@ -1018,10 +1017,16 @@ GtLWorkbench >> gtWorkSessionsFor: aView [
 			width: 220;
 		column: 'Now' text: [ :each | each nowDisplayText ];
 		column: 'Context'
-			text: [ :each | self activityValueAt: 'contextSize' of: each ]
-			width: 70;
+			text: [ :each | 
+				(self activityNumberAt: 'contextSize' of: each)
+					ifNil: [ '—' ]
+					ifNotNil: [ :aSize | GtLWorkSessionCard contextSizeText: aSize ] ]
+			width: 90;
 		column: 'Output tokens'
-			text: [ :each | self activityValueAt: 'outputTokens' of: each ]
+			text: [ :each | 
+				(self activityNumberAt: 'outputTokens' of: each)
+					ifNil: [ '—' ]
+					ifNotNil: [ :aNumber | GtLWorkSessionCard compact: aNumber ] ]
 			width: 90;
 		column: 'Version'
 			text: [ :each | each versionComparison tableText ]
@@ -1030,7 +1035,7 @@ GtLWorkbench >> gtWorkSessionsFor: aView [
 			text: [ :each | each portsText ]
 			width: 140;
 		column: 'Created'
-			text: [ :each | each created ifNil: [ '' ] ifNotNil: [ :aTime | aTime asDate ] ]
+			text: [ :each | each createdDate ifNil: [ '' ] ]
 			width: 90;
 		updateWhen: GtLWorkbenchSessionsChanged , GtLWorkSessionChanged
 			in: [ self announcer ]

@@ -108,7 +108,7 @@ GtLConversationChat >> gtTurnsFor: aView [
 		send: [ :each | each ]
 ]
 
-{ #category : 'private' }
+{ #category : 'testing' }
 GtLConversationChat >> isPendingTurnOf: aRun after: aTurnOrNil [
 	^ aRun notNil
 		and: [ aRun isAsked and: [ aTurnOrNil isNil or: [ aRun wasAskedAfter: aTurnOrNil ] ] ]
@@ -322,9 +322,10 @@ GtLConversationChat >> turns [
 GtLConversationChat >> turnsText [
 	"How many turns the chat shows and in which states, as '3 turns: 2 answered, 1 working…'."
 
-	| theCounts |
+	| theTurns theCounts |
+	theTurns := self turns.
 	theCounts := OrderedDictionary new.
-	self turns
+	theTurns
 		do: [ :each | 
 			| aText |
 			aText := self stateTextOf: each.
@@ -332,8 +333,8 @@ GtLConversationChat >> turnsText [
 	^ String
 		streamContents: [ :aStream | 
 			aStream
-				print: self turns size;
-				nextPutAll: (' turn' asPluralBasedOn: self turns size).
+				print: theTurns size;
+				nextPutAll: (' turn' asPluralBasedOn: theTurns size).
 			theCounts
 				keysAndValuesDo: [ :aText :aCount | 
 					aStream

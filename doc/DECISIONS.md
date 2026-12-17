@@ -76,6 +76,7 @@ workbench. Each entry gives:
 | [DEC-57](#dec-57-claude-code-runs-with-one-explicit-claude-folder-the-workbench-writes-claude-settings-only-when-chosen) | One explicit Claude folder; Claude settings written only when chosen |
 | [DEC-58](#dec-58-the-workbench-has-its-own-repository-loaded-on-demand-its-lepiter-database-registered-explicitly) | The workbench has its own repository, loaded on demand; its Lepiter database registered explicitly |
 | [DEC-59](#dec-59-one-name-per-concept-responsibilities-in-the-owning-objects-a-clearer-ui-2026-12-15) | One name per concept, responsibilities in the owning objects, a clearer UI |
+| [DEC-60](#dec-60-the-timeline-draws-each-lane-in-one-element-2026-12-16) | The Timeline draws each lane in one element |
 
 ---
 
@@ -1727,6 +1728,10 @@ workbench. Each entry gives:
   - The UI says one status in the same words everywhere (the badge is the status, the grey text says only what it does
     not), orders the work session's views by use with the diagnostic views last, merges Gates into Actions, marks a
     cancelled creation Incomplete, and says why a menu item is refused ("needs Stopped", "not while Running").
+  - Since 2026-12-17 the labels tell the continues apart: Continue the conversation (`#resumeAgent`, a running
+    image), Start and continue (`#continueFromStopped`, a stopped image: it starts the image, then continues), and
+    Resume after a self-update (`#resumeAfterSelfUpdate`, an image that updated itself, not a conversation; before,
+    "Continue" and "Continue after a self-update"). The kind keys stay, as they are journaled.
 - **Context:** the review found concepts with two or three names (sign-in type, Claude settings type, setup), classes
   named for an old role (a "plan" that builds steps, a "binder" that is the image's environment), logic in the wrong
   object, and labels that differed between the header, the list and the views.
@@ -1775,3 +1780,70 @@ workbench. Each entry gives:
   `GtLTurnState`, `TGtLUpdatesOnAnnouncements`, `GtLGlanceStatus`, `GtLWorkSession>>#gtActionsFor:`,
   `GtLWorkbenchActivation class>>#entryGateOf:`, `GtLWorkSessionAgent>>#currentConversation`,
   `GtLAgentRun>>#latestStartTime`, `GtLImageRefreshStepBuilder`.
+
+### DEC-60 The Timeline draws each lane in one element (2026-12-16)
+
+- **When:** 2026-12-16.
+- **From:** the user, after asking how the Chat performs on large sessions (the user chose: draw each lane's bars in
+  one element, merge bars that fall on the same pixels, labels computed only when needed), and after two reviews of
+  the change (merging changes only the drawing, not what the pointer means).
+- **Decision:**
+  - A lane's track (`GtLTimelineTrackElement`) draws the lane's spans itself (`drawOnSpartaCanvas:`), without an
+    element per bar. A span (`GtLTimelineSpan`) covers the bars of one kind that overlap or touch on the track, each
+    drawn at least three pixels wide; `GtLWorkSessionTimeline>>#spansOf:width:` makes them. So the track covers the
+    same pixels as the elements per bar did, and the spans of one kind never overlap. The kinds are drawn in one
+    ordered list, `GtLTimelineBarKind class>>#all`, which the legend also shows: a failed tool call lies over the
+    tool calls. Since 2026-12-17 a bar's kind is a `GtLTimelineBarKind` that owns its key, name, colour, thinness
+    and place in that order (before, a symbol whose properties lay in four places).
+  - The pointer means bars, in whole pixel columns (`GtLTimelineTrackElement>>#barsAt:`): at x, column `x floor`.
+    A bar's real columns are those its time touches, from its start's column, at least one (`GtLTimelineSpan>>#realColumns`).
+    The pointer means (1) the bars whose real columns hold its column, of the topmost kind that has some, all of
+    them together; (2) else, in the topmost span drawn on the column, the bar whose real columns are nearest (of two
+    as near, the later); (3) else nothing. One bar: its tooltip and object, as before; several: a tooltip that counts
+    them, gives their time and lists the first five, and a click opens the list of their objects
+    (`GtLTimelineBar class>>#tooltipTextOf:` and `#objectOf:`).
+  - The labels of turns and tool calls are computed when first asked (the tooltip, the Bars views), not when the
+    timeline is built (`GtLTimelineBar class>>#labelComputedBy:start:end:object:kind:`).
+  - The tooltip keeps GT's timing: the first one shows after GT's tooltip delay
+    (`BrPopoverMouseHoverEventHandler class>>#defaultShowDelay`) and hides after its hide delay once the pointer left
+    the bars; while one is shown, reaching other bars shows theirs at once. When the lanes are built again under a
+    shown tooltip, the track asks again what lies under the pointer: the same things keep the tooltip (its text
+    refreshed), other bars show theirs at once, nothing hides it after the hide delay.
+  - The element still builds the timeline again only when what its lanes show changed (`TGtLUpdatesOnAnnouncements`);
+    that build is now cheap.
+- **Context:** measured on long Claude Code sessions (91 and 178 MB transcripts, up to 410 turns and about 10 000
+  tool calls): the Timeline tab opened in 0.95 s and 1.8 s, and every append while it was shown built it again in
+  0.7 s and 2 s of UI time, so with a monitor tick every 2 s the UI was nearly always busy. One element per bar (10 600
+  elements, each with a tooltip and a click handler) cost most of it: in a profile of one append of 2 s their layout
+  took 1.3 s and making them (`GtLTimelineLaneElement>>#newBarFor:in:`, during the layout of the list) 0.7 s; the
+  turn labels (the prompt previews) took 65 of the model's 88 ms. Rebuilding only the changed lane would not help: the
+  axis runs to the latest time and the working turn's bar to now, so every append moves every bar.
+- **Reasoning:**
+  - A lane has at most one span per three pixels of each kind, so the cost of a lane is bounded by its width, not by
+    the number of its bars. After the change the tab opens in about 0.1 s and an append costs about 50–80 ms (91 and
+    178 MB), of which the timeline's build is under 10 ms.
+  - Spans cover the bars' pixels, so a dense stretch shows no gap that the bars did not leave.
+  - A pointer lies on whole pixels (at 1x always), so the pointer's rule is in whole columns: bars that start in one
+    column are answered together wherever the pointer lies in it. The real time decides, not the widened drawing, so
+    a dense stretch drawn as one bar still tells and opens the turn under the pointer, and a tool call under the
+    widened part of a failed call is the tool call.
+  - GT's tooltip shows one text while the pointer stays in its element; the track shows the text of the bars under
+    the pointer with GT's delays, so moving across the Timeline does not pop a tooltip on every bar crossed, and a
+    resting pointer keeps its tooltip while the agent works.
+- **Consequences:**
+  - What the user sees: the track covers the same pixels as before. Where one bar's time lies under the pointer, the
+    tooltip and the click are that bar's, as before, also inside a dense stretch drawn as one bar. Where several bars
+    of a kind lie in the pointer's column (for example tool calls that start in the same pixel, or two short turns),
+    the tooltip says how many (for example "7 tool calls · 14:02:05–14:02:06") and lists the first five, and a click
+    opens the list of their objects.
+  - `GtLTimelineLaneElement>>#barElements` and `#newBarFor:in:` are gone: a lane element answers its `track`, which
+    answers its `spans`, `spanAt:` (the span drawn on a column), `barsAt:` (the bars the pointer means) and
+    `boundsOf:`.
+- **In the code:** `GtLTimelineSpan`, `GtLTimelineTrackElement`, `GtLWorkSessionTimeline>>#spansOf:width:`,
+  `GtLTimelineBarKind class>>#all`, `GtLTimelineBar class>>#tooltipTextOf:`, `GtLTimelineBar>>#label`,
+  `GtLWorkSessionViewsExamples>>#timelineOfALongSessionDrawsEachLaneInOneElement`,
+  `GtLWorkSessionViewsExamples>>#timelineDenseLaneIsDrawnWithoutGaps`,
+  `GtLWorkSessionViewsExamples>>#timelineDenseLaneTellsTheTurnUnderThePointer`,
+  `GtLWorkSessionViewsExamples>>#timelineToolCallsOnTheSamePixelsAreOneSpan`,
+  `GtLWorkSessionViewsExamples>>#timelinePointerMeansTheToolCallUnderAFailedCallsWidenedPart`,
+  `GtLWorkSessionViewsExamples>>#timelineTooltipFollowsALaneBuiltAgainUnderThePointer`.

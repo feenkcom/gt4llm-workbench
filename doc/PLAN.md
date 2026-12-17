@@ -570,8 +570,8 @@ directory (`GtLWorkbench>>privateDirectory`).
   - Start image, Start with a GT window, Stop image, Kill image, Shut down;
   - Interrupt the busy process, Suspend the restored processes;
   - Reallocate ports, Start MCP server;
-  - New conversation, Continue the conversation, Continue (from stopped), Stop agent, Answer permission;
-  - Open a GT window, Close all worlds, Continue after a self-update;
+  - New conversation, Continue the conversation, Start and continue, Stop agent, Answer permission;
+  - Open a GT window, Close all worlds, Resume after a self-update;
   - Gather changes, Apply gathered changes, Sync changes, Refresh configuration, Debug (startup), Open folder;
   - Refresh image, Update image, Change workbench code;
   - Delete, Delete with agent folder.
@@ -939,7 +939,9 @@ abandon, and resume line.
 - in Terminal, from the SessionStart hook record when the folder has the workbench's hooks; otherwise each monitor
   tick asks the kind (`GtLWorkbenchMonitor>>#captureIdentities`, `GtLWorkSession>>#captureIdentity`,
   `GtLCodexAgentKind>>#capturedIdentityOf:in:`). `GtLCodexHome>>#sessionStartedIn:since:until:excluding:` reads only
-  the day folders from the day before the launch, only rollouts changed since, up to their `session_meta`, and takes
+  the day folders from the day before the launch to the day after now, at most a week of them
+  (`GtLCodexHome>>#dayFoldersFrom:to:`; Codex files a session under its own local date,
+  and the manager image keeps the zone it started with), only rollouts changed since, up to their `session_meta`, and takes
   the oldest top-level session whose `cwd` is the agent folder, started since the launch (with a clock margin), of an
   id no other conversation of the workbench has. A run that ended before its rollout was found is scanned once more
   (`GtLWorkbenchMonitor>>#takesTheLastIdentityScanOf:`);
@@ -1020,7 +1022,8 @@ shows its line, not a choice.
     records when it went on in a conversation after the agent was in another (`wentOnAt`,
     `GtLAgentRun>>#latestStartTime`), so a writer that read the work session before the agent went back cannot change
     which one is current. Writing a descriptor matches conversations by id first, then by a shared run.
-  - `GtLContextUsage` is exact through ACP and estimated (≈) for Terminal.
+  - `GtLContextUsage` is exact through ACP and estimated (≈) for Terminal; a context in use that rounds to 0 % reads
+    "<1%", or "≈<1%" for an estimate.
   - `GtLWorkSessionTimeline` is the timeline.
 - `GtLImageToolCall` links a transcript tool call to the tool message the image's MCP server kept, by tool use id (else
   name, arguments, time). It does this through `GtLExecutedToolCalls` in the image and opens the remote object.
@@ -1436,7 +1439,9 @@ Code moves only on request (DEC-26).
   its profile.
 - **Manager tools** (`GtLWorkbenchTool`, over the API, never calling an image; refusals answer a
   `GtLWorkbenchToolProblem`). They reach the workbench through `GtLWorkbenchActivation workbench`, so while it is
-  disabled, or another manager holds the root, they refuse with that reason.
+  disabled, or another manager holds the root, they refuse with that reason. `sendPrompt` refuses an empty prompt,
+  which would only continue the conversation and leave `lastAnswer` at the previous turn (an empty Send in the Chat
+  still continues it, on purpose).
   `launchWorkSession` without a `profileName` uses `GtLWorkbench>>#quickStartProfile`. Its optional `agent`
   (`claude`, `codex`, as `GtLAgentKind class>>#toolName` names them) and `runMode` (`terminal`, `acp`) edit the
   request after the profile, the agent first; a value the request refuses is an error with the reason, and both are
@@ -1658,7 +1663,36 @@ offers are `GtLWorkbenchScriptingExamples>>chooseTheSetupTypesAWorkbenchOffers`,
     (`GtLAgentComposerElement`; Send continues when allowed, else starts a new conversation,
     `GtLWorkSession>>agentLaunchChoices`).
   - At a glance: cards (`GtLWorkSessionCard`, `<gtLWorkSessionCard: n>`) with small charts (`GtLWorkSessionCharts`).
-  - Timeline: `GtLTimelineElement`.
+    The context size reads the same in the cards, the sessions list's row and the workbench Table
+    (`GtLWorkSessionCard class>>#contextSizeText:`, "19.8k tokens"); the Table's Output tokens column is compact as
+    the Output tokens card is ("14.5k"). A card without its value yet keeps its place with a dash (Context: "no
+    messages yet", Last answer: "no answer yet", Code changes: "not gathered yet"). The Agent card's figure is a phrase
+    and is drawn smaller (`GtLWorkSessionCard>>#beFigureAPhrase`). The Output tokens card says that its second number
+    counts all the tokens, input and output.
+  - Timeline: `GtLTimelineElement` draws a `GtLWorkSessionTimeline` (lanes of bars, `GtLTimelineLane`,
+    `GtLTimelineBar`) on one time axis, one `GtLTimelineLaneElement` per lane. A lane's track
+    (`GtLTimelineTrackElement`, view Spans: what is drawn where, of which kind, how many bars of which time) draws the
+    lane's spans itself, without an element per bar. A span (`GtLTimelineSpan`, view Bars: each bar's drawn and real
+    pixel columns, from `GtLWorkSessionTimeline>>#spansOf:width:`) covers the bars of one kind that overlap or touch,
+    each drawn at least three pixels wide, so the track covers the pixels the bars did when each had its own element,
+    and a lane has at most one span per three pixels of each kind however many tool calls it has. The kinds are drawn
+    in the order of `GtLTimelineBarKind class>>#all` (the legend's order), so a failed tool call lies over the tool
+    calls. A bar's kind (`GtLTimelineBarKind`) owns its key, its name (legend, tooltips, the header's counts), its
+    colour and whether it is drawn thin (tool calls). A conversation's tool calls lane is there only when a turn
+    called a tool other than a sub-agent; it counts, draws and opens the same calls. The element builds the timeline again when what its lanes show changed, also when the agent
+    stopped working on the last turn without a new transcript record (`GtLTimelineElement>>#signatureOf:`); the
+    timeline and that signature read each conversation under its transcript's lock (`GtLTranscript>>#critical:`).
+    The pointer means bars, not spans, in whole pixel columns (`GtLTimelineTrackElement>>#barsAt:`): at x it means
+    column `x floor`. A bar's real columns are those its time touches, from its start's column, at least one. The
+    pointer means the bars whose real columns hold its column, of the topmost kind that has some (several bars of
+    that kind are answered together, also two turns that start in one column); else, in the topmost span drawn on
+    that column, the bar whose real columns are nearest (of two as near, the later); else nothing. One bar: its
+    tooltip and object, as before; several: the tooltip counts them, gives their time and lists the first five, and
+    a click opens the list of their objects (`GtLTimelineBar class>>#tooltipTextOf:`, `#objectOf:`). The tooltip
+    shows after GT's tooltip delay, changes at once when the pointer reaches other bars while it is shown, and hides
+    after GT's hide delay when the pointer leaves the bars; when the lanes are built again under it, it stays for the
+    same things under the pointer, switches at once to other bars there, and hides after the hide delay when nothing
+    lies there. A turn's and a tool call's label is computed when it is shown, not when the timeline is built.
   - A turn's Texts view and the Last answer view show the agent's texts as Markdown.
   - A turn's caption carries its time, duration and tokens; its body says what the turn is while it has no answer
     (`GtLTurnState`: working…, waiting for your permission, no answer: the agent stopped, no answer: the turn was

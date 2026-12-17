@@ -158,12 +158,13 @@ GtLAgentTranscriptReader >> readInto: anActivity [
 
 { #category : 'reading' }
 GtLAgentTranscriptReader >> readInto: anActivity maxChunks: aCount [
-	"Reads at most aCount chunks of the bytes appended since the last call and yields after each: the rest waits for the next call. A shorter file, or one that no longer starts with the bytes read first, is read again from its start. Answers whether anything was read."
+	"Reads at most aCount chunks of the bytes appended since the last call and yields after each: the rest waits for the next call. A shorter file, or one that no longer starts with the bytes read first, is read again from its start. Answers whether anything was read: bytes, or the file again from its start; a file that was only touched is not read."
 
-	| aSize theChunks |
+	| aSize theChunks isReadAgain |
 	self hasChanged ifFalse: [ ^ false ].
 	aSize := file size.
-	(aSize < offset or: [ self isReplaced ])
+	isReadAgain := aSize < offset or: [ self isReplaced ].
+	isReadAgain
 		ifTrue: [ self reset.
 			anActivity reset ].
 	theChunks := 0.
@@ -174,7 +175,7 @@ GtLAgentTranscriptReader >> readInto: anActivity maxChunks: aCount [
 	offset >= aSize
 		ifTrue: [ fileSize := aSize.
 			fileModification := file modificationTime ].
-	^ true
+	^ isReadAgain or: [ theChunks > 0 ]
 ]
 
 { #category : 'accessing' }

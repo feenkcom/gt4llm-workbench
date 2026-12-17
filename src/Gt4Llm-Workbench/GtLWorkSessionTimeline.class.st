@@ -1,5 +1,5 @@
 "
-I am what happened in a work session over time, as lanes of bars: each conversation, its runs, its turns, and inside each turn its tool calls and sub-agents. I am built from the agent's conversations and their activity when asked, and hold no state of my own. My element draws the bars on one time axis; a bar opens its object.
+I am what happened in a work session over time, as lanes of bars: each conversation, its runs, its turns, and inside each turn its tool calls and sub-agents. I am built from the agent's conversations and their activity when asked, and hold no state of my own. I place a lane's bars on a track of a given width as spans (GtLTimelineSpan), bars of one kind that overlap there drawn as one; my element draws them on one time axis, and the pointer there tells and opens the bars under it.
 "
 Class {
 	#name : 'GtLWorkSessionTimeline',
@@ -54,9 +54,9 @@ GtLWorkSessionTimeline class >> tickSteps [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number: anInteger [
-	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:)."
+	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:). The tool calls lane is there only when a turn called a tool other than a sub-agent."
 
-	| aLabel aTurnsLane aToolsLane |
+	| aLabel aTurnsLane aToolsLane theToolCalls |
 	aLabel := 'Conversation ' , anInteger printString
 			, (aConversation title ifNil: [ '' ] ifNotNil: [ :aTitle | ': ' , aTitle ]).
 	(self
@@ -68,17 +68,21 @@ GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number:
 				start: (self startOf: aConversation)
 				end: (self endOf: aConversation)
 				object: aConversation
-				kind: #conversation).
+				kind: GtLTimelineBarKind conversation).
 	aConversation runs do: [ :each | self addRun: each ].
 	theTurns ifEmpty: [ ^ self ].
 	aTurnsLane := self
 			addLane: (self class count: theTurns size of: 'turn')
 			depth: 1
 			object: theTurns asArray.
-	aToolsLane := self
-			addLane: 'tool calls'
-			depth: 1
-			object: aConversation activity allToolCalls asArray.
+	theToolCalls := theTurns
+			flatCollect: [ :each | each toolCalls reject: [ :aCall | aCall isSubagent ] ].
+	aToolsLane := theToolCalls
+			ifEmpty: [ nil ]
+			ifNotEmpty: [ self
+					addLane: (self class count: theToolCalls size of: 'tool call')
+					depth: 1
+					object: theToolCalls asArray ].
 	theTurns
 		withIndexDo: [ :each :anIndex | 
 			self
@@ -116,7 +120,7 @@ GtLWorkSessionTimeline >> addRun: aRun [
 				start: aRun startedAt
 				end: aRun endedAt
 				object: aRun
-				kind: #run)
+				kind: GtLTimelineBarKind run)
 ]
 
 { #category : 'building' }
@@ -132,30 +136,32 @@ GtLWorkSessionTimeline >> addSubagent: aToolCall [
 				start: aToolCall startedAt
 				end: aToolCall endedAt
 				object: aToolCall
-				kind: #subagent)
+				kind: GtLTimelineBarKind subagent)
 ]
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addTurn: aTurn number: anInteger onto: aTurnsLane tools: aToolsLane [
-	"The bar of the turn the agent works on runs on to now (no end)."
+	"The bar of the turn the agent works on runs on to now (no end). Turn and tool call labels are computed when shown: a prompt's preview costs."
 
 	aTurnsLane
 		addBar: (GtLTimelineBar
-				label: 'Turn ' , anInteger printString , ': '
-						, (GtLAgentAnswer previewOf: aTurn promptTitle size: 80)
+				labelComputedBy: [ 'Turn ' , anInteger printString , ': '
+						, (GtLAgentAnswer previewOf: aTurn promptTitle size: 80) ]
 				start: aTurn promptTime
 				end: (aTurn == workingTurn ifTrue: [ nil ] ifFalse: [ aTurn lastTime ])
 				object: aTurn
-				kind: #turn).
+				kind: GtLTimelineBarKind turn).
 	(aTurn toolCalls reject: [ :each | each isSubagent ])
 		do: [ :each | 
 			aToolsLane
 				addBar: (GtLTimelineBar
-						label: each printString
+						labelComputedBy: [ each printString ]
 						start: each startedAt
 						end: each endedAt
 						object: each
-						kind: (each isFailed ifTrue: [ #failedTool ] ifFalse: [ #tool ])) ].
+						kind: (each isFailed
+								ifTrue: [ GtLTimelineBarKind failedTool ]
+								ifFalse: [ GtLTimelineBarKind tool ])) ].
 	aTurn subagentCalls do: [ :each | self addSubagent: each ]
 ]
 
@@ -258,14 +264,17 @@ GtLWorkSessionTimeline >> printOn: aStream [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> setWorkSession: aWorkSession [
+	"Each conversation is read under its transcript's lock, as the monitor appends to its activity."
+
 	lanes := OrderedCollection new.
 	workingTurn := aWorkSession chat workingTurn.
 	aWorkSession conversations
 		withIndexDo: [ :each :anIndex | 
-			self
-				addConversation: each
-				turns: (aWorkSession turnsOf: each)
-				number: anIndex ].
+			each transcript
+				critical: [ self
+						addConversation: each
+						turns: (aWorkSession turnsOf: each)
+						number: anIndex ] ].
 	self computeSpan
 ]
 
@@ -274,10 +283,50 @@ GtLWorkSessionTimeline >> spanText [
 	self isEmpty ifTrue: [ ^ 'nothing happened yet' ].
 	^ start asLocal asTime print24 , ' – ' , end asLocal asTime print24 , ' · '
 		, (self class durationText: end - start) , ' · '
-		, (self class count: (self countOf: #conversation) of: 'conversation') , ', '
-		, (self class count: (self countOf: #run) of: 'run') , ', '
-		, (self class count: (self countOf: #turn) of: 'turn') , ', '
-		, (self class count: (self countOf: #subagent) of: 'sub-agent')
+		, (', '
+				join: ({GtLTimelineBarKind conversation.
+						GtLTimelineBarKind run.
+						GtLTimelineBarKind turn.
+						GtLTimelineBarKind subagent}
+						collect: [ :each | self class count: (self countOf: each) of: each name ]))
+]
+
+{ #category : 'drawing' }
+GtLWorkSessionTimeline >> spansOf: aLane width: anInteger [
+	"What aLane draws on a track anInteger pixels wide: bars of one kind that overlap or touch there are one span. The spans come in the order of GtLTimelineBarKind class>>#all, the order a track draws them."
+
+	^ GtLTimelineBarKind all
+		flatCollect: [ :aKind | 
+			self
+				spansOfBars: (aLane bars select: [ :each | each kind = aKind ])
+				width: anInteger ]
+]
+
+{ #category : 'drawing' }
+GtLWorkSessionTimeline >> spansOfBars: theBars width: anInteger [
+	"Each bar is drawn on its pixels, at least GtLTimelineSpan class>>#minimumWidth of them, and a bar that starts on a span joins it: a span covers the pixels its bars cover, so spans of one kind never overlap and a dense stretch of bars is one span. The span also keeps each bar's own pixels, which the pointer means."
+
+	| theSpans |
+	theSpans := OrderedCollection new.
+	(theBars asSortedCollection: [ :a :b | a start <= b start ])
+		do: [ :each | 
+			| aLeft aTimeRight aRight |
+			aLeft := (self fractionOf: each start) * anInteger.
+			aTimeRight := (self fractionOf: (each endIn: self)) * anInteger.
+			aRight := aTimeRight max: aLeft + GtLTimelineSpan minimumWidth.
+			(theSpans notEmpty and: [ aLeft <= theSpans last right ])
+				ifTrue: [ theSpans last
+						add: each
+						left: aLeft
+						right: aRight
+						timeRight: aTimeRight ]
+				ifFalse: [ theSpans
+						add: (GtLTimelineSpan
+								bar: each
+								left: aLeft
+								right: aRight
+								timeRight: aTimeRight) ] ].
+	^ theSpans
 ]
 
 { #category : 'accessing' }

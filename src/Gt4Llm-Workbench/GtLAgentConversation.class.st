@@ -149,7 +149,7 @@ GtLAgentConversation >> findTranscriptWith: anAgentKind in: aWorkSession [
 	(self transcriptFile isNil
 		and: [ conversationId notNil and: [ anAgentKind notNil ] ])
 		ifFalse: [ ^ self ].
-	(anAgentKind transcriptFileFor: conversationId in: aWorkSession)
+	(anAgentKind awaitedTranscriptFileOf: self in: aWorkSession)
 		ifNotNil: [ :aFile | self transcriptFile: aFile ]
 ]
 

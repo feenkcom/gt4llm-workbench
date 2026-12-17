@@ -1,5 +1,5 @@
 "
-I draw one lane of a timeline: its indented label and its bars placed on the timeline's axis. Hovering a bar shows its label; a click opens its object.
+I draw one lane of a timeline: its indented label and its track (GtLTimelineTrackElement), which draws the lane's bars as spans on the timeline's axis. Hovering the track shows the tooltip of the bars under the pointer; a click opens them. A click on the label opens what the lane stands for.
 "
 Class {
 	#name : 'GtLTimelineLaneElement',
@@ -24,11 +24,6 @@ GtLTimelineLaneElement class >> trackWidth [
 	^ 520
 ]
 
-{ #category : 'accessing' }
-GtLTimelineLaneElement >> barElements [
-	^ track children asArray
-]
-
 { #category : 'initialization' }
 GtLTimelineLaneElement >> initialize [
 	super initialize.
@@ -42,10 +37,7 @@ GtLTimelineLaneElement >> initialize [
 			hExact: self class labelWidth;
 			id: #laneLabel.
 	label when: BlClickEvent do: [ :anEvent | self phlow spawnObject: lane object ].
-	track := BlElement new
-			size: self class trackWidth @ 18;
-			background: (Color gray alpha: 0.05);
-			id: #laneTrack.
+	track := GtLTimelineTrackElement new.
 	self
 		addChildren: {label.
 				track}
@@ -65,28 +57,10 @@ GtLTimelineLaneElement >> lane: aLane timeline: aTimeline [
 	label
 		text: aText;
 		padding: (BlInsets left: aLane depth * 12).
-	track removeChildren.
-	aLane bars do: [ :each | track addChild: (self newBarFor: each in: aTimeline) ]
+	track spans: (aTimeline spansOf: aLane width: self class trackWidth)
 ]
 
-{ #category : 'building' }
-GtLTimelineLaneElement >> newBarFor: aBar in: aTimeline [
-	"Tool calls are thin bars drawn over their turn's bar."
-
-	| aLeft aRight isThin |
-	aLeft := (aTimeline fractionOf: aBar start) * self class trackWidth.
-	aRight := (aTimeline fractionOf: (aBar endIn: aTimeline))
-			* self class trackWidth.
-	isThin := #(#tool #failedTool) includes: aBar kind.
-	^ BlElement new
-		size: (aRight - aLeft max: 3) @ (isThin ifTrue: [ 8 ] ifFalse: [ 16 ]);
-		relocate: aLeft @ (isThin ifTrue: [ 5 ] ifFalse: [ 1 ]);
-		background: aBar color;
-		geometry: (BlRoundedRectangleGeometry cornerRadius: 2);
-		addAptitude: (BrGlamorousWithExplicitTooltipAptitude new text: aBar printString);
-		when: BlClickEvent
-			do: [ :anEvent | 
-				anEvent consumed: true.
-				anEvent currentTarget phlow spawnObject: aBar object ];
-		yourself
+{ #category : 'accessing' }
+GtLTimelineLaneElement >> track [
+	^ track
 ]

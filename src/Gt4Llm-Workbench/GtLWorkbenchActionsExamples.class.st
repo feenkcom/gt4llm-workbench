@@ -133,6 +133,20 @@ GtLWorkbenchActionsExamples >> busySessionMenuCancelsTheRunningOperation [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchActionsExamples >> continueLabelsTellTheirKindsApart [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-9 the continues are told apart by their labels: Continue the conversation (a running image), Start and continue (a stopped image), and Resume after a self-update, which resumes an image, not a conversation'>
+	| theLabels |
+	theLabels := {GtLOperationKind resumeAgent.
+			GtLOperationKind continueFromStopped.
+			GtLOperationKind resumeAfterSelfUpdate} collect: [ :each | each label ].
+	self
+		assert: theLabels
+		equals: #('Continue the conversation' 'Start and continue' 'Resume after a self-update').
+	^ theLabels
+]
+
+{ #category : 'examples' }
 GtLWorkbenchActionsExamples >> conversationAndRunMenus [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-9.2 a conversation and a run have their own actions menus (copy the id, the answer, the prompt; inspect the transcript, the events), disabled for what they do not have yet'>

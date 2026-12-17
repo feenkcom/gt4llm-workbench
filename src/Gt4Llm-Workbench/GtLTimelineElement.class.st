@@ -45,19 +45,14 @@ GtLTimelineElement >> initialize [
 				list}
 ]
 
-{ #category : 'accessing' }
-GtLTimelineElement >> laneElements [
-	^ (list query // GtLTimelineLaneElement) all
-]
-
 { #category : 'initialization' }
 GtLTimelineElement >> newLegend [
 	^ BrHorizontalFlow new
 		hMatchParent;
 		vFitContent;
 		padding: (BlInsets left: GtLTimelineLaneElement labelWidth);
-		addChildren: (GtLTimelineBar kindNames associations
-				collect: [ :aKindAndName | 
+		addChildren: (GtLTimelineBarKind all
+				collect: [ :aKind | 
 					BrHorizontalPane new
 						fitContent;
 						alignCenterLeft;
@@ -65,17 +60,12 @@ GtLTimelineElement >> newLegend [
 						cellSpacing: 3;
 						addChildren: {BlElement new
 									size: 10 @ 10;
-									background: (GtLTimelineBar
-											label: ''
-											start: nil
-											end: nil
-											object: nil
-											kind: aKindAndName key) color.
+									background: aKind color.
 								BrLabel new
 									aptitude: (BrGlamorousLabelAptitude new
 											fontSize: 10;
 											foreground: Color gray);
-									text: aKindAndName value} ])
+									text: aKind name} ])
 ]
 
 { #category : 'instance creation' }
@@ -91,20 +81,29 @@ GtLTimelineElement >> newTick: aFractionAndText [
 
 { #category : 'accessing' }
 GtLTimelineElement >> signatureOf: aWorkSession [
-	"What the lanes show: per conversation its runs and how they ended, its turns, and the last turn's time and tool calls; a working turn lasts until now."
+	"What the lanes show: per conversation its runs and how they ended, its turns, and the last turn's time, its tool calls and whether the agent works on it (its bar lasts until now). Each conversation is read under its transcript's lock, as the monitor appends to it."
 
+	| aWorkingTurn |
+	aWorkingTurn := aWorkSession chat workingTurn.
 	^ aWorkSession conversations asArray
 		collect: [ :each | 
-			| theTurns |
-			theTurns := aWorkSession turnsOf: each.
-			{each runs size.
-				(each runs collect: [ :aRun | aRun outcomeText ]) asArray.
-				theTurns size.
-				theTurns
-					ifEmpty: [ nil ]
-					ifNotEmpty: [ {theTurns last lastTime.
-							theTurns last toolCalls size.
-							theTurns last toolCalls count: [ :aCall | aCall hasResult ]} ]} ]
+			each transcript
+				critical: [ | theTurns |
+					theTurns := aWorkSession turnsOf: each.
+					{each runs size.
+						(each runs collect: [ :aRun | aRun outcomeText ]) asArray.
+						theTurns size.
+						theTurns
+							ifEmpty: [ nil ]
+							ifNotEmpty: [ {theTurns last lastTime.
+									theTurns last toolCalls size.
+									theTurns last toolCalls count: [ :aCall | aCall hasResult ].
+									theTurns last == aWorkingTurn} ]} ] ]
+]
+
+{ #category : 'accessing' }
+GtLTimelineElement >> timeline [
+	^ timeline
 ]
 
 { #category : 'accessing' }

@@ -130,9 +130,10 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 		equals: (self acpExamples acpImageOf: aWorkbench) conversationId.
 	self assert: aConversation transcriptFile isNil.
 	aSessionExamples := GtLWorkbenchCodexSessionExamples new.
-	aRollout := (aWorkSession spec agentKind codexHomeIn: aWorkSession)
-			/ 'sessions' / '2026' / '12' / '02'
-			/ ('rollout-2026-12-02T10-00-05-' , aConversation conversationId , '.jsonl').
+	aRollout := aSessionExamples
+			rolloutIn: aWorkSession
+			startingAt: 5
+			id: aConversation conversationId.
 	aSessionExamples
 		write: {aSessionExamples
 					sessionMetaOf: aConversation conversationId
@@ -145,7 +146,8 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 	(self acpExamples acpImageOf: aWorkbench) restart.
 	aWorkbench monitor probeAll.
 	self assert: aFirstRun hasEnded.
-	anOperation := aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?').
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch continueConversationWith: 'And now?').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aJson := self requestJsonOf: aWorkSession.
 	self assert: (aJson at: 'resume') equals: aConversation conversationId.
@@ -231,6 +233,43 @@ GtLWorkbenchCodexAcpExamples >> codexRequestNamesItsClientAndCarriesItsSettings 
 	self
 		assert: ((self acpExamples evaluationsOf: aWorkSession including: 'startFromSton:')
 				first includesSubstring: 'CODEX_HOME').
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexAcpExamples >> codexRolloutAwaitedIsLookedForOnlySinceTheRunStarted [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex conversation that has its id but not yet its rollout looks for it at every read only in the day folders since its run started, not through the whole Codex home: a file of that id filed weeks earlier is not taken, the rollout written since the launch is'>
+	| aWorkbench aWorkSession aConversation aSessionExamples aRollout |
+	aWorkbench := self acpWorkbench.
+	aWorkSession := (aWorkbench create: (self codexAcpRequestIn: aWorkbench))
+			workSession.
+	aConversation := aWorkSession currentConversation.
+	self assert: aConversation transcriptFile isNil.
+	aSessionExamples := GtLWorkbenchCodexSessionExamples new.
+	aSessionExamples
+		write: {aSessionExamples
+					sessionMetaOf: aConversation conversationId
+					in: aWorkSession agentFolder directory fullName
+					at: -30 * 24 * 3600}
+		to: (aSessionExamples
+				rolloutIn: aWorkSession
+				startingAt: -30 * 24 * 3600
+				id: aConversation conversationId).
+	aWorkbench monitor tick.
+	self assert: aConversation transcriptFile isNil.
+	aRollout := aSessionExamples
+			rolloutIn: aWorkSession
+			startingAt: 5
+			id: aConversation conversationId.
+	aSessionExamples
+		write: {aSessionExamples
+					sessionMetaOf: aConversation conversationId
+					in: aWorkSession agentFolder directory fullName
+					at: 5}
+		to: aRollout.
+	aWorkbench monitor tick.
+	self assert: aConversation transcriptFile equals: aRollout.
 	^ aWorkSession
 ]
 

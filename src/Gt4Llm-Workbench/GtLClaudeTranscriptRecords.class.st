@@ -1,5 +1,5 @@
 "
-I build the records of a Claude Code transcript (one JSON line each) for the examples: a user text or tool result, an assistant message in one record per content block that repeats its usage, text and tool_use blocks; three turns at a given time (threeTurnsFrom:), and two literal transcripts of real record shapes. The examples that read transcripts take their records from me.
+I build the records of a Claude Code transcript (one JSON line each) for the examples: a user text or tool result, an assistant message in one record per content block that repeats its usage, text and tool_use blocks; three turns at a given time (threeTurnsFrom:), and two transcripts of real record shapes, timed from the start of the examples' clock (GtLFakeClock class>>#utcStampAt:) so that they agree with it in every time zone. The examples that read transcripts take their records from me.
 "
 Class {
 	#name : 'GtLClaudeTranscriptRecords',
@@ -57,11 +57,15 @@ GtLClaudeTranscriptRecords >> line: aDictionary at: aDateAndTime [
 GtLClaudeTranscriptRecords >> oneTurnWithASubAgentAndATitle [
 	"Records as Claude Code writes them: a user prompt, an assistant message in two records with the same id and usage, a tool result, an AI title and a record type the reader does not know."
 
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","version":"2.1.334","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:05Z","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:06Z","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Agent","input":{"description":"Find the filter"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
+	^ {'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 0)
+			, '","version":"2.1.334","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 5)
+			, '","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 6)
+			, '","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Agent","input":{"description":"Find the filter"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000}}}'.
 		'{"type":"ai-title","aiTitle":"Debugger stack filter"}'.
-		'{"type":"user","timestamp":"2026-12-02T10:01:00Z","message":{"role":"user","content":[{"type":"tool_result","content":"done"}]}}'.
+		'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 60)
+			, '","message":{"role":"user","content":[{"type":"tool_result","content":"done"}]}}'.
 		'{"type":"api-request-shape","whatever":1}'}
 ]
 
@@ -227,15 +231,24 @@ GtLClaudeTranscriptRecords >> tool: aName id: anId input: aDictionary [
 GtLClaudeTranscriptRecords >> twoTurnsTheSecondRunning [
 	"Two turns as Claude Code writes them: the first with a text, a failed Bash call, an MCP call and the answer; the second still running its first tool call."
 
-	^ {'{"type":"user","timestamp":"2026-12-02T10:00:00Z","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:05Z","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking at the filter."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:06Z","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls src","description":"List the sources"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:00:08Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"No such file","is_error":true}]}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:10Z","message":{"id":"m2","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t2","name":"mcp__gt-image__compileMethods","input":{"methods":[]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"compiled"}]}]}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:00:30Z","message":{"id":"m3","model":"claude-opus-5-5","content":[{"type":"text","text":"Fixed: the filter now keeps the example frames."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
-		'{"type":"user","timestamp":"2026-12-02T10:05:00Z","message":{"role":"user","content":"Run the examples"}}'.
-		'{"type":"assistant","timestamp":"2026-12-02T10:05:02Z","message":{"id":"m4","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t3","name":"mcp__gt-image__examplesInClassesRun","input":{"classNames":["GtFooExamples"]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'}
+	^ {'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 0)
+			, '","message":{"role":"user","content":"Fix the debugger stack filter"}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 5)
+			, '","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"Looking at the filter."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 6)
+			, '","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls src","description":"List the sources"}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
+		'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 8)
+			, '","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"No such file","is_error":true}]}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 10)
+			, '","message":{"id":"m2","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t2","name":"mcp__gt-image__compileMethods","input":{"methods":[]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
+		'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 20)
+			, '","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"compiled"}]}]}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 30)
+			, '","message":{"id":"m3","model":"claude-opus-5-5","content":[{"type":"text","text":"Fixed: the filter now keeps the example frames."}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'.
+		'{"type":"user","timestamp":"' , (GtLFakeClock utcStampAt: 300)
+			, '","message":{"role":"user","content":"Run the examples"}}'.
+		'{"type":"assistant","timestamp":"' , (GtLFakeClock utcStampAt: 302)
+			, '","message":{"id":"m4","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t3","name":"mcp__gt-image__examplesInClassesRun","input":{"classNames":["GtFooExamples"]}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":1000}}}'}
 ]
 
 { #category : 'records' }

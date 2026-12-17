@@ -42,6 +42,33 @@ GtLWorkSessionViewsExamples >> aCardMethodThatFailsIsACardNamingItsError [
 	^ aCard
 ]
 
+{ #category : 'examples - cards' }
+GtLWorkSessionViewsExamples >> agentCardFigureFitsItsCard [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.5 the Agent card''s figure is a phrase (waiting for your prompt) drawn smaller than the numbers of the other cards, so that it is not cut'>
+	| aWorkSession aCard anElement aText |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: Dictionary new.
+	aWorkSession workbench monitor tick.
+	aCard := GtLWorkSessionCard agentCardFor: aWorkSession.
+	self assert: aCard figure equals: 'waiting for your prompt'.
+	self
+		assert: aCard figureFontSize
+				< (GtLWorkSessionCard contextCardFor: aWorkSession) figureFontSize.
+	anElement := GtLWorkSessionCardElement new card: aCard.
+	anElement forceLayout.
+	aText := (GtLWorkSessionCardElement new card: aCard) childWithId: #cardFigure.
+	aText
+		removeFromParent;
+		hFitContent;
+		forceLayout.
+	self assert: aText measuredWidth <= (anElement width - anElement padding width).
+	^ anElement
+]
+
 { #category : 'examples - chat' }
 GtLWorkSessionViewsExamples >> answerOfATurnComesOnlyOnceTheAgentEndedIt [
 	<gtExample>
@@ -191,7 +218,7 @@ GtLWorkSessionViewsExamples >> cardsBeforeAnyActivitySayWhatIsMissing [
 			cardsFor: GtLWorkbenchExamples new memoryWorkbench newRequest preview workSession.
 	self
 		assert: (theCards collect: [ :each | each title ]) asArray
-		equals: #('Agent' 'Conversations' 'Image' 'Operations' 'Code changes').
+		equals: #('Agent' 'Last answer' 'Conversations' 'Image' 'Operations' 'Code changes').
 	self assert: theCards first figure equals: 'no agent'.
 	self
 		assert: (theCards detect: [ :each | each title = 'Operations' ]) detail
@@ -312,7 +339,7 @@ GtLWorkSessionViewsExamples >> chatComposerOfAStoppedSessionSaysWhatStartsIt [
 	self assert: aComposer sendButton isEnabled not.
 	self
 		assert: aComposer reasonText
-		equals: 'The image is not running (Stopped): Continue starts it with the agent.'.
+		equals: 'The image is not running (Stopped): Start and continue starts it with the agent.'.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aComposer
 ]
@@ -600,6 +627,16 @@ GtLWorkSessionViewsExamples >> chatWorkSummaryIsInTheTextFontNotTheCodeFont [
 ]
 
 { #category : 'support' }
+GtLWorkSessionViewsExamples >> click: aScripter at: aPoint of: aTrack [
+	aScripter mouseMove
+		to: (aTrack localPointToGlobal: aPoint);
+		play.
+	aScripter mouseDown play.
+	aScripter mouseUp play.
+	aScripter pulseUntilReady
+]
+
+{ #category : 'support' }
 GtLWorkSessionViewsExamples >> click: anId in: aScripter [
 	aScripter
 		clickStep: [ :aStep | 
@@ -607,6 +644,14 @@ GtLWorkSessionViewsExamples >> click: anId in: aScripter [
 				label: 'Click ' , anId;
 				id: anId ].
 	aScripter pulseUntilReady
+]
+
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> click: aScripter on: aSpan of: aTrack [
+	self
+		click: aScripter
+		at: (aTrack centerOf: aSpan)
+		of: aTrack
 ]
 
 { #category : 'examples - cards' }
@@ -709,6 +754,56 @@ GtLWorkSessionViewsExamples >> condensedChatShowsMessagesAsBarsByLength [
 	^ aScripter
 ]
 
+{ #category : 'examples - cards' }
+GtLWorkSessionViewsExamples >> contextSizeReadsTheSameInEveryView [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.5 the context size reads the same in every view: the At a glance cards, the row of the sessions list and the workbench Overview show it compact, in tokens'>
+	| aWorkSession aCard aStopped |
+	aWorkSession := self workSessionWithThreeTurns.
+	aCard := GtLWorkSessionCard contextCardFor: aWorkSession.
+	self assert: aCard figure equals: '19.8k tokens'.
+	self
+		assert: ((GtLWorkSessionRowElement new workSession: aWorkSession) detailsText
+				includesSubstring: 'context 19.8k tokens').
+	self
+		assert: (GtLWorkbenchExamples new tableCell: 'Context' of: aWorkSession)
+		equals: '19.8k tokens'.
+	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
+	self
+		assert: (GtLWorkbenchExamples new tableCell: 'Context' of: aStopped)
+		equals: '—'.
+	self
+		assert: (GtLContextUsage
+				used: 500
+				of: 200000
+				estimated: true
+				from: 'an estimate') labelText
+		equals: '≈<1%'.
+	self
+		assert: (GtLContextUsage
+				used: 500
+				of: 200000
+				estimated: false
+				from: 'the adapter') labelText
+		equals: '<1%'.
+	^ aCard
+]
+
+{ #category : 'examples - cards' }
+GtLWorkSessionViewsExamples >> conversationsViewPreviewsTheLastAnswerAsPlainText [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.5 the Conversations view previews each conversation''s last answer as plain text on one line, as At a glance does, not as Markdown source'>
+	| aWorkSession aScripter theTexts |
+	aWorkSession := self workSessionWithThreeTurns.
+	aScripter := self scripterOn: aWorkSession tab: 'Conversations'.
+	theTexts := (aScripter element query // BrLabel) all
+			collect: [ :each | each text asString ].
+	self
+		assert: (theTexts anySatisfy: [ :each | each beginsWith: 'Done: greeting ^ ''Hello''' ]).
+	self assert: (theTexts noneSatisfy: [ :each | each includesSubstring: '```' ]).
+	^ aScripter
+]
+
 { #category : 'examples - descriptor' }
 GtLWorkSessionViewsExamples >> descriptorIsHighlightedJsonWithItsDictionaryDescriptorAndSpec [
 	<gtExample>
@@ -743,6 +838,22 @@ GtLWorkSessionViewsExamples >> descriptorIsHighlightedJsonWithItsDictionaryDescr
 		assert: ((self tabLabelsOfTheLastPageIn: aScripter) includes: 'Strategies').
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples - cards' }
+GtLWorkSessionViewsExamples >> emptyContextCardKeepsItsPlaceWithADash [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Context card of a conversation without a message keeps its place with a dash, as the Last answer and Code changes cards do'>
+	| aWorkSession aCard |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self assert: aWorkSession activity messageCount equals: 0.
+	aCard := GtLWorkSessionCard contextCardFor: aWorkSession.
+	self
+		assert: aCard figure
+		equals: (GtLWorkSessionCard lastAnswerCardFor: aWorkSession) figure.
+	self assert: aCard figure equals: '–'.
+	self assert: aCard detail equals: 'no messages yet'.
+	^ aCard
 ]
 
 { #category : 'support' }
@@ -948,6 +1059,53 @@ GtLWorkSessionViewsExamples >> isGray: aText [
 	^ aText isEmpty not
 		and: [ (aText attributesAt: 1)
 				anySatisfy: [ :each | each class = BlTextForegroundAttribute and: [ each paint = Color gray ] ] ]
+]
+
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> lane: aTimeline kind: aKind at: theSeconds [
+	"A lane of bars of aKind a tenth of a second long, theSeconds after aTimeline's start; each opens its label."
+
+	| aLane |
+	aLane := GtLTimelineLane
+			label: 'bars'
+			depth: 1
+			object: nil.
+	theSeconds
+		do: [ :each | 
+			| aLabel |
+			aLabel := 'bar at ' , each printString , ' s'.
+			aLane
+				addBar: (GtLTimelineBar
+						label: aLabel
+						start: aTimeline start + each seconds
+						end: aTimeline start + (each + 0.1) seconds
+						object: aLabel
+						kind: aKind) ].
+	^ aLane
+]
+
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> lane: aTimeline toolCallsAt: theSeconds failedAt: theFailedSeconds [
+	"A lane of tool calls a tenth of a second long, theSeconds after aTimeline's start; each opens its label."
+
+	| aLane |
+	aLane := GtLTimelineLane
+			label: 'tool calls'
+			depth: 1
+			object: nil.
+	(theSeconds collect: [ :each | each -> GtLTimelineBarKind tool ])
+		, (theFailedSeconds collect: [ :each | each -> GtLTimelineBarKind failedTool ])
+		do: [ :each | 
+			| aLabel |
+			aLabel := 'call at ' , each key printString , ' s'.
+			aLane
+				addBar: (GtLTimelineBar
+						label: aLabel
+						start: aTimeline start + each key seconds
+						end: aTimeline start + (each key + 0.1) seconds
+						object: aLabel
+						kind: each value) ].
+	^ aLane
 ]
 
 { #category : 'examples - last answer' }
@@ -1178,6 +1336,19 @@ GtLWorkSessionViewsExamples >> pendingTurnLastsSinceItWasAsked [
 	^ aScripter
 ]
 
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> point: aScripter at: aPoint of: aTrack [
+	"The pointer moves to aPoint of aTrack, and the space runs one frame (a scripter step would also wait for the tooltip's delay)."
+
+	aScripter space
+		dispatchEvent: (BlMouseMoveEvent primary
+				position: (aTrack localPointToGlobal: aPoint);
+				delta: 0 @ 0;
+				timestamp: DateAndTime now;
+				yourself).
+	aScripter space pulse
+]
+
 { #category : 'examples - chat' }
 GtLWorkSessionViewsExamples >> promptQueuedInTheSecondTheTurnEndedIsTheWorkingTurn [
 	<gtExample>
@@ -1326,7 +1497,7 @@ GtLWorkSessionViewsExamples >> promptTheTranscriptDoesNotShowYetIsTheWorkingTurn
 		assert: ((aChat query // GtLCondensedMessageElement) all last infoString
 				endsWith: ' · working…').
 	theBars := (GtLWorkSessionTimeline of: aWorkSession) lanes
-			flatCollect: [ :each | each bars select: [ :aBar | aBar kind = #turn ] ].
+			flatCollect: [ :each | each bars select: [ :aBar | aBar kind = GtLTimelineBarKind turn ] ].
 	self
 		assert: (theBars collect: [ :each | each end ]) asArray
 		equals: {aTurn lastTime.
@@ -1548,6 +1719,44 @@ GtLWorkSessionViewsExamples >> tabLabelsOfTheLastPageIn: aScripter [
 ]
 
 { #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineBarLabelsAreComputedWhenShown [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 the labels of the bars are computed only when they are shown'>
+	| aCount aTimeline aLane aSpan aScripter aShownTimeline theLazyBars |
+	aCount := 0.
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	aLane := GtLTimelineLane
+			label: 'tool calls'
+			depth: 1
+			object: nil.
+	aLane
+		addBar: (GtLTimelineBar
+				labelComputedBy: [ aCount := aCount + 1.
+					'Read a.st' ]
+				start: aTimeline start + 10 seconds
+				end: aTimeline start + 11 seconds
+				object: 'a.st'
+				kind: GtLTimelineBarKind tool).
+	aSpan := (aTimeline spansOf: aLane width: 520) first.
+	GtLTimelineTrackElement new spans: {aSpan}.
+	self assert: aCount equals: 0.
+	self
+		assert: (GtLTimelineBar tooltipTextOf: aSpan bars)
+		equals: 'Read a.st · 1 s'.
+	GtLTimelineBar tooltipTextOf: aSpan bars.
+	self assert: aCount equals: 1.
+	self assert: aSpan bars first isLabelComputed.
+	aScripter := self scripterOn: self workSessionWithThreeTurns tab: 'Timeline'.
+	aShownTimeline := (aScripter element query // GtLTimelineElement) anyOne
+			instVarNamed: #timeline.
+	theLazyBars := aShownTimeline lanes
+			flatCollect: [ :each | each bars select: [ :aBar | #(#turn #tool #failedTool) includes: aBar kind key ] ].
+	self assert: theLazyBars size equals: 8.
+	self assert: (theLazyBars noneSatisfy: [ :each | each isLabelComputed ]).
+	^ aScripter
+]
+
+{ #category : 'examples - timeline' }
 GtLWorkSessionViewsExamples >> timelineBeforeAnyRunSaysNothingHappenedYet [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.5 agent-workbench/rule-25 the Timeline tab has an empty state before the agent ran'>
@@ -1560,17 +1769,143 @@ GtLWorkSessionViewsExamples >> timelineBeforeAnyRunSaysNothingHappenedYet [
 ]
 
 { #category : 'examples - big sessions' }
+GtLWorkSessionViewsExamples >> timelineDenseLaneIsDrawnWithoutGaps [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 a dense stretch of bars, each at least three pixels wide, is drawn without a gap the bars do not leave'>
+	| aTimeline aLane theSpans |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeHundredTurns.
+	aLane := aTimeline lanes at: 3.
+	theSpans := aTimeline spansOf: aLane width: 520.
+	self
+		assert: (aLane bars
+				allSatisfy: [ :each | 
+					| aLeft aRight |
+					aLeft := (aTimeline fractionOf: each start) * 520.
+					aRight := (aTimeline fractionOf: (each endIn: aTimeline)) * 520
+							max: aLeft + GtLTimelineSpan minimumWidth.
+					theSpans
+						anySatisfy: [ :aSpan | aSpan left <= aLeft and: [ aRight <= aSpan right ] ] ]).
+	self assert: theSpans size equals: 1.
+	^ theSpans first
+]
+
+{ #category : 'examples - big sessions' }
+GtLWorkSessionViewsExamples >> timelineDenseLaneTellsTheTurnUnderThePointer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 the tooltip and the click are those of the bars whose time lies in the pointer''s pixel column: across a dense stretch of turns drawn as one bar, the pointer means the turns there, in their order'>
+	| aScripter aTrack aSpan theAnswers theIndexes aColumn |
+	aScripter := self
+			scripterOn: self workSessionWithThreeHundredTurns
+			tab: 'Timeline'.
+	aTrack := ((aScripter element query // GtLTimelineLaneElement) all at: 3) track.
+	self assert: aTrack spans size equals: 1.
+	aSpan := aTrack spans first.
+	theAnswers := (aSpan left floor to: aSpan right ceiling - 1)
+			collect: [ :each | aTrack barsAt: each @ 9 ].
+	self assert: (theAnswers allSatisfy: [ :each | each size between: 1 and: 2 ]).
+	theIndexes := theAnswers
+			flatCollect: [ :each | each collect: [ :aBar | aSpan bars indexOf: aBar ] ].
+	self
+		assert: ((1 to: theIndexes size - 1)
+				allSatisfy: [ :each | (theIndexes at: each + 1) - (theIndexes at: each) between: 0 and: 1 ]).
+	self assert: theIndexes asSet size equals: 300.
+	aColumn := (aSpan left floor to: aSpan right ceiling - 1)
+			detect: [ :each | (aTrack barsAt: each @ 9) = {aSpan bars at: 150} ].
+	self
+		assert: (GtLTimelineBar tooltipTextOf: (aTrack barsAt: aColumn @ 9))
+		equals: (aSpan bars at: 150) printString.
+	self assert: ((aSpan bars at: 150) printString beginsWith: 'Turn 150: ').
+	self
+		click: aScripter
+		at: (aColumn + 0.5) @ (aTrack height / 2)
+		of: aTrack.
+	self
+		assert: (GtLImageToolCallExamples new objectOfTheLastPageIn: aScripter)
+				== (aSpan bars at: 150) object.
+	^ aScripter
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineEndsTheTurnBarWhenTheTurnEnds [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.5 agent-workbench/request-4.2 the Timeline follows the end of the turn the agent works on: a Stop hook that adds no transcript record still ends the turn''s bar, which ran on to now while the agent worked'>
+	| aWorkSession anElement aTurnBar |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	anElement := GtLTimelineElement new workSession: aWorkSession.
+	aTurnBar := [ (anElement timeline lanes
+			flatCollect: [ :each | each bars select: [ :aBar | aBar object == aWorkSession chat turns last ] ])
+			first ].
+	self assert: aWorkSession chat workingTurn notNil.
+	self assert: aTurnBar value end isNil.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: Dictionary new.
+	aWorkSession workbench monitor tick.
+	self assert: aWorkSession chat workingTurn isNil.
+	anElement updateFor: #().
+	self assert: aTurnBar value end equals: aWorkSession chat turns last lastTime.
+	^ anElement
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineFailedToolCallStaysVisibleOverToolCalls [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 a failed tool call stays visible over the tool calls'>
+	| aTimeline theSpans aTrack |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	theSpans := aTimeline
+			spansOf: (self
+					lane: aTimeline
+					toolCallsAt: #(10 10.3 10.6)
+					failedAt: #(10.3))
+			width: 520.
+	self
+		assert: (theSpans collect: [ :each | each kind key ]) asArray
+		equals: #(#tool #failedTool).
+	self assert: theSpans first bars size equals: 3.
+	aTrack := GtLTimelineTrackElement new spans: theSpans.
+	self assert: (aTrack spanAt: (aTrack centerOf: theSpans last)) == theSpans last.
+	self
+		assert: (aTrack barsAt: (aTrack centerOf: theSpans last))
+		equals: theSpans last bars asArray.
+	^ aTrack
+]
+
+{ #category : 'examples - big sessions' }
+GtLWorkSessionViewsExamples >> timelineOfALongSessionDrawsEachLaneInOneElement [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 each lane of a long session''s Timeline draws its bars in one element, with at most one span per three pixels'>
+	| aScripter theLanes |
+	aScripter := self
+			scripterOn: self workSessionWithThreeHundredTurns
+			tab: 'Timeline'.
+	theLanes := (aScripter element query // GtLTimelineLaneElement) all.
+	self assert: theLanes size equals: 3.
+	self assert: (theLanes allSatisfy: [ :each | each track children isEmpty ]).
+	self
+		assert: (theLanes
+				allSatisfy: [ :each | 
+					each track spans size
+						<= (GtLTimelineLaneElement trackWidth / GtLTimelineSpan minimumWidth) ]).
+	self assert: (theLanes at: 3) lane bars size equals: 300.
+	self assert: (theLanes at: 3) track spans size < 300.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - big sessions' }
 GtLWorkSessionViewsExamples >> timelineOfManyTurnsHasOneLanePerConversation [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.5 a long session stays readable: its turns are bars on one lane of their conversation, its tool calls on another, and the axis has time ticks at a round step'>
+	<gtLRequirement: 'agent-workbench/request-4.5 a long session stays readable: its turns are bars on one lane of their conversation, its tool calls, when it has some, on another, and the axis has time ticks at a round step'>
 	| aTimeline theTicks |
 	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeHundredTurns.
 	self
 		assert: (aTimeline lanes collect: [ :each | each depth ]) asArray
-		equals: #(0 1 1 1).
+		equals: #(0 1 1).
 	self assert: (aTimeline lanes at: 3) label equals: '300 turns'.
 	self assert: (aTimeline lanes at: 3) bars size equals: 300.
-	self assert: (aTimeline countOf: #turn) equals: 300.
+	self assert: (aTimeline countOf: GtLTimelineBarKind turn) equals: 300.
 	theTicks := aTimeline ticks.
 	self assert: (theTicks size between: 2 and: 6).
 	self assert: aTimeline tickStep equals: 15 minutes.
@@ -1586,50 +1921,277 @@ GtLWorkSessionViewsExamples >> timelineOfManyTurnsHasOneLanePerConversation [
 GtLWorkSessionViewsExamples >> timelineOfThreeTurns [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.5 the timeline has a row per conversation and run, one row with the conversation''s turns and one with its tool calls, and a row per sub-agent; the running turn is open-ended'>
-	| aTimeline |
+	| aTimeline aToolsLane |
 	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
 	self
 		assert: (aTimeline lanes collect: [ :each | each depth ]) asArray
 		equals: #(0 1 1 1 2).
 	self
-		assert: ((aTimeline lanes at: 3) bars collect: [ :each | each kind ]) asArray
+		assert: ((aTimeline lanes at: 3) bars collect: [ :each | each kind key ]) asArray
 		equals: #(#turn #turn #turn).
+	aToolsLane := aTimeline lanes at: 4.
 	self
-		assert: ((aTimeline lanes at: 4) bars collect: [ :each | each kind ]) asArray
+		assert: (aToolsLane bars collect: [ :each | each kind key ]) asArray
 		equals: #(#tool #tool #tool #failedTool #tool).
-	self assert: (aTimeline lanes at: 5) bars first kind equals: #subagent.
+	self assert: aToolsLane label equals: '5 tool calls'.
+	self
+		assert: aToolsLane object asArray
+		equals: (aToolsLane bars collect: [ :each | each object ]) asArray.
+	self assert: (aTimeline lanes at: 5) bars first kind key equals: #subagent.
 	self assert: (aTimeline lanes at: 3) bars last end isNil.
-	self assert: (aTimeline countOf: #conversation) equals: 1.
-	self assert: (aTimeline countOf: #turn) equals: 3.
+	self assert: (aTimeline countOf: GtLTimelineBarKind conversation) equals: 1.
+	self assert: (aTimeline countOf: GtLTimelineBarKind turn) equals: 3.
 	self assert: (aTimeline fractionOf: aTimeline start) equals: 0.0.
 	^ aTimeline
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelinePointerMeansTheToolCallUnderAFailedCallsWidenedPart [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 the pointer means the bars whose time lies in its pixel column, of the topmost kind there: a tool call under the widened part of a failed call is the tool call'>
+	| aTimeline theSpans aTrack aColumn |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	theSpans := aTimeline
+			spansOf: (self
+					lane: aTimeline
+					toolCallsAt: #(20.8)
+					failedAt: #(20))
+			width: 520.
+	aTrack := GtLTimelineTrackElement new spans: theSpans.
+	aColumn := theSpans first left floor.
+	self assert: (aTrack spanAt: aColumn @ 9) == theSpans last.
+	self assert: theSpans last kind key equals: #failedTool.
+	self assert: (aTrack barsAt: aColumn @ 9) equals: theSpans first bars asArray.
+	self
+		assert: (aTrack barsAt: theSpans last left floor @ 9)
+		equals: theSpans last bars asArray.
+	^ aTrack
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineSpanIsAtLeastThreePixelsWide [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 a bar is at least three pixels wide'>
+	| aTimeline aSpan |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	aSpan := (aTimeline
+			spansOf: (self
+					lane: aTimeline
+					toolCallsAt: #(10)
+					failedAt: #())
+			width: 520) first.
+	self
+		assert: (aTimeline fractionOf: aSpan bars first end) * 520 - aSpan left < 1.
+	self assert: (aSpan right - aSpan left closeTo: GtLTimelineSpan minimumWidth).
+	^ aSpan
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineSpanOfOneBarLiesWhereItsTimeLies [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 a bar of one item keeps its place, its tooltip and the object its click opens'>
+	| aTimeline aBar theSpans aTrack theBars |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	aBar := (aTimeline lanes at: 5) bars first.
+	theSpans := aTimeline spansOf: (aTimeline lanes at: 5) width: 520.
+	self assert: theSpans size equals: 1.
+	self assert: theSpans first bars asArray equals: {aBar}.
+	self
+		assert: theSpans first left
+		equals: (aTimeline fractionOf: aBar start) * 520.
+	self
+		assert: theSpans first right
+		equals: (aTimeline fractionOf: aBar end) * 520.
+	aTrack := GtLTimelineTrackElement new spans: theSpans.
+	theBars := aTrack barsAt: (aTrack centerOf: theSpans first).
+	self assert: theBars equals: {aBar}.
+	self assert: (GtLTimelineBar tooltipTextOf: theBars) equals: aBar printString.
+	self assert: (GtLTimelineBar objectOf: theBars) == aBar object.
+	^ aTrack
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineToolCallsOnTheSamePixelsAreOneSpan [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 tool calls in the same pixel column are answered together, wherever the pointer lies in that column: the tooltip counts them, gives their time and lists the first few, and a click opens the list of their objects'>
+	| aTimeline aLane theSpans aSpan aTrack aColumn theLines |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	aLane := self
+			lane: aTimeline
+			toolCallsAt: #(10 10.01 10.02 10.03 10.04 10.05 10.06 60)
+			failedAt: #().
+	theSpans := aTimeline spansOf: aLane width: 520.
+	self
+		assert: (theSpans collect: [ :each | each bars size ]) asArray
+		equals: #(7 1).
+	aSpan := theSpans first.
+	aTrack := GtLTimelineTrackElement new spans: theSpans.
+	aColumn := aSpan left floor.
+	self assert: (aTrack barsAt: aColumn @ 9) equals: aSpan bars asArray.
+	self assert: (aTrack barsAt: (aColumn + 0.5) @ 9) equals: aSpan bars asArray.
+	self
+		assert: (GtLTimelineBar objectOf: (aTrack barsAt: aColumn @ 9))
+		equals: ((aLane bars first: 7) collect: [ :each | each object ]) asArray.
+	theLines := (GtLTimelineBar tooltipTextOf: (aTrack barsAt: aColumn @ 9)) lines.
+	self assert: (theLines first beginsWith: '7 tool calls · ').
+	self
+		assert: (theLines copyFrom: 2 to: 6)
+		equals: ((aLane bars first: 5) collect: [ :each | each printString ]) asArray.
+	self assert: theLines last equals: 'and 2 more'.
+	self
+		assert: (GtLTimelineBar objectOf: (aTrack barsAt: (aTrack centerOf: theSpans last)))
+		equals: 'call at 60 s'.
+	^ aTrack
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineTooltipFollowsALaneBuiltAgainUnderThePointer [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 when the lanes are built again under a shown tooltip, it stays for the same things under the pointer, shows other bars at once, and hides after GT''s hide delay when nothing lies there'>
+	| aWorkSession aScripter aTrack theLines aTimeline aStart aLane |
+	aWorkSession := self workSessionWithThreeTurns.
+	aScripter := self scripterOn: aWorkSession tab: 'Timeline'.
+	aTrack := ((aScripter element query // GtLTimelineLaneElement) all at: 4) track.
+	self
+		point: aScripter
+		at: (aTrack centerOf: aTrack spans first)
+		of: aTrack.
+	aScripter pulseUntilReady.
+	theLines := (self timelineTooltipLinesIn: aScripter) asArray.
+	self assert: theLines notEmpty.
+	aTimeline := GtLWorkSessionTimeline of: aWorkSession.
+	aTrack spans: (aTimeline spansOf: (aTimeline lanes at: 4) width: 520).
+	self assert: aTrack pendingTooltipDelay isNil.
+	aScripter pulseUntilReady.
+	self assert: (self timelineTooltipLinesIn: aScripter) asArray equals: theLines.
+	aStart := aTrack spans first bars first start.
+	aLane := self
+			lane: aTimeline
+			kind: GtLTimelineBarKind tool
+			at: {(aStart - aTimeline start) asMilliSeconds / 1000}.
+	aTrack spans: (aTimeline spansOf: aLane width: 520).
+	self assert: aTrack pendingTooltipDelay equals: 0 seconds.
+	aScripter pulseUntilReady.
+	self
+		assert: (self timelineTooltipLinesIn: aScripter) asArray
+		equals: {aLane bars first printString}.
+	aTrack spans: #().
+	self
+		assert: aTrack pendingTooltipDelay
+		equals: BrPopoverMouseHoverEventHandler defaultHideDelay.
+	aScripter pulseUntilReady.
+	self assert: (self timelineTooltipLinesIn: aScripter) isEmpty.
+	^ aScripter
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineTooltipFollowsThePointerFromSpanToSpan [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 the tooltip shows after GT''s tooltip delay, follows the pointer from one bar of a lane to the next at once, and hides after GT''s hide delay when the pointer leaves the bars'>
+	| aScripter aTrack theSpans |
+	aScripter := self scripterOn: self workSessionWithThreeTurns tab: 'Timeline'.
+	aTrack := ((aScripter element query // GtLTimelineLaneElement) all at: 4) track.
+	theSpans := aTrack spans.
+	self
+		point: aScripter
+		at: (aTrack centerOf: theSpans first)
+		of: aTrack.
+	self
+		assert: aTrack pendingTooltipDelay
+		equals: BrPopoverMouseHoverEventHandler defaultShowDelay.
+	aScripter pulseUntilReady.
+	self
+		assert: (self timelineTooltipLinesIn: aScripter) asArray
+		equals: theSpans first bars first printString lines asArray.
+	self
+		point: aScripter
+		at: (aTrack centerOf: (theSpans at: 2))
+		of: aTrack.
+	self
+		assert: (aTrack pendingTooltipDelay ifNil: [ 0 seconds ])
+		equals: 0 seconds.
+	aScripter pulseUntilReady.
+	self
+		assert: (self timelineTooltipLinesIn: aScripter) asArray
+		equals: (theSpans at: 2) bars first printString lines asArray.
+	self
+		point: aScripter
+		at: 100 @ (aTrack height / 2)
+		of: aTrack.
+	self
+		assert: aTrack pendingTooltipDelay
+		equals: BrPopoverMouseHoverEventHandler defaultHideDelay.
+	self assert: (self timelineTooltipLinesIn: aScripter) notEmpty.
+	aScripter pulseUntilReady.
+	self assert: (self timelineTooltipLinesIn: aScripter) isEmpty.
+	^ aScripter
+]
+
+{ #category : 'support' }
+GtLWorkSessionViewsExamples >> timelineTooltipLinesIn: aScripter [
+	^ (aScripter space root query // #timelineTooltip // BrLabel) all
+		collect: [ :each | each text asString ]
+]
+
+{ #category : 'examples - timeline' }
+GtLWorkSessionViewsExamples >> timelineTwoTurnsStartingInOneColumnAreAnsweredTogether [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.20 two bars whose time lies in the same pixel column are answered together'>
+	| aTimeline aLane aTrack theBars |
+	aTimeline := GtLWorkSessionTimeline of: self workSessionWithThreeTurns.
+	aLane := self
+			lane: aTimeline
+			kind: GtLTimelineBarKind turn
+			at: #(10 10.2).
+	aTrack := GtLTimelineTrackElement new
+			spans: (aTimeline spansOf: aLane width: 520).
+	self assert: aTrack spans size equals: 1.
+	theBars := aTrack barsAt: aTrack spans first left floor @ 9.
+	self assert: theBars equals: aLane bars asArray.
+	self
+		assert: ((GtLTimelineBar tooltipTextOf: theBars) lines first beginsWith: '2 turns · ').
+	^ aTrack
 ]
 
 { #category : 'examples - timeline' }
 GtLWorkSessionViewsExamples >> timelineViewDrawsBarsOnOneAxisThatOpenTheirObjects [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.5 the Timeline view draws each bar where its time lies on one axis, wider for longer work, and a click on a bar opens its object'>
-	| aWorkSession aScripter theLanes aToolsLane aSubagentBar |
+	| aWorkSession aScripter theLanes aToolSpan aSubagentSpan |
 	aWorkSession := self workSessionWithThreeTurns.
 	aScripter := self scripterOn: aWorkSession tab: 'Timeline'.
 	theLanes := (aScripter element query // GtLTimelineLaneElement) all.
 	self assert: theLanes size equals: 5.
-	aToolsLane := theLanes at: 4.
+	aToolSpan := (theLanes at: 4) track spans first.
+	aSubagentSpan := (theLanes at: 5) track spans first.
+	self assert: (theLanes at: 3) track spans first left < aSubagentSpan left.
 	self
-		assert: (theLanes at: 3) barElements first position x
-				< (theLanes at: 5) barElements first position x.
-	aSubagentBar := (theLanes at: 5) barElements first.
-	self assert: aSubagentBar width > aToolsLane barElements first width.
+		assert: aSubagentSpan right - aSubagentSpan left > (aToolSpan right - aToolSpan left).
 	self assert: (aScripter element query // #timelineTick) all notEmpty.
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Open the sub-agent';
-				onChildFromBlock: [ :anElement | aSubagentBar ] ].
-	aScripter pulseUntilReady.
+	self
+		click: aScripter
+		on: aSubagentSpan
+		of: (theLanes at: 5) track.
 	self assert: ((self tabLabelsOfTheLastPageIn: aScripter) includes: 'Result').
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples - cards' }
+GtLWorkSessionViewsExamples >> tokensCardSaysWhatItCounts [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.5 the Output tokens card counts the output tokens and says that its second number is all the tokens, input and output; before any token it says so'>
+	| aWorkSession aCard anEmpty |
+	aWorkSession := self workSessionWithThreeTurns.
+	aCard := GtLWorkSessionCard tokensCardFor: aWorkSession.
+	self assert: aCard figure equals: '690'.
+	self
+		assert: aCard detail
+		equals: '144.9k tokens in all (input and output), 1 model'.
+	anEmpty := GtLWorkSessionCard
+			tokensCardFor: GtLWorkbenchExamples new createdWorkSession.
+	self assert: anEmpty detail equals: 'no tokens yet'.
+	^ aCard
 ]
 
 { #category : 'examples - last answer' }

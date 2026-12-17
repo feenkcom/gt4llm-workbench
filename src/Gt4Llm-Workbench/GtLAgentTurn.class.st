@@ -286,24 +286,12 @@ GtLAgentTurn >> toolCalls [
 	^ toolCalls
 ]
 
-{ #category : 'printing' }
-GtLAgentTurn >> transcriptEndText [
-	"What the transcript itself says of my end, for the views."
-
-	self isInterrupted ifTrue: [ ^ 'interrupted' ].
-	self isEndedInTranscript ifTrue: [ ^ 'ended' ].
-	^ ''
-]
-
 { #category : 'accessing' }
-GtLAgentTurn >> workSummary [
-	"One line on the work done: tool calls by tool, failures, duration."
+GtLAgentTurn >> toolCallsSummary [
+	"One line on the tool calls: how many, by tool, and the failures; a turn's bubble shows it under its caption, which gives the duration."
 
 	| theCounts theParts |
-	toolCalls
-		ifEmpty: [ ^ self durationText
-				ifEmpty: [ 'no tool calls' ]
-				ifNotEmpty: [ :aText | 'no tool calls · ' , aText ] ].
+	toolCalls ifEmpty: [ ^ 'no tool calls' ].
 	theCounts := (toolCalls collect: [ :each | each shortName ]) asBag.
 	theParts := OrderedCollection new.
 	theParts
@@ -315,6 +303,23 @@ GtLAgentTurn >> workSummary [
 				first: (theCounts sortedCounts size min: 4)).
 	self failedToolCalls
 		ifNotEmpty: [ :theFailed | theParts add: theFailed size printString , ' failed' ].
-	self durationText ifNotEmpty: [ :aText | theParts add: aText ].
 	^ ' · ' join: theParts
+]
+
+{ #category : 'printing' }
+GtLAgentTurn >> transcriptEndText [
+	"What the transcript itself says of my end, for the views."
+
+	self isInterrupted ifTrue: [ ^ 'interrupted' ].
+	self isEndedInTranscript ifTrue: [ ^ 'ended' ].
+	^ ''
+]
+
+{ #category : 'accessing' }
+GtLAgentTurn >> workSummary [
+	"One line on the work done: the tool calls (toolCallsSummary) and the duration."
+
+	^ self durationText
+		ifEmpty: [ self toolCallsSummary ]
+		ifNotEmpty: [ :aText | self toolCallsSummary , ' · ' , aText ]
 ]

@@ -41,7 +41,7 @@ GtLWorkSessionCardElement >> card: aCard [
 					color: Color gray) id: #cardTitle.
 				(self
 					newLabel: aCard figure
-					size: 20
+					size: aCard figureFontSize
 					color: aCard color darker) id: #cardFigure.
 				(self newDetail: aCard detail) id: #cardDetail}.
 	aCard isWide ifTrue: [ self beWideWith: aCard chart value ]

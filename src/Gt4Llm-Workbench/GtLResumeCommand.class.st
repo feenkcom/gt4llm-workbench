@@ -1,5 +1,5 @@
 "
-I am ""resume in a terminal"" as an object: the resume line of the work session's current conversation, the agent folder it runs in and the names of the environment it gets. Run does it the workbench's way, through the Continue the conversation operation (or Continue when the image is stopped), with its steps and trace; Copy gives the line to run by hand.
+I am ""resume in a terminal"" as an object: the resume line of the work session's current conversation, the agent folder it runs in and the names of the environment it gets. Run does it the workbench's way, through the Continue the conversation operation (or Start and continue when the image is stopped), with its steps and trace; Copy gives the line to run by hand.
 "
 Class {
 	#name : 'GtLResumeCommand',
@@ -31,7 +31,7 @@ GtLResumeCommand >> action [
 
 { #category : 'accessing' }
 GtLResumeCommand >> chooseAction [
-	"Continue the conversation in a running image, Continue (start the image, then continue) in a stopped one; refused with its reason otherwise."
+	"Continue the conversation in a running image, Start and continue in a stopped one; refused with its reason otherwise."
 
 	| theActions |
 	theActions := workSession actions.
@@ -105,7 +105,7 @@ GtLResumeCommand >> gtRunActionFor: anAction [
 	^ anAction button
 		icon: BrGlamorousVectorIcons play;
 		label: 'Run';
-		tooltip: 'Continue the conversation through the workbench (Continue the conversation, or Continue when the image is stopped), traced';
+		tooltip: 'Continue the conversation through the workbench (Continue the conversation, or Start and continue when the image is stopped), traced';
 		id: #'resume-command-run';
 		priority: 1;
 		action: [ :aButton | 

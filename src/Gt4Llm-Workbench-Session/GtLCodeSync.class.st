@@ -42,6 +42,13 @@ GtLCodeSync >> formChoice [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'testing' }
+GtLCodeSync >> isSameChoiceAs: aCodeSync [
+	"The same choice of the Code sync page: of the same type, whatever its parameters."
+
+	^ self class jsonType = aCodeSync class jsonType
+]
+
 { #category : 'accessing' }
 GtLCodeSync >> label [
 	^ self class formLabel

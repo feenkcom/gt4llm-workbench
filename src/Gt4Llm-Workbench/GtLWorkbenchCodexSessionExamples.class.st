@@ -310,6 +310,27 @@ GtLWorkbenchCodexSessionExamples >> idAndStateComeFromTheHookRecords [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutInAnotherTimeZone [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run without hook records gets its id from its rollout in every time zone of the manager: the session_meta gives the start in UTC, the rollout is filed and named in local time'>
+	| anOriginal aWorkSession |
+	anOriginal := DateAndTime localTimeZone.
+	[ DateAndTime
+		localTimeZone: (TimeZone
+				offset: (anOriginal offset hours >= 0
+						ifTrue: [ -11 hours ]
+						ifFalse: [ 13 hours ])
+				name: 'Example zone'
+				abbreviation: 'EX').
+	aWorkSession := self idComesFromTheRolloutWithoutHooks ]
+		ensure: [ DateAndTime localTimeZone: anOriginal ].
+	self
+		assert: aWorkSession currentConversation conversationId
+		equals: self conversationId.
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutWithoutHooks [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run without hook records (hooks not trusted) gets its id from the oldest rollout of the Codex home whose session_meta names the agent folder and that started since the launch; a rollout of another folder, or one that started before the launch (beyond a clock margin of seconds), is not taken; the id and the rollout are persisted, as a hook record''s would be'>
@@ -322,17 +343,20 @@ GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutWithoutHooks [
 					sessionMetaOf: '0000aaaa-0000-4000-8000-0000000000aa'
 					in: '/work/elsewhere'
 					at: 30}
-		to: (self rolloutIn: aWorkSession startingAt: 30) parent
-				/ 'rollout-2026-12-02T10-00-30-0000aaaa-0000-4000-8000-0000000000aa.jsonl'.
+		to: (self
+				rolloutIn: aWorkSession
+				startingAt: 30
+				id: '0000aaaa-0000-4000-8000-0000000000aa').
 	anOlder := self
 			sessionMetaOf: '0000bbbb-0000-4000-8000-0000000000bb'
 			in: aFolder
-			at: 0.
-	(anOlder at: 'payload') at: 'timestamp' put: '2026-12-02T08:59:30.000Z'.
+			at: -30.
 	self
 		write: {anOlder}
-		to: (self rolloutIn: aWorkSession startingAt: 0) parent
-				/ 'rollout-2026-12-02T09-59-30-0000bbbb-0000-4000-8000-0000000000bb.jsonl'.
+		to: (self
+				rolloutIn: aWorkSession
+				startingAt: -30
+				id: '0000bbbb-0000-4000-8000-0000000000bb').
 	aMonitor tick.
 	self assert: aWorkSession awaitsCapturedIdentity.
 	self assert: aWorkSession currentConversation conversationId isNil.
@@ -522,8 +546,7 @@ GtLWorkbenchCodexSessionExamples >> readerTakesOnlyUserMessageItemsOnceItHasSeen
 { #category : 'fixtures' }
 GtLWorkbenchCodexSessionExamples >> record: aType at: aSecond payload: thePairs [
 	^ OrderedDictionary new
-		at: 'timestamp'
-			put: '2026-12-02T09:00:' , (aSecond printPaddedWith: $0 to: 2) , '.000Z';
+		at: 'timestamp' put: (GtLFakeClock utcStampAt: aSecond);
 		at: 'type' put: aType;
 		at: 'payload' put: thePairs asOrderedDictionary;
 		yourself
@@ -531,12 +554,25 @@ GtLWorkbenchCodexSessionExamples >> record: aType at: aSecond payload: thePairs 
 
 { #category : 'fixtures' }
 GtLWorkbenchCodexSessionExamples >> rolloutIn: aWorkSession startingAt: aSecond [
-	"Where Codex files the rollout of a session started in the work session's agent folder on the day of the example's clock."
+	^ self
+		rolloutIn: aWorkSession
+		startingAt: aSecond
+		id: self conversationId
+]
 
-	^ (aWorkSession spec agentKind codexHomeIn: aWorkSession) / 'sessions' / '2026'
-		/ '12' / '02'
-		/ ('rollout-2026-12-02T10-00-' , (aSecond printPaddedWith: $0 to: 2) , '-'
-				, self conversationId , '.jsonl')
+{ #category : 'fixtures' }
+GtLWorkbenchCodexSessionExamples >> rolloutIn: aWorkSession startingAt: aSecond id: anId [
+	"Where Codex files the rollout of a session started aSecond seconds after the example clock's start: under the local date of that instant, named by its local time, as Codex does; the session_meta inside gives the instant in UTC (sessionMetaOf:in:at:)."
+
+	| aTime |
+	aTime := (GtLFakeClock start + aSecond seconds) asLocal.
+	^ (aWorkSession spec agentKind codexHomeIn: aWorkSession) / 'sessions'
+		/ (aTime year printPaddedWith: $0 to: 4)
+		/ (aTime month printPaddedWith: $0 to: 2)
+		/ (aTime dayOfMonth printPaddedWith: $0 to: 2)
+		/ ('rollout-' , aTime asDate yyyymmdd , 'T'
+				, (aTime asTime print24 copyReplaceAll: ':' with: '-') , '-' , anId
+				, '.jsonl')
 ]
 
 { #category : 'examples' }
@@ -720,6 +756,31 @@ GtLWorkbenchCodexSessionExamples >> runningTurnIn: aFolderPath [
 								'model_context_window' -> 272000} asOrderedDictionary}}
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> sessionFiledUnderTheDayAfterIsFound [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex session started in the hour before the manager''s midnight by a Codex whose zone is ahead, filed under the next day, is found at once: the day folders looked at go from the day before the launch to the day after now'>
+	| aHome aLaunch anId aSession |
+	aHome := GtLCodexHome on: FileSystem memory root / '.codex'.
+	aLaunch := GtLFakeClock start + 13.5 hours.
+	anId := '0000dddd-0000-4000-8000-0000000000dd'.
+	self
+		write: {self
+					sessionMetaOf: anId
+					in: '/work/late'
+					at: (aLaunch - GtLFakeClock start) asSeconds + 5}
+		to: aHome directory / 'sessions' / '2026' / '12' / '03'
+				/ ('rollout-2026-12-03T00-30-05-' , anId , '.jsonl').
+	aSession := aHome
+			sessionStartedIn: '/work/late' asFileReference
+			since: aLaunch
+			until: aLaunch + 10 seconds
+			excluding: [ :each | false ].
+	self assert: aSession notNil.
+	self assert: aSession sessionId equals: anId.
+	^ aSession
+]
+
 { #category : 'fixtures' }
 GtLWorkbenchCodexSessionExamples >> sessionMetaOf: anId in: aFolderPath at: aSecond [
 	^ self
@@ -728,8 +789,7 @@ GtLWorkbenchCodexSessionExamples >> sessionMetaOf: anId in: aFolderPath at: aSec
 		payload: {'id' -> anId.
 				'session_id' -> anId.
 				'cwd' -> aFolderPath.
-				'timestamp'
-					-> ('2026-12-02T09:00:' , (aSecond printPaddedWith: $0 to: 2) , '.000Z').
+				'timestamp' -> (GtLFakeClock utcStampAt: aSecond).
 				'cli_version' -> '0.177.3'.
 				'originator' -> 'codex_cli_rs'.
 				'source' -> 'cli'.
@@ -921,8 +981,10 @@ GtLWorkbenchCodexSessionExamples >> twoRunsInOneFolderNeverTakeEachOthersId [
 	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
 	aFolder := aWorkSession agentFolder directory fullName.
 	aLaterId := '0000cccc-0000-4000-8000-0000000000cc'.
-	aLaterRollout := (self rolloutIn: aWorkSession startingAt: 25) parent
-			/ ('rollout-2026-12-02T10-00-25-' , aLaterId , '.jsonl').
+	aLaterRollout := self
+			rolloutIn: aWorkSession
+			startingAt: 25
+			id: aLaterId.
 	self
 		write: {self
 					sessionMetaOf: aLaterId

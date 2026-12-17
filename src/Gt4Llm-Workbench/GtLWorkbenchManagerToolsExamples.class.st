@@ -659,6 +659,25 @@ GtLWorkbenchManagerToolsExamples >> sendPromptContinuesOrStartsAConversation [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchManagerToolsExamples >> sendPromptRefusesAnEmptyPrompt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-13.1 sendPrompt refuses an empty prompt with the reason, and nothing is launched: it would only continue the conversation, and lastAnswer would still answer the previous turn'>
+	| aWorkSession aCall |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkSession stopAgent.
+	aCall := self
+			call: (GtLSendPromptTool new workbench: aWorkSession workbench)
+			with: {'workSessionId' -> aWorkSession id.
+					'prompt' -> '  '} asDictionary.
+	self assert: aCall result isGtLlmErrorResult.
+	self
+		assert: aCall result targetObject errorMessage
+		equals: 'sendPrompt refused: the prompt is empty; give the message to the agent'.
+	self assert: aWorkSession currentConversation runs size equals: 1.
+	^ aCall
+]
+
+{ #category : 'examples' }
 GtLWorkbenchManagerToolsExamples >> sendPromptToAStoppedSessionIsAnError [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/rule-4 a prompt the gate refuses (the image is stopped) is an MCP error with the reason'>

@@ -92,7 +92,12 @@ GtLContextUsage >> isEstimate [
 
 { #category : 'printing' }
 GtLContextUsage >> labelText [
-	^ (isEstimate ifTrue: [ '≈' ] ifFalse: [ '' ]) , self percent printString , '%'
+	"An estimate is marked ≈; a context in use that rounds to 0 % reads <1%."
+
+	^ (isEstimate ifTrue: [ '≈' ] ifFalse: [ '' ])
+		, ((usedTokens > 0 and: [ self percent = 0 ])
+				ifTrue: [ '<1' ]
+				ifFalse: [ self percent printString ]) , '%'
 ]
 
 { #category : 'accessing' }

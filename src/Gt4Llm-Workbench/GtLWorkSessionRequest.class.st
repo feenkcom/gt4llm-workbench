@@ -1918,14 +1918,14 @@ GtLWorkSessionRequest >> sharedFolderSourceProblemsFor: aSpec in: anAgentFolder 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> skillSources [
 	^ (draftSpec configurationParts
-		detect: [ :each | each class = GtLSkillsPart ]
+		detect: [ :each | each isSkills ]
 		ifNone: [ nil ]) ifNil: [ #() ] ifNotNil: [ :aPart | aPart sources ]
 ]
 
 { #category : 'editing' }
 GtLWorkSessionRequest >> skillSources: aCollectionOfPaths [
 	draftSpec
-		configurationParts: (draftSpec configurationParts reject: [ :each | each class = GtLSkillsPart ])
+		configurationParts: (draftSpec configurationParts reject: [ :each | each isSkills ])
 				asOrderedCollection.
 	aCollectionOfPaths
 		ifNotEmpty: [ draftSpec configurationParts add: (GtLSkillsPart sources: aCollectionOfPaths) ]

@@ -1,5 +1,5 @@
 "
-I build the steps that provision a work session's installation and start its image, for Create, Retry, Start image, Continue and Update. Provisioning is bracketed by the core's own steps so that no image source can forget them; a start checks that no image of the installation runs, reserves ports, writes the startup script, spawns the image, waits until it is ready and connects its control channel, with the manager hooks and the code transfer around it.
+I build the steps that provision a work session's installation and start its image, for Create, Retry, Start image, Start and continue, and Update. Provisioning is bracketed by the core's own steps so that no image source can forget them; a start checks that no image of the installation runs, reserves ports, writes the startup script, spawns the image, waits until it is ready and connects its control channel, with the manager hooks and the code transfer around it.
 "
 Class {
 	#name : 'GtLImageStartStepBuilder',

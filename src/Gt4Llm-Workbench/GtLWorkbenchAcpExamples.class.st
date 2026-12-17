@@ -119,7 +119,7 @@ GtLWorkbenchAcpExamples >> acpContinueIsRefusedWhileTheAgentWorks [
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> acpContinueOfANeverPromptedConversationStartsANewOne [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/request-4.2 Continue on a stopped ACP session whose conversation was never prompted starts the image and a new conversation: the adapter cannot load a conversation it never kept (Resource not found), and the plan''s step says so'>
+	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/request-4.2 Start and continue on a stopped ACP session whose conversation was never prompted starts the image and a new conversation: the adapter cannot load a conversation it never kept (Resource not found), and the plan''s step says so'>
 	| aWorkSession aStop anOperation aRequest |
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
 	aStop := aWorkSession submitOperation: #stopImage.

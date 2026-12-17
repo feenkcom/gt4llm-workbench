@@ -881,6 +881,30 @@ GtLConversationChatExamples >> timelineStaysWhileItsLanesDoNotChange [
 	^ aScripter
 ]
 
+{ #category : 'examples' }
+GtLConversationChatExamples >> touchedTranscriptIsNotRead [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.10 a transcript file that was only touched (a new modification time, no new bytes) is not read: its Last read time stays and no read is announced'>
+	| aFile aTranscript aReadAt theReads |
+	aFile := self
+			append: (self records threeTurnsFrom: self start)
+			to: FileSystem memory root / 'transcript.jsonl'.
+	aTranscript := GtLTranscript on: aFile.
+	self assert: (aTranscript readWith: nil maxChunks: 10).
+	aReadAt := aTranscript lastReadAt.
+	theReads := OrderedCollection new.
+	aTranscript announcer
+		when: GtLTranscriptRead
+		do: [ :anAnnouncement | theReads add: anAnnouncement ]
+		for: self.
+	(Delay forMilliseconds: 5) wait.
+	aFile writeStreamDo: [ :aStream | aStream setToEnd ].
+	self assert: (aTranscript readWith: nil maxChunks: 10) not.
+	self assert: aTranscript lastReadAt equals: aReadAt.
+	self assert: theReads isEmpty.
+	^ aTranscript
+]
+
 { #category : '2 - read in chunks' }
 GtLConversationChatExamples >> transcriptOfThreeTurns [
 	"Step 2, for a conversation: its transcript owns the file, the reader and the activity the reader fills; until it read the file to its end it is not caught up, and it announces each read."

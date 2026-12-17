@@ -568,7 +568,7 @@ GtLWorkSessionGlanceExamples >> emptyValuesShowADashOrAPhrase [
 	self assert: aStopped nowText isEmpty.
 	self assert: aStopped nowDisplayText equals: '—'.
 	self
-		assert: (aStopped workbench activityValueAt: 'contextSize' of: aStopped)
+		assert: (GtLWorkbenchExamples new tableCell: 'Output tokens' of: aStopped)
 		equals: '—'.
 	self
 		assert: (GtLWorkSessionOverviewRow

@@ -1,0 +1,136 @@
+"
+I am the kind of a timeline bar (GtLTimelineBar): a conversation, a run, a turn, a tool call, a failed tool call or a sub-agent. I own what a kind means on a timeline: my key, my name in the legend, tooltips and counts, my colour, whether my bars are drawn thin over their turn's time, and my place in the order the tracks draw and the legend lists the kinds (all).
+"
+Class {
+	#name : 'GtLTimelineBarKind',
+	#superclass : 'Object',
+	#instVars : [
+		'key',
+		'name',
+		'color',
+		'isThin'
+	],
+	#category : 'Gt4Llm-Workbench-Agent',
+	#package : 'Gt4Llm-Workbench',
+	#tag : 'Agent'
+}
+
+{ #category : 'accessing' }
+GtLTimelineBarKind class >> all [
+	"The kinds in the order a track draws them, a later kind over an earlier one (a failed tool call stays visible over the tool calls); the legend lists them in this order."
+
+	^ {self conversation.
+		self run.
+		self turn.
+		self tool.
+		self failedTool.
+		self subagent}
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> conversation [
+	^ self
+		key: #conversation
+		name: 'conversation'
+		color: (Color blue alpha: 0.18)
+		isThin: false
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> failedTool [
+	^ self
+		key: #failedTool
+		name: 'failed tool call'
+		color: (Color red alpha: 0.8)
+		isThin: true
+]
+
+{ #category : 'instance creation' }
+GtLTimelineBarKind class >> key: aSymbol name: aString color: aColor isThin: aBoolean [
+	^ self new
+		setKey: aSymbol
+		name: aString
+		color: aColor
+		isThin: aBoolean
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> run [
+	^ self
+		key: #run
+		name: 'run'
+		color: (Color green darker alpha: 0.45)
+		isThin: false
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> subagent [
+	^ self
+		key: #subagent
+		name: 'sub-agent'
+		color: (Color purple alpha: 0.6)
+		isThin: false
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> tool [
+	"Tool calls are drawn thin, over their turn's time."
+
+	^ self
+		key: #tool
+		name: 'tool call'
+		color: (Color blue alpha: 0.7)
+		isThin: true
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> turn [
+	^ self
+		key: #turn
+		name: 'turn'
+		color: (Color gray alpha: 0.3)
+		isThin: false
+]
+
+{ #category : 'comparing' }
+GtLTimelineBarKind >> = anObject [
+	^ self class = anObject class and: [ key = anObject key ]
+]
+
+{ #category : 'accessing' }
+GtLTimelineBarKind >> color [
+	^ color
+]
+
+{ #category : 'comparing' }
+GtLTimelineBarKind >> hash [
+	^ key hash
+]
+
+{ #category : 'testing' }
+GtLTimelineBarKind >> isThin [
+	^ isThin
+]
+
+{ #category : 'accessing' }
+GtLTimelineBarKind >> key [
+	^ key
+]
+
+{ #category : 'accessing' }
+GtLTimelineBarKind >> name [
+	^ name
+]
+
+{ #category : 'printing' }
+GtLTimelineBarKind >> printOn: aStream [
+	aStream nextPutAll: name
+]
+
+{ #category : 'initialization' }
+GtLTimelineBarKind >> setKey: aSymbol name: aString color: aColor isThin: aBoolean [
+	key := aSymbol.
+	name := aString.
+	color := aColor.
+	isThin := aBoolean
+]
