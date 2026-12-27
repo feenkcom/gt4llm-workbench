@@ -1,5 +1,9 @@
 "
-I am the properties of the agent session of one work session as the header shows them: shaped like the configuration options of an ACP session, so the header reuses gt4llm's configuration form, plus rows that cannot change. My subclasses say where the values come from and where a change goes.
+I am the properties of a work session's agent session as its header shows them: the model, effort, mode, language and setup the agent runs with, and how each can change.
+
+The header edits my values with gt4llm's {{gtClass:GtLACPSessionConfigurationForm}}, so I give them shaped as the configuration options of an ACP session ({{gtMethod:GtLAgentSessionProperties>>#configOptions}}) and take a change back through {{gtMethod:GtLAgentSessionProperties>>#setConfigOption:value:}}; what cannot change are my read-only rows. Each agent kind's settings name their own fields.
+
+{{gtMethod:GtLWorkSession>>#agentSessionProperties}} asks the run mode which of my subclasses applies ({{gtMethod:GtLAgentLaunchMode>>#sessionPropertiesOf:}}): {{gtClass:GtLAcpSessionProperties}} for the live ACP session of a run that has not ended, else {{gtClass:GtLNextRunProperties}}. My Properties view lists every row with how it changes.
 "
 Class {
 	#name : 'GtLAgentSessionProperties',
@@ -137,7 +141,7 @@ GtLAgentSessionProperties >> mcpServersProperty [
 
 { #category : 'testing' }
 GtLAgentSessionProperties >> needsReading [
-	"Whether the header should ask the session image for my values; mine are known at once."
+	"Whether the header should ask the agent image for my values; mine are known at once."
 
 	^ false
 ]

@@ -1,5 +1,7 @@
 "
-I show one tool call of a turn on one line, as the ACP chat does: a badge with the tool, its short input, and its state (running, done, failed) in colour. A click opens the GtLAgentToolCall with its Input and Result views; for a tool of the session image's MCP server, a small inspect button opens its link to the call the image ran.
+I show one tool call of a turn ({{gtClass:GtLAgentToolCall}}) on one line of the full chat.
+
+As the ACP chat does, the line has a badge with the tool's name in the colour of its state, its short input, and its state (running, done, failed) with its duration. A click opens the tool call. A call of the agent image's MCP server has a small inspect button that opens the call as the agent image ran it. A call of an MCP server the run did not give the agent (one of the agent's own servers that was not turned off) is flagged as an outside server, as the MCP servers view of the work session counts it. {{gtClass:GtLAgentTurnElement}} shows me.
 "
 Class {
 	#name : 'GtLAgentToolCallElement',
@@ -55,7 +57,7 @@ GtLAgentToolCallElement >> newInTheImageButton [
 	^ BrButton new
 		aptitude: BrGlamorousButtonWithIconAptitude - BrGlamorousButtonExteriorAptitude;
 		icon: BrGlamorousVectorIcons inspect;
-		label: 'Inspect this call in the session image';
+		label: 'Inspect this call in the agent image';
 		beTinySize;
 		id: #'tool-call-in-image';
 		when: BlClickEvent do: [ :anEvent | anEvent consumed: true ];
@@ -69,6 +71,13 @@ GtLAgentToolCallElement >> newLabel: aString foreground: aColor [
 				fontSize: 11;
 				foreground: aColor);
 		text: aString
+]
+
+{ #category : 'initialization' }
+GtLAgentToolCallElement >> newOutsideServerFlag [
+	^ (self
+		newLabel: 'outside server ' , toolCall serverName
+		foreground: Color orange darker) id: #outsideServer
 ]
 
 { #category : 'initialization' }
@@ -94,11 +103,15 @@ GtLAgentToolCallElement >> toolCall [
 
 { #category : 'accessing' }
 GtLAgentToolCallElement >> toolCall: aToolCall [
+	"A call of an MCP server the run did not give the agent (one of the agent's own that was not turned off) carries a flag, as the MCP servers view counts it (strict delivery, DEC-20)."
+
 	toolCall := aToolCall.
 	self id: ('tool-call-' , (aToolCall id ifNil: [ 'unknown' ])) asSymbol.
 	self removeChildren.
 	self addChild: self newBadge.
-	aToolCall isServedByTheSessionImage
+	aToolCall isOfAnOutsideServer
+		ifTrue: [ self addChild: self newOutsideServerFlag ].
+	aToolCall isServedByTheAgentImage
 		ifTrue: [ self addChild: self newInTheImageButton ].
 	self
 		addChildren: {self newLabel: aToolCall summary foreground: Color darkGray.

@@ -1,5 +1,7 @@
 "
-I am the setting of the setup types a workbench offers for one agent kind (GtLAgentKind class>>#setupTypesSettingKey): the sign-in types of Codex, the Claude settings the workbench can write for a Claude Code session (claudeSignInTypes). I am made from the kind, which gives my label and description, so that a kind with such types gets its setting without a new accessor: my value lives in the settings' setupTypes, under my key. GtLWorkbenchSettings class>>#all adds one of me for each registered kind that has a key.
+I am the setting of the setup types a workbench offers for one agent kind, made from the kind ({{gtMethod:GtLAgentKind class>>#setupTypesSettingKey}}), which gives my key, label and description.
+
+So a kind with setup types gets its setting without a new accessor of the settings: {{gtMethod:GtLWorkbenchSettings class>>#all}} adds one of me for each kind that has a key, and my value lives in the settings under my key ({{gtMethod:GtLWorkbenchSettings>>#setupTypesOf:}}). My type is {{gtClass:GtLSetupTypesSettingType}}; a typed name the kind does not know is accepted when my value holds it already, read from the file.
 "
 Class {
 	#name : 'GtLSetupTypesSetting',

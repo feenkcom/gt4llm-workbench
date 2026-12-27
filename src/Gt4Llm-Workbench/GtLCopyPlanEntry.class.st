@@ -1,5 +1,9 @@
 "
-I am one entry of a planned copy: the source file or folder, its path relative to the installation, and how it is handled (#copy, #link, #perFileLink).
+I am one entry of a planned copy of an installation: a file or folder and how it is handled.
+
+I hold the source, its path relative to the installation, and the handling: copied (#copy), linked (#link) or linked file by file (#perFileLink).
+
+{{gtMethod:GtLCopyPlan>>#entriesFrom:leavingOut:}} makes me; the plan step of a copy gives my path and kind as its output, which the copy and the link steps read back ({{gtMethod:GtLCopyInstallationImageSource>>#entriesOf:for:}}).
 "
 Class {
 	#name : 'GtLCopyPlanEntry',

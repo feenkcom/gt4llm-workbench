@@ -1,9 +1,13 @@
 "
-I run a setup source, Smalltalk code, in the session image after it is ready and feed its string answer into the prompt: the prompt template holds {setup}, the setup source's answer, and {prompt}, the prompt of the request. The spec keeps the source under its key setup.
+I am the lifecycle hook that runs a setup in the agent image once it is ready and builds the first prompt from its answer.
+
+My setup source is Smalltalk code. At #afterImageReady my action, {{gtClass:GtLRunSetupAction}}, evaluates it in the image and persists its string answer as the work session's setup result. My prompt template holds {setup}, replaced by that answer, and {prompt}, replaced by the prompt of the request ({{gtMethod:GtLSetupThenPromptHook>>#promptFor:given:}}). Only the first prompt of the work session is built so; later prompts go as they are.
+
+A request gets me with {{gtMethod:GtLWorkSessionRequest>>#runSetupSource:thenPrompt:}}, as in `aRequest runSetupSource: 'GtLMcpServer current objectStorage addNewObject: #ticket' thenPrompt: 'Fix the ticket stored as {setup}. {prompt}'` (`addNewObject:` answers the id of the stored object); the spec ({{gtClass:GtLWorkSessionSpec}}) keeps the source under the key setup and the template under prompt. Within the Create that runs the setup, the launch refers to the setup step's output; a later plan reads the setup result as a fact and holds the prompt rendered from it ({{gtMethod:GtLAgentLaunchPlanner>>#plannedPromptOf:in:from:}}).
 "
 Class {
 	#name : 'GtLSetupThenPromptHook',
-	#superclass : 'GtLManagerHook',
+	#superclass : 'GtLLifecycleHook',
 	#instVars : [
 		'setupSource',
 		'promptTemplate'
@@ -23,17 +27,10 @@ GtLSetupThenPromptHook class >> setupSource: aSetupSource prompt: aTemplate [
 	^ self new setSetupSource: aSetupSource prompt: aTemplate
 ]
 
-{ #category : 'steps' }
-GtLSetupThenPromptHook >> addAfterImageReadyStepsTo: anOperation for: aWorkSession [
-	anOperation
-		addStep: 'Run setup in the image'
-		do: [ :aStep | 
-			| aResult |
-			aResult := aWorkSession controlChannel evaluate: setupSource.
-			aResult isSuccess
-				ifFalse: [ self error: 'setup failed: ' , aResult errorText ].
-			aWorkSession setupResult: aResult value asString.
-			aStep message: aWorkSession setupResult ]
+{ #category : 'actions' }
+GtLSetupThenPromptHook >> actionsAt: aPoint for: aWorkSession [
+	aPoint = #afterImageReady ifFalse: [ ^ #() ].
+	^ {GtLRunSetupAction setup: setupSource}
 ]
 
 { #category : 'prompting' }

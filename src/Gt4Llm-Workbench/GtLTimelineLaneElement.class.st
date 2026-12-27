@@ -1,5 +1,9 @@
 "
-I draw one lane of a timeline: its indented label and its track (GtLTimelineTrackElement), which draws the lane's bars as spans on the timeline's axis. Hovering the track shows the tooltip of the bars under the pointer; a click opens them. A click on the label opens what the lane stands for.
+I am one lane of a timeline ({{gtClass:GtLTimelineElement}}).
+
+I show its label, indented by its depth, and its track ({{gtClass:GtLTimelineTrackElement}}), which draws the lane's bars on the timeline's axis.
+
+A click on my label opens what the lane stands for (a conversation, a run, its turns or tool calls, a sub-agent call); hovering and clicking the track tell and open the bars under the pointer. My class side gives the widths of the label and of the track that the axis of {{gtClass:GtLTimelineElement}} lines up with.
 "
 Class {
 	#name : 'GtLTimelineLaneElement',

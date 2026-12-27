@@ -1,5 +1,9 @@
 "
-I am None (the choice #none): the workbench writes no Claude settings for the session, so the settings of the Claude folder and of the project, the agent folder, decide the provider. I write no key, set no variable but the Claude folder's, remove none (variables the agent inherits, such as CLAUDE_CODE_USE_BEDROCK, still reach it) and refuse nothing; my notes name the provider keys the agent folder sets. My JSON type, and my name in the setting claudeSignInTypes of settings.json, stay agentFolder, which older session images and managers know; the older type plain reads as me with its folder. I offer the login into my Claude folder.
+I am None, the default Claude settings type: the workbench writes no Claude settings for the session.
+
+The provider and the model are then those of the Claude folder's and the agent folder's own settings. I write no key, set no variable but CLAUDE_CONFIG_DIR for a chosen Claude folder, and remove none, so variables the agent inherits, such as CLAUDE_CODE_USE_BEDROCK, still reach Claude Code. I refuse nothing; my notes name the provider keys the agent folder's settings set ({{gtMethod:GtLNoSettingsClaudeSetup>>#notesIn:folder:}}). When I am the only type offered, the form shows the Claude folder alone. I offer the login into my Claude folder ({{gtClass:GtLClaudeLogin}}).
+
+My name in the form and in the setting claudeSignInTypes is none; my record type in a spec is agentFolder.
 "
 Class {
 	#name : 'GtLNoSettingsClaudeSetup',
@@ -18,20 +22,6 @@ GtLNoSettingsClaudeSetup class >> formLabel [
 { #category : 'persistence' }
 GtLNoSettingsClaudeSetup class >> jsonType [
 	^ 'agentFolder'
-]
-
-{ #category : 'persistence' }
-GtLNoSettingsClaudeSetup class >> jsonTypeAliases [
-	"The type plain ran Claude Code on its own Claude folder with Bedrock turned off; it reads as me with its folder, the folder's settings deciding the provider."
-
-	^ #('plain')
-]
-
-{ #category : 'setup types' }
-GtLNoSettingsClaudeSetup class >> offerSettingName [
-	"My JSON type, which older managers offer as None: a manager with older code reading the same settings.json still offers me."
-
-	^ self jsonType
 ]
 
 { #category : 'settings files' }
@@ -53,7 +43,7 @@ GtLNoSettingsClaudeSetup >> isWithoutSessionSettings [
 
 { #category : 'validating' }
 GtLNoSettingsClaudeSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
-	"Never a refusal: the folder's settings may be written after Create, by the session image or by the user. A new agent folder has nothing to note, so the default form stays quiet; that inherited variables still reach Claude Code, the Setup view says."
+	"Never a refusal: the folder's settings may be written after Create, by the agent image or by the user. A new agent folder has nothing to note, so the default form stays quiet; that inherited variables still reach Claude Code, the Setup view says."
 
 	| theFound |
 	anAgentFolderOrNil ifNil: [ ^ #() ].
@@ -63,7 +53,7 @@ GtLNoSettingsClaudeSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 				^ {'the provider comes from the agent folder''s settings, which cannot be read: '
 						, anError messageText} ].
 	theFound
-		ifEmpty: [ ^ {'the agent folder''s settings set no provider key yet: Claude Code uses its own defaults until the session image or you write them'} ].
+		ifEmpty: [ ^ {'the agent folder''s settings set no provider key yet: Claude Code uses its own defaults until the agent image or you write them'} ].
 	^ {'the provider comes from the agent folder: '
 			, (', ' join: (theFound collect: [ :each | each key , ' (' , each value , ')' ]))}
 ]

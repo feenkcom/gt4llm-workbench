@@ -1,5 +1,7 @@
 "
-I run admitted operations: in the background (default), synchronously (examples) or step by step (deterministic concurrency examples).
+I decide where the admitted operations of a workbench run: in a background process, or as an example needs them.
+
+The workbench's environment holds one of me, and its operation environment schedules every admitted operation through me ({{gtMethod:GtLWorkbenchOperationEnvironment>>#schedule:}}). The real one is {{gtClass:GtLBackgroundScheduler}}; the examples have schedulers that run an operation in the caller, step by step or later, so they can drive concurrency deterministically. {{gtMethod:GtLOperationScheduler>>#newProcessFor:named:priority:}} gives a process for other background work, such as a probe, or nil when the work runs in the caller.
 "
 Class {
 	#name : 'GtLOperationScheduler',

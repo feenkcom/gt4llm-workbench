@@ -1,5 +1,7 @@
 "
-I am Terminal.app on macOS, the POSIX platform's default terminal there: I open a titled, colored window that runs a script in a folder.
+I am Terminal.app, the default terminal on macOS.
+
+I open a Terminal window through osascript that runs the wrapper script with /bin/sh, with the work session's title and, when it has an appearance, its colour as the background. The wrapper's path is quoted for sh, and the command and the title are AppleScript strings ({{gtMethod:GtLMacTerminalApplication>>#appleScriptStringOf:}}), so a quote or a backslash in them cannot break the launch. The first launch may make macOS ask for the Automation permission of Terminal; a launch that times out waiting for the agent's pid file reminds of it.
 "
 Class {
 	#name : 'GtLMacTerminalApplication',
@@ -12,6 +14,13 @@ Class {
 { #category : 'persistence' }
 GtLMacTerminalApplication class >> jsonType [
 	^ 'macTerminal'
+]
+
+{ #category : 'opening' }
+GtLMacTerminalApplication >> appleScriptStringOf: aString [
+	^ '"'
+		, ((aString copyReplaceAll: '\' with: '\\') copyReplaceAll: '"' with: '\"')
+		, '"'
 ]
 
 { #category : 'launching' }
@@ -37,8 +46,9 @@ GtLMacTerminalApplication >> scriptLinesFor: aScriptFile titled: aTitle colored:
 	theLines := OrderedCollection new.
 	theLines
 		add: 'tell application "Terminal"';
-		add: 'set t to do script "exec /bin/sh ''' , aScriptFile fullName , '''"';
-		add: 'set custom title of t to "' , (aTitle copyWithout: $") , '"';
+		add: 'set t to do script '
+				, (self appleScriptStringOf: 'exec /bin/sh ' , (GtLCommand shellQuoted: aScriptFile fullName));
+		add: 'set custom title of t to ' , (self appleScriptStringOf: aTitle);
 		add: 'set title displays custom title of t to true'.
 	anAppearance
 		ifNotNil: [ theLines

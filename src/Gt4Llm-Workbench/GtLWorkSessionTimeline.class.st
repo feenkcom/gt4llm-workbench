@@ -1,5 +1,9 @@
 "
-I am what happened in a work session over time, as lanes of bars: each conversation, its runs, its turns, and inside each turn its tool calls and sub-agents. I am built from the agent's conversations and their activity when asked, and hold no state of my own. I place a lane's bars on a track of a given width as spans (GtLTimelineSpan), bars of one kind that overlap there drawn as one; my element draws them on one time axis, and the pointer there tells and opens the bars under it.
+I am what happened in a work session over time, as rows of bars: each conversation, its runs, its turns and tool calls, and its sub-agents.
+
+{{gtMethod:GtLWorkSessionTimeline class>>#of:}} builds me once from the work session's conversations, their runs and their activity, including the turn the agent is working on before its transcript shows it. I do not follow later changes. The work session's Timeline view ({{gtClass:GtLTimelineElement}}) builds me again when what my rows show changes.
+
+Each row is a {{gtClass:GtLTimelineLane}} of {{gtClass:GtLTimelineBar}}s. To draw a row on a track of a given width, I group its bars into spans ({{gtMethod:GtLWorkSessionTimeline>>#spansOf:width:}}, {{gtClass:GtLTimelineSpan}}). Bars of one kind that overlap there are drawn as one, so a row of thousands of tool calls stays cheap to draw.
 "
 Class {
 	#name : 'GtLWorkSessionTimeline',

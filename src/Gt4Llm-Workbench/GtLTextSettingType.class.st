@@ -1,5 +1,5 @@
 "
-I am the type of a text setting: any text, trimmed. An empty text means none (nil).
+I am the type of a text setting: any text, trimmed; an empty text means none.
 "
 Class {
 	#name : 'GtLTextSettingType',

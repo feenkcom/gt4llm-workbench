@@ -1,5 +1,9 @@
 "
-I am the Lepiter page a work session's instructions come from, found by its title in a Lepiter database (the workbench's; by default the current logical database). My page's text becomes the instructions file of the agent folder; the pages it links to as [[Page title]] are named there for the agent to read in the image.
+I am the Lepiter page that a work session's instructions come from, found by its title.
+
+I look the title up in the workbench's Lepiter database ({{gtMethod:GtLWorkbench>>#lepiterDatabase}}, by default the current logical database). My {{gtMethod:GtLInstructionsPage>>#text}} is the page's text, which becomes the instructions file of the agent folder ({{gtClass:GtLInstructionsPart}}); my Linked pages view lists the pages it links to as [[Page title]] and whether this image has them. {{gtMethod:GtLInstructionsPage>>#createWithText:}} creates a missing page from a text, one snippet per paragraph, in the primary database of a logical database.
+
+{{gtClass:GtLLepiterSkillPart}} reads its page and the pages it links to through me too.
 "
 Class {
 	#name : 'GtLInstructionsPage',

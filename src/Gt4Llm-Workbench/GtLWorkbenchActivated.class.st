@@ -1,5 +1,7 @@
 "
-I am announced when a workbench is activated: by the workbench on its own announcer, so that its open tools and cards clear a deactivation (GtLWorkbenchDeactivated), and by GtLWorkbenchEnablement when an image start activated the image's workbench, so that a home card saved in a world, which still holds the workbench of an earlier start, rebinds to this one.
+I am announced when a workbench is activated.
+
+The workbench announces me on its own announcer, so that its open tools and cards clear a deactivation they show ({{gtClass:GtLWorkbenchDeactivated}}). {{gtClass:GtLWorkbenchEnablement}} also announces me, on its own announcer, when an image start activated the image's workbench, so that a home card saved in a world, which still holds the workbench of an earlier start, rebinds to this one.
 "
 Class {
 	#name : 'GtLWorkbenchActivated',

@@ -1,9 +1,15 @@
 "
-I am what an agent kind's own settings have in common: the model, a one-line summary, the command-line arguments and the ACP request entries of a launch, its environment entries and notes, the header's fields, and whether the agent acts without asking. Each agent has its own subclass with its other settings; a kind answers its settings with settings.
+I am the settings an agent starts with in a work session, such as its model; each agent kind has its own subclass for the rest.
+
+{{gtClass:GtLClaudeCodeSettings}} and {{gtClass:GtLCodexSettings}} are persisted in the spec ({{gtClass:GtLWorkSessionSpec}}) as typed records ({{gtClass:GtLTypedRecord}}), and an agent kind answers its own with {{gtMethod:GtLAgentKind>>#settings}}. I give the protocol every launch path and view needs, mostly with the agent's setup type, because what is passed may depend on it:
+- {{gtMethod:GtLAgentSettings>>#commandLineArgumentsFor:}} for a Terminal launch, {{gtMethod:GtLAgentSettings>>#acpRequestEntriesFor:}} and acpModeId for an ACP launch, and environmentEntries
+- summaryTextFor:, the rows of the Settings view, the notes and the problems
+- the header's fields (sessionPairsIn:next:, sessionOptionsIn:) and liveOptionIds, the options of the ACP adapter whose live change is kept for the next run
+- {{gtMethod:GtLAgentSettings>>#actsWithoutAsking}}: each agent's own autonomy setting, read the same way for all
 "
 Class {
 	#name : 'GtLAgentSettings',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'model'
 	],

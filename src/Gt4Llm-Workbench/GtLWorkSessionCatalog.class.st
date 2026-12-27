@@ -1,5 +1,10 @@
 "
-I build the list of work sessions by scanning descriptors under sessions/. Rows are keyed by their folder: a copied or renamed folder is its own row, a folder that went away takes its row with it (unless an operation of the row runs). Every descriptor is read in isolation: an unreadable one, one of a newer format or one that names another folder becomes a problem row, never an empty list.
+I am the list of the work sessions of a workbench, made by scanning the descriptors (`session.json`) of the folders under the root's `sessions/`.
+
+A scan ({{gtMethod:GtLWorkSessionCatalog>>#scan}}, at activation and at each refresh of the workbench) keeps the list in step with the disk:
+- rows are keyed by their folder: a copied or renamed folder is its own row, with a problem, never merged into the row of the folder it came from; a folder that went away takes its row with it, unless an operation of the row runs;
+- every descriptor is read on its own: one that cannot be read is a problem row of its folder, never an empty list, and one of a newer format is read-only;
+- a known row is read again only when its `session.json` changed, and never half applied: a descriptor that does not read leaves the row as it was, with the problem shown.
 "
 Class {
 	#name : 'GtLWorkSessionCatalog',
@@ -21,7 +26,7 @@ GtLWorkSessionCatalog class >> workbench: aWorkbench [
 { #category : 'accessing' }
 GtLWorkSessionCatalog >> add: aWorkSession [
 	workSessions add: aWorkSession.
-	workbench announceSessionsChanged.
+	workbench announceWorkSessionsChanged.
 	^ aWorkSession
 ]
 
@@ -51,7 +56,7 @@ GtLWorkSessionCatalog >> readRowAt: aDirectory [
 
 { #category : 'private' }
 GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
-	"A reader never half-applies: a descriptor that does not read or build leaves the row as it was, with the problem shown; a readable one is applied under the row's mutex, which rebuilds its conversations and their transcript readers."
+	"A reader never half-applies: a descriptor that does not read or build leaves the row as it was, with the problem shown; a readable one is applied under the row's mutex, which rebuilds its conversations and their transcript readers. Only an operation of this image holds the row back (queue current): the descriptor another image's operation writes is applied while it runs there."
 
 	| aRead |
 	aRead := [ GtLWorkSession
@@ -63,8 +68,8 @@ GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
 					descriptorTurnedUnreadable: 'session.json cannot be read: ' , anError messageText ].
 	aWorkSession forgetDescriptorReadProblem.
 	aWorkSession
-		critical: [ aWorkSession isBusy
-				ifFalse: [ aWorkSession applyDescriptor: aRead descriptor.
+		critical: [ aWorkSession queue current
+				ifNil: [ aWorkSession applyDescriptor: aRead descriptor.
 					aWorkSession descriptorStamp: aStamp ] ]
 		ifLocked: [  ]
 ]
@@ -72,12 +77,12 @@ GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
 { #category : 'accessing' }
 GtLWorkSessionCatalog >> remove: aWorkSession [
 	workSessions remove: aWorkSession ifAbsent: [ nil ].
-	workbench announceSessionsChanged
+	workbench announceWorkSessionsChanged
 ]
 
 { #category : 'scanning' }
 GtLWorkSessionCatalog >> removeRowsWithout: theDirectories [
-	"A folder removed or renamed outside the manager takes its row with it; a row whose operation runs (a create before its folder exists) stays."
+	"A folder removed or renamed outside the workbench image takes its row with it; a row whose operation runs (a create before its folder exists) stays."
 
 	workSessions
 		removeAllSuchThat: [ :each | each isBusy not and: [ (theDirectories includes: each directory) not ] ]
@@ -108,7 +113,7 @@ GtLWorkSessionCatalog >> scan [
 			ifFalse: [ #() ].
 	theDirectories do: [ :each | self scanDirectory: each ].
 	self removeRowsWithout: theDirectories.
-	workbench announceSessionsChanged.
+	workbench announceWorkSessionsChanged.
 	^ workSessions copy
 ]
 

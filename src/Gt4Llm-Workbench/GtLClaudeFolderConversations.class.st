@@ -1,5 +1,9 @@
 "
-I am the conversations of one Claude folder (projects/*/<id>.jsonl): each project folder and transcript is read on its own, and of several copies of an id the latest is the conversation (GtLClaudeConversationToContinue). A pasted id is found by its file name.
+I am the conversations of one Claude folder that a new Claude Code work session can continue, read from its project folders (`projects/*/<id>.jsonl`).
+
+Each project folder and transcript is read on its own with gt4llm's {{gtClass:GtLClaudeCodeStoredSession}}, so one that cannot be read is a read problem and the others are listed. Of several copies of an id, as work sessions that continued it leave them, the latest is the conversation ({{gtClass:GtLClaudeConversationToContinue}}) and the others are its older copies. A pasted id is looked up by its file name ({{gtMethod:GtLClaudeFolderConversations>>#conversationWithId:}}), so it is found also when the last read does not list it.
+
+The workbench keeps one of me per Claude folder and HOME ({{gtMethod:GtLClaudeCodeAgentKind>>#continuableConversationsFor:}}); my texts name the folder as a person types it, ~/.claude for instance.
 "
 Class {
 	#name : 'GtLClaudeFolderConversations',
@@ -40,7 +44,7 @@ GtLClaudeFolderConversations >> conversationFrom: theCopies noting: theProblems 
 	| aLatest |
 	aLatest := theCopies first.
 	^ [ (GtLClaudeConversationToContinue
-		fromStoredSession: (GtLACPClaudeCodeStoredSession on: aLatest key)
+		fromStoredSession: (GtLClaudeCodeStoredSession on: aLatest key)
 		updatedAt: aLatest value
 		claudeFolder: claudeFolder)
 		noteRecordedFolderIn: workbench layout;
@@ -63,7 +67,7 @@ GtLClaudeFolderConversations >> conversationWithId: anId [
 	theFiles
 		ifEmpty: [ ^ GtLClaudeConversationToContinue id: anId claudeFolder: claudeFolder ].
 	^ (GtLClaudeConversationToContinue
-		fromStoredSession: (GtLACPClaudeCodeStoredSession on: theFiles first)
+		fromStoredSession: (GtLClaudeCodeStoredSession on: theFiles first)
 		updatedAt: theFiles first modificationTime
 		claudeFolder: claudeFolder)
 		noteRecordedFolderIn: workbench layout;

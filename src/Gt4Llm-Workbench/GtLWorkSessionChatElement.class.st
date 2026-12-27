@@ -1,5 +1,11 @@
 "
-I am the Chat tab of a work session: the full chat (GtLFullChatElement) or the condensed chat (GtLCondensedChatElement), a bar per message by length, both on the work session's chat model (GtLWorkSession>>#chat, a GtLConversationChat), and under either the composer (GtLAgentComposerElement) that sends a prompt to the agent. The tab's Condensed toggle switches the mode; each mode is built once and keeps its scroll position and cache while the other is shown, and the toggle, which the tab makes again, is set to the mode I show.
+I am the Chat tab of a work session ({{gtMethod:GtLWorkSession>>#gtChatFor:}}): the conversation with its agent.
+
+Under it, the composer sends the agent a prompt ({{gtClass:GtLAgentComposerElement}}).
+
+I show the work session's chat model ({{gtMethod:GtLWorkSession>>#chat}}, a {{gtClass:GtLConversationChat}}) in one of two modes: the full chat ({{gtClass:GtLFullChatElement}}), with the prompts, answers and tool calls, or the condensed chat ({{gtClass:GtLCondensedChatElement}}), a bar per message by its length. The tab's Condensed toggle switches the mode.
+
+Each mode is built once and keeps its scroll position while the other is shown; both follow the chat model themselves, so the tab is never rebuilt. The tab makes its toggle again each time it is selected, and I set it to the mode I show ({{gtMethod:GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:}}).
 "
 Class {
 	#name : 'GtLWorkSessionChatElement',

@@ -1,5 +1,7 @@
 "
-I am one permission mode of Claude Code with its two spellings: the one of the --permission-mode flag and the id the ACP adapter uses. The settings keep my key and ask me for the spelling each launch path needs. My class side is the catalogue (all, formChoices, named:, fromAcpId:).
+I am one permission mode of Claude Code, such as Auto or Plan, with its two spellings: the --permission-mode flag of a Terminal launch and the mode id of the ACP adapter.
+
+{{gtClass:GtLClaudeCodeSettings}} keeps my key and asks me for the spelling each launch path needs; Manual, for instance, is manual on the command line and default through ACP. My class side is the catalogue: {{gtMethod:GtLClaudePermissionMode class>>#all}}, {{gtMethod:GtLClaudePermissionMode class>>#formChoices}} (the four a person picks in the form; dontAsk and bypassPermissions only through the API), named:, fromKey: and fromAcpId:. A key this image does not know is kept as it is and runs as auto, and the settings name it as a problem ({{gtMethod:GtLClaudePermissionMode class>>#unknown:}}). {{gtMethod:GtLClaudePermissionMode>>#neverAsks}} says whether Claude Code decides alone, with no permission prompt that waits for a person.
 "
 Class {
 	#name : 'GtLClaudePermissionMode',
@@ -88,7 +90,7 @@ GtLClaudePermissionMode class >> fromAcpId: anAcpId [
 
 { #category : 'catalogue' }
 GtLClaudePermissionMode class >> fromKey: aKey [
-	"A known mode, or one that keeps a key this manager does not know."
+	"A known mode, or one that keeps a key this workbench image does not know."
 
 	^ (self named: aKey) ifNil: [ self unknown: aKey ]
 ]
@@ -139,7 +141,7 @@ GtLClaudePermissionMode class >> unknown: aKey [
 		label: 'Unknown mode ' , aKey printString , ' (runs as auto)'
 		cliName: 'auto'
 		acpId: 'auto'
-		description: 'A mode this manager does not know; Claude Code gets auto.'
+		description: 'A mode this workbench image does not know; Claude Code gets auto.'
 ]
 
 { #category : 'comparing' }

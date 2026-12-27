@@ -1,5 +1,7 @@
 "
-I am the header's expander with what a user looks up now and then: collapsed, one line with the row problems and what the agent does now (the badge and its words are in the title row); expanded, one row each for the Image (the image's state), the Agent (the agent's state), Now, Ports, Installation, Agent folder, Conversation and Session folder, a dash for an empty value. A click on a row opens its object. I use the coder expander appearance, as the ACP session's configuration does.
+I am the Details expander of the work session header ({{gtClass:GtLWorkSessionHeaderElement}}): what a user looks up now and then.
+
+Collapsed, I am one line with what the title row does not say: the row problems, what the agent does now, and the state's reason when the header hid it because it did not fit ({{gtMethod:GtLWorkSessionDetailsExpander>>#reasonHiddenInHeader:}}), each said once. Expanded, I have one row each for Image, Agent, Now, Ports, Installation, Agent folder, Conversation and Session folder, with a dash for an empty value; a click on a row opens its object. The header updates me on each change of the work session.
 "
 Class {
 	#name : 'GtLWorkSessionDetailsExpander',

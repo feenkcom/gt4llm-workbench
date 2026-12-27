@@ -1,11 +1,18 @@
 "
-I am one folder under trash/, so that a Delete or Refresh that stopped halfway is finished later instead of leaving half a folder. Delete and Refresh write my marker into a folder before they rename it to trash: the lease holder that moves it, whether the agent folder goes too, and whether the move runs or was interrupted. The lease holder's trash sweep (at activation and in the monitor) finishes every entry that no running operation of its own still moves: a session folder by the steps of its deletion, from the descriptor that moved with it, anything else as a tree with links removed as links.
+I am one folder under the root's `trash/`, with the marker that says how to finish it.
+
+The marker lets a Delete or a Refresh of the image that stopped half way be finished later, instead of leaving half a folder.
+
+Before a Delete moves a session folder to the trash, or a Refresh moves the old image there, its step writes my marker, `trash-entry.json`: the kind, the lease holder and VM session that moved the folder, whether the agent folder goes too (Delete), and whether the Refresh passed its commit point. When the operation ends, a marker still there is marked interrupted.
+
+The lease holder's trash sweep ({{gtMethod:GtLWorkbench>>#sweepTrash}}, at activation and in the monitor) finishes every entry that no running operation still moves ({{gtMethod:GtLTrashEntry>>#finishIn:}}): a session folder by the finish steps of its deletion ({{gtClass:GtLWorkSessionDeletion}}), from the descriptor that moved with it; a Refresh by rolling it back or forward; anything else by deleting it. A marker of a newer format is left to the workbench image that wrote it.
 "
 Class {
 	#name : 'GtLTrashEntry',
 	#superclass : 'Object',
 	#instVars : [
-		'directory'
+		'directory',
+		'host'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -14,7 +21,7 @@ Class {
 
 { #category : 'accessing' }
 GtLTrashEntry class >> jsonFormat [
-	"The marker Delete and Refresh write before they move a folder to trash; a later manager's sweep reads it. A marker of a newer format is left to the manager that wrote it."
+	"The marker Delete and Refresh write before they move a folder to trash; a later workbench image's sweep reads it. A marker of a newer format is left to the workbench image that wrote it."
 
 	<gtLJsonFormat: #durable>
 	^ GtLFileFormat
@@ -29,8 +36,10 @@ GtLTrashEntry class >> markerName [
 ]
 
 { #category : 'instance creation' }
-GtLTrashEntry class >> on: aDirectory [
-	^ self new setDirectory: aDirectory
+GtLTrashEntry class >> on: aDirectory host: aHost [
+	"aHost makes my changes: the marker, the moves and the deletes."
+
+	^ self new setDirectory: aDirectory host: aHost
 ]
 
 { #category : 'accessing' }
@@ -40,14 +49,12 @@ GtLTrashEntry >> directory [
 
 { #category : 'actions' }
 GtLTrashEntry >> finishIn: aWorkbench [
-	| aDeletion |
 	self newerMarkerProblem ifNotNil: [ :aProblem | ^ self error: aProblem ].
 	self isRefresh
 		ifTrue: [ ^ self isCommitted ifTrue: [ self rollForward ] ifFalse: [ self rollBack ] ].
 	(directory / GtLWorkSessionDescriptor fileName) exists
-		ifFalse: [ aDeletion := GtLSafeDeletion new.
-			aDeletion deleteTree: directory.
-			^ aDeletion count printString , ' entries deleted' ].
+		ifFalse: [ aWorkbench keepBeaconFilesInFolder: directory named: directory basename.
+			^ (host deleteTree: directory) count printString , ' entries deleted' ].
 	^ (GtLWorkSessionDeletion
 		workSession: (GtLWorkSession
 				fromDescriptor: (GtLWorkSessionDescriptor readFromDirectory: directory)
@@ -64,7 +71,7 @@ GtLTrashEntry >> isCommitted [
 
 { #category : 'testing' }
 GtLTrashEntry >> isMovedBy: aWorkbench [
-	"An operation still moves me: one of aWorkbench in this run of its image (an earlier run of the same manager has ended: its VM session differs), or one of another holder that holds a live lease. The sweep leaves me to it. A marker without a VM session is taken for this run, as before."
+	"An operation still moves me: one of aWorkbench in this run of its image (an earlier run of the same workbench image has ended: its VM session differs), or one of another holder that holds a live lease. The sweep leaves me to it. A marker without a VM session is taken for this run, as before."
 
 	| aContents aHolder |
 	aContents := self markerContents.
@@ -111,12 +118,12 @@ GtLTrashEntry >> markCommitted [
 	directory exists ifFalse: [ ^ self ].
 	aContents := self markerContents.
 	aContents at: 'phase' put: 'after-commit'.
-	(GtLAtomicFile on: self marker) writeJson: aContents
+	host writeJson: aContents to: self marker
 ]
 
 { #category : 'marking' }
 GtLTrashEntry >> markFor: aWorkbench withAgentFolder: aBoolean [
-	(GtLAtomicFile on: self marker)
+	host
 		writeJson: (OrderedDictionary new
 				at: 'formatVersion' put: self class jsonFormat version;
 				at: 'kind' put: 'delete';
@@ -125,6 +132,7 @@ GtLTrashEntry >> markFor: aWorkbench withAgentFolder: aBoolean [
 				at: 'withAgentFolder' put: aBoolean;
 				at: 'state' put: 'running';
 				yourself)
+		to: self marker
 ]
 
 { #category : 'marking' }
@@ -133,14 +141,14 @@ GtLTrashEntry >> markInterrupted [
 	directory exists ifFalse: [ ^ self ].
 	aContents := self markerContents.
 	aContents at: 'state' put: 'interrupted'.
-	(GtLAtomicFile on: self marker) writeJson: aContents
+	host writeJson: aContents to: self marker
 ]
 
 { #category : 'accessing' }
 GtLTrashEntry >> markRefreshFor: aWorkbench sessionDirectory: aDirectory kept: thePaths [
 	"A refresh moves an old image here before its commit point, the descriptor write that names the new image: the phase tells the sweep to roll back or forward."
 
-	(GtLAtomicFile on: self marker)
+	host
 		writeJson: (OrderedDictionary new
 				at: 'formatVersion' put: self class jsonFormat version;
 				at: 'kind' put: 'refresh';
@@ -151,6 +159,7 @@ GtLTrashEntry >> markRefreshFor: aWorkbench sessionDirectory: aDirectory kept: t
 				at: 'sessionDirectory' put: aDirectory fullName;
 				at: 'kept' put: thePaths asArray;
 				yourself)
+		to: self marker
 ]
 
 { #category : 'accessing' }
@@ -174,8 +183,8 @@ GtLTrashEntry >> move: aReference to: aTarget [
 
 	((aReference exists or: [ aReference isSymlink ])
 		and: [ (aTarget exists or: [ aTarget isSymlink ]) not ]) ifFalse: [ ^ self ].
-	aTarget parent ensureCreateDirectory.
-	aReference fileSystem rename: aReference to: aTarget
+	host ensureFolder: aTarget parent.
+	host rename: aReference to: aTarget
 ]
 
 { #category : 'accessing' }
@@ -201,32 +210,30 @@ GtLTrashEntry >> printOn: aStream [
 GtLTrashEntry >> rollBack [
 	"Before the commit the descriptor still names the old image: it goes back to its place with the kept parts, and the new image is dropped."
 
-	| aSession anImage aNew aDeletion |
+	| aSession anImage aNew |
 	aSession := self sessionDirectory.
 	(aSession notNil and: [ aSession exists ])
 		ifFalse: [ ^ self error: 'the session folder of this refresh is gone' ].
 	anImage := aSession / 'image'.
 	aNew := aSession / 'image.new'.
 	(anImage exists and: [ aNew exists not ])
-		ifTrue: [ anImage fileSystem rename: anImage to: aNew ].
+		ifTrue: [ host rename: anImage to: aNew ].
 	anImage exists
 		ifTrue: [ ^ self error: 'both image and image.new exist: the old image is left in trash' ].
 	aNew exists
 		ifTrue: [ self keptPaths
 				do: [ :each | self move: (aNew resolveString: each) to: (directory resolveString: each) ] ].
 	self unmark.
-	directory fileSystem rename: directory to: anImage.
-	aDeletion := GtLSafeDeletion new.
-	aDeletion deleteTree: aNew.
+	host rename: directory to: anImage.
 	^ 'refresh rolled back: the old image is back in ' , anImage fullName , ', '
-		, aDeletion count printString , ' entries of image.new deleted'
+		, (host deleteTree: aNew) count printString , ' entries of image.new deleted'
 ]
 
 { #category : 'actions' }
 GtLTrashEntry >> rollForward [
 	"After the commit the descriptor names the new image: kept parts still here move into it; the rest is deleted, never a part the kept list covers or a folder a descriptor names."
 
-	| aSession anImage theLeft aDeletion |
+	| aSession anImage theLeft |
 	aSession := self sessionDirectory.
 	anImage := aSession ifNotNil: [ aSession / 'image' ].
 	(anImage notNil and: [ anImage exists ])
@@ -241,9 +248,7 @@ GtLTrashEntry >> rollForward [
 		ifNotEmpty: [ ^ self error: 'kept parts are still here: ' , (', ' join: theLeft) ].
 	(self isNamedByTheDescriptorIn: aSession)
 		ifTrue: [ ^ self error: 'the descriptor names this folder' ].
-	aDeletion := GtLSafeDeletion new.
-	aDeletion deleteTree: directory.
-	^ 'refresh finished: ' , aDeletion count printString
+	^ 'refresh finished: ' , (host deleteTree: directory) count printString
 		, ' entries of the old image deleted'
 ]
 
@@ -254,11 +259,12 @@ GtLTrashEntry >> sessionDirectory [
 ]
 
 { #category : 'initialization' }
-GtLTrashEntry >> setDirectory: aDirectory [
-	directory := aDirectory
+GtLTrashEntry >> setDirectory: aDirectory host: aHost [
+	directory := aDirectory.
+	host := aHost
 ]
 
 { #category : 'marking' }
 GtLTrashEntry >> unmark [
-	self marker ensureDelete
+	host deleteTree: self marker
 ]

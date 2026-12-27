@@ -1,5 +1,7 @@
 "
-I am a login of Codex into the Codex home of a sign-in type: a script under the workbench's root that runs codex login with CODEX_HOME in a terminal of the workbench's terminal application. The home is shared by the work sessions that use it.
+I am the login of Codex into the Codex home of a sign-in type.
+
+{{gtMethod:GtLCodexLogin>>#open}} writes a script under the workbench's root (codex-logins) and runs it in a terminal of the workbench's terminal application: the agent kind's codex login with that CODEX_HOME. The home is shared by the work sessions that use it; I do not check whether the login worked. {{gtMethod:GtLCodexSetup>>#loginFor:in:}} gives me, and the form offers me only for {{gtClass:GtLPlainCodexSetup}}. My Script view shows what the terminal runs.
 "
 Class {
 	#name : 'GtLCodexLogin',
@@ -49,9 +51,10 @@ GtLCodexLogin >> homeName [
 GtLCodexLogin >> open [
 	"No check of the login state: the user sees it in the terminal."
 
-	self directory ensureCreateDirectory.
-	(GtLAtomicFile on: self scriptFile) write: self scriptText.
-	workbench environment processRunner
+	workbench environment host
+		ensureFolder: self directory;
+		write: self scriptText to: self scriptFile.
+	workbench environment host processes
 		spawnDetached: (workbench terminalApplication
 				commandToOpen: self scriptFile
 				titled: 'Codex login: ' , self homeName
@@ -75,19 +78,13 @@ GtLCodexLogin >> scriptFile [
 
 { #category : 'accessing' }
 GtLCodexLogin >> scriptText [
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: '#!/bin/sh';
-				lf;
-				nextPutAll: 'echo ';
-				nextPutAll: (GtLCommand shellQuoted: 'Logging Codex in to ' , self homeName);
-				lf;
-				nextPutAll: 'exec ';
-				nextPutAll: agentKind shellPrefix;
-				nextPutAll: (GtLCommand shellQuoted: agentKind executable);
-				nextPutAll: ' login';
-				lf ]
+	"The login script in the host's shell (GtLShellDialect>>loginScriptSaying:running:)."
+
+	| aShell |
+	aShell := workbench environment host shell.
+	^ aShell
+		loginScriptSaying: 'Logging Codex in to ' , self homeName
+		running: (agentKind shellPrefixIn: aShell) , (aShell quoted: agentKind executable) , ' login'
 ]
 
 { #category : 'initialization' }

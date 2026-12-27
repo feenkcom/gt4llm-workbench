@@ -1,9 +1,15 @@
 "
-I am how the MCP servers of a run reach the agent: for Claude Code, the run's own file with --mcp-config, with or without --strict-mcp-config, or the agent folder's .mcp.json, which the workbench writes before each launch; for Codex, the mcp_servers tables of its .codex/config.toml (GtLCodexMcpDelivery). I give the command-line arguments, say whether the ACP request carries the servers and which servers I cannot carry in a run mode (problemsOfMcpServers:in:, the one place for both run modes), and prepare the folder for a launch. The agent kind holds me (mcpDelivery) and offers the deliveries made for it (agentKindClass); Claude Code delivers strictly (GtLStrictRunMcpDelivery) unless another is chosen.
+I am how the MCP servers of a run reach the agent.
+
+The choice matters because a strict delivery keeps the user's own servers out of a work session, while some setups need them: the servers a sub-agent lists inline, or a folder whose .mcp.json is also used by Claude Code started by hand. A coding agent kind holds me ({{gtMethod:GtLCodingAgentKind>>#mcpDelivery}}) and offers the deliveries made for it ({{gtMethod:GtLMcpDelivery class>>#agentKindClass}}) in the MCP servers section of the New session form:
+- for Claude Code, {{gtClass:GtLStrictRunMcpDelivery}}, the default, gives only the run's servers in a file of the run; {{gtClass:GtLRunMcpDelivery}} gives that file and lets the folder's and the user's servers load too; {{gtClass:GtLFolderMcpDelivery}} writes the run's servers into the agent folder's .mcp.json before each launch, where Claude Code started by hand finds them too;
+- for Codex, {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}}, the default, gives only the run's servers; {{gtClass:GtLCodexMcpDelivery}} keeps Codex's own servers too.
+
+I give the words of Claude Code's command line ({{gtMethod:GtLMcpDelivery>>#argumentsFor:}}), say whether the ACP request carries the servers ({{gtMethod:GtLMcpDelivery>>#sendsServersThroughAcp}}) and which servers I cannot carry in a run mode ({{gtMethod:GtLMcpDelivery>>#problemsOfMcpServers:in:}}), and write into the agent folder before a launch ({{gtMethod:GtLMcpDelivery>>#prepareAgentFolderFor:in:}}).
 "
 Class {
 	#name : 'GtLMcpDelivery',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
@@ -59,15 +65,29 @@ GtLMcpDelivery >> headersHelperRemedy [
 	^ 'the agent folder''s .mcp.json or Claude Code in Terminal'
 ]
 
-{ #category : 'launching' }
-GtLMcpDelivery >> imageEntriesIn: aContext [
-	"The entries the session image writes for its own MCP servers into the agent folder, with the ports it bound: none when the run's servers do not come from the folder."
+{ #category : 'rendering' }
+GtLMcpDelivery >> imageContributionsIn: aWorkSession [
+	"The records of the agent image's own MCP servers that the agent image writes into the agent folder (GtLRenderedAgentConfiguration class>>#imageMcpServerRecordOf:entry:enabling:from:): none when the run's servers do not come from the folder."
 
 	^ #()
 ]
 
+{ #category : 'validating' }
+GtLMcpDelivery >> imageServerProblemIn: aWorkSession [
+	"Why the agent folder lacks the MCP server of the agent image that the agent image writes there (imageContributionsIn:), or nil: none when the run's servers do not come from the folder."
+
+	^ nil
+]
+
 { #category : 'testing' }
 GtLMcpDelivery >> isDefault [
+	^ false
+]
+
+{ #category : 'testing' }
+GtLMcpDelivery >> isStrict [
+	"Whether only the run's servers reach the agent."
+
 	^ false
 ]
 
@@ -133,4 +153,11 @@ GtLMcpDelivery >> sendsServersThroughAcp [
 	"Whether the ACP request carries the run's servers (session/new)."
 
 	^ true
+]
+
+{ #category : 'testing' }
+GtLMcpDelivery >> turnsOffItsOwnServers [
+	"Whether a Codex run turns off the servers of Codex's own configuration."
+
+	^ false
 ]

@@ -29,7 +29,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.599028+01:00"
+						"dateAndTimeString" : "2026-12-21T16:20:07.556241+02:00"
 					}
 				},
 				"uid" : {
@@ -39,7 +39,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Everything the UI of the Agent Workbench does can be done from code in the manager image: create a work session, configure it part by part, send it prompts, wait for its answers, stop it and delete it. This page shows the main scripts. [[Agent Workbench: architecture]] explains the concepts, and [[Agent Workbench: reference]] has the details of each part.\n\nThe snippets share their variables, as the snippets of one Lepiter page do, so run them in order. The first comment line of a snippet says what it needs:\n- no such comment: it runs as written;\n- `\"Needs aWorkbench\"`: the memory workbench of *Try the scripts without images*, or the image's workbench from *Get the workbench*;\n- `\"Needs an enabled workbench\"`: the image's real workbench; the snippet acts on real work sessions;\n- `\"Needs aWorkSession\"`: a work session made by *Create* or found by *List and find*; its image or agent may have to run, as the comment says;\n- `\"…; instead of the snippet above\"`: an alternative; run one of them;\n- `\"Only in the image meant to be the manager; not part of running the page\"`: it changes what this image is; run it only on purpose, never when you run the page.\n\nRun in order, the snippets make one work session, drive it, and delete it at the end. Without an enabled workbench, the memory workbench of the first section runs the request scripts; the snippets from *Validate, preview and create* on need real work sessions, and the example each section names runs them on the fakes.\n\nEach script is also an example of {{gtClass:GtLWorkbenchScriptingExamples}}, which runs it on a memory workbench with fakes, so the scripts stay correct.\n\nThrough a gt-image MCP server, each evaluation starts with no variables, unlike the snippets of a page. Declare the variables an evaluation uses (`| aWorkbench aWorkSession |`), begin it with `aWorkbench := GtLWorkbenchActivation workbench.` and find the work session again by its folder name (`aWorkbench workSessionNamed: '…'`). To use an object of an earlier evaluation, keep the `objectId` of that answer and pass it back in `bindings`, with the name the code uses for it. [[Agent Workbench: controlling work sessions (skill)]] has its snippets in that form.\n\nThree conventions hold everywhere:\n- Every mutating call answers a {{gtClass:GtLWorkSessionOperation}} at once. The operation runs in the background, one at a time per work session.\n- Every edit of a request answers the request, so edits cascade.\n- A deleted work session refuses every operation and every wait: *this work session was deleted*."
+				"string" : "Everything the UI of the Agent Workbench does can be done from code in the workbench image: create a work session, configure it part by part, send it prompts, wait for its answers, stop it and delete it. This page shows the main scripts. [[Agent Workbench: architecture]] explains the concepts, and [[Agent Workbench: reference]] has the details of each part.\n\nThe snippets share their variables, as the snippets of one Lepiter page do, so run them in order. The first comment line of a snippet says what it needs:\n- no such comment: it runs as written;\n- `\"Needs aWorkbench\"`: the memory workbench of *Try the scripts without images*, or the image's workbench from *Get the workbench*;\n- `\"Needs an enabled workbench\"`: the image's real workbench; the snippet acts on real work sessions;\n- `\"Needs aWorkSession\"`: a work session made by *Create* or found by *List and find*; its image or agent may have to run, as the comment says;\n- `\"…; instead of the snippet above\"`: an alternative; run one of them;\n- `\"Only in the image meant to be the workbench image; not part of running the page\"`: it changes what this image is; run it only on purpose, never when you run the page.\n\nRun in order, the snippets make one work session, drive it, and delete it at the end. Without an enabled workbench, the memory workbench of the first section runs the request scripts; the snippets from *Validate, preview and create* on need real work sessions, and the example each section names runs them on the fakes.\n\nEach script is also an example of {{gtClass:GtLWorkbenchScriptingExamples}}, which runs it on a memory workbench with fakes, so the scripts stay correct.\n\nThrough a gt-image MCP server, each evaluation starts with no variables, unlike the snippets of a page. Declare the variables an evaluation uses (`| aWorkbench aWorkSession |`), begin it with `aWorkbench := GtLWorkbenchActivation workbench.` and find the work session again by its folder name (`aWorkbench workSessionNamed: '…'`). To use an object of an earlier evaluation, keep the `objectId` of that answer and pass it back in `bindings`, with the name the code uses for it. [[Agent Workbench: controlling work sessions (skill)]] has its snippets in that form.\n\nThree conventions hold everywhere:\n- Every mutating call answers an operation at once: a {{gtClass:GtLWorkSessionOperation}}, an operation of the core ({{gtClass:GtLOperation}}). It runs in the background, one at a time per work session. Its plan can be inspected before it is submitted (*Validate, preview and create*, *Stop, shut down and delete*).\n- Every edit of a request answers the request, so edits cascade.\n- A deleted work session refuses every operation and every wait: *this work session was deleted*."
 			},
 			{
 				"__type" : "textSnippet",
@@ -218,7 +218,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Enabling makes this image the manager of the workbench's root (`~/gt/workbench` by default): it takes the root's lease, scans the work sessions, starts the monitor and shows the card in every open world. Do it only in an image meant to be a manager, never in a copy of an image: the copy has the same root, whose lease it would take. People usually enable it with the toggle in the Coder of {{gtClass:GtLWorkbenchActivation}}, which enables in the background; `enable` in a script answers once the workbench is active. To keep the work sessions in another folder, `GtLWorkbenchActivation enableIn: '/path/to/folder'` enables there (the folder is made when missing, an existing workbench is read) and keeps the folder as this image's choice; `GtLWorkbenchActivation root` answers the folder in use. On an enabled workbench it switches: disabled on the current folder, which keeps its work sessions and their files (only its `manager.lock` is removed), enabled on the new one; refused, with the reason and nothing changed, while work sessions or operations run; a switch that fails on the new folder goes back to the current one. `GTL_WORKBENCH_ROOT` at an image start names the folder for that start; it is checked like a typed folder, and a refused one is shown with its reason. The Workbench folder… dropdown beside the toggle does the same. Examples: {{gtMethod:GtLWorkbenchRootChoiceExamples>>#enablingInAChosenFolderKeepsItAsTheImagesChoice}}, {{gtMethod:GtLWorkbenchRootChoiceExamples>>#aSwitchReadsTheWorkSessionsOfAnExistingWorkbench}}."
+				"string" : "Enabling makes this image the workbench image of the workbench's root (`~/gt/workbench` by default): it takes the root's lease, scans the work sessions, starts the monitor and shows the card in every open world. Do it only in an image meant to be a workbench image, never in a copy of an image: the copy has the same root, whose lease it would take. People usually enable it with the toggle in the Coder of {{gtClass:GtLWorkbenchActivation}}, which enables in the background; `enable` in a script answers once the workbench is active. To keep the work sessions in another folder, `GtLWorkbenchActivation enableIn: '/path/to/folder'` enables there (the folder is made when missing, an existing workbench is read) and keeps the folder as this image's choice; `GtLWorkbenchActivation root` answers the folder in use. On an enabled workbench it switches: disabled on the current folder, which keeps its work sessions and their files (only its `lease.lock` is removed), enabled on the new one; refused, with the reason and nothing changed, while work sessions or operations run; a switch that fails on the new folder goes back to the current one. `GTL_WORKBENCH_ROOT` at an image start names the folder for that start; it is checked like a typed folder, and a refused one is shown with its reason. The Workbench folder… dropdown beside the toggle does the same. Examples: {{gtMethod:GtLWorkbenchRootChoiceExamples>>#enablingInAChosenFolderKeepsItAsTheImagesChoice}}, {{gtMethod:GtLWorkbenchRootChoiceExamples>>#aSwitchReadsTheWorkSessionsOfAnExistingWorkbench}}."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -252,7 +252,7 @@
 					"__type" : "uid",
 					"uidString" : "YJ6PmGfZQOK7r+FB4tMsIg=="
 				},
-				"code" : "\"Only in the image meant to be the manager; not part of running the page\"\rGtLWorkbenchActivation enable."
+				"code" : "\"Only in the image meant to be the workbench image; not part of running the page\"\rGtLWorkbenchActivation enable."
 			},
 			{
 				"__type" : "textSnippet",
@@ -279,7 +279,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.601356+01:00"
+						"dateAndTimeString" : "2026-12-20T15:36:25.894269+02:00"
 					}
 				},
 				"uid" : {
@@ -289,7 +289,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "`GtLWorkbenchActivation disable` undoes it. It is refused while operations run (`disableStoppingOperations` cancels them first). The work sessions keep running unless the quit policy of the settings stops them."
+				"string" : "`GtLWorkbenchActivation disable` undoes it. It is refused while operations run (`disableStoppingOperations` cancels them first; one that does not end within the Stop all timeout ends abandoned, since the lease is withdrawn before it ends). The work sessions keep running unless the quit policy of the settings stops them."
 			},
 			{
 				"__type" : "textSnippet",
@@ -397,7 +397,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "While the workbench is not enabled, this signals {{gtClass:GtLWorkbenchNotActivated}}, whose text says why and how to enable it: *the workbench is disabled in this image: GtLWorkbenchActivation enable enables it*. It also signals when another live manager holds the root's lease, instead of answering a workbench that would refuse every write."
+				"string" : "While the workbench is not enabled, this signals {{gtClass:GtLWorkbenchNotActivated}}, whose text says why and how to enable it: *the workbench is disabled in this image: GtLWorkbenchActivation enable enables it*. It also signals when another live workbench image holds the root's lease, instead of answering a workbench that would refuse every write."
 			},
 			{
 				"__type" : "textSnippet",
@@ -532,14 +532,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-17T17:16:18.219441+02:00"
+						"dateAndTimeString" : "2026-12-21T02:55:33.994444+02:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "W3u/uIP+SvORV/6cgSM/iw=="
 				},
-				"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheSession;                  \"or useNewAgentFolder, useExistingAgentFolder: aPath\"\n\tuseAgentConfigurationSourceChoice: #manager;     \"or #sessionImage\"\n\tuseCodeSyncChoice: #pushWhenOlder;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the manager's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
+				"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheWorkSession;                  \"or useNewAgentFolder, useExistingAgentFolder: aPath\"\n\tuseCodePolicyChoice: #newer;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the workbench image's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
 			},
 			{
 				"__type" : "textSnippet",
@@ -566,7 +566,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.60428+01:00"
+						"dateAndTimeString" : "2026-12-23T10:07:37.418051+02:00"
 					}
 				},
 				"uid" : {
@@ -576,7 +576,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "The keys a choice edit takes come from the request itself, as key -> label, so a script or a UI never hard-codes them. The roles are `#agentKind`, `#runMode` (older name `#agent`), `#imageSource`, `#window`, `#claudeSetup`, `#mcpDelivery`, `#agentConfigurationSource`, `#codeSync`, `#permissionMode`, `#codexSetup`, `#codexReasoningEffort`, `#codexApprovalPolicy` and `#codexSandbox`. They follow the request: a Codex request offers no Claude settings type or permission mode, a Claude request no Codex choice, and the Claude settings types (`#claudeSetup`: `#none`, `#bedrock`) and Codex sign-in types (`#codexSetup`) are only those the workbench offers.\n\n`useMcpDeliveryChoice:` takes a delivery the agent offers in the run mode chosen before it, so choose the agent and the run mode first: Claude Code in Terminal offers `#strictRunFile`, `#runFile` and `#agentFolder`, through ACP only `#strictRunFile` and `#agentFolder`, and Codex `#codexConfig` in both. Another key changes nothing and is the request's refusal, as `useMcpDeliveryChoice: #runFile` through ACP: \"no MCP delivery is offered as runFile: choose one of strictRunFile, agentFolder\"."
+				"string" : "The keys a choice edit takes come from the request itself, as key -> label, so a script or a UI never hard-codes them. The roles are `#agentKind`, `#runMode`, `#imageSource`, `#window`, `#claudeSetup`, `#mcpDelivery`, `#codePolicy`, `#permissionMode`, `#codexSetup`, `#codexReasoningEffort`, `#codexApprovalPolicy` and `#codexSandbox`. They follow the request: a Codex request offers no Claude settings type or permission mode, a Claude request no Codex choice, and the Claude settings types (`#claudeSetup`: `#none`, `#bedrock`) and Codex sign-in types (`#codexSetup`) are only those the workbench offers.\n\n`useMcpDeliveryChoice:` takes a delivery the agent offers in the run mode chosen before it, so choose the agent and the run mode first: Claude Code offers `#strictRunFile`, `#runFile` and `#agentFolder` in both run modes, and Codex `#codexRunOnly` (the default) and `#codexConfig` in both. Another key changes nothing and is the request's refusal, as `useMcpDeliveryChoice: #codexConfig` on a Claude request: \"no MCP delivery is offered as codexConfig: choose one of strictRunFile, runFile, agentFolder\"."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -779,7 +779,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.605895+01:00"
+						"dateAndTimeString" : "2026-12-21T16:20:07.562049+02:00"
 					}
 				},
 				"uid" : {
@@ -789,7 +789,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Validate, preview and create\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#validatePreviewAndCreate}}.\n\n`createPlan` answers the exact Create: its problems, steps and spec. Inspect it before running it. `run` submits that very operation; `aWorkbench create: aRequest` does the same without the preview."
+				"string" : "# Validate, preview and create\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#validatePreviewAndCreate}}.\n\n`createPlan` answers the exact Create ({{gtClass:GtLWorkSessionCreatePlan}}): its problems, its plan and steps, and its spec. Inspect it before running it. `run` submits that very operation, and refuses it as stale when the request changed since; `aWorkbench create: aRequest` does the same without the preview."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -823,7 +823,7 @@
 					"__type" : "uid",
 					"uidString" : "t3yXeJAPTv6+ZK85Q3JIwQ=="
 				},
-				"code" : "\"Needs an enabled workbench and aRequest; starts a session image\"\raPlan := aRequest createPlan.    \"inspect it: Problems, Steps, Spec\"\ranOperation := aPlan run.\raWorkSession := anOperation workSession."
+				"code" : "\"Needs an enabled workbench and aRequest; starts an agent image\"\raPlan := aRequest createPlan.    \"inspect it: Problems, Steps, Spec\"\ranOperation := aPlan run.\raWorkSession := anOperation workSession."
 			},
 			{
 				"__type" : "textSnippet",
@@ -958,7 +958,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.60671+01:00"
+						"dateAndTimeString" : "2026-12-21T18:50:56.105488+02:00"
 					}
 				},
 				"uid" : {
@@ -968,7 +968,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "A block that fails is noted on the operation and in the monitor's errors; it never changes how the operation ended."
+				"string" : "A block that fails is noted on the operation and in the monitor's errors; it never changes how the operation ended.\n\n# Repair an operation that did not end done\n\nExamples: {{gtMethod:GtLWorkbenchBridgeExamples>>#aCutStopOffersItsRepairsWithTheirPlans}}, {{gtMethod:GtLWorkbenchBridgeExamples>>#planAgainOfACutStartImageOwnsTheImageItStarts}}.\n\nAn operation that failed, was cancelled, or was cut by a crash or a restart (it reads back interrupted) keeps its pending undo and waits for a person. `aWorkSession undoOf: anOperation`, `planAgainOf:` and `acceptAsIsOf:` answer its repair as an operation of the work session that is not submitted yet: Undo runs the pending undo in reverse, Plan again plans the kind again from fresh facts, and Accept as is keeps what it did and drops its undo. Inspect the repair's plan (a refused one says why in its Outcome view), then `aWorkSession submit: aRepair` runs it through the queue, as any operation. An operation that still owns a process that runs, such as an image it started before its commit point, is repaired only by its Undo; the agent image that its work session holds (the image of a cut Start that still runs, which the monitor adopts) is handed over, so Accept as is is admitted too, and its Undo says that it stops the agent image without saving and needs a confirmation. A repair is labelled after what it repairs (Undo Stop image, Plan again Stop image, Accept as is Stop image). In GT the operation's actions and its row's menu (on a row that did not end done) in the Operations views of the work session and of the workbench offer the same, and the rows say which repaired which (\"repaired by …\", \"repairs …\"); the workbench tools offer no repair."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1211,7 +1211,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.609731+01:00"
+						"dateAndTimeString" : "2026-12-21T05:02:24.097969+02:00"
 					}
 				},
 				"uid" : {
@@ -1221,7 +1221,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Continue a conversation\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#continueAConversationInANewWorkSession}}.\n\nWithin a work session, `sendPrompt:` (above) continues its current conversation. To continue a conversation that the agent keeps (Claude Code in the Claude folder the new work session runs with, Codex in its Codex home), for example one whose work session was deleted, in a new work session, choose it in the request. For Claude Code, `continuableConversations` and `continueConversationWithId:` look only in that one Claude folder (the request's, else a profile's `CLAUDE_CONFIG_DIR`, else the workbench's `claudeFolder`, else `~/.claude`), and Create brings the transcript into the new agent folder's project there before the agent starts; for Codex, the first run resumes it by id in the new folder."
+				"string" : "# Continue a conversation\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#continueAConversationInANewWorkSession}}.\n\nWithin a work session, `sendPrompt:` (above) continues its current conversation. To continue a conversation that the agent keeps (Claude Code in the Claude folder the new work session runs with, Codex in its Codex home), for example one whose work session was deleted, in a new work session, choose it in the request. For Claude Code, `continuableConversations` and `continueConversationWithId:` look only in that one Claude folder (the request's, else a profile's `CLAUDE_CONFIG_DIR`, else the workbench's `claudeFolder`, else `~/.claude`), and Create brings the transcript into the new agent folder's project there before the agent starts; for Codex, the first run resumes it by id in the new folder (through ACP with `session/resume` when the agent image's gt4llm can resume, else with `session/load`, and the launch says so)."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1292,7 +1292,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Choose the agent and where it runs\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheAgentAndWhereItRuns}}, {{gtMethod:GtLWorkbenchAgentKindExamples>>#agentKindAndRunModeAreTwoChoices}}, {{gtMethod:GtLWorkbenchAgentKindExamples>>#switchingBackToAnAgentKeepsItsEdits}}, {{gtMethod:GtLWorkbenchCodexExamples>>#codexCommandLines}}.\n\nThe agent (Claude Code, Codex or none) and where it runs (Terminal or ACP) are two choices. Each agent has its own settings and its own edits: the `claude…` edits for Claude Code, the `codex…` edits for Codex. An edit of the other agent is refused with the reason."
+				"string" : "# Choose the agent and where it runs\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheAgentAndWhereItRuns}}, {{gtMethod:GtLWorkSessionAgentKindExamples>>#agentKindAndRunModeAreTwoChoices}}, {{gtMethod:GtLWorkSessionAgentKindExamples>>#switchingBackToAnAgentKeepsItsEdits}}, {{gtMethod:GtLWorkbenchCodexExamples>>#codexCommandLines}}.\n\nThe agent (Claude Code, Codex or none) and where it runs (Terminal or ACP) are two choices. Each agent has its own settings and its own edits: the `claude…` edits for Claude Code, the `codex…` edits for Codex. An edit of the other agent is refused with the reason."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1468,7 +1468,7 @@
 					"__type" : "uid",
 					"uidString" : "GOZUFFSNSAOcMmcD4s7ncg=="
 				},
-				"code" : "\"Needs aRequest\"\raRequest useRunModeChoice: #acp.             \"Codex through ACP, in the session image's ACP tab\"\raRequest useAgentKindChoice: #claudeCode.    \"Claude Code through ACP, with Claude's defaults\"\raRequest useAgentKindChoice: #codex.         \"back to Codex, with the edits above\"\r(aRequest claudeModel: 'opus') lastRefusal text.   \"the agent of this request is not Claude Code: it has no Claude settings\"\raRequest forgetRefusals.\raRequest validate."
+				"code" : "\"Needs aRequest\"\raRequest useRunModeChoice: #acp.             \"Codex through ACP, in the agent image's ACP tab\"\raRequest useAgentKindChoice: #claudeCode.    \"Claude Code through ACP, with Claude's defaults\"\raRequest useAgentKindChoice: #codex.         \"back to Codex, with the edits above\"\r(aRequest claudeModel: 'opus') lastRefusal text.   \"the agent of this request is not Claude Code: it has no Claude settings\"\raRequest forgetRefusals.\raRequest validate."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1542,7 +1542,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The Claude folder\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheClaudeFolder}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#workbenchClaudeFolderIsWhereRequestsAndTheManagerAgentStart}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#typedDefaultClaudeFolderStoresNothingAndSetsNoVariable}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#switchingTheClaudeSettingsKeepsTheFolderTheConversationsComeFrom}}.\n\nClaude Code runs with one Claude folder: its login, user settings, skills and the conversations a new work session can continue. It is Claude's default, `~/.claude`, unless the request types another (`claudeFolder:`), a profile sets `CLAUDE_CONFIG_DIR`, or the workbench setting `claudeFolder` names one. In a request `~` is the HOME of the agent: the agent home, or the HOME its profile sets; in `claudeFolder` it is the workbench's agent home, and a relative path is refused. Claude's default is stored as no folder and sets no `CLAUDE_CONFIG_DIR`, also when typed as `~/.claude`. `claudeFolderText` answers the folder a request runs with, as `~/…`. The folder's own settings decide the provider, so a folder such as `~/.claude-bedrock` with Bedrock in its `settings.json` needs nothing from the workbench. A switch of the Claude settings written for the session keeps the folder. `claudeFolder` is applied when a request gets its Claude setup, so a request already open keeps its folder."
+				"string" : "# The Claude folder\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheClaudeFolder}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#workbenchClaudeFolderIsWhereRequestsAndTheWorkbenchAgentStart}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#typedDefaultClaudeFolderStoresNothingAndSetsNoVariable}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#switchingTheClaudeSettingsKeepsTheFolderTheConversationsComeFrom}}.\n\nClaude Code runs with one Claude folder: its login, user settings, skills and the conversations a new work session can continue. It is Claude's default, `~/.claude`, unless the request types another (`claudeFolder:`), a profile sets `CLAUDE_CONFIG_DIR`, or the workbench setting `claudeFolder` names one. In a request `~` is the HOME of the agent: the agent home, or the HOME its profile sets; in `claudeFolder` it is the workbench's agent home, and a relative path is refused. Claude's default is stored as no folder and sets no `CLAUDE_CONFIG_DIR`, also when typed as `~/.claude`. `claudeFolderText` answers the folder a request runs with, as `~/…`. The folder's own settings decide the provider, so a folder such as `~/.claude-bedrock` with Bedrock in its `settings.json` needs nothing from the workbench. A switch of the Claude settings written for the session keeps the folder. `claudeFolder` is applied when a request gets its Claude setup, so a request already open keeps its folder."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1576,7 +1576,7 @@
 					"__type" : "uid",
 					"uidString" : "kJVQi3R3TXewEYcqkb4aQg=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings claudeFolder.\naWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the manager agent start\"\naFolderRequest := aWorkbench newRequest.\naFolderRequest claudeFolderText.                        \"'~/.claude-bedrock'\"\naFolderRequest claudeFolder: '~/.claude'.      \"Claude's default for this request\"\naFolderRequest claudeAgentKind setup claudeFolder.      \"nil: no CLAUDE_CONFIG_DIR\"\naFolderRequest continuableConversations.                \"the conversations of the Claude folder ~/.claude\"\naWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]).   \"the previous default back\"\naFolderRequest"
+				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings claudeFolder.\naWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the workbench agent start\"\naFolderRequest := aWorkbench newRequest.\naFolderRequest claudeFolderText.                        \"'~/.claude-bedrock'\"\naFolderRequest claudeFolder: '~/.claude'.      \"Claude's default for this request\"\naFolderRequest claudeAgentKind setup claudeFolder.      \"nil: no CLAUDE_CONFIG_DIR\"\naFolderRequest continuableConversations.                \"the conversations of the Claude folder ~/.claude\"\naWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]).   \"the previous default back\"\naFolderRequest"
 			},
 			{
 				"__type" : "textSnippet",
@@ -1603,7 +1603,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-14T01:18:42.061359+01:00"
+						"dateAndTimeString" : "2026-12-23T10:07:37.4272+02:00"
 					}
 				},
 				"uid" : {
@@ -1613,7 +1613,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSetupTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#setupTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#offerThatNamesPlainReadsAsNoneOnce}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameAndSettingsJsonKeepsAgentFolder}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps None as `agentFolder`, the name older managers know; `agentFolder` and the older `plain` read as `none`, and a typed name that is no choice is refused. For Codex, `codexSignInTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, none`, stored as `bedrock, agentFolder`: Bedrock, then None.)"
+				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSetupTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#setupTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameOfTheOfferAndOfSettingsJson}}, {{gtMethod:GtLWorkbenchJsonFormatExamples>>#settingsOfFormatTwoNameTheOfferedSetupTypesByTheirChoice}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps the same names, and a typed name that is no choice is refused. For Codex, `codexSignInTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, none`: Bedrock, then None.)"
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1992,7 +1992,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-14T01:29:09.373849+01:00"
+						"dateAndTimeString" : "2026-12-23T11:39:36.363847+02:00"
 					}
 				},
 				"uid" : {
@@ -2002,7 +2002,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Stop, shut down and delete\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#stopAndDelete}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForAnOperation}}.\n\nThe queue runs one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) is never deleted: only the files the workbench wrote into it go, when the last work session that uses it is deleted. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` runs the plan it builds, as the script is the person who confirms; `deleteUnlessItLosesWork` refuses it and says what it would lose (inspect the plan first with `(aWorkSession actions detect: [ :each | each key = #delete ]) plan`). Once deleted, the work session refuses every operation and every wait."
+				"string" : "# Stop, shut down and delete\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#stopAndDelete}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForAnOperation}}.\n\nThe queue runs one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) is never deleted: only the files the workbench wrote into it go, when the last work session that uses it is deleted. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` runs the plan it builds, as the script is the person who confirms; `deleteUnlessItLosesWork` refuses it and says what it would lose (the text its plan's move to trash gives; inspect the plan first with `(aWorkSession menuItems detect: [ :each | each key = #delete ]) plan`). Delete keeps the work session's Beacon files, under `logs/sessions/<name>/` of the root (its step Keep the Beacon files), and the step Close the journal closes its journal before the move to trash. Once deleted, the work session refuses every operation and every wait. `aWorkbench deleteUnusedSince: aDateAndTime` answers one operation of the workbench, Delete unused; its Deletes are `aWorkbench childOperationsOf: anOperation`, and a work session used since its plan was made is kept."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -2279,14 +2279,14 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.615907+01:00"
+						"dateAndTimeString" : "2026-12-21T16:20:07.564847+02:00"
 					}
 				},
 				"uid" : {
 					"__type" : "uid",
 					"uidString" : "OOXWvvk1Tb6OhBHYQf9CZA=="
 				},
-				"code" : "\"Only in the image meant to be the manager; not part of running the page. Takes the lease of that root\"\ranotherWorkbench := GtLWorkbench\r\troot: '/Users/me/gt/other-workbench' asFileReference\r\tenvironment: GtLWorkbenchEnvironment new.\r[ GtLWorkbenchActivation activate: anotherWorkbench.\r\"... create and drive work sessions ...\" ]\r\tensure: [ GtLWorkbenchActivation deactivate: anotherWorkbench ]."
+				"code" : "\"Only in the image meant to be the workbench image; not part of running the page. Takes the lease of that root\"\ranotherWorkbench := GtLWorkbench\r\troot: '/path/to/other-workbench' asFileReference\r\tenvironment: GtLWorkbenchEnvironment new.\r[ GtLWorkbenchActivation activate: anotherWorkbench.\r\"... create and drive work sessions ...\" ]\r\tensure: [ GtLWorkbenchActivation deactivate: anotherWorkbench ]."
 			}
 		]
 	},

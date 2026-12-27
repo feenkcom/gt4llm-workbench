@@ -1,5 +1,7 @@
 "
-I register an existing installation in place (for example the user's ~/gt/images/gt-dev0NN): nothing is copied and the installation is never deleted with the work session.
+I am an image source that uses an existing installation where it is, such as an image folder the user keeps.
+
+Nothing is copied: my plan fragment is one step that registers the installation in place ({{gtClass:GtLRegisterInPlaceAction}}). The work session does not own the installation ({{gtMethod:GtLExistingInstallationImageSource>>#ownsInstallation}}), so it is never deleted with the work session and Refresh image refuses to replace it. A request is valid once my path names a folder with a .image file ({{gtMethod:GtLExistingInstallationImageSource>>#problemsFor:}}). My persisted type is inPlace.
 "
 Class {
 	#name : 'GtLExistingInstallationImageSource',
@@ -33,12 +35,14 @@ GtLExistingInstallationImageSource class >> useFormText: aString in: aRequest [
 	aRequest useExistingInstallation: aString
 ]
 
-{ #category : 'steps' }
-GtLExistingInstallationImageSource >> addProvisioningStepsTo: anOperation for: aWorkSession [
-	(anOperation
-		addStep: 'Register installation in place'
-		do: [ :aStep | aStep message: path , ' (never deleted with the work session)' ])
-		intent: 'uses the installation where it is; it is never deleted with the work session'
+{ #category : 'provisioning' }
+GtLExistingInstallationImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner: aPlanner [
+	aPlanner
+		add: (GtLRegisterInPlaceAction
+				label: 'Register installation in place'
+				imageSource: self)
+		to: aPlan
+		from: aFacts
 ]
 
 { #category : 'accessing' }
@@ -78,6 +82,11 @@ GtLExistingInstallationImageSource >> label [
 { #category : 'accessing' }
 GtLExistingInstallationImageSource >> ownsInstallation [
 	^ false
+]
+
+{ #category : 'accessing' }
+GtLExistingInstallationImageSource >> path [
+	^ path
 ]
 
 { #category : 'accessing' }

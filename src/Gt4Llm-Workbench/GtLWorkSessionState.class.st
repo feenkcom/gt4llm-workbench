@@ -1,5 +1,9 @@
 "
-I am one state of a work session: a row of the state table (Unknown, Busy, Descriptor problem, Starting, Startup failed, Not responding, Running, Running adopted, Incomplete, Conflict, Image down agent alive, Stopped), the part of its status that decides which operations are allowed. The operations I allow are not mine: the operation registry says which kinds each state allows, so the table, the gates and the toolbar cannot disagree. The table is data: GtLWorkSessionState all.
+I am one state of a work session, one row of the state table, such as Running, Stopped or Not responding.
+
+The states are: Unknown; Busy; Descriptor problem; Starting; Startup failed; Not responding; Running; Running (adopted); Incomplete; Conflict (a process the workbench does not know holds one of its ports); ""Image down, agent alive""; Stopped.
+
+The table is data ({{gtMethod:GtLWorkSessionState class>>#all}}, my State table view): each state has a key that scripts and waits use (#running, #stopped, …), a label and a colour. I am the part of a work session's status ({{gtClass:GtLWorkSessionStatus}}) that decides which operations are allowed, but the operations are not mine: the operation registry ({{gtClass:GtLOperationRegistry}}) says which kinds each state allows, so the table, the gates and the toolbar cannot disagree. A state is compared with a key through the status ({{gtMethod:GtLWorkSessionStatus>>#isInState:}}): I do not equal my key.
 "
 Class {
 	#name : 'GtLWorkSessionState',

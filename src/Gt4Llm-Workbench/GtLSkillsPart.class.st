@@ -1,5 +1,9 @@
 "
-I copy skill folders (each with its SKILL.md) into the skills folder the agent kind reads (skillsFolder: .claude/skills/<name>/ for Claude Code) of the agent folder.
+I am skills copied into an agent folder: skill folders, each with its SKILL.md.
+
+They go into the skills folder the agent kind reads (.claude/skills for Claude Code, .agents/skills for Codex).
+
+A skill written from a Lepiter page is a {{gtClass:GtLLepiterSkillPart}}.
 "
 Class {
 	#name : 'GtLSkillsPart',

@@ -1,5 +1,7 @@
 "
-I am the immutable Tonel export of the code a fresh session image loads (exports/<digest>/): written once to a temporary folder and renamed; the digest changes when the code changes.
+I am the Tonel export of the code a fresh agent image loads, in a folder named by the digest of its contents under the root's `exports/` folder.
+
+The startup script makes me from the spec's bootstrap packages ({{gtClass:GtLStartupScript}}), and {{gtMethod:GtLBootstrapExport>>#ensureExported}} writes me: once, into a temporary folder that is then renamed, so an image never sees a half-written export, and an export that is there already costs nothing. An export never changes: changed code has another digest, so another folder. The package exporter gives the files ({{gtClass:GtLPackageExporter}}) and the host writes them.
 "
 Class {
 	#name : 'GtLBootstrapExport',
@@ -8,7 +10,8 @@ Class {
 		'packageNames',
 		'exportsDirectory',
 		'digest',
-		'exporter'
+		'exporter',
+		'host'
 	],
 	#category : 'Gt4Llm-Workbench-Image',
 	#package : 'Gt4Llm-Workbench',
@@ -16,11 +19,14 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLBootstrapExport class >> packageNames: aCollection exportsDirectory: aDirectory exporter: aPackageExporter [
+GtLBootstrapExport class >> packageNames: aCollection exportsDirectory: aDirectory exporter: aPackageExporter host: aHost [
+	"aHost writes the export."
+
 	^ self new
 		setPackageNames: aCollection
 		exportsDirectory: aDirectory
 		exporter: aPackageExporter
+		host: aHost
 ]
 
 { #category : 'accessing' }
@@ -41,21 +47,16 @@ GtLBootstrapExport >> ensureExported [
 	theExport := exporter exportOf: packageNames.
 	digest := theExport second.
 	self directory exists ifTrue: [ ^ self directory ].
-	exportsDirectory ensureCreateDirectory.
 	aTemporary := exportsDirectory / ('.export-' , UUID new asString36).
-	aTemporary ensureCreateDirectory.
+	host ensureFolder: aTemporary.
 	theExport first
-		keysAndValuesDo: [ :aPath :aContents | 
-			| aFile |
-			aFile := aTemporary resolveString: aPath.
-			aFile parent ensureCreateDirectory.
-			aFile writeStreamDo: [ :aStream | aStream nextPutAll: aContents ] ].
+		keysAndValuesDo: [ :aPath :aContents | host write: aContents to: (aTemporary resolveString: aPath) ].
 	self directory exists
-		ifTrue: [ GtLSafeDeletion new deleteTree: aTemporary.
+		ifTrue: [ host deleteTree: aTemporary.
 			^ self directory ].
-	[ aTemporary renameTo: digest ]
+	[ host rename: aTemporary to: self directory ]
 		on: Error
-		do: [ :anError | GtLSafeDeletion new deleteTree: aTemporary ].
+		do: [ :anError | host deleteTree: aTemporary ].
 	^ self directory
 ]
 
@@ -74,8 +75,9 @@ GtLBootstrapExport >> printOn: aStream [
 ]
 
 { #category : 'initialization' }
-GtLBootstrapExport >> setPackageNames: aCollection exportsDirectory: aDirectory exporter: aPackageExporter [
+GtLBootstrapExport >> setPackageNames: aCollection exportsDirectory: aDirectory exporter: aPackageExporter host: aHost [
 	packageNames := aCollection asArray.
 	exportsDirectory := aDirectory.
-	exporter := aPackageExporter
+	exporter := aPackageExporter.
+	host := aHost
 ]

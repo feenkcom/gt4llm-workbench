@@ -1,5 +1,11 @@
 "
-I am one question and answer of an agent conversation: the user's prompt, what the agent wrote, and the tool calls it made in between. My last text is my answer once the agent ended me (GtLAgentConversation>>#endReasonOf:); before, it is interim, and a turn the user interrupted has no answer. A turn before the first prompt the transcript shows (made as one, beforeFirstPromptAt:, isBeforeFirstPrompt) holds what the agent did before it, for example after a resume; a run keeps a turn of its latest prompt while the transcript does not show it yet (GtLAgentRun>>#pendingTurn), whose text is not known when the prompt event did not say it (promptTitle). I compare my times with hook event times in whole seconds (isPromptedBefore:, isLastRecordNotAfter:): a hook record file names only its second.
+I am one turn of a conversation: a prompt and what the agent did for it, its texts and its tool calls, up to its end.
+
+My last text is my answer once the agent has ended me ({{gtMethod:GtLAgentConversation>>#endReasonOf:}}). Until then my texts are interim. A turn the user interrupted has no answer.
+
+Besides the turns of a prompt, there are two special turns. The turn before the first prompt holds what the agent did before the first prompt the transcript shows, for example after a resume ({{gtMethod:GtLAgentTurn class>>#beforeFirstPromptAt:}}). A run also keeps the turn of its latest prompt while the transcript does not show that prompt yet ({{gtMethod:GtLAgentRun>>#pendingTurn}}); its prompt text is unknown when the prompt event did not include it.
+
+My times are compared with hook event times in whole seconds ({{gtMethod:GtLAgentTurn>>#isPromptedBefore:}}, {{gtMethod:GtLAgentTurn>>#isLastRecordNotAfter:}}), because a hook record file names only its second.
 "
 Class {
 	#name : 'GtLAgentTurn',
@@ -132,7 +138,7 @@ GtLAgentTurn >> gtToolCallsFor: aView [
 	^ aView columnedList
 		title: 'Tool calls';
 		priority: 10;
-		question: 'Which tools did the agent call in this turn, with what, and did they work?';
+		question: 'Which tools did the agent call in this turn, with what, did they work, and what does Claude Code report of each sub-agent?';
 		items: [ toolCalls ];
 		column: 'Tool'
 			text: [ :each | each shortName ]
@@ -143,7 +149,10 @@ GtLAgentTurn >> gtToolCallsFor: aView [
 				each isFailed
 					ifTrue: [ each statusText asRopedText foreground: Color red ]
 					ifFalse: [ each statusText ] ]
-			width: 70
+			width: 70;
+		column: 'Sub-agent'
+			text: [ :each | each subagentUsageText ]
+			width: 220
 ]
 
 { #category : 'testing' }
@@ -200,7 +209,7 @@ GtLAgentTurn >> lastTime [
 
 { #category : 'consuming' }
 GtLAgentTurn >> noteEnded [
-	"The transcript says that the agent ended me (Codex's task_complete)."
+	"The transcript says that the agent ended me (Claude Code's turn_duration, Codex's task_complete)."
 
 	endedInTranscript := true
 ]

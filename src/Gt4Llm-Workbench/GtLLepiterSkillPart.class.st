@@ -1,5 +1,14 @@
 "
-I turn a Lepiter page into a skill of an agent folder, in the skills folder the agent kind reads (.claude/skills for Claude Code, .agents/skills for Codex): <name>/SKILL.md holds the name and description the agent lists the skill by, then the page's text, and each page it links to is a file next to it, so the agent reads them without an MCP server. The agent loads a skill's text only when its description fits the request, so a page can teach a task without filling the agent's context otherwise. resolvedIn: reads the page (a missing page writes nothing and gives a note); my files are workbench-owned, so Refresh writes the page's new text into a file the user did not change and keeps one the user edited. Any agent folder can have me in its profile; the manager agent gets one of me per title of the setting managerAgentSkillPages (GtLManagerAgent>>#skillParts).
+I am a Lepiter page written as a skill into an agent folder: a text the agent loads only when the skill's description fits the request.
+
+A skill lets a page teach a task without filling the agent's context otherwise. I write `<name>/SKILL.md` into the skills folder the agent kind reads (.claude/skills for Claude Code, .agents/skills for Codex): a frontmatter with the name and the description the agent lists the skill by, then the page's text ({{gtMethod:GtLLepiterSkillPart>>#skillFileText}}, my SKILL.md view). Each page the text links to as [[Page title]] is a file next to it, so the agent reads them without an MCP server.
+
+How to use me:
+- {{gtMethod:GtLLepiterSkillPart class>>#pageTitled:description:}} gives a part; the skill's name is made from the page title unless one is given (skillName:), and the name and the description follow the rules of the Agent Skills specification ({{gtMethod:GtLLepiterSkillPart>>#problems}}).
+- {{gtMethod:GtLLepiterSkillPart>>#resolvedIn:}} reads the page and the pages it links to. The spec keeps their text, so an agent image writes the skill without the workbench's Lepiter database. A missing page writes nothing and is a note of the New session form, not a problem.
+- My files are the workbench's: Refresh configuration writes the page's new text into a file the user did not change, and keeps one the user edited.
+
+Any profile can have me. The workbench agent gets one of me per title of the setting workbenchAgentSkillPages ({{gtMethod:GtLWorkbenchAgent>>#skillParts}}).
 "
 Class {
 	#name : 'GtLLepiterSkillPart',
@@ -333,7 +342,7 @@ GtLLepiterSkillPart >> writeLinkedPagesOn: aStream [
 
 { #category : 'persistence' }
 GtLLepiterSkillPart >> writeSpecParametersTo: aDictionary [
-	"The resolved text goes too: a session image writes the skill from session.json, without the manager's Lepiter database."
+	"The resolved text goes too: an agent image writes the skill from session.json, without the workbench image's Lepiter database."
 
 	aDictionary at: 'page' put: pageTitle.
 	skillName ifNotNil: [ :aName | aDictionary at: 'name' put: aName ].

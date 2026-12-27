@@ -1,5 +1,7 @@
 "
-I show the conversation of a chat model (a GtLConversationChat) condensed: each prompt and each answer is a bar whose length grows with the size of the message, coloured by who wrote it, with one line of time, tokens, tools and the turn's state. As the full chat, I update only when the bars changed, and follow the end only when the user saw the last bar. A click opens the turn.
+I am the condensed chat of a work session's Chat tab: a bar per message, so that a long conversation can be seen at once.
+
+Each prompt and each answer of the conversation is a bar whose length grows with the size of the message. Each bar is a {{gtClass:GtLCondensedMessageElement}} with a line of time, characters, tokens, tools and the turn's state; a click on it opens the turn. Like the full chat ({{gtClass:GtLFullChatElement}}) I show a chat model ({{gtClass:GtLConversationChat}}, {{gtMethod:GtLCondensedChatElement>>#chat:}}), rebuild only when the bars changed, and scroll to the end only when the user saw the last bar. The Condensed toggle of the Chat tab ({{gtClass:GtLWorkSessionChatElement}}) switches between us.
 "
 Class {
 	#name : 'GtLCondensedChatElement',

@@ -1,5 +1,7 @@
 "
-I am one evaluation of the image playground: the source sent to the session image, and its result (a GtLRemoteResult) once the image answered; until then I am pending. I run through the workbench's scheduler, so the manager's UI never waits for the image, and the channel's timeout ends a request the image does not answer. An image that does not respond is not asked: I fail at once with that reason.
+I am one evaluation of an image playground: a source sent to a work session's agent image, and its answer once the image gave it.
+
+I run in the background through the workbench's scheduler ({{gtMethod:GtLWorkbenchEnvironment>>#scheduler}}), so the workbench image never waits for the agent image; until the answer comes I am pending. My result is a {{gtClass:GtLRemoteResult}}: a value, an error or a time-out of the control channel. An image that does not respond, or has no control channel, is not asked: I fail at once with the reason. My Result view shows the answer; {{gtMethod:GtLImageEvaluation>>#object}} is what a user inspects, the remote value of a success.
 "
 Class {
 	#name : 'GtLImageEvaluation',
@@ -24,8 +26,17 @@ GtLImageEvaluation class >> workSession: aWorkSession source: aString whenDone: 
 ]
 
 { #category : 'running' }
-GtLImageEvaluation >> failWith: anError [
+GtLImageEvaluation >> endFailedBy: anError [
+	"The scheduler's end of a run an error escaped, as for an operation."
+
 	self finishWith: (GtLRemoteResult error: anError messageText asString)
+]
+
+{ #category : 'accessing' }
+GtLImageEvaluation >> environment [
+	"The scheduler forks me at this environment's priority, as the work session's operations."
+
+	^ workSession workbench operationEnvironment
 ]
 
 { #category : 'running' }
@@ -40,7 +51,7 @@ GtLImageEvaluation >> gtResultFor: aView [
 	^ aView columnedList
 		title: 'Result';
 		priority: 10;
-		question: 'What did the session image answer to this code, or why did it fail?';
+		question: 'What did the agent image answer to this code, or why did it fail?';
 		items: [ {'Source' -> source.
 				'Result'
 					-> (result ifNil: [ 'evaluating…' ] ifNotNil: [ :aResult | aResult printString ])} ];

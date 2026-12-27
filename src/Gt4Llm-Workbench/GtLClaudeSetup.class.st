@@ -1,5 +1,14 @@
 "
-I am how Claude Code runs for a work session: its Claude folder (claudeFolder, nil for Claude's default, which needs no CLAUDE_CONFIG_DIR; GtLClaudeFolder has the rules of a typed folder) and, by my subclass, the Claude settings for the session that the workbench writes: none (GtLNoSettingsClaudeSetup, the default), Bedrock, or a client's. I give the keys the agent folder's Claude settings files get (settingsEntries), add the variables the agent needs, name those it must not inherit, and say where the Claude folder and its trust file are. I take what I lack from the workbench (completeIn:); the workbench offers the subclasses its setting claudeSignInTypes names.
+I am how Claude Code runs for a work session: which Claude folder it uses and, by my subclass, which Claude settings the workbench writes for the session.
+
+The Claude folder ({{gtMethod:GtLClaudeSetup>>#claudeFolder}}) is passed as CLAUDE_CONFIG_DIR and holds Claude Code's login, user settings and transcripts. Nil is Claude's default, ~/.claude of the agent's HOME, which sets no variable; {{gtClass:GtLClaudeFolder}} has the rules of a folder as a person types it. The folder is chosen apart from the settings: a switch to another subclass keeps it.
+
+My subclass is the Claude settings type: {{gtClass:GtLNoSettingsClaudeSetup}} (None, the default) writes nothing, {{gtClass:GtLBedrockClaudeSetup}} writes the Bedrock keys, and a client adds its own subclass. A subclass decides:
+- {{gtMethod:GtLClaudeSetup>>#settingsEntries}}: the keys written into the agent folder's .claude/settings.local.json
+- addVariablesTo: and {{gtMethod:GtLClaudeSetup>>#removedVariableNames}}: the variables set for Claude Code and those it must not inherit
+- notesIn:folder: and {{gtMethod:GtLClaudeSetup>>#problemsIn:folder:}}: what the form notes or refuses for a workbench and an agent folder
+
+{{gtMethod:GtLClaudeSetup>>#claudeFolderIn:home:}} and {{gtMethod:GtLClaudeSetup>>#trustFileIn:home:}} name the folder and the .claude.json Claude Code uses once the agent's environment is resolved. My Setup view says what Claude Code gets from me alone, {{gtClass:GtLResolvedClaudeSetup}} the same for one work session; my Models view lists the {{gtClass:GtLClaudeModelChoice}}s the form offers.
 "
 Class {
 	#name : 'GtLClaudeSetup',
@@ -47,13 +56,6 @@ GtLClaudeSetup class >> modelVariableFor: aFamily [
 	^ 'ANTHROPIC_DEFAULT_' , aFamily asUppercase , '_MODEL'
 ]
 
-{ #category : 'setup types' }
-GtLClaudeSetup class >> otherSetupTypeNames [
-	"My JSON type, which differs from my form choice, means me too in the setting claudeSignInTypes."
-
-	^ {self jsonType}
-]
-
 { #category : 'environment' }
 GtLClaudeSetup >> addVariablesTo: anAgentEnvironment [
 	claudeFolder
@@ -96,11 +98,6 @@ GtLClaudeSetup >> claudeFolderNotesForHome: aHome [
 					ifTrue: [ 'log in first (Log in…)' ]
 					ifFalse: [ 'run Claude Code with it once first' ])
 			, ', or Claude Code stops at its first-run onboarding'}
-]
-
-{ #category : 'deprecated' }
-GtLClaudeSetup >> configDirectory [
-	^ self claudeFolder
 ]
 
 { #category : 'models' }
@@ -218,6 +215,17 @@ GtLClaudeSetup >> loginFor: aSpec in: aWorkbench [
 	"Into the Claude folder the Claude Code of aSpec runs with."
 
 	^ GtLClaudeLogin workbench: aWorkbench spec: aSpec
+]
+
+{ #category : 'models' }
+GtLClaudeSetup >> modelChoiceFor: aModelIdOrAlias [
+	"The choice of the alias itself first, else the first whose alias the model id names: opusplan is its own choice, not opus's. Nil for a model none names."
+
+	| theChoices |
+	theChoices := self modelChoices.
+	^ theChoices
+		detect: [ :each | each isNamedBy: aModelIdOrAlias ]
+		ifNone: [ theChoices detect: [ :each | each matches: aModelIdOrAlias ] ifNone: [ nil ] ]
 ]
 
 { #category : 'models' }
@@ -347,29 +355,12 @@ GtLClaudeSetup >> setupRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil [
 ]
 
 { #category : 'environment' }
-GtLClaudeSetup >> shellPrefixWith: theEntries [
-	"What runs Claude Code outside a wrapper (a resume line, a login): env removes my names and sets my literals and theEntries. Empty when there is nothing to change."
+GtLClaudeSetup >> shellPrefixWith: theEntries in: aShell [
+	"What runs Claude Code outside a wrapper (a resume line, a login): my names removed, my literals and theEntries set. Empty when there is nothing to change."
 
-	| theRemoved theLiterals |
-	theRemoved := self removedVariableNames.
-	theLiterals := self literalEntries , theEntries asArray.
-	(theRemoved isEmpty and: [ theLiterals isEmpty ]) ifTrue: [ ^ '' ].
-	^ String
-		streamContents: [ :aStream | 
-			aStream nextPutAll: 'env'.
-			theRemoved
-				do: [ :each | 
-					aStream
-						nextPutAll: ' -u ';
-						nextPutAll: each ].
-			theLiterals
-				do: [ :each | 
-					aStream
-						space;
-						nextPutAll: each key;
-						nextPut: $=;
-						nextPutAll: (GtLCommand shellQuoted: each value) ].
-			aStream space ]
+	^ aShell
+		envPrefixOf: self literalEntries , theEntries asArray
+		removing: self removedVariableNames
 ]
 
 { #category : 'settings files' }

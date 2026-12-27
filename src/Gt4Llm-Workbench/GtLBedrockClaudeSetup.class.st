@@ -1,5 +1,11 @@
 "
-I run Claude Code through Amazon Bedrock by writing the Bedrock settings into a Claude settings file of the agent folder (.claude/settings.local.json unless another is chosen): CLAUDE_CODE_USE_BEDROCK, the AWS profile and region, the model id of each model family, and the command that refreshes the AWS login (awsAuthRefresh). Claude Code started in that folder, by the workbench or by hand, reaches Bedrock without any variable of the manager's environment; a key the folder sets itself is kept, and a folder that turns Bedrock off is refused. My values start from the workbench's Bedrock settings, then the agent home's AWS configuration, never from the Claude folder's settings (completeIn:); Claude's folder is <agent home>/.claude unless one is chosen.
+I am Bedrock, the Claude settings type that runs Claude Code through Amazon Bedrock by writing the Bedrock settings into the agent folder.
+
+I write, as keys the workbench owns in .claude/settings.local.json (or .claude/settings.json, {{gtMethod:GtLBedrockClaudeSetup>>#settingsFile:}}), CLAUDE_CODE_USE_BEDROCK, AWS_PROFILE, AWS_REGION, the model id of each model family (`ANTHROPIC_DEFAULT_<FAMILY>_MODEL`) and awsAuthRefresh, the command that refreshes the AWS login ({{gtMethod:GtLBedrockClaudeSetup>>#settingsEntries}}). So Claude Code started in that folder, by the workbench or by hand, reaches Bedrock without any variable of the workbench image. A key the folder sets itself is kept, and a folder that turns Bedrock off is refused.
+
+Where my values come from ({{gtMethod:GtLBedrockClaudeSetup>>#completeIn:}}): what the request set, else the workbench's Bedrock settings, else the agent home's ~/.aws/config ({{gtClass:GtLAwsConfiguration}}), and for each family without an id the cross-region id of my region ({{gtMethod:GtLBedrockClaudeSetup class>>#modelIdsForRegion:}}). The user settings of the Claude folder are never read for them, though a region they give counts for the check that Claude Code has one. When the profile or the region changes, the values that followed the old one follow the change; typed values stay.
+
+Claude Code needs a region: without one the request is refused, while a missing profile is only a note. {{gtMethod:GtLBedrockClaudeSetup class>>#claudeSettingsIn:}} reads the Bedrock settings of a folder Claude Code already runs through Bedrock in, for Import. I offer no login.
 "
 Class {
 	#name : 'GtLBedrockClaudeSetup',

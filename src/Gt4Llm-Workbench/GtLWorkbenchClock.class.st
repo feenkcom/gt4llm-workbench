@@ -1,5 +1,7 @@
 "
-I stamp times. Waits do not use me: they use the waiter and real time.
+I am the clock of a workbench: the current time its operations, journal lines and records are stamped with.
+
+The environment holds me ({{gtClass:GtLWorkbenchEnvironment}}), so examples put a fake clock in my place. Waits do not use me: they use the environment's waiter and real time.
 "
 Class {
 	#name : 'GtLWorkbenchClock',

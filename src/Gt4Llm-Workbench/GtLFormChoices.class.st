@@ -1,5 +1,7 @@
 "
-I find the choices a strategy hierarchy offers to the New session form: the classes that declare their own class-side formLabel, in the order of its <gtLWorkbenchFormChoice:> pragma. A client strategy appears in the form by declaring a label, without editing the form or the request.
+I find the choices that a hierarchy of strategy classes offers to the New session form.
+
+So a new strategy appears in the form and is accepted by the request without editing either. A class offers itself by defining its own class-side formLabel with a `<gtLWorkbenchFormChoice: n>` pragma (n orders the choices); its instances answer the key of the choice with formChoice. {{gtMethod:GtLFormChoices class>>#choicesUnder:}} answers them as choice -> label (image sources, run modes, agent kinds, setup types, code policies, MCP delivery, MCP server configurations), {{gtMethod:GtLFormChoices class>>#classUnder:at:}} finds the class of a choice, and {{gtMethod:GtLFormChoices class>>#refusalOf:under:named:}} says why a request refuses a choice that is not offered. {{gtMethod:GtLFormChoices class>>#toggleGroupOf:id:onSelect:}} builds the form's row of toggles for a list of choices.
 "
 Class {
 	#name : 'GtLFormChoices',

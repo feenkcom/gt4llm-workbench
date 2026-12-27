@@ -1,12 +1,14 @@
 "
-I am the waitUntilWorkSession MCP tool: I wait, at most a timeout, until a work session or its agent is in a given state, and answer an error at once when that state can no longer be reached.
+I am the waitUntilWorkSession tool: I wait until a work session reaches a given state, and answer its summary.
+
+I wait at most a timeout, for a state of the work session, an agentState of its agent, or both. This is how the workbench agent learns that a launched agent finished: agentState waitingForYou, with its lastAnswer. The wait first lets the operation in flight end, so it never answers from the state before an operation just submitted ({{gtMethod:GtLWorkSession>>#waitUntilState:agentState:within:}}). It answers an error at once when the target can no longer be reached (the operation it follows failed or was refused, the image stopped, the agent ended), and when the time is out, with the state the session is in and its last outcome. The state keys are enums in my schema, so an unknown one is an error, not a wait.
 "
 Class {
 	#name : 'GtLWaitUntilWorkSessionTool',
 	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'accessing' }
@@ -44,7 +46,7 @@ GtLWaitUntilWorkSessionTool >> name [
 
 { #category : 'accessing' }
 GtLWaitUntilWorkSessionTool >> parametersJsonSchemaDictionary [
-	"The state keys are enums in the schema the manager agent reads."
+	"The state keys are enums in the schema the workbench agent reads."
 
 	| aSchema theProperties |
 	aSchema := super parametersJsonSchemaDictionary.

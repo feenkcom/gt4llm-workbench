@@ -1,5 +1,5 @@
 "
-I am announced by a requirement coverage when it ran examples or refreshed. Its views update on me.
+I am announced by a {{gtClass:GtLRequirementCoverage}} when it refreshed or ran examples, so that its views update.
 "
 Class {
 	#name : 'GtLRequirementCoverageChanged',

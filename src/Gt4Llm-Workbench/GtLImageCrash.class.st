@@ -1,5 +1,9 @@
 "
-I am what a session image left when it ended while no operation stopped it: when the monitor noticed it, the crash reports the VM or the image wrote into the session folder since that image started (PharoDebug.log, crash.dmp), each with the first line of its last entry, and the last lines of its log. The monitor makes me once per image process; the Stopped row shows my reason until the next start, and the journal keeps it.
+I am the end of an agent image that ended while no operation stopped it, with what it left behind.
+
+The monitor makes me once per image process ({{gtMethod:GtLImageController>>#noteCrashAt:after:}}). I keep the crash reports the image or the VM wrote into the session folder since that image started (`PharoDebug.log`, `crash.dmp`), each with the first line of its last entry, and the last lines of the image's log; my Crash view shows them. When the work session's last operation was interrupted (its workbench image ended or restarted while it ran), my reason names that operation, since it may have stopped the image.
+
+The Stopped row shows my reason until the next start, and the journal keeps it as a crash line. An image that quit by itself is a {{gtClass:GtLImageQuit}}, not a crash.
 "
 Class {
 	#name : 'GtLImageCrash',
@@ -8,7 +12,8 @@ Class {
 		'identity',
 		'noticedAt',
 		'reports',
-		'logTail'
+		'logTail',
+		'interruptedLabel'
 	],
 	#category : 'Gt4Llm-Workbench-Status',
 	#package : 'Gt4Llm-Workbench',
@@ -114,6 +119,11 @@ GtLImageCrash >> identity [
 	^ identity
 ]
 
+{ #category : 'initialization' }
+GtLImageCrash >> interruptedLabel: aString [
+	interruptedLabel := aString
+]
+
 { #category : 'testing' }
 GtLImageCrash >> isCrash [
 	^ true
@@ -122,7 +132,7 @@ GtLImageCrash >> isCrash [
 { #category : 'testing' }
 GtLImageCrash >> isOf: anIdentity [
 	^ anIdentity notNil
-		and: [ identity notNil and: [ identity isSameAs: anIdentity ] ]
+		and: [ identity notNil and: [ identity isSameProcessAs: anIdentity ] ]
 ]
 
 { #category : 'accessing' }
@@ -151,10 +161,15 @@ GtLImageCrash >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLImageCrash >> reason [
+	"Why my image ended, as far as the monitor knows: no operation stopped it, or an operation that may have stopped it was interrupted (its workbench image ended or restarted while it ran)."
+
+	| aWhy |
+	aWhy := interruptedLabel
+			ifNil: [ 'the image ended while no operation stopped it' ]
+			ifNotNil: [ 'the image ended after ' , interruptedLabel , ' was interrupted' ].
 	^ reports
-		ifEmpty: [ 'the image ended while no operation stopped it, and left no crash report' ]
-		ifNotEmpty: [ 'the image ended while no operation stopped it: ' , reports first value , ' ('
-				, reports first key , ')' ]
+		ifEmpty: [ aWhy , ', and left no crash report' ]
+		ifNotEmpty: [ aWhy , ': ' , reports first value , ' (' , reports first key , ')' ]
 ]
 
 { #category : 'accessing' }

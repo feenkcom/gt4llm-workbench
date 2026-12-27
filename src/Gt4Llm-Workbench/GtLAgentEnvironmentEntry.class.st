@@ -1,5 +1,9 @@
 "
-I am one variable of an agent's environment: its name, where it comes from (the work session, the agent's setup or settings, an MCP server, the agent home), whether it is inherited from the manager, a literal, removed, or read by Claude Code from the agent folder's Claude settings (then not passed), and its value at launch. Inherited values are never shown: they can be secrets.
+I am one variable of an agent's resolved environment: its name, where it comes from, and its value at launch.
+
+{{gtMethod:GtLWorkbench>>#agentEnvironmentEntriesFor:}} makes me, and the Environment view of a work session lists me. My source says how the agent gets me: inherited from the workbench image, a literal, removed (the setup unsets it), or read by Claude Code from the agent folder's Claude settings (then not passed). My origin says who asks for me: the work session, the agent kind's setup or settings, an MCP server, or the agent home.
+
+Only an entry that has a value and is passed ({{gtMethod:GtLAgentEnvironmentEntry>>#isPassed}}) reaches the agent. An inherited value is never shown ({{gtMethod:GtLAgentEnvironmentEntry>>#valueText}}): it can be a secret.
 "
 Class {
 	#name : 'GtLAgentEnvironmentEntry',
@@ -106,6 +110,6 @@ GtLAgentEnvironmentEntry >> valueText [
 	source = #settingsFile
 		ifTrue: [ ^ 'from the agent folder''s Claude settings, not passed (see Claude settings)' ].
 	^ value
-		ifNil: [ 'not in the manager''s environment: not passed' ]
-		ifNotNil: [ 'inherited from the manager' ]
+		ifNil: [ 'not in the workbench image''s environment: not passed' ]
+		ifNotNil: [ 'inherited from the workbench image' ]
 ]

@@ -1,5 +1,7 @@
 "
-I am the kind of a timeline bar (GtLTimelineBar): a conversation, a run, a turn, a tool call, a failed tool call or a sub-agent. I own what a kind means on a timeline: my key, my name in the legend, tooltips and counts, my colour, whether my bars are drawn thin over their turn's time, and my place in the order the tracks draw and the legend lists the kinds (all).
+I am the kind of a timeline bar: a conversation, a run, a turn, a tool call, a failed tool call, or a sub-agent.
+
+I own what a kind means on a timeline: its key, its name in the legend, tooltips and counts, its colour, and whether its bars are drawn thin over their turn's time (tool calls are). {{gtMethod:GtLTimelineBarKind class>>#all}} gives the kinds in the order a track draws them, each later kind over the earlier ones (so a failed tool call stays visible over the tool calls). The legend lists them in the same order. Two kinds are equal when their keys are equal.
 "
 Class {
 	#name : 'GtLTimelineBarKind',

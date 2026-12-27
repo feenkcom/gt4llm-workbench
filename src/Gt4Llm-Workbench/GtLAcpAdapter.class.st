@@ -1,5 +1,11 @@
 "
-I am the ACP adapter an ACP launch needs: an npm package with a pinned version, installed once per version for all work sessions of a workbench under downloads/acp/<package>@<version>. One operation installs under a GtLSingleFlight (an owned lock that names it; the lock of a dead install is taken over); npm writes into a .partial directory, which gets its completion marker last and is renamed into place, so a partial install is never taken as installed. Nothing of me is in an agent folder. The install timeout is the workbench setting adapterInstallTimeout.
+I am the ACP adapter that an ACP launch runs: an npm package at a pinned version.
+
+I am claude-agent-acp for Claude Code ({{gtMethod:GtLAcpAdapter class>>#claudeAgentAcp}}) or codex-acp for Codex ({{gtMethod:GtLAcpAdapter class>>#codexAcp}}).
+
+I am installed once per version for all work sessions of a workbench, under `downloads/acp/<package>@<version>` of its root; nothing of me is in an agent folder. {{gtMethod:GtLAcpAdapter>>#provisionIn:step:}} installs me as a single flight: one operation installs under an owned lock, the others wait and check again, and the lock of an install that died is taken over. npm writes into a .partial directory, which gets its completion marker last and is then renamed into place, so a partial install is never taken for an installed one. The install times out after the workbench setting adapterInstallTimeout.
+
+The agent kind names its pin ({{gtMethod:GtLAgentKind>>#acpAdapter}}), and a work session keeps the version of its first launch ({{gtMethod:GtLAcpLaunchMode>>#adapterFor:}}). I am not {{gtClass:GtLACPAdapter}} of Gt4Llm-ACP, which describes how the agent image starts an adapter.
 "
 Class {
 	#name : 'GtLAcpAdapter',
@@ -70,35 +76,29 @@ GtLAcpAdapter >> installCommandInto: aDirectory [
 		yourself
 ]
 
-{ #category : 'provisioning' }
+{ #category : 'installing' }
 GtLAcpAdapter >> installIn: aWorkSession step: aStep [
 	"npm installs into a partial directory; it is verified, gets its marker last and is renamed into place."
 
-	| aPartial anExitFile anExitCode |
+	| aPartial |
 	aPartial := self partialDirectoryIn: aWorkSession.
-	aPartial
-		ensureDeleteAll;
-		ensureCreateDirectory.
-	(self directoryIn: aWorkSession) ensureDeleteAll.
-	anExitFile := aPartial / 'install.exit'.
+	aStep host
+		deleteTree: aPartial;
+		ensureFolder: aPartial;
+		deleteTree: (self directoryIn: aWorkSession).
 	aStep message: 'npm install ' , self installName.
-	anExitCode := aStep
-			runLong: (self installCommandInto: aPartial)
-			exitCodeFile: anExitFile
-			timeout: aWorkSession workbench settings adapterInstallTimeout
-			progress: [  ].
-	anExitCode = 0
-		ifFalse: [ self
-				error: 'npm install of ' , self installName , ' failed with exit code '
-						, anExitCode printString , ' (see ' , (aPartial / 'install.log') fullName
-						, ')' ].
+	aStep
+		runLongOrFail: (self installCommandInto: aPartial)
+		exitCodeFile: aPartial / 'install.exit'
+		timeout: aWorkSession workbench settings adapterInstallTimeout
+		failure: 'npm install of ' , self installName , ' failed (see '
+				, (aPartial / 'install.log') fullName , ')'.
 	((self installedVersionUnder: aPartial) = version
 		and: [ (self executableUnder: aPartial) exists ])
 		ifFalse: [ self error: 'npm did not install ' , self installName ].
-	anExitFile ensureDelete.
-	aPartial / self markerName
-		writeStreamDo: [ :aStream | aStream nextPutAll: version ].
-	aPartial moveTo: (self directoryIn: aWorkSession).
+	aStep host
+		write: version to: aPartial / self markerName;
+		rename: aPartial to: (self directoryIn: aWorkSession).
 	aStep message: 'installed ' , (self directoryIn: aWorkSession) fullName
 ]
 
@@ -162,10 +162,9 @@ GtLAcpAdapter >> provisionIn: aWorkSession step: aStep [
 	(self isInstalledIn: aWorkSession)
 		ifTrue: [ aStep message: 'shared install ' , (self directoryIn: aWorkSession) fullName.
 			^ version ].
-	(self directoryIn: aWorkSession) parent ensureCreateDirectory.
-	((GtLSingleFlight
-		lock: (GtLOwnedLock on: (self lockFileIn: aWorkSession))
-		in: aWorkSession workbench
+	aStep host ensureFolder: (self directoryIn: aWorkSession) parent.
+	((aWorkSession workbench
+		singleFlightOn: (GtLOwnedLock on: (self lockFileIn: aWorkSession))
 		subject: 'install of ' , self installName)
 		run: [ self installIn: aWorkSession step: aStep ]
 		unless: [ self isInstalledIn: aWorkSession ]

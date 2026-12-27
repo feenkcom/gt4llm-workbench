@@ -1,5 +1,7 @@
 "
-I copy rule files (a .md file, or a folder of them) into the rules folder the agent kind reads (rulesFolder: .claude/rules/ for Claude Code) of the agent folder.
+I am the rules of an agent folder: rule files (a .md file, or a folder of them) that the agent reads besides its instructions.
+
+For Claude Code I copy them into .claude/rules, the rules folder of the agent kind ({{gtMethod:GtLAgentKind>>#rulesFolder}}). Codex reads no rule files ({{gtMethod:GtLAgentKind>>#writesRulesIntoInstructions}}), so for it I append one section per rule file, titled by the file's name, to AGENTS.md after the instructions part wrote it ({{gtMethod:GtLRulesPart>>#appendSectionsTo:for:}}). In an existing agent folder whose AGENTS.md is the user's own, that file is kept as it is, so my sections are not written, and the New session form notes it.
 "
 Class {
 	#name : 'GtLRulesPart',
@@ -20,7 +22,7 @@ GtLRulesPart >> appendSectionsTo: anAgentFolder for: anAgentKind [
 
 	| theFiles aPath aFile |
 	theFiles := self sources
-			flatCollect: [ :each | self filesOf: (anAgentFolder directory fileSystem referenceTo: each) ].
+			flatCollect: [ :each | self filesOf: (anAgentFolder sourceReferenceTo: each) ].
 	theFiles ifEmpty: [ ^ nil ].
 	aPath := anAgentKind instructionsFileName.
 	aFile := anAgentFolder directory resolveString: aPath.
@@ -39,7 +41,7 @@ GtLRulesPart >> kindLabel [
 GtLRulesPart >> notesFor: aRequest [
 	^ (aRequest agentKind notNil
 		and: [ aRequest agentKind writesRulesIntoInstructions ])
-		ifTrue: [ #() ]
+		ifTrue: [ self ownInstructionsFileNotesFor: aRequest ]
 		ifFalse: [ super notesFor: aRequest ]
 ]
 

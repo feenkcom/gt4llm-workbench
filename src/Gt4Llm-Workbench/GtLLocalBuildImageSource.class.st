@@ -1,5 +1,9 @@
 "
-I build a new GT image for each work session with gt-installer local-build (what curl https://dl.feenk.com/scripts/mac.sh | bash runs), so each image has its own git repositories under pharo-local/iceberg. The installer is downloaded once per tag into downloads/, then run with explicit arguments into the work session's image/ folder; its stage lines are the step's progress, and cancel stops the installer with all its children. The installation records the build kind, the release number from gtoolkit.yaml and the gtoolkit commit.
+I am an image source that builds a new GT image for each work session with gt-installer local-build, so each image has git repositories of its own.
+
+My plan fragment ({{gtMethod:GtLLocalBuildImageSource>>#addProvisioningActionsTo:from:planner:}}): a guard that the disk has room for a build, the download of gt-installer of my tag into the release cache `downloads/` unless an installer path is given, the build ({{gtClass:GtLRunInstallerAction}}) and the step that records the version ({{gtClass:GtLRecordVersionAction}}). The build is a long command of its step ({{gtMethod:GtLLocalBuildImageSource>>#buildFor:step:}}): the installer's stage lines are its progress, its log is logs/local-build.log of the session folder, and a cancel or a timeout stops the installer with its children. The build version is bleeding-edge, latest-release or a tag; repositories cloned before can be reused for an unstable network ({{gtMethod:GtLLocalBuildImageSource>>#icebergLocation:}}).
+
+The installation's version is the release number of gtoolkit.yaml with the build version, and its commit that of the gtoolkit repository ({{gtMethod:GtLLocalBuildImageSource>>#recordVersionOf:step:}}); in a Refresh or Update both are read from the repositories the swap keeps. My persisted type is localBuild; I am not quick to provision.
 "
 Class {
 	#name : 'GtLLocalBuildImageSource',
@@ -44,46 +48,63 @@ GtLLocalBuildImageSource class >> useFormText: aString in: aRequest [
 	aRequest useLocalBuild: aString
 ]
 
-{ #category : 'steps' }
-GtLLocalBuildImageSource >> addProvisioningStepsTo: anOperation for: aWorkSession [
-	(anOperation
-		addStep: 'Check disk space'
-		do: [ :aStep | self checkDiskSpaceFor: aWorkSession step: aStep ])
-		beGuard: 'refuses when the disk has too little space for a build; nothing is built yet'.
+{ #category : 'provisioning' }
+GtLLocalBuildImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner: aPlanner [
+	| aWorkbench |
+	aWorkbench := aFacts target workSession workbench.
+	(aPlanner
+		add: (GtLCheckDiskSpaceAction
+				folder: (aWorkbench locationOf: aWorkbench layout root)
+				bytes: self requiredFreeBytes
+				purpose: 'a local build')
+		to: aPlan
+		from: aFacts)
+		role: #guard;
+		intent: 'refuses when the disk has too little space for a build; nothing is built yet'.
 	installerPath
-		ifNil: [ (anOperation
-				addStep: 'Download gt-installer ' , installerTag
-				do: [ :aStep | self ensureInstallerFor: aWorkSession step: aStep ])
-				intent: 'downloads gt-installer, or reuses it' ].
-	(anOperation
-		addStep: 'Build image (gt-installer local-build ' , buildVersion , ')'
-		do: [ :aStep | self buildFor: aWorkSession step: aStep ])
-		intent: 'builds the image into the installation folder (long)'.
-	(anOperation
-		addStep: 'Record version'
-		do: [ :aStep | self recordVersionOf: aWorkSession step: aStep ])
-		intent: 'records the version of the built image'
+		ifNil: [ (aPlanner
+				add: (GtLDownloadAction
+						url: (self installerUrlIn: aWorkbench)
+						checksumUrl: (self installerUrlIn: aWorkbench) , '.sha256'
+						file: (aWorkbench locationOf: (self installerFileIn: aWorkbench)))
+				to: aPlan
+				from: aFacts) intent: 'downloads gt-installer, or reuses it' ].
+	aPlanner
+		add: (GtLRunInstallerAction
+				label: 'Build image (gt-installer local-build ' , buildVersion , ')'
+				imageSource: self)
+		to: aPlan
+		from: aFacts.
+	(aPlanner
+		add: (GtLRecordVersionAction label: 'Record version' imageSource: self)
+		to: aPlan
+		from: aFacts) intent: 'records the version of the built image'
 ]
 
 { #category : 'provisioning' }
 GtLLocalBuildImageSource >> buildFor: aWorkSession step: aStep [
-	| anExitCode |
-	anExitCode := aStep
-			runLong: (self installerCommandFor: aWorkSession)
-			exitCodeFile: aWorkSession directory / 'logs' / 'local-build.exit'
-			timeout: timeout
-			progress: [ self reportStagesOf: aWorkSession on: aStep ].
+	"A downloaded installer is made executable first: the download does not keep the mode."
+
+	| anInstallation |
+	anInstallation := aWorkSession installationIn: aStep.
+	installerPath
+		ifNil: [ aStep
+				run: (aWorkSession environment host files
+						makeExecutableCommandOf: (self installerFileIn: aWorkSession workbench)) ].
+	aStep
+		runLongOrFail: (self installerCommandFor: aWorkSession into: anInstallation)
+		exitCodeFile: aWorkSession directory / 'logs' / 'local-build.exit'
+		timeout: timeout
+		progress: [ self reportStagesOf: aWorkSession on: aStep ]
+		failure: [ self reportStagesOf: aWorkSession on: aStep.
+			'gt-installer local-build failed after: ' , (self lastStageOf: aWorkSession)
+				, ' (see logs/local-build.log)' ].
 	self reportStagesOf: aWorkSession on: aStep.
-	anExitCode = 0
-		ifFalse: [ self
-				error: 'gt-installer local-build failed with exit code ' , anExitCode printString
-						, ' after: ' , (self lastStageOf: aWorkSession)
-						, ' (see logs/local-build.log)' ].
-	(aWorkSession installation imageFile notNil
-		and: [ aWorkSession installation vmExecutable exists ])
+	(anInstallation imageFile notNil
+		and: [ (anInstallation vmExecutableOn: aWorkSession environment host) exists ])
 		ifFalse: [ self
 				error: 'gt-installer ended without an image and a VM in '
-						, aWorkSession installation directory fullName ].
+						, anInstallation directory fullName ].
 	aStep
 		progress: (self stagesOf: aWorkSession) size
 		of: (self stagesOf: aWorkSession) size
@@ -105,34 +126,13 @@ GtLLocalBuildImageSource >> buildVersion: aString [
 	buildVersion := aString
 ]
 
-{ #category : 'provisioning' }
-GtLLocalBuildImageSource >> checkDiskSpaceFor: aWorkSession step: aStep [
-	freeBytes := nil.
-	(self hasFreeSpaceFor: aWorkSession workbench)
-		ifFalse: [ self error: (self diskSpaceProblemFor: aWorkSession workbench) ].
-	aStep
-		message: ((self freeBytesFor: aWorkSession workbench) / 1073741824) rounded printString
-				, ' GB free'
-]
-
 { #category : 'validation' }
 GtLLocalBuildImageSource >> diskSpaceProblemFor: aWorkbench [
-	^ 'not enough disk space for a local build: '
-		, ((self freeBytesFor: aWorkbench) / 1048576) rounded printString
-		, ' MB free under ' , aWorkbench layout root fullName , ', '
-		, (self requiredFreeBytes / 1048576) rounded printString , ' MB needed'
-]
-
-{ #category : 'provisioning' }
-GtLLocalBuildImageSource >> ensureInstallerFor: aWorkSession step: aStep [
-	| aDownload |
-	aDownload := self installerDownloadIn: aWorkSession workbench.
-	aDownload ensureFor: aWorkSession step: aStep.
-	aStep
-		run: (GtLCommand
-				executable: '/bin/chmod'
-				arguments: {'+x'.
-						aDownload file fullName})
+	^ GtLCheckDiskSpaceAction
+		problemOf: (self freeBytesFor: aWorkbench)
+		needed: self requiredFreeBytes
+		under: aWorkbench layout root
+		purpose: 'a local build'
 ]
 
 { #category : 'progress' }
@@ -162,8 +162,7 @@ GtLLocalBuildImageSource >> freeBytesFor: aWorkbench [
 	"Measured once per source instance: validation runs on every keystroke of the form."
 
 	^ freeBytes
-		ifNil: [ freeBytes := aWorkbench environment processRunner
-					freeBytesAt: aWorkbench layout root ]
+		ifNil: [ freeBytes := aWorkbench environment host freeBytesAt: aWorkbench layout root ]
 ]
 
 { #category : 'validation' }
@@ -201,9 +200,9 @@ GtLLocalBuildImageSource >> initialize [
 ]
 
 { #category : 'provisioning' }
-GtLLocalBuildImageSource >> installerCommandFor: aWorkSession [
+GtLLocalBuildImageSource >> installerCommandFor: aWorkSession into: anInstallation [
 	| anInstallationDirectory theArguments |
-	anInstallationDirectory := aWorkSession installation directory.
+	anInstallationDirectory := anInstallation directory.
 	theArguments := OrderedCollection new.
 	theArguments
 		add: '--workspace';
@@ -226,18 +225,13 @@ GtLLocalBuildImageSource >> installerCommandFor: aWorkSession [
 ]
 
 { #category : 'provisioning' }
-GtLLocalBuildImageSource >> installerDownloadIn: aWorkbench [
-	^ GtLCachedDownload
-		url: (self installerUrlIn: aWorkbench)
-		file: aWorkbench layout downloadsDirectory
-				/ ('gt-installer-' , installerTag , '-'
-						, aWorkbench environment platform installerTarget)
-]
-
-{ #category : 'provisioning' }
 GtLLocalBuildImageSource >> installerFileIn: aWorkbench [
+	"The installer of my tag in the release cache (downloads/), or the one my installerPath names."
+
 	^ installerPath
-		ifNil: [ (self installerDownloadIn: aWorkbench) file ]
+		ifNil: [ aWorkbench layout downloadsDirectory
+				/ ('gt-installer-' , installerTag , '-'
+						, aWorkbench environment host layout installerTarget) ]
 		ifNotNil: [ aWorkbench layout fileAt: installerPath ]
 ]
 
@@ -255,7 +249,7 @@ GtLLocalBuildImageSource >> installerTag: aString [
 GtLLocalBuildImageSource >> installerUrlIn: aWorkbench [
 	^ 'https://github.com/feenkcom/gtoolkit-maestro-rs/releases/download/'
 		, installerTag , '/gt-installer-'
-		, aWorkbench environment platform installerTarget
+		, aWorkbench environment host layout installerTarget
 ]
 
 { #category : 'testing' }
@@ -318,9 +312,15 @@ GtLLocalBuildImageSource >> readSpecParameters: aDictionary [
 
 { #category : 'provisioning' }
 GtLLocalBuildImageSource >> recordVersionOf: aWorkSession step: aStep [
-	| aVersion |
-	aVersion := GtLInstallationVersion of: aWorkSession installation directory.
-	aWorkSession installation
+	"In a Refresh or Update the swap replaces the parts the new build has of those it keeps from the image it replaces (pathsKeptFromTheImageReplacedBy:of:), its git repositories: the version reads them in that image."
+
+	| anInstallation theKept aVersion |
+	anInstallation := aWorkSession installationIn: aStep.
+	theKept := self pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession.
+	aVersion := GtLInstallationVersion of: anInstallation directory.
+	theKept
+		ifNotEmpty: [ aVersion readKept: theKept from: aWorkSession installation directory ].
+	anInstallation
 		version: (aVersion versionWith: buildVersion);
 		commit: aVersion commit.
 	aStep message: buildVersion , ': ' , aVersion summary
@@ -332,7 +332,7 @@ GtLLocalBuildImageSource >> reportStagesOf: aWorkSession on: aStep [
 	theStages := self stagesOf: aWorkSession.
 	theStages ifEmpty: [ ^ self ].
 	aRepositoryCount := (GtLInstallationVersion
-			of: aWorkSession installation directory) repositoryCount.
+			of: (aWorkSession installationIn: aStep) directory) repositoryCount.
 	aStep
 		message: theStages last , ' (' , aRepositoryCount printString , ' repositories cloned)'.
 	aStep

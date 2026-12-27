@@ -1,5 +1,7 @@
 "
-I stand for a card of GT's Start section that is not shown: GtHomeMultiCardSection>>#cards drops a card that isEmpty. GT's GtEmptyHomeCard is deprecated because its create answered the card itself, so showing it anywhere looped; I answer an empty frame, as GtHomeEmptySection does for a section.
+I am a card of GT's Start section that is not shown, used while the workbench is not enabled.
+
+{{gtMethod:GtHomeMultiCardGetStartedSection>>#gtLWorkbenchCard}} answers me instead of the Work sessions card when the workbench is not offered; the section drops a card that answers true to isEmpty, so nothing appears. I answer an empty frame when asked to build my element, so showing me anywhere is harmless. GT's GtEmptyHomeCard is not used: it is deprecated, since its element is the card itself and showing it loops.
 "
 Class {
 	#name : 'GtLAbsentHomeCard',

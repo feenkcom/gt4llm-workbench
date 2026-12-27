@@ -1,5 +1,14 @@
 "
-I launch N worker images within the workbench's capacity, wait until each is ready, leave out the ones that failed or were refused, and tell the controlling agent about the ready ones through my export (GtLWorkerExport): agent-<port>.json per worker (its services, ports and MCP server names) by default, or Claude sub-agents in an agent folder.
+I am a worker orchestrator: I launch a number of workers from one profile and tell a controlling agent about the ready ones.
+
+A worker is usually an image without an agent, from a worker profile, that the controlling agent uses through the worker's MCP server.
+
+A script makes me with {{gtMethod:GtLWorkerOrchestrator class>>#workbench:profile:count:}}, then:
+- {{gtMethod:GtLWorkerOrchestrator>>#launch}} submits one Create per worker; each is checked against the workbench's capacity (maxRunningImages) when it is submitted, so the ones over it are refused, not queued.
+- {{gtMethod:GtLWorkerOrchestrator>>#waitUntilReady}} waits, at most the image start timeout, until every Create ended. {{gtMethod:GtLWorkerOrchestrator>>#readyWorkers}} are the running ones, {{gtMethod:GtLWorkerOrchestrator>>#leftOutWorkers}} the refused or failed ones, each with why in its summary: no worker is dropped silently.
+- {{gtMethod:GtLWorkerOrchestrator>>#writeExport}} tells the controlling agent about the ready workers through my export ({{gtClass:GtLWorkerExport}}): `agent-<port>.json` files by default, or the export given with export:. An export the controlling agent could not use refuses the launch, before any image starts, and the export.
+
+My Workers view shows each worker's outcome and MCP port; my Export view shows the export with its problems and notes.
 "
 Class {
 	#name : 'GtLWorkerOrchestrator',
@@ -11,9 +20,9 @@ Class {
 		'operations',
 		'export'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }
@@ -94,6 +103,13 @@ GtLWorkerOrchestrator >> launch [
 ]
 
 { #category : 'accessing' }
+GtLWorkerOrchestrator >> leftOutWorkers [
+	"The creates that were refused (over the capacity, say) or failed, with why in their summaries: launch never drops a worker silently."
+
+	^ operations select: [ :each | each isEnded and: [ each isDone not ] ]
+]
+
+{ #category : 'accessing' }
 GtLWorkerOrchestrator >> operations [
 	^ operations
 ]
@@ -105,7 +121,13 @@ GtLWorkerOrchestrator >> printOn: aStream [
 		print: count;
 		nextPutAll: ' workers, ';
 		print: self readyWorkers size;
-		nextPutAll: ' ready'
+		nextPutAll: ' ready'.
+	self leftOutWorkers
+		ifNotEmpty: [ :theLeftOut | 
+			aStream
+				nextPutAll: ', ';
+				print: theLeftOut size;
+				nextPutAll: ' left out' ]
 ]
 
 { #category : 'accessing' }

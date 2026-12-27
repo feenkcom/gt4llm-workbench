@@ -1,5 +1,9 @@
 "
-I register the Agent Workbench's Lepiter database, the folder lepiter of the checkout of the repository that holds the workbench package, in an image's logical database, so that its pages and the manager agent's skill page are found by their titles. I add nothing when the logical database has the checkout's database already, by its uuid or its name, and I reload no other database and open nothing. A checkout inside the image directory is registered relative to it, so that a copy of the installation opens its own checkout. After register my outcome says what I did and which database I found.
+I am the registration of the Agent Workbench's Lepiter database in the image.
+
+I add it to the image's logical database, so that its pages, the workbench agent's skill page among them, are found by their titles. The database is the lepiter folder of the checkout of the repository that holds the package Gt4Llm-Workbench, whatever the checkout's folder is called ({{gtMethod:GtLWorkbenchLepiterRegistration class>>#current}}). {{gtMethod:GtLWorkbenchLepiterRegistration>>#register}}, which the baseline's loadLepiter sends, loads it and saves its URL among the registered ones, so that it is there at the next start too. I add nothing when the logical database has the checkout's database already, recognised by its uuid or its name, and I reload no other database. A checkout inside the image directory, as Iceberg clones it, is registered relative to the image directory, so that a copy of the installation opens its own checkout; a checkout elsewhere is registered by its absolute path.
+
+After register, my outcome says what I did or why I did nothing (no repository holds the package, the folder is not a Lepiter database), and my Facts view shows the checkout's database, the URL and what the logical database has.
 "
 Class {
 	#name : 'GtLWorkbenchLepiterRegistration',
@@ -11,9 +15,9 @@ Class {
 		'database',
 		'outcome'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }

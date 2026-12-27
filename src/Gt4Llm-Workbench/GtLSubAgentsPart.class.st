@@ -1,5 +1,9 @@
 "
-I copy sub-agent definitions (a .md file, or a folder of them) into the sub-agents folder the agent kind reads (subAgentsFolder: .claude/agents/ for Claude Code) of the agent folder; an agent kind without sub-agents gets nothing, and a note says so.
+I am sub-agent definitions copied into an agent folder.
+
+They are .md files, or a folder of them, copied into the sub-agents folder the agent kind reads (.claude/agents for Claude Code).
+
+Codex has no such folder: it gets nothing, and the New session form says so in a note.
 "
 Class {
 	#name : 'GtLSubAgentsPart',

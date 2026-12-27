@@ -1,5 +1,7 @@
 "
-I am one running VM of an installation, as its image status file reports it: process identity with VM session id, bound ports, who started it (this manager or outside) and when.
+I am the running VM of a work session's image, as `session.json` records it.
+
+I hold the process identity (pid and start time, and the VM session id once the image reported it), the ports the image bound, who started it (this workbench image, or someone outside it, in which case the work session adopted it) and when. I am starting from the spawn until the image's status file reports ready or failed ({{gtMethod:GtLImageProcess>>#beReportedBy:}}). {{gtClass:GtLImageController}} keeps me as the work session's image record.
 "
 Class {
 	#name : 'GtLImageProcess',
@@ -106,7 +108,7 @@ GtLImageProcess >> setIdentity: anIdentity boundPorts: aDictionary startedBy: aS
 
 { #category : 'accessing' }
 GtLImageProcess >> startedAt [
-	"When the manager spawned or adopted me, by its clock; nil for a record of an older format."
+	"When the workbench image spawned or adopted me, by its clock; nil for a record of an older format."
 
 	^ startedAt
 ]

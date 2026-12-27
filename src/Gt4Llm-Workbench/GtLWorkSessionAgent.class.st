@@ -1,5 +1,14 @@
 "
-I am the agent part of a work session: its conversations and their runs, the current conversation and run, and the launch core around a launch mode's steps (a pending run before anything starts, the outcome the mode reports, a failure for a run still pending when its operation ends). The work session persists and announces; I decide what the agent's runs are.
+I am the agent part of a work session: its conversations with the agent and their runs.
+
+A conversation is a {{gtClass:GtLAgentConversation}}, a run ({{gtClass:GtLAgentRun}}) one launch of the agent; I also know which conversation and run are current.
+
+I decide what the agent's runs are, and the work session persists and announces what I decide. Around the steps of a launch mode:
+- before anything starts, {{gtMethod:GtLWorkSessionAgent>>#prepare:for:prompt:}} adds a pending run, with its prompt and settings, to a new conversation or to the current one, and persists it;
+- the launch mode's last start step reports the outcome, which {{gtMethod:GtLWorkSessionAgent>>#record:of:step:}} records; a run still pending when its operation ends fails at the step that stopped it, or is cancelled there, and what its launch mode started outside the image is stopped ({{gtMethod:GtLWorkSessionAgent>>#recordOutcomeOf:after:}});
+- a start event that names another conversation than the run's (Claude Code after /clear or /resume) ends the run there and goes on in that conversation ({{gtMethod:GtLWorkSessionAgent>>#captureStartOf:from:in:}}).
+
+The current conversation is the one the agent started in last, a fact of the runs' start times, so going back to an earlier conversation makes it current again ({{gtMethod:GtLWorkSessionAgent>>#currentConversation}}). A conversation brought in from an agent's own store is recorded as awaiting its import until Create's import step ({{gtClass:GtLImportConversationAction}}) has copied it into the agent folder. When another writer changed `session.json`, its conversations and runs are kept and a conversation both know is merged per key ({{gtMethod:GtLWorkSessionAgent>>#mergeConversationsFrom:base:}}, {{gtClass:GtLPersistedMerge}}).
 "
 Class {
 	#name : 'GtLWorkSessionAgent',
@@ -20,13 +29,16 @@ GtLWorkSessionAgent class >> workSession: aWorkSession conversations: aCollectio
 
 { #category : 'launching' }
 GtLWorkSessionAgent >> abandon: aRun after: anOperation [
+	"The launch mode's report of an abandoned run goes into the message of the failed step, else of the first cancelled one, as it runs in this image (a step that did not run gets its live step for it)."
+
 	(workSession spec launchMode
 		abandon: aRun
 		in: workSession
 		after: anOperation)
 		ifNotNil: [ :aReport | 
-			(anOperation failedStep
+			((anOperation failedStep
 				ifNil: [ anOperation steps detect: [ :each | each state = #cancelled ] ifNone: [ nil ] ])
+				ifNotNil: [ :aStepRun | aStepRun step ifNil: [ anOperation stepFor: aStepRun planStep ] ])
 				ifNotNil: [ :aStep | 
 					aStep
 						message: (aStep message ifNil: [ '' ] ifNotNil: [ :aMessage | aMessage , '; ' ])
@@ -309,8 +321,8 @@ GtLWorkSessionAgent >> mergeConversationsFrom: aDescriptorOnDisk base: aDescript
 ]
 
 { #category : 'launching' }
-GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch [
-	"A pending run in its conversation, persisted before the launch mode starts anything. It keeps the settings it starts with, so the next run's can differ."
+GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch prompt: aPrompt [
+	"A pending run in its conversation, persisted before the launch mode starts anything, with the prompt the plan holds. It keeps the settings it starts with, so the next run's can differ."
 
 	| aSpec theMcpServiceNames aConversation aLaunchId |
 	aSpec := workSession spec.
@@ -324,12 +336,12 @@ GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch [
 	aRun
 		launchId: aLaunchId;
 		launchModeName: aSpec launchMode jsonType;
-		prompt: (workSession promptFor: anAgentLaunch prompt);
+		prompt: aPrompt;
 		mcpServiceNames: theMcpServiceNames;
 		mcpConfigurationFileName: 'mcp-' , aLaunchId , '.json';
 		claudeSettings: aSpec agentKind settingsDictionaryForARun;
 		startedAt: workSession now;
-		startedBy: #manager.
+		startedBy: #workbenchImage.
 	aConversation runs add: aRun.
 	workSession writeDescriptor.
 	^ aRun

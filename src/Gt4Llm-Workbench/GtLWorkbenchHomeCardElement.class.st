@@ -1,5 +1,9 @@
 "
-I am the Work sessions card of GT's Start section, beside the Chat card: the manager's way in to its work sessions. I list them newest first, each with its colour, title and state, and offer New session… (the form in a dropdown), Continue a conversation… (the form starting from the conversations the agent can continue) and Workbench; a click on a work session opens it. My note says why when the workbench is read-only or could not be activated, has no work sessions yet, or this is a session image. A world saved with the home keeps me across image starts, so I follow the workbench each start activates (GtLWorkbenchActivated).
+I am the Work sessions card of GT's Start section, the way in to the work sessions of the workbench image.
+
+I list the work sessions newest first, each a compact row with its colour, title and state ({{gtClass:GtLWorkSessionRowElement}}), under their counts by state; a click on a row opens its work session. My buttons are New session… (the New session form in a dropdown), Continue a conversation… (the same form, searching the conversations the agent can continue) and Workbench, which opens the workbench. A note says why when the workbench is read-only, has no work sessions yet, could not be activated (then a button inspects the error), or when this is an agent image, which has no workbench.
+
+GT's Start section builds me with {{gtMethod:GtLWorkbenchHomeCardElement class>>#newInHomeActivating:}} ({{gtMethod:GtHomeMultiCardGetStartedSection>>#gtLWorkbenchCardActivating:}}). An error while activating the workbench is shown in the card and never breaks the Start section. The Start section has no pager, so what I open goes to a new tab. A world saved with the Start section keeps me across image starts, so I follow the workbench each start activates ({{gtClass:GtLWorkbenchActivated}}).
 "
 Class {
 	#name : 'GtLWorkbenchHomeCardElement',
@@ -22,7 +26,7 @@ Class {
 
 { #category : 'instance creation' }
 GtLWorkbenchHomeCardElement class >> newInHomeActivating: aBlock [
-	"aBlock answers the activated workbench, or nil in a session image. An error of the activation is shown in the card, which keeps it to be inspected: it must not break GT's Start section, which holds the other cards."
+	"aBlock answers the activated workbench, or nil in an agent image. An error of the activation is shown in the card, which keeps it to be inspected: it must not break GT's Start section, which holds the other cards."
 
 	| aWorkbench |
 	aWorkbench := aBlock
@@ -162,13 +166,13 @@ GtLWorkbenchHomeCardElement >> newWorkbenchButton [
 GtLWorkbenchHomeCardElement >> noteText [
 	workbench
 		ifNil: [ ^ activationError
-				ifNil: [ 'This is a session image: its work sessions are managed by the manager image' ]
+				ifNil: [ 'This is an agent image: its work sessions are managed by the workbench image' ]
 				ifNotNil: [ 'The workbench could not be activated: '
 						, activationError messageText asString ] ].
 	workbench readOnlyRefusal
 		ifNotNil: [ :aReason | 
 			^ workbench workSessions
-				ifEmpty: [ aReason asString , '; this manager does not list its work sessions' ]
+				ifEmpty: [ aReason asString , '; this workbench image does not list its work sessions' ]
 				ifNotEmpty: [ aReason asString ] ].
 	workbench workSessions
 		ifEmpty: [ ^ 'No work sessions yet: New session… starts one with its own GT image and agent' ].
@@ -205,7 +209,7 @@ GtLWorkbenchHomeCardElement >> onWorkbenchActivated: anAnnouncement [
 
 { #category : 'updating' }
 GtLWorkbenchHomeCardElement >> onWorkbenchChanged: anAnnouncement [
-	"Only the card of an earlier version, which has no list, subscribed this selector. Loaded into a manager whose home still shows such a card, it stops listening instead of failing, until the home builds its cards again."
+	"Only the card of an earlier version, which has no list, subscribed this selector. Loaded into a workbench image whose home still shows such a card, it stops listening instead of failing, until the home builds its cards again."
 
 	self stopListening
 ]
@@ -304,7 +308,7 @@ GtLWorkbenchHomeCardElement >> updateFor: theAspects [
 
 { #category : 'updating' }
 GtLWorkbenchHomeCardElement >> updateHeader [
-	"The lease can change without an announcement (another manager quits): it is read again at each update."
+	"The lease can change without an announcement (another workbench image quits): it is read again at each update."
 
 	| aNote |
 	countLabel text: self shownCountsText.
@@ -332,7 +336,7 @@ GtLWorkbenchHomeCardElement >> workbench [
 
 { #category : 'accessing' }
 GtLWorkbenchHomeCardElement >> workbench: aWorkbenchOrNil [
-	"Nil in a session image, which manages no work sessions: the card then only says so. A change of the categories only is ignored: the card shows none."
+	"Nil in an agent image, which manages no work sessions: the card then only says so. A change of the categories only is ignored: the card shows none."
 
 	workbench ifNotNil: [ workbench announcer unsubscribe: self ].
 	workbench := aWorkbenchOrNil.
@@ -341,7 +345,7 @@ GtLWorkbenchHomeCardElement >> workbench: aWorkbenchOrNil [
 	workbench
 		ifNotNil: [ :aWorkbench | 
 			aWorkbench announcer weak
-				when: GtLWorkbenchSessionsChanged - GtLWorkbenchCategoriesChanged
+				when: GtLWorkbenchWorkSessionsChanged - GtLWorkbenchCategoriesChanged
 					send: #onSessionsChanged:
 					to: self;
 				when: GtLWorkSessionChanged , GtLWorkbenchDeactivated

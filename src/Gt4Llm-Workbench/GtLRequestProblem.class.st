@@ -1,5 +1,7 @@
 "
-I am one problem of a work session request: the field or part I come from (source) and what is wrong (text). Create is refused while a request has problems. A problem that a refused edit left also keeps that edit with what it named (edit), for a script; its source is the label of the part, as the New session form names it.
+I am one problem of a work session request ({{gtClass:GtLWorkSessionRequest}}): the part of the request it concerns and what is wrong.
+
+My source is the label of the part as the New session form names it (""Claude Code"", ""Window"", ""Ports"", …) and my text says why. A problem that a refused edit left also keeps that edit with what it named (edit, such as port:forService:), so a script can tell which of its edits was refused. Create is refused while the request has problems ({{gtMethod:GtLWorkSessionRequest>>#validate}}).
 "
 Class {
 	#name : 'GtLRequestProblem',

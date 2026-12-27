@@ -1,5 +1,11 @@
 "
-I am the settings Codex starts with in a work session: the model, the reasoning effort, the approval policy, the sandbox and web search. A launch passes them as flags (-m, -a, -s, -c model_reasoning_effort=…, --search); the reasoning effort and web search also go into the agent folder's .codex/config.toml, for Codex run there by hand or by an adapter. The approvals and the sandbox are always passed, so that a run does not depend on the Codex home's config.toml; the model and the effort only where the sign-in type lets the workbench choose them.
+I am the settings Codex starts with in a work session.
+
+They are the model, the reasoning effort, the approval policy (on-request by default), the sandbox (workspace-write by default), web search, and whether the agent folder gets the workbench's hooks.
+
+A Terminal launch passes them as flags ({{gtMethod:GtLCodexSettings>>#commandLineArgumentsFor:}}: -m, -a, -s, -c model_reasoning_effort=…, --search); the reasoning effort and web search also go into the agent folder's .codex/config.toml, for Codex started there by hand ({{gtMethod:GtLCodexSettings>>#projectConfigurationEntriesFor:}}). The approvals and the sandbox are always passed, so that a run does not depend on the Codex home's config.toml; the model and the effort only when the sign-in type lets the workbench choose them ({{gtMethod:GtLCodexSetup>>#passesModelSettings}}).
+
+Through ACP the approvals and the sandbox are one mode of codex-acp ({{gtMethod:GtLCodexSettings>>#acpModeId}}); a pair that no mode has runs in the mode of its sandbox that never acts more freely, with a note. The hook choice (writesHooks, bypassesHookTrust) is copied from the workbench settings when the work session is created ({{gtMethod:GtLCodexSettings>>#completeHooksIn:}}), so a later change of those settings changes no existing work session.
 "
 Class {
 	#name : 'GtLCodexSettings',
@@ -110,7 +116,7 @@ GtLCodexSettings >> acpModeNote [
 
 { #category : 'acp' }
 GtLCodexSettings >> acpRequestEntriesFor: aSetup [
-	"The model and the reasoning effort only when the sign-in type lets the workbench choose them: the session image sets the model when it creates the session, then the reasoning effort as an option of the adapter. The approvals and the sandbox reach the adapter as its mode."
+	"The model and the reasoning effort only when the sign-in type lets the workbench choose them: the agent image sets the model when it creates the session, then the reasoning effort as an option of the adapter. The approvals and the sandbox reach the adapter as its mode."
 
 	| theOptions |
 	theOptions := OrderedCollection new.
@@ -184,7 +190,7 @@ GtLCodexSettings >> commandLineArgumentsFor: aSetup [
 
 { #category : 'initialization' }
 GtLCodexSettings >> completeHooksIn: aWorkbench [
-	"The spec of a new work session records the workbench's hook settings once (GtLCodexAgentKind>>recordWorkbenchSettingsIn:), so that the work session keeps them when the settings change and the session image, which has no workbench settings, reads them. A request keeps nil: what it creates takes the settings of the moment of Create."
+	"The spec of a new work session records the workbench's hook settings once (GtLCodexAgentKind>>recordWorkbenchSettingsIn:), so that the work session keeps them when the settings change and the agent image, which has no workbench settings, reads them. A request keeps nil: what it creates takes the settings of the moment of Create."
 
 	writesHooks ifNil: [ writesHooks := aWorkbench settings codexWritesHooks ].
 	bypassesHookTrust

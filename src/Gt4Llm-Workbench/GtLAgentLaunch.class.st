@@ -1,6 +1,9 @@
 "
-I am what the user asks for when an agent starts in a work session: a prompt, whether the current conversation is continued, and the MCP service the agent gets.
-Without a service name, a continued conversation keeps the service of its last run and a new conversation reuses the first MCP service of the image. A service the MCP delivery cannot give the agent is refused with the reason before the run is recorded (GtLMcpDelivery>>refusalOfImageServices:in:).
+I am what is asked when the agent of a work session starts.
+
+I hold a prompt, whether the current conversation goes on or a new one starts, and optionally the MCP service of the image the agent gets.
+
+Make me with {{gtMethod:GtLAgentLaunch class>>#newConversationWith:}} or {{gtMethod:GtLAgentLaunch class>>#continueConversationWith:}}, and #onMcpServiceNamed: for a chosen service. Without one, a continued conversation keeps the services of its last run that still exist, and a new conversation gets the service the spec ({{gtClass:GtLWorkSessionSpec}}) gives agents ({{gtMethod:GtLWorkSessionSpec>>#agentMcpServiceName}}); the work session's other MCP servers come too ({{gtMethod:GtLAgentLaunch>>#mcpServiceNamesIn:}}). A service the agent kind's MCP delivery cannot give the agent is refused before the run is recorded ({{gtMethod:GtLMcpDelivery>>#refusalOfImageServices:in:}}).
 "
 Class {
 	#name : 'GtLAgentLaunch',

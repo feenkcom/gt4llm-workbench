@@ -1,16 +1,25 @@
 "
-I own the image of one work session: the VM I spawned or adopted, its record in the descriptor, its confirmation through the status file and its control channel. I answer two questions apart, so that a destroying action never reaches another work session's VM: ""may I spawn on this installation?"" (any live claim on it, asked only in an operation's fresh precondition) and ""which VM is mine?"" (my record, my status file, a lock naming my folder), the only one that destroying actions use. I spawn with the identity recorded at once and workbench.lock created exclusively, wait for ready, quit, kill only a confirmed identity, and adopt a VM started outside.
+I control the agent image of one work session for its operations: I start, ask, save, quit and kill it.
+
+I am the image endpoint of the work session's target ({{gtMethod:GtLImageTarget>>#imageEndpoint}}): the image actions of its plans ({{gtClass:GtLImageAction}}) start, wait for, ask, save, quit and kill the image through me. My superclass {{gtClass:GtLProcessImageEndpoint}} does what any image that is a process of the host needs (spawn, installation lock, kill of a confirmed identity, wait for the exit); I add what a work session needs: the image record in `session.json`, the image's status file, the control channel ({{gtClass:GtLControlChannel}}), the adoption of a VM started outside the workbench, and the crash or quit the monitor notices ({{gtMethod:GtLImageController>>#noteCrashAt:after:}}).
+
+Rules that keep one work session from harming another:
+- Two questions are answered apart. ""May an image start on this installation?"" ({{gtMethod:GtLImageController>>#liveImageClaims}}) counts any live claim on it and is asked only in an operation's check on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}). ""Which VM is mine?"" ({{gtMethod:GtLImageController>>#myLiveClaims}}) counts only my record, my status file and an installation lock that names my folder; stop, kill, delete and Stop all use only this one, so they never reach another work session's VM.
+- A start names its operation in `session.json` before it spawns ({{gtMethod:GtLImageController>>#start:}}); its wait takes only a status that names that operation as its cause and this process ({{gtMethod:GtLImageController>>#waitUntilReady:causedBy:}}), never a status of an earlier start.
+- An image that saves is never killed ({{gtMethod:GtLImageController>>#saveAndQuit:}}); a quit goes through the control channel first, then TERM.
+- {{gtMethod:GtLImageController>>#evaluate:in:}} answers only plain values (nil, booleans, integers, finite floats, strings, and arrays and dictionaries of them), so no remote object is kept; the image playground ({{gtClass:GtLImagePlayground}}) is the way to inspect remote objects.
 "
 Class {
 	#name : 'GtLImageController',
-	#superclass : 'Object',
+	#superclass : 'GtLProcessImageEndpoint',
 	#instVars : [
 		'workSession',
 		'imageProcess',
 		'controlChannel',
 		'worldMarking',
 		'worldMarkingProblem',
-		'lastCrash'
+		'lastCrash',
+		'startOperation'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -18,15 +27,66 @@ Class {
 }
 
 { #category : 'constants' }
+GtLImageController class >> collectGarbageBeforeSaveSource [
+	"The statement with which every source that has an agent image save itself begins its save (saveAndQuitSource): the image collects its garbage before it saves, so the finalizers of what is already garbage run in this session, whose handles they hold. Otherwise the snapshot's own collection finds that garbage after the finalization process stopped, and the next start runs those finalizers with stale handles: the Bloc surface of a world closed at startup is destroyed in a VM that has no surface yet, and the VM crashes before the image reports ready."
+
+	^ 'Smalltalk garbageCollect. '
+]
+
+{ #category : 'channel' }
+GtLImageController class >> plainValueSourceOf: aSourceString [
+	"What the image evaluates for image.evaluate: aSourceString in a block, whose value the image writes as a JSON string, {""value"": it} when it is plain (nil, a boolean, an integer, a finite float, a string, an Array or a Dictionary with string keys, of plain values, at most 64 levels deep), else {""notPlain"": the class name of its first part that is not}. A cyclic value is too deep; a value the JSON writer refuses is not plain either. A string comes back by value over any channel, so the image keeps no remote object for it."
+
+	^ '[ | aValue aNotPlain aFound |
+aValue := [ ' , aSourceString
+		, '
+] value.
+aNotPlain := nil.
+aNotPlain := [ :each :aDepth |
+	(each isNil or: [ each == true or: [ each == false or: [ each isString or: [ each isInteger or: [ each isFloat and: [ each isFinite ] ] ] ] ] ])
+		ifTrue: [ nil ]
+		ifFalse: [ aDepth > 64
+			ifTrue: [ each ]
+			ifFalse: [ each class == Array
+				ifTrue: [ each inject: nil into: [ :aPart :anItem | aPart ifNil: [ aNotPlain value: anItem value: aDepth + 1 ] ] ]
+				ifFalse: [ (each class == Dictionary and: [ each keys allSatisfy: [ :aKey | aKey isString ] ])
+					ifTrue: [ each values inject: nil into: [ :aPart :anItem | aPart ifNil: [ aNotPlain value: anItem value: aDepth + 1 ] ] ]
+					ifFalse: [ each ] ] ] ] ].
+aFound := aNotPlain value: aValue value: 1.
+[ STONJSON toString: (aFound
+	ifNil: [ Dictionary new at: ''value'' put: aValue; yourself ]
+	ifNotNil: [ Dictionary new at: ''notPlain'' put: aFound class name asString; yourself ]) ]
+	on: Error
+	do: [ :anError | anError return: (STONJSON toString: (Dictionary new at: ''notPlain'' put: aValue class name asString; yourself)) ] ] value'
+]
+
+{ #category : 'constants' }
 GtLImageController class >> quitDelayMilliseconds [
-	"The session image quits this long after it answered the quit request, so the answer reaches the manager before the VM ends."
+	"The agent image quits this long after it answered the quit request, so the answer reaches the workbench image before the VM ends."
 
 	^ 300
 ]
 
 { #category : 'accessing' }
 GtLImageController class >> saveAndQuitSource [
-	^ '[ [ [ (Delay forMilliseconds: ' , self quitDelayMilliseconds printString , ') wait. Smalltalk snapshot: true andQuit: true ] on: Error do: [ :anError | anError messageText traceCr ] ] forkAt: Processor userBackgroundPriority. true ] value'
+	"The image saves and quits in a fork after a short delay, so its answer reaches the workbench image first; it collects its garbage before it saves (collectGarbageBeforeSaveSource)."
+
+	^ '[ [ [ ' , self collectGarbageBeforeSaveSource , '(Delay forMilliseconds: '
+		, self quitDelayMilliseconds printString
+		, ') wait. Smalltalk snapshot: true andQuit: true ] on: Error do: [ :anError | anError messageText traceCr ] ] forkAt: Processor userBackgroundPriority. true ] value'
+]
+
+{ #category : 'evaluating' }
+GtLImageController class >> sourceRefusalOf: aSourceString [
+	"Why image.evaluate does not send aSourceString, or nil: it must parse as statements, and a return (^) would leave the wrapper's block without an answer."
+
+	| aNode |
+	aNode := [ RBParser parseExpression: aSourceString ]
+			on: Error
+			do: [ :anError | ^ 'the source does not parse: ' , anError messageText asString ].
+	(aNode allChildren anySatisfy: [ :each | each isReturn ])
+		ifTrue: [ ^ 'the source returns (^) from its block: image.evaluate answers the value of its last statement' ].
+	^ nil
 ]
 
 { #category : 'instance creation' }
@@ -36,7 +96,7 @@ GtLImageController class >> workSession: aWorkSession [
 
 { #category : 'lifecycle' }
 GtLImageController >> adoptFrom: anImageStatus [
-	"A VM of this installation that this work session did not spawn (an outside restart, or a start while no manager ran). The channel to the previous VM session is closed."
+	"A VM of this installation that this work session did not spawn (an outside restart, or a start while no workbench image ran). The channel to the previous VM session is closed."
 
 	controlChannel ifNotNil: [ controlChannel close ].
 	controlChannel := nil.
@@ -44,16 +104,16 @@ GtLImageController >> adoptFrom: anImageStatus [
 	workSession adoptBoundPorts: anImageStatus boundPorts
 ]
 
-{ #category : 'starting' }
-GtLImageController >> checkNoLiveImage [
-	"Rules 6 and 8: a spawn never runs on cached facts."
+{ #category : 'testing' }
+GtLImageController >> canEvaluate [
+	^ self mayAskTheImage
+]
 
-	self installationLiveClaims
-		ifNotEmpty: [ :theClaims | 
-			self
-				error: 'an image process of this installation is alive: '
-						, theClaims first value printString , ' (from ' , theClaims first key
-						, ')' ]
+{ #category : 'checking' }
+GtLImageController >> checkRestarted: aStep [
+	(controlChannel notNil and: [ controlChannel isVerified ])
+		ifFalse: [ ^ self error: 'no verified control channel to the restarted image' ].
+	aStep message: 'adopted ' , self identity printString
 ]
 
 { #category : 'channel' }
@@ -92,6 +152,13 @@ GtLImageController >> controlService [
 		ifNone: [ nil ]
 ]
 
+{ #category : 'startup progress' }
+GtLImageController >> currentStartupStepIn: anImageStatus [
+	^ anImageStatus steps
+		detect: [ :each | (each at: 'state' ifAbsent: [ nil ]) ~= 'done' ]
+		ifNone: [ anImageStatus steps last ]
+]
+
 { #category : 'private' }
 GtLImageController >> endedBeforeReadyText [
 	"The crash report the image wrote during its start, if any, says why."
@@ -121,22 +188,33 @@ GtLImageController >> ensureChannel [
 	^ aChannel isVerified ifTrue: [ aChannel ] ifFalse: [ nil ]
 ]
 
-{ #category : 'worlds' }
-GtLImageController >> evaluateWorlds: aSelector in: aStep [
-	| aTint aResult |
-	(controlChannel notNil and: [ controlChannel isVerified ])
+{ #category : 'channel' }
+GtLImageController >> evaluate: aSourceString in: aStep [
+	"The plain value my image answers for aSourceString: the image writes it as JSON (plainValueSourceOf:) and I read it back, so it is a value over any channel and the image keeps no remote object for it. A value that is not plain fails, naming its class. A source that does not parse, or that returns from its block (^), fails at once, before the image is asked."
+
+	| aResult anAnswer |
+	self mayAskTheImage
 		ifFalse: [ ^ self error: 'no verified control channel to the image' ].
-	aTint := workSession appearance tint.
+	(self class sourceRefusalOf: aSourceString)
+		ifNotNil: [ :aReason | ^ self error: aReason ].
 	aResult := controlChannel
-			evaluate: (self
-					worldMarkingSource: aSelector
-					title: workSession title
-					tint: aTint).
+			evaluate: (self class plainValueSourceOf: aSourceString).
 	aResult isSuccess
-		ifFalse: [ ^ self error: 'the image did not answer: ' , aResult printString ].
-	worldMarking := workSession title -> aTint asHexString.
-	worldMarkingProblem := nil.
-	aStep message: aResult value asString
+		ifFalse: [ ^ self error: 'the image did not answer: ' , aResult errorText ].
+	anAnswer := aResult value isString
+			ifTrue: [ [ STONJSON fromString: aResult value ]
+					on: Error
+					do: [ :anError | anError return: nil ] ]
+			ifFalse: [ nil ].
+	(anAnswer isDictionary
+		and: [ (anAnswer includesKey: 'value') or: [ anAnswer includesKey: 'notPlain' ] ])
+		ifFalse: [ ^ self
+				error: 'the image answered no plain value: ' , aResult value printString ].
+	(anAnswer includesKey: 'notPlain')
+		ifTrue: [ ^ self
+				error: 'the image answered an instance of ' , (anAnswer at: 'notPlain') asString
+						, ', which is not a plain value (nil, a boolean, an integer, a finite float, a string, an Array or a Dictionary with string keys, at most 64 levels deep)' ].
+	^ anAnswer at: 'value'
 ]
 
 { #category : 'status' }
@@ -149,27 +227,33 @@ GtLImageController >> failedStepIn: anImageStatus [
 
 { #category : 'stopping' }
 GtLImageController >> findLiveImage: aStep [
-	"A shutdown on fresh state: my VM is the one to stop, even when this work session lost track of it (a crash of the manager during a start, an outside restart). A VM of another work session on a shared installation is never mine."
+	"A shutdown on fresh state: my VM is the one to stop, even when this work session lost track of it (a crash of the workbench image during a start, an outside restart). A VM of another work session on a shared installation is never mine. A VM other than the one I held gets a channel of its own, verified for it: the one I held reached the VM that ended."
 
 	| theClaims anIdentity |
 	theClaims := self myLiveClaims.
 	theClaims
 		ifEmpty: [ ^ aStep message: 'no image process of this work session is alive' ].
 	anIdentity := theClaims first value.
-	(self identity notNil and: [ self identity isSameAs: anIdentity ])
+	(self identity notNil and: [ self identity isSameProcessAs: anIdentity ])
 		ifFalse: [ imageProcess := GtLImageProcess
 					starting: anIdentity
 					startedBy: #outside
-					at: workSession now ].
+					at: workSession now.
+			self replaceChannelWith: (self controlService ifNotNil: [ self openChannel ]) ].
 	aStep message: anIdentity printString , ' (from ' , theClaims first key , ')'
 ]
 
 { #category : 'lifecycle' }
 GtLImageController >> forgetDeadProcess [
-	"After an operation stopped the children it owned: a VM it spawned and stopped is no longer this work session's image process."
+	"After an operation stopped the processes it owned: a VM it spawned and stopped is no longer this work session's image process."
 
-	(imageProcess notNil and: [ (self identity isAliveIn: self processRunner) not ])
+	(imageProcess notNil and: [ (self identity isAliveIn: self processes) not ])
 		ifTrue: [ self imageEnded ]
+]
+
+{ #category : 'lifecycle' }
+GtLImageController >> forgetImageProcess [
+	self imageEnded
 ]
 
 { #category : 'gt-extensions' }
@@ -192,11 +276,18 @@ GtLImageController >> gtImageFor: aView [
 
 { #category : 'crash' }
 GtLImageController >> hasQuitByItself [
-	"The session package writes the state quitting at its own shut-down; an older one writes nothing, so its quit reads as a crash."
+	"The agent-image package writes the state quitting at its own shut-down; an older one writes nothing, so its quit reads as a crash."
 
 	^ self readImageStatus
 		ifNil: [ false ]
 		ifNotNil: [ :aStatus | aStatus isQuitting and: [ aStatus isOf: self identity ] ]
+]
+
+{ #category : 'accessing' }
+GtLImageController >> host [
+	"The host of the workbench's environment."
+
+	^ workSession environment host
 ]
 
 { #category : 'accessing' }
@@ -206,18 +297,18 @@ GtLImageController >> identity [
 
 { #category : 'command' }
 GtLImageController >> imageCommand [
-	| anInstallation aCommand |
+	| anInstallation aHost aCommand |
 	anInstallation := workSession installation.
+	aHost := self host.
 	aCommand := GtLCommand
-			executable: anInstallation vmExecutable fullName
+			executable: (aHost nativePathOf: (anInstallation vmExecutableOn: aHost))
 			arguments: (workSession spec vmMode = #interactive
 					ifTrue: [ #('--interactive') ]
 					ifFalse: [ #() ])
-					, {anInstallation imageFile fullName.
+					, {aHost nativePathOf: anInstallation imageFile.
 							'st'.
-							(workSession fileNamed: 'startup.st') fullName}
-					, (workSession spec managerHooks
-							flatCollect: [ :each | each imageArgumentsFor: workSession ]) asArray.
+							aHost nativePathOf: (workSession fileNamed: 'startup.st')}
+					, workSession lifecycleHookArguments.
 	aCommand
 		workingDirectory: workSession directory;
 		logFile: workSession directory / 'logs' / 'image.log'.
@@ -227,12 +318,21 @@ GtLImageController >> imageCommand [
 	^ aCommand
 ]
 
+{ #category : 'command' }
+GtLImageController >> imageCommandIn: aStep [
+	^ self imageCommand
+]
+
 { #category : 'lifecycle' }
 GtLImageController >> imageEnded [
+	"The worlds of the image that ended are gone: so are their marking and its problem."
+
 	controlChannel ifNotNil: [ controlChannel close ].
 	controlChannel := nil.
 	imageProcess := nil.
 	lastCrash := nil.
+	worldMarking := nil.
+	worldMarkingProblem := nil.
 	workSession imageEnded
 ]
 
@@ -246,19 +346,14 @@ GtLImageController >> imageProcess: anImageProcess [
 	imageProcess := anImageProcess
 ]
 
-{ #category : 'precondition' }
-GtLImageController >> installationLiveClaims [
-	"May I spawn on this installation: my live VM, or any live claim of the installation: a lock of any work session, a VM the OS shows running its .image. Asked only in an operation's fresh precondition."
+{ #category : 'accessing' }
+GtLImageController >> installationKey [
+	"The installation folder by its canonical key, so two spellings of one folder claim one key; a work session that has no installation yet claims its own folder."
 
-	| theClaims |
-	theClaims := self myLiveClaims.
-	workSession installation
-		ifNotNil: [ :anInstallation | 
-			(anInstallation liveClaimsWith: self processRunner)
-				do: [ :aClaim | 
-					(theClaims anySatisfy: [ :each | each value isSameAs: aClaim value ])
-						ifFalse: [ theClaims add: aClaim ] ] ].
-	^ theClaims
+	^ self host
+		canonicalKeyOf: (workSession installation
+				ifNil: [ workSession directory ]
+				ifNotNil: [ :anInstallation | anInstallation directory ])
 ]
 
 { #category : 'accessing' }
@@ -271,17 +366,7 @@ GtLImageController >> installationLock [
 GtLImageController >> is: aReportedIdentity theProcessOf: anIdentity [
 	aReportedIdentity ifNil: [ ^ false ].
 	aReportedIdentity startTime ifNil: [ ^ aReportedIdentity pid = anIdentity pid ].
-	^ aReportedIdentity isSameAs: anIdentity
-]
-
-{ #category : 'lifecycle' }
-GtLImageController >> kill: aStep [
-	"Only a confirmed identity (pid and start time) gets KILL."
-
-	(self identity notNil and: [ self identity isAliveIn: self processRunner ])
-		ifFalse: [ self error: 'the image identity is not confirmed alive' ].
-	self processRunner signal: 'KILL' treeOf: self identity.
-	aStep message: 'sent KILL to ' , self identity printString
+	^ aReportedIdentity isSameProcessAs: anIdentity
 ]
 
 { #category : 'accessing' }
@@ -291,18 +376,26 @@ GtLImageController >> lastCrash [
 	^ lastCrash
 ]
 
-{ #category : 'lifecycle' }
-GtLImageController >> lockInstallationFor: anIdentity [
-	"workbench.lock is the manager's file, created exclusively once the VM exists: of two spawns on one installation, the one that does not get the lock fails, and its operation stops the VM it spawned."
+{ #category : 'precondition' }
+GtLImageController >> liveImageClaims [
+	"May I spawn on this installation: my live VM, or any live claim of the installation: a lock of any work session, a VM the OS shows running its .image. Asked only in an operation's fresh precondition."
 
-	self installationLock ifNil: [ ^ self ].
-	(self installationLock
-		acquireFor: anIdentity
-		sessionDirectory: workSession directory
-		ifStale: [ :anOwner | anOwner isNil or: [ (anOwner isAliveIn: self processRunner) not ] ])
-		ifFalse: [ self
-				error: 'the installation lock names a live image: '
-						, self installationLock identity printString ]
+	| theClaims |
+	theClaims := self myLiveClaims.
+	workSession installation
+		ifNotNil: [ :anInstallation | 
+			(anInstallation liveClaimsWith: self processes)
+				do: [ :aClaim | 
+					(theClaims anySatisfy: [ :each | each value isSameProcessAs: aClaim value ])
+						ifFalse: [ theClaims add: aClaim ] ] ].
+	^ theClaims
+]
+
+{ #category : 'accessing' }
+GtLImageController >> lockOwner [
+	"The installation lock names my work session's folder, so that ""which VM is mine"" finds it (myClaims)."
+
+	^ workSession directory
 ]
 
 { #category : 'worlds' }
@@ -340,7 +433,7 @@ GtLImageController >> myClaims [
 						ifNotNil: [ :anIdentity | theClaims add: 'the status file' -> anIdentity ] ] ].
 	self installationLock
 		ifNotNil: [ :aLock | 
-			((aLock namesSessionDirectory: workSession directory)
+			((aLock namesOwner: workSession directory)
 				and: [ aLock identity notNil ])
 				ifTrue: [ theClaims add: 'the installation lock' -> aLock identity ] ].
 	^ theClaims
@@ -350,23 +443,65 @@ GtLImageController >> myClaims [
 GtLImageController >> myLiveClaims [
 	"The only query destroying actions use: shutdown, stop, kill, the delete guards, stop all."
 
-	^ self myClaims select: [ :each | each value isAliveIn: self processRunner ]
+	^ self myClaims select: [ :each | each value isAliveIn: self processes ]
+]
+
+{ #category : 'startup progress' }
+GtLImageController >> notReadyTextOf: anIdentity causedBy: anOperationId in: aStep [
+	"The timeout's text names the startup step the image was at, and the steps it reported join the trace of aStep."
+
+	| aText |
+	aText := 'the image did not report ready within '
+			, self settings imageStartTimeout printString.
+	^ (self statusOf: anIdentity causedBy: anOperationId)
+		ifNil: [ aText ]
+		ifNotNil: [ :aStatus | 
+			aStatus steps
+				ifEmpty: [ aText ]
+				ifNotEmpty: [ self noteStartupStepsOf: aStatus in: aStep.
+					aText , '; its startup was at '
+						, (self startupStepText: (self currentStartupStepIn: aStatus)) ] ]
 ]
 
 { #category : 'accessing' }
-GtLImageController >> noteCrashAt: aTime [
-	"Once per image process: the monitor asks each probe. An image whose status says it was quitting quit by itself; any other end is a crash. The channel of an ended image reaches nothing: it is closed, so that its socket is not kept until the next start."
+GtLImageController >> noteCrashAt: aTime after: anInterruptedOperationOrNil [
+	"Once per image process: the monitor asks each probe. An image whose status says it was quitting quit by itself; any other end is a crash, which names the interrupted operation that may have caused it. The channel of an ended image reaches nothing: it is closed, so that its socket is not kept until the next start."
 
 	(lastCrash notNil and: [ lastCrash isOf: self identity ]) ifTrue: [ ^ nil ].
 	lastCrash := self hasQuitByItself
 			ifTrue: [ GtLImageQuit of: self identity at: aTime ]
-			ifFalse: [ GtLImageCrash
+			ifFalse: [ (GtLImageCrash
 					of: self identity
 					startedAt: imageProcess startedAt
 					in: workSession
-					at: aTime ].
+					at: aTime)
+					interruptedLabel: (anInterruptedOperationOrNil ifNotNil: [ :anOperation | anOperation label ]);
+					yourself ].
 	self replaceChannelWith: nil.
 	^ lastCrash
+]
+
+{ #category : 'lifecycle' }
+GtLImageController >> noteSpawned: anIdentity [
+	imageProcess := GtLImageProcess
+			starting: anIdentity
+			startedBy: #workbenchImage
+			at: workSession now
+]
+
+{ #category : 'startup progress' }
+GtLImageController >> noteStartupStepsOf: anImageStatus in: aStep [
+	"One note per step of the agent image's startup in the trace of aStep, which the step's journal line keeps: 'agent image: <label> <state>', and its message."
+
+	anImageStatus steps do: [ :each | aStep note: (self startupStepText: each) ]
+]
+
+{ #category : 'worlds' }
+GtLImageController >> noteWorldsMarkedAs: aMarking [
+	"The image's worlds carry aMarking, the title and the colour as hex, after an operation marked them."
+
+	worldMarking := aMarking.
+	worldMarkingProblem := nil
 ]
 
 { #category : 'channel' }
@@ -390,13 +525,10 @@ GtLImageController >> printOn: aStream [
 		print: imageProcess
 ]
 
-{ #category : 'accessing' }
-GtLImageController >> processRunner [
-	^ workSession environment processRunner
-]
-
 { #category : 'lifecycle' }
 GtLImageController >> quit: aStep [
+	"Through the control channel when the image answers, else TERM (GtLProcessImageEndpoint>>#quit:)."
+
 	self mayAskTheImage
 		ifTrue: [ | aResult |
 			aResult := controlChannel
@@ -404,12 +536,7 @@ GtLImageController >> quit: aStep [
 							, ') wait. Smalltalk snapshot: false andQuit: true ] forkAt: Processor userBackgroundPriority. true ] value'.
 			aResult isSuccess
 				ifTrue: [ ^ aStep message: 'quit through the control channel' ] ].
-	self identity ifNil: [ ^ aStep message: 'no image process known' ].
-	(self identity isAliveIn: self processRunner)
-		ifFalse: [ ^ aStep
-				message: self identity printString , ' is no longer alive: nothing to stop' ].
-	self processRunner signal: 'TERM' treeOf: self identity.
-	aStep message: 'sent TERM to ' , self identity printString
+	^ super quit: aStep
 ]
 
 { #category : 'status' }
@@ -429,18 +556,20 @@ GtLImageController >> record [
 
 { #category : 'worlds' }
 GtLImageController >> remarkWorldsIfChanged [
-	"After a probe: a new title or colour of the work session (a rename by the user or the agent) reaches the image's worlds, once per change. A failure is kept as a row problem."
+	"After a probe: a new title or colour of the work session (a rename by the user or the agent) reaches the image's worlds, once per change. A failure is kept as a row problem while the channel it went through is still the image's: a marking that ends after the image ended, or after another VM took over, is no problem of the image there is now."
 
-	| aTint aMarking aResult |
-	(controlChannel notNil and: [ controlChannel isVerified ]) ifFalse: [ ^ nil ].
+	| aChannel aTint aMarking aResult |
+	aChannel := controlChannel.
+	(aChannel notNil and: [ aChannel isVerified ]) ifFalse: [ ^ nil ].
 	aTint := workSession appearance tint.
 	aMarking := workSession title -> aTint asHexString.
 	worldMarking = aMarking ifTrue: [ ^ nil ].
 	worldMarking := aMarking.
 	aResult := self markWorldsAs: aMarking key tint: aTint.
-	worldMarkingProblem := aResult isSuccess
-			ifTrue: [ nil ]
-			ifFalse: [ 'worlds not marked: ' , aResult errorText ].
+	controlChannel == aChannel
+		ifTrue: [ worldMarkingProblem := aResult isSuccess
+					ifTrue: [ nil ]
+					ifFalse: [ 'worlds not marked: ' , aResult errorText ] ].
 	^ aResult
 ]
 
@@ -455,23 +584,32 @@ GtLImageController >> replaceChannelWith: aChannel [
 	worldMarkingProblem := nil
 ]
 
-{ #category : 'private' }
-GtLImageController >> reportedStatusOf: anIdentity in: aStep [
-	"The image status file when it names this process and reports ready or failed, else nil."
+{ #category : 'startup progress' }
+GtLImageController >> reportedStatusOf: anIdentity causedBy: anOperationId in: aStep [
+	"The image status file when this Start caused it, it names this process and it reports ready or failed, else nil. Then the steps of the agent image's startup, as the status reports them, join the trace of aStep. While the status still says starting, the message and the progress of aStep show its current startup step."
 
 	| aStatus |
-	aStatus := self readImageStatus.
-	(aStatus notNil and: [ self is: aStatus identity theProcessOf: anIdentity ])
-		ifFalse: [ ^ nil ].
-	aStep mirrorImageSteps: aStatus steps.
-	^ (aStatus isReady or: [ aStatus isFailed ])
-		ifTrue: [ aStatus ]
-		ifFalse: [ nil ]
+	aStatus := (self statusOf: anIdentity causedBy: anOperationId) ifNil: [ ^ nil ].
+	(aStatus isReady or: [ aStatus isFailed ])
+		ifFalse: [ self showStartupProgressOf: aStatus in: aStep.
+			^ nil ].
+	self noteStartupStepsOf: aStatus in: aStep.
+	^ aStatus
+]
+
+{ #category : 'interrupting' }
+GtLImageController >> requestInterrupt: aStep [
+	"Through a file the watchdog reads from the timer's priority, where a busy process cannot keep it from running, while a channel request would wait behind that process. A report of an earlier request goes first."
+
+	aStep host deleteTree: workSession directory / GtLInterruptedProcess fileName.
+	GtLImageWatchdog
+		requestInterruptIn: workSession directory
+		vmSessionId: self identity vmSessionId
 ]
 
 { #category : 'lifecycle' }
 GtLImageController >> restoreFrom: aDictionary [
-	"The VM recorded by the manager that wrote the descriptor; the monitor confirms it from the status file."
+	"The VM recorded by the workbench image that wrote the descriptor; the monitor confirms it from the status file."
 
 	imageProcess := GtLImageProcess fromDictionary: aDictionary
 ]
@@ -511,22 +649,79 @@ GtLImageController >> settings [
 	^ workSession workbench settings
 ]
 
+{ #category : 'startup progress' }
+GtLImageController >> showStartupProgressOf: anImageStatus in: aStep [
+	"The current startup step is the first one not done yet. A message is a note of the step's trace too, so it is set only when the image moved on."
+
+	| theSteps aText |
+	theSteps := anImageStatus steps.
+	theSteps ifEmpty: [ ^ self ].
+	aText := self startupStepText: (self currentStartupStepIn: anImageStatus).
+	aStep message = aText ifFalse: [ aStep message: aText ].
+	aStep
+		progress: (theSteps
+				count: [ :each | (each at: 'state' ifAbsent: [ nil ]) = 'done' ])
+		of: theSteps size
+		unit: 'startup steps'
+]
+
 { #category : 'lifecycle' }
-GtLImageController >> spawn: aStep [
-	"The check and the spawn are one critical section: per work session (shared with the monitor) and per workbench (two work sessions may register one installation). The identity is recorded at once, in the descriptor and in the installation lock: the work session is Starting, never Stopped, while its VM lives."
+GtLImageController >> start: aStep [
+	"The check and the spawn are one critical section per work session (shared with the monitor), inside the image start's claim of the installation (GtLImageStartAction). The descriptor names this Start before the spawn (startOperation), so the agent image writes it as the cause of its status. The identity is recorded at once, in the descriptor and in the installation lock, and is what the start owns: the work session is Starting, never Stopped, while its VM lives."
 
 	workSession
-		critical: [ workSession workbench
-				spawnCritical: [ | anIdentity |
-					self checkNoLiveImage.
-					anIdentity := aStep addChild: (aStep spawn: self imageCommand).
-					imageProcess := GtLImageProcess
-							starting: anIdentity
-							startedBy: #manager
-							at: workSession now.
-					self lockInstallationFor: anIdentity.
-					workSession writeDescriptor.
-					aStep message: anIdentity printString ] ]
+		critical: [ | anIdentity |
+			workSession workbench checkImageStartAllowed.
+			self checkNoLiveImage.
+			startOperation := aStep operation id.
+			workSession writeDescriptor.
+			anIdentity := self spawnIn: aStep.
+			workSession writeDescriptor.
+			aStep message: anIdentity printString ]
+]
+
+{ #category : 'accessing' }
+GtLImageController >> startOperation [
+	"The workbench operation that started my image last, as the descriptor names it (startOperation): the agent image writes it into its status as the cause, which the Start that waits matches."
+
+	^ startOperation
+]
+
+{ #category : 'accessing' }
+GtLImageController >> startOperation: anOperationIdOrNil [
+	startOperation := anOperationIdOrNil
+]
+
+{ #category : 'startup progress' }
+GtLImageController >> startupStepText: aStartupStep [
+	^ 'agent image: ' , (aStartupStep at: 'label') asString , ' '
+		, (aStartupStep at: 'state' ifAbsent: [ 'pending' ]) asString
+		, ((aStartupStep at: 'message' ifAbsent: [ nil ])
+				ifNil: [ '' ]
+				ifNotNil: [ :aMessage | ': ' , aMessage asString ])
+]
+
+{ #category : 'private' }
+GtLImageController >> statusOf: anIdentity causedBy: anOperationId [
+	"The image status file when this Start caused it and it names this process, else nil."
+
+	| aStatus |
+	aStatus := self readImageStatus.
+	(aStatus notNil
+		and: [ aStatus cause = anOperationId
+				and: [ self is: aStatus identity theProcessOf: anIdentity ] ])
+		ifFalse: [ ^ nil ].
+	^ aStatus
+]
+
+{ #category : 'lifecycle' }
+GtLImageController >> stopTimeoutIn: aStep [
+	^ self settings stopTimeout
+]
+
+{ #category : 'lifecycle' }
+GtLImageController >> terminateTimeoutIn: aStep [
+	^ self settings terminateTimeout
 ]
 
 { #category : 'accessing' }
@@ -544,46 +739,60 @@ GtLImageController >> unsavedChangesText [
 				, anError messageText asString , ')' ]
 ]
 
-{ #category : 'lifecycle' }
-GtLImageController >> waitForExit: aStep [
-	"The installation lock goes once the exit is confirmed."
+{ #category : 'interrupting' }
+GtLImageController >> waitForInterruptReport: aStep [
+	| aReport |
+	aStep
+		waitFor: 'the watchdog''s interrupt report'
+		until: [ (aReport := workSession interruptedProcess) notNil ]
+		timeout: self settings unresponsiveAfter.
+	aReport
+		ifNil: [ ^ self
+				error: 'the watchdog did not answer: nothing runs at its priority (the VM is stopped, blocked in a call, or busy at the timer''s priority); Stop or Kill it' ].
+	aStep message: aReport summaryText
+]
 
-	| anIdentity |
-	anIdentity := self identity.
-	anIdentity
-		ifNotNil: [ (aStep
-				waitFor: 'the image process ' , anIdentity printString , ' to end'
-				until: [ (anIdentity isAliveIn: self processRunner) not ]
-				timeout: self settings stopTimeout)
-				ifFalse: [ aStep
-						decided: 'still alive after ' , self settings stopTimeout printString , ': '
-								, (self processRunner
-										terminate: anIdentity
-										waiter: workSession environment waiter
-										timeout: self settings terminateTimeout) printString ].
-			(anIdentity isAliveIn: self processRunner)
-				ifFalse: [ self installationLock ifNotNil: [ :aLock | aLock releaseFor: anIdentity ] ] ].
-	self imageEnded
+{ #category : 'stopping' }
+GtLImageController >> waitForTheSaveOf: anIdentity in: aStep [
+	"A cancel ends the wait, never the save: the image goes on and quits when its save ends."
+
+	^ [ aStep
+		waitFor: 'the image to save itself and quit'
+		until: [ (anIdentity isAliveIn: self processes) not ]
+		timeout: self settings saveTimeout ]
+		on: GtLOperationCancelled
+		do: [ :aCancel | 
+			GtLOperationCancelled
+				signal: 'cancelled while the image saves: it is not killed, and it quits when its save ends' ]
 ]
 
 { #category : 'lifecycle' }
-GtLImageController >> waitForReady: aStep [
-	"A status file counts only when it names this process: by pid and start time, so a pid the OS gave again to a new process does not make an earlier status ready. The bootstrap writes a failure before the workbench code is loaded without the start time; it is matched by the pid. The wait ends at once when the image process ends."
+GtLImageController >> waitUntilReady: aStep causedBy: anOperationId [
+	"A status file counts only when its cause is this Start (the agent image writes the descriptor's startOperation into every status it writes, its startup script's failure handler too), and when it names this process: by pid and start time, so a pid the OS gave again to a new process does not make an earlier status ready; the failure handler writes no start time and is matched by the pid. A status of an earlier start or VM session is never taken. The outputs are the bound ports and, when the status names it, the agent image's startup operation that wrote it. The wait ends at once when the image process ends."
 
 	| anIdentity aStatus |
 	anIdentity := self identity
 			ifNil: [ self error: 'no image process was spawned' ].
 	aStep
 		waitFor: 'the image status to report ready or failed'
-		until: [ aStatus := self reportedStatusOf: anIdentity in: aStep.
-			aStatus notNil or: [ (anIdentity isAliveIn: self processRunner) not ] ]
+		until: [ aStatus := self
+					reportedStatusOf: anIdentity
+					causedBy: anOperationId
+					in: aStep.
+			aStatus notNil or: [ (anIdentity isAliveIn: self processes) not ] ]
 		timeout: self settings imageStartTimeout.
-	aStatus ifNil: [ aStatus := self reportedStatusOf: anIdentity in: aStep ].
+	aStatus
+		ifNil: [ aStatus := self
+					reportedStatusOf: anIdentity
+					causedBy: anOperationId
+					in: aStep ].
 	aStatus
 		ifNil: [ self
-				error: ((anIdentity isAliveIn: self processRunner)
-						ifTrue: [ 'the image did not report ready within '
-								, self settings imageStartTimeout printString ]
+				error: ((anIdentity isAliveIn: self processes)
+						ifTrue: [ self
+								notReadyTextOf: anIdentity
+								causedBy: anOperationId
+								in: aStep ]
 						ifFalse: [ self endedBeforeReadyText ]) ].
 	imageProcess beReportedBy: aStatus.
 	aStep record
@@ -594,24 +803,15 @@ GtLImageController >> waitForReady: aStep [
 	workSession adoptBoundPorts: aStatus boundPorts.
 	workSession writeDescriptor.
 	aStep
+		output: 'boundPorts'
+		put: (Dictionary newFrom: aStatus boundPorts associations).
+	aStatus operation
+		ifNotNil: [ :anId | aStep output: 'agentOperation' put: anId ].
+	aStep
 		message: 'ready on '
 				, (', '
 						join: (aStatus boundPorts associations
 								collect: [ :each | each key asString , ' ' , each value printString ]))
-]
-
-{ #category : 'stopping' }
-GtLImageController >> waitForTheSaveOf: anIdentity in: aStep [
-	"A cancel ends the wait, never the save: the image goes on and quits when its save ends."
-
-	^ [ aStep
-		waitFor: 'the image to save itself and quit'
-		until: [ (anIdentity isAliveIn: self processRunner) not ]
-		timeout: self settings saveTimeout ]
-		on: GtLOperationCancelled
-		do: [ :aCancel | 
-			GtLOperationCancelled
-				signal: 'cancelled while the image saves: it is not killed, and it quits when its save ends' ]
 ]
 
 { #category : 'accessing' }
@@ -626,10 +826,10 @@ GtLImageController >> worldMarkingProblem [
 
 { #category : 'worlds' }
 GtLImageController >> worldMarkingSource: aSelector title: aTitle tint: aColor [
-	"A session image whose package is older than the manager has no GtLWorldMarking: the source looks it up, so that such an image answers why instead of a compile error."
+	"An agent image whose package is older than the workbench image has no GtLWorldMarking: the source looks it up, so that such an image answers why instead of a compile error."
 
 	^ '| aMarking |
-aMarking := (Smalltalk at: #GtLWorldMarking ifAbsent: [ self error: ''no GtLWorldMarking: the session package is older than the manager'' ]) current.
+aMarking := (Smalltalk at: #GtLWorldMarking ifAbsent: [ self error: ''no GtLWorldMarking: the agent-image package is older than the workbench image'' ]) current.
 aMarking title: ' , aTitle printString , ' tint: (Color fromHexString: '
 		, aColor asHexString printString
 		, ').

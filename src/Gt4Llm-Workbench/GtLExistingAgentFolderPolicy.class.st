@@ -1,5 +1,7 @@
 "
-I am the agent folder policy that uses an existing folder at path; the folder is never deleted with the work session.
+I am the agent folder policy that runs the agent in a folder the user already has, at the path I keep.
+
+The request refuses me until the path is chosen and names an existing folder ({{gtMethod:GtLExistingAgentFolderPolicy>>#problemsFor:}}). A Delete never deletes my folder: it removes only what the workbench wrote into it for the work session ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}).
 "
 Class {
 	#name : 'GtLExistingAgentFolderPolicy',

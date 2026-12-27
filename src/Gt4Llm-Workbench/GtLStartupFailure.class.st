@@ -1,5 +1,7 @@
 "
-I am the failed step of a session image's startup, as its startup-status.json reports it: the label, the message and the stack the image copied. Debug on a Startup failed row opens me.
+I am the failed step of an agent image's startup, as the image's status file (`startup-status.json`) reports it: its label, its message and the stack the image copied.
+
+Debug on a Startup failed row opens me ({{gtMethod:GtLWorkSession>>#startupFailure}}), and my Failure view shows the step with its stack. When the status reports no failed step, I say so.
 "
 Class {
 	#name : 'GtLStartupFailure',
@@ -27,7 +29,7 @@ GtLStartupFailure >> gtFailureFor: aView [
 	^ aView list
 		title: 'Failure';
 		priority: 5;
-		question: 'Which startup step of the session image failed, why, and where (stack copied by the image)?';
+		question: 'Which startup step of the agent image failed, why, and where (stack copied by the image)?';
 		items: [ {self label asString , ': ' , self message asString} , self stack ]
 ]
 

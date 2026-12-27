@@ -1,5 +1,7 @@
 "
-I am the track of a timeline lane: I draw its spans (GtLTimelineSpan) myself, without an element per bar, so a lane of thousands of tool calls stays cheap to build and to lay out. The pointer means the bars under it, in whole pixel columns (#barsAt:), not the span drawn there: hovering shows their tooltip with GT's tooltip delays and changes it at once when the pointer reaches other bars; a click opens their object, or the list of their objects. When the lanes are built again under a shown tooltip, it follows what then lies under the pointer.
+I am the track of a timeline lane: I draw the lane's bars on the timeline's axis.
+
+I draw the lane's spans ({{gtClass:GtLTimelineSpan}}) myself, without an element per bar, so a lane of thousands of tool calls stays cheap to build and to lay out. The pointer means the bars under it, in whole pixel columns ({{gtMethod:GtLTimelineTrackElement>>#barsAt:}}), not the span drawn there, since one span may draw many bars. Hovering shows their tooltip with GT's tooltip delays, and changes it at once when the pointer reaches other bars; a click opens their object, or the list of their objects. The lanes are built again while the agent works; a shown tooltip then follows what lies under the pointer. My Spans view lists what I draw where.
 "
 Class {
 	#name : 'GtLTimelineTrackElement',

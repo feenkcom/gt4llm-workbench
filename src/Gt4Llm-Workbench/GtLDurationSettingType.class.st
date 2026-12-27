@@ -1,5 +1,7 @@
 "
-I am a duration setting: a positive number of seconds in the editor and in settings.json (whole seconds as an integer, a sub-second duration as a float), a Duration in the image.
+I am the type of a duration setting: a positive number of seconds when typed and in `settings.json`, a Duration in the image.
+
+Fractions of a second are kept (0.3); zero, a negative number and a value that rounds to less than a millisecond are refused.
 "
 Class {
 	#name : 'GtLDurationSettingType',
@@ -27,6 +29,16 @@ GtLDurationSettingType >> jsonOf: aDuration [
 { #category : 'accessing' }
 GtLDurationSettingType >> name [
 	^ 'duration in seconds'
+]
+
+{ #category : 'converting' }
+GtLDurationSettingType >> problemOfJson: anObject [
+	"As the editor's text (valueFrom:): a number of seconds above 0, at least a millisecond."
+
+	(anObject isNil
+		or: [ anObject isNumber and: [ (anObject * 1000) rounded >= 1 ] ])
+		ifTrue: [ ^ nil ].
+	^ 'not a positive number of seconds'
 ]
 
 { #category : 'printing' }

@@ -1,5 +1,11 @@
 "
-I am the setting that decides whether the workbench is active in this image, off by default, so that GT can carry the workbench's code while the workbench does nothing: no Start card, no startup handler, no files, no processes. I am also the gate of the image's entry points (activatedWorkbench), the utility that enables and disables the workbench, and the keeper of the folder chosen for it (chosenRoot, enableIn:; GtLWorkbenchRootChoice decides the folder). The image's enablement is made once by GtLWorkbenchActivation class>>#enablement and saved with the image; examples build their own on a memory workbench, with a session manager, homes and an announcer of their own.
+I am the setting of this image that decides whether its workbench is active, off by default, so that GT can carry the workbench's code while the workbench does nothing.
+
+While I am off there is no Start card, no startup handler, no file read or written and no process. I am also the gate of the image's entry points (the Start card, the workbench tools and their service): {{gtMethod:GtLWorkbenchEnablement>>#activatedWorkbench}} answers the activated workbench, or nil while I do not offer it and in an agent image, and {{gtMethod:GtLWorkbenchEnablement>>#notActivatedReason}} says why.
+
+I do what the class side of {{gtClass:GtLWorkbenchActivation}} asks: {{gtMethod:GtLWorkbenchEnablement>>#enable}}, {{gtMethod:GtLWorkbenchEnablement>>#disable}} (refused with {{gtClass:GtLWorkbenchDisableRefused}} while operations run) and {{gtMethod:GtLWorkbenchEnablement>>#enableIn:}}, which keeps the folder chosen in this image and switches the workbench to it ({{gtClass:GtLWorkbenchRootChoice}} decides the root, {{gtClass:GtLWorkbenchRootRefused}} refuses a folder). While a disabling runs, enabling or disabling again signals {{gtClass:GtLWorkbenchEnablementBusy}}.
+
+The image's enablement is made once by {{gtMethod:GtLWorkbenchActivation class>>#enablement}} and saved with the image; at every image start I reset what the snapshot brought back from the machine that saved it ({{gtMethod:GtLWorkbenchEnablement>>#resetAfterImageStart}}). Examples build their own, with a session manager, homes and an announcer of their own, and put it in place for their process ({{gtClass:GtLWorkbenchEnablementVariable}}). My Overview view says what being enabled means here.
 "
 Class {
 	#name : 'GtLWorkbenchEnablement',
@@ -23,16 +29,6 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLWorkbenchEnablement class >> activation: anActivation sessionManager: aSessionManager homes: aCollection [
-	"For examples: the workbench of anActivation, aSessionManager, the GtHome elements of aCollection and an announcer of my own instead of the image's."
-
-	^ self new
-		setActivation: anActivation
-		sessionManager: aSessionManager
-		homes: aCollection
-]
-
-{ #category : 'instance creation' }
 GtLWorkbenchEnablement class >> forThisImage [
 	"The image's enablement is made once, by GtLWorkbenchActivation class>>#enablement: there an image of an earlier version is migrated, also when the code came without its class initialization (an Epicea apply)."
 
@@ -54,7 +50,7 @@ GtLWorkbenchEnablement >> activateAtImageStart [
 
 { #category : 'actions' }
 GtLWorkbenchEnablement >> activatedWorkbench [
-	"The gate of the Start card, the manager tools and the manager service: nil while I do not offer the workbench, and in a session image."
+	"The gate of the Start card, the workbench tools and the workbench tools service: nil while I do not offer the workbench, and in an agent image."
 
 	self offersTheWorkbench ifFalse: [ ^ nil ].
 	self resetIfFromAnEarlierSession.
@@ -86,11 +82,6 @@ GtLWorkbenchEnablement >> codeLayout [
 	^ codeLayout ifNil: [ GtLWorkbenchLayout current ]
 ]
 
-{ #category : 'private - examples' }
-GtLWorkbenchEnablement >> codeLayout: aLayout [
-	codeLayout := aLayout
-]
-
 { #category : 'private' }
 GtLWorkbenchEnablement >> deactivateReplaced: aWorkbench [
 	"Once a switch succeeded: aWorkbench, no longer the image's, says where the image's workbench went. Its lease is withdrawn before its tools are told (GtLWorkbenchDeactivated), so a tool that fails on that announcement does not undo the switch."
@@ -108,12 +99,6 @@ GtLWorkbenchEnablement >> decidesAbout: aWorkbench [
 { #category : 'private' }
 GtLWorkbenchEnablement >> defaultWorkbench [
 	^ defaultWorkbench ifNil: [ GtLWorkbench default ]
-]
-
-{ #category : 'private - examples' }
-GtLWorkbenchEnablement >> defaultWorkbench: aWorkbench [
-	defaultWorkbench := aWorkbench.
-	codeLayout ifNil: [ codeLayout := aWorkbench layout ]
 ]
 
 { #category : 'actions' }
@@ -157,7 +142,7 @@ GtLWorkbenchEnablement >> disabledReason [
 
 { #category : 'actions' }
 GtLWorkbenchEnablement >> enable [
-	"Answers the activated workbench, or nil in a session image. Refused while a disabling runs. A disabled workbench follows the folder decided now (GtLWorkbenchRootChoice) first. An error of the activation reaches the caller after the homes are refreshed; their card shows it too."
+	"Answers the activated workbench, or nil in an agent image. Refused while a disabling runs. A disabled workbench follows the folder decided now (GtLWorkbenchRootChoice) first. An error of the activation reaches the caller after the homes are refreshed; their card shows it too."
 
 	self refuseWhileDisabling.
 	self isDisabled ifTrue: [ self followTheRootChoice ].
@@ -179,7 +164,7 @@ GtLWorkbenchEnablement >> enableAtNextStart [
 
 { #category : 'actions' }
 GtLWorkbenchEnablement >> enableIn: aDirectoryOrPath [
-	"Enables the image's workbench on the folder aDirectoryOrPath (a path string or a folder reference), made when missing, which becomes this image's choice, saved with it. An existing workbench there is read as usual. Enabled on another folder, this is a switch: the workbench is disabled there and enabled on the new folder; the old folder keeps its work sessions and their files and can be chosen again. Refused with the reason (GtLWorkbenchRootRefused), with nothing changed, for a folder that may not be a root, while GTL_WORKBENCH_ROOT decides the folder, while work sessions of the current folder live or operations run, and while another live manager holds the new folder. A switch that fails once the workbench is disabled (the enabling fails, or another manager took the new folder's lease meanwhile) puts the old choice and the old workbench back, enabled again when it was, with the reason it had otherwise, and is refused with the reason. Only a switch that succeeded deactivates the old workbench with a reason that says where the image's workbench went. Answers as enable."
+	"Enables the image's workbench on the folder aDirectoryOrPath (a path string or a folder reference), made when missing, which becomes this image's choice, saved with it. An existing workbench there is read as usual. Enabled on another folder, this is a switch: the workbench is disabled there and enabled on the new folder; the old folder keeps its work sessions and their files and can be chosen again. Refused with the reason (GtLWorkbenchRootRefused), with nothing changed, for a folder that may not be a root, while GTL_WORKBENCH_ROOT decides the folder, while work sessions of the current folder live or operations run, and while another live workbench image holds the new folder. A switch that fails once the workbench is disabled (the enabling fails, or another workbench image took the new folder's lease meanwhile) puts the old choice and the old workbench back, enabled again when it was, with the reason it had otherwise, and is refused with the reason. Only a switch that succeeded deactivates the old workbench with a reason that says where the image's workbench went. Answers as enable."
 
 	| aChoice aRoot aWorkbench anOld wasEnabled aFailure |
 	self refuseWhileDisabling.
@@ -193,7 +178,7 @@ GtLWorkbenchEnablement >> enableIn: aDirectoryOrPath [
 			environment: self environmentForANewRoot.
 	aWorkbench lease allowsWriting
 		ifFalse: [ ^ GtLWorkbenchRootRefused signal: aWorkbench lease readOnlyReason ].
-	aRoot ensureCreateDirectory.
+	aWorkbench environment host ensureFolder: aRoot.
 	anOld := self workbenchIfMade.
 	wasEnabled := self isEnabled.
 	self disable.
@@ -225,7 +210,7 @@ GtLWorkbenchEnablement >> enableIn: aDirectoryOrPath inBackgroundThen: anEndBloc
 
 { #category : 'actions' }
 GtLWorkbenchEnablement >> enableInBackgroundThen: anEndBlock [
-	"As enable, in a process of the workbench's scheduler, since activating scans the work sessions and writes the manager agent's folder: the Coder toggle does not block the UI process. anEndBlock gets nil, or the error the enabling ended with, which the monitor's errors note too."
+	"As enable, in a process of the workbench's scheduler, since activating scans the work sessions and writes the workbench agent's folder: the Coder toggle does not block the UI process. anEndBlock gets nil, or the error the enabling ended with, which the monitor's errors note too."
 
 	self
 		inBackground: [ self enable ]
@@ -249,13 +234,6 @@ GtLWorkbenchEnablement >> environmentVariables [
 	^ environmentVariables ifNil: [ Smalltalk os environment asDictionary ]
 ]
 
-{ #category : 'private - examples' }
-GtLWorkbenchEnablement >> environmentVariables: aDictionary [
-	environmentVariables := aDictionary.
-	activation
-		ifNotNil: [ :anActivation | anActivation environmentVariables: aDictionary ]
-]
-
 { #category : 'accessing' }
 GtLWorkbenchEnablement >> existingActivation [
 	"Makes nothing new. A default workbench that is active without an activation of mine was activated by an earlier version of this code, loaded in place: it is the image's workbench, and I adopt it."
@@ -267,7 +245,7 @@ GtLWorkbenchEnablement >> existingActivation [
 
 { #category : 'private' }
 GtLWorkbenchEnablement >> failureOfSwitchingTo: aWorkbench choosing: aChosenRootOrNil [
-	"The one protected step of a switch, after the disabling: aChosenRootOrNil becomes the image's choice, aWorkbench the image's workbench, and it is enabled. nil once it is enabled and may write on its folder; else why not: a step failed, or another live manager took the folder's lease after the switch checked it."
+	"The one protected step of a switch, after the disabling: aChosenRootOrNil becomes the image's choice, aWorkbench the image's workbench, and it is enabled. nil once it is enabled and may write on its folder; else why not: a step failed, or another live workbench image took the folder's lease after the switch checked it."
 
 	^ [ chosenRoot := aChosenRootOrNil.
 	self replaceWorkbenchBy: aWorkbench.
@@ -349,7 +327,7 @@ GtLWorkbenchEnablement >> inBackground: anEnableBlock named: aName then: anEndBl
 GtLWorkbenchEnablement >> inactiveReason [
 	self offersTheWorkbench ifFalse: [ ^ self notActivatedReason ].
 	^ activation shouldManageSessions
-		ifTrue: [ 'the Start card or a manager tool activates it' ]
+		ifTrue: [ 'the Start card or a workbench tool activates it' ]
 		ifFalse: [ activation notActivatedReason ]
 ]
 
@@ -387,7 +365,7 @@ GtLWorkbenchEnablement >> liveDefaultWorkbench [
 
 { #category : 'migration' }
 GtLWorkbenchEnablement >> migrateAnEarlierVersion [
-	"An earlier version registered the startup handler at every load, so a registration alone does not make a manager: only an image whose default workbench is active stays enabled, and keeps that workbench. Elsewhere the registration goes."
+	"An earlier version registered the startup handler at every load, so a registration alone does not make a workbench image: only an image whose default workbench is active stays enabled, and keeps that workbench. Elsewhere the registration goes."
 
 	(self sessionManager hasRegistered: GtLWorkbenchActivation name)
 		ifFalse: [ ^ self ].
@@ -446,7 +424,7 @@ GtLWorkbenchEnablement >> notActivatedReason [
 
 { #category : 'testing' }
 GtLWorkbenchEnablement >> offersTheWorkbench [
-	"Whether the Start card, the manager tools and the manager service may activate the workbench now."
+	"Whether the Start card, the workbench tools and the workbench tools service may activate the workbench now."
 
 	^ isEnabled and: [ self waitsForTheNextStart not ]
 ]
@@ -464,13 +442,6 @@ GtLWorkbenchEnablement >> overviewRows [
 			-> (self offersTheWorkbench
 					ifTrue: [ 'offered to the Start section' ]
 					ifFalse: [ 'not offered' ])}
-]
-
-{ #category : 'private - examples' }
-GtLWorkbenchEnablement >> pretendANewSession [
-	"As in the next VM session, before the startup handler ran: a wait for the next start is over."
-
-	waitingSession ifNotNil: [ waitingSession := Object new ]
 ]
 
 { #category : 'printing' }
@@ -526,7 +497,7 @@ GtLWorkbenchEnablement >> register [
 
 { #category : 'private' }
 GtLWorkbenchEnablement >> replaceWorkbenchBy: aWorkbench [
-	"The image's workbench is now aWorkbench, on another root. Answers the one it replaces, its manager service stopped and its folder not touched, or nil when none was made yet: then aWorkbench is the one made."
+	"The image's workbench is now aWorkbench, on another root. Answers the one it replaces, its workbench tools service stopped and its folder not touched, or nil when none was made yet: then aWorkbench is the one made."
 
 	| anOld |
 	anOld := self workbenchIfMade.
@@ -535,13 +506,13 @@ GtLWorkbenchEnablement >> replaceWorkbenchBy: aWorkbench [
 	anOld ifNil: [ ^ nil ].
 	defaultWorkbench ifNotNil: [ defaultWorkbench := aWorkbench ].
 	activation ifNotNil: [ activation := activation forWorkbench: aWorkbench ].
-	anOld stopManagerServiceKeepingItsPort.
+	anOld stopWorkbenchToolsServiceKeepingItsPort.
 	^ anOld
 ]
 
 { #category : 'session management' }
 GtLWorkbenchEnablement >> resetAfterImageStart [
-	"A snapshot keeps the objects of the image that saved it: a copy of a manager image starts with its cached directory and environment variables, what its workbench read of the saving machine, its monitor process and its held lease, on the folder decided then. Every start asks again: the activation is reset first (the variables of this VM session, the saved monitor stops, the lease is a new one, the machine is read again), then the image's workbench follows the folder decided at this start, and a workbench it replaces is deactivated."
+	"A snapshot keeps the objects of the image that saved it: a copy of a workbench image starts with its cached directory and environment variables, what its workbench read of the saving machine, its monitor process and its held lease, on the folder decided then. Every start asks again: the activation is reset first (the variables of this VM session, the saved monitor stops, the lease is a new one, the machine is read again), then the image's workbench follows the folder decided at this start, and a workbench it replaces is deactivated."
 
 	self activation
 		resetForImageDirectory: Smalltalk imageDirectory
@@ -577,20 +548,6 @@ GtLWorkbenchEnablement >> sessionManager [
 	^ sessionManager ifNil: [ SessionManager default ]
 ]
 
-{ #category : 'initialization' }
-GtLWorkbenchEnablement >> setActivation: anActivation sessionManager: aSessionManager homes: aCollection [
-	"An example's enablement sees no variable of the real environment: it shares the dictionary of its activation. The folder of its workbench is its default."
-
-	activation := anActivation.
-	sessionManager := aSessionManager.
-	homes := aCollection.
-	announcer := Announcer new.
-	environmentVariables := anActivation
-			ifNil: [ Dictionary new ]
-			ifNotNil: [ anActivation environmentVariables ].
-	anActivation ifNotNil: [ codeLayout := anActivation workbench layout ]
-]
-
 { #category : 'views' }
 GtLWorkbenchEnablement >> startupHandlerText [
 	(self sessionManager hasRegistered: GtLWorkbenchActivation name)
@@ -611,10 +568,10 @@ GtLWorkbenchEnablement >> stateText [
 
 { #category : 'private' }
 GtLWorkbenchEnablement >> switchBackFrom: aDroppedWorkbench to: aWorkbenchOrNil choice: aChosenRootOrNil enabled: aBoolean [
-	"A switch that failed after the disabling: the image's choice and workbench are as before it, enabled again when they were; a workbench that was disabled keeps the reason it had. aDroppedWorkbench, made for the new folder, is stopped (its manager service, monitor and lease). With no workbench made before the switch, none is the image's again."
+	"A switch that failed after the disabling: the image's choice and workbench are as before it, enabled again when they were; a workbench that was disabled keeps the reason it had. aDroppedWorkbench, made for the new folder, is stopped (its workbench tools service, monitor and lease). With no workbench made before the switch, none is the image's again."
 
 	[ self disable ] on: Error do: [ :anError | anError return: nil ].
-	[ aDroppedWorkbench stopManagerServiceKeepingItsPort.
+	[ aDroppedWorkbench stopWorkbenchToolsServiceKeepingItsPort.
 	aDroppedWorkbench isDeactivated
 		ifFalse: [ aDroppedWorkbench deactivateBecause: self disabledReason ] ]
 		on: Error
@@ -628,7 +585,7 @@ GtLWorkbenchEnablement >> switchBackFrom: aDroppedWorkbench to: aWorkbenchOrNil 
 
 { #category : 'private' }
 GtLWorkbenchEnablement >> useWorkbench: aWorkbench [
-	"The image's workbench is now aWorkbench, on another root (replaceWorkbenchBy:). The one it replaces is deactivated (its monitor, lease renewal and manager service stop) with a reason that says where the image's workbench went."
+	"The image's workbench is now aWorkbench, on another root (replaceWorkbenchBy:). The one it replaces is deactivated (its monitor, lease renewal and workbench tools service stop) with a reason that says where the image's workbench went."
 
 	(self replaceWorkbenchBy: aWorkbench)
 		ifNotNil: [ :anOld | anOld deactivateBecause: (self movedReasonFrom: anOld) ]

@@ -1,5 +1,7 @@
 "
-I run Codex with its own login in my Codex home: Log in runs codex login there once (GtLCodexSetup>>#loginFor:in:), and a note says when the home has no auth.json yet. Only the existence of auth.json is checked, never its contents.
+I am the sign-in type Codex login: Codex signs in with its own login in my Codex home, and the workbench passes the model and the reasoning effort.
+
+Log in runs codex login in the home once ({{gtClass:GtLCodexLogin}}). A note says when the home has no auth.json yet; only the file's existence is checked, never its contents. My name in the form, in the setting codexSignInTypes and as a record type is plain.
 "
 Class {
 	#name : 'GtLPlainCodexSetup',

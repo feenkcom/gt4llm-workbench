@@ -1,5 +1,7 @@
 "
-I am the enablement that an example puts in place of the image's, for the example's own process only (GtLWorkbenchActivation class>>#useEnablement:during:). Every other process, such as the UI of the user's worlds or the manager service, keeps seeing the image's enablement.
+I am the enablement an example puts in place of the image's, for the example's own process only.
+
+{{gtMethod:GtLWorkbenchActivation class>>#enablement}} answers my value when there is one, so an example can enable and disable a workbench of its own without touching the image's ({{gtClass:GtLWorkbenchEnablement}}). Every other process, such as the UI of the user's worlds or the workbench tools service, keeps seeing the image's enablement.
 "
 Class {
 	#name : 'GtLWorkbenchEnablementVariable',

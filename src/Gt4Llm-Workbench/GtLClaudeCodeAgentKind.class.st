@@ -1,5 +1,11 @@
 "
-I am the Claude Code agent kind, the agent the workbench has built in: I know its configuration folder, its instructions file (CLAUDE.md), its trust entry and how its JSONL transcripts are read. I hold three strategies: its settings (GtLClaudeCodeSettings) become the flags and entries of a launch, its setup (GtLClaudeSetup) says which Claude folder it runs with and which Claude settings the workbench writes for the session (none, or Bedrock's keys), and which variables that needs, and its MCP delivery (GtLMcpDelivery) says how the run's servers reach it. I also list the conversations of its Claude folder that a new work session can continue, and copy one into the new agent folder.
+I am the agent kind of Claude Code.
+
+Claude Code reads CLAUDE.md and the .claude folder of its agent folder (rules, skills, agents, settings.json and settings.local.json); the workbench adds its hooks to .claude/settings.json. A Terminal launch gives a new conversation its id (--session-id) and continues it with --resume. Besides my settings ({{gtClass:GtLClaudeCodeSettings}}) I hold my setup ({{gtClass:GtLClaudeSetup}}), which names the Claude folder Claude Code runs with (its login and transcripts) and the Claude settings the workbench writes for the session (none, or the Bedrock keys), and my MCP delivery ({{gtClass:GtLMcpDelivery}}; by default the run's servers only, strictly).
+
+I trust a folder in the .claude.json that Claude Code uses ({{gtMethod:GtLClaudeCodeAgentKind>>#trust:in:}}, {{gtMethod:GtLClaudeSetup>>#trustFileIn:home:}}): in the Claude folder when CLAUDE_CONFIG_DIR names one, else in the agent's home. Claude Code resumes a conversation only from the project of the folder it runs in, so a conversation a new work session continues is copied into that project ({{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}).
+
+Through ACP my adapter is claude-agent-acp ({{gtMethod:GtLClaudeCodeAgentKind>>#acpAdapter}}). When setsAgentColor is on, a Terminal run without a prompt opens with /color and the work session's colour, so Claude Code shows that colour.
 "
 Class {
 	#name : 'GtLClaudeCodeAgentKind',
@@ -64,7 +70,7 @@ GtLClaudeCodeAgentKind class >> setupTypesNoun [
 
 { #category : 'setup types' }
 GtLClaudeCodeAgentKind class >> setupTypesSettingDescription [
-	^ 'The Claude settings types the workbench can write for a session: what it writes into the Claude settings of a work session''s agent folder (.claude/settings.local.json), apart from the Claude folder Claude Code runs with. The type None (none) writes nothing: the settings of the Claude folder and of the agent folder decide, the provider included; settings.json keeps it as agentFolder, its older name. The type Bedrock (bedrock) writes the Bedrock settings. The New session form and the MCP tools offer the checked types, one checkbox each, in the order shown; at least one stays checked, and the first checked is the choice of a new work session. While only None is checked, the form shows only the Claude folder. A request, profile or work session that uses a type no longer offered keeps it: it is shown as not offered by this workbench, and Create still works; a script sets any type. The settings of a type, such as the Bedrock ones, show here only while it is offered.'
+	^ 'The Claude settings types the workbench can write for a session: what it writes into the Claude settings of a work session''s agent folder (.claude/settings.local.json), apart from the Claude folder Claude Code runs with. The type None (none) writes nothing: the settings of the Claude folder and of the agent folder decide, the provider included. The type Bedrock (bedrock) writes the Bedrock settings. The New session form and the MCP tools offer the checked types, one checkbox each, in the order shown; at least one stays checked, and the first checked is the choice of a new work session. While only None is checked, the form shows only the Claude folder. A request, profile or work session that uses a type no longer offered keeps it: it is shown as not offered by this workbench, and Create still works; a script sets any type. The settings of a type, such as the Bedrock ones, show here only while it is offered.'
 ]
 
 { #category : 'setup types' }
@@ -88,7 +94,7 @@ GtLClaudeCodeAgentKind >> acpClientClassName [
 ]
 
 { #category : 'testing' }
-GtLClaudeCodeAgentKind >> canRunTheManagerAgent [
+GtLClaudeCodeAgentKind >> canRunTheWorkbenchAgent [
 	^ true
 ]
 
@@ -164,19 +170,19 @@ GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: a
 		prompt: (aPrompt
 				ifEmpty: [ nil ]
 				ifNotEmpty: [ aWorkSession promptFileOf: aRun ])
-		shell: aWorkSession environment platform shell
+		shell: aWorkSession environment host shell
 ]
 
 { #category : 'configuration' }
 GtLClaudeCodeAgentKind >> configurationContributionsIn: aContext [
-	"What the manager writes at Create and Refresh, and the session image at every start when it writes the agent folder: the hooks, with the registry the manager named in the descriptor, in the shell of the writer's platform, and the keys of the setup and of the parts."
+	"What the workbench image renders at every start and at Refresh configuration, for the agent image to write into the agent folder: the hooks, with the registry the workbench image named in the descriptor, in the shell of the writer's host, and the keys of the setup and of the parts."
 
 	^ (self
 		hookEntriesForRegistry: (aContext hookRegistryDirectory
 				ifNil: [ ^ self
-						error: 'the descriptor names no hook registry: the manager that wrote it is older than the session image''s writer' ])
+						error: 'the descriptor names no hook registry: the workbench image that wrote it is older than the agent image''s writer' ])
 				fullName
-		shell: aContext platform shell) , (self settingsFileEntriesFor: aContext spec)
+		shell: aContext host shell) , (self settingsFileEntriesFor: aContext spec)
 ]
 
 { #category : 'conversations' }
@@ -215,19 +221,21 @@ GtLClaudeCodeAgentKind >> entriesOriginLabel [
 ]
 
 { #category : 'activity' }
+GtLClaudeCodeAgentKind >> entryReaderFor: aTranscript [
+	^ GtLSessionEntryReader claudeCodeOn: aTranscript file
+]
+
+{ #category : 'activity' }
 GtLClaudeCodeAgentKind >> estimatedContextUsageOf: anActivity settings: anAgentSettingsOrNil [
 	"The window of the run's Claude settings for the model of the transcript, else of the settings, else of my setup's default."
 
-	| theSettings aModel aChoice |
+	| theSettings aModel |
 	theSettings := anAgentSettingsOrNil ifNil: [ self settings ].
 	aModel := anActivity latestModel
 			ifNil: [ theSettings model ifNil: [ self setup defaultModelAlias ] ].
-	aChoice := self setup modelChoices
-			detect: [ :each | each matches: aModel ]
-			ifNone: [ nil ].
 	^ GtLContextUsage
 		used: anActivity contextSize
-		of: (theSettings contextWindowFor: aChoice)
+		of: (theSettings contextWindowFor: (self setup modelChoiceFor: aModel))
 		estimated: true
 		from: 'transcript and the run''s settings'
 ]
@@ -285,23 +293,13 @@ GtLClaudeCodeAgentKind >> folderNameFormOf: aName [
 ]
 
 { #category : 'form' }
-GtLClaudeCodeAgentKind >> formSectionsFor: aForm [
-	"The summaries ask the request's kind: a form keeps its sections while the agent stays Claude Code, through another profile too."
+GtLClaudeCodeAgentKind >> formFieldClass [
+	^ GtLClaudeFieldElement
+]
 
-	| aField |
-	aField := GtLClaudeFieldElement onChange: [ aForm refresh ].
-	^ {GtLAgentFormSection
-			id: #claude
-			title: self label
-			content: aField
-			field: aField
-			summary: [ :aRequest | aRequest agentKind setupLongTextFor: aRequest spec in: aRequest workbench ].
-		GtLAgentFormSection
-			id: #model
-			title: 'Model'
-			content: aField settingsPane
-			field: aField
-			summary: [ :aRequest | aRequest agentKind settings summaryTextFor: aRequest agentKind setup ]}
+{ #category : 'form' }
+GtLClaudeCodeAgentKind >> formSectionId [
+	^ #claude
 ]
 
 { #category : 'launching' }
@@ -333,7 +331,7 @@ GtLClaudeCodeAgentKind >> hookElementFor: anEvent registry: aRegistryPath shell:
 
 { #category : 'hooks' }
 GtLClaudeCodeAgentKind >> hookEntriesForRegistry: aRegistryPath shell: aShell [
-	"The workbench's hooks as list entries of .claude/settings.json, one element per event: the session image owns them one by one, beside the hooks of the folder and of other writers."
+	"The workbench's hooks as list entries of .claude/settings.json, one element per event: the agent image owns them one by one, beside the hooks of the folder and of other writers."
 
 	^ self installedHookEvents
 		collect: [ :anEvent | 
@@ -346,11 +344,6 @@ GtLClaudeCodeAgentKind >> hookEntriesForRegistry: aRegistryPath shell: aShell [
 							registry: aRegistryPath
 							shell: aShell}
 				from: 'the workbench''s hooks' ]
-]
-
-{ #category : 'configuration' }
-GtLClaudeCodeAgentKind >> imageMcpEntriesIn: aContext [
-	^ self mcpDelivery imageEntriesIn: aContext
 ]
 
 { #category : 'conversations' }
@@ -368,14 +361,16 @@ GtLClaudeCodeAgentKind >> importConversation: aConversationToContinue into: aWor
 	aTransfer := aClaudeFolder
 			copyTranscript: aSource
 			of: anId
-			into: aDirectory.
+			into: aDirectory
+			through: aWorkSession environment host.
 	theSetAside := (self
 			setsAsideOtherTranscriptsOf: aConversationToContinue
 			in: aWorkSession)
 			ifTrue: [ aClaudeFolder
 					setAsideTranscriptsOf: anId
 					besides: aTarget
-					at: aWorkSession now ]
+					at: aWorkSession now
+					through: aWorkSession environment host ]
 			ifFalse: [ #() ].
 	^ (GtLAgentConversation
 		id: anId
@@ -448,36 +443,13 @@ GtLClaudeCodeAgentKind >> mcpDelivery: aMcpDelivery [
 	mcpDelivery := aMcpDelivery
 ]
 
-{ #category : 'mcp' }
-GtLClaudeCodeAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
-	"The deliveries made for Claude Code, as aLaunchMode tells them apart."
-
-	^ aLaunchMode
-		mcpDeliveryChoicesFrom: (self mcpDeliveryClasses
-				collect: [ :each | each new formChoice -> each formLabel ])
-]
-
-{ #category : 'converting' }
-GtLClaudeCodeAgentKind >> mcpDeliveryFrom: aRecord [
-	| aDelivery |
-	aDelivery := GtLMcpDelivery fromSpecDictionary: aRecord.
-	(aDelivery isResolved not
-		or: [ self class includesBehavior: aDelivery class agentKindClass ])
-		ifTrue: [ ^ aDelivery ].
-	^ (GtLUnresolvedStrategy
-		dictionary: aRecord
-		role: GtLMcpDelivery jsonRole
-		reason: #unreadable)
-		readError: 'it is a delivery of ' , aDelivery class agentKindClass new label , ', not of '
-				, self label;
-		yourself
-]
-
-{ #category : 'mcp' }
+{ #category : 'acp' }
 GtLClaudeCodeAgentKind >> mcpDeliveryNoteThroughAcp [
-	"claude-agent-acp 0.114.0 starts its sessions with settingSources user, project and local."
+	"What the MCP section says through ACP: a strict delivery is strict only when the agent image's gt4llm passes Claude Code options to claude-agent-acp (strictMcpConfig); the others let the adapter load the folder's .mcp.json and the user's servers too (claude-agent-acp 0.114.0 starts its sessions with settingSources user, project and local)."
 
-	^ 'through ACP the adapter also loads the folder''s .mcp.json and the user''s servers'
+	^ self mcpDelivery isStrict
+		ifTrue: [ 'through ACP the run is strict when the agent image''s gt4llm can pass Claude Code options to claude-agent-acp; otherwise your own Claude MCP servers also reach the agent' ]
+		ifFalse: [ 'through ACP the adapter also loads the folder''s .mcp.json and the user''s servers' ]
 ]
 
 { #category : 'initialization' }
@@ -508,6 +480,61 @@ GtLClaudeCodeAgentKind >> notesThroughAcp [
 	^ self setsAgentColor
 		ifTrue: [ {'the agent colour is not set through ACP: /color is a command of Claude in Terminal'} ]
 		ifFalse: [ #() ]
+]
+
+{ #category : 'mcp' }
+GtLClaudeCodeAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
+	"The servers of Claude's own configuration that a run in the agent folder would also load: the user's (mcpServers of the Claude folder's .claude.json), the agent folder's project entry there, and the folder's .mcp.json unless the workbench wrote it. The JSON is parsed in memory; only names, transports, places and sources are kept."
+
+	| aFolder aJsonFile aJson theServers aProjects aMcpJson |
+	theServers := OrderedCollection new.
+	aFolder := self claudeFolderIn: aWorkSession.
+	aJsonFile := (aFolder / '.claude.json') exists
+			ifTrue: [ aFolder / '.claude.json' ]
+			ifFalse: [ aFolder parent / '.claude.json' ].
+	aJson := [ STONJSON fromString: aJsonFile contents ]
+			on: Error
+			do: [ :anError | anError return: nil ].
+	aJson isDictionary
+		ifTrue: [ ((aJson at: 'mcpServers' ifAbsent: [ nil ]) ifNil: [ Dictionary new ])
+				keysAndValuesDo: [ :aName :anEntry | 
+					theServers
+						add: (GtLAgentOwnMcpServer
+								fromClaudeEntry: anEntry
+								named: aName
+								source: 'the user''s servers in .claude.json') ].
+			aProjects := (aJson at: 'projects' ifAbsent: [ nil ])
+					ifNil: [ Dictionary new ].
+			(aProjects isDictionary
+				ifTrue: [ aProjects at: aWorkSession agentFolder directory fullName ifAbsent: [ nil ] ])
+				ifNotNil: [ :aProject | 
+					((aProject at: 'mcpServers' ifAbsent: [ nil ]) ifNil: [ Dictionary new ])
+						keysAndValuesDo: [ :aName :anEntry | 
+							theServers
+								add: (GtLAgentOwnMcpServer
+										fromClaudeEntry: anEntry
+										named: aName
+										source: 'the agent folder''s servers in .claude.json') ] ] ].
+	aMcpJson := aWorkSession agentFolder directory / '.mcp.json'.
+	((aWorkSession agentFolder configuration ownsFile: '.mcp.json') not
+		and: [ aMcpJson exists ])
+		ifTrue: [ ([ STONJSON fromString: aMcpJson contents ]
+				on: Error
+				do: [ :anError | anError return: nil ])
+				ifNotNil: [ :aDictionary | 
+					(aDictionary isDictionary
+						ifTrue: [ (aDictionary at: 'mcpServers' ifAbsent: [ nil ]) ifNil: [ Dictionary new ] ]
+						ifFalse: [ Dictionary new ])
+						keysAndValuesDo: [ :aName :anEntry | 
+							theServers
+								add: (GtLAgentOwnMcpServer
+										fromClaudeEntry: anEntry
+										named: aName
+										source: 'the folder''s .mcp.json') ] ] ].
+	^ GtLAgentOwnMcpServers
+		servers: theServers
+		readBy: 'the Claude configuration files'
+		note: nil
 ]
 
 { #category : 'validating' }
@@ -571,6 +598,11 @@ GtLClaudeCodeAgentKind >> settingsFilesFolder [
 	^ '.claude'
 ]
 
+{ #category : 'form' }
+GtLClaudeCodeAgentKind >> setupFormSummaryOf: aRequest [
+	^ self setupLongTextFor: aRequest spec in: aRequest workbench
+]
+
 { #category : 'setup types' }
 GtLClaudeCodeAgentKind >> setupLongTextFor: aSpec in: aWorkbenchOrNil [
 	"The Claude folder, then the Claude settings for the session with their values and whether the workbench still offers them: ~/.claude-bedrock · Bedrock · dev · eu-central-1."
@@ -598,13 +630,6 @@ GtLClaudeCodeAgentKind >> subAgentsFolder [
 	^ '.claude/agents'
 ]
 
-{ #category : 'accessing' }
-GtLClaudeCodeAgentKind >> subStrategies [
-	^ {self settings.
-		setup.
-		self mcpDelivery} reject: [ :each | each isNil ]
-]
-
 { #category : 'launching' }
 GtLClaudeCodeAgentKind >> terminalPromptOf: aRun in: aWorkSession [
 	"A Terminal run without a prompt opens with /color when I set the agent colour (a local command of Claude Code: no turn)."
@@ -620,11 +645,6 @@ GtLClaudeCodeAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
 		in: aWorkSession agentFolder directory
 ]
 
-{ #category : 'activity' }
-GtLClaudeCodeAgentKind >> transcriptReaderFor: aTranscript [
-	^ GtLClaudeTranscriptReader on: aTranscript file
-]
-
 { #category : 'accessing' }
 GtLClaudeCodeAgentKind >> transcriptsPlaceText [
 	^ 'its Claude folder'
@@ -633,7 +653,7 @@ GtLClaudeCodeAgentKind >> transcriptsPlaceText [
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> trust: aFolder in: aWorkSession [
 	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		trustKey: (aWorkSession environment platform claudeTrustKeyFor: aFolder)
+		trustKey: (aWorkSession environment host agents claudeTrustKeyFor: aFolder)
 ]
 
 { #category : 'data locations' }
@@ -646,7 +666,7 @@ GtLClaudeCodeAgentKind >> trustFileIn: aWorkSession [
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> untrust: aFolder in: aWorkSession [
 	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		untrustKey: (aWorkSession environment platform claudeTrustKeyFor: aFolder)
+		untrustKey: (aWorkSession environment host agents claudeTrustKeyFor: aFolder)
 ]
 
 { #category : 'mcp' }

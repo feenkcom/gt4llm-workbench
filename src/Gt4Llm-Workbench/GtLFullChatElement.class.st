@@ -1,5 +1,9 @@
 "
-I show the conversation of a chat model (a GtLConversationChat) as questions and answers, one GtLAgentTurnElement per turn with its state (GtLTurnState), the latest last. I update when the chat announces a change (TGtLUpdatesOnAnnouncements), only when what the turns show changed, and I follow the end only when the user saw the last turn.
+I am the full chat of a work session's Chat tab: the conversation as prompts and answers, one {{gtClass:GtLAgentTurnElement}} per turn, the latest last.
+
+I show a chat model ({{gtClass:GtLConversationChat}}), given with {{gtMethod:GtLFullChatElement>>#chat:}}: a work session's current conversation, or a transcript file alone. The agent writes its transcript while it works and the monitor reads it often, so I follow the chat ({{gtClass:TGtLUpdatesOnAnnouncements}}) but rebuild the turns only when what they show changed (my Updates view shows the last signature). I scroll to the end only when the user saw the last turn: a user who scrolled up keeps reading while the agent writes. Before the first turn, or while the transcript is still being read, a grey notice says so.
+
+I keep, per turn, which sections the user expanded or collapsed, and the styled Markdown of each text ({{gtClass:GtLAnswerStyler}}), so the turns of the list can be rebuilt cheaply. {{gtClass:GtLWorkSessionChatElement}} shows me or the condensed chat ({{gtClass:GtLCondensedChatElement}}).
 "
 Class {
 	#name : 'GtLFullChatElement',

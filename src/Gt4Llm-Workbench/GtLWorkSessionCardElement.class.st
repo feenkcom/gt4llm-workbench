@@ -1,5 +1,7 @@
 "
-I show one GtLWorkSessionCard as a tile: its title, its value in large type and its detail. A click opens the card's target in the next pane.
+I am one tile of a work session's At a glance view: a {{gtClass:GtLWorkSessionCard}} with its title, its value in large type and a line of detail.
+
+A click opens the card's target, the object behind its value, in the next pane. A wide card takes a whole row and shows its chart under the value ({{gtClass:GtLWorkSessionCharts}}). {{gtClass:GtLWorkSessionCardsElement}} lays the tiles out.
 "
 Class {
 	#name : 'GtLWorkSessionCardElement',

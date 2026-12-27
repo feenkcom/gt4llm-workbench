@@ -1,5 +1,9 @@
 "
-I decide the root (the workbench folder) of the image's workbench, in one place: the folder that GTL_WORKBENCH_ROOT names at this image start, else the folder chosen in this image (kept by GtLWorkbenchEnablement and saved with it), else the root of the layout of the code (GtLWorkbenchLayout current). Whatever decides the root, the other names of that layout stay. I also judge a folder offered for the choice: whether it may be used, and what it holds.
+I decide the root (the folder) of the image's workbench, in one place.
+
+The root is, in this order: the folder that the environment variable GTL_WORKBENCH_ROOT names at this image start, else the folder chosen in this image ({{gtMethod:GtLWorkbenchEnablement>>#chosenRoot}}, saved with the image), else the root of the code's layout ({{gtMethod:GtLWorkbenchLayout class>>#current}}, `~/gt/workbench` by default). {{gtMethod:GtLWorkbenchRootChoice>>#layout}} answers the code's layout on that root: whatever decides the root, the layout's other names stay. A folder that GTL_WORKBENCH_ROOT names but that may not be a root is skipped, and {{gtMethod:GtLWorkbenchRootChoice>>#originText}} says why.
+
+I also judge a folder offered for the choice ({{gtMethod:GtLWorkbenchRootChoice>>#directoryOf:}}): it must be an absolute path (or `~/…` in the account's home), not a file, and not inside the sessions or agents folder of a workbench; otherwise I signal {{gtClass:GtLWorkbenchRootRefused}}. For the folder form I say what the folder holds: nothing yet, a workbench and its number of work sessions, or other files.
 "
 Class {
 	#name : 'GtLWorkbenchRootChoice',
@@ -118,7 +122,7 @@ GtLWorkbenchRootChoice >> gtOverviewFor: aView [
 	^ aView columnedList
 		title: 'Overview';
 		priority: 1;
-		question: 'Which folder does the image''s workbench use, what decided it, and where is its manager agent folder?';
+		question: 'Which folder does the image''s workbench use, what decided it, and where is its workbench agent folder?';
 		items: [ {'Folder in use' -> self root fullName.
 				'Decided by' -> self originText.
 				'Chosen in this image'
@@ -126,7 +130,7 @@ GtLWorkbenchRootChoice >> gtOverviewFor: aView [
 				self class environmentVariableName
 					-> (self environmentRoot ifNil: [ 'not set' ] ifNotNil: [ :aRoot | aRoot fullName ]).
 				'Default of the code' -> self defaultRoot fullName.
-				'Manager agent folder' -> self layout managerAgentFolder fullName} ];
+				'Workbench agent folder' -> self layout workbenchAgentFolder fullName} ];
 		column: 'Part'
 			text: [ :each | each key ]
 			width: 170;

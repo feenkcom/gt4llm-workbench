@@ -1,5 +1,5 @@
 "
-I am the type of a setting that is a whole number above 0, such as a port or a limit. I read the editor's text and refuse anything else with the reason.
+I am the type of a setting that is a whole number above 0, such as a port or a limit; anything else is refused, typed or read from `settings.json`.
 "
 Class {
 	#name : 'GtLIntegerSettingType',
@@ -12,6 +12,13 @@ Class {
 { #category : 'accessing' }
 GtLIntegerSettingType >> name [
 	^ 'whole number'
+]
+
+{ #category : 'converting' }
+GtLIntegerSettingType >> problemOfJson: anObject [
+	(anObject isNil or: [ anObject isInteger and: [ anObject >= 1 ] ])
+		ifTrue: [ ^ nil ].
+	^ 'not a whole number above 0'
 ]
 
 { #category : 'parsing' }

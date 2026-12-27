@@ -1,5 +1,7 @@
 "
-I style the texts of a conversation as Markdown, as Gt4Llm and the ACP chat style their messages (GtLMessageStyler): the Chat, the Last answer view and the Texts view of a turn. The model keeps the plain texts.
+I style the texts an agent wrote as Markdown, the way the gt4llm chats style their messages ({{gtClass:GtLMessageStyler}}).
+
+The Chat ({{gtClass:GtLFullChatElement}}, {{gtClass:GtLAgentTurnElement}}), the Last answer view ({{gtMethod:GtLAgentAnswer>>#styledText}}) and the Texts view of a turn use {{gtMethod:GtLAnswerStyler class>>#styledTextOf:}}, so an answer looks the same everywhere. The model keeps the plain texts; only what is shown is styled.
 "
 Class {
 	#name : 'GtLAnswerStyler',

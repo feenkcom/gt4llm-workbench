@@ -1,11 +1,15 @@
 "
-I answer, with git on fresh state, which repositories of an image hold work that exists nowhere else: uncommitted changes, commits on no remote (HEAD and every branch), stashes. A git call that fails is work that cannot be checked, never ""no work"". Refresh and Delete ask me before they remove an image.
+I tell which repositories of an image hold work that exists nowhere else: uncommitted changes, commits on no remote, stashes.
+
+I run git when asked, on fresh state, never from the monitor's facts ({{gtClass:GtLWorkSession}}).
+
+Refresh and Delete ask me ({{gtMethod:GtLRepositoryWork>>#lostWorkIn:}}) before they remove an image, so they show or refuse the loss. I look at the repositories under the installation's `pharo-local/iceberg`; a linked iceberg folder belongs to another installation and is not looked at. Unpushed means HEAD and every branch not on a remote, so a commit on a detached HEAD and a branch without upstream count. A git call that fails is work that cannot be checked, never ""no work"".
 "
 Class {
 	#name : 'GtLRepositoryWork',
 	#superclass : 'Object',
 	#instVars : [
-		'processRunner'
+		'processes'
 	],
 	#category : 'Gt4Llm-Workbench-OwnWork',
 	#package : 'Gt4Llm-Workbench',
@@ -13,13 +17,13 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLRepositoryWork class >> runner: aProcessRunner [
-	^ self new setProcessRunner: aProcessRunner
+GtLRepositoryWork class >> processes: aProcessService [
+	^ self new setProcesses: aProcessService
 ]
 
 { #category : 'private' }
 GtLRepositoryWork >> git: theArguments in: aRepository [
-	^ processRunner
+	^ processes
 		runShort: (GtLCommand
 				executable: '/usr/bin/git'
 				arguments: {'-C'.
@@ -52,8 +56,8 @@ GtLRepositoryWork >> repositoriesIn: anImageDirectory [
 ]
 
 { #category : 'initialization' }
-GtLRepositoryWork >> setProcessRunner: aProcessRunner [
-	processRunner := aProcessRunner
+GtLRepositoryWork >> setProcesses: aProcessService [
+	processes := aProcessService
 ]
 
 { #category : 'private' }

@@ -1,5 +1,7 @@
 "
-I am the answer to a question of the agent while it is filled in and when it is sent: the answers by field key, or skipped. I am an argument of the Answer permission operation, as GtLPermissionAnswer is; I say which driver message carries me (driverSelector, driverMessage) and the launch mode sends it to the run that asked.
+I am the answer to a pending question of the agent ({{gtClass:GtLPendingQuestion}}): the answers by field key while the user fills them in, or skipped.
+
+{{gtMethod:GtLQuestionAnswer>>#answerAt:put:}} sets a field (nil or an empty text clears it), {{gtMethod:GtLQuestionAnswer>>#toggle:at:}} adds or removes one choice of a field that takes several, and {{gtMethod:GtLQuestionAnswer>>#beSkipped}} declines the whole form. My reply is what the ACP tab would answer: accept with the answers, or decline. As a {{gtClass:GtLPermissionAnswer}} is, I am sent by the Answer permission operation, as a driver message, to the run that asked.
 "
 Class {
 	#name : 'GtLQuestionAnswer',

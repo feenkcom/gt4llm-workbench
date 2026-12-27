@@ -1,5 +1,7 @@
 "
-I am what the profiles tool answers about one profile: the name launchWorkSession expects, what it starts, and whether it is the default of New session or of the quick start.
+I am what the workbench tools say about one profile: the name launchWorkSession takes and what a work session of it starts.
+
+I tell the agent the profile's image source, agent (claude, codex, or none for an image only) and run mode, for Claude Code the Claude folder it runs with (its login, and the conversations continueConversation can find), and whether launchWorkSession or the New session form uses it by default. The comments of my Magritte descriptions explain to the agent the fields that need it.
 "
 Class {
 	#name : 'GtLProfileSummary',
@@ -14,9 +16,9 @@ Class {
 		'runMode',
 		'claudeFolder'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }

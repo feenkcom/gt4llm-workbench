@@ -1,12 +1,12 @@
 "
-I am the listProfiles MCP tool: I answer the workbench's profiles, the names launchWorkSession takes.
+I am the listProfiles tool: I answer the profiles of the workbench ({{gtClass:GtLProfileSummaries}}), with the profileName launchWorkSession takes and the profile it uses without one.
 "
 Class {
 	#name : 'GtLListProfilesTool',
 	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'accessing' }

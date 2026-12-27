@@ -1,5 +1,7 @@
 "
-I am signalled by disable while operations of the workbench run: disabling would leave them half done. My operations are the running ones; disableStoppingOperations cancels them first.
+I am the refusal to disable the workbench while its operations run, since disabling would leave them half done.
+
+{{gtMethod:GtLWorkbenchEnablement>>#disable}} signals me; my messageText names the running operations, which {{gtMethod:GtLWorkbenchDisableRefused>>#operations}} answers. {{gtMethod:GtLWorkbenchActivation class>>#disableStoppingOperations}} cancels them first, then disables.
 "
 Class {
 	#name : 'GtLWorkbenchDisableRefused',
@@ -24,7 +26,11 @@ GtLWorkbenchDisableRefused >> messageText [
 	^ 'the workbench is not disabled while operations run: '
 		, (', '
 				join: (operations
-						collect: [ :each | each label , ' of ' , each workSession title asString ]))
+						collect: [ :each | 
+							each label , ' of '
+								, ((each isKindOf: GtLWorkSessionOperation)
+										ifTrue: [ each workSession title asString ]
+										ifFalse: [ 'the workbench' ]) ]))
 		, '; GtLWorkbenchActivation disableStoppingOperations cancels them first'
 ]
 

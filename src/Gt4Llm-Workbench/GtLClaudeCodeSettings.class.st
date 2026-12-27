@@ -1,5 +1,11 @@
 "
-I am the settings Claude Code starts with in a work session: the model, the context size, the effort, ultracode, the permission mode and the language it answers in (English unless changed). I turn them into what each launch path needs: command-line flags and a --settings JSON for Claude in Terminal, request entries for ACP, and environment entries; a setting left at its default is not passed. The permission mode and the language are always passed unless they are left to the agent folder's Claude settings (fromAgentFolder): then nothing is passed for them and my record omits their keys, so an older manager that reads it runs them with its defaults.
+I am the settings Claude Code starts with in a work session.
+
+They are the model, the context size (the model's default, 1M or 200K), the effort, ultracode, the permission mode ({{gtClass:GtLClaudePermissionMode}}, auto by default) and the language it answers in (English by default).
+
+I turn them into what each launch path needs: flags and a --settings JSON for a Terminal launch ({{gtMethod:GtLClaudeCodeSettings>>#commandLineArgumentsFor:}}), request entries for ACP ({{gtMethod:GtLClaudeCodeSettings>>#acpRequestEntriesFor:}}), and environment entries (200K needs two variables). A setting at its default is not passed, except the permission mode and the language, which always are. My Settings view shows each setting, how it reaches Claude Code in each launch path, and whether it changes live through ACP.
+
+The permission mode and the language can also be left to the agent folder's Claude settings (permissions.defaultMode, language), with the choice From the agent folder: nothing is passed for them then, and my record leaves out their keys ({{gtMethod:GtLClaudeCodeSettings>>#leaveToAgentFolder:}}). The header changes me as ACP configuration options ({{gtMethod:GtLClaudeCodeSettings>>#copyWithOption:value:}}).
 "
 Class {
 	#name : 'GtLClaudeCodeSettings',
@@ -75,7 +81,7 @@ GtLClaudeCodeSettings >> acpReadOnlyRowsIn: anAcpSessionProperties [
 
 { #category : 'converting' }
 GtLClaudeCodeSettings >> acpRequestEntriesFor: aSetup [
-	"A setting left to the agent folder is nil: the session image applies nothing for it, and the adapter reads the folder's settings."
+	"A setting left to the agent folder is nil: the agent image applies nothing for it, and the adapter reads the folder's settings."
 
 	^ OrderedDictionary new
 		at: 'model' put: (self modelArgumentFor: aSetup);
@@ -546,7 +552,7 @@ GtLClaudeCodeSettings >> ultracodeNotesFor: aSetup [
 	| aModel |
 	self ultracode ifFalse: [ ^ #() ].
 	aModel := model ifNil: [ aSetup defaultModelAlias ].
-	((aSetup modelChoices detect: [ :each | each matches: aModel ] ifNone: [ nil ])
+	((aSetup modelChoiceFor: aModel)
 		ifNil: [ false ]
 		ifNotNil: [ :aChoice | aChoice supportsUltracode ]) ifTrue: [ ^ #() ].
 	^ {'ultracode may not be offered for the model ' , aModel printString}

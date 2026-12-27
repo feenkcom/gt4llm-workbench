@@ -1,5 +1,7 @@
 "
-I am one row about a work session: a label, a text, and the object a click opens. The object is computed on the click, so it is the current one. The Overview view and the header's details expander show the same kind of rows, so ""row → object"" is built in one place for each.
+I am one row of an Overview view: a label, a text and the object a click on the row opens.
+
+The object is made only on the click, from a block, so the row opens the current object and a view of many rows stays cheap. My users: the Overview views of a work session ({{gtMethod:GtLWorkSession>>#gtOverviewFor:}}) and of a conversation to continue ({{gtClass:GtLConversationToContinue}}), the details of a work session's header ({{gtClass:GtLWorkSessionDetailsExpander}}) and the Context view of an agent's context usage ({{gtClass:GtLContextUsage}}). A row without a text shows a dash.
 "
 Class {
 	#name : 'GtLWorkSessionOverviewRow',

@@ -1,5 +1,14 @@
 "
-I am what one turn of a conversation says of its answer, as a GtLConversationChat decides it (stateOf:): working, waiting for your permission, answered, interrupted, or no answer. My text is the caption the chat shows besides the turn's texts (empty once answered), isAnswer says whether those texts are an answer or interim (gray), and my reason says why, for a developer who inspects the chat: ""ended by the next turn"", ""ended by the turn end run L1 reported at 12:03:05"", ""pending: the run was asked after the last turn of the transcript"".
+I am what one turn of a Chat says about its answer.
+
+A turn is working, waiting for your permission, answered, interrupted, ended without a text, not ended, or a prompt the transcript does not show.
+
+A {{gtClass:GtLConversationChat}} decides me ({{gtMethod:GtLConversationChat>>#stateOf:}}).
+- My text is the caption the Chat shows beside the turn's texts. It is empty once the turn is answered.
+- {{gtMethod:GtLTurnState>>#isAnswer}} says whether those texts are the answer or interim; interim texts are shown gray.
+- My reason says why the turn is in this state, for a developer who inspects the Chat: ""ended by the next turn"", ""pending: the run was asked after the last turn of the transcript"".
+
+A working state lasts until the current time ({{gtMethod:GtLTurnState>>#durationTextOf:}}). Equality leaves that time out, so the Chat is not rebuilt each second.
 "
 Class {
 	#name : 'GtLTurnState',

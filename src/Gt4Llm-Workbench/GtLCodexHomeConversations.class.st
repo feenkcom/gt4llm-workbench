@@ -1,5 +1,9 @@
 "
-I am the conversations of one Codex home that a new Codex work session can continue: the top-level sessions gt4llm's GtLACPCodexSessionStore finds in its rollouts and session_index.jsonl (no sub-agents), each a GtLCodexConversationToContinue; what the store could not read is a read problem. A pasted id is found by the name of its rollout (GtLCodexHome>>#rolloutOf:).
+I am the conversations of one Codex home that a new Codex work session can continue.
+
+They are the top-level sessions of its rollouts, without sub-agents, as gt4llm's {{gtClass:GtLCodexSessionStore}} reads them, with their titles from session_index.jsonl.
+
+What the store cannot read (a rollout, a line of the index, a compressed rollout it does not decode, an invalid time) is a read problem, from the store's own issues and those of its sessions, and the others are listed. A pasted id is looked up by the name of its rollout without reading the others ({{gtMethod:GtLCodexHomeConversations>>#conversationWithId:}}). The workbench keeps one of me per Codex home ({{gtMethod:GtLCodexAgentKind>>#continuableConversationsFor:}}).
 "
 Class {
 	#name : 'GtLCodexHomeConversations',
@@ -33,27 +37,21 @@ GtLCodexHomeConversations >> conversationOf: aStoredSession [
 
 { #category : 'accessing' }
 GtLCodexHomeConversations >> conversationWithId: anId [
-	"Found by the name of its rollout, with its title from the index, without reading the other rollouts."
+	"Found by the name of its rollout, with its title and update time from the index, without reading the other rollouts."
 
-	| aHome aRollout aStore |
-	aHome := GtLCodexHome on: codexHome.
-	aRollout := aHome rolloutOf: anId.
-	aRollout
-		ifNil: [ ^ GtLCodexConversationToContinue id: anId codexHome: codexHome ].
-	aStore := GtLACPCodexSessionStore on: codexHome.
-	aHome readRollout: aRollout into: aStore.
-	(codexHome / 'session_index.jsonl') isFile
-		ifTrue: [ aStore readIndex: codexHome / 'session_index.jsonl' ].
-	^ self conversationOf: (aStore sessionWithId: anId)
+	^ self
+		conversationOf: ((GtLCodexSessionStore on: codexHome)
+				storedSessionWithId: anId
+				ifAbsent: [ ^ GtLCodexConversationToContinue id: anId codexHome: codexHome ])
 ]
 
 { #category : 'reading' }
 GtLCodexHomeConversations >> readConversationsNoting: theProblems [
-	"The store reads each rollout and index line on its own and keeps what it could not read as issues."
+	"I note what the store and its sessions could not read; a Codex session's issues come from its records, so no conversation is read."
 
 	| aStore |
-	aStore := (GtLCodexHome on: codexHome) sessionStore.
-	aStore issues
+	aStore := (GtLCodexHome on: codexHome) sessionStore read.
+	aStore issues , aStore sessionIssues
 		do: [ :each | 
 			theProblems
 				add: (each file ifNil: [ codexHome ]) fullName

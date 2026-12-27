@@ -1,5 +1,7 @@
 "
-I am the type of a folder setting that an agent uses wherever it runs, such as the Claude folder: an absolute path, or ~ and ~/… for the agent home. A relative path would depend on the folder a process starts in, so I refuse it when it is typed and when settings.json has it. An empty text means no folder (nil).
+I am the type of a folder setting that an agent uses wherever it runs, such as the Claude folder: an absolute path, or `~` and `~/…` for the agent home.
+
+A relative path would depend on the folder a process starts in, so I refuse it when it is typed; read from `settings.json` it leaves the setting at its default. An empty text means no folder.
 "
 Class {
 	#name : 'GtLHomePathSettingType',

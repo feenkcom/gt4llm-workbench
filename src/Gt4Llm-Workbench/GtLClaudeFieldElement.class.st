@@ -1,5 +1,11 @@
 "
-I am the field of the New session form for Claude Code. How Claude Code runs: first the Claude folder it runs with (empty: Claude's default ~/.claude), with Log in… where the setup offers it; then, only while there is something to choose or fill in, the Claude settings the workbench writes for the session (None or Bedrock, a choice while more than one is offered; for Bedrock the AWS profile and region, the model id of each family, the AWS login refresh command, and the buttons that move them to and from the workbench's Bedrock settings). Then the settings Claude Code starts with (model, context window, effort, ultracode, permission mode, language). Every choice edits the request through its Claude edits, so a script can make the same request.
+I am the field of the New session form for Claude Code, shown in its Claude Code and Model sections.
+
+How Claude Code runs:
+- the Claude folder it runs with (its login, settings and conversations; empty: ~/.claude), with Log in… when the setup offers it, and a note naming the folder in use when the field leaves it to the agent's environment
+- the Claude settings the workbench writes for the work session, None or Bedrock, shown only while there is something to choose or fill in; for Bedrock the AWS profile and region, behind More… the model id of each family, the command that refreshes the AWS login and an import from a folder already set up for Bedrock, and buttons that load the workbench's Bedrock values into the form or save the form's as the workbench's
+
+The Model section: the model (a choice or any alias or id), the context window, the effort, ultracode, the permission mode and the language Claude Code answers in; the last two may be left to the agent folder. Every choice edits the request through its Claude edits, so a script can make the same request.
 "
 Class {
 	#name : 'GtLClaudeFieldElement',

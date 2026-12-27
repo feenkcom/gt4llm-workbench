@@ -1,11 +1,14 @@
 "
-I read what an installation's files say about its version: the release number in gtoolkit.yaml (a local build keeps the last release number even on bleeding edge), the commit of its feenkcom/gtoolkit repository and the number of repositories under pharo-local/iceberg. I read files only, without git.
+I am the version of an installation as its files tell it: the release number of gtoolkit.yaml, the commit of its feenkcom/gtoolkit repository and the number of its git repositories.
+
+I read files only, never git, so the version is known without running anything. A copy and a local build record me in the installation ({{gtClass:GtLRecordVersionAction}}); a local build of bleeding edge keeps the last release number in its yaml, so its version names both ({{gtMethod:GtLInstallationVersion>>#versionWith:}}). In a Refresh or Update the kept repositories are still in the image being replaced when the version is recorded, so I read them there ({{gtMethod:GtLInstallationVersion>>#readKept:from:}}). Make me with {{gtMethod:GtLInstallationVersion class>>#of:}}.
 "
 Class {
 	#name : 'GtLInstallationVersion',
 	#superclass : 'Object',
 	#instVars : [
-		'directory'
+		'directory',
+		'icebergDirectory'
 	],
 	#category : 'Gt4Llm-Workbench-Image',
 	#package : 'Gt4Llm-Workbench',
@@ -37,7 +40,7 @@ GtLInstallationVersion >> commitOfRepository: aRepositoryDirectory [
 
 { #category : 'accessing' }
 GtLInstallationVersion >> icebergDirectory [
-	^ directory / 'pharo-local' / 'iceberg'
+	^ icebergDirectory ifNil: [ directory / 'pharo-local' / 'iceberg' ]
 ]
 
 { #category : 'accessing' }
@@ -46,6 +49,17 @@ GtLInstallationVersion >> packedReference: aReference in: aGitDirectory [
 	^ ((aGitDirectory / 'packed-refs') contents lines
 		detect: [ :each | each endsWith: ' ' , aReference ]
 		ifNone: [ ^ nil ]) substrings first
+]
+
+{ #category : 'initialization' }
+GtLInstallationVersion >> readKept: theRelativePaths from: anImageDirectory [
+	"The parts that the swap of a Refresh or Update moves into my image from the image it replaces (theRelativePaths, GtLImageRefresh>>#keptPaths) are not in my folder before the swap: I read them where they are. The git repositories are read there when a kept path holds them."
+
+	(theRelativePaths
+		anySatisfy: [ :each | 
+			each = 'pharo-local/iceberg'
+				or: [ 'pharo-local/iceberg' beginsWith: each , '/' ] ])
+		ifTrue: [ icebergDirectory := anImageDirectory / 'pharo-local' / 'iceberg' ]
 ]
 
 { #category : 'accessing' }

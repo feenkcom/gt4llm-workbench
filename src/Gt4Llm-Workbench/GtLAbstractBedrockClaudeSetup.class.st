@@ -1,5 +1,7 @@
 "
-I am a way of running Claude Code through Amazon Bedrock with an AWS profile and region. The workbench's own is GtLBedrockClaudeSetup, which writes the Bedrock settings into the agent folder; a client may add another, such as one that takes the variables from its own environment.
+I am a Claude setup that runs Claude Code through Amazon Bedrock with an AWS profile and region.
+
+I hold the profile and the region, persist them and sum them up; my subclass decides how they reach Claude Code. The workbench's own is {{gtClass:GtLBedrockClaudeSetup}}, which writes them into the agent folder; a client may add another subclass that hands them over its own way.
 "
 Class {
 	#name : 'GtLAbstractBedrockClaudeSetup',

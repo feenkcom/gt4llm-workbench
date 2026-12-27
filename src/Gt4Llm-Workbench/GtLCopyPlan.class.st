@@ -1,9 +1,17 @@
 "
-I say, as data of the profile, how an installation is copied: path patterns (relative to the installation, with * wildcards) of the entries that are linked to the original (shared on purpose, such as a Lepiter database), linked file by file (a tree of links for executables that resolve paths from their real location), skipped (logs, the lock of a running image) or copied. Entries that no pattern names are copied; folders that contain a named entry are walked.
+I am the plan of how an installation is copied: which of its entries are copied, linked to the source, linked file by file or skipped.
+
+I am data of the copy image source ({{gtClass:GtLCopyInstallationImageSource}}), a typed record kept in its spec, so a profile or a client says how its installations are copied. I hold path patterns relative to the installation, with * wildcards:
+- linked: shared on purpose with the source, such as the package cache, whose .mcz files never change;
+- linked file by file: a tree of real folders with a link per file, for executables that find their files from where they are;
+- skipped: logs, the lock of a running image, installer leftovers;
+- copied: when given, only the entries they name are copied; otherwise every entry no other pattern names is.
+
+A folder that holds a named entry is walked; the source's folder marker is never an entry ({{gtMethod:GtLCopyPlan>>#entriesFrom:leavingOut:}}, which answers {{gtClass:GtLCopyPlanEntry}}s). {{gtMethod:GtLCopyPlan class>>#plainGt}} is the plan of a plain GT installation: its git repositories are copied, so each image commits on its own. {{gtMethod:GtLCopyPlan>>#keptOnRefresh}} names the parts a Refresh or Update moves from the old image into the new one.
 "
 Class {
 	#name : 'GtLCopyPlan',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'copied',
 		'linked',
@@ -66,13 +74,25 @@ GtLCopyPlan >> copied: thePatterns [
 
 { #category : 'planning' }
 GtLCopyPlan >> entriesFrom: aSourceDirectory [
-	| theEntries |
+	^ self entriesFrom: aSourceDirectory leavingOut: #()
+]
+
+{ #category : 'planning' }
+GtLCopyPlan >> entriesFrom: aSourceDirectory leavingOut: theRelativePaths [
+	"The entries of aSourceDirectory with their kinds. The source's folder marker is none (a copy holds its own), and neither are theRelativePaths: the folders that hold them are walked, as for a named entry."
+
+	| aPlan theEntries |
+	aPlan := theRelativePaths isEmpty
+			ifTrue: [ self ]
+			ifFalse: [ self copy
+					skipped: skipped , theRelativePaths;
+					yourself ].
 	theEntries := OrderedCollection new.
-	self
+	aPlan
 		addEntriesOf: aSourceDirectory
 		prefix: ''
 		to: theEntries.
-	^ theEntries
+	^ theEntries reject: [ :each | each relativePath = GtLFolderMarker fileName ]
 ]
 
 { #category : 'views' }

@@ -1,5 +1,15 @@
 "
-I am the New session form over a work session request: the profiles on the left (the chosen one stays the starting point and says what changed since: GtLWorkSessionRequest>>#profileChangesText), and on the right first the agent (Claude Code, Codex or none, and how it runs: Terminal or ACP, a mode the agent cannot run in disabled with its reason), then the conversation (new, or one to continue, searched in the list of those the agent can continue), the title, the first prompt and the settings in sections, each summed up in one line and opened by a click on it: Image, the sections of the agent's own settings that its kind gives (GtLAgentKind>>#formSectionsFor:), Agent folder, MCP servers, Instructions and Folder name. I name no agent: changing it keeps what no agent owns. Every field edits the request; I validate on every change, show the problems and the plan, and enable Create only without problems. In a dropdown I edit the workbench's draft request (GtLWorkbench>>#newSessionDraft), so closing me loses nothing (dropdownOn:menu:).
+I am the New session form of the workbench: I edit a work session request ({{gtClass:GtLWorkSessionRequest}}) and create the work session it describes.
+
+The profiles are on the left: choosing one fills the settings, and the chosen profile stays the starting point and says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right come:
+- the agent: Claude Code, Codex or none, and whether it runs in a Terminal or through ACP (a mode the agent cannot run in is disabled and says why);
+- the conversation: a new one, or one to continue, found by title, id or folder among those the agent can continue;
+- the title and the first prompt;
+- the settings in sections, each summed up in one line and opened by a click: Image, the agent's own sections, Agent folder, MCP servers, Instructions and Folder name. I know no agent kind myself: an agent's sections come from its kind ({{gtMethod:GtLAgentKind>>#formSectionsFor:}}).
+
+Every field edits the request at once. On every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}). Create is enabled only without problems; it submits the very plan previewed and opens the new work session ({{gtMethod:GtLWorkSessionRequestElement>>#create}}). Inspect plan opens that plan with its steps, without running it.
+
+I am shown in the request's Form view ({{gtMethod:GtLWorkSessionRequest>>#gtFormFor:}}) and in the dropdowns of the New session… and Continue a conversation… buttons ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}). In a dropdown I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; the dropdown can be resized and pinned, and a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}}).
 "
 Class {
 	#name : 'GtLWorkSessionRequestElement',
@@ -48,9 +58,8 @@ Class {
 		'conversationSearchNote',
 		'keepTranscriptsRow',
 		'keepTranscriptsCheckbox',
-		'configurationSourceChoices',
-		'codeSyncChoices',
-		'codeSyncCaption',
+		'codePolicyChoices',
+		'codePolicyCaption',
 		'conversationBlock',
 		'conversationSearchButton',
 		'clearConversationButton',
@@ -171,11 +180,9 @@ GtLWorkSessionRequestElement >> agentFolderSummary [
 	theParts
 		add: (aPolicy formChoice = #existingFolder
 				ifTrue: [ 'folder ' , aPolicy formText ]
-				ifFalse: [ aPolicy formChoice = #insideSession
+				ifFalse: [ aPolicy formChoice = #insideWorkSession
 						ifTrue: [ 'folder inside the session folder' ]
 						ifFalse: [ 'new folder' ] ]).
-	request agentConfigurationSource isDefault
-		ifFalse: [ theParts add: 'written by ' , request agentConfigurationSource summaryText ].
 	request skillSources
 		ifNotEmpty: [ :theSkills | theParts add: theSkills size printString , ' skill folders' ].
 	^ ' · ' join: theParts
@@ -202,7 +209,7 @@ GtLWorkSessionRequestElement >> bePinned [
 { #category : 'private' }
 GtLWorkSessionRequestElement >> chooseAgentFolder: aChoice [
 	aChoice = #newFolder ifTrue: [ ^ request useNewAgentFolder ].
-	aChoice = #insideSession ifTrue: [ ^ request useAgentFolderInsideTheSession ].
+	aChoice = #insideWorkSession ifTrue: [ ^ request useAgentFolderInsideTheWorkSession ].
 	request useExistingAgentFolder: ''
 ]
 
@@ -275,13 +282,6 @@ GtLWorkSessionRequestElement >> conversationSearchTooltip [
 	^ request continuableConversations
 		ifNil: [ '' ]
 		ifNotNil: [ :theConversations | theConversations searchTooltip ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> conversationSummary [
-	^ request conversationToContinue
-		ifNil: [ 'continues a conversation (none chosen)' ]
-		ifNotNil: [ :aConversation | 'continues ' , aConversation summaryText ]
 ]
 
 { #category : 'accessing' }
@@ -360,8 +360,8 @@ GtLWorkSessionRequestElement >> imageSummary [
 				ifFalse: [ (self labelOf: aSource formChoice in: GtLImageSource formChoices)
 						, (aSource formText ifEmpty: [ '' ] ifNotEmpty: [ :aText | ' ' , aText ]) ]);
 		add: request windowChoice summary.
-	request isDefaultCodeSync
-		ifFalse: [ theParts add: request codeSyncSummaryText ].
+	request isDefaultCodePolicy
+		ifFalse: [ theParts add: request codePolicySummaryText ].
 	(request draftSpec serviceNamed: 'control')
 		ifNotNil: [ theParts
 				add: ((request explicitPortForService: 'control')
@@ -432,26 +432,17 @@ GtLWorkSessionRequestElement >> initialize [
 					controlPortEditor}.
 	folderChoices := self
 			newChoices: {#newFolder -> 'New folder'.
-					#insideSession -> 'Inside the session folder'.
+					#insideWorkSession -> 'Inside the session folder'.
 					#existingFolder -> 'Existing folder'}
 			onSelect: [ :aChoice | self chooseAgentFolder: aChoice ].
 	folderEditor := self
 			newEditor: #agentFolder
 			onChange: [ :aString | request useExistingAgentFolder: aString ].
-	configurationSourceChoices := GtLFormChoices
-			toggleGroupOf: (GtLFormChoices choicesUnder: GtLAgentConfigurationSource)
-			id: #'configuration-source'
-			onSelect: [ :aChoice | 
-				suppressed
-					ifFalse: [ request useAgentConfigurationSourceChoice: aChoice.
-						self refresh ] ].
 	self initializeConversation.
 	agentPane := self
 			newPaneWith: {(self newCaption: 'Which folder the agent runs in') margin: (BlInsets top: 0).
 					folderChoices.
 					folderEditor.
-					self newCaption: 'Agent folder written by'.
-					configurationSourceChoices.
 					self newCaption: 'Configuration of the agent folder'.
 					self configurationPartsField}.
 	self initializeInstructions.
@@ -596,15 +587,16 @@ GtLWorkSessionRequestElement >> initializeImageSource [
 	imageEditor := self
 			newEditor: #imageValue
 			onChange: [ :aString | self imageTextChanged: aString ].
-	codeSyncChoices := GtLFormChoices
-			toggleGroupOf: (GtLFormChoices choicesUnder: GtLCodeSync)
-			id: #'code-sync'
+	codePolicyChoices := GtLFormChoices
+			toggleGroupOf: (GtLFormChoices choicesUnder: GtLCodePolicy)
+			id: #'code-policy'
 			onSelect: [ :aChoice | 
 				suppressed
-					ifFalse: [ request useCodeSyncChoice: aChoice.
+					ifFalse: [ request useCodePolicyChoice: aChoice.
 						self refresh ] ].
-	codeSyncCaption := (self newWrappedText: '')
-			id: #codeSyncCaption;
+	codePolicyChoices children last constraintsDo: [ :c | c flow newLine: true ].
+	codePolicyCaption := (self newWrappedText: '')
+			id: #codePolicyCaption;
 			yourself.
 	imageSourcePane := (self
 			newPaneWith: {imageCaption.
@@ -671,9 +663,9 @@ GtLWorkSessionRequestElement >> initializeSections [
 		title: 'Image'
 		with: {imageChoices.
 				imageSourcePane.
-				self newCodeSyncCaption.
-				codeSyncChoices.
-				codeSyncCaption.
+				self newCodePolicyCaption.
+				codePolicyChoices.
+				codePolicyCaption.
 				self newCaption: 'How the image runs (for every image source)'.
 				self newCaption: 'Window'.
 				windowChoices.
@@ -847,7 +839,7 @@ GtLWorkSessionRequestElement >> mcpSummary [
 				', '
 					join: (theServers
 							collect: [ :each | 
-								each isServedByTheSessionImage
+								each isServedByTheAgentImage
 									ifTrue: [ each name ]
 									ifFalse: [ each summaryText ] ]) ].
 	request mcpDelivery
@@ -903,13 +895,13 @@ GtLWorkSessionRequestElement >> newClearConversationButton [
 ]
 
 { #category : 'initialization' }
-GtLWorkSessionRequestElement >> newCodeSyncCaption [
+GtLWorkSessionRequestElement >> newCodePolicyCaption [
 	"Its tooltip says what the code version in the texts below is."
 
-	^ (self newCaption: 'Workbench code in the image')
-		id: #codeSyncTitle;
+	^ (self newCaption: 'Agent image code')
+		id: #codePolicyTitle;
 		addAptitude: (BrGlamorousWithExplicitTooltipAptitude
-				content: [ (self newWrappedText: GtLSessionImageCode codeVersionExplanation)
+				content: [ (self newWrappedText: GtLAgentImageCode codeVersionExplanation)
 						hExact: 420;
 						padding: (BlInsets all: 6) ]);
 		yourself
@@ -1130,12 +1122,9 @@ GtLWorkSessionRequestElement >> offerTheWorkbenchsChoices [
 		offerTheWorkbenchsChoicesUnder: GtLImageSource
 			in: imageChoices
 			prefix: '';
-		offerTheWorkbenchsChoicesUnder: GtLAgentConfigurationSource
-			in: configurationSourceChoices
-			prefix: 'configuration-source-';
-		offerTheWorkbenchsChoicesUnder: GtLCodeSync
-			in: codeSyncChoices
-			prefix: 'code-sync-'
+		offerTheWorkbenchsChoicesUnder: GtLCodePolicy
+			in: codePolicyChoices
+			prefix: 'code-policy-'
 ]
 
 { #category : 'initialization' }
@@ -1272,8 +1261,8 @@ GtLWorkSessionRequestElement >> refreshFields [
 	imageEditor visibility: (self visibleIf: aSource formChoice ~= #profile).
 	imageEditor text asString = aSource formText
 		ifFalse: [ imageEditor text: aSource formText ].
-	GtLFormChoices select: request codeSync formChoice in: codeSyncChoices.
-	codeSyncCaption text: request codeSyncOutcome.
+	GtLFormChoices select: request codePolicy formChoice in: codePolicyChoices.
+	codePolicyCaption text: request codePolicyOutcome.
 	self select: request windowChoice key in: windowChoices.
 	windowCaption text: request windowChoice caption.
 	controlPortPane
@@ -1297,9 +1286,6 @@ GtLWorkSessionRequestElement >> refreshFields [
 	aFolderPolicy := request draftSpec agentFolderPolicy
 			ifNil: [ GtLNewAgentFolderPolicy new ].
 	self select: aFolderPolicy formChoice in: folderChoices.
-	GtLFormChoices
-		select: request agentConfigurationSource formChoice
-		in: configurationSourceChoices.
 	folderEditor
 		text: aFolderPolicy formText;
 		visibility: (self visibleIf: aFolderPolicy formChoice = #existingFolder).

@@ -1,0 +1,190 @@
+"
+I test that the same lifecycle of a work session (Create, Stop, Refresh, Delete) runs on macOS and Linux and is refused on Windows, each on a fake host of that system.
+
+Each host is a {{gtClass:GtLFakeHost}} of the system whose processes are the workbench's fake ones, and its fake installations are laid out as that system has them (the `.app` VM on macOS, `bin/` on Linux), so a Create on Linux finds its VM where Linux has it ({{gtMethod:GtLWorkbenchHostMatrixExamples>>#workbenchOn:}}). The examples cover:
+- macOS and Linux run the lifecycle with each operation done ({{gtMethod:GtLWorkbenchHostMatrixExamples>>#macOSRunsTheLifecycle}}, and linuxRunsTheLifecycle)
+- Windows refuses Create, the stops, Kill, Refresh and both Deletes when their plan is made, with the text of the first action whose host intent it has not built, and nothing runs ({{gtMethod:GtLWorkbenchHostMatrixExamples>>#windowsRefusesTheLifecycleWithItsText}})
+- Windows refuses a launch of the agent the same way ({{gtMethod:GtLWorkbenchHostMatrixExamples>>#windowsRefusesALaunchWhenItsPlanIsMade}})
+
+{{gtExample:GtLWorkbenchHostMatrixExamples>>#windowsRefusesTheLifecycleWithItsText|codeExpanded=false|previewExpanded=true|previewHeight=200}}
+"
+Class {
+	#name : 'GtLWorkbenchHostMatrixExamples',
+	#superclass : 'Object',
+	#category : 'Gt4Llm-Workbench-Examples-Model',
+	#package : 'Gt4Llm-Workbench-Examples',
+	#tag : 'Model'
+}
+
+{ #category : 'private' }
+GtLWorkbenchHostMatrixExamples >> createdOn: aHost [
+	| aWorkbench anOperation |
+	aWorkbench := self workbenchOn: aHost.
+	anOperation := aWorkbench create: (self requestIn: aWorkbench).
+	self assert: anOperation isDone description: [ anOperation summary ].
+	^ anOperation workSession
+]
+
+{ #category : 'private' }
+GtLWorkbenchHostMatrixExamples >> installationSourceOn: aHost [
+	"A source that lays out a fake installation as aHost does."
+
+	^ GtLBlockImageSource
+		label: 'A fake installation of ' , aHost systemName
+		version: 'fake-1'
+		source: '[ :aDirectory :aStep | GtLFakeWorkbenchProcesses createInstallationIn: aDirectory on: (GtLHost named: '
+				, aHost systemName printString , ' architecture: ' , aHost architecture printString
+				, ') ]'
+]
+
+{ #category : 'private' }
+GtLWorkbenchHostMatrixExamples >> lifecycleOn: aHost [
+	"Create, Stop, Refresh and Delete on aHost; each must be done."
+
+	| aWorkSession theSteps aVm |
+	aWorkSession := self createdOn: aHost.
+	aVm := aWorkSession installation vmExecutableOn: aWorkSession environment host.
+	self assert: aVm exists.
+	self assert: (aWorkSession installation isCompleteOn: aWorkSession environment host).
+	theSteps := OrderedDictionary new.
+	theSteps at: 'create' put: aWorkSession status label.
+	#(#stopImage #refreshImage #delete)
+		do: [ :aSelector |
+			| anOperation |
+			anOperation := aWorkSession perform: aSelector.
+			self assert: anOperation isDone description: [ aSelector , ': ' , anOperation summary ].
+			theSteps at: aSelector put: anOperation summary ].
+	self assert: aWorkSession directory exists not.
+	^ theSteps
+		at: 'vm' put: (aVm fullName allButFirst: aWorkSession directory fullName size);
+		yourself
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> linuxRunsTheLifecycle [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 the lifecycle runs on a Linux host as on macOS: Create finds the VM where Linux has it (bin/GlamorousToolkit-cli), and Stop, Refresh and Delete are done, on fakes'>
+	| theSteps |
+	theSteps := self lifecycleOn: (GtLHost named: 'Linux' architecture: 'x86_64').
+	self assert: (theSteps at: 'vm') equals: '/image/bin/GlamorousToolkit-cli'.
+	^ theSteps
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> macOSRunsTheLifecycle [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 the lifecycle runs on a macOS host: Create, Stop, Refresh and Delete are done, on fakes'>
+	| theSteps |
+	theSteps := self lifecycleOn: (GtLHost named: 'MacOS' architecture: 'aarch64').
+	self
+		assert: (theSteps at: 'vm')
+		equals: '/image/GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli'.
+	^ theSteps
+]
+
+{ #category : 'private' }
+GtLWorkbenchHostMatrixExamples >> requestIn: aWorkbench [
+	^ (GtLWorkSessionRequest
+		workbench: aWorkbench
+		profile: (aWorkbench profileNamed: 'Fake installation of the host'))
+		title: 'On the host';
+		useNoAgent;
+		yourself
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> windowsRefusesALaunchWhenItsPlanIsMade [
+	"A launch is planned from typed actions that name their host intent (Prepare launch writes scripts and hook commands), so on Windows New conversation is refused when its plan is made, with the host's text, and nothing runs."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Windows a launch of the agent is refused with the host''s text when its plan is made, and nothing runs'>
+	| aWorkSession aMacHost aCount anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self assert: aWorkSession stopAgent isDone.
+	aMacHost := aWorkSession environment host.
+	aCount := aWorkSession environment host processes commands size.
+	aWorkSession environment
+		host: (GtLFakeHost
+				on: GtLHost windows
+				processes: aWorkSession environment host processes).
+	[ anOperation := aWorkSession launchAgent: 'Explain BlElement' ]
+		ensure: [ aWorkSession environment host: aMacHost ].
+	self assert: anOperation isRefused.
+	self
+		assert: anOperation refusalReason
+		equals: 'Writing scripts and hook commands is not built for Windows yet: it needs a shell and its commands'.
+	self
+		assert: aWorkSession environment host processes commands size
+		equals: aCount.
+	self assert: aWorkSession currentRun hasEnded.
+	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> windowsRefusesTheLifecycleWithItsText [
+	"Stop, Stop without saving and Kill are asked of a running session, Refresh and both Deletes of a stopped one (stopped on macOS), so that each is refused by the host, not by its state. Create, Start, Stop, Stop without saving, Kill, Refresh and both Deletes are refused when their plan is made, by the intent of the first action the host has not built."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Windows Create, Stop, Stop without saving, Kill, Refresh, Delete and Delete with agent folder are refused with the host''s text, and nothing runs: each is refused when its plan is made'>
+	| aWorkbench aCreate aWorkSession aMacHost aWindowsHost aCount theRefusals aRefusalOf aStopping aDeleting |
+	aWorkbench := self workbenchOn: GtLHost windows.
+	aCreate := aWorkbench create: (self requestIn: aWorkbench).
+	self assert: aCreate isRefused.
+	self assert: aWorkbench environment host processes commands isEmpty.
+	aWorkSession := self createdOn: (GtLHost named: 'MacOS' architecture: 'aarch64').
+	aMacHost := aWorkSession environment host.
+	aWindowsHost := GtLFakeHost on: GtLHost windows processes: aWorkSession environment host processes.
+	aRefusalOf := [ :aSelector |
+		| anOperation |
+		aWorkSession environment host: aWindowsHost.
+		aCount := aWorkSession environment host processes commands size.
+		anOperation := aWorkSession perform: aSelector.
+		self assert: anOperation isRefused.
+		self assert: aWorkSession environment host processes commands size equals: aCount.
+		aWorkSession environment host: aMacHost.
+		aSelector -> anOperation refusalReason ].
+	theRefusals := OrderedCollection with: #create -> aCreate refusalReason.
+	#(#stopImage #stopImageWithoutSaving #killImage)
+		do: [ :aSelector | theRefusals add: (aRefusalOf value: aSelector) ].
+	self assert: aWorkSession stopImage isDone.
+	#(#refreshImage #delete #deleteWithAgentFolder)
+		do: [ :aSelector | theRefusals add: (aRefusalOf value: aSelector) ].
+	aStopping := 'Stopping an image is not built for Windows yet: it needs process identity, detaching and tree termination'.
+	aDeleting := 'Deleting a work session is not built for Windows yet: it needs process identity, detaching and tree termination'.
+	self
+		assert: (theRefusals collect: [ :each | each value ]) asArray
+		equals: {'Starting an image is not built for Windows yet: it needs process identity, detaching and tree termination'.
+				aStopping.
+				aStopping.
+				'Killing an image is not built for Windows yet: it needs process identity, detaching and tree termination'.
+				'Refreshing an agent image is not built for Windows yet: it needs junctions or hard links'.
+				aDeleting.
+				aDeleting}.
+	self assert: aWorkSession directory exists.
+	^ theRefusals
+]
+
+{ #category : 'private' }
+GtLWorkbenchHostMatrixExamples >> workbenchOn: aHost [
+	"A workbench in memory on fakes of aHost's system, with a profile whose installations aHost lays out."
+
+	| aFileSystem aWorkbench |
+	aFileSystem := FileSystem memory.
+	aWorkbench := GtLWorkbench
+			root: aFileSystem / 'workbench'
+			environment: (GtLWorkbenchExamples new
+					fakeEnvironmentWithHome: (aFileSystem / 'home') ensureCreateDirectory
+					on: aHost).
+	aWorkbench lepiterDatabase: LeDatabase new.
+	aWorkbench settings
+		agentLaunchTimeout: 1 second;
+		imageStartTimeout: 2 seconds;
+		channelTimeout: 300 milliSeconds.
+	aWorkbench
+		addProfile: (GtLWorkbenchProfile
+				name: 'Fake installation of the host'
+				description: 'For examples'
+				template: (GtLWorkbenchProfile
+						claudeInTerminalTemplateFrom: (self installationSourceOn: aHost))).
+	^ aWorkbench
+]

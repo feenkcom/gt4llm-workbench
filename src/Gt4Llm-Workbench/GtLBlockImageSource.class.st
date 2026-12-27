@@ -1,5 +1,9 @@
 "
-I provision with a block source [ :anImageDirectory :aStep | ... ]: a client's own mechanism, or fake installations in examples.
+I am an image source given as the Smalltalk source of a block that provides the installation: a client's own mechanism, or fake installations in examples.
+
+The block takes the image folder and the step: `[ :anImageDirectory :aStep | ... ]`.
+
+My plan fragment is one step ({{gtClass:GtLBlockImageSourceAction}}) that compiles the block when it runs and values it with the installation folder and the step. My record keeps the label, the version and the block's source, so a spec and a plan that hold me stay data. My persisted type is block; the request form does not edit me: a profile names me, and the form keeps me as the profile's image.
 "
 Class {
 	#name : 'GtLBlockImageSource',
@@ -27,15 +31,12 @@ GtLBlockImageSource class >> label: aLabel version: aVersion source: aBlockSourc
 		source: aBlockSource
 ]
 
-{ #category : 'steps' }
-GtLBlockImageSource >> addProvisioningStepsTo: anOperation for: aWorkSession [
-	(anOperation
-		addStep: self label
-		do: [ :aStep | 
-			(Smalltalk compiler evaluate: source)
-				value: aWorkSession installation directory
-				value: aStep ])
-		intent: 'runs the source''s own block on the installation folder'
+{ #category : 'provisioning' }
+GtLBlockImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner: aPlanner [
+	aPlanner
+		add: (GtLBlockImageSourceAction label: self label source: source)
+		to: aPlan
+		from: aFacts
 ]
 
 { #category : 'accessing' }

@@ -1,5 +1,7 @@
 "
-I am one permission request the agent of a live run, or one of its sub-agents, waits for, as the session image reports it: its request id, the title of the tool call it asks for, its options (GtLPermissionOption), who asks and the run that asked. The workbench answers me with one of my options (answerWith:) when no ACP tab is there to answer me; the answer goes to that run only.
+I am a permission request that the agent of a live ACP run, or one of its sub-agents, waits for: the tool call it asks for and the options it offers ({{gtClass:GtLPermissionOption}}).
+
+The workbench lists me from the agent image through the control channel ({{gtMethod:GtLWorkSession>>#pendingRequestsThen:}}), so that a request can be answered also when nobody sees the ACP tab, as in a headless image. The Permissions page ({{gtClass:GtLPermissionsPage}}) shows me with a button per option, and {{gtMethod:GtLPendingPermission>>#answerWith:}} makes the answer ({{gtClass:GtLPermissionAnswer}}). I keep the run that asked (launchId): the answer goes to that run only, and fails once that run has ended.
 "
 Class {
 	#name : 'GtLPendingPermission',

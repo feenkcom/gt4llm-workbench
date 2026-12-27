@@ -1,5 +1,7 @@
 "
-I am announced by a GtLConversationChat when its source changed; my aspect says what changed (#activity when the transcript was read, #status, #agent, …).
+I am the announcement that the source of a {{gtClass:GtLConversationChat}} changed.
+
+My aspect says what changed, as the work session announced it: #activity when the transcript was read, #status, #agent, #settings, …. The chat elements hear me and update only when what they show changed.
 "
 Class {
 	#name : 'GtLConversationChatChanged',

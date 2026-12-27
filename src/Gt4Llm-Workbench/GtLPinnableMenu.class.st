@@ -1,5 +1,7 @@
 "
-I make a work session's Lifecycle and Actions menus and the New session form pinnable like GT's context menus: a handle at the top middle detaches them into the space. A pinned menu shows the items as they were when it opened; an item still checks its gate when clicked, and an item that shows its plan first opens that plan, with Run, in the next pane.
+I make a work session's Lifecycle and Actions menus, and the New session form, pinnable like GT's context menus.
+
+Dragging the handle at the top middle detaches them into the space. {{gtMethod:GtLPinnableMenu class>>#decorate:for:}} decorates a work session's menu; {{gtMethod:GtLPinnableMenu class>>#makePinnable:menu:whenPinned:}} makes any dropdown content pinnable (the New session form of {{gtClass:GtLWorkSessionRequestElement}}). A pinned menu shows the items as they were when it opened, but an item still checks whether it is allowed when clicked. A pinned menu has no submenus, so an item that shows its plan first opens that plan, built at the click, with Run in the next pane.
 "
 Class {
 	#name : 'GtLPinnableMenu',
@@ -39,7 +41,7 @@ GtLPinnableMenu class >> openPlansOfPlanFirstItemsIn: aMenuItems of: aWorkSessio
 
 	| thePlanFirstActions |
 	thePlanFirstActions := Dictionary new.
-	aWorkSession actions
+	aWorkSession menuItems
 		do: [ :each | 
 			(each isAllowed and: [ each menuBehaviour = #showsItsPlan ])
 				ifTrue: [ thePlanFirstActions at: each menuItemId put: each ] ].

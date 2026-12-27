@@ -1,5 +1,9 @@
 "
-I am the merge rule of every object persisted in session.json (the descriptor, its conversations and their runs): when an object writes, the value on disk wins for a key unless this object changed that key since it read it. The keys are those of the objects' dictionaries (asDictionary), never a list kept by hand, so a key added later is merged too. Values are compared as JSON, as they are on disk.
+I am the merge rule of the objects persisted in `session.json`: the value on disk wins for a key unless the writer changed that key since it read it.
+
+The objects are the descriptor of a work session, its conversations and their runs.
+
+Several writers of the workbench image may write one descriptor; with me none loses another's change. The keys are those of the objects' dictionaries (asDictionary), so a key added later is merged too, and values are compared as JSON, as they are on disk ({{gtMethod:GtLPersistedMerge class>>#keysWhereDisk:changedOver:mine:}}). An object made since the read has no base, so all of it is its own. {{gtMethod:GtLWorkSession>>#mergeKeysFrom:}} applies me.
 "
 Class {
 	#name : 'GtLPersistedMerge',

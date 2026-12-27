@@ -1,5 +1,7 @@
 "
-I am an MCP tool of the manager that submits one registry kind to one work session, as the actions do, for a caller that cannot confirm: a plan that needs a confirmation is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason when the operation is refused or fails. One instance per kind, made by my class side: stopAgent (Stop agent), startWorkSession (Start image), updateImage and stopImage; my subclass GtLDeleteWorkSessionTool is deleteWorkSession.
+I am a workbench tool that submits one kind of operation to one work session: stopAgent, startWorkSession, updateImage or stopImage.
+
+My class side makes one instance per kind ({{gtMethod:GtLWorkSessionOperationTool class>>#stopAgent}}, {{gtMethod:GtLWorkSessionOperationTool class>>#startWorkSession}}, {{gtMethod:GtLWorkSessionOperationTool class>>#updateImage}}, {{gtMethod:GtLWorkSessionOperationTool class>>#stopImage}}), with its tool name, the key of the kind in the workbench's registry, and its description. I submit the kind as the work session's action does, but without a confirmation ({{gtMethod:GtLWorkSession>>#submitWithoutConfirmation:}}): a plan that needs one is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason. My subclass {{gtClass:GtLDeleteWorkSessionTool}} is deleteWorkSession.
 "
 Class {
 	#name : 'GtLWorkSessionOperationTool',
@@ -9,9 +11,9 @@ Class {
 		'toolName',
 		'toolDescription'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }

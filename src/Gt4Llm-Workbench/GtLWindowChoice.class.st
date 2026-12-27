@@ -1,5 +1,7 @@
 "
-I am one choice of the Window setting of a work session: A GT window, No window (open one later) or Headless (never a window), with my label, my caption and my summary in the form and the VM mode and initial worlds I persist. My class side is a closed catalogue (all, named:, closestTo:), not a registry of GtLFormChoices: I stand for the two spec fields vmMode and initialWorlds, which no client extends. The form, the request, the launch tool, Start with a GT window and the ACP launch mode ask me, so a wording or a new choice changes in one place.
+I am one choice of the Window setting of a work session: A GT window, No window (open one later) or Headless (never a window).
+
+I stand for two fields of the spec, the VM mode and the initial worlds ({{gtMethod:GtLWindowChoice>>#applyTo:}}), with the label, caption and summary the New session form shows. My class side is a closed list ({{gtMethod:GtLWindowChoice class>>#all}}, named:, and {{gtMethod:GtLWindowChoice class>>#closestTo:}}, which reads the choice back from a spec), not a registry a client extends, so a wording or a new choice changes in one place for the form, the request and the ACP launch mode. My Settings view shows what I persist.
 "
 Class {
 	#name : 'GtLWindowChoice',

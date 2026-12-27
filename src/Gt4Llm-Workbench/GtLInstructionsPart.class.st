@@ -1,5 +1,9 @@
 "
-I am the instructions part of an agent folder configuration: the text the agent kind writes to its instructions file, followed by the titles of the Lepiter pages the text links to as [[Page title]], which the agent reads in the image. With a page title, a request takes the text from that Lepiter page (GtLInstructionsPage) when it builds a spec; my text is then the page's text, and otherwise the fallback the page is created from.
+I am the instructions of an agent folder: the text of its instructions file (CLAUDE.md for Claude Code, AGENTS.md for Codex).
+
+My text may come from a Lepiter page named by its title ({{gtClass:GtLInstructionsPage}}): the spec ({{gtClass:GtLWorkSessionSpec}}) records the page's text at Create, and every start and Refresh configuration reads the page again ({{gtMethod:GtLInstructionsPart>>#resolvedIn:}}). While the Lepiter database has no page of that title, my own text is used; the request can create the page from it, so that the user edits the instructions in Lepiter from then on ({{gtMethod:GtLWorkSessionRequest>>#createInstructionsPage}}).
+
+The file holds my text, then the list of the Lepiter pages the text links to as [[Page title]], which the agent reads with the getLepiterPageContents tool of the image's MCP server ({{gtMethod:GtLInstructionsPart>>#fileText}}, my Instructions file view). I am written before the other parts, so a kind that writes rules as sections of the instructions file (Codex) appends them to my text. In an existing agent folder whose instructions file is the user's own, that file is kept as it is and I am not written; the New session form notes it.
 "
 Class {
 	#name : 'GtLInstructionsPart',
@@ -108,6 +112,11 @@ GtLInstructionsPart >> linkedPageTitles [
 			aTitle ifNotEmpty: [ theTitles addIfNotPresent: aTitle ] ].
 	^ theTitles asArray
 
+]
+
+{ #category : 'validating' }
+GtLInstructionsPart >> notesFor: aRequest [
+	^ (super notesFor: aRequest) , (self ownInstructionsFileNotesFor: aRequest)
 ]
 
 { #category : 'accessing' }

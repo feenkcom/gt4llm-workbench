@@ -1,5 +1,7 @@
 "
-I am one card of a work session's At a glance view: a title, one value, a line of detail and the object a click opens; a wide card also has a chart (a block answering its element), such as the context over time. Cards are made by class-side methods marked <gtLWorkSessionCard: priority> that take the work session and answer a card or nil, so a client package adds its own. A card method that fails answers a card that names the error and opens it.
+I am one card of a work session's At a glance view: a title, one figure, a line of detail and the object a click opens; a wide card also draws a chart, such as the context over time.
+
+Cards are made by class-side methods marked with the pragma gtLWorkSessionCard: and a priority, which take the work session and answer a card or nil ({{gtMethod:GtLWorkSessionCard class>>#cardsFor:}}), so a client package adds a card with a method of its own. A card method that fails gives a card that names the error and opens it, so one broken card never hides the others.
 "
 Class {
 	#name : 'GtLWorkSessionCard',
@@ -57,7 +59,7 @@ GtLWorkSessionCard class >> cardOf: aPragma for: aWorkSession [
 GtLWorkSessionCard class >> cardsFor: aWorkSession [
 	"The cards of every <gtLWorkSessionCard:> method of the image, by priority; a method answering nil adds no card."
 
-	^ (((Pragma allNamed: #gtLWorkSessionCard:)
+	^ ((((Pragma allNamed: #gtLWorkSessionCard:) reject: [ :aPragma | aPragma methodClass isObsolete ])
 		collect: [ :aPragma | self cardOf: aPragma for: aWorkSession ]
 		thenSelect: [ :each | each notNil ])
 		asSortedCollection: [ :a :b | a priority <= b priority ]) asArray
@@ -210,7 +212,8 @@ GtLWorkSessionCard class >> tokensCardFor: aWorkSession [
 				figure: (self compact: anActivity outputTokens)
 				detail: (anActivity totalTokens = 0
 						ifTrue: [ 'no tokens yet' ]
-						ifFalse: [ (self compact: anActivity totalTokens) , ' tokens in all (input and output), '
+						ifFalse: [ (self compact: anActivity totalTokens)
+								, ' tokens of the main conversation (input and output), '
 								, anActivity tokensByModel size printString , ' '
 								, ('model' asPluralBasedOn: anActivity tokensByModel size) ])
 				target: anActivity ]

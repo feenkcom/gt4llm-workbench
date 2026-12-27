@@ -1,5 +1,7 @@
 "
-I am one option a permission request of the agent offers, as ACP names it: its id, its name and its kind (allow_once, allow_always, reject_once or reject_always). The Permissions page shows me as a button; my id is what the answer gives back.
+I am one option of a permission request ({{gtClass:GtLPendingPermission}}) as ACP gives it: an id, a name and a kind (allow_once, allow_always, reject_once or reject_always).
+
+The Permissions page shows me as a button with my name; my id is what the answer sends back ({{gtMethod:GtLPendingPermission>>#answerWith:}}).
 "
 Class {
 	#name : 'GtLPermissionOption',

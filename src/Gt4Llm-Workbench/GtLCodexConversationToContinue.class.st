@@ -1,5 +1,9 @@
 "
-I am a conversation of a Codex home: its id, its title (from session_index.jsonl), its rollout sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl, the folder its session_meta recorded as its cwd and when it was updated. Create does not import me: the new work session's first run resumes me by id in the new agent folder (codex resume <id> -C <folder>, checked live), and Codex keeps appending to my rollout in the Codex home (GtLCodexAgentKind>>#importConversation:into:).
+I am a conversation of a Codex home that a new Codex work session can continue.
+
+I hold its rollout (Codex's transcript, `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`) and its title from session_index.jsonl.
+
+Create copies nothing ({{gtMethod:GtLCodexAgentKind>>#importConversation:into:}}): Codex finds a conversation by id in its home from any folder, so the new work session's first run resumes me by id in its agent folder (in a Terminal, `codex resume <id> -C <folder>`), and Codex keeps appending to my rollout where it is. A copy would be a second conversation with the same id. I am made from gt4llm's {{gtClass:GtLCodexStoredSession}}.
 "
 Class {
 	#name : 'GtLCodexConversationToContinue',
@@ -14,7 +18,7 @@ Class {
 
 { #category : 'instance creation' }
 GtLCodexConversationToContinue class >> fromStoredSession: aStoredSession codexHome: aDirectory [
-	"aStoredSession is gt4llm's GtLACPCodexStoredSession; its recorded folder is a disk reference, so only its path is kept. A session the index does not date is dated by its start."
+	"aStoredSession is gt4llm's GtLCodexStoredSession; its recorded folder is a disk reference, so only its path is kept. A session the index does not date is dated by its start."
 
 	^ self new
 		setId: aStoredSession sessionId

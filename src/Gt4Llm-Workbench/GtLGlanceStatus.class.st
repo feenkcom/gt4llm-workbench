@@ -1,5 +1,11 @@
 "
-I am the glance status of a work session, the one badge that the header, the Sessions list and the Table show, so that the user sees at once what a work session does and whether it needs them: busy, not probed, failed, incomplete (a creation that was cancelled or interrupted), not responding, starting, stopped, agent unknown, asked you, working, ready for input, done or idle, with a reason: the words the badge does not say, or none. I am derived from the work session's status (state, facts, agent state) and the transcript's running tool by my class-side rules, in order: the first that matches wins. Each kind has a reserved colour that no work session colour of the palette uses, and says which facts it is built from.
+I am the badge of a work session: one word that tells the user at once what the work session does and whether it needs them.
+
+The header, the Sessions list and the Table show me.
+
+My kinds ({{gtMethod:GtLGlanceStatus class>>#all}}, my Statuses view) are Busy, Not probed, Failed, Incomplete (a creation that was cancelled or interrupted), Not responding, Starting, Stopped, Agent unknown, Asked you, Working, Ready for input, Done and Idle, each with a reason: the words the badge does not say. I am derived from the work session's status ({{gtClass:GtLWorkSessionStatus}}) and the activity of its transcript (for the tool the agent runs, or a question it asks) by ordered rules ({{gtMethod:GtLGlanceStatus class>>#rules}}): the first that matches wins ({{gtMethod:GtLWorkSession>>#glanceStatus}}).
+
+Each kind has a colour of its own, which no work session colour of the palette uses, and says which facts it is built from.
 "
 Class {
 	#name : 'GtLGlanceStatus',
@@ -145,7 +151,7 @@ GtLGlanceStatus class >> incomplete [
 		key: #incomplete
 		label: 'Incomplete'
 		color: 'FACC15'
-		builtFrom: 'the state is Incomplete: the installation is not complete, as after a creation that was cancelled or interrupted (the step it stopped at, when this manager ran it)'
+		builtFrom: 'the state is Incomplete: the installation is not complete, as after a creation that was cancelled or interrupted (the step it stopped at, when this workbench image ran it)'
 ]
 
 { #category : 'instance creation' }

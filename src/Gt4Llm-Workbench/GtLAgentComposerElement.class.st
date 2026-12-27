@@ -1,5 +1,7 @@
 "
-I am the composer under a work session's chat, as the ACP chat has one: a prompt editor and Send (also Cmd+Enter), which continues the current conversation when the work session allows it, or else starts a new one (GtLWorkSession>>#agentLaunchChoices); the other launches are small buttons beside it. When no launch is allowed, Send is disabled and I say why.
+I am the composer under a work session's chat, as the ACP chat has one: a prompt editor and Send (also Cmd+Enter) that prompt the work session's agent.
+
+Send goes to {{gtMethod:GtLWorkSession>>#promptLaunch}}: it continues the current conversation when the work session allows it, else it starts a new one; its label says which. The other launches the work session offers now ({{gtMethod:GtLWorkSession>>#agentLaunchChoices}}, such as a new conversation on another MCP service of the agent image) are small buttons beside it. A send launches the agent as an operation of the work session ({{gtMethod:GtLWorkSession>>#launch:}}); the prompt is cleared unless the launch is refused, so a refused prompt is not lost. When no launch is allowed, Send is disabled and I say why and what unblocks it ({{gtMethod:GtLWorkSession>>#promptRefusalText}}), for example that the agent runs in its terminal. I follow the work session, so the choices change with its state.
 "
 Class {
 	#name : 'GtLAgentComposerElement',

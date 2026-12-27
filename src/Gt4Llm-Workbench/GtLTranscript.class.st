@@ -1,5 +1,13 @@
 "
-I am the transcript of one agent conversation: its file, the reader that reads it with all of its parse state, the GtLAgentActivity the reader fills, and the snapshot of that activity a manager persisted (session.json's activity key), which stands for the activity until I have read the file up to its end. Another file is another transcript: a conversation replaces me whole, never only my file. Only the monitor reads me (readWith:maxChunks:), under my lock, which a chat takes too (critical:); after a read that read something I announce a GtLTranscriptRead.
+I am the transcript of one agent conversation: its JSONL file, how much of the file was read, and the activity built from it.
+
+The monitor reads me as the file grows ({{gtMethod:GtLTranscript>>#readWith:maxChunks:}}). The agent kind makes gt4llm's entry reader for the agent's format ({{gtClass:GtLSessionEntryReader}}, {{gtMethod:GtLAgentKind>>#entryReaderFor:}}). The reader reads the appended chunks into entries, and a {{gtClass:GtLAgentActivityBuilder}} applies them to my {{gtClass:GtLAgentActivity}}. A file that was replaced or got shorter is read again from its start. After each read that found something I announce a {{gtClass:GtLTranscriptRead}}.
+
+Rules:
+- A Chat reads my turns in another process, under my lock ({{gtMethod:GtLTranscript>>#critical:}}). Each chunk is read and decoded outside the lock and only applied under it, so a Chat waits for one apply at most. Reads run one at a time, and I refuse a read from a process that holds my lock.
+- After the workbench image restarts, the snapshot it persisted (the activity key of session.json) stands for my activity until I have read the file to its end ({{gtMethod:GtLTranscript>>#isCatchingUp}}). A file that is gone never catches up, so its snapshot stays.
+- Another file is another transcript: a conversation replaces me whole, never only my file.
+- Some facts need the whole file and the sub-agents' files: the turns a rewind or a retry left off the latest branch, the content of a sub-agent, and the tokens with sub-agents. I read these through gt4llm's stored session of my file, only when a view asks and never on a monitor tick. This works for Claude Code only ({{gtMethod:GtLTranscript>>#storedSession}}): Codex or a third format has none of these facts, and its turns, tool calls and tokens come from its entries alone.
 "
 Class {
 	#name : 'GtLTranscript',
@@ -7,11 +15,17 @@ Class {
 	#instVars : [
 		'file',
 		'reader',
-		'activity',
+		'builder',
 		'snapshot',
+		'access',
 		'announcer',
 		'lastReadAt',
-		'access'
+		'longestApplyMs',
+		'reading',
+		'appliedOffset',
+		'holder',
+		'storedSession',
+		'branchMarks'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -25,7 +39,7 @@ GtLTranscript class >> on: aFileOrNil [
 
 { #category : 'accessing' }
 GtLTranscript >> activity [
-	^ activity
+	^ builder activity
 ]
 
 { #category : 'announcing' }
@@ -33,11 +47,26 @@ GtLTranscript >> announcer [
 	^ announcer ifNil: [ announcer := Announcer new ]
 ]
 
+{ #category : 'private' }
+GtLTranscript >> branchesUpTo: anOffset [
+	"The branches of my file (gt4llm's GtLClaudeCodeBranches) over its records up to the line that starts at anOffset, the last one my activity applied: the stored session's read to the end also reads a last line without its newline, which the monitor does not read yet."
+
+	| anEntries |
+	anEntries := self storedSession readEntries.
+	^ GtLClaudeCodeBranches
+		records: (anEntries records select: [ :each | each offset <= anOffset ])
+		entries: (anEntries entries select: [ :each | each record offset <= anOffset ])
+]
+
 { #category : 'reading' }
 GtLTranscript >> critical: aBlock [
-	"The monitor reads into my activity under this lock, one chunk at a time (readWith:maxChunks:); a chat that reads my turns in another process takes it too. The lock order is the work session's mutex, then this lock, never the reverse: under this lock nothing takes the work session's mutex (a chat's source answers its status, capabilities and current run without it)."
+	"The monitor reads into my activity under this lock, one chunk at a time (readWith:maxChunks:); a chat that reads my turns in another process takes it too. The lock order is the work session's mutex, then this lock, never the reverse: under this lock nothing takes the work session's mutex (a chat's source answers its status, capabilities and current run without it). I note the process that holds it, so that readWith:maxChunks: can refuse that process."
 
-	^ access critical: aBlock
+	^ access
+		critical: [ | aPrevious |
+			aPrevious := holder.
+			holder := Processor activeProcess.
+			aBlock ensure: [ holder := aPrevious ] ]
 ]
 
 { #category : 'testing' }
@@ -73,23 +102,32 @@ GtLTranscript >> gtTurnsFor: aView [
 		title: 'Turns';
 		priority: 20;
 		question: 'Which turns did the reader give, as the transcript shows them?';
-		object: [ activity ];
+		object: [ self activity ];
 		view: #gtTurnsFor:
 ]
 
 { #category : 'testing' }
 GtLTranscript >> isCatchingUp [
-	"Whether I stand for my file by the snapshot a manager persisted until I read the file up to its end, as after a restart of the manager."
+	"Whether I stand for my file by the snapshot a workbench image persisted until I read the file up to its end, as after a restart of the workbench image."
 
 	^ snapshot notNil and: [ self isCaughtUp not ]
 ]
 
 { #category : 'testing' }
 GtLTranscript >> isCaughtUp [
-	"Whether I have read my file up to its end; a file that is gone never catches up, so its snapshot stays."
+	"Whether my activity holds my file up to its end: the offset of the last chunk applied, set under my lock with that chunk. Between reading a chunk and applying it I am not caught up, so my title and the snapshot to write are still the snapshot's. A file that is gone never catches up, so its snapshot stays."
 
 	^ reader notNil
-		and: [ file notNil and: [ file exists and: [ reader remainingBytes = 0 ] ] ]
+		and: [ file notNil
+				and: [ file exists
+						and: [ appliedOffset notNil and: [ file size - appliedOffset <= 0 ] ] ] ]
+]
+
+{ #category : 'branches' }
+GtLTranscript >> isOnLatestBranch: anObject [
+	"Whether a turn, a text or a tool call of my activity is on the latest branch of my file, the one Claude Code resumes; what a rewind or a retry left is not."
+
+	^ (self objectsOffTheLatestBranch includes: anObject) not
 ]
 
 { #category : 'accessing' }
@@ -99,13 +137,44 @@ GtLTranscript >> lastReadAt [
 	^ lastReadAt
 ]
 
+{ #category : 'accessing' }
+GtLTranscript >> longestApplyMs [
+	"The longest time my lock was held to apply one chunk, the wait for the lock left out: what a chat may wait."
+
+	^ longestApplyMs ifNil: [ 0 ]
+]
+
+{ #category : 'branches' }
+GtLTranscript >> objectsOffTheLatestBranch [
+	"The turns, texts and tool calls of my activity that a rewind or a retry left. The latest branch is found over the records my activity holds, as the monitor read them (a last line without its newline is not read yet), from my file read to its end through the stored session. Only the records are taken under my lock; the file is read and the branch found outside it, once after each change of the file or of my activity, and kept until the next."
+
+	| aStamp theRecords anOffset theBranches theLeft |
+	(self storedSession isNil or: [ file exists not ])
+		ifTrue: [ ^ IdentitySet new ].
+	self
+		critical: [ aStamp := {file size.
+					file modificationTime.
+					self activity recordCount}.
+			theRecords := builder branchRecords copy.
+			anOffset := builder lastRecordOffset ].
+	(branchMarks notNil and: [ branchMarks key = aStamp ])
+		ifTrue: [ ^ branchMarks value ].
+	theLeft := IdentitySet new.
+	anOffset
+		ifNotNil: [ theBranches := self branchesUpTo: anOffset.
+			theRecords
+				keysAndValuesDo: [ :anObject :aRecord | (theBranches isRecordOnLatestBranch: aRecord) ifFalse: [ theLeft add: anObject ] ] ].
+	branchMarks := aStamp -> theLeft.
+	^ theLeft
+]
+
 { #category : 'printing' }
 GtLTranscript >> printOn: aStream [
 	aStream
 		nextPutAll: 'Transcript ';
 		nextPutAll: (file ifNil: [ '(no file yet)' ] ifNotNil: [ :aFile | aFile basename ]);
 		nextPutAll: ' · ';
-		print: activity turns size;
+		print: self turns size;
 		nextPutAll: ' turns · ';
 		nextPutAll: self progressText
 ]
@@ -136,43 +205,72 @@ GtLTranscript >> readAmountText [
 				humanReadableSISizeString
 ]
 
-{ #category : 'reading' }
-GtLTranscript >> readWith: anAgentKind maxChunks: aCount [
-	"Called by the monitor, or by a tool that shows a transcript without a work session, which calls me itself as often as it wants to follow the file. Reads at most aCount chunks of what was appended to my file into my activity, with the reader of anAgentKind, Claude Code's without one, taking my lock for one chunk at a time, so that a chat waits for one chunk at most. Answers whether anything was read, and then announces it."
-
-	| aChunks isRead |
+{ #category : 'private' }
+GtLTranscript >> readOnceWith: anAgentKind maxChunks: aCount [
+	| aChunks isRead isRestart |
 	file ifNil: [ ^ false ].
 	reader
-		ifNil: [ reader := anAgentKind
-					ifNil: [ GtLClaudeTranscriptReader on: file ]
-					ifNotNil: [ anAgentKind transcriptReaderFor: self ] ].
+		ifNil: [ self
+				reader: (anAgentKind
+						ifNil: [ GtLSessionEntryReader claudeCodeOn: file ]
+						ifNotNil: [ anAgentKind entryReaderFor: self ]) ].
 	aChunks := 0.
 	isRead := false.
+	isRestart := false.
 	[ aChunks < aCount
-		and: [ self critical: [ reader readInto: activity maxChunks: 1 ] ] ]
+		and: [ | aBatch isApplied anOffset |
+			aBatch := reader nextBatchMaxBytes: reader chunkSize.
+			anOffset := reader offset.
+			aBatch isRestart ifTrue: [ isRestart := true ].
+			isApplied := self
+					critical: [ | anApplied aStart |
+						aStart := Time millisecondClockValue.
+						anApplied := builder applyBatch: aBatch.
+						appliedOffset := anOffset.
+						longestApplyMs := self longestApplyMs
+								max: Time millisecondClockValue - aStart.
+						anApplied ].
+			isApplied ] ]
 		whileTrue: [ isRead := true.
-			aChunks := aChunks + 1 ].
+			aChunks := aChunks + 1.
+			Processor yield ].
 	isRead ifFalse: [ ^ false ].
 	lastReadAt := DateAndTime now.
-	self announcer
+	announcer
 		announce: (GtLTranscriptRead new
 				transcript: self;
+				isRestart: isRestart;
 				yourself).
 	^ true
 ]
 
+{ #category : 'reading' }
+GtLTranscript >> readWith: anAgentKind maxChunks: aCount [
+	"Called by the monitor, or by a tool that shows a transcript without a work session, which calls me itself as often as it wants to follow the file. Reads at most aCount chunks appended to my file into my activity, with the entry reader of anAgentKind (GtLAgentKind>>#entryReaderFor:), Claude Code's without one. Each chunk is read and decoded outside my lock and applied under it, so a chat waits for one apply at most. Reads are one at a time; a caller that holds my lock (critical:) must not read, so that is refused. Answers whether anything was read, and then announces it, saying whether the file was replaced."
+
+	holder == Processor activeProcess
+		ifTrue: [ ^ self
+				error: 'A transcript is never read while its lock is held (critical:): read first, then take the lock' ].
+	^ reading critical: [ self readOnceWith: anAgentKind maxChunks: aCount ]
+]
+
 { #category : 'accessing' }
 GtLTranscript >> reader [
-	"Made at the first read, by the agent kind (GtLAgentKind>>#transcriptReaderFor:); nil before."
+	"My file's entry reader (gt4llm's GtLSessionEntryReader), made at the first read by the agent kind (GtLAgentKind>>#entryReaderFor:); nil before."
 
 	^ reader
 ]
 
 { #category : 'accessing' }
-GtLTranscript >> reader: aTranscriptReader [
-	"The reader of my file, before the first read: readWith:maxChunks: makes the agent kind's; a caller may give its own, such as one with small chunks."
+GtLTranscript >> reader: anEntryReader [
+	"The entry reader of my file, before the first read: readWith:maxChunks: makes the agent kind's; a caller may give its own, such as one with small chunks."
 
-	reader := aTranscriptReader
+	reader := anEntryReader.
+	builder := (GtLAgentActivityBuilder
+			on: builder activity
+			format: anEntryReader formatName)
+			transcript: self;
+			yourself
 ]
 
 { #category : 'gt-extensions' }
@@ -182,28 +280,37 @@ GtLTranscript >> readingRows [
 		'Read' -> self progressText.
 		'Caught up' -> self isCaughtUp.
 		'Reader' -> reader.
-		'Turns' -> activity turns size.
-		'Records' -> activity recordCount.
-		'Malformed lines' -> activity malformedLines.
+		'Turns' -> self turns size.
+		'Records' -> self activity recordCount.
+		'Malformed lines' -> self activity malformedLines.
 		'Last read' -> lastReadAt.
+		'Longest apply under the lock (ms)' -> self longestApplyMs.
 		'Snapshot read back' -> snapshot.
 		'Snapshot in use'
 			-> ((snapshot notNil and: [ self isCaughtUp not ])
 					ifTrue: [ 'the one read back, until the file is read to its end' ]
 					ifFalse: [ 'the activity''s own' ]).
-		'Activity' -> activity}
+		'Activity' -> self activity}
 ]
 
 { #category : 'initialization' }
 GtLTranscript >> setFile: aFileOrNil [
 	file := aFileOrNil.
-	activity := GtLAgentActivity new.
-	access := Mutex new
+	builder := (GtLAgentActivityBuilder
+			on: (GtLAgentActivity new
+					transcript: self;
+					yourself)
+			format: #claudeCode)
+			transcript: self;
+			yourself.
+	access := Mutex new.
+	reading := Mutex new.
+	announcer := Announcer new
 ]
 
 { #category : 'accessing' }
 GtLTranscript >> snapshot [
-	"What a manager persisted of my activity (session.json's activity key), or nil."
+	"What a workbench image persisted of my activity (session.json's activity key), or nil."
 
 	^ snapshot
 ]
@@ -217,20 +324,83 @@ GtLTranscript >> snapshot: aDictionaryOrNil [
 GtLTranscript >> snapshotToWrite [
 	"What session.json keeps of my activity: the snapshot read back until I read my file up to its end, then my activity's own; nil before I read anything of a file whose snapshot I do not have."
 
-	(snapshot notNil and: [ self isCaughtUp not ]) ifTrue: [ ^ snapshot ].
-	^ reader ifNotNil: [ activity snapshot ]
+	self isCatchingUp ifTrue: [ ^ snapshot ].
+	^ reader ifNotNil: [ self activity snapshot ]
+]
+
+{ #category : 'sub-agents' }
+GtLTranscript >> storedSession [
+	"gt4llm's stored session of my file (a GtLClaudeCodeStoredSession, made from the file without reading a store), taken when a view needs what only the whole file and its sub-agents' files tell: the latest branch, a sub-agent's content, the tokens with sub-agents. Nil without a file, and for another format than Claude Code's."
+
+	(file isNil or: [ builder format ~= #claudeCode ]) ifTrue: [ ^ nil ].
+	^ storedSession ifNil: [ storedSession := GtLClaudeCodeStoredSession on: file ]
+]
+
+{ #category : 'sub-agents' }
+GtLTranscript >> subagentCallsWithoutSidecar [
+	"The sub-agent calls whose file is gone (Claude Code deletes them after its cleanup period): their tokens are not in tokensByModelWithSubagents."
+
+	^ self storedSession
+		ifNil: [ #() ]
+		ifNotNil: [ :aSession | aSession subagentCallsWithoutSidecar ]
+]
+
+{ #category : 'accessing' }
+GtLTranscript >> subagentEntriesByAgentOfCall: aToolUseId [
+	"subagentEntriesOfCall: with the sub-agent that wrote each entry: its file (gt4llm's GtLClaudeCodeSubagentSession) -> the entry, and nil -> the entry for an inline side chain, which names no file."
+
+	| theSessions |
+	theSessions := self subagentSessionsOfCall: aToolUseId.
+	theSessions
+		ifNotEmpty: [ ^ theSessions
+				flatCollect: [ :aSession | aSession readEntries conversationEntries collect: [ :each | aSession -> each ] ] ].
+	^ (self subagentEntriesOfCall: aToolUseId) collect: [ :each | nil -> each ]
+]
+
+{ #category : 'sub-agents' }
+GtLTranscript >> subagentEntriesOfCall: aToolUseId [
+	"What the sub-agents of a call did: the entries of their own files, else of its inline side chain in my file (older Claude Code); empty when neither is there. Both are shown as a plain view of a conversation shows them (gt4llm's GtLSessionEntries>>#isConversationEntry:)."
+
+	| theSessions |
+	theSessions := self subagentSessionsOfCall: aToolUseId.
+	theSessions
+		ifNotEmpty: [ ^ theSessions flatCollect: [ :each | each readEntries conversationEntries ] ].
+	^ self storedSession
+		ifNil: [ #() ]
+		ifNotNil: [ :aSession | 
+			| anEntries |
+			anEntries := aSession readEntries.
+			(anEntries subagentEntriesOfCall: aToolUseId)
+				select: [ :each | anEntries isConversationEntry: each ] ]
+]
+
+{ #category : 'sub-agents' }
+GtLTranscript >> subagentSessionsOfCall: aToolUseId [
+	"The files of the sub-agent a call started (one for an Agent call, a workflow's several), empty when there are none."
+
+	^ self storedSession
+		ifNil: [ #() ]
+		ifNotNil: [ :aSession | aSession subagentSessionsOfCall: aToolUseId ]
 ]
 
 { #category : 'accessing' }
 GtLTranscript >> title [
-	"The agent's title: from the snapshot of the last manager until I read my file up to its end."
+	"The agent's title: from the snapshot of the last workbench image until I read my file up to its end."
 
-	^ (snapshot notNil and: [ self isCaughtUp not ])
-		ifTrue: [ snapshot at: 'title' ifAbsent: [ activity title ] ]
-		ifFalse: [ activity title ]
+	^ self isCatchingUp
+		ifTrue: [ snapshot at: 'title' ifAbsent: [ self activity title ] ]
+		ifFalse: [ self activity title ]
+]
+
+{ #category : 'sub-agents' }
+GtLTranscript >> tokensByModelWithSubagents [
+	"The tokens of the conversation with its sub-agents, per model, as Claude Code's session totals count them: the main conversation's requests, its inline side chains and every sub-agent file's own requests, nested ones too, each request once. Nil for another format than Claude Code's."
+
+	^ self storedSession
+		ifNotNil: [ :aSession | aSession tokenCountsByModelWithSubagents ]
 ]
 
 { #category : 'accessing' }
 GtLTranscript >> turns [
-	^ activity turns
+	^ self activity turns
 ]

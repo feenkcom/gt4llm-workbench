@@ -1,9 +1,18 @@
 "
-I am how the agent of a work session is run and controlled: in a Terminal window, as a detached process, through ACP inside the session image, or not at all (GtLNoAgentLaunchMode). I give the steps that start and stop a run and, where my capabilities allow, the steps that prompt the live run or answer its permission requests. I decide whether a conversation's id is given before the launch or captured from the agent, probe a run's liveness (alive, gone or unknown: only gone ends a run), and stop what a launch started when it ends without a started run (abandon:in:after:).
+I am the run mode of a work session's agent: where and how its runs are launched and controlled.
+
+The run modes are Terminal ({{gtClass:GtLTerminalLaunchMode}}), ACP inside the agent image ({{gtClass:GtLAcpLaunchMode}}), a detached process ({{gtClass:GtLDetachedLaunchMode}}) and no agent ({{gtClass:GtLNoAgentLaunchMode}}). Each one:
+- adds the plan steps that start a run ({{gtMethod:GtLAgentLaunchMode>>#addStartActionsTo:launchStep:host:}}) and stops a live run ({{gtMethod:GtLAgentLaunchMode>>#stop:in:}})
+- says what else it can do ({{gtMethod:GtLAgentLaunchMode>>#capabilities}}): continue a conversation, send a prompt into the live run, answer its permission requests
+- probes a run's liveness ({{gtMethod:GtLAgentLaunchMode>>#livenessOf:in:}}): alive, gone or unknown; only gone ends a run
+- stops what a launch started outside its operation when the launch ends without a started run ({{gtMethod:GtLAgentLaunchMode>>#abandon:in:after:}})
+- decides, with the agent kind, whether a conversation's id is given before the launch or captured from the agent ({{gtMethod:GtLAgentLaunchMode>>#identityModeFor:}})
+
+A request chooses me apart from the agent kind ({{gtMethod:GtLWorkSessionRequest>>#useLaunchMode:}}); the form and the tools call me the run mode.
 "
 Class {
 	#name : 'GtLAgentLaunchMode',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
@@ -38,36 +47,35 @@ GtLAgentLaunchMode >> abandon: aRun in: aWorkSession after: anOperation [
 
 { #category : 'agent' }
 GtLAgentLaunchMode >> acpToolCallSourceFor: aToolUseId in: aWorkSession [
-	"Only an ACP session has tool calls of its own in the session image."
+	"Only an ACP session has tool calls of its own in the agent image."
 
 	^ nil
 ]
 
 { #category : 'permissions' }
-GtLAgentLaunchMode >> addAnswerPermissionStepsTo: anOperation for: aWorkSession answer: anAnswer [
+GtLAgentLaunchMode >> addAnswerActionsTo: aPlan answer: anAnswer host: aHost [
 	"Only sent when the capability canAnswerPermissions is true."
 
 	self error: self label , ' cannot answer the agent from the workbench'
 ]
 
-{ #category : 'windows' }
-GtLAgentLaunchMode >> addOpenGtWindowStepsTo: anOperation for: aWorkSession [
-	"When the user opens a GT window of a running image (Open a GT window): the steps that show the run's own tools there. None by default."
+{ #category : 'launching' }
+GtLAgentLaunchMode >> addOpenGtWindowActionsTo: aPlan host: aHost [
+	"When the user opens a GT window of a running image (Open a GT window): the actions that show the run's own tools there. None by default."
 
 	
 ]
 
 { #category : 'launching' }
-GtLAgentLaunchMode >> addPromptStepsTo: anOperation for: aWorkSession run: aRun prompt: aString [
-	"Only sent when canPromptTheLiveRun:in: answers true."
+GtLAgentLaunchMode >> addPromptActionsTo: aPlan run: aRun prompt: aDictionary host: aHost [
+	"Only sent when canPromptTheLiveRun:in: answers true. aDictionary is the prompt as the plan holds it (GtLAgentPromptAction)."
 
 	self error: self label , ' cannot give a prompt to a live run'
-
 ]
 
 { #category : 'launching' }
-GtLAgentLaunchMode >> addStartStepsTo: anOperation for: aWorkSession run: aRun [
-	"The steps that start the agent for the pending run aRun; the last one records its outcome (started with an identity, failed, timed out). The core marks a run still pending at the end as failed."
+GtLAgentLaunchMode >> addStartActionsTo: aPlan launchStep: anIndex host: aHost [
+	"The actions that start the agent for the pending run that the step anIndex of aPlan prepares (its output launchId); the last one records its outcome (started with an identity, failed, timed out). The run's Prepare launch records a run still pending at the end as failed."
 
 	self subclassResponsibility
 ]
@@ -248,6 +256,7 @@ GtLAgentLaunchMode >> writeMcpConfigurationOf: aRun in: aWorkSession [
 
 	(aWorkSession spec agentKind mcpConfigurationFor: aRun in: aWorkSession)
 		ifNotNil: [ :aConfiguration | 
-			(GtLAtomicFile on: (aWorkSession mcpConfigurationFileOf: aRun))
-				writeJson: aConfiguration ]
+			aWorkSession environment host
+				writeJson: aConfiguration
+				to: (aWorkSession mcpConfigurationFileOf: aRun) ]
 ]

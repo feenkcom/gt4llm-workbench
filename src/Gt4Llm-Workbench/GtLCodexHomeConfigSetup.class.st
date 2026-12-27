@@ -1,5 +1,7 @@
 "
-I leave the model, the reasoning effort and the provider to the config.toml of my Codex home: the workbench passes no model flag and writes no model key. The approvals and the sandbox are still the request's.
+I am the sign-in type Model from the Codex home: the config.toml of my Codex home decides the model, the reasoning effort and the provider.
+
+The workbench passes no model and no effort and writes no effort key into the agent folder ({{gtMethod:GtLCodexHomeConfigSetup>>#passesModelSettings}}), and a note says so. The approvals and the sandbox are still the request's, passed at every launch. I offer no login. My name in the form, in the setting codexSignInTypes and as a record type is codexHome.
 "
 Class {
 	#name : 'GtLCodexHomeConfigSetup',
@@ -18,13 +20,6 @@ GtLCodexHomeConfigSetup class >> formLabel [
 { #category : 'persistence' }
 GtLCodexHomeConfigSetup class >> jsonType [
 	^ 'codexHome'
-]
-
-{ #category : 'persistence' }
-GtLCodexHomeConfigSetup class >> jsonTypeAliases [
-	"The type was agentFolder in earlier versions, though it never read the agent folder."
-
-	^ #('agentFolder')
 ]
 
 { #category : 'accessing' }

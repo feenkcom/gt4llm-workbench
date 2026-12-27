@@ -1,5 +1,21 @@
 "
-I am one work session, a row of the workbench list, identified by my folder: one installation and its image controller, my services and my agent part (GtLWorkSessionAgent), made from a resolved spec. My operations come from the workbench's registry; my queue admits them only when my status allows them, the lease is held and the capacity has a place. My mutex is shared by my operations and the monitor, and the descriptor is written under it; once my folder went to trash nothing is written any more. My status is derived from the cached facts the monitor probed; destructive steps check fresh state themselves.
+I am one work session of a workbench: one task with its own agent image and, usually, its own coding agent.
+
+I am one row of the workbench's list, identified by my folder under the root's `sessions/`. I am made from a resolved spec ({{gtClass:GtLWorkSessionSpec}}) at Create, and read back from my descriptor, `session.json` ({{gtClass:GtLWorkSessionDescriptor}}), at every scan. I hold my image's installation and its controller ({{gtClass:GtLImageController}}), my services ({{gtClass:GtLWorkSessionService}}), my agent part with its conversations and runs ({{gtClass:GtLWorkSessionAgent}}), my queue of operations, the facts the monitor probed and my journal.
+
+My folders:
+- my session folder, `sessions/<name>/` under the root: my `session.json`, `journal.jsonl` and `logs/`;
+- my installation, the GT image my agent image runs from, by default `image/` in my session folder ({{gtClass:GtLImageSource}} provides it);
+- the agent folder, where the agent runs and reads its instructions, by default under the root's `agents/` ({{gtClass:GtLAgentFolderPolicy}});
+- the agent's own folder, the Claude folder of Claude Code or the home of Codex, with its login and transcripts ({{gtClass:GtLAgentSetup}});
+- the agent home, the home folder the agent runs with, by default that of the account the image runs as; `~` in a folder the user types means it.
+
+How to use me:
+- everything that changes me is an operation of a kind of the workbench's registry, submitted through my queue: {{gtMethod:GtLWorkSession>>#submitOperation:}}, or the messages that name one, such as startImage, shutdown, {{gtMethod:GtLWorkSession>>#sendPrompt:}} and delete; each answers the operation, never a remote result. My Menu items view says which kinds my state allows now, and why the others are refused;
+- {{gtMethod:GtLWorkSession>>#status}} is derived from the facts the monitor cached ({{gtClass:GtLWorkSessionStatus}}); a script waits for a state with {{gtMethod:GtLWorkSession>>#waitUntilState:within:}};
+- my title is the user's title, else the agent's (its rename, then its AI title), else the first prompt, else my name; only the user's title is persisted, set by {{gtMethod:GtLWorkSession>>#rename:}}.
+
+My mutex is shared by my operations and the monitor, and my descriptor is written under it, merged per key with what another writer wrote ({{gtClass:GtLPersistedMerge}}). Destructive steps check fresh state themselves: when they run, they read the folders and processes again instead of trusting the facts the monitor cached. Once my folder went to the trash, nothing of mine is written any more.
 "
 Class {
 	#name : 'GtLWorkSession',
@@ -31,13 +47,17 @@ Class {
 		'mutex',
 		'deletion',
 		'descriptorStamp',
-		'journal',
-		'resolvedConfigurationParts',
 		'probesStarted',
 		'endsAwaitingAProbe',
 		'endsMutex',
 		'probeFailure',
-		'chat'
+		'chat',
+		'operationTarget',
+		'stateLines',
+		'lifecycleHookProblems',
+		'failedHookActions',
+		'readOwnMcpServers',
+		'replacement'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -84,6 +104,13 @@ GtLWorkSession class >> imageUnblockingOperations [
 		yourself
 ]
 
+{ #category : 'naming' }
+GtLWorkSession class >> mcpServiceNameAfter: aCount [
+	"The name of the MCP service added after aCount of them."
+
+	^ 'mcp-' , (aCount + 1) printString
+]
+
 { #category : 'instance creation' }
 GtLWorkSession class >> newIn: aWorkbench spec: aSpec title: aString [
 	^ self new
@@ -99,6 +126,7 @@ GtLWorkSession class >> problemRowIn: aWorkbench directory: aDirectory problem: 
 		spec: GtLWorkSessionSpec new
 		title: aDirectory basename)
 		setName: aDirectory basename created: nil;
+		directory: aDirectory;
 		addProblem: aString;
 		yourself
 ]
@@ -110,12 +138,11 @@ GtLWorkSession class >> unreadableDescriptorText [
 	^ 'The work session''s session.json cannot be read, so its agent and its conversation are not known'
 ]
 
-{ #category : 'accessing' }
-GtLWorkSession >> actions [
-	"One action per kind that a state can allow, allowed now or not: every such kind has an entry point. Create makes a new work session and is never an action of one."
+{ #category : 'operations' }
+GtLWorkSession >> acceptAsIsOf: anOperation [
+	"Accept as is of anOperation (its pending undo is dropped, nothing runs), as an operation of mine to show and submit (repairOperation:)."
 
-	^ workbench registry gatedKinds asArray
-		collect: [ :each | GtLWorkSessionAction kind: each workSession: self ]
+	^ self repairOperation: (anOperation acceptAsIsPlanOn: self operationTarget)
 ]
 
 { #category : 'accessing' }
@@ -157,15 +184,25 @@ GtLWorkSession >> activityOverviewRows [
 
 { #category : 'image' }
 GtLWorkSession >> addMcpService [
+	"One more MCP service, named after the ones the spec has; Start MCP server adds it this way in its plan (GtLStartMcpServerPlanner)."
+
+	^ self
+		addMcpServiceNamed: (self class mcpServiceNameAfter: (spec services count: [ :each | each isMcp ]))
+]
+
+{ #category : 'image' }
+GtLWorkSession >> addMcpServiceNamed: aName [
+	"One more MCP service with a free port, and its startup step before the steps that write the agent configuration, so its entries name the port it binds."
+
 	| aServiceSpec aService |
 	aServiceSpec := GtLServiceSpec mcp
-			name: 'mcp-' , ((services count: [ :each | each spec isMcp ]) + 1) printString;
+			name: aName;
 			port: (workbench portAllocator nextFreePortOfKind: #mcp for: name);
 			yourself.
 	workbench portAllocator reserve: aServiceSpec port for: name.
 	spec services: (spec services copyWith: aServiceSpec).
 	spec
-		addStartupStepBeforeAgentConfiguration: (GtLStartMcpServerStep new
+		addStartupStepBeforeAgentConfiguration: (GtLStartMcpServerAction new
 				serviceName: aServiceSpec name;
 				yourself).
 	aService := GtLWorkSessionService spec: aServiceSpec.
@@ -210,6 +247,30 @@ GtLWorkSession >> agent [
 	^ agent
 ]
 
+{ #category : 'problems' }
+GtLWorkSession >> agentConfigurationFailure [
+	"The message of the agent image's failed write of the agent configuration in its current status: the step of the built-in writer (GtLWriteAgentConfigurationAction class>>#builtInLabel), which is not fatal, so the image is ready; nil when it wrote it, or wrote none. A client's writer step is not the workbench's configuration. Once the writer step is done, an agent folder that lacks the agent image's MCP server is that problem too (GtLMcpDelivery>>#imageServerProblemIn:)."
+
+	| aLabel aStep |
+	aLabel := GtLWriteAgentConfigurationAction builtInLabel.
+	aStep := ((facts ifNotNil: [ :theFacts | theFacts imageStatus ])
+			ifNil: [ ^ nil ]) steps
+			detect: [ :each | (each at: 'label' ifAbsent: [ '' ]) = aLabel ]
+			ifNone: [ ^ nil ].
+	(aStep at: 'state' ifAbsent: [ nil ]) = 'failed'
+		ifTrue: [ ^ (aStep at: 'message' ifAbsent: [ 'the agent image did not write it' ])
+				asString ].
+	(aStep at: 'state' ifAbsent: [ nil ]) = 'done' ifFalse: [ ^ nil ].
+	^ spec agentKind
+		ifNotNil: [ :anAgentKind | anAgentKind mcpDelivery imageServerProblemIn: self ]
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> agentConfigurationProblem [
+	^ self agentConfigurationFailure
+		ifNotNil: [ :aMessage | 'Agent configuration: ' , aMessage ]
+]
+
 { #category : 'agent' }
 GtLWorkSession >> agentEnvironmentEntries [
 	^ workbench agentEnvironmentEntriesFor: spec
@@ -223,6 +284,22 @@ GtLWorkSession >> agentFolder [
 { #category : 'agent' }
 GtLWorkSession >> agentHome [
 	^ workbench agentHomeIn: self resolvedAgentEnvironment
+]
+
+{ #category : 'image' }
+GtLWorkSession >> agentImageCode [
+	"What the workbench image knows of the workbench code of the image: the status of its last start that ran, else what the image source says before a start."
+
+	self imageController readImageStatus
+		ifNotNil: [ :aStatus | aStatus isFailed ifFalse: [ ^ GtLAgentImageCode fromStatus: aStatus ] ].
+	^ (spec notNil and: [ spec imageSource notNil ])
+		ifTrue: [ spec imageSource agentImageCodeIn: workbench ]
+		ifFalse: [ GtLAgentImageCode unknown: 'the work session has no image source' ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSession >> agentImageCodeText [
+	^ spec codePolicy label , ': ' , self agentImageCode description
 ]
 
 { #category : 'accessing' }
@@ -364,6 +441,8 @@ GtLWorkSession >> applyDescriptor: aDescriptor [
 	agent := anAgent.
 	services := theServices.
 	lastOutcome := aLastOutcome.
+	setupResult := aDescriptor setupResult.
+	imageController startOperation: aDescriptor startOperation.
 	portPlan := aDescriptor portPlan.
 	problems := (aDescriptor allProblems , theIdentityProblems , self specProblems)
 			asOrderedCollection
@@ -371,7 +450,7 @@ GtLWorkSession >> applyDescriptor: aDescriptor [
 
 { #category : 'descriptor' }
 GtLWorkSession >> asDescriptor [
-	"The spec and the appearance are copies: the descriptor is the base of the next merge and must not change when this object changes them in place. The hook registry is named for the session image, which may write the workbench's hooks itself, and so are the configuration parts as last resolved."
+	"The spec and the appearance are copies: the descriptor is the base of the next merge and must not change when this object changes them in place. The hook registry is named for the agent image, which may write the workbench's hooks itself, and so are the configuration parts as last resolved, and the Start that started the image last (startOperation), which the agent image names as the cause of its status."
 
 	^ GtLWorkSessionDescriptor new
 		directory: self directory;
@@ -382,7 +461,7 @@ GtLWorkSession >> asDescriptor [
 		spec: (GtLWorkSessionSpec fromDictionary: spec asDictionary);
 		installation: (installation
 				ifNil: [ OrderedDictionary new ]
-				ifNotNil: [ installation persistedInstallation asDictionary ]);
+				ifNotNil: [ installation asDictionary ]);
 		imageProcess: imageController record;
 		conversations: (self conversations collect: [ :each | each asDictionary ]);
 		appearance: (appearance
@@ -392,10 +471,47 @@ GtLWorkSession >> asDescriptor [
 						at: 'summary' put: lastOutcome;
 						yourself ]);
 		portPlan: portPlan;
+		setupResult: setupResult;
+		startOperation: imageController startOperation;
 		hookRegistry: workbench layout registryDirectory fullName;
-		resolvedConfigurationParts: resolvedConfigurationParts;
 		unknownKeysFrom: descriptor;
 		yourself
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> askLifecycleHooks [
+	"Each hook asked once at each of its entry points: only where it signals is kept."
+
+	| theProblems addAll |
+	theProblems := OrderedCollection new.
+	addAll := [ :aHook :theEntries :aBlock | 
+		aHook isResolved
+			ifFalse: [ theProblems add: (GtLLifecycleHookProblem unreadable: aHook) ]
+			ifTrue: [ theEntries
+					do: [ :anEntry | 
+						(GtLLifecycleHookProblem
+							of: aHook
+							at: anEntry
+							asking: [ aBlock value: aHook value: anEntry ])
+							ifNotNil: [ :aProblem | theProblems add: aProblem ] ] ] ].
+	spec lifecycleHooks
+		do: [ :aHook | 
+			addAll
+				value: aHook
+				value: GtLLifecycleHook points , #(#imageArguments #prompt)
+				value: [ :each :anEntry | 
+					anEntry = #imageArguments
+						ifTrue: [ each imageArgumentsFor: self ]
+						ifFalse: [ anEntry = #prompt
+								ifTrue: [ each promptFor: '' given: self ]
+								ifFalse: [ each actionsAt: anEntry for: self ] ] ] ].
+	spec preCopyHooks
+		do: [ :aHook | 
+			addAll
+				value: aHook
+				value: #(#beforeCopy)
+				value: [ :each :anEntry | each actionsAt: anEntry for: self ] ].
+	^ theProblems asArray
 ]
 
 { #category : 'agent' }
@@ -409,8 +525,10 @@ GtLWorkSession >> awaitsCapturedIdentity [
 
 { #category : 'deleting' }
 GtLWorkSession >> beDeletedBy: aDeletion [
+	"From the commit point of a Delete on (its move to trash, or the trash sweep's finish of it): my journal is never written again, even if a folder of its name comes back (GtLJournal>>#targetDeleted)."
+
 	deletion := aDeletion.
-	self journal close
+	self journal targetDeleted
 ]
 
 { #category : 'steps' }
@@ -419,6 +537,34 @@ GtLWorkSession >> beginProvisioning: aStep [
 	self writeDescriptor.
 	aStep
 		message: installation directory fullName , ' is incomplete until the last step'
+]
+
+{ #category : 'image' }
+GtLWorkSession >> beginReplacingInstallationBy: anInstallation in: aStep [
+	"A Refresh or Update provisions anInstallation in image.new: the steps of its operation see it (installationIn:), nothing else does."
+
+	replacement := aStep operation -> anInstallation
+]
+
+{ #category : 'status' }
+GtLWorkSession >> busyOperation [
+	"What holds me: the operation the runner admitted on my target, or one read back from another workbench image that still runs on it there, or may (GtLTarget>>#runningElsewhere). Read without the runner's lock, as the monitor and the gates read it, so an action is not offered and then refused."
+
+	^ queue current ifNil: [ self operationTarget runningElsewhere ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> callsText: theToolCalls of: anOwnServer [
+	"How often the agent called anOwnServer, one of theToolCalls of outside servers (toolCallsOfOutsideServers), for the MCP servers view."
+
+	| aCount |
+	aCount := theToolCalls
+			count: [ :each | 
+				(GtLAgentOwnMcpServer normalizedName: each serverName)
+					= anOwnServer normalizedName ].
+	aCount = 0 ifTrue: [ ^ '' ].
+	^ ' · called ' , aCount printString
+		, (aCount = 1 ifTrue: [ ' time' ] ifFalse: [ ' times' ])
 ]
 
 { #category : 'api' }
@@ -486,9 +632,9 @@ GtLWorkSession >> changeClaudeSettings: aClaudeCodeSettings [
 	^ self changeAgentSettings: aClaudeCodeSettings
 ]
 
-{ #category : 'code sync' }
-GtLWorkSession >> changeCodeSyncTo: aCodeSync [
-	spec codeSync: aCodeSync specCopy.
+{ #category : 'code policy' }
+GtLWorkSession >> changeCodePolicyTo: aCodePolicy [
+	spec codePolicy: aCodePolicy specCopy.
 	self writeDescriptor
 ]
 
@@ -547,9 +693,20 @@ GtLWorkSession >> chatRun [
 	^ self currentRun
 ]
 
-{ #category : 'operations' }
-GtLWorkSession >> childrenStoppedBy: anOperation [
-	imageController forgetDeadProcess
+{ #category : 'creating' }
+GtLWorkSession >> chooseNameWith: aNamingPolicy title: aTitle in: aStep [
+	"I am named before my folder is made, so every line of my Create from here on names me: a Create cut while it makes my folder is one of my operations, which Undo and Retry find. The name is free on disk and among the work sessions of my workbench, which another Create may have named and not made the folder of yet: the names are chosen one at a time."
+
+	| aName |
+	aStep environment runner
+		critical: #chooseSessionName
+		during: [ aName := aNamingPolicy
+					folderNameFor: aTitle
+					in: workbench layout
+					environment: self environment
+					taken: [ :each | workbench workSessions anySatisfy: [ :aWorkSession | aWorkSession ~~ self and: [ aWorkSession name = each ] ] ].
+			self setName: aName created: self now ].
+	aStep message: aName
 ]
 
 { #category : 'agent' }
@@ -559,12 +716,22 @@ GtLWorkSession >> claudeAgentKind [
 	^ spec agentKind ifNotNil: [ :aKind | aKind claudeAgentKind ]
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> commitReplacementBy: anOperation [
+	"The swap of anOperation: its new installation becomes mine."
+
+	(replacement notNil and: [ replacement key == anOperation ])
+		ifFalse: [ ^ self error: 'no new image of this operation to swap in' ].
+	installation := replacement value.
+	replacement := nil
+]
+
 { #category : 'agent' }
 GtLWorkSession >> configurationRecord [
-	"The record of the agent folder that holds what this work session's configuration writes there, as its writer says (GtLAgentConfigurationSource); nil without an agent folder."
+	"The record of the agent folder that holds what the workbench's own configuration writes there: the agent image's record of this work session and the built-in writer; nil without an agent folder."
 
 	^ agentFolder
-		ifNotNil: [ :aFolder | spec agentConfigurationSource configurationRecordIn: aFolder of: self ]
+		ifNotNil: [ :aFolder | aFolder imageRecordFor: name writer: GtLWorkbenchConfigurationWriter jsonType ]
 ]
 
 { #category : 'agent' }
@@ -646,23 +813,26 @@ GtLWorkSession >> conversationsText [
 ]
 
 { #category : 'creating' }
-GtLWorkSession >> createFolderWith: aNamingPolicy title: aTitle step: aStep [
-	"The ports are allocated before the folder counts as created: when the ranges have no free port, the empty folder is removed, so nothing is left behind."
+GtLWorkSession >> createFolderIn: aStep [
+	"My folder, under the name I was given (chooseNameWith:title:in:). It is made exclusively under that name in the root's creating folder, gets its ports and its session.json there, and is then renamed to its place. Until that rename succeeded my folder is the one in creating: a folder of my name in the sessions folder, made meanwhile by someone else, fails the rename and Create (exists already), and the undo of the folder step removes only creating/<name>. A cut leaves no session folder without its descriptor, only the folder in creating, which the undo of the folder step or the next activation removes (GtLWorkbench>>#sweepCreatingFolders). When the ranges have no free port, the folder is removed, so nothing is left behind."
 
-	| aDirectory |
-	aDirectory := aNamingPolicy
-			createDirectoryFor: aTitle
-			in: workbench layout
-			environment: self environment.
-	[ workbench portAllocator allocateServicesOf: spec for: aDirectory basename ]
+	| aDirectory aMade |
+	name ifNil: [ self error: 'the work session has no name yet' ].
+	aDirectory := workbench layout sessionsDirectory / name.
+	aDirectory exists
+		ifTrue: [ self error: 'the session folder ' , name , ' exists already' ].
+	aMade := workbench layout creatingDirectory / name.
+	(workbench layout createExclusively: aMade)
+		ifFalse: [ self
+				error: 'the session folder ' , name , ' is being made already (creating/' , name , ')' ].
+	[ workbench portAllocator allocateServicesOf: spec for: name ]
 		on: Error
 		do: [ :anError | 
-			workbench portAllocator releaseAllOf: aDirectory basename.
-			aDirectory deleteAll.
+			workbench portAllocator releaseAllOf: name.
+			aStep host deleteTree: aMade.
 			anError pass ].
 	directory := aDirectory.
-	self setName: aDirectory basename created: self now.
-	spec
+	[ spec
 		agentFolder: ((spec agentFolderPolicy ifNil: [ GtLNewAgentFolderPolicy new ])
 				folderFor: aDirectory
 				layout: workbench layout) fullName.
@@ -670,7 +840,9 @@ GtLWorkSession >> createFolderWith: aNamingPolicy title: aTitle step: aStep [
 			collect: [ :each | GtLWorkSessionService spec: each ]) asOrderedCollection.
 	installation := spec imageSource installationFor: self.
 	agentFolder := spec agentKind
-			ifNotNil: [ workbench agentFolderAt: spec agentFolder ].
+			ifNotNil: [ workbench agentFolderAt: spec agentFolder ] ]
+		ensure: [ directory := aMade ].
+	self writeDescriptorIn: aMade thenMoveTo: aDirectory.
 	aStep message: aDirectory fullName
 ]
 
@@ -681,7 +853,7 @@ GtLWorkSession >> created [
 
 { #category : 'accessing' }
 GtLWorkSession >> createdDate [
-	"The day I was created, in the viewer's zone: the time comes in the zone of the manager that created me."
+	"The day I was created, in the viewer's zone: the time comes in the zone of the workbench image that created me."
 
 	^ created ifNotNil: [ :aTime | aTime asLocal asDate ]
 ]
@@ -730,17 +902,14 @@ GtLWorkSession >> delete [
 
 { #category : 'actions' }
 GtLWorkSession >> deleteUnlessItLosesWork [
-	"Delete for a caller that cannot confirm (Delete unused, the manager agent through MCP): work that exists nowhere else refuses it, and the refusal says what would be lost. The git calls run before the queue's mutex."
+	"Delete for a caller that cannot confirm (the workbench agent through MCP): its plan is made first, when it is submitted and before the runner's mutex, and a plan that would lose work that exists nowhere else is refused with what it would lose (GtLDeletePlanner>>#refusalWithoutConfirmationOf:)."
 
-	| aLoss |
-	aLoss := (GtLWorkSessionDeletion workSession: self withAgentFolder: false)
-			shownLostWork.
+	| anOperation |
+	anOperation := self newOperation: #delete with: nil.
 	^ self queue
-		submit: (self newOperation: #delete with: nil)
+		submit: anOperation
 		gate: [ (self status refusalReasonFor: #delete)
-				ifNil: [ aLoss
-						ifEmpty: [ nil ]
-						ifNotEmpty: [ 'it would lose work that exists nowhere else: ' , ('; ' join: aLoss) ] ] ]
+				ifNil: [ anOperation refusalWithoutConfirmation ] ]
 ]
 
 { #category : 'operations' }
@@ -814,7 +983,7 @@ GtLWorkSession >> directory: aDirectory [
 
 { #category : 'accessing' }
 GtLWorkSession >> endedCreationText [
-	"How the latest Create of this manager ended before it completed: 'creation cancelled at <step>' or 'creation interrupted at <step>', the step when known; nil when it did not end so."
+	"How the latest Create of this workbench image ended before it completed: 'creation cancelled at <step>' or 'creation interrupted at <step>', the step when known; nil when it did not end so."
 
 	| aCreate aStep |
 	aCreate := queue history reversed
@@ -845,9 +1014,8 @@ GtLWorkSession >> endsMutex [
 
 { #category : 'operations' }
 GtLWorkSession >> ensureReplayAtStart: aStep [
-	(spec startupSteps anySatisfy: [ :each | each appliesSentChanges ])
-		ifTrue: [ ^ self ].
-	spec startupSteps addFirst: GtLApplySentChangesStep new.
+	self replaysSentChangesAtStart ifTrue: [ ^ self ].
+	spec startupSteps addFirst: GtLApplySentChangesAction new.
 	self writeDescriptor.
 	aStep
 		decided: 'added the startup step that replays the session''s own changes files'
@@ -855,7 +1023,7 @@ GtLWorkSession >> ensureReplayAtStart: aStep [
 
 { #category : 'image' }
 GtLWorkSession >> ensureService: aServiceSpec [
-	"A service that a manager hook starts: the session image does not start it, so no startup step is added."
+	"A service that a lifecycle hook starts: the agent image does not start it, so no startup step is added."
 
 	| aService |
 	aService := services
@@ -875,24 +1043,6 @@ GtLWorkSession >> ensureService: aServiceSpec [
 { #category : 'accessing' }
 GtLWorkSession >> environment [
 	^ workbench environment
-]
-
-{ #category : 'image processes' }
-GtLWorkSession >> evaluateOnTheStartupRun: aSelector [
-	"An image whose session package lacks aSelector answers a failed result, not an error here. The image status is read again: the startup run rewrote it."
-
-	| aChannel aResult |
-	aChannel := self imageController controlChannel
-			ifNil: [ ^ self error: 'the image has no control channel yet' ].
-	aResult := aChannel evaluate: 'GtLStartupRun current ' , aSelector.
-	self rereadImageStatus.
-	self announceAspect: #status.
-	^ aResult
-]
-
-{ #category : 'private' }
-GtLWorkSession >> evaluateOnTheWatchdog: aSelector [
-	^ self evaluateOnTheStartupRun: 'watchdog ' , aSelector
 ]
 
 { #category : 'accessing' }
@@ -917,6 +1067,13 @@ GtLWorkSession >> failStepWithoutTheLease [
 	self error: 'session.json was not written (' , workbench readOnlyRefusal , ')'
 ]
 
+{ #category : 'problems' }
+GtLWorkSession >> failedHookActions [
+	"The texts of the lifecycle hooks' actions that failed at #beforeStop in the latest operation that ran them: Stop went on without them (GtLWorkSessionPlanner class>>#bestEffortPoints)."
+
+	^ failedHookActions ifNil: [ #() ]
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> fileNamed: aString [
 	^ self directory / aString
@@ -925,6 +1082,13 @@ GtLWorkSession >> fileNamed: aString [
 { #category : 'agent' }
 GtLWorkSession >> firstPrompt [
 	^ agent firstPrompt
+]
+
+{ #category : 'creating' }
+GtLWorkSession >> folderBeingMade [
+	"Where Create makes my folder before it renames it to its place (createFolderIn:)."
+
+	^ workbench layout creatingDirectory / name
 ]
 
 { #category : 'private - waiting' }
@@ -942,11 +1106,43 @@ GtLWorkSession >> forgetDescriptorReadProblem [
 	self announceAspect: #status
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> forgetReplacementBy: anOperation [
+	"anOperation ended without its swap: its new installation was never mine."
+
+	(replacement notNil and: [ replacement key == anOperation ])
+		ifTrue: [ replacement := nil ]
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> forgetReplayAtStart [
+	"The undo of ensureReplayAtStart: when the carry that added the replay step is forgotten."
+
+	spec startupSteps removeAllSuchThat: [ :each | each appliesSentChanges ].
+	self writeDescriptor
+]
+
+{ #category : 'journal' }
+GtLWorkSession >> forgetTheObservedState [
+	"A new VM session: the first probe compares with my journal's last observed state, not with one kept from before."
+
+	stateLines := nil
+]
+
+{ #category : 'private - operations' }
+GtLWorkSession >> forgetTheRowLeftBy: anOperation [
+	"A Create that leaves no row leaves no target either. Also for a Create stopped at an image start, which runs no end hook (GtLOperationQueue>>#submit:gate:)."
+
+	anOperation leavesNoRow ifFalse: [ ^ self ].
+	workbench catalog remove: self.
+	anOperation target unregister
+]
+
 { #category : 'actions' }
-GtLWorkSession >> frequentActions [
+GtLWorkSession >> frequentMenuItems [
 	"The toolbar's buttons: the allowed toolbar kinds a user asks for often; the lifecycle kinds are in the Lifecycle menu."
 
-	^ self toolbarActions reject: [ :each | each kind isLifecycleAction ]
+	^ self toolbarMenuItems reject: [ :each | each kind isLifecycleAction ]
 ]
 
 { #category : 'accessing' }
@@ -967,31 +1163,6 @@ GtLWorkSession >> gtActionsDropdownFor: anAction [
 			GtLPinnableMenu
 				decorate: (GtLWorkSessionActionTarget menuItemsForObject: self hostElement: aTargetElement)
 				for: self ]
-]
-
-{ #category : 'gt-extensions' }
-GtLWorkSession >> gtActionsFor: aView [
-	<gtView>
-	^ aView columnedList
-		title: 'Actions';
-		priority: 42;
-		question: 'What can I ask of this work session now: which operations are allowed, what does each do from its menu, and why is each of the others refused?';
-		items: [ self actions ];
-		column: 'Action'
-			text: [ :each | each label ]
-			width: 180;
-		column: 'Allowed'
-			text: [ :each | 
-				each isAllowed
-					ifTrue: [ 'yes' asRopedText foreground: Color green darker ]
-					ifFalse: [ 'no' asRopedText foreground: Color red ] ]
-			width: 60;
-		column: 'A click'
-			text: [ :each | each menuBehaviourText ]
-			width: 140;
-		column: 'Why not'
-			stencil: [ :each | GtLViewCells labelWithTooltip: each whyNotText ];
-		updateWhen: GtLWorkSessionChanged in: [ self announcer ]
 ]
 
 { #category : 'gt-extensions' }
@@ -1040,7 +1211,7 @@ GtLWorkSession >> gtCancelActionFor: anAction [
 		label: 'Cancel the running operation';
 		id: #'work-session-cancel';
 		priority: 6;
-		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Operation);
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Operation);
 		menuDisable: [ queue current isNil ];
 		menuItemPreview: [ queue current
 				ifNil: [ 'no operation runs' ]
@@ -1110,7 +1281,7 @@ GtLWorkSession >> gtClaudeSettingsFor: aView [
 	^ aView columnedList
 		title: 'Claude settings';
 		priority: 48;
-		question: 'Which keys does this work session''s configuration write into the agent folder''s Claude settings files, from which part of it, which writer of the folder owns each (the manager, a group, a session image), and what does the folder hold for each?';
+		question: 'Which keys does this work session''s configuration write into the agent folder''s Claude settings files, from which part of it, which writer of the folder owns each (the workbench image, a group, an agent image), and what does the folder hold for each?';
 		items: [ theEntries ];
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
 		column: 'File'
@@ -1174,7 +1345,7 @@ GtLWorkSession >> gtCopyResumeLineActionFor: anAction [
 		label: 'Copy the resume line';
 		id: #'work-session-copy-resume-line';
 		priority: 12;
-		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Agent);
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Agent);
 		menuDisable: [ self resumeLine isNil ];
 		menuItemPreview: [ self resumeLine ifNil: [ 'no conversation to resume' ] ifNotNil: [ '' ] ];
 		action: [ :anElement | Clipboard clipboardText: self resumeLine ]
@@ -1230,7 +1401,7 @@ GtLWorkSession >> gtEnvironmentFor: aView [
 		title: 'Environment';
 		priority: 47;
 		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		question: 'Which environment variables does the agent get, where does each come from, and which does it not get because the manager lacks it or the setup removes it?';
+		question: 'Which environment variables does the agent get, where does each come from, and which does it not get because the workbench image lacks it or the setup removes it?';
 		items: [ self agentEnvironmentEntries ];
 		column: 'Name'
 			text: [ :each | each name ]
@@ -1325,13 +1496,17 @@ GtLWorkSession >> gtInterruptedProcessFor: aView [
 { #category : 'views' }
 GtLWorkSession >> gtJournalFor: aView [
 	<gtView>
-	^ aView forward
+	^ aView columnedList
 		title: 'Journal';
-		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
 		priority: 61;
-		question: 'What happened to this work session, line by line, as journal.jsonl keeps it across manager restarts?';
-		object: [ self journal ];
-		view: #gtLinesFor:
+		question: 'What happened to this work session, line by line, as journal.jsonl keeps it across workbench image restarts: which operation started, which step ended how, which changes no operation made, and what could not be read or written?';
+		items: [ self journalRows ];
+		column: 'Time' text: [ :each | each timeText ] width: 130;
+		column: 'Event' text: [ :each | each eventText ] width: 140;
+		column: 'Operation' text: [ :each | each operationText ] width: 120;
+		column: 'What' text: [ :each | each whatText ];
+		send: [ :each | each objectToOpen ];
+		updateWhen: GtLWorkSessionChanged in: [ self announcer ]
 ]
 
 { #category : 'views' }
@@ -1365,30 +1540,105 @@ GtLWorkSession >> gtLifecycleDropdownFor: anAction [
 
 { #category : 'views' }
 GtLWorkSession >> gtMcpServersFor: aView [
+	"The servers the agent gets: this work session's, and those of the agent's own configuration that the run also loads, as the launch read them or Read again read them since, with what each is for the run and how often the agent called one that was not turned off. Computing the view reads nothing."
+
 	<gtView>
+	| anOwnBlock aStatusBlock |
+	anOwnBlock := [ (spec agentKind isNil or: [ spec launchMode hasAgent not ])
+			ifTrue: [ nil ]
+			ifFalse: [ self shownOwnMcpServers ] ].
+	aStatusBlock := [ :each :theOwn | 
+		(each isKindOf: GtLAgentOwnMcpServer)
+			ifTrue: [ theOwn
+					statusOf: each
+					given: (self mcpServers collect: [ :aServer | aServer serverNameIn: self ])
+					turningOff: spec agentKind mcpDelivery turnsOffItsOwnServers
+					strict: (spec agentKind mcpDelivery isStrict
+							and: [ (self currentRun notNil and: [ self currentRun isNotStrict ]) not ]) ]
+			ifFalse: [ (each isEnabledIn: spec)
+					ifTrue: [ 'given' ]
+					ifFalse: [ 'not given' ] ] ].
 	^ aView columnedList
 		title: 'MCP servers';
 		priority: 45;
+		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
 		question: 'Which MCP servers does this work session''s agent get, and where does each run?';
-		items: [ GtLMcpServerConfiguration allOf: spec ];
+		items: [ | theOwn theOutside |
+			theOwn := anOwnBlock value.
+			theOutside := self toolCallsOfOutsideServers.
+			((GtLMcpServerConfiguration allOf: spec) asArray
+				collect: [ :each | each -> (aStatusBlock value: each value: theOwn) ])
+				, (theOwn
+						ifNil: [ #() ]
+						ifNotNil: [ theOwn servers
+								collect: [ :each | 
+									each
+										-> ((aStatusBlock value: each value: theOwn)
+												, (self callsText: theOutside of: each)) ] ]) ];
 		column: 'Name'
-			text: [ :each | each serverNameIn: self ]
+			text: [ :each | 
+				(each key isKindOf: GtLAgentOwnMcpServer)
+					ifTrue: [ each key name ]
+					ifFalse: [ each key serverNameIn: self ] ]
 			width: 140;
+		column: 'Source'
+			text: [ :each | 
+				(each key isKindOf: GtLAgentOwnMcpServer)
+					ifTrue: [ each key source ]
+					ifFalse: [ 'this work session' ] ]
+			width: 170;
 		column: 'Kind'
-			text: [ :each | each kindLabel ]
+			text: [ :each | 
+				(each key isKindOf: GtLAgentOwnMcpServer)
+					ifTrue: [ each key transport ]
+					ifFalse: [ each key kindLabel ] ]
 			width: 50;
 		column: 'Where'
-			stencil: [ :each | GtLViewCells labelWithTooltip: each whereText ]
+			stencil: [ :each | 
+				GtLViewCells
+					labelWithTooltip: ((each key isKindOf: GtLAgentOwnMcpServer)
+							ifTrue: [ each key where ]
+							ifFalse: [ each key whereText ]) ]
 			weight: 1;
-		column: 'Served by the image'
-			text: [ :each | each isServedByTheSessionImage ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
-			width: 120;
+		column: 'For the agent'
+			text: [ :each | each value ]
+			width: 190;
 		column: 'Tool names'
-			stencil: [ :each | GtLViewCells labelWithTooltip: each toolNamesText ]
+			stencil: [ :each | 
+				GtLViewCells
+					labelWithTooltip: ((each key isKindOf: GtLAgentOwnMcpServer)
+							ifTrue: [ 'mcp__' , each key normalizedName , '__<tool>' ]
+							ifFalse: [ each key toolNamesText ]) ]
 			weight: 1;
-		column: 'Enabled'
-			text: [ :each | (each isEnabledIn: spec) ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
-			width: 60
+		actionButtonIcon: BrGlamorousVectorIcons refresh
+			id: #'mcp-servers-read-again'
+			tooltip: 'Read the agent''s own MCP servers again, in the background (Codex: its listing, up to 15 s)'
+			action: [ :aButton | self readOwnMcpServersAgainInBackground ]
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkSession >> gtMenuItemsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Menu items';
+		priority: 42;
+		question: 'What can I ask of this work session now: which operations are allowed, what does each do from its menu, and why is each of the others refused?';
+		items: [ self menuItems ];
+		column: 'Menu item'
+			text: [ :each | each label ]
+			width: 220;
+		column: 'Allowed'
+			text: [ :each | 
+				each isAllowed
+					ifTrue: [ 'yes' asRopedText foreground: Color green darker ]
+					ifFalse: [ 'no' asRopedText foreground: Color red ] ]
+			width: 60;
+		column: 'A click'
+			text: [ :each | each menuBehaviourText ]
+			width: 140;
+		column: 'Why not'
+			stencil: [ :each | GtLViewCells labelWithTooltip: each whyNotText ];
+		updateWhen: GtLWorkSessionChanged in: [ self announcer ]
 ]
 
 { #category : 'views' }
@@ -1409,28 +1659,30 @@ GtLWorkSession >> gtOpenJournalActionFor: anAction [
 { #category : 'gt-extensions' }
 GtLWorkSession >> gtOperationsFor: aView [
 	<gtView>
-	^ aView columnedList
-		title: 'Operations';
-		updateWhen: GtLWorkSessionChanged in: [ self announcer ];
-		priority: 62;
-		question: 'Which operations ran on this work session, also before the manager restarted: when, who asked, and how did each end?';
-		items: [ self operations reversed ];
-		column: 'Started'
-			text: [ :each | 
-				each startedAt
-					ifNil: [ '' ]
-					ifNotNil: [ :aTime | aTime asLocal printString first: 19 ] ]
-			width: 150;
-		column: 'Operation'
-			text: [ :each | each label ]
-			width: 130;
-		column: 'State'
-			text: [ :each | each state ]
-			width: 80;
-		column: 'Asked by'
-			text: [ :each | each requestedBy ]
-			width: 90;
-		column: 'Summary' text: [ :each | each summary ]
+	| aList |
+	aList := aView columnedList
+			title: 'Operations';
+			updateWhen: GtLWorkSessionChanged in: [ self announcer ];
+			priority: 62;
+			question: 'Which operations ran on this work session, also before the workbench image restarted: when, who asked, how did each end, and which repaired which? An operation that did not end done offers its repairs in its menu and as its actions.';
+			items: [ self operations reversed ];
+			column: 'Started'
+				text: [ :each | 
+					each startedAt
+						ifNil: [ '' ]
+						ifNotNil: [ :aTime | aTime asLocal printString first: 19 ] ]
+				width: 150;
+			column: 'Operation'
+				text: [ :each | each label ]
+				width: 190;
+			column: 'State'
+				text: [ :each | each state ]
+				width: 80;
+			column: 'Asked by'
+				text: [ :each | each requestedBy ]
+				width: 115;
+			column: 'Summary' text: [ :each | each rowSummary ].
+	^ GtLWorkSessionOperation addRepairItemsTo: aList
 ]
 
 { #category : 'gt-extensions' }
@@ -1457,7 +1709,7 @@ GtLWorkSession >> gtPlaygroundActionFor: anAction [
 		label: 'Open a playground on the image';
 		id: #'work-session-playground';
 		priority: 13;
-		menuItemGroup: (GtLWorkSessionAction menuGroupNamed: #Worlds);
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Worlds);
 		action: [ :anElement | anElement phlow spawnObject: self imagePlayground ]
 ]
 
@@ -1548,15 +1800,11 @@ GtLWorkSession >> hasImageProcess [
 	^ self imageProcess notNil and: [ facts isNil or: [ facts imageAlive ] ]
 ]
 
-{ #category : 'image processes' }
-GtLWorkSession >> heldProcessesBy: aWatchdogSelector and: aStartupRunSelector [
-	| theResults |
-	theResults := OrderedCollection new.
-	self interruptedProcess
-		ifNotNil: [ theResults add: (self evaluateOnTheWatchdog: aWatchdogSelector) ].
-	(self restoredProcessesIn: 'suspended')
-		ifNotEmpty: [ theResults add: (self evaluateOnTheStartupRun: aStartupRunSelector) ].
-	^ theResults asArray
+{ #category : 'creating' }
+GtLWorkSession >> hasOwnFolder [
+	"Whether I hold my folder as my own: Create made it (createFolderIn:; under creating until its rename succeeded), or I was read from its session.json. A folder of my name that I do not hold, such as one a user made meanwhile, is never mine to remove."
+
+	^ directory notNil
 ]
 
 { #category : 'accessing' }
@@ -1662,11 +1910,32 @@ GtLWorkSession >> installation: anInstallation [
 	installation := anInstallation
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> installationIn: aStep [
+	"The installation aStep provisions: the new image a Refresh or Update provisions in image.new for its own operation until its swap, else my installation. Only that operation's steps see the new image; my installation changes at the swap (commitReplacementBy:)."
+
+	^ (self replacement notNil
+		and: [ aStep notNil and: [ replacement key == aStep operation ] ])
+		ifTrue: [ replacement value ]
+		ifFalse: [ installation ]
+]
+
 { #category : 'operations' }
 GtLWorkSession >> interruptImage [
 	"Only for an unresponsive image: its watchdog suspends the process that keeps it busy, so the image answers again with its in-memory state."
 
 	^ self submitOperation: #interruptImage
+]
+
+{ #category : 'journal' }
+GtLWorkSession >> interruptedOperation [
+	"My last operation when it did not end here: interrupted, read back so from an earlier VM session, or abandoned at an image start. It may be what ended my image."
+
+	| theStarted aLast |
+	theStarted := self operations select: [ :each | each startedAt notNil ].
+	theStarted ifEmpty: [ ^ nil ].
+	aLast := theStarted inject: theStarted first into: [ :aLatest :each | each startedAt >= aLatest startedAt ifTrue: [ each ] ifFalse: [ aLatest ] ].
+	^ (#(#interrupted #abandoned) includes: aLast state) ifTrue: [ aLast ] ifFalse: [ nil ]
 ]
 
 { #category : 'accessing' }
@@ -1689,13 +1958,20 @@ GtLWorkSession >> isAgentRunAlive [
 ]
 
 { #category : 'testing' }
+GtLWorkSession >> isBeingCreated [
+	"Whether my Create has not written my first session.json yet: my folder is known once my descriptor was read from it (a row of the scan, a problem row), or once my Create wrote it (writeDescriptorIn:thenMoveTo:)."
+
+	^ directory isNil
+]
+
+{ #category : 'testing' }
 GtLWorkSession >> isBeingDeleted [
 	^ deletion notNil
 ]
 
 { #category : 'testing' }
 GtLWorkSession >> isBusy [
-	^ queue current notNil
+	^ self busyOperation notNil
 ]
 
 { #category : 'agent' }
@@ -1707,8 +1983,9 @@ GtLWorkSession >> isLatestPromptInterrupted [
 	aConversation := (self conversationOf: aRun) ifNil: [ ^ false ].
 	aTurn := aConversation transcript
 			critical: [ aConversation activity turns
-					ifEmpty: [ ^ false ]
+					ifEmpty: [ nil ]
 					ifNotEmpty: [ :theTurns | theTurns last ] ].
+	aTurn ifNil: [ ^ false ].
 	^ aTurn isInterrupted and: [ aRun isTurnOfLatestPrompt: aTurn ]
 ]
 
@@ -1730,7 +2007,48 @@ GtLWorkSession >> isReadOnly [
 
 { #category : 'journal' }
 GtLWorkSession >> journal [
-	^ journal ifNil: [ journal := GtLWorkSessionJournal on: self ]
+	"My target's journal (GtLJournal): my operations' lines and the states no operation made."
+
+	^ self operationTarget journal
+]
+
+{ #category : 'journal' }
+GtLWorkSession >> journalCrash: anImageEnd [
+	^ self stateLines journalCrash: anImageEnd
+]
+
+{ #category : 'journal' }
+GtLWorkSession >> journalFile [
+	"journal.jsonl in my folder; nil while I have no folder yet (Create journals in the workbench target's journal)."
+
+	^ self directory ifNotNil: [ :aDirectory | aDirectory / 'journal.jsonl' ]
+]
+
+{ #category : 'journal' }
+GtLWorkSession >> journalRows [
+	"The rows of my Journal view: the problems of my journal first, then its lines and those of my operations in the workbench target's journal (Create, Delete), newest first (the lines of my own journal first among lines of the same time, as the workbench's view orders them), each with the plan of its operation."
+
+	| aTarget theReadings theLines theParentIds thePlans |
+	aTarget := self operationTarget.
+	theReadings := aTarget readings.
+	theLines := OrderedCollection new.
+	theReadings size > 1
+		ifTrue: [ theParentIds := (theReadings first operations
+					select: [ :each | each plan notNil and: [ each journaledTargetIds anySatisfy: [ :anId | aTarget ids includes: anId ] ] ])
+					collect: [ :each | each events first operationId ] as: Set.
+			theLines addAll: (theReadings first lines select: [ :each | theParentIds includes: (each at: 'operation' ifAbsent: [ nil ]) ]) ].
+	theLines addAll: theReadings last lines.
+	theLines := theLines reversed asArray
+			sort: [ :a :b | (workbench timeOfJournalLine: a) >= (workbench timeOfJournalLine: b) ].
+	thePlans := GtLWorkbenchJournalLineRow plansIn: theLines.
+	^ ((theReadings last problems , self journal writeProblems)
+		collect: [ :each | GtLWorkbenchJournalProblemRow journal: self journal text: each ])
+		, (theLines
+				collect: [ :each | 
+					GtLWorkbenchJournalLineRow
+						workSessionName: self name
+						line: each
+						plan: (thePlans at: (each at: 'operation' ifAbsent: [ nil ]) ifAbsent: [ nil ]) ])
 ]
 
 { #category : 'operations' }
@@ -1757,11 +2075,6 @@ GtLWorkSession >> lastOutcomeText [
 	^ queue lastOperation
 		ifNil: [ '' ]
 		ifNotNil: [ :anOperation | '; last outcome: ' , anOperation summary ]
-]
-
-{ #category : 'deprecated' }
-GtLWorkSession >> lastResponse [
-	^ self lastAnswer
 ]
 
 { #category : 'accessing' }
@@ -1810,16 +2123,55 @@ GtLWorkSession >> launchMode [
 	^ spec launchModeOrNoAgent
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> lifecycleHookArguments [
+	"The words the lifecycle hooks that read back add to the image's command line. A hook that signals adds none, and is a problem of my row."
+
+	^ ((spec lifecycleHooks select: [ :each | each isResolved ])
+		flatCollect: [ :aHook | 
+			[ | theWords |
+			theWords := (aHook imageArgumentsFor: self) asArray.
+			self noteLifecycleHook: aHook answeredAt: #imageArguments.
+			theWords ]
+				on: Error
+				do: [ :anError | 
+					self
+						noteLifecycleHookProblem: (GtLLifecycleHookProblem
+								hook: aHook
+								entry: #imageArguments
+								message: anError messageText asString).
+					anError return: #() ] ]) asArray
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> lifecycleHookProblems [
+	"Where the lifecycle hooks and the pre-copy hooks of my spec add nothing (GtLLifecycleHookProblem): a record that does not read back (a client class that is not loaded), or a hook that signals when it is asked for its actions at a point (a pre-copy hook only at #beforeCopy), for its words on the image's command line or for the first prompt. They never refuse an operation (DEC-72): the plans and the command line leave them out, and they are problems of my row (rowProblems) and of the plans' basis. The hooks are asked once for a set of hook records, so a probe or a render of my row does not ask them again."
+
+	| aKey |
+	spec ifNil: [ ^ #() ].
+	aKey := self lifecycleHookRecordsKey.
+	(lifecycleHookProblems notNil and: [ lifecycleHookProblems key = aKey ])
+		ifFalse: [ lifecycleHookProblems := aKey -> self askLifecycleHooks ].
+	^ lifecycleHookProblems value
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> lifecycleHookRecordsKey [
+	^ GtLJson
+		write: {(spec lifecycleHooks collect: [ :each | each asSpecDictionary ]) asArray.
+				(spec preCopyHooks collect: [ :each | each asSpecDictionary ]) asArray}
+]
+
 { #category : 'actions' }
-GtLWorkSession >> lifecycleActions [
+GtLWorkSession >> lifecycleMenuItems [
 	"Every lifecycle kind, allowed now or not: the Lifecycle menu shows a refused one with its reason."
 
-	^ self actions select: [ :each | each kind isLifecycleAction ]
+	^ self menuItems select: [ :each | each kind isLifecycleAction ]
 ]
 
 { #category : 'gt-extensions' }
 GtLWorkSession >> lossRowOf: aKindKey [
-	^ self actions
+	^ self menuItems
 		detect: [ :each | each key = aKindKey ]
 		ifFound: [ :anAction | 
 			anAction refusalReason
@@ -1831,24 +2183,6 @@ GtLWorkSession >> lossRowOf: aKindKey [
 						theLost isEmpty ifTrue: [ 'nothing' ] ifFalse: [ '; ' join: theLost ].
 						aPlan} ] ]
 		ifNone: [ {aKindKey , ' loses'. 'not offered'. nil} ]
-]
-
-{ #category : 'agent' }
-GtLWorkSession >> managerConfigurationPlanIn: anAgentFolder parts: theParts [
-	"What the manager writes of the workbench's own configuration, with the configuration's record of the folder: the same contributions the session image's built-in writer gives (GtLWorkbenchAgentConfigurationWriter>>configurationContributionsIn:). The files the agent kind writes before each launch stay."
-
-	| aContext |
-	aContext := (GtLAgentConfigurationContext managerOf: self)
-			agentFolder: anAgentFolder;
-			configurationParts: theParts;
-			yourself.
-	^ (GtLAgentConfigurationPlan
-		of: (GtLWorkbenchAgentConfigurationWriter new
-				configurationContributionsIn: aContext)
-		for: anAgentFolder configuration
-		editedFiles: #keep)
-		keepingLaunchOwnedFiles: (self spec agentKind launchOwnedFilesFor: self spec);
-		yourself
 ]
 
 { #category : 'descriptor' }
@@ -1875,12 +2209,16 @@ GtLWorkSession >> mcpServerNamed: aName [
 
 { #category : 'accessing' }
 GtLWorkSession >> mcpServerOfTool: aToolName [
-	"Claude Code and the ACP adapter name a tool mcp__<server>__<tool>, from the server name the agent was given."
+	"Claude Code and the ACP adapter name a tool mcp__<server>__<tool>, from the server name the agent was given; a server name with characters outside [A-Za-z0-9] may come back with _ for them (gt-mcp as mcp__gt_mcp__)."
 
 	^ self mcpServers
 		detect: [ :each | 
-			aToolName
-				beginsWith: (GtLMcpServerConfiguration toolPrefixFor: (each serverNameIn: self)) , '__' ]
+			| aName |
+			aName := each serverNameIn: self.
+			(aToolName
+				beginsWith: (GtLMcpServerConfiguration toolPrefixFor: aName) , '__')
+				or: [ aToolName
+						beginsWith: 'mcp__' , (GtLAgentOwnMcpServer normalizedName: aName) , '__' ] ]
 		ifNone: [ nil ]
 ]
 
@@ -1906,6 +2244,14 @@ GtLWorkSession >> mcpServices [
 	^ services select: [ :each | each spec isMcp ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSession >> menuItems [
+	"One menu item per kind that a state can allow and a menu offers, allowed now or not: every such kind has an entry point. Create makes a new work session and is never an action of one; Rename and the held processes have views of their own."
+
+	^ (workbench registry gatedKinds select: [ :each | each hasMenuItem ]) asArray
+		collect: [ :each | GtLWorkSessionMenuItem kind: each workSession: self ]
+]
+
 { #category : 'descriptor' }
 GtLWorkSession >> mergeConversationsFrom: aDescriptorOnDisk [
 	agent mergeConversationsFrom: aDescriptorOnDisk base: descriptor
@@ -1925,7 +2271,7 @@ GtLWorkSession >> mergeKeysFrom: aDescriptorOnDisk [
 
 { #category : 'descriptor' }
 GtLWorkSession >> migrateDescriptorIfNeeded [
-	"At a rescan, a migrated descriptor without problems is written back once (backed up first), unless its image runs workbench code that reads an older format: its next start loads this manager's code first. Any other write of the descriptor writes the current format at any time; such an image reads its descriptor again only to add a service, which GtLServiceChange refuses until it restarts."
+	"At a rescan, a migrated descriptor without problems is written back once (backed up first), unless its image runs workbench code that reads an older format: its next start loads this workbench image's code first. Any other write of the descriptor writes the current format at any time; such an image reads its descriptor again only to add a service, which GtLCheckImageCodeAction refuses until it restarts."
 
 	(descriptor notNil
 		and: [ descriptor isMigrated
@@ -1975,30 +2321,26 @@ GtLWorkSession >> newHeldProcessesButton: aLabel tooltip: aTooltip action: aBloc
 ]
 
 { #category : 'operations' }
-GtLWorkSession >> newOperation: aKind building: aBlock [
-	"aBlock adds the steps; it runs inside the operation's process."
+GtLWorkSession >> newOperation: aKey planner: aPlanner with: theArguments [
+	"An operation of the kind aKey that aPlanner, a GtLWorkSessionPlanner, plans for theArguments, asked by whoever this process says asks."
 
 	^ (GtLWorkSessionOperation
-		kindKey: aKind
+		kindKey: aKey
 		workSession: self
-		builder: aBlock)
+		planner: aPlanner
+		arguments: theArguments)
 		requestedBy: GtLOperationRequester value;
 		yourself
 ]
 
 { #category : 'operations' }
 GtLWorkSession >> newOperation: aKey with: theArguments [
-	"The kind of the workbench's registry adds the steps, inside the operation's process."
+	"An operation of the registry's kind aKey, which its kind's typed planner plans for theArguments, inside the operation's process or for a plan shown first."
 
-	| aKind |
-	aKind := workbench registry kindAt: aKey.
 	^ self
 		newOperation: aKey
-		building: [ :anOperation | 
-			aKind
-				addStepsTo: anOperation
-				for: self
-				with: theArguments ]
+		planner: (workbench registry kindAt: aKey) plannerClass new
+		with: theArguments
 ]
 
 { #category : 'agent' }
@@ -2007,10 +2349,64 @@ GtLWorkSession >> noAgentReason [
 ]
 
 { #category : 'actions' }
-GtLWorkSession >> nonLifecycleActions [
+GtLWorkSession >> nonLifecycleMenuItems [
 	"The kinds the Lifecycle menu does not offer: the Actions menu shows these, so no kind is in both."
 
-	^ self actions reject: [ :each | each kind isLifecycleAction ]
+	^ self menuItems reject: [ :each | each kind isLifecycleAction ]
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> noteFailedHookActionsOf: anOperation [
+	"After an operation that ran lifecycle hooks' actions at #beforeStop (its best-effort steps that undo nothing and that ran): those that failed are problems of my row, until an operation runs them again. An operation that ran none, such as a Stop cancelled before them or an Undo, leaves the list as it was. The list is held in memory only."
+
+	| theRuns |
+	theRuns := anOperation stepRuns
+			select: [ :each | 
+				each planStep isBestEffort
+					and: [ each planStep undoes isNil and: [ #(#done #failed) includes: each state ] ] ].
+	theRuns ifEmpty: [ ^ self ].
+	failedHookActions := ((theRuns select: [ :each | each state = #failed ])
+			collect: [ :each | 
+				anOperation label , ': the lifecycle hook''s step '
+					, each planStep label printString , ' failed, and ' , anOperation label
+					, ' went on: ' , (each message ifNil: [ '' ]) asString ]) asArray
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> noteLifecycleHook: aHook answeredAt: anEntry [
+	"A hook that answers again at anEntry is no problem there any more: a problem noted at a use lasts until that use answers again, or until the hook records change."
+
+	| aProblem theProblems theKept |
+	lifecycleHookProblems ifNil: [ ^ self ].
+	theProblems := lifecycleHookProblems value.
+	theProblems ifEmpty: [ ^ self ].
+	aProblem := GtLLifecycleHookProblem
+			hook: aHook
+			entry: anEntry
+			message: ''.
+	theKept := theProblems reject: [ :each | each isSameAs: aProblem ].
+	theKept size = theProblems size ifTrue: [ ^ self ].
+	lifecycleHookProblems := lifecycleHookProblems key -> theKept asArray
+]
+
+{ #category : 'problems' }
+GtLWorkSession >> noteLifecycleHookProblem: aProblem [
+	"A hook signalled where the hooks were asked before without a problem (its answer depends on more than its record): it is a problem from now on."
+
+	| theProblems |
+	theProblems := self lifecycleHookProblems.
+	(theProblems anySatisfy: [ :each | each isSameAs: aProblem ])
+		ifTrue: [ ^ self ].
+	lifecycleHookProblems := lifecycleHookProblems key
+			-> (theProblems copyWith: aProblem)
+]
+
+{ #category : 'image' }
+GtLWorkSession >> noteService: aName boundOn: aPort [
+	"A service the agent image started after its startup, on the port it bound."
+
+	self adoptBoundPorts: {aName -> aPort} asDictionary.
+	self writeDescriptor
 ]
 
 { #category : 'accessing' }
@@ -2039,12 +2435,16 @@ GtLWorkSession >> nowTextWithoutAnswer [
 ]
 
 { #category : 'journal' }
+GtLWorkSession >> observations [
+	^ self stateLines observations
+]
+
+{ #category : 'journal' }
 GtLWorkSession >> observeState [
 	"After a probe: a change of state no operation made goes to the journal. Not while an operation runs, checked under my mutex."
 
 	self isBeingDeleted ifTrue: [ ^ nil ].
-	^ self
-		critical: [ queue current ifNil: [ self journal observe: self status state key ] ]
+	^ self critical: [ queue current ifNil: [ self stateLines observe: self status state key ] ]
 ]
 
 { #category : 'accessing' }
@@ -2060,36 +2460,41 @@ GtLWorkSession >> openAGtWindow [
 	^ self submitOperation: #openWorld
 ]
 
-{ #category : 'deprecated' }
-GtLWorkSession >> openWorld [
-	^ self openAGtWindow
-]
-
 { #category : 'private - operations' }
-GtLWorkSession >> operationEnded: anOperation [
-	"The descriptor keeps the last outcome for the next manager; the state the operation left becomes the journal's baseline at that probe. The operation tells its whenEnded: blocks after the probe that follows (probeEnded:), so they read a status that shows its effect; at once when no probe follows."
+GtLWorkSession >> operationEnded: anOperation thenDo: aTellBlock [
+	"The end hook of my target (GtLWorkSessionTarget), once the runner released anOperation: the descriptor keeps the last outcome for the next workbench image, a lifecycle hook's action that failed at #beforeStop is a problem of my row, and the state the operation left becomes the journal's baseline at that probe. aTellBlock tells anOperation's whenEnded: blocks after the probe that follows (probeEnded:), so they read a status that shows its effect; at once when no probe follows. A Create that leaves no row leaves no target either."
 
-	queue operationEnded: anOperation.
 	lastOutcome := anOperation summary.
-	self journal resetStateBaseline.
+	self noteFailedHookActionsOf: anOperation.
+	self stateLines operationEnded.
 	anOperation leavesNoRow
-		ifTrue: [ workbench catalog remove: self.
-			^ anOperation tellEndObservers ].
+		ifTrue: [ self forgetTheRowLeftBy: anOperation.
+			^ aTellBlock value ].
 	self isProbedAfterAnEnd
-		ifTrue: [ self tellAfterTheNextProbe: anOperation ]
-		ifFalse: [ anOperation tellEndObservers ].
+		ifTrue: [ self tellAfterTheNextProbe: anOperation then: aTellBlock ]
+		ifFalse: [ aTellBlock value ].
 	self persistAndProbe.
 	self announceAspect: #status
 ]
 
+{ #category : 'operations' }
+GtLWorkSession >> operationTarget [
+	"What the runner of the workbench admits my operations on: one at a time, judged by my epoch. Made before Create names me, it takes my id once nothing holds it (GtLWorkSessionTarget>>#followWorkSessionId)."
+
+	operationTarget ifNil: [ ^ operationTarget := GtLWorkSessionTarget workSession: self ].
+	operationTarget followWorkSessionId.
+	^ operationTarget
+
+]
+
 { #category : 'journal' }
 GtLWorkSession >> operations [
-	"The operations journaled by earlier managers, then those of this manager; an operation is listed once, by its id."
+	"The operations my journals hold (read back, or the live ones), then those of this workbench image that they do not: an operation is listed once, by its id. My target restores first (GtLTarget>>#ensureRestored, once per VM session), so the runner's index knows the repairs my journals hold, and an operation read back says that it was repaired from the first time it is shown."
 
 	| theLiveIds |
+	self operationTarget ensureRestored.
 	theLiveIds := (queue history collect: [ :each | each id ]) asSet.
-	^ ((self journal operations reject: [ :each | theLiveIds includes: each id ])
-		, queue history) asArray
+	^ ((self operationTarget operations reject: [ :each | theLiveIds includes: each id ]) , queue history) asArray
 ]
 
 { #category : 'views - support' }
@@ -2105,7 +2510,7 @@ GtLWorkSession >> originOverviewRows [
 
 { #category : 'accessing' }
 GtLWorkSession >> otherMcpServers [
-	^ self mcpServers reject: [ :each | each isServedByTheSessionImage ]
+	^ self mcpServers reject: [ :each | each isServedByTheAgentImage ]
 ]
 
 { #category : 'delete' }
@@ -2152,9 +2557,9 @@ GtLWorkSession >> overviewRows [
 					value: self versionComparison
 					value: [ self versionComparison ].
 				aRow
-					value: 'Workbench code'
-					value: self workbenchCodeText
-					value: [ self sessionImageCode ].
+					value: 'Agent image code'
+					value: self agentImageCodeText
+					value: [ self agentImageCode ].
 				aRow
 					value: 'Session folder'
 					value: self directory
@@ -2167,6 +2572,11 @@ GtLWorkSession >> overviewRows [
 					value: 'Last outcome'
 					value: lastOutcome
 					value: [ queue lastOperation ifNil: [ lastOutcome ] ]}
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> ownedProcessesStoppedBy: anOperation [
+	imageController forgetDeadProcess
 ]
 
 { #category : 'api' }
@@ -2185,6 +2595,21 @@ GtLWorkSession >> persistAndProbe [
 		on: Error
 		do: [ :anError | self addProblem: 'last outcome not persisted: ' , anError messageText asString ].
 	workbench monitor probeInBackground: self
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> persistSetupResult: aString [
+	"What the setup of a lifecycle hook answered, in session.json: a later operation's plan reads it as a fact."
+
+	setupResult := aString.
+	self writeDescriptor
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> planAgainOf: anOperation [
+	"anOperation's kind planned again from fresh facts, as an operation of mine to show and submit (repairOperation:)."
+
+	^ self repairOperation: (anOperation planAgainOn: self operationTarget)
 ]
 
 { #category : 'descriptor' }
@@ -2224,7 +2649,7 @@ GtLWorkSession >> probeEnded: aProbeNumber [
 				self endsAwaitingAProbe
 					removeAllSuchThat: [ :each | each value < aProbeNumber ].
 				them ].
-	theTold do: [ :each | self tellTheEndOf: each key ]
+	theTold do: [ :each | self tellTheEndOf: each key key by: each key value ]
 ]
 
 { #category : 'private - probes' }
@@ -2274,9 +2699,23 @@ GtLWorkSession >> promptFileOf: aRun [
 
 { #category : 'agent' }
 GtLWorkSession >> promptFor: aPrompt [
-	^ spec managerHooks
+	"The first prompt as the lifecycle hooks that read back render it. A hook that signals leaves the prompt as it was, and is a problem of my row."
+
+	^ (spec lifecycleHooks select: [ :each | each isResolved ])
 		inject: (aPrompt ifNil: [ '' ])
-		into: [ :aText :each | each promptFor: aText given: self ]
+		into: [ :aText :aHook | 
+			[ | aRendered |
+			aRendered := aHook promptFor: aText given: self.
+			self noteLifecycleHook: aHook answeredAt: #prompt.
+			aRendered ]
+				on: Error
+				do: [ :anError | 
+					self
+						noteLifecycleHookProblem: (GtLLifecycleHookProblem
+								hook: aHook
+								entry: #prompt
+								message: anError messageText asString).
+					anError return: aText ] ]
 ]
 
 { #category : 'accessing' }
@@ -2308,7 +2747,7 @@ GtLWorkSession >> promptRefusalText [
 	(aStatus isImageAlive
 		and: [ (#(#unresponsive #startupFailed) includes: aStatus state key) not ])
 		ifTrue: [ ^ (aStatus refusalToContinueTheConversation
-				ifNil: [ (self actions detect: [ :each | each key = #resumeAgent ]) refusalReason ])
+				ifNil: [ (self menuItems detect: [ :each | each key = #resumeAgent ]) refusalReason ])
 				ifNil: [ '' ]
 				ifNotNil: [ :aReason | aReason first asUppercase asString , aReason allButFirst ] ].
 	^ self imageRefusalTextIn: aStatus
@@ -2317,6 +2756,36 @@ GtLWorkSession >> promptRefusalText [
 { #category : 'accessing' }
 GtLWorkSession >> queue [
 	^ queue
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> readOwnMcpServersAgain [
+	"Reads the agent's own servers now, for the MCP servers view only (Codex: its listing, up to 15 s): nothing under the agent folder changes and the run's record stays. Answers nil without an agent."
+
+	| theServers |
+	(spec agentKind isNil or: [ spec launchMode hasAgent not ]) ifTrue: [ ^ nil ].
+	theServers := [ spec agentKind ownMcpServersFor: nil in: self ]
+			on: Error
+			do: [ :anError | 
+				anError
+					return: (GtLAgentOwnMcpServers
+							servers: #()
+							readBy: 'nothing'
+							note: 'the reading failed: ' , anError messageText asString) ].
+	readOwnMcpServers := self currentRun -> theServers.
+	self announceAspect: #mcpServers.
+	^ theServers
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> readOwnMcpServersAgainInBackground [
+	"The MCP servers view's Read again: never in the UI process, since a listing may take 15 s."
+
+	^ [ [ self readOwnMcpServersAgain ]
+		on: Error
+		do: [ :anError | anError return: nil ] ]
+		forkAt: Processor userBackgroundPriority
+		named: 'Read the MCP servers of ' , name asString
 ]
 
 { #category : 'activity' }
@@ -2333,15 +2802,23 @@ GtLWorkSession >> reallocatePorts [
 	^ self submitOperation: #reallocatePorts
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> reallocateServicePorts [
+	"New free ports for the services whose port a process holds or another live work session reserved (GtLPortAllocator>>#reallocateServicesOf:for:)."
+
+	workbench portAllocator reallocateServicesOf: spec for: name.
+	self writeDescriptor
+]
+
 { #category : 'private - waiting' }
 GtLWorkSession >> reasonNotToReachState: aStateKeyOrNil agentState: anAgentStateOrNil following: anOperation [
-	"Why the target can no longer be reached, nil while it can: my workbench was disabled or deactivated, so the monitor no longer follows me; the operation the wait follows failed or was refused; or no operation is in flight and my state ends a wait (GtLWorkSessionState>>#endsAWait) or my agent ended, and the last outcome says why."
+	"Why the target can no longer be reached, nil while it can: my workbench was disabled or deactivated, so the monitor no longer follows me; the operation the wait follows ended without doing it or was refused; or no operation is in flight and my state ends a wait (GtLWorkSessionState>>#endsAWait) or my agent ended, and the last outcome says why."
 
 	| aStatus |
 	workbench deactivationReason ifNotNil: [ :aReason | ^ aReason ].
 	(anOperation notNil
 		and: [ anOperation isEnded
-				and: [ anOperation isFailed or: [ anOperation isRefused ] ] ])
+				and: [ anOperation endedWithoutDoingIt or: [ anOperation isRefused ] ] ])
 		ifTrue: [ ^ anOperation summary ].
 	queue current ifNotNil: [ ^ nil ].
 	aStatus := self status.
@@ -2380,9 +2857,9 @@ GtLWorkSession >> recordProvisioned: aStep [
 	installation imageFile
 		ifNil: [ ^ self
 				error: 'the installation has no .image file in ' , installation directory fullName ].
-	installation vmExecutable exists
+	(installation vmExecutableOn: self environment host) exists
 		ifFalse: [ ^ self
-				error: 'the installation has no VM: ' , installation vmExecutable fullName
+				error: 'the installation has no VM: ' , (installation vmExecutableOn: self environment host) fullName
 						, ' is missing' ].
 	installation endProvisioningAt: self now.
 	self writeDescriptor.
@@ -2391,9 +2868,19 @@ GtLWorkSession >> recordProvisioned: aStep [
 
 { #category : 'api' }
 GtLWorkSession >> refreshImage [
-	"Replace the image-side files of a stopped work session; keep the agent folder and the descriptor (GtLImageRefreshStepBuilder)."
+	"Replace the image-side files of a stopped work session; keep the agent folder and the descriptor (GtLRefreshImagePlanner)."
 
 	^ self submitOperation: #refreshImage
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> refusalOrFailureOf: anOperation [
+	"nil when anOperation is done or still runs, else its summary: why it was refused or failed."
+
+	(anOperation isRefused
+		or: [ anOperation isEnded and: [ anOperation isDone not ] ])
+		ifTrue: [ ^ anOperation summary ].
+	^ nil
 ]
 
 { #category : 'private - waiting' }
@@ -2422,15 +2909,90 @@ GtLWorkSession >> remarkWorldsIfChanged [
 	^ imageController remarkWorldsIfChanged
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> removeMcpServiceNamed: aName [
+	"The undo of addMcpServiceNamed:: the service and its startup step go."
+
+	(spec serviceNamed: aName) ifNil: [ ^ nil ].
+	spec services: (spec services reject: [ :each | each name = aName ]).
+	spec startupSteps
+		removeAll: (spec startupSteps
+				select: [ :each | (each isKindOf: GtLStartMcpServerAction) and: [ each serviceName = aName ] ]).
+	services removeAll: (services select: [ :each | each name = aName ]).
+	self writeDescriptor
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> rename: aTitle [
-	"The user's title wins over the agent's; the monitor re-marks the image's worlds with it. A read-only manager changes nothing and answers why; nil when renamed."
+	"The user's title wins over the agent's; the monitor re-marks the image's worlds with it. An empty title or nil clears the user's title, so the agent's shows again. Rename is a one-step operation on my target (the kind rename, GtLRenameWorkSessionPlanner), whose undo gives the old title back. A read-only workbench image changes nothing and answers why. Answers nil when renamed, else why it was refused or failed, once the rename ended (at most the Stop all timeout)."
 
+	| anOperation |
 	workbench isReadOnly ifTrue: [ ^ workbench readOnlyReason ].
-	title := aTitle.
-	self writeDescriptor.
-	self announceAspect: #title.
-	^ nil
+	anOperation := self
+			submitOperation: #rename
+			with: ((aTitle isNil or: [ aTitle trimBoth isEmpty ])
+					ifTrue: [ nil ]
+					ifFalse: [ aTitle ]).
+	workbench waitForTheEndOf: anOperation.
+	^ self refusalOrFailureOf: anOperation
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> renderAgentConfiguration: aStep note: aNoteOrNil rendered: aRenderedOrNil [
+	"Renders the agent configuration (GtLAgentConfigurationRenderer) into agent-configuration.json, unless the file there has the same digest; the agent image writes the agent folder from it. aRenderedOrNil is a render the step's check made already."
+
+	| aPrevious aRendered aPrefix |
+	aPrevious := [ GtLRenderedAgentConfiguration readFromDirectory: directory ]
+			on: Error
+			do: [ :anError | anError return: nil ].
+	aRendered := aRenderedOrNil
+			ifNil: [ (GtLAgentConfigurationRenderer workSession: self) render ].
+	(aPrevious notNil and: [ aPrevious digest = aRendered digest ])
+		ifTrue: [ aPrefix := 'unchanged: ' ]
+		ifFalse: [ aRendered writeIn: directory.
+			aPrefix := 'rendered: ' ].
+	aStep output: 'digest' put: aRendered digest.
+	aStep
+		message: (self
+				renderMessage: aPrefix
+				of: aRendered
+				note: aNoteOrNil).
+	^ aRendered
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> renderMessage: aPrefix of: aRendered note: aNoteOrNil [
+	| aMessage |
+	aMessage := aPrefix , aRendered records size printString
+			, ' contributions, digest ' , (aRendered digest first: 12).
+	^ aNoteOrNil
+		ifNil: [ aMessage ]
+		ifNotNil: [ aNoteOrNil , ' (' , aMessage , ')' ]
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> repairOperation: aPlan [
+	"aPlan, a repair of one of my operations made on my operationTarget (GtLOperation>>#undoPlanOn:, #planAgainOn:, #acceptAsIsPlanOn:), as an operation of mine that is not submitted yet: its views show the plan and why it is refused, and submit: runs it through my queue, as every operation of mine."
+
+	^ (self operationTarget newOperationFor: aPlan)
+		requestedBy: GtLOperationRequester value;
+		yourself
+]
+
+{ #category : 'image' }
+GtLWorkSession >> replacement [
+	"The new installation a Refresh or Update provisions for its own operation (beginReplacingInstallationBy:in:), dropped once that operation ended without its swap: also when it ended inert after a restart of this image, where its end action never ran."
+
+	(replacement notNil and: [ replacement key isEnded ])
+		ifTrue: [ replacement := nil ].
+	^ replacement
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> replaysSentChangesAtStart [
+	"Whether my descriptor's startup steps replay the changes files of changes/sent.json."
+
+	^ spec startupSteps anySatisfy: [ :each | each appliesSentChanges ]
 ]
 
 { #category : 'image processes' }
@@ -2465,6 +3027,16 @@ GtLWorkSession >> resources: aResources [
 	resources := aResources
 ]
 
+{ #category : 'operations' }
+GtLWorkSession >> restoreAgainWhileRunningElsewhere [
+	"An operation of another workbench image holds me until my journal says it ended: while one does, each probe reads my journal again (GtLWorkbenchMonitor>>#probe:)."
+
+	self operationTarget runningElsewhere
+		ifNotNil: [ self operationTarget
+				forgetRestore;
+				ensureRestored ]
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> restoredProcesses [
 	"What the image's startup run found running evaluated code that its snapshot brought back (descriptions with name, priority and frames)."
@@ -2480,21 +3052,11 @@ GtLWorkSession >> restoredProcessesIn: aState [
 		select: [ :each | (each at: 'state' ifAbsent: [ 'running' ]) = aState ]
 ]
 
-{ #category : 'deprecated' }
-GtLWorkSession >> resumeAgent: aPrompt [
-	^ self continueConversationWith: aPrompt
-]
-
 { #category : 'image processes' }
 GtLWorkSession >> resumeHeldProcesses [
-	"The process the watchdog interrupted and the restored processes that were suspended run again."
+	"The process the watchdog interrupted and the restored processes that were suspended run again: an operation on my target (GtLResumeHeldProcessesPlanner). Answers it."
 
-	^ self heldProcessesBy: 'resumeInterrupted' and: 'resumeRestoredProcesses'
-]
-
-{ #category : 'operations' }
-GtLWorkSession >> resumeInterruptedProcess [
-	^ self evaluateOnTheWatchdog: 'resumeInterrupted'
+	^ self submitOperation: #resumeHeldProcesses
 ]
 
 { #category : 'agent' }
@@ -2509,10 +3071,13 @@ GtLWorkSession >> retry [
 	^ self submitOperation: #retry
 ]
 
-{ #category : 'descriptor' }
+{ #category : 'problems' }
 GtLWorkSession >> rowProblems [
-	^ {descriptorReadProblem.
-		imageController worldMarkingProblem} reject: [ :each | each isNil ]
+	^ ({descriptorReadProblem.
+		imageController worldMarkingProblem.
+		self agentConfigurationProblem} reject: [ :each | each isNil ])
+		, (self lifecycleHookProblems collect: [ :each | each text ])
+		, self failedHookActions
 ]
 
 { #category : 'agent' }
@@ -2522,6 +3087,19 @@ GtLWorkSession >> runAgentSettings [
 	^ ((self currentRun ifNil: [ self latestRun ])
 		ifNotNil: [ :aRun | aRun claudeSettings ])
 		ifNotNil: [ :aDictionary | spec agentKind settings class fromSpecDictionary: aDictionary ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> runAt: aDateAndTime [
+	"The run of my conversations that was live at aDateAndTime (started, not yet ended), or nil."
+
+	aDateAndTime ifNil: [ ^ nil ].
+	^ (self conversations flatCollect: [ :each | each runs ])
+		detect: [ :each | 
+			each startedAt notNil
+				and: [ each startedAt <= aDateAndTime
+						and: [ each endedAt isNil or: [ aDateAndTime <= each endedAt ] ] ] ]
+		ifNone: [ nil ]
 ]
 
 { #category : 'agent' }
@@ -2542,7 +3120,7 @@ GtLWorkSession >> runWithLaunchId: aString [
 
 { #category : 'image' }
 GtLWorkSession >> runsOlderWorkbenchCode [
-	"True when the image's last status says it runs (it neither quit nor failed) workbench code that reads an older session.json format than this manager writes for it: it cannot read its descriptor again until it restarts with code that reads it (a push of this manager's code; an image that keeps its own code reads it only once that code is newer). An image that crashed while ready counts as running: the side that writes nothing."
+	"True when the image's last status says it runs (it neither quit nor failed) workbench code that reads an older session.json format than this workbench image writes for it: it cannot read its descriptor again until it restarts with code that reads it (it takes this workbench image's code; an image that keeps its own code reads it only once that code is newer). An image that crashed while ready counts as running: the side that writes nothing."
 
 	| aStatus |
 	aStatus := self imageController readImageStatus ifNil: [ ^ false ].
@@ -2570,20 +3148,19 @@ GtLWorkSession >> sendPrompt: aString [
 				withPrompt: aString)
 ]
 
+{ #category : 'image' }
+GtLWorkSession >> servicePorts [
+	"The port of each service, by its name."
+
+	| thePorts |
+	thePorts := Dictionary new.
+	services do: [ :each | thePorts at: each name put: each port ].
+	^ thePorts
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> services [
 	^ services
-]
-
-{ #category : 'image' }
-GtLWorkSession >> sessionImageCode [
-	"What the manager knows of the workbench code of the image: the status of its last start that ran, else what the image source says before a start."
-
-	self imageController readImageStatus
-		ifNotNil: [ :aStatus | aStatus isFailed ifFalse: [ ^ GtLSessionImageCode fromStatus: aStatus ] ].
-	^ (spec notNil and: [ spec imageSource notNil ])
-		ifTrue: [ spec imageSource sessionImageCodeIn: workbench ]
-		ifFalse: [ GtLSessionImageCode unknown: 'the work session has no image source' ]
 ]
 
 { #category : 'creating' }
@@ -2591,6 +3168,20 @@ GtLWorkSession >> setName: aString created: aDateAndTime [
 	name := aString.
 	id := aString.
 	created := aDateAndTime
+]
+
+{ #category : 'image' }
+GtLWorkSession >> setServicePorts: thePorts [
+	"The services named in thePorts get those ports, reserved for me: the undo of a reallocation."
+
+	spec services
+		do: [ :each | 
+			thePorts
+				at: each name
+				ifPresent: [ :aPort | 
+					each port: aPort.
+					workbench portAllocator reserve: aPort for: name ] ].
+	self writeDescriptor
 ]
 
 { #category : 'initialization' }
@@ -2612,7 +3203,7 @@ GtLWorkSession >> setWorkbench: aWorkbench spec: aSpec title: aString [
 
 { #category : 'agent' }
 GtLWorkSession >> settingsRecordOf: anEntry [
-	"The record of the agent folder that owns the entry's key (the configuration, a group, a session image), else the one that would write it for this work session; nil without an agent folder."
+	"The record of the agent folder that owns the entry's key (the configuration, a group, an agent image), else the one that would write it for this work session; nil without an agent folder."
 
 	agentFolder ifNil: [ ^ nil ].
 	^ (agentFolder records
@@ -2623,11 +3214,6 @@ GtLWorkSession >> settingsRecordOf: anEntry [
 { #category : 'agent' }
 GtLWorkSession >> setupResult [
 	^ setupResult
-]
-
-{ #category : 'agent' }
-GtLWorkSession >> setupResult: aString [
-	setupResult := aString
 ]
 
 { #category : 'views - support' }
@@ -2641,6 +3227,17 @@ GtLWorkSession >> setupTypeOverviewRows [
 					label: spec agentKind class setupRowLabel
 					text: aText
 					object: [ spec agentKind inspectableSetupFor: spec in: workbench ]} ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> shownOwnMcpServers [
+	"What the MCP servers view shows of the agent's own servers: what Read again read during the current run, else what that run recorded. The view never reads them itself."
+
+	| aRun |
+	aRun := self currentRun.
+	(readOwnMcpServers notNil and: [ readOwnMcpServers key == aRun ])
+		ifTrue: [ ^ readOwnMcpServers value ].
+	^ aRun ifNotNil: [ aRun ownMcpServers ]
 ]
 
 { #category : 'operations' }
@@ -2688,18 +3285,6 @@ GtLWorkSession >> startImage [
 	^ self submitOperation: #startImage
 ]
 
-{ #category : 'image' }
-GtLWorkSession >> startInImage: aService step: aStep [
-	| aResult |
-	aResult := self controlChannel
-			evaluate: (GtLStartupRun sourceToStartAddedServiceNamed: aService name).
-	aResult isSuccess
-		ifFalse: [ self error: aService name , ' did not start: ' , aResult errorText ].
-	self adoptBoundPorts: {aService name -> aResult value} asDictionary.
-	self writeDescriptor.
-	aStep message: aService name , ' bound on ' , aResult value printString
-]
-
 { #category : 'operations' }
 GtLWorkSession >> startMcpServer [
 	"UD 8: one more MCP server in the running image, for example for a second conversation. The service and its startup step go into the spec, so the image starts it again after a restart."
@@ -2720,11 +3305,18 @@ GtLWorkSession >> startupFailure [
 						ifNil: [ GtLImageStatus new ] ])
 ]
 
+{ #category : 'journal' }
+GtLWorkSession >> stateLines [
+	"The lines of my journal that no operation writes, and their baseline."
+
+	^ stateLines ifNil: [ stateLines := GtLWorkSessionStateLines workSession: self ]
+]
+
 { #category : 'status' }
 GtLWorkSession >> status [
 	^ (GtLWorkSessionStatus
 		facts: facts
-		busy: queue current
+		busy: self busyOperation
 		capabilities: self capabilities
 		registry: workbench registry)
 		staleBecause: probeFailure;
@@ -2752,8 +3344,23 @@ GtLWorkSession >> submit: anOperation [
 ]
 
 { #category : 'operations' }
-GtLWorkSession >> submit: aKind building: aBlock [
-	^ self submit: (self newOperation: aKind building: aBlock)
+GtLWorkSession >> submitChild: aKey of: aParent confirmed: isConfirmed [
+	"A child of aParent, an operation on the workbench target (Stop all, Delete unused): the plan of aKey made from fresh facts now, submitted through my queue with aParent as its parent and its cause, so a cancel of aParent reaches it and the journals link them; whoever asked for aParent asked for it. Confirmed, the parent's confirmation covers it, as each child of Stop all from the UI or at quit; otherwise it is refused as for any caller that cannot confirm (GtLWorkSessionOperation>>#refusalWithoutConfirmation): a Delete with the work it would lose, another kind with what needs the confirmation."
+
+	| aPlan |
+	aPlan := (GtLWorkSessionMenuItem
+			kind: (workbench registry kindAt: aKey)
+			workSession: self) plan.
+	aPlan isPending ifFalse: [ ^ aPlan ].
+	aPlan
+		requester: aParent requester
+		cause: aParent id
+		parent: aParent id.
+	isConfirmed ifTrue: [ ^ queue submit: aPlan ].
+	^ queue
+		submit: aPlan
+		gate: [ (self status refusalReasonFor: aKey)
+				ifNil: [ aPlan refusalWithoutConfirmation ] ]
 ]
 
 { #category : 'operations' }
@@ -2770,10 +3377,10 @@ GtLWorkSession >> submitOperation: aKey with: theArguments [
 
 { #category : 'operations' }
 GtLWorkSession >> submitWithoutConfirmation: aKey [
-	"For a caller that cannot confirm (the manager agent through MCP, an API without a person): the plan is built first, and a plan that needs confirmation is refused with what it would lose. The operation that runs is the plan that was checked."
+	"For a caller that cannot confirm (the workbench agent through MCP, an API without a person): the plan is built first, and a plan that needs confirmation is refused with what it would lose. The operation that runs is the plan that was checked."
 
 	| aPlan |
-	aPlan := (GtLWorkSessionAction
+	aPlan := (GtLWorkSessionMenuItem
 			kind: (workbench registry kindAt: aKey)
 			workSession: self) plan.
 	aPlan isPending ifFalse: [ ^ aPlan ].
@@ -2814,6 +3421,9 @@ GtLWorkSession >> take: aKey from: aDescriptorOnDisk [
 		ifTrue: [ ^ aDescriptorOnDisk appearance
 				ifNotNil: [ :anAppearance | appearance := GtLWorkSessionAppearance fromDictionary: anAppearance asDictionary ] ].
 	aKey = 'portPlan' ifTrue: [ ^ portPlan := aDescriptorOnDisk portPlan ].
+	aKey = 'setupResult' ifTrue: [ ^ setupResult := aDescriptorOnDisk setupResult ].
+	aKey = 'startOperation'
+		ifTrue: [ ^ imageController startOperation: aDescriptorOnDisk startOperation ].
 	aKey = 'imageProcess'
 		ifTrue: [ ^ imageController restoreFrom: aDescriptorOnDisk imageProcess ].
 	aKey = 'spec'
@@ -2823,19 +3433,19 @@ GtLWorkSession >> take: aKey from: aDescriptorOnDisk [
 ]
 
 { #category : 'private - probes' }
-GtLWorkSession >> tellAfterTheNextProbe: anOperation [
+GtLWorkSession >> tellAfterTheNextProbe: anOperation then: aTellBlock [
 	self endsMutex
-		critical: [ self endsAwaitingAProbe add: anOperation -> self probesStarted ]
+		critical: [ self endsAwaitingAProbe add: (anOperation -> aTellBlock) -> self probesStarted ]
 ]
 
 { #category : 'private - probes' }
-GtLWorkSession >> tellTheEndOf: anOperation [
+GtLWorkSession >> tellTheEndOf: anOperation by: aTellBlock [
 	"In a process of its own, so a block that waits or runs long never holds up the probe."
 
 	| aBlock aProcess |
-	aBlock := [ [ anOperation tellEndObservers ]
+	aBlock := [ [ aTellBlock value ]
 			on: Error
-			do: [ :anError | 
+			do: [ :anError |
 				workbench monitor
 					noteError: 'telling the end of ' , anOperation label , ' failed: ' , anError description ] ].
 	aProcess := workbench environment scheduler
@@ -2848,14 +3458,7 @@ GtLWorkSession >> tellTheEndOf: anOperation [
 
 { #category : 'image processes' }
 GtLWorkSession >> terminateHeldProcesses [
-	^ self
-		heldProcessesBy: 'terminateInterrupted'
-		and: 'terminateRestoredProcesses'
-]
-
-{ #category : 'operations' }
-GtLWorkSession >> terminateInterruptedProcess [
-	^ self evaluateOnTheWatchdog: 'terminateInterrupted'
+	^ self submitOperation: #terminateHeldProcesses
 ]
 
 { #category : 'accessing' }
@@ -2872,11 +3475,20 @@ GtLWorkSession >> title [
 	^ name ifNil: [ 'new work session' ]
 ]
 
-{ #category : 'actions' }
-GtLWorkSession >> toolbarActions [
-	"The allowed actions of the toolbar kinds; their gate is the queue's, so none while another manager holds the lease. Agent launches need a prompt and a choice of MCP service: the Chat's composer offers them (agentLaunchChoices)."
+{ #category : 'mcp servers' }
+GtLWorkSession >> toolCallsOfOutsideServers [
+	"The tool calls of the current conversation whose MCP server is none the run they belong to gave the agent: a server of the agent's own configuration that was not turned off."
 
-	^ self actions
+	^ self activity
+		ifNil: [ #() ]
+		ifNotNil: [ :anActivity | (anActivity allToolCalls select: [ :each | each isOfAnOutsideServer ]) asArray ]
+]
+
+{ #category : 'actions' }
+GtLWorkSession >> toolbarMenuItems [
+	"The allowed actions of the toolbar kinds; their gate is the queue's, so none while another workbench image holds the lease. Agent launches need a prompt and a choice of MCP service: the Chat's composer offers them (agentLaunchChoices)."
+
+	^ self menuItems
 		select: [ :each | each kind isToolbarAction and: [ each isAllowed ] ]
 ]
 
@@ -2894,9 +3506,16 @@ GtLWorkSession >> turnsOf: aConversation [
 		ifFalse: [ aConversation turns ]
 ]
 
+{ #category : 'operations' }
+GtLWorkSession >> undoOf: anOperation [
+	"The Undo of anOperation, one of mine that did not end done, as an operation of mine to show and submit (repairOperation:)."
+
+	^ self repairOperation: (anOperation undoPlanOn: self operationTarget)
+]
+
 { #category : 'api' }
 GtLWorkSession >> updateImage [
-	"Refresh, carrying the session's own work into the new image, then start the image again (GtLImageRefreshStepBuilder)."
+	"Refresh, carrying the session's own work into the new image, then start the image again (GtLUpdateImagePlanner)."
 
 	^ self submitOperation: #updateImage
 ]
@@ -2919,16 +3538,16 @@ GtLWorkSession >> userTitle [
 GtLWorkSession >> versionComparison [
 	"A release zip has no gtoolkit.yaml: the release recorded at provisioning stands in for it."
 	^ GtLVersionComparison
-		session: (installation
+		agentImage: (installation
 				ifNotNil: [ :anInstallation | 
 					(GtLInstallationVersion of: anInstallation directory) release
 						ifNil: [ anInstallation version ] ])
-		manager: workbench managerVersion release
+		workbenchImage: workbench workbenchImageVersion release
 ]
 
 { #category : 'private - waiting' }
 GtLWorkSession >> waitForTheEndOf: anOperation until: aDeadline [
-	"Whether anOperation's whenEnded: blocks would run before aDeadline; one that another manager runs is not followed."
+	"Whether anOperation's whenEnded: blocks would run before aDeadline; one that another workbench image runs is not followed."
 
 	| aSemaphore |
 	(anOperation isEndTold or: [ anOperation isRunningElsewhere ])
@@ -3037,47 +3656,56 @@ GtLWorkSession >> workbench [
 	^ workbench
 ]
 
-{ #category : 'image' }
-GtLWorkSession >> workbenchCodeText [
-	^ spec codeSync label , ': ' , self sessionImageCode description
-]
-
 { #category : 'descriptor' }
 GtLWorkSession >> writeDescriptor [
-	"The lease holder is the only writer of session.json, under the work session's mutex. The write is a read-modify-write: what another object persisted meanwhile is merged first, per key: disk wins unless this object changed it. A file of an older format is backed up once before it is first written in the current one. Once the folder went to trash nothing is written: a late writer would bring the folder back."
+	"The lease holder is the only writer of session.json, under the work session's mutex. The write is a read-modify-write: what another object persisted meanwhile is merged first, per key: disk wins unless this object changed it. A file of an older format is backed up once before it is first written in the current one. Once the folder went to trash nothing is written: a late writer would bring the folder back. The write's returns are in writeDescriptorLocked, not inside the critical: block."
 
-	^ self
-		critical: [ | aDescriptorOnDisk |
-			self mayWriteDescriptor
-				ifFalse: [ self failStepWithoutTheLease.
-					^ descriptor ].
-			(descriptor notNil and: [ descriptor isReadOnly ])
-				ifTrue: [ ^ self error: 'the descriptor has a newer format: read-only' ].
-			aDescriptorOnDisk := self descriptorOnDisk.
-			aDescriptorOnDisk
-				ifNotNil: [ self mergeKeysFrom: aDescriptorOnDisk.
-					self mergeConversationsFrom: aDescriptorOnDisk ].
-			descriptor := self asDescriptor.
-			descriptor
-				writeOver: aDescriptorOnDisk
-				backingUpTo: (workbench
-						formatMigrationBackupOf: (self fileNamed: GtLWorkSessionDescriptor fileName)).
-			descriptorStamp := self class descriptorStampIn: directory.
-			descriptor ]
+	^ self critical: [ self writeDescriptorLocked ]
+]
+
+{ #category : 'creating' }
+GtLWorkSession >> writeDescriptorIn: aMadeDirectory thenMoveTo: aDirectory [
+	"My first session.json, written in the folder Create made under creating, which is then renamed to aDirectory. aDirectory becomes my folder only once the rename succeeded: a folder of that name made meanwhile is never mine."
+
+	directory := aMadeDirectory.
+	self writeDescriptor.
+	self environment host ensureFolder: aDirectory parent.
+	[ self environment host rename: aMadeDirectory to: aDirectory ]
+		on: FileExists
+		do: [ :anError | 
+			self
+				error: 'the session folder ' , name , ' exists already, made while Create made it' ].
+	directory := aDirectory.
+	descriptor ifNotNil: [ descriptor directory: aDirectory ].
+	descriptorStamp := self class descriptorStampIn: aDirectory
 ]
 
 { #category : 'descriptor' }
-GtLWorkSession >> writeResolvedConfigurationParts [
-	"When the session image writes the agent folder, it reads the configuration parts from the descriptor (GtLAgentConfigurationSource)."
-
-	spec agentConfigurationSource writeResolvedConfigurationPartsOf: self
+GtLWorkSession >> writeDescriptorLocked [
+	| aDescriptorOnDisk |
+	self mayWriteDescriptor
+		ifFalse: [ self failStepWithoutTheLease.
+			^ descriptor ].
+	(descriptor notNil and: [ descriptor isReadOnly ])
+		ifTrue: [ ^ self error: 'the descriptor has a newer format: read-only' ].
+	aDescriptorOnDisk := self descriptorOnDisk.
+	aDescriptorOnDisk
+		ifNotNil: [ self mergeKeysFrom: aDescriptorOnDisk.
+			self mergeConversationsFrom: aDescriptorOnDisk ].
+	descriptor := self asDescriptor.
+	descriptor
+		writeOver: aDescriptorOnDisk
+		backingUpTo: (workbench
+				formatMigrationBackupOf: (self fileNamed: GtLWorkSessionDescriptor fileName)).
+	descriptorStamp := self class descriptorStampIn: directory.
+	^ descriptor
 ]
 
 { #category : 'descriptor' }
-GtLWorkSession >> writeResolvedConfigurationPartsIntoTheDescriptor [
-	"The configuration parts as they are now (an instructions page read again) go into the descriptor; the spec keeps its snapshot."
+GtLWorkSession >> writeTitle: aTitle [
+	"Rename's effect (GtLRenameWorkSessionAction): the user's title, persisted."
 
-	resolvedConfigurationParts := (spec configurationParts
-			collect: [ :each | each resolvedIn: workbench lepiterDatabase ]) asArray.
-	self writeDescriptor
+	title := aTitle.
+	self writeDescriptor.
+	self announceAspect: #title
 ]

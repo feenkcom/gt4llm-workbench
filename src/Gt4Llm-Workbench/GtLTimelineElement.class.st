@@ -1,5 +1,7 @@
 "
-I draw a GtLWorkSessionTimeline: a time axis on top and one GtLTimelineLaneElement per lane in a list, so many lanes stay fast. I rebuild the timeline when the work session changes.
+I am the Timeline view of a work session: what happened in it over time, drawn on one time axis.
+
+I draw a {{gtClass:GtLWorkSessionTimeline}}: its time span, a legend of the kinds of bars, the ticks of the axis, and one {{gtClass:GtLTimelineLaneElement}} per lane (per conversation: the conversation, each run, its turns, its tool calls, each sub-agent) in a list, so that many lanes stay fast. Built with {{gtMethod:GtLTimelineElement>>#workSession:}} (the work session's Timeline view) I follow the work session and build the timeline again only when what the lanes show changed: the runs and how they ended, the turns, the last turn's tool calls and whether the agent still works on it. Built with {{gtMethod:GtLTimelineElement>>#timeline:}} (the Timeline view of a timeline) I show that timeline only.
 "
 Class {
 	#name : 'GtLTimelineElement',

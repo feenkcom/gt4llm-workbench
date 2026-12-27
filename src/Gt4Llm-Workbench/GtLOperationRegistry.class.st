@@ -1,5 +1,9 @@
 "
-I am the one list of implemented operation kinds: the queue gates submissions with me, the toolbar offers my toolbar actions, the Gates view and the state table list my kinds, the capacity counts my image starts. An operation that is not built yet is not in me.
+I am the list of the operation kinds of one workbench: the one place every part of the workbench learns what can be asked.
+
+The queue's gates, the toolbar, the Lifecycle and Actions menus, the Menu items and Gates views, the MCP tools and the core's Plan again all read their kinds from me ({{gtMethod:GtLWorkbench>>#registry}}). I collect the kinds from the class-side methods of {{gtClass:GtLOperationKind}} marked {{gtPragma:gtLWorkbenchOperationKind:}}, and collect them again only when those methods changed ({{gtMethod:GtLOperationRegistry>>#registeredKinds}}), so a client package loaded later is in me and the kinds keep their identity otherwise. {{gtMethod:GtLOperationRegistry>>#add:}} adds a kind to this registry only.
+
+{{gtMethod:GtLOperationRegistry>>#kindAt:}} finds a kind by its key; {{gtMethod:GtLOperationRegistry>>#describe:}} gives a plan what it takes from its kind (its label, whether it journals in the parent's journal, whether it counts as an image start in the capacity), in the one place both ways of planning a kind ask.
 "
 Class {
 	#name : 'GtLOperationRegistry',
@@ -28,6 +32,19 @@ GtLOperationRegistry >> add: anOperationKind [
 	addedKinds removeAllSuchThat: [ :each | each key = anOperationKind key ].
 	addedKinds add: anOperationKind.
 	^ anOperationKind
+]
+
+{ #category : 'accessing' }
+GtLOperationRegistry >> describe: aPlan [
+	"What a plan takes from the kind of its kindKey, in the one place both ways of planning a work session's kind ask (an operation of a work session, GtLWorkSessionOperation>>#setKindKey:workSession:, and the core's planning of it, GtLWorkSessionPlanner>>#planFor:on:): the kind's label, whether it journals in the parent's journal, and whether it counts in the image capacity. A key the registry does not know leaves aPlan as it is."
+
+	| aKind |
+	aKind := self kindAt: aPlan kindKey ifAbsent: [ ^ aPlan ].
+	aPlan
+		label: aKind label;
+		journalsInParent: aKind journalsInParent.
+	aKind startsImage ifTrue: [ aPlan counts: GtLWorkbench imageCapacityName ].
+	^ aPlan
 ]
 
 { #category : 'accessing' }
@@ -69,6 +86,12 @@ GtLOperationRegistry >> initialize [
 	addedKinds := OrderedCollection new
 ]
 
+{ #category : 'testing' }
+GtLOperationRegistry >> journalsInParent: aKey [
+	^ (self kindAt: aKey ifAbsent: [ ^ false ]) journalsInParent
+
+]
+
 { #category : 'accessing' }
 GtLOperationRegistry >> kindAt: aKey [
 	^ self
@@ -108,6 +131,11 @@ GtLOperationRegistry >> registeredKinds [
 					collect: [ :each | GtLOperationKind perform: each methodSelector ].
 			registeredMethods := theMethods ].
 	^ registeredKinds
+]
+
+{ #category : 'testing' }
+GtLOperationRegistry >> replacesTheImage: aKey [
+	^ (self kindAt: aKey ifAbsent: [ ^ false ]) replacesTheImage
 ]
 
 { #category : 'testing' }

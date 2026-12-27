@@ -1,12 +1,14 @@
 "
-I am the sendPrompt MCP tool: I give a work session's agent a prompt, continuing the current conversation or starting a new one; a refused prompt is an error with the reason.
+I am the sendPrompt tool: I give the agent of a running work session a prompt, continuing its current conversation or, with newConversation, starting a new one.
+
+The prompt is a {{gtClass:GtLAgentLaunch}} submitted to the work session ({{gtMethod:GtLWorkSession>>#launch:}}), whose gate decides: it is refused while the agent works, and an agent in a terminal that still runs must be stopped first (stopAgent), while an agent through ACP that waits for the user is continued directly. An empty prompt is refused before that: it would only continue the conversation, and lastAnswer would still be the answer of the previous turn.
 "
 Class {
 	#name : 'GtLSendPromptTool',
 	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'accessing' }

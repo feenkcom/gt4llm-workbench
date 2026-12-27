@@ -1,5 +1,7 @@
 "
-I am the value of one setting in the workbench's Settings view: an editor with its value, Set, and the reason when the workbench refuses the value (a malformed value, or a manager without the lease).
+I am the editor of one setting ({{gtClass:GtLWorkbenchSetting}}) in the workbench's Settings view ({{gtMethod:GtLWorkbench>>#gtSettingsFor:}}): its value as text and Set.
+
+Set changes the setting through {{gtMethod:GtLWorkbench>>#change:to:}}, an operation of the workbench that writes settings.json; when the change is refused (a malformed value, or a workbench image that may not write) or fails, I show the reason in red. A value of settings.json that was refused when it was read shows its reason too. {{gtMethod:GtLSettingEditorElement class>>#setting:workbench:}} builds the editor the setting's type asks for (a subclass such as {{gtClass:GtLSetupTypesEditorElement}}), and {{gtMethod:GtLSettingEditorElement class>>#labelCellFor:}} builds the view's left cell: the label, the description and a link to the setting's reference page.
 "
 Class {
 	#name : 'GtLSettingEditorElement',

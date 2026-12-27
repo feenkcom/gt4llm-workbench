@@ -1,5 +1,7 @@
 "
-I am the answer of the listProfiles tool: the profiles of a workbench, as a view and as the raw data an agent reads.
+I am what the listProfiles tool answers: a summary of each profile of a workbench ({{gtClass:GtLProfileSummary}}).
+
+My Profiles view shows which profile launchWorkSession uses without a name and which one the New session form proposes; the agent reads the same data as JSON, through my Magritte descriptions.
 "
 Class {
 	#name : 'GtLProfileSummaries',
@@ -7,9 +9,9 @@ Class {
 	#instVars : [
 		'profiles'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }

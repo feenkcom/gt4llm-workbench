@@ -1,5 +1,7 @@
 "
-I am one disabling of the workbench, as the Coder toggle runs it: in the background, because the quit policy may stop every work session and wait for them. I say whether I run, disabled the workbench, were refused (operations still run) or failed, and which work sessions were left running.
+I am one disabling of the workbench run in the background, as the Coder toggle of {{gtClass:GtLWorkbenchActivation}} runs it.
+
+Disabling applies the quit policy, which may stop every work session and wait for them, so the UI does not wait for it: {{gtMethod:GtLWorkbenchDisabling>>#runInBackgroundThen:}}. My Disabling view says whether I run, disabled the workbench, were refused because operations still run, or failed, and lists the work sessions left running; when I was refused, my action ""Cancel them and disable"" runs a disabling that cancels the operations first.
 "
 Class {
 	#name : 'GtLWorkbenchDisabling',

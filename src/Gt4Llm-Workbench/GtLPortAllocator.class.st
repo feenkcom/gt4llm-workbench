@@ -1,5 +1,9 @@
 "
-I am the only source of ports of a workbench, so that two creates or starts in flight never get the same port: choosing a free port and reserving it is one step under my mutex. A new port comes from the range of its service's kind and skips the manager tools' port and every port another work session claims (reserved, recorded or bound, also by stopped and read-only work sessions). At Start a work session keeps its recorded ports unless another live work session reserved one or a process holds it, and a typed port stays as typed, even outside its kind's range. I read the claims from the catalog without locking the catalog or a work session, so my mutex is never part of a lock order.
+I am the only source of the ports of a workbench's work sessions, so that two creates or starts in flight never get the same port.
+
+Choosing a free port and reserving it is one step under my mutex. A new port comes from the range of its service's kind (the settings' {{gtMethod:GtLWorkbenchSettings>>#portRangesByKind}}) and skips the workbench tools' port, a port a process holds and every port a work session claims ({{gtClass:GtLPortClaim}}: bound by its image, reserved for a start, or recorded in its `session.json`, also by stopped and read-only work sessions). At Start a work session keeps its recorded ports unless another live work session reserved one or a process holds it; a typed port stays as typed, even outside its kind's range.
+
+Validation in the UI or an MCP request never probes: it reads the claims and the ports the monitor last saw listening. I read the claims from the catalog without locking it or a work session, so my mutex is never part of a lock order. My Ports view lists the claims ({{gtMethod:GtLPortAllocator>>#claims}}) and marks a port two work sessions claim as shared.
 "
 Class {
 	#name : 'GtLPortAllocator',
@@ -21,12 +25,18 @@ GtLPortAllocator class >> workbench: aWorkbench [
 
 { #category : 'allocating' }
 GtLPortAllocator >> allocateServicesOf: aSpec for: aName [
-	^ self
+	self
 		critical: [ aSpec services
 				do: [ :each | 
 					each port ifNil: [ each port: (self nextFreePortOfKind: each kind for: aName) ].
-					reservations at: each port put: aName ].
-			aSpec ]
+					reservations at: each port put: aName ] ].
+	self signalPorts: #allocated for: aName.
+	^ aSpec
+]
+
+{ #category : 'private' }
+GtLPortAllocator >> basicReleaseAllOf: aName [
+	reservations := reservations reject: [ :each | each = aName ]
 ]
 
 { #category : 'testing' }
@@ -180,7 +190,7 @@ GtLPortAllocator >> isReserved: aPort byOtherThan: aName [
 
 { #category : 'allocating' }
 GtLPortAllocator >> keepReservationsOf: aWorkSession [
-	"A work session whose image the monitor found alive keeps its ports reserved, also after a manager restart, which forgets every reservation: Start and the Ports view then treat it as live. The image process is checked under my mutex, so a stop or a kill that forgets it and releases the ports leaves nothing behind. A port that another work session reserved meanwhile stays theirs."
+	"A work session whose image the monitor found alive keeps its ports reserved, also after a workbench image restart, which forgets every reservation: Start and the Ports view then treat it as live. The image process is checked under my mutex, so a stop or a kill that forgets it and releases the ports leaves nothing behind. A port that another work session reserved meanwhile stays theirs."
 
 	self
 		critical: [ aWorkSession imageProcess
@@ -192,7 +202,7 @@ GtLPortAllocator >> keepReservationsOf: aWorkSession [
 
 { #category : 'allocating' }
 GtLPortAllocator >> nextFreePortOfKind: aKind for: aName [
-	"A port of the kind's range that no work session claims, not even a stopped one, that is not the manager tools' port and that no process holds."
+	"A port of the kind's range that no work session claims, not even a stopped one, that is not the workbench tools' port and that no process holds."
 
 	^ self
 		critical: [ | theTaken aPort |
@@ -222,19 +232,27 @@ GtLPortAllocator >> noFreePortProblemsOf: aSpec name: aName [
 
 { #category : 'printing' }
 GtLPortAllocator >> noFreePortTextOfKind: aKind [
-	^ 'no free ' , (aKind ifNil: [ #other ]) asString , ' port in '
-		, (workbench settings portRangeTextOfKind: aKind)
+	"When the only port of the range is the workbench tools' port, the remedy is a wider range."
+
+	| aRange aRangeText |
+	aRange := workbench settings portRangeForKind: aKind.
+	aRangeText := workbench settings portRangeTextOfKind: aKind.
+	(aRange first = aRange last
+		and: [ aRange first = workbench settings workbenchToolsPortOrDefault ])
+		ifTrue: [ ^ 'no free ' , (aKind ifNil: [ #other ]) asString , ' port in ' , aRangeText
+				, ': its only port is the workbench tools'' port; widen the range in Settings to two ports at least' ].
+	^ 'no free ' , (aKind ifNil: [ #other ]) asString , ' port in ' , aRangeText
 		, ': delete the work sessions you no longer need, or widen the range in Settings'
 ]
 
 { #category : 'ports' }
 GtLPortAllocator >> portPlanFor: aName [
-	"What a session image may bind when its requested port is taken: the ranges of the current settings, avoiding the ports in them that other work sessions or the manager tools claim."
+	"What an agent image may bind when its requested port is taken: the ranges of the current settings, avoiding the ports in them that other work sessions or the workbench tools claim."
 
 	| theRangePorts theAvoided |
 	theRangePorts := (workbench settings portPlanAvoiding: #()) portsOfAllRanges.
 	theAvoided := (self claimedPortsExcept: aName)
-			add: workbench settings managerToolsPort;
+			add: workbench settings workbenchToolsPortOrDefault;
 			yourself.
 	^ workbench settings
 		portPlanAvoiding: (theAvoided select: [ :each | theRangePorts includes: each ]) asSortedCollection
@@ -243,12 +261,18 @@ GtLPortAllocator >> portPlanFor: aName [
 
 { #category : 'allocating' }
 GtLPortAllocator >> portsNotForNewServicesOf: aName [
-	"The ports a new service of aName is never given: those another work session claims, every reservation (one of aName's other services may hold it) and the manager tools' port."
+	"The ports a new service of aName is never given: those another work session claims, every reservation (one of aName's other services may hold it) and the workbench tools' port."
 
 	^ (self claimedPortsExcept: aName)
 		addAll: reservations keys;
-		add: workbench settings managerToolsPort;
+		add: workbench settings workbenchToolsPortOrDefault;
 		yourself
+]
+
+{ #category : 'private' }
+GtLPortAllocator >> portsReservedFor: aName [
+	^ (reservations keys select: [ :each | (reservations at: each) = aName ])
+		asSortedCollection asArray
 ]
 
 { #category : 'ports' }
@@ -297,15 +321,20 @@ GtLPortAllocator >> rangeOfKind: aKind [
 GtLPortAllocator >> reallocateServicesOf: aSpec for: aName [
 	"The ports that stay are reserved first, so a new port never duplicates one of them. A stopped work session's claim never moves a recorded port: of two stopped work sessions that recorded one port, the first to start keeps it and the next one moves while the first runs."
 
-	^ self
+	self
 		critical: [ | theMoving |
-			self releaseAllOf: aName.
+			self basicReleaseAllOf: aName.
 			theMoving := aSpec services reject: [ :each | self canKeep: each for: aName ].
 			(aSpec services copyWithoutAll: theMoving)
 				do: [ :each | reservations at: each port put: aName ].
 			theMoving
-				do: [ :each | each port: (self nextFreePortOfKind: each kind for: aName) ].
-			aSpec ]
+				do: [ :each | each port: (self nextFreePortOfKind: each kind for: aName) ] ].
+	self
+		signalPorts: #released
+		for: aName
+		ports: #().
+	self signalPorts: #reallocated for: aName.
+	^ aSpec
 ]
 
 { #category : 'claims' }
@@ -318,8 +347,11 @@ GtLPortAllocator >> reasonOf: aPort service: aService in: aWorkSession [
 
 { #category : 'allocating' }
 GtLPortAllocator >> releaseAllOf: aName [
+	self critical: [ self basicReleaseAllOf: aName ].
 	self
-		critical: [ reservations := reservations reject: [ :each | each = aName ] ]
+		signalPorts: #released
+		for: aName
+		ports: #()
 ]
 
 { #category : 'accessing' }
@@ -329,7 +361,8 @@ GtLPortAllocator >> reservations [
 
 { #category : 'allocating' }
 GtLPortAllocator >> reserve: aPort for: aName [
-	self critical: [ reservations at: aPort put: aName ]
+	self critical: [ reservations at: aPort put: aName ].
+	self signalPorts: #reserved for: aName
 ]
 
 { #category : 'initialization' }
@@ -346,6 +379,28 @@ GtLPortAllocator >> sharedPortsIn: theClaims [
 	^ ((theClaims groupedBy: [ :each | each port ])
 		select: [ :each | (each collect: [ :aClaim | aClaim workSessionName ]) asSet size > 1 ])
 		keys asSet
+]
+
+{ #category : 'signals' }
+GtLPortAllocator >> signalPorts: anEventName for: aName [
+	self
+		signalPorts: anEventName
+		for: aName
+		ports: (self critical: [ self portsReservedFor: aName ])
+]
+
+{ #category : 'signals' }
+GtLPortAllocator >> signalPorts: anEventName for: aName ports: thePorts [
+	"The ports reserved for aName after the change, by port. Signalled outside my mutex: a slow logger never holds up the ports of the other work sessions."
+
+	workbench
+		emitBeaconSignal: (GtLPortSignal
+				key: 'ports'
+				event: anEventName asString
+				data: (Dictionary new
+						at: 'workSession' put: aName asString;
+						at: 'ports' put: thePorts;
+						yourself))
 ]
 
 { #category : 'printing' }

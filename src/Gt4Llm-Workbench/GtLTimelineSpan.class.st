@@ -1,5 +1,7 @@
 "
-I am what one lane of a timeline draws at one place of its track: a horizontal range of pixels (left, right) of one kind and the bars it stands for. Bars of one kind that overlap or touch on the track, each at least three pixels wide, are one span (GtLWorkSessionTimeline>>#spansOf:width:), so a lane has at most one span per three pixels of each kind, however many bars it has. In whole pixel columns I keep where each bar is drawn (#drawnColumns) and which columns its time touches (#realColumns): the track asks me which bars the pointer means in a column.
+I am what one timeline row draws at one place of its track: a range of pixels of one kind, and the bars it stands for.
+
+{{gtMethod:GtLWorkSessionTimeline>>#spansOf:width:}} makes me. Each bar is drawn at least three pixels wide, and bars of one kind that overlap or touch on the track become one span. So a row has at most one span of a kind per three pixels, however many bars it has. For each bar I keep, in whole pixel columns, where it is drawn ({{gtMethod:GtLTimelineSpan>>#drawnColumns}}) and which columns its time touches ({{gtMethod:GtLTimelineSpan>>#realColumns}}). The track ({{gtClass:GtLTimelineTrackElement}}) asks me which bars the pointer means in a column ({{gtMethod:GtLTimelineSpan>>#barsAtColumn:}}).
 "
 Class {
 	#name : 'GtLTimelineSpan',

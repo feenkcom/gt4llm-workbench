@@ -1,5 +1,9 @@
 "
-I am a conversation of a Claude folder: its id, its title, its transcript projects/<slug>/<id>.jsonl, the folder it recorded as its cwd and what the list knew of it (whether that folder is deleted, when the transcript changed, its other copies). Create copies the latest transcript of my id, with its folder of sub-agents and tool results, into the project of the new agent folder (GtLClaudeCodeAgentKind>>#importConversation:into:); through ACP it renames the other copies to <id>.superseded-<time>.jsonl, and I record them. Nothing is deleted. My paths are text, resolved in the workbench's file system.
+I am a conversation of a Claude folder that a new Claude Code work session can continue.
+
+I hold its transcript `projects/<slug>/<id>.jsonl`, where `<slug>` is the project folder Claude Code names after the folder it ran in, and the other copies of my id in other projects.
+
+Claude Code resumes a conversation only from the project of the folder it runs in, so Create copies the latest transcript of my id, with its folder of sub-agents and tool results, into the project of the new agent folder ({{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}); in the folder I recorded, it continues me where I am. Through ACP the adapter replays the first copy it finds, so Create also renames the other copies to `<id>.superseded-<time>.jsonl`, unless the request keeps them ({{gtMethod:GtLWorkSessionRequest>>#keepsOriginalTranscript:}}), and I record what it renamed. Nothing is deleted; my notes tell the form what Create will do.
 "
 Class {
 	#name : 'GtLClaudeConversationToContinue',
@@ -16,7 +20,7 @@ Class {
 
 { #category : 'instance creation' }
 GtLClaudeConversationToContinue class >> fromStoredSession: aStoredSession updatedAt: aDateAndTime claudeFolder: aDirectory [
-	"aStoredSession is gt4llm's GtLACPClaudeCodeStoredSession; its recorded folder is a disk reference, so only its path is kept."
+	"aStoredSession is gt4llm's GtLClaudeCodeStoredSession; its recorded folder is a disk reference, so only its path is kept."
 
 	^ self new
 		setId: aStoredSession sessionId

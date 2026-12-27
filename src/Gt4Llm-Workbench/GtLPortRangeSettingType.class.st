@@ -1,5 +1,7 @@
 "
-I am a port range setting: low-high in the editor, a pair of ports from 1024 to 65535 in the image and in settings.json.
+I am the type of a port range setting: `low-high` when typed (8300-8349), a pair of ports in the image and in `settings.json`.
+
+Both ports are from 1024 to 65535, the low one first; anything else is refused.
 "
 Class {
 	#name : 'GtLPortRangeSettingType',

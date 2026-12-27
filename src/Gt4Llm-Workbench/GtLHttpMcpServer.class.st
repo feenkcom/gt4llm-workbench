@@ -1,5 +1,9 @@
 "
-I am an MCP server reached over HTTP at a URL, with optional headers whose secret values are ${NAME} references to the agent environment, and an optional headers helper, a command Claude Code runs for the headers (never a secret), which only Claude Code itself reads: neither an ACP request nor Codex's .codex/config.toml can carry it.
+I am an MCP server that the agent reaches over HTTP at a URL.
+
+My headers are name=value pairs, and a secret is written as ${NAME}, a variable of the agent environment, never as its value. A headers helper is a command Claude Code runs to get the headers, such as a token script, and never a secret: only Claude Code reads it, from its MCP configuration file or the folder's .mcp.json. An ACP request and Codex's .codex/config.toml cannot carry it, so a server with one is refused there with the remedy ({{gtMethod:GtLHttpMcpServer>>#acpRefusalReasonFor:}}, {{gtMethod:GtLHttpMcpServer>>#codexRefusalReason}}).
+
+Codex expands no ${NAME}: a header reaches it from the agent environment only as one ${NAME}, or as Bearer ${NAME} for Authorization ({{gtMethod:GtLHttpMcpServer>>#codexEntryIn:}}).
 "
 Class {
 	#name : 'GtLHttpMcpServer',

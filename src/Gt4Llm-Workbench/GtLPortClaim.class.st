@@ -1,5 +1,7 @@
 "
-I am one port that one work session holds on to, with the reason: bound by its image, reserved for a start, or recorded in its session.json (a stopped or read-only work session). GtLPortAllocator>>#claims lists me; new ports skip the claims of other work sessions, and the allocator's Ports view shows a port that two work sessions claim as shared.
+I am one port that one work session holds on to, with why: bound by its image, reserved for a start, or recorded in its `session.json`.
+
+{{gtMethod:GtLPortAllocator>>#claims}} lists me; a new port skips the claims of every work session, and the allocator's Ports view shows a port two work sessions claim as shared.
 "
 Class {
 	#name : 'GtLPortClaim',

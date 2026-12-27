@@ -1,9 +1,13 @@
 "
-I name the environment variables an agent gets and where each value comes from (inherited from the manager, or a literal). Values are resolved at launch and never written into descriptors.
+I am the environment variables that an agent gets, as a spec or a profile names them.
+
+Each one is inherited from the workbench image ({{gtMethod:GtLAgentEnvironment>>#inherit:}}) or a literal value ({{gtMethod:GtLAgentEnvironment>>#at:literal:}}).
+
+I hold names and sources: an inherited value is read only at launch and never written into a descriptor or a profile. {{gtMethod:GtLWorkbench>>#resolvedAgentEnvironmentFor:}} resolves me, adding the variables of the agent kind's setup and settings, of the MCP servers and the agent's HOME. A literal whose name looks like a secret (it contains TOKEN or KEY) is a problem of the request: name it as inherited instead.
 "
 Class {
 	#name : 'GtLAgentEnvironment',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'variables'
 	],

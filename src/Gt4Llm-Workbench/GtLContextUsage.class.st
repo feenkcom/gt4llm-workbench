@@ -1,5 +1,12 @@
 "
-I am how full the context window of a work session's current conversation is. ACP sessions report it exactly; for Claude in Terminal I estimate it from the transcript's latest context size and the window that the run's settings and the model give, and say so.
+I am how full the context window of a work session's current conversation is: the tokens used, the size of the window, and where these numbers come from.
+
+{{gtMethod:GtLWorkSession>>#contextUsage}} makes me from the first source that has the numbers:
+- the ACP session, which reports them exactly;
+- the transcript, when it reports the window too (Codex);
+- an estimate by the agent kind from the transcript's latest context size and the window the run's settings give for the model ({{gtMethod:GtLAgentKind>>#estimatedContextUsageOf:settings:}}, Claude Code).
+
+An estimate is marked ≈. My level (normal, warning from 80 %, critical from 95 %) gives my colour in the work session's header.
 "
 Class {
 	#name : 'GtLContextUsage',

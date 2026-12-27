@@ -1,5 +1,9 @@
 "
-I am the field of the New session form for one agent kind, in two sections: how the agent runs (its setup: a sign-in type for Codex, the Claude settings written for the session for Claude Code; a choice when the workbench offers more than one, else its line) and its settings (settingsPane). Every choice edits the request through the kind's edits, so a script makes the same request; while I refresh from the request (refreshFor:), my choices edit nothing. My subclasses build their fields and say which choice role and edit their setup has.
+I am the field of the New session form for the settings of one agent kind; my subclasses are {{gtClass:GtLClaudeFieldElement}} and {{gtClass:GtLCodexFieldElement}}.
+
+A coding agent kind ({{gtMethod:GtLCodingAgentKind>>#formSectionsFor:}}) shows me in two sections of the form: how the agent runs (its setup type, a choice while the workbench offers more than one, else one line that says what it is), and its Model section ({{gtMethod:GtLAgentFieldElement>>#settingsPane}}). Every choice edits the request through the agent kind's edits, so a script that sends the same edits makes the same request; after each edit I ask the form to validate and refresh. The form refreshes me from the request with {{gtMethod:GtLAgentFieldElement>>#refreshFor:}}; while I refresh, my choices edit nothing.
+
+A subclass builds its fields, refreshes them (refreshFields), and says the choice role of its setup types and how a setup choice edits the request (setupChoiceRole, useSetupChoice:).
 "
 Class {
 	#name : 'GtLAgentFieldElement',

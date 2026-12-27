@@ -1,5 +1,9 @@
 "
-I show the steps of one operation, each with its state, progress and message, and a progress bar for the running step; after a failure, its message in one line. A click on the summary, its inspect button or the failure line opens the operation (on its Failure, Plan or Steps view); a click on a step opens the step. Cancel and Debug stay beside the summary.
+I show the progress of one operation of a work session ({{gtClass:GtLWorkSessionOperation}}): its summary, then each step with its state, a progress bar while it runs, and its message.
+
+While the operation runs, a Cancel button cancels it; after it ended without doing what was asked, the first line of why is shown in red under the summary, and a Debug button opens the failure when it can be debugged. A click on the summary, its inspect button or the failure line opens the operation; a click on a step opens the step.
+
+The header of a work session ({{gtClass:GtLWorkSessionHeaderElement}}) shows me for its running operation, or for its last one while that one failed, and gives me the operation again at each change ({{gtMethod:GtLOperationProgressElement>>#operation:}}); I do not follow the operation myself.
 "
 Class {
 	#name : 'GtLOperationProgressElement',
@@ -14,16 +18,16 @@ Class {
 
 { #category : 'updating' }
 GtLOperationProgressElement >> buttons [
-	operation isEnded
+	(operation isEnded or: [ operation isReadBack ])
 		ifFalse: [ ^ {self
 					newButton: 'Cancel'
 					id: #cancel
 					action: [ operation cancel ]} ].
-	operation isFailed
+	operation canDebugFailure
 		ifTrue: [ ^ {self
 					newButton: 'Debug'
 					id: #debug
-					action: [ operation failure debug ]} ].
+					action: [ operation debugFailure ]} ].
 	^ #()
 ]
 
@@ -73,8 +77,10 @@ GtLOperationProgressElement >> newButton: aLabel id: aSymbol action: aBlock [
 
 { #category : 'building' }
 GtLOperationProgressElement >> newFailureLine [
-	| aFailure |
-	aFailure := operation failure.
+	"The first line of why the operation ended without doing it (its summary above already says which step)."
+
+	| aText |
+	aText := operation endReason ifNil: [ operation summary ].
 	^ self
 		make: (BrLabel new
 				id: #'progress-failure';
@@ -83,11 +89,7 @@ GtLOperationProgressElement >> newFailureLine [
 						foreground: BrGlamorousColors errorBorderColor);
 				hMatchParent;
 				padding: (BlInsets top: 2 bottom: 2);
-				text: (aFailure
-						ifNil: [ operation summary ]
-						ifNotNil: [ (aFailure messageText ifNil: [ aFailure printString ]) lines
-								ifEmpty: [ aFailure printString ]
-								ifNotEmpty: [ :theLines | theLines first ] ]))
+				text: (aText lines ifEmpty: [ aText ] ifNotEmpty: [ :theLines | theLines first ]))
 		spawn: [ operation ]
 ]
 
@@ -164,7 +166,7 @@ GtLOperationProgressElement >> updateContent [
 	self removeChildren.
 	operation ifNil: [ ^ self ].
 	self addChild: self newSummaryRow.
-	operation isFailed ifTrue: [ self addChild: self newFailureLine ].
+	operation endedWithoutDoingIt ifTrue: [ self addChild: self newFailureLine ].
 	operation steps
 		doWithIndex: [ :each :anIndex | 
 			self

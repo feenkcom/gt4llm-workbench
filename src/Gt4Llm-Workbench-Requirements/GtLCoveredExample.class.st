@@ -1,5 +1,7 @@
 "
-I am an example method with its <gtLRequirement:> tag: the ids the tag starts with, and what the tag says the example shows.
+I am one example method with its `<gtLRequirement:>` pragma, as a {{gtClass:GtLRequirementCoverage}} sees it.
+
+I know the ids the pragma's text starts with ({{gtMethod:GtLCoveredExample>>#requirementIds}}) and the sentence after them, what the example shows ({{gtMethod:GtLCoveredExample>>#sentence}}). {{gtMethod:GtLCoveredExample>>#run}} runs the example and answers #passed, #failed or #error; a live example (its class name says Live) downloads GT and starts real images and agents, so a coverage never runs it in a batch ({{gtMethod:GtLCoveredExample>>#isLive}}).
 "
 Class {
 	#name : 'GtLCoveredExample',

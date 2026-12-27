@@ -1,5 +1,7 @@
 "
-I mark an agent folder as trusted in the config.toml of a Codex home, so that Codex loads the folder's .codex/config.toml and .codex/hooks.json: I append [projects.""<folder>""] with trust_level = ""trusted"" when the file has no table of that folder, and answer the exact text appended, which the agent folder's manifest records. Untrusting removes that text only if it is still there as appended; a table the user had is never touched, and every other byte of the file stays.
+I am the config.toml of a Codex home as the place where an agent folder is marked trusted, so that Codex loads the folder's .codex/config.toml and .codex/hooks.json.
+
+{{gtMethod:GtLCodexTrustFile>>#trust:through:}} appends a table `[projects.""<folder>""]` with `trust_level = ""trusted""` when the file has no table of that folder in any spelling, and answers the exact text it appended, which the agent folder's manifest records. {{gtMethod:GtLCodexTrustFile>>#untrust:through:}} removes that text only if it is still there as appended. A table the user had is never touched, also one that does not trust the folder ({{gtMethod:GtLCodexTrustFile>>#isTrusted:}}), and every other byte of the file stays. The Codex agent kind trusts the folder of a Terminal launch with me ({{gtMethod:GtLCodexAgentKind>>#trust:in:}}).
 "
 Class {
 	#name : 'GtLCodexTrustFile',
@@ -62,8 +64,8 @@ GtLCodexTrustFile >> setFile: aFile [
 ]
 
 { #category : 'changing' }
-GtLCodexTrustFile >> trust: aPath [
-	"Appends the trusted table of aPath unless the file has one; answers the text appended, which untrust: removes again, or nil when the table was there."
+GtLCodexTrustFile >> trust: aPath through: aHost [
+	"Appends the trusted table of aPath unless the file has one; answers the text appended, which untrust:through: removes again, or nil when the table was there."
 
 	| aContents anAdded |
 	(self hasTableFor: aPath) ifTrue: [ ^ nil ].
@@ -73,7 +75,7 @@ GtLCodexTrustFile >> trust: aPath [
 			ifFalse: [ (aContents endsWith: String lf)
 					ifTrue: [ String lf ]
 					ifFalse: [ String lf , String lf ] ]) , (self blockFor: aPath).
-	(GtLAtomicFile on: file) write: aContents , anAdded.
+	aHost write: aContents , anAdded to: file.
 	^ anAdded
 ]
 
@@ -99,8 +101,8 @@ GtLCodexTrustFile >> trustLevelFor: aPath [
 ]
 
 { #category : 'changing' }
-GtLCodexTrustFile >> untrust: anAddedText [
-	"Removes the text trust: appended, the last time it is in the file and only as it was appended; every other byte stays."
+GtLCodexTrustFile >> untrust: anAddedText through: aHost [
+	"Removes the text trust:through: appended, the last time it is in the file and only as it was appended; every other byte stays."
 
 	| aContents anIndex |
 	aContents := self contents.
@@ -108,8 +110,9 @@ GtLCodexTrustFile >> untrust: anAddedText [
 	anIndex = 0
 		ifTrue: [ ^ 'kept: the trust entry the workbench added is not in ' , file fullName
 				, ' as it was added' ].
-	(GtLAtomicFile on: file)
+	aHost
 		write: (aContents first: anIndex - 1)
-				, (aContents allButFirst: anIndex - 1 + anAddedText size).
+				, (aContents allButFirst: anIndex - 1 + anAddedText size)
+		to: file.
 	^ 'trust removed'
 ]

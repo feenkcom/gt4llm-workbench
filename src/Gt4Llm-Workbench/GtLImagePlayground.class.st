@@ -1,5 +1,9 @@
 "
-I am a playground on a work session's image: the code I evaluate runs in the session image through the work session's control channel, and Do it opens the answer (a remote proxy or a literal) in the next pane, as GT's playground does. Each evaluation is a GtLImageEvaluation that runs in the background, so the manager never waits for the image; Results lists them, pending ones as evaluating. A failure in the image, a timeout, a closed channel or an image that does not respond is a failed result I keep and show, never a debugger in the manager.
+I am a playground on a work session's agent image: the code I evaluate runs in that image, through the work session's control channel.
+
+Do it opens the answer (a remote object or a literal) in the next pane, as GT's playground does. Each evaluation is a {{gtClass:GtLImageEvaluation}} that runs in the background, so the workbench image never waits; my Results view lists them, the pending ones as evaluating. A failure in the agent image, a time-out, a closed channel or an image that does not respond is a failed result I keep and show, never a debugger in the workbench image.
+
+A work session opens me with its action ""Open a playground on the image"" or from its Services view ({{gtMethod:GtLWorkSession>>#imagePlayground}}); a script uses {{gtMethod:GtLImagePlayground>>#evaluate:}}.
 "
 Class {
 	#name : 'GtLImagePlayground',
@@ -53,13 +57,13 @@ GtLImagePlayground >> gtPlaygroundFor: aView [
 	^ aView textEditor
 		title: 'Playground';
 		priority: 10;
-		question: 'What does this code answer when it runs in the session image?';
+		question: 'What does this code answer when it runs in the agent image?';
 		aptitude: BrGlamorousCodeEditorAptitude;
 		text: [ source ];
 		styler: BrRBTextStyler new;
 		actionButtonIcon: BrGlamorousVectorIcons playinspect
 			id: #'image-playground-do-it'
-			tooltip: 'Evaluate in the session image (in the background) and inspect the result'
+			tooltip: 'Evaluate in the agent image (in the background) and inspect the result'
 			action: [ :aButton | self doItFrom: aButton ]
 ]
 
@@ -69,7 +73,7 @@ GtLImagePlayground >> gtResultsFor: aView [
 	^ aView columnedList
 		title: 'Results';
 		priority: 20;
-		question: 'What did each evaluation in the session image answer, or why did it fail?';
+		question: 'What did each evaluation in the agent image answer, or why did it fail?';
 		items: [ results ];
 		column: 'Source'
 			text: [ :each | GtLAgentAnswer firstLineOf: each source ]

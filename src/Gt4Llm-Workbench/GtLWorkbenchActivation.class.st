@@ -1,5 +1,11 @@
 "
-I start and stop the image's workbench with the image, once the workbench is enabled in it (GtLWorkbenchEnablement; off until GtLWorkbenchActivation enable). My class side is then a SessionManager handler: at image start I activate the workbench (descriptor scan, monitor) and the enablement announces it and rebuilds the homes; at quit I apply the quit policy, so running work sessions stay running unless the settings say to stop them. In a session or worker image I activate nothing unless its spec says it manages work sessions. My class side is also the entry point of scripts (workbench, activate:) and of enabling and disabling the workbench, also in a folder of the user's choice (enableIn:, root).
+I am the activation of one workbench in this image: I start it (the lease, a scan of its work sessions, the monitor) and stop it, with the image or on request.
+
+My class side is the entry point for scripts and for turning the workbench on and off. {{gtMethod:GtLWorkbenchActivation class>>#workbench}} answers the image's own workbench, activated, or signals {{gtClass:GtLWorkbenchNotActivated}} with the reason. {{gtMethod:GtLWorkbenchActivation class>>#enable}}, {{gtMethod:GtLWorkbenchActivation class>>#enableIn:}} (on a folder of the user's choice) and {{gtMethod:GtLWorkbenchActivation class>>#disable}} change the image's setting, kept by {{gtMethod:GtLWorkbenchActivation class>>#enablement}} ({{gtClass:GtLWorkbenchEnablement}}); {{gtMethod:GtLWorkbenchActivation class>>#root}} and rootChoice say which folder the image's workbench uses and what decided it. A workbench a script made on another root is started with {{gtMethod:GtLWorkbenchActivation class>>#activate:}} and stopped with deactivate:.
+
+While the workbench is enabled, my class side is a SessionManager handler. At image start it activates the image's workbench; at quit it applies the quit policy ({{gtMethod:GtLWorkbenchActivation>>#applyQuitPolicy}}): running work sessions keep running, and the next start adopts them, unless the settings say to stop them. Every entry point goes through {{gtMethod:GtLWorkbenchActivation>>#startUp}}, which refuses with the reason when gt4llm lacks the session reading layer, the workbench's baseline is not loaded or the host cannot replace files atomically. It activates nothing in an agent image ({{gtMethod:GtLWorkbenchActivation>>#shouldManageSessions}}): one started with the environment variable `GTL_WORK_SESSION_DESCRIPTOR` naming its descriptor ({{gtMethod:GtLWorkSessionDescriptor class>>#markerVariable}}), or one inside a work session folder; an unreadable descriptor counts as one too.
+
+The Coder of my class has the ""Workbench enabled"" toggle, the ""Workbench folder…"" dropdown and the Enablement view.
 "
 Class {
 	#name : 'GtLWorkbenchActivation',
@@ -22,14 +28,14 @@ Class {
 
 { #category : 'scripting' }
 GtLWorkbenchActivation class >> activate: aWorkbench [
-	"A workbench a script made on another root (GtLWorkbench root:environment:) gets the lease, a scan and the monitor, without which nothing probes its work sessions; the image's own workbench goes through its enablement. Answers aWorkbench, or signals GtLWorkbenchNotActivated with the reason, also when another live manager holds that root."
+	"A workbench a script made on another root (GtLWorkbench root:environment:) gets the lease, a scan and the monitor, without which nothing probes its work sessions; the image's own workbench goes through its enablement. Answers aWorkbench, or signals GtLWorkbenchNotActivated with the reason, also when another live workbench image holds that root."
 
 	^ self activatedThrough: (self entryGateOf: aWorkbench)
 ]
 
 { #category : 'private' }
 GtLWorkbenchActivation class >> activatedThrough: aGate [
-	"Another live manager may hold the root's lease: then the workbench answered is not active, and a script would meet read-only refusals one by one."
+	"Another live workbench image may hold the root's lease: then the workbench answered is not active, and a script would meet read-only refusals one by one."
 
 	| aWorkbench |
 	aWorkbench := aGate activatedWorkbench
@@ -46,7 +52,7 @@ GtLWorkbenchActivation class >> announcer [
 
 { #category : 'scripting' }
 GtLWorkbenchActivation class >> deactivate: aWorkbench [
-	"Ends what activate: started on another root: the manager service stops, the quit policy runs (the work sessions keep running unless the workbench's settings say to stop them), the monitor stops and the lease is released; activate: lifts it again. Answers what a Stop all of the quit policy left behind, nothing when the policy leaves the work sessions running. The image's own workbench is disabled instead (disable)."
+	"Ends what activate: started on another root: the workbench tools service stops, the quit policy runs (the work sessions keep running unless the workbench's settings say to stop them), the monitor stops and the lease is released; activate: lifts it again. Answers what a Stop all of the quit policy left behind, nothing when the policy leaves the work sessions running. The image's own workbench is disabled instead (disable)."
 
 	(self enablement decidesAbout: aWorkbench)
 		ifTrue: [ ^ self
@@ -58,7 +64,7 @@ GtLWorkbenchActivation class >> deactivate: aWorkbench [
 
 { #category : 'enabling' }
 GtLWorkbenchActivation class >> disable [
-	"Stops the manager service and the monitor, applies the quit policy (the work sessions keep running unless the settings say to stop them), releases the root, unregisters the startup handler and hides the Start card in every open world. Refused while operations run, or while a disabling runs; answers at once when already disabled. Answers what is left running."
+	"Stops the workbench tools service and the monitor, applies the quit policy (the work sessions keep running unless the settings say to stop them), releases the root, unregisters the startup handler and hides the Start card in every open world. Refused while operations run, or while a disabling runs; answers at once when already disabled. Answers what is left running."
 
 	^ self enablement disable
 ]
@@ -85,7 +91,7 @@ GtLWorkbenchActivation class >> disableStoppingOperations [
 
 { #category : 'enabling' }
 GtLWorkbenchActivation class >> enable [
-	"Registers the startup handler, activates the image's workbench and shows the Start card in every open world. Refused while a disabling runs. Answers the activated workbench, or nil in a session image."
+	"Registers the startup handler, activates the image's workbench and shows the Start card in every open world. Refused while a disabling runs. Answers the activated workbench, or nil in an agent image."
 
 	^ self enablement enable
 ]
@@ -97,7 +103,7 @@ GtLWorkbenchActivation class >> enableAtNextStart [
 
 { #category : 'gt-extensions' }
 GtLWorkbenchActivation class >> enableFromToggle: aToggle [
-	"Never in the UI process: activating scans the work sessions and writes the manager agent's folder."
+	"Never in the UI process: activating scans the work sessions and writes the workbench agent's folder."
 
 	self isEnabled ifTrue: [ ^ aToggle label: self enabledToggleLabel ].
 	self enablement isDisabling
@@ -116,7 +122,7 @@ GtLWorkbenchActivation class >> enableFromToggle: aToggle [
 
 { #category : 'enabling' }
 GtLWorkbenchActivation class >> enableIn: aDirectoryOrPath [
-	"Enables the workbench on the folder aDirectoryOrPath (a path or a folder reference), made when missing; the choice is saved with the image. Enabled on another folder, this switches: the workbench is disabled there and enabled on the new one, whose work sessions are read as usual; the old folder stays as it was. Refused with the reason (GtLWorkbenchRootRefused), with nothing changed, while work sessions of the current folder live or operations run, while GTL_WORKBENCH_ROOT names the folder, or while another live manager holds the new one."
+	"Enables the workbench on the folder aDirectoryOrPath (a path or a folder reference), made when missing; the choice is saved with the image. Enabled on another folder, this switches: the workbench is disabled there and enabled on the new one, whose work sessions are read as usual; the old folder stays as it was. Refused with the reason (GtLWorkbenchRootRefused), with nothing changed, while work sessions of the current folder live or operations run, while GTL_WORKBENCH_ROOT names the folder, or while another live workbench image holds the new one."
 
 	^ self enablement enableIn: aDirectoryOrPath
 ]
@@ -142,11 +148,6 @@ GtLWorkbenchActivation class >> entryGateOf: aWorkbench [
 
 	(self enablement decidesAbout: aWorkbench) ifTrue: [ ^ self enablement ].
 	^ self enablement newActivationOn: aWorkbench
-]
-
-{ #category : 'deprecated' }
-GtLWorkbenchActivation class >> gateOf: aWorkbench [
-	^ self entryGateOf: aWorkbench
 ]
 
 { #category : 'gt-extensions' }
@@ -199,6 +200,13 @@ GtLWorkbenchActivation class >> lastError [
 	^ lastError
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchActivation class >> requiredGtRelease [
+	"The Glamorous Toolkit release the workbench needs: the first whose gt4llm has the session reading layer (Gt4Llm-AgentSessions), which the workbench reads agent sessions through. The README and HOW-TO-WORK quote it, and so does the refusal of an activation on an older one (missingSessionLayerReason). It names the release once that release is known."
+
+	^ 'a Glamorous Toolkit whose gt4llm has Gt4Llm-AgentSessions'
+]
+
 { #category : 'enabling' }
 GtLWorkbenchActivation class >> root [
 	"The folder of the image's workbench, enabled or not: GTL_WORKBENCH_ROOT at this image start, else the folder chosen with enableIn:, else ~/gt/workbench (or a client layout's root). rootChoice says what decided it."
@@ -249,16 +257,9 @@ GtLWorkbenchActivation class >> startUp: isImageStarting [
 		do: [ :anError | lastError := 'startup: ' , anError messageText asString ]
 ]
 
-{ #category : 'private - examples' }
-GtLWorkbenchActivation class >> useEnablement: anEnablement during: aBlock [
-	"The entry points that GT and the session manager call on me follow anEnablement in this process while aBlock runs: for examples, which must not enable the image's workbench."
-
-	^ GtLWorkbenchEnablementVariable value: anEnablement during: aBlock
-]
-
 { #category : 'scripting' }
 GtLWorkbenchActivation class >> workbench [
-	"The entry point of scripts: the image's workbench, activated as the Start card activates it (the lease, a scan, the monitor), or GtLWorkbenchNotActivated with the reason while it is not enabled, enabled only from the next start, being disabled, in a session image, or while another live manager holds its root."
+	"The entry point of scripts: the image's workbench, activated as the Start card activates it (the lease, a scan, the monitor), or GtLWorkbenchNotActivated with the reason while it is not enabled, enabled only from the next start, being disabled, in an agent image, or while another live workbench image holds its root."
 
 	^ self activatedThrough: self enablement
 ]
@@ -270,7 +271,7 @@ GtLWorkbenchActivation class >> workbench: aWorkbench imageDirectory: aDirectory
 
 { #category : 'actions' }
 GtLWorkbenchActivation >> activatedWorkbench [
-	"The one gate of the entry points that activate a workbench: the image startup, the home card, the manager tools and the manager service. A session image, or a copy of one, activates nothing and answers nil."
+	"The one gate of the entry points that activate a workbench: the image startup, the home card, the workbench tools and the workbench tools service. An agent image, or a copy of one, activates nothing and answers nil."
 
 	^ self startUp ifTrue: [ workbench ] ifFalse: [ nil ]
 ]
@@ -281,15 +282,20 @@ GtLWorkbenchActivation >> applyQuitPolicy [
 
 	| aSettings |
 	aSettings := workbench settings.
-	aSettings shouldStopSessionsAtQuit ifFalse: [ ^ #() ].
+	aSettings shouldStopWorkSessionsAtQuit ifFalse: [ ^ #() ].
 	aSettings stopAllAtNextQuit: false.
 	workbench saveSettings.
 	^ workbench stopAllBlocking
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchActivation >> baselineClassName [
+	^ GtLWorkbenchPackages baselineName
+]
+
 { #category : 'running' }
 GtLWorkbenchActivation >> cancelRunningOperations [
-	"As Stop all does, and bounded by its timeout: an operation that has not ended by then is refused at its next step by the deactivated workbench."
+	"As Stop all does, and bounded by its timeout: the operations of the work sessions and the one of the workbench target. An operation that has not ended by then is refused at its next step by the deactivated workbench."
 
 	| theOperations |
 	theOperations := self runningOperations.
@@ -301,11 +307,11 @@ GtLWorkbenchActivation >> cancelRunningOperations [
 
 { #category : 'running' }
 GtLWorkbenchActivation >> deactivateBecause: aReason cancellingOperations: aBoolean [
-	"What quitting does (shutDown), after the manager service stops; its port stays in the settings, so the next activation serves it again. From the start only the quit policy's shutdowns are admitted; at the end the workbench refuses to act until it is activated again, also when a step failed. Answers what the quit policy left running."
+	"What quitting does (shutDown), after the workbench tools service stops; its port stays in the settings, so the next activation serves it again. From the start only the quit policy's shutdowns are admitted; at the end the workbench refuses to act until it is activated again, also when a step failed. Answers what the quit policy left running."
 
 	^ [ workbench beginDeactivation.
 	aBoolean ifTrue: [ self cancelRunningOperations ].
-	workbench stopManagerServiceKeepingItsPort.
+	workbench stopWorkbenchToolsServiceKeepingItsPort.
 	self shutDown ] ensure: [ workbench deactivateBecause: aReason ]
 ]
 
@@ -344,7 +350,7 @@ GtLWorkbenchActivation >> isFromAnEarlierSession [
 
 { #category : 'testing' }
 GtLWorkbenchActivation >> markedDescriptor [
-	"The descriptor the manager named in the environment when it started this image, or nil."
+	"The descriptor the workbench image named in the environment when it started this image, or nil."
 
 	^ (self environmentVariables
 		at: GtLWorkSessionDescriptor markerVariable
@@ -354,14 +360,29 @@ GtLWorkbenchActivation >> markedDescriptor [
 				readFromDirectory: (imageDirectory fileSystem referenceTo: aPath) parent ]
 ]
 
-{ #category : 'accessing' }
-GtLWorkbenchActivation >> notActivatedReason [
-	^ 'this image is a session image: it manages no work sessions'
+{ #category : 'testing' }
+GtLWorkbenchActivation >> missingBaselineReason [
+	"Why the workbench cannot be activated in this image, or nil: its packages were loaded without its baseline, as from Tonel folders that leave it out, and the baseline is what names its packages (GtLWorkbenchPackages). So the activation says it once, before the first creation or validation would fail on it."
+
+	(Smalltalk globals includesKey: self baselineClassName) ifTrue: [ ^ nil ].
+	^ 'The Agent Workbench was loaded without its baseline '
+		, self baselineClassName
+		, ': load it with the baseline, with Metacello or from the folder '
+		, self baselineClassName , ' of the export.'
 ]
 
-{ #category : 'private - examples' }
-GtLWorkbenchActivation >> pretendMadeInAnEarlierSession [
-	vmSession := Object new
+{ #category : 'testing' }
+GtLWorkbenchActivation >> missingSessionLayerReason [
+	"Why the workbench cannot be activated in this image, or nil: it reads agent sessions through gt4llm's session reading layer, which an older Glamorous Toolkit does not have. The workbench's packages load there all the same, since no class definition of theirs names a layer class."
+
+	(Smalltalk globals includesKey: self sessionLayerClassName) ifTrue: [ ^ nil ].
+	^ 'The Agent Workbench needs ' , self class requiredGtRelease
+		, ': this image''s gt4llm has no Gt4Llm-AgentSessions.'
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchActivation >> notActivatedReason [
+	^ 'this image is an agent image: it manages no work sessions'
 ]
 
 { #category : 'printing' }
@@ -381,9 +402,22 @@ GtLWorkbenchActivation >> resetForImageDirectory: aDirectory environmentVariable
 
 { #category : 'accessing' }
 GtLWorkbenchActivation >> runningOperations [
-	^ workbench workSessions
-		collect: [ :each | each queue current ]
-		thenReject: [ :each | each isNil ]
+	"The operations disabling would leave half done: those of the work sessions and the one that holds the workbench target."
+
+	| theOperations |
+	theOperations := (workbench workSessions
+			collect: [ :each | each queue current ]
+			thenReject: [ :each | each isNil ]) asOrderedCollection.
+	workbench workbenchOperationInFlight
+		ifNotNil: [ :anOperation | 
+			(theOperations includes: anOperation)
+				ifFalse: [ theOperations add: anOperation ] ].
+	^ theOperations asArray
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchActivation >> sessionLayerClassName [
+	^ #GtLSessionEntryReader
 ]
 
 { #category : 'initialization' }
@@ -395,7 +429,7 @@ GtLWorkbenchActivation >> setWorkbench: aWorkbench imageDirectory: aDirectory [
 
 { #category : 'testing' }
 GtLWorkbenchActivation >> shouldManageSessions [
-	"An image the manager started carries the marker naming its descriptor, wherever its installation is (an existing installation in place); an image inside a work session folder without the marker (restarted by hand) is one too. An unreadable descriptor still means it is a session image."
+	"An image the workbench image started carries the marker naming its descriptor, wherever its installation is (an existing installation in place); an image inside a work session folder without the marker (restarted by hand) is one too. An unreadable descriptor still means it is an agent image."
 
 	^ [ (self markedDescriptor
 		ifNil: [ GtLWorkSessionDescriptor forImageDirectory: imageDirectory ])
@@ -407,16 +441,22 @@ GtLWorkbenchActivation >> shouldManageSessions [
 
 { #category : 'running' }
 GtLWorkbenchActivation >> shutDown [
+	"The lease is released also when Stop all failed: the next workbench image takes it at once."
+
 	| theLeft |
-	workbench monitor stop.
-	theLeft := self applyQuitPolicy.
-	workbench lease release.
+	[ workbench monitor stop.
+	theLeft := self applyQuitPolicy ] ensure: [ workbench lease release ].
 	^ theLeft
 ]
 
 { #category : 'running' }
 GtLWorkbenchActivation >> startUp [
+	"Every entry point that activates a workbench reaches me: the image start (startUpNotingErrors), the scripts (activatedThrough:), the Start card, the workbench tools and their service (activatedWorkbench). So the checks that gt4llm has the session reading layer, that the workbench's baseline is loaded and that the host can replace files atomically are here, before anything starts: without one of them the activation is refused with its reason."
+
 	self shouldManageSessions ifFalse: [ ^ false ].
+	(self missingSessionLayerReason
+		ifNil: [ self missingBaselineReason ifNil: [ self unbuiltHostReason ] ])
+		ifNotNil: [ :aReason | ^ GtLWorkbenchNotActivated signal: aReason ].
 	workbench
 		liftDeactivation;
 		activate.
@@ -432,6 +472,13 @@ GtLWorkbenchActivation >> startUpNotingErrors [
 		do: [ :anError | 
 			workbench monitor noteError: 'startup: ' , anError messageText asString.
 			false ]
+]
+
+{ #category : 'testing' }
+GtLWorkbenchActivation >> unbuiltHostReason [
+	"Why the workbench cannot be activated on this host, or nil: the lease, the descriptors, the statuses and the settings are all replaced atomically, so a host that has not built that refuses the activation, and nothing half-works (GtLHost>>refusalFor:)."
+
+	^ workbench environment host refusalFor: #enableWorkbench
 ]
 
 { #category : 'accessing' }

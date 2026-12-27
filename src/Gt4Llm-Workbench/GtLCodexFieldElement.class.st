@@ -1,5 +1,9 @@
 "
-I am the field of the New session form for Codex, in two sections: the sign-in type (a choice when the workbench offers more than one, codexSignInTypes), the Codex home (CODEX_HOME) with Log in and whether it is logged in; and the settings Codex starts with (the model as text with the models the Codex home caches as suggestions, reasoning effort, approvals, sandbox, web search). Every choice edits the request through its Codex edits (codexModel: and the others), so a script makes the same request.
+I am the field of the New session form for Codex, shown in its Codex and Model sections.
+
+How Codex runs: the sign-in type (a choice while the workbench offers more than one), and the Codex home (the folder CODEX_HOME names, shared by the work sessions that use it; empty: ~/.codex of the agent home) with Log in… and a note when it is not logged in. The Model section: the model, chosen among those the Codex home caches or typed, the reasoning effort, approvals, sandbox and web search. A sign-in type that leaves the model to the Codex home's config.toml shows the model and the effort greyed, since the launch does not pass them.
+
+Every choice edits the request through its Codex edits (such as codexModel:), so a script can make the same request.
 "
 Class {
 	#name : 'GtLCodexFieldElement',

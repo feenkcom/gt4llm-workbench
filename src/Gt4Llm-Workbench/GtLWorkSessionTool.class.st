@@ -1,5 +1,7 @@
 "
-I am the phlow tool that opens a work session with its tinted header; the inspector tool stays available as a second tab.
+I am the phlow tool that opens a work session in the work session tool: its tinted header above its views ({{gtClass:GtLWorkSessionToolElement}}).
+
+{{gtMethod:GtLWorkSession>>#gtDefaultInspectorTool}} puts me first and keeps GT's inspector as a second tab, so a work session opens on me wherever GT inspects it.
 "
 Class {
 	#name : 'GtLWorkSessionTool',

@@ -1,5 +1,9 @@
 "
-I give Claude Code the run's servers with --mcp-config, without --strict-mcp-config: the folder's .mcp.json, the user's servers and the inline servers of sub-agents load too, and a run server wins over a folder server of the same name (checked with claude 2.1.345). Through ACP the request carries the run's servers.
+I am the MCP delivery of Claude Code that gives the run's own file and lets the other servers load too.
+
+The command line has `--mcp-config <the run's file>` without `--strict-mcp-config`, so the folder's .mcp.json, the user's servers and the servers a sub-agent lists inline load too.
+
+A server of the run wins over a folder's server of the same name (checked with claude 2.1.345). Through ACP the request carries the run's servers, and the adapter loads the folder's and the user's servers too. I am for setups that need those servers, which {{gtClass:GtLStrictRunMcpDelivery}} keeps out.
 "
 Class {
 	#name : 'GtLRunMcpDelivery',

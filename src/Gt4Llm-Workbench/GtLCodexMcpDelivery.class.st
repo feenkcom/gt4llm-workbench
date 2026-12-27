@@ -1,5 +1,9 @@
 "
-I am the one way the MCP servers of a run reach Codex. In a terminal they are the tables mcp_servers.<name> of the agent folder's .codex/config.toml, one per server (mcpServersTableFor:in:), which the Codex kind writes before each launch, and I say what that file cannot carry (problemsOfMcpServers:in:). Through ACP the servers go in the request, as for Claude Code. The Codex kind offers me alone (my agentKindClass), so Claude Code's form never lists me.
+I am the MCP delivery of Codex that keeps Codex's own servers: the agent gets the run's servers and those of its own configuration.
+
+In a terminal the run's servers are tables `mcp_servers.<name>` of the agent folder's .codex/config.toml, which the Codex kind writes before each launch ({{gtMethod:GtLCodexMcpDelivery>>#mcpServersTableFor:in:}}); a server that file cannot carry, as Codex expands no ${NAME}, is refused ({{gtMethod:GtLCodexMcpDelivery>>#problemsOfMcpServers:in:}}). Through ACP the servers go in the request.
+
+Before each launch the plan reads Codex's own servers ({{gtClass:GtLAgentOwnMcpServers}}) and refuses the launch when one is named like a server of the run, which it would replace. My subclass {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}}, the default, also turns Codex's own servers off. Only the Codex kind offers the two of us ({{gtMethod:GtLMcpDelivery class>>#agentKindClass}}).
 "
 Class {
 	#name : 'GtLCodexMcpDelivery',
@@ -17,12 +21,12 @@ GtLCodexMcpDelivery class >> agentKindClass [
 { #category : 'accessing' }
 GtLCodexMcpDelivery class >> formLabel [
 	<gtLWorkbenchFormChoice: 40>
-	^ 'The agent folder''s .codex/config.toml'
+	^ 'The run''s and the Codex configuration''s servers'
 ]
 
 { #category : 'persistence' }
 GtLCodexMcpDelivery class >> jsonType [
-	"A type of my own in the role mcpDelivery, though the Codex kind writes no delivery: it has only me."
+	"The delivery that keeps Codex's own servers: the run's come in the agent folder's .codex/config.toml in a terminal, in the ACP request through ACP, and Codex adds its own."
 
 	^ 'codexConfig'
 ]
@@ -51,11 +55,6 @@ GtLCodexMcpDelivery >> headersHelperRemedy [
 	"Codex reads no headers helper in any run mode: only Claude Code in Terminal carries one."
 
 	^ 'Claude Code in Terminal'
-]
-
-{ #category : 'testing' }
-GtLCodexMcpDelivery >> isDefault [
-	^ true
 ]
 
 { #category : 'launching' }

@@ -1,5 +1,9 @@
 "
-I am the type of a setting that maps model families to model ids: family=id pairs separated by commas in the editor (opus=<id>, sonnet=<id>), a JSON object in settings.json.
+I am the type of the setting that gives a model id to each model family, for Bedrock.
+
+Typed, it is `family=id` pairs separated by commas (`opus=<id>, sonnet=<id>`); in `settings.json` it is a JSON object.
+
+{{gtClass:GtLBedrockClaudeSetup}} reads and prints the pairs; an empty text leaves the default ids of the region.
 "
 Class {
 	#name : 'GtLModelIdsSettingType',

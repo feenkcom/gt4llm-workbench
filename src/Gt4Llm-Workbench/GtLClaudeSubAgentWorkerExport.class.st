@@ -1,5 +1,11 @@
 "
-I write one Claude sub-agent per ready worker into the agent folder of a controlling agent (.claude/agents/<server name>.md, with the worker's MCP server inline at its URL) and allow its tools, as a group of the folder that I own (GtLAgentFolderRecord): a worker that is gone loses its file, and a file the user changed is kept. Claude Code loads inline sub-agent servers only in a trusted folder and never under --strict-mcp-config (checked with claude 2.1.345), so my problems name a controlling agent whose MCP delivery is strict, and the orchestrator refuses such an export. Clients change the sub-agent's text in frontmatterFieldsFor: and instructionsFor:.
+I am the worker export that gives a Claude Code controlling agent one sub-agent per ready worker.
+
+I write `.claude/agents/<server name>.md` into the controlling agent's folder, with the worker's MCP server inline at its URL, and allow that server's tools in .claude/settings.local.json ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#writeWorkers:}}). What I write is a group of the folder that I own ({{gtClass:GtLAgentFolderRecord}}): exporting again replaces it, so a worker that is gone loses its sub-agent and its permission, and a file the user changed is kept, which my notes say. Two exports into one folder need their own group names ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#groupName:}}). Workers whose MCP servers have one name are refused, since they would share one sub-agent.
+
+Claude Code loads the inline servers of sub-agents only in a trusted folder and not under --strict-mcp-config (checked with Claude Code 2.1.345), so my problems name a controlling agent whose MCP delivery is strict, and the orchestrator refuses such an export.
+
+Make me with {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#folder:agentKind:}}, {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkSession:}} or {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkbenchAgentOf:}}. A client changes the sub-agent's text in {{gtMethod:GtLClaudeSubAgentWorkerExport>>#frontmatterFieldsFor:}} and {{gtMethod:GtLClaudeSubAgentWorkerExport>>#instructionsFor:}}, for example to name the tools the sub-agent may use and its model.
 "
 Class {
 	#name : 'GtLClaudeSubAgentWorkerExport',
@@ -9,9 +15,9 @@ Class {
 		'agentKind',
 		'groupName'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }
@@ -22,19 +28,19 @@ GtLClaudeSubAgentWorkerExport class >> folder: anAgentFolder agentKind: anAgentK
 ]
 
 { #category : 'instance creation' }
-GtLClaudeSubAgentWorkerExport class >> forManagerAgentOf: aWorkbench [
-	"Into the manager agent's folder, for the agent of its profile."
-
-	^ self
-		folder: (GtLAgentFolder directory: aWorkbench managerAgentFolder)
-		agentKind: aWorkbench managerAgent spec agentKind
-]
-
-{ #category : 'instance creation' }
 GtLClaudeSubAgentWorkerExport class >> forWorkSession: aWorkSession [
 	"Into the agent folder of a work session, for its agent."
 
 	^ self folder: aWorkSession agentFolder agentKind: aWorkSession spec agentKind
+]
+
+{ #category : 'instance creation' }
+GtLClaudeSubAgentWorkerExport class >> forWorkbenchAgentOf: aWorkbench [
+	"Into the workbench agent's folder, for the agent of its profile."
+
+	^ self
+		folder: (GtLAgentFolder directory: aWorkbench workbenchAgentFolder)
+		agentKind: aWorkbench workbenchAgent spec agentKind
 ]
 
 { #category : 'accessing' }

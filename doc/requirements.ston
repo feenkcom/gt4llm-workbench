@@ -7,33 +7,33 @@
 	{
 		#id : 'agent-workbench/request-1.7',
 		#title : 'Terminal or ACP, one API',
-		#text : 'An agent runs either in a terminal window or through ACP inside the session image, which then shows the conversation in an ACP tab; one API starts either. The ACP adapter is installed when needed, at the version the profile pins. Continue on an ACP agent that is working is refused.'
+		#text : 'An agent runs either in a terminal window or through ACP inside the agent image, which then shows the conversation in an ACP tab; one API starts either. The ACP adapter is installed when needed, at the version the profile pins. Continue on an ACP agent that is working is refused.'
 	},
 	{
 		#id : 'agent-workbench/request-1.8',
 		#title : 'Shared agent folders and MCP servers',
-		#text : 'An agent folder can serve several work sessions; the one that created it owns its configuration, and another configuration is a validation problem. A new conversation on a running image reuses its MCP server by default; starting another MCP server is an option.'
+		#text : 'An agent folder can serve several work sessions; the agent image of each work session writes its own record of it, next to the others, and another configuration than the one the folder serves is a validation problem. A new conversation on a running image reuses its MCP server by default; starting another MCP server is an option.'
 	},
 	{
 		#id : 'agent-workbench/request-1.10',
 		#title : 'What images share, per profile',
-		#text : 'What session images share is decided per profile. By default the Lepiter database is shared and the git repositories are not: each image is built from git and commits from its own repositories.',
+		#text : 'What agent images share is decided per profile. By default the Lepiter database is shared and the git repositories are not: each image is built from git and commits from its own repositories.',
 		#verdict : 'partly met: the Lepiter database is shared only because images read it from the user\'s documents folder, not as a choice of the profile'
 	},
 	{
 		#id : 'agent-workbench/request-1.11',
 		#title : 'Image sources and default profiles',
-		#text : 'A session image comes from a source: a fresh build each time (the only one that gives each image its own repositories), a cached release by tag, a copy of an installation, or a client\'s own source. The GT version is a parameter of the profile. New session starts from a local build, the quick start from a release.'
+		#text : 'An agent image comes from a source: a fresh build each time (the only one that gives each image its own repositories), a cached release by tag, a copy of an installation, or a client\'s own source. The GT version is a parameter of the profile. New session starts from a local build, the quick start from a release.'
 	},
 	{
 		#id : 'agent-workbench/request-1.12',
-		#title : 'Never save the manager',
-		#text : 'The manager image is never saved, as things run in it. A session image starts from its image source; the manager sends it no Epicea changes.'
+		#title : 'Never save the workbench image',
+		#text : 'The workbench image is never saved, as things run in it. An agent image starts from its image source; the workbench image sends it no Epicea changes.'
 	},
 	{
 		#id : 'agent-workbench/request-1.13',
 		#title : 'No code moves between images',
-		#text : 'No code moves between images: each session image commits and pushes from its own repositories. The workbench keeps a session image\'s own changes in that image across its stops and updates.'
+		#text : 'No changes of the user\'s code move between images: only the workbench packages and the spec\'s client packages load, per the agent image code policy, and each agent image commits and pushes from its own repositories. The workbench keeps an agent image\'s own changes in that image across its stops and updates.'
 	},
 	{
 		#id : 'agent-workbench/request-1.15',
@@ -43,7 +43,7 @@
 	{
 		#id : 'agent-workbench/request-1.16',
 		#title : 'The agent is not hard-coded',
-		#text : 'The agent is a choice, not hard-coded: Claude Code first, in Terminal.app on macOS; other agents plug in through the agent kind and launch mode seams (an example kind runs a script).'
+		#text : 'The agent is a choice, not hard-coded: Claude Code first, in a terminal the host offers (Terminal.app on macOS; on Linux the profile names one); other agents plug in through the agent kind and launch mode seams (an example kind runs a script).'
 	},
 	{
 		#id : 'agent-workbench/request-3.5',
@@ -58,12 +58,12 @@
 	{
 		#id : 'agent-workbench/request-4.1',
 		#title : 'Resilience to crashed and stuck images',
-		#text : 'Session images that crash or get stuck (for example code in a high-priority process that blocks the image) are tried as scenarios. The workbench stays usable and says what happened; the members say how.'
+		#text : 'Agent images that crash or get stuck (for example code in a high-priority process that blocks the image) are tried as scenarios. The workbench stays usable and says what happened; the members say how.'
 	},
 	{
 		#id : 'agent-workbench/request-4.1.1',
 		#title : 'Unresponsive, with its reason',
-		#text : 'A session image that stops answering after it was ready is Not responding (unresponsive), never Running, with the reason and for how long, from a pulse a busy process cannot stop. The reason says what the OS sees of the process: stopped, busy at the timer\'s priority, or blocked in a call.'
+		#text : 'An agent image that stops answering after it was ready is Not responding (unresponsive), never Running, with the reason and for how long, from a pulse a busy process cannot stop. The reason says what the OS sees of the process: stopped, busy at the timer\'s priority, or blocked in a call.'
 	},
 	{
 		#id : 'agent-workbench/request-4.1.2',
@@ -73,22 +73,22 @@
 	{
 		#id : 'agent-workbench/request-4.1.3',
 		#title : 'A crash shows its reason',
-		#text : 'A session image that ends while no operation stops it is a crash, shown with its reason (the first line of its crash report) on the row and in the journal.'
+		#text : 'An agent image that ends while no operation stops it is a crash, shown with its reason (the first line of its crash report) on the row and in the journal.'
 	},
 	{
 		#id : 'agent-workbench/request-4.1.5',
 		#title : 'Probes never make a busy image worse',
-		#text : 'The monitor never connects to an image that does not answer, and the session image\'s MCP server keeps a bounded number of connections and answers the others with 503, so that clients cannot exhaust a starved image.'
+		#text : 'The monitor never connects to an image that does not answer, and the agent image\'s MCP server keeps a bounded number of connections and answers the others with 503, so that clients cannot exhaust a starved image.'
 	},
 	{
 		#id : 'agent-workbench/request-4.1.6',
 		#title : 'A taken port never ends a start',
-		#text : 'A port taken by another process never ends a starting session image: its MCP server takes another port of its range. A port held by a process that does not answer is a Conflict at every probe.'
+		#text : 'A port taken by another process never ends a starting agent image: its MCP server takes another port of its range. A port held by a process that does not answer is a Conflict at every probe.'
 	},
 	{
 		#id : 'agent-workbench/request-4.1.10',
 		#title : 'Restored processes can be held',
-		#text : 'User processes that a saved session image brings back from its snapshot are listed at start and shown by the manager; a Lifecycle action suspends them for a later Resume or Terminate.'
+		#text : 'User processes that a saved agent image brings back from its snapshot are listed at start and shown by the workbench image; a Lifecycle action suspends them for a later Resume or Terminate.'
 	},
 	{
 		#id : 'agent-workbench/request-4.2',
@@ -113,12 +113,12 @@
 	{
 		#id : 'agent-workbench/request-4.8',
 		#title : 'Operations are inspectable objects',
-		#text : 'What an action will do is an object to inspect: the form offers the Create plan with its steps, from which the creation can be started, and a running or failed operation opens from the header with its steps.'
+		#text : 'What an action will do is an object to inspect: the form offers the Create plan with its steps, from which the creation can be started; a running or failed operation opens from the header with its steps; and an operation read back from its journal after a restart shows its steps, its outcome and its pending undo.'
 	},
 	{
 		#id : 'agent-workbench/request-4.9',
-		#title : 'A playground on the session image',
-		#text : 'A service of a work session opens a playground whose code runs in the session image, as the remote runner\'s workers do.'
+		#title : 'A playground on the agent image',
+		#text : 'A service of a work session opens a playground whose code runs in the agent image, as the remote runner\'s workers do.'
 	},
 	{
 		#id : 'agent-workbench/request-4.10',
@@ -158,12 +158,12 @@
 	{
 		#id : 'agent-workbench/request-6.14',
 		#title : 'A tool call opens the remote call',
-		#text : 'An agent\'s tool call links to the tool call that the session image\'s MCP server ran and opens it as a remote object.'
+		#text : 'An agent\'s tool call links to the tool call that the agent image\'s MCP server ran and opens it as a remote object.'
 	},
 	{
 		#id : 'agent-workbench/request-7.1',
-		#title : 'Bedrock without manager variables',
-		#text : 'A manager without Bedrock variables starts agents that reach Bedrock: the Bedrock setup writes its configuration into the agent folder\'s settings, used there whoever starts Claude Code. The manager\'s own agent folder gets the same; work sessions made before keep inheriting the variables.'
+		#title : 'Bedrock without workbench image variables',
+		#text : 'A workbench image without Bedrock variables starts agents that reach Bedrock: the Bedrock setup writes its configuration into the agent folder\'s settings, used there whoever starts Claude Code. The workbench image\'s own agent folder gets the same; work sessions made before keep inheriting the variables.'
 	},
 	{
 		#id : 'agent-workbench/request-7.2',
@@ -173,7 +173,7 @@
 	{
 		#id : 'agent-workbench/request-7.6',
 		#title : 'The agent\'s home and Claude folder',
-		#text : 'An agent runs with the user\'s home, never the manager\'s environment. Claude Code uses Claude\'s default folder, ~/.claude of the agent\'s HOME with no CLAUDE_CONFIG_DIR, unless another one (CLAUDE_CONFIG_DIR) is chosen per work session, by a profile or as the workbench\'s default, for any setup; typing ~/.claude chooses the default.'
+		#text : 'An agent runs with the user\'s home, never the workbench image\'s environment. Claude Code uses Claude\'s default folder, ~/.claude of the agent\'s HOME with no CLAUDE_CONFIG_DIR, unless another one (CLAUDE_CONFIG_DIR) is chosen per work session, by a profile or as the workbench\'s default, for any setup; typing ~/.claude chooses the default.'
 	},
 	{
 		#id : 'agent-workbench/request-7.7',
@@ -183,7 +183,7 @@
 	{
 		#id : 'agent-workbench/request-9.1',
 		#title : 'The image can write the agent folder',
-		#text : 'A client can write the agent configuration inside the session image at every start, through a writer that answers files and keys as data. The step records what it owns in its own record and keeps user edits; Refresh can ask the running image.'
+		#text : 'The agent image writes the agent configuration at every start, from what the workbench image rendered, and a client can add its own writer there, which answers files and keys as data. Each step records what it owns in its own record and keeps user edits; Refresh asks the running image.'
 	},
 	{
 		#id : 'agent-workbench/request-9.3',
@@ -192,23 +192,23 @@
 	},
 	{
 		#id : 'agent-workbench/request-9.5',
-		#title : 'Manager agent folder and worker exports',
-		#text : 'The manager\'s agent folder gets the configuration parts of its profile. A worker export strategy tells the controlling agent about ready workers: a file per worker by default, or sub-agent files.'
+		#title : 'Workbench agent folder and worker exports',
+		#text : 'The workbench image\'s agent folder gets the configuration parts of its profile. A worker export strategy tells the controlling agent about ready workers: a file per worker by default, or sub-agent files.'
 	},
 	{
 		#id : 'agent-workbench/request-9.7',
-		#title : 'The platform is a seam',
-		#text : 'The platform is a seam: macOS and other POSIX systems first, with one implementation; another platform, such as Windows, plugs in behind it (the examples use a fake second platform).'
+		#title : 'The host is a seam',
+		#text : 'The operating system calls of both images go through the host, one object per system: macOS and Linux first; a system such as Windows plugs in behind it, and until it is built the host refuses each intent with the capability it lacks: Create, the starts, Stop, Stop without saving, Kill, Shut down, a launch of the agent and the Deletes when their plan is made, Refresh at admission. Downloads and git stay POSIX commands run through the host\'s processes, and the atomic files and locks use the file store directly (the examples run on fake hosts of macOS, Linux and Windows).'
 	},
 	{
 		#id : 'agent-workbench/request-9.8',
 		#title : 'A window now or later',
-		#text : 'Session images have a GT window by default, but a run can start with no window: an action opens one later, with the ACP tab, and permission requests can be answered from the workbench.'
+		#text : 'Agent images have a GT window by default, but a run can start with no window: an action opens one later, with the ACP tab, and permission requests can be answered from the workbench.'
 	},
 	{
 		#id : 'agent-workbench/request-9.10',
 		#title : 'Versioned formats, read leniently',
-		#text : 'Every durable JSON file has a format version and migration steps, keeps unknown keys at every level and is read-only when newer; persisted strategies carry stable type names, never class names. What a session image writes for the manager is a versioned contract that changes only additively.'
+		#text : 'Every durable JSON file has a format version and migration steps, keeps unknown keys at every level and is read-only when newer; persisted strategies carry stable type names, never class names. What an agent image writes for the workbench image is a versioned contract that changes only additively. A settings.json that cannot be read says what is wrong with it; a value of another type than its setting is refused with the reason and leaves the default.'
 	},
 	{
 		#id : 'agent-workbench/request-9.11',
@@ -218,7 +218,7 @@
 	{
 		#id : 'agent-workbench/request-9.12',
 		#title : 'Port ranges per service kind',
-		#text : 'Ports come from one range per kind (MCP 8300-8349, control 9300-9349, other 9400-9449). A new work session avoids the ports of every work session, a stopped one keeps its ports for Start, and Delete frees them.'
+		#text : 'Ports come from one range per kind (MCP 8300-8349, control 9300-9349, other 9400-9449). A new work session avoids the ports of every work session, a stopped one keeps its ports for Start, and Delete frees them. An MCP range of one port that is the workbench tools\' port is refused with the reason.'
 	},
 	{
 		#id : 'agent-workbench/request-9.13',
@@ -233,12 +233,12 @@
 	{
 		#id : 'agent-workbench/request-9.17',
 		#title : 'How workbench code reaches an image',
-		#text : 'How the workbench code reaches a session image is a choice of the spec: none (the image\'s own), push the manager\'s code, or push only when the image\'s code version is older, never a downgrade. The texts say which code versions they compare.'
+		#text : 'How the workbench code reaches an agent image is a choice of the spec, Agent image code: Take the workbench image\'s code (workbenchImage), Take it if newer (newer: only when the image\'s code version is older, never a downgrade), or Keep its own code (own). Kept code needs code version 5 or above and is not checked for workbench packages; an image without workbench code or with older code is refused, with one text built in the image that names its code version and the two other choices. The texts say which code versions they compare.'
 	},
 	{
 		#id : 'agent-workbench/request-9.18',
-		#title : 'Who writes the agent folder',
-		#text : 'Who writes the agent folder is a choice: the manager, or the session image through its start step with a built-in writer. The default follows the image source: an image that already has the workbench writes its own.'
+		#title : 'The agent configuration is rendered and written at every start; a failed write is a visible problem',
+		#text : 'At every start and at Refresh configuration the workbench image renders the agent configuration into the session folder, and the agent image writes the agent folder from it with the agent-image packages alone, with the ports it bound; with the agent folder\'s .mcp.json the agent image writes its own MCP server there, and a launch does not. A failed write, or a folder without the image\'s MCP server, does not stop the image and is a problem of the work session until a Refresh configuration or a start writes it.'
 	},
 	{
 		#id : 'agent-workbench/request-10.5',
@@ -252,8 +252,8 @@
 	},
 	{
 		#id : 'agent-workbench/request-10.15',
-		#title : 'A skill page for the manager agent',
-		#text : 'A Lepiter page teaches an agent in the manager image to control the workbench and its sessions. It reaches the agent as a skill, used only when the user asks for workbench sub-agents.'
+		#title : 'A skill page for the workbench agent',
+		#text : 'A Lepiter page teaches an agent in the workbench image to control the workbench and its sessions. It reaches the agent as a skill, used only when the user asks for workbench sub-agents.'
 	},
 	{
 		#id : 'agent-workbench/request-11.1',
@@ -278,7 +278,7 @@
 	{
 		#id : 'agent-workbench/request-14.1',
 		#title : 'The Claude folder is explicit',
-		#text : 'How Claude Code runs has one Claude folder for the session, typed with ~ for the HOME of the agent (the agent home, or the HOME its profile sets): Claude\'s default ~/.claude of that HOME, stored as none and set with no CLAUDE_CONFIG_DIR, unless another is chosen (~/.claude-bedrock, ~/.claude-custom); in order the request\'s folder, a profile\'s CLAUDE_CONFIG_DIR, the workbench\'s default folder. The provider and everything else come from that folder\'s settings and the agent folder\'s own settings; the workbench enables nothing by itself. The folder stays when the Claude settings written for the session change. Log in opens Claude Code on it with the session\'s HOME; a folder without a login gives a note. The plain type is gone: its records and its name read as None with their folder.'
+		#text : 'How Claude Code runs has one Claude folder for the session, typed with ~ for the HOME of the agent (the agent home, or the HOME its profile sets): Claude\'s default ~/.claude of that HOME, stored as none and set with no CLAUDE_CONFIG_DIR, unless another is chosen (~/.claude-bedrock, ~/.claude-custom); in order the request\'s folder, a profile\'s CLAUDE_CONFIG_DIR, the workbench\'s default folder. The provider and everything else come from that folder\'s settings and the agent folder\'s own settings; the workbench enables nothing by itself. The folder stays when the Claude settings written for the session change. Log in opens Claude Code on it with the session\'s HOME; a folder without a login gives a note.'
 	},
 	{
 		#id : 'agent-workbench/request-14.2',
@@ -288,17 +288,17 @@
 	{
 		#id : 'agent-workbench/request-14.3',
 		#title : 'Optional Claude settings written for the session',
-		#text : 'Apart from the folder, a request can have the workbench write Claude settings into the session\'s agent folder (.claude/settings.local.json): one choice, None (none, the default, writes nothing) or Bedrock (bedrock), others later. The choice shows in the form, as Claude settings written for this session, only when there is something to choose or fill in: not while the one offered choice writes nothing (None alone). The setting claudeSignInTypes offers them; settings.json keeps None as agentFolder, which older managers know, the older names agentFolder and plain read as None, and a typed name no choice has is refused. The texts call them Claude settings types, the Claude settings for the session, never sign-in types.'
+		#text : 'Apart from the folder, a request can have the workbench write Claude settings into the session\'s agent folder (.claude/settings.local.json): one choice, None (none, the default, writes nothing) or Bedrock (bedrock), others later. The choice shows in the form, as Claude settings written for this session, only when there is something to choose or fill in: not while the one offered choice writes nothing (None alone). The setting claudeSignInTypes offers them; settings.json keeps the same names, and a typed name no choice has is refused. The texts call them Claude settings types, the Claude settings for the session, never sign-in types.'
 	},
 	{
 		#id : 'agent-workbench/request-14.4',
 		#title : 'A default Claude folder for the workbench',
-		#text : 'A workbench setting (claudeFolder: an absolute path, or ~/… for the workbench\'s agent home; a relative path is refused) gives the Claude folder that new requests and the manager agent start from; empty or ~/.claude means Claude\'s default. The manager agent is logged in to its folder from the workbench\'s actions menu, as a request is from the form. It is applied when a request gets its first Claude setup, so a draft already open keeps its folder.'
+		#text : 'A workbench setting (claudeFolder: an absolute path, or ~/… for the workbench\'s agent home; a relative path is refused) gives the Claude folder that new requests and the workbench agent start from; empty or ~/.claude means Claude\'s default. The workbench agent is logged in to its folder from the workbench\'s actions menu, as a request is from the form. It is applied when a request gets its first Claude setup, so a draft already open keeps its folder.'
 	},
 	{
 		#id : 'agent-workbench/request-14.5',
 		#title : 'The workbench has its own repository',
-		#text : 'The workbench\'s code, documents and Lepiter pages live in their own public repository, gt4llm-workbench, not in gt4llm: its packages under src/, the documents under doc/, the Lepiter database under lepiter/. Its baseline BaselineOfGt4LlmWorkbench lists only its packages and names no baseline of GT or gt4llm, so it is loaded on demand with Metacello into a GT that has gt4llm; the group Core is the two workbench packages, default adds the requirements layer. The package names stay.'
+		#text : 'The workbench\'s code, documents and Lepiter pages live in their own public repository, gt4llm-workbench, not in gt4llm: its packages under src/, the documents under doc/, the Lepiter database under lepiter/. Its baseline BaselineOfGt4LlmWorkbench lists only its packages and names no baseline of GT or gt4llm, so it is loaded on demand with Metacello into a GT that has gt4llm; the group Core is every package a workbench image runs (Host, Operations, Operations-Images, the agent-image package and the workbench), default adds the requirements layer, the example client package and the group Examples. The examples of each package, with the fakes and fixtures they use, are in its examples package (Gt4Llm-Host-Examples for Gt4Llm-Host, and so on); no other package names their classes or sends a selector only they implement, so Core loads and runs without them. The baseline is the one list of the workbench\'s packages. The package names stay. It needs a GT whose gt4llm has the session reading layer (Gt4Llm-AgentSessions): on an older GT it loads, and its activation refuses and names the release it needs. Loaded without its baseline, as from Tonel folders that leave it out, its activation refuses and says to load the baseline.'
 	},
 	{
 		#id : 'agent-workbench/request-14.6',
@@ -308,7 +308,7 @@
 	{
 		#id : 'agent-workbench/request-14.7',
 		#title : 'GT ships the workbench only through its own baselines',
-		#text : 'The manager says that its GT ships the workbench only when GT\'s own baselines load it: BaselineOfGToolkit, or a baseline it names in turn, names the workbench\'s baseline or one of its packages. The workbench\'s own baseline loaded beside GT does not count; without BaselineOfGToolkit the answer is unknown.'
+		#text : 'The workbench image says that its GT ships the workbench only when GT\'s own baselines load it: BaselineOfGToolkit, or a baseline it names in turn, names the workbench\'s baseline or one of its packages. The workbench\'s own baseline loaded beside GT does not count; without BaselineOfGToolkit the answer is unknown.'
 	},
 	{
 		#id : 'agent-workbench/request-14.8',
@@ -318,22 +318,22 @@
 	{
 		#id : 'agent-workbench/request-15.1',
 		#title : 'The workbench journal hides no problem',
-		#text : 'A line of the workbench\'s own journal that cannot be read, and a line that cannot be written, is a problem shown in the workbench\'s Journal view, as a work session\'s journal does; a torn last line, left by a writer that was killed, stays a problem of its own and the line written after it is read. A line that cannot be written never fails the operation that writes it.'
+		#text : 'A line of the workbench\'s own journal that cannot be read, and a line that cannot be written, is a problem shown in the workbench\'s Journal view, as a work session\'s journal does; a torn last line, left by a writer that was killed, stays a problem of its own and the line written after it is read. An operation\'s started line that cannot be written refuses its plan (the journal cannot be written); a later line that cannot be written marks its journal incomplete and is a problem shown in the Journal view, and the operation goes on; a line refused because another workbench image holds the lease stops this image\'s operations.'
 	},
 	{
 		#id : 'agent-workbench/request-15.2',
 		#title : 'A turn has an answer once the agent ended it',
-		#text : 'A turn ends when the agent ended it: a later prompt follows it in the transcript, the transcript says so (Codex\'s task completion), or a turn-end event at or after its last record arrived (a Stop hook, the end of an ACP turn), compared at the whole seconds of hook event times. While the agent works, its turn is the open turn, also before the transcript shows its prompt. A turn the agent stopped, ended, crashed or failed in has no answer, and the Chat says why; with the agent state unknown its answer is unknown. The last answer is the answer of the last ended turn, or the latest run\'s reported answer when it is newer; the Last answer view, the card, the summary\'s lastAnswer and now, the Chat, the condensed Chat and the Timeline read the same.'
+		#text : 'A turn ends when the agent ended it: a later prompt follows it in the transcript, the transcript says so (Claude Code\'s turn_duration record, Codex\'s task completion), or a turn-end event at or after its last record arrived (a Stop hook, the end of an ACP turn), compared at the whole seconds of hook event times. While the agent works, its turn is the open turn, also before the transcript shows its prompt. A turn the agent stopped, ended, crashed or failed in has no answer, and the Chat says why; with the agent state unknown its answer is unknown. The last answer is the answer of the last ended turn, or the latest run\'s reported answer when it is newer; the Last answer view, the card, the summary\'s lastAnswer and now, the Chat, the condensed Chat and the Timeline read the same.'
 	},
 	{
 		#id : 'agent-workbench/request-15.3',
 		#title : 'The MCP delivery offered is the one taken',
-		#text : 'For each agent and launch mode the MCP deliveries the New session form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones the request takes (useMcpDeliveryChoice:), and the request names its delivery as the offer does: through ACP the servers that go in the request are In the ACP request, for Claude Code and for Codex, and in a terminal Codex gets them from the agent folder\'s .codex/config.toml.'
+		#text : 'For each agent and launch mode the MCP deliveries the New session form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones the request takes (useMcpDeliveryChoice:), and another delivery is the request\'s refusal, naming the ones offered: Claude Code offers strictRunFile, runFile and agentFolder in both run modes (strict through ACP only when the agent image\'s gt4llm passes the strict options, and a run started without them records it), and Codex codexRunOnly, the default, and codexConfig in both.'
 	},
 	{
 		#id : 'agent-workbench/request-15.4',
-		#title : 'The session image reports the end of an ACP turn',
-		#text : 'The session image\'s ACP driver reports how many prompts of a run ended and the ACP stop reason of the latest; the manager records the end of a turn when that count grows and the reason is any but cancelled (end_turn, max_tokens, refusal, max_turn_requests), also when no probe saw the turn working, and a prompt cancelled in the ACP tab ends no turn: it is interrupted and has no answer. A manager that starts again while a prompt works records no end of a turn for the prompts that ended before it started, nor for the working one, and a run that ended leaves no count behind. A session image that does not report it keeps the older rule but never records an end before the transcript shows the turn of the run\'s prompt.'
+		#title : 'The agent image reports the end of an ACP turn',
+		#text : 'The agent image\'s ACP driver reports how many prompts of a run ended and the ACP stop reason of the latest; the workbench image records the end of a turn when that count grows and the reason is any but cancelled (end_turn, max_tokens, refusal, max_turn_requests), also when no probe saw the turn working, and a prompt cancelled in the ACP tab ends no turn: it is interrupted and has no answer. A workbench image that starts again while a prompt works records no end of a turn for the prompts that ended before it started, nor for the working one, and a run that ended leaves no count behind. An agent image that does not report it keeps the older rule but never records an end before the transcript shows the turn of the run\'s prompt.'
 	},
 	{
 		#id : 'agent-workbench/request-15.5',
@@ -343,7 +343,7 @@
 	{
 		#id : 'agent-workbench/request-15.6',
 		#title : 'The turn of the latest prompt and the order of hook records',
-		#text : 'The transcript\'s turn of the run\'s latest prompt is that turn also when its record is stamped up to a second before the prompt hook\'s record (the same text), so the Chat shows that prompt once; hook records of one second are ordered with the end of a turn before a prompt, so that a prompt queued right after a turn ended is the turn the agent works on; a whole turn within one second, whose transcript turn of the latest prompt ends with that answer, has its end moved after its prompt, so the agent waits for the user. While the agent does not work, now names the latest turn\'s state when that turn has no answer, and answered only for the answer of the latest turn.'
+		#text : 'A prompt the user queued while the agent worked starts its own turn when the agent takes it (Claude Code\'s queued command). The transcript\'s turn of the run\'s latest prompt is that turn also when its record is stamped up to a second before the prompt hook\'s record (the same text), so the Chat shows that prompt once; hook records of one second are ordered with the end of a turn before a prompt, so that a prompt queued right after a turn ended is the turn the agent works on; a whole turn within one second, whose transcript turn of the latest prompt ends with that answer, has its end moved after its prompt, so the agent waits for the user. While the agent does not work, now names the latest turn\'s state when that turn has no answer, and answered only for the answer of the latest turn.'
 	},
 	{
 		#id : 'agent-workbench/request-15.7',
@@ -368,12 +368,12 @@
 	{
 		#id : 'agent-workbench/request-15.11',
 		#title : 'Another transcript file is another transcript',
-		#text : 'When a conversation\'s transcript file changes, its reader, the turns read and the persisted snapshot change with it: the turns of the two files are never mixed, and a second manager that reads the work session back shows the same turns.'
+		#text : 'When a conversation\'s transcript file changes, its reader, the turns read and the persisted snapshot change with it: the turns of the two files are never mixed, and a second workbench image that reads the work session back shows the same turns.'
 	},
 	{
 		#id : 'agent-workbench/request-15.12',
 		#title : 'A new conversation in the same run is a new conversation',
-		#text : 'When the agent starts another conversation in the same run (Claude Code after /clear: a start with a new session id and a new transcript), the work session gets a new conversation with its own transcript: the Chat shows it, the conversation before stays listed with its turns and the run as it was until then, and Continue resumes the latest. A manager that reads the work session back shows both, and a copy of the work session read before the new conversation keeps both when it writes, though they share the run. The end Claude Code reports for a /clear ends the conversation, not the run: the run goes on in the new conversation, not ended. When the agent goes back to a conversation the work session has (/resume), that conversation is continued and current again: there is never a second conversation with the same id. The conversations stay in the order they first started; the current one is the one the agent last started in, a fact of the runs, so a copy of the work session read before the agent went back cannot change it. The end Claude Code reports for /resume ends the conversation it leaves, as for /clear, and in the conversation it goes back to the agent waits for your prompt.'
+		#text : 'When the agent starts another conversation in the same run (Claude Code after /clear: a start with a new session id and a new transcript), the work session gets a new conversation with its own transcript: the Chat shows it, the conversation before stays listed with its turns and the run as it was until then, and Continue resumes the latest. A workbench image that reads the work session back shows both, and a copy of the work session read before the new conversation keeps both when it writes, though they share the run. The end Claude Code reports for a /clear ends the conversation, not the run: the run goes on in the new conversation, not ended. When the agent goes back to a conversation the work session has (/resume), that conversation is continued and current again: there is never a second conversation with the same id. The conversations stay in the order they first started; the current one is the one the agent last started in, a fact of the runs, so a copy of the work session read before the agent went back cannot change it. The end Claude Code reports for /resume ends the conversation it leaves, as for /clear, and in the conversation it goes back to the agent waits for your prompt.'
 	},
 	{
 		#id : 'agent-workbench/request-15.13',
@@ -388,7 +388,7 @@
 	{
 		#id : 'agent-workbench/request-15.15',
 		#title : 'The words of the views, menus and composer are said once and plainly',
-		#text : 'A read-only workbench says read-only once, with its reason. The composer says what frees an image that does not respond, what Continue does for a stopped image, and that the agent of a broken descriptor is not known. List rows and the state counts use the badge words; a refused item says in a few words what it needs; a workbench menu item gives the first clause of its reason, whole when it holds a time or a path; an item that opens the New session form ends with …; the Actions view says why without the state its badge shows; refusals name choices without Smalltalk syntax; a value not measured yet is a dash. The header shows the reason beside its badge only when its words fit whole, else its Details line says it; the views of a work session and of the workbench come in the order the documentation gives.'
+		#text : 'A read-only workbench says read-only once, with its reason. The composer says what frees an image that does not respond, what Continue does for a stopped image, and that the agent of a broken descriptor is not known. List rows and the state counts use the badge words; a refused item says in a few words what it needs; a workbench menu item gives the first clause of its reason, whole when it holds a time or a path; an item that opens the New session form ends with …; the Menu items view says why without the state its badge shows; refusals name choices without Smalltalk syntax; a value not measured yet is a dash. The header shows the reason beside its badge only when its words fit whole, else its Details line says it; the views of a work session and of the workbench come in the order the documentation gives.'
 	},
 	{
 		#id : 'agent-workbench/request-15.16',
@@ -428,7 +428,7 @@
 	{
 		#id : 'agent-workbench/request-16.3',
 		#title : 'Choosing another folder switches and keeps the old one',
-		#text : 'Choosing another folder while the workbench is enabled disables it on the current folder and enables it on the new one: an empty folder, or a workbench there that is read as usual with its work sessions. No file moves: the old folder keeps its work sessions and their files (only its manager.lock is removed; a disk measurement started before may still finish writing its files) and can be chosen again. The switch is refused with the reason, and nothing changes, while work sessions of the current folder run, while operations run, and while another live manager holds the new folder. A switch that fails on the new folder (another manager took its lease meanwhile, or the enabling fails) puts the old choice back and enables the old folder again, with the reason.'
+		#text : 'Choosing another folder while the workbench is enabled disables it on the current folder and enables it on the new one: an empty folder, or a workbench there that is read as usual with its work sessions. No file moves: the old folder keeps its work sessions and their files (only its lease.lock is removed; a disk measurement started before may still finish writing its files) and can be chosen again. The switch is refused with the reason, and nothing changes, while work sessions of the current folder run, while operations run, and while another live workbench image holds the new folder. A switch that fails on the new folder (another workbench image took its lease meanwhile, or the enabling fails) puts the old choice back and enables the old folder again, with the reason.'
 	},
 	{
 		#id : 'agent-workbench/request-16.4',
@@ -442,8 +442,43 @@
 	},
 	{
 		#id : 'agent-workbench/request-16.6',
-		#title : 'Each workbench folder has its own manager agent folder',
-		#text : 'The manager agent folder of a workbench on a folder other than the root of the code\'s layout is beside that folder (Claude-manager-<folder name>), so that two manager images on two folders never write one .mcp.json with each other\'s port; the root of the code\'s layout keeps ~/gt/Claude-manager, and the setting managerAgentFolder still decides when it is set.'
+		#title : 'Each workbench folder has its own workbench agent folder',
+		#text : 'The workbench agent folder of a workbench on a folder other than the root of the code\'s layout is beside that folder (Claude-workbench-<folder name>), so that two workbench images on two folders never write one .mcp.json with each other\'s port; the root of the code\'s layout keeps ~/gt/Claude-workbench, and the setting workbenchAgentFolder still decides when it is set.'
+	},
+	{
+		#id : 'agent-workbench/request-17.1',
+		#title : 'An operation runs at most once, and a refusal is not sticky',
+		#text : 'A plan is admitted at most once: its id is the idempotency key, so a second submit of it, also after a restart, answers a refused record of its own (already submitted) and runs nothing. Admission is atomic: the lease, the restore, the epoch, the facts, the resources and the capacity are checked and the started line is written in one critical section, so two submits of one plan never both run. A refused plan is not kept: submitted again, it is judged again and may run. A submitter terminated during the admission leaves either nothing (before the started line) or an operation that ends abandoned, never a half-admitted plan.'
+	},
+	{
+		#id : 'agent-workbench/request-17.2',
+		#title : 'Undo, Plan again, Retry and Accept as is are exclusive repairs',
+		#text : 'An operation that did not end done offers its repairs: Undo runs its pending undo, newest first; Plan again plans its kind again from fresh facts, through the kind\'s typed planner (a kind planned from what it was asked with, which the journal does not keep, refuses it with that reason); Retry repairs the last Create while it can, is a plain operation only when nothing of that Create is left to repair, and is refused while it still runs, here or in another workbench image; Accept as is leaves the state as it is. A repair names an operation of its own target that is not itself a repair; once a repair of an operation ended done, the operation is repaired and every other repair of it is refused with the reason. Every operation, repairs included, undoes its own uncommitted steps when it fails or is cancelled, and an Undo records no undo of its own. An undo that may have run and cannot check whether it did is never run again: it is left to Accept as is. An Undo whose every step would stop a process that has ended is refused: nothing is left to undo. While an operation still owns a process that runs, every repair but its Undo is refused, naming the process. A repair forgets only the image process it stopped: an image that ends on its own while a repair runs is a crash. A Create cut inside its folder step leaves no session folder without its session.json.'
+	},
+	{
+		#id : 'agent-workbench/request-17.3',
+		#title : 'The journal is required, only the lease holder writes it, it is read tolerantly and rotates',
+		#text : 'Each target\'s journal is the required record of its operations: a started line that cannot be written refuses the plan, and a later line that cannot be written marks the operation\'s journal incomplete; a step whose undo or start cannot be journaled does not run. Only the image that holds the lease writes journals and runs operations; a line the lease refuses, or another holder noted, stops this image\'s operations at once without undo, and the new holder reads them back interrupted. A journal never creates its folder. It is read line by line: torn, orphan, duplicate and unknown lines are problems of the reader, never errors. It rotates by groups (an operation and its repairs), so an operation that may still run or has undo pending is never dropped, and the epoch never goes back. A rotation runs only while it holds the journal\'s rotation lock, so two images never rotate one journal at once. Each line is appended in one write of the system, so two writers of one journal never lose a line.'
+	},
+	{
+		#id : 'agent-workbench/request-17.4',
+		#title : 'A cancel stops owned processes at once and is never lost',
+		#text : 'A cancel sets the operation\'s flag, sends TERM to every process tree it owns and cancels its running children at once; a second cancel does nothing, and a subscriber that cancels never re-enters. A wait in a step ends with the cancel, a wait for a child too when the child ended before the wait looked again (the parent ends cancelled, not failed), and the step\'s undo then stops the trees for good (TERM, a wait, KILL). A cancel that comes before the operation\'s started line is journaled right after it. A step that finished while a cancel was requested is cancelled too, and an end action of a step past its commit point still runs.'
+	},
+	{
+		#id : 'agent-workbench/request-17.5',
+		#title : 'Beacon logs are on by default, and the application works with them off',
+		#text : 'Every operation event is also a Beacon signal, written to one log file per image start, on by default; a setting turns the files off, and the workbench deletes none of them. With Beacon on, off or absent, an operation runs the same way and its journal is the same; a failing logger is an observer problem. A log file is read line by line: a torn line, even one cut inside a character, and a line of a signal class the image does not have are problems of their line, and the other lines are read.'
+	},
+	{
+		#id : 'agent-workbench/request-17.6',
+		#title : 'The startup\'s status and the façade\'s answers are today\'s',
+		#text : 'The agent image\'s startup runs as an operation behind GtLStartupRun, in today\'s order of duties, and writes startup-status.json with today\'s contract: the step states, the stack of a failed step, the bound ports and the operation that caused it. The remote selectors of GtLStartupRun answer today\'s plain values (a port, configuration rows as JSON), and a run that did not do its work signals its reason. Each start takes the ids of its VM session, and a single step asked again with the same cause answers its earlier run, with its outputs, also after a restart. A step type the image does not read fails the startup; the status is written after every step event, and a row says fatal as its step does, also after a single-step run.'
+	},
+	{
+		#id : 'agent-workbench/request-17.7',
+		#title : 'The core keeps its invariants under random sequences',
+		#text : 'A seeded random checker runs sequences of plans, repairs, restores, rotations, restarts, refused lines, lease moves, cancels and terminates at random moments between two images on three journals, and checks after each action that no update is lost, no undo is applied twice, every admitted operation ends or reads back interrupted, one image writes at a time, the epoch never goes back, no process waits beyond its timeout, repairs are exclusive, an undo is journaled before its step, every operation undoes its own steps, an Undo runs every pending undo, and a plan runs only at the epoch it was planned at. A write by an image that has not noted a takeover yet, allowed under its old lease, is counted apart. The seeds that once found a violation stay as examples.'
 	},
 	{
 		#id : 'agent-workbench/rule-1',
@@ -467,7 +502,7 @@
 	},
 	{
 		#id : 'agent-workbench/rule-5',
-		#title : 'Build inside, run once',
+		#title : 'Plan outside, change nothing; run once',
 		#text : 'Rule 5 of the design rules in PLAN.md.'
 	},
 	{
@@ -577,7 +612,7 @@
 	},
 	{
 		#id : 'agent-workbench/rule-27',
-		#title : 'A self-contained session package',
+		#title : 'Self-contained agent-image packages',
 		#text : 'Rule 27 of the design rules in PLAN.md.'
 	},
 	{
@@ -588,12 +623,12 @@
 	{
 		#id : 'agent-workbench/client-1.1',
 		#title : 'Session id made before launch',
-		#text : 'MUST The manager makes the agent\'s session id before the launch and passes it to the agent (for Claude, --session-id); it never discovers the id afterwards, as several sessions run at once.'
+		#text : 'MUST The workbench image makes the agent\'s session id before the launch and passes it to the agent (for Claude, --session-id); it never discovers the id afterwards, as several sessions run at once.'
 	},
 	{
 		#id : 'agent-workbench/client-1.2',
 		#title : 'A descriptor file per session',
-		#text : 'MUST Every session has a persistent descriptor file in its workspace: service ports by name, creation time, image version, agent session id, appearance, and the agent kind and profile, so it can be relaunched the same way.'
+		#text : 'MUST Every session has a persistent descriptor file in its workspace: service ports by name, creation time, image version, conversation id, appearance, and the agent kind and profile, so it can be relaunched the same way.'
 	},
 	{
 		#id : 'agent-workbench/client-1.3',
@@ -607,8 +642,8 @@
 	},
 	{
 		#id : 'agent-workbench/client-1.5',
-		#title : 'An image knows it is a session image',
-		#text : 'MUST Whether an image is a session image can be answered from inside it, from the descriptor next to it, since start-up code and world marking run only there.'
+		#title : 'An image knows it is an agent image',
+		#text : 'MUST Whether an image is an agent image can be answered from inside it, from the descriptor next to it, since start-up code and world marking run only there.'
 	},
 	{
 		#id : 'agent-workbench/client-2',
@@ -629,17 +664,17 @@
 	{
 		#id : 'agent-workbench/client-2.3',
 		#title : 'The workspace is the working directory',
-		#text : 'MUST The session image runs with the workspace as its working directory, so that relative paths resolve to the copy, never to the main installation.'
+		#text : 'MUST The agent image runs with the workspace as its working directory, so that relative paths resolve to the copy, never to the main installation.'
 	},
 	{
 		#id : 'agent-workbench/client-2.4',
 		#title : 'Find the source installation',
-		#text : 'SHOULD The manager can compute the installation a workspace was copied from, for example to relink shared archives after an update.'
+		#text : 'SHOULD The workbench image can compute the installation a workspace was copied from, for example to relink shared archives after an update.'
 	},
 	{
 		#id : 'agent-workbench/client-2.5',
-		#title : 'The manager\'s own agent folder',
-		#text : 'MUST The manager image has its own agent folder, fixed and configurable, set up by the same profile mechanism with the manager\'s MCP tools added.'
+		#title : 'The workbench image\'s own agent folder',
+		#text : 'MUST The workbench image has its own agent folder, fixed and configurable, set up by the same profile mechanism with the workbench image\'s MCP tools added.'
 	},
 	{
 		#id : 'agent-workbench/client-3',
@@ -659,7 +694,7 @@
 	{
 		#id : 'agent-workbench/client-3.3',
 		#title : 'Links a normal user can make',
-		#text : 'MUST Use the link kind that a user without administrator rights can make on each platform (junctions and hard links on Windows, symbolic links on Unix).'
+		#text : 'MUST Use the link kind that a user without administrator rights can make on each system, through the host (junctions and hard links on Windows, symbolic links on Unix).'
 	},
 	{
 		#id : 'agent-workbench/client-3.4',
@@ -702,14 +737,19 @@
 		#text : 'MAY Cloning an existing session\'s image and downloading a fresh image fit the same strategy interface.'
 	},
 	{
+		#id : 'agent-workbench/client-3.12',
+		#title : 'Retry waits for the processes of earlier operations',
+		#text : 'MUST Retry is refused while an earlier operation of the work session still owns a process that runs, such as the installer of a Create that an image start cut, with the operation and the pid; once that process ended, Retry is planned.'
+	},
+	{
 		#id : 'agent-workbench/client-4',
 		#title : 'Image startup contract',
-		#text : 'A client\'s requirements on how a session image is started.'
+		#text : 'A client\'s requirements on how an agent image is started.'
 	},
 	{
 		#id : 'agent-workbench/client-4.1',
 		#title : 'A named start-up handler',
-		#text : 'MUST The manager starts an image with a named command line handler, passing the workspace, one port per allocated service and optional service names; the handler is generic and its steps come from the profile.'
+		#text : 'MUST The workbench image starts an image with a named command line handler, passing the workspace, one port per allocated service and optional service names; the handler is generic and its steps come from the profile.'
 	},
 	{
 		#id : 'agent-workbench/client-4.2',
@@ -719,12 +759,12 @@
 	{
 		#id : 'agent-workbench/client-4.3',
 		#title : 'Start again from the descriptor',
-		#text : 'MUST The same start-up steps can run again from the descriptor alone, without the manager, for an image that comes back after updating itself.'
+		#text : 'MUST The same start-up steps can run again from the descriptor alone, without the workbench image, for an image that comes back after updating itself.'
 	},
 	{
 		#id : 'agent-workbench/client-4.4',
 		#title : 'Headless start, one marked world',
-		#text : 'MUST An image can start headless, the manager closing its windows; later it opens exactly one world, titled and coloured for the session, when the user asks or when there is a launch prompt.'
+		#text : 'MUST An image can start headless, the workbench image closing its windows; later it opens exactly one world, titled and coloured for the session, when the user asks or when there is a launch prompt.'
 	},
 	{
 		#id : 'agent-workbench/client-4.5',
@@ -734,17 +774,17 @@
 	{
 		#id : 'agent-workbench/client-5',
 		#title : 'Control channel',
-		#text : 'A client\'s requirements on the channel between the manager and a session image.'
+		#text : 'A client\'s requirements on the channel between the workbench image and an agent image.'
 	},
 	{
 		#id : 'agent-workbench/client-5.1',
-		#title : 'Evaluate code in the session image',
-		#text : 'MUST The manager evaluates code in the session image and gets the result: it connects with retries, every probe has a timeout so the caller never hangs, it reconnects on demand, and it sends only clean blocks.'
+		#title : 'Evaluate code in the agent image',
+		#text : 'MUST The workbench image evaluates code in the agent image and gets the result: it connects with retries, every probe has a timeout so the caller never hangs, it reconnects on demand, and it sends only clean blocks.'
 	},
 	{
 		#id : 'agent-workbench/client-5.2',
 		#title : 'Verify the image reached',
-		#text : 'MUST After connecting, the manager verifies it reached the right image (its directory is the workspace) and remembers its VM session id; a different id later means that the image restarted.'
+		#text : 'MUST After connecting, the workbench image verifies it reached the right image (its directory is the workspace) and remembers its VM session id; a different id later means that the image restarted.'
 	},
 	{
 		#id : 'agent-workbench/client-5.3',
@@ -764,7 +804,7 @@
 	{
 		#id : 'agent-workbench/client-6.1',
 		#title : 'Prepare the agent folder',
-		#text : 'MUST The adapter writes the agent folder: instructions, rules, skills, sub-agents, hooks and their registration, the agent settings, and the MCP servers with the session\'s own ports. The profile carries the selection (scopes, preferences, a lean mode); each agent kind maps it to its own files.',
+		#text : 'MUST The adapter gives the agent folder its configuration: instructions, rules, skills, sub-agents, hooks and their registration, the agent settings, and the MCP servers with the session\'s own ports. The workbench image renders it and the agent image writes it at every start. The profile carries the selection (scopes, preferences, a lean mode); each agent kind maps it to its own files.',
 		#verdict : 'partly met: scopes, preferences and a lean mode exist only as the configuration parts a profile chooses'
 	},
 	{
@@ -791,7 +831,7 @@
 	{
 		#id : 'agent-workbench/client-6.6',
 		#title : 'Is running, and stop',
-		#text : 'MUST Tell whether the agent process is alive and stop it with its process tree, on every platform, from a recorded pid.'
+		#text : 'MUST Tell whether the agent process is alive and stop it with its process tree, on every system, through the host, from a recorded pid.'
 	},
 	{
 		#id : 'agent-workbench/client-6.7',
@@ -801,7 +841,7 @@
 	{
 		#id : 'agent-workbench/client-6.8',
 		#title : 'Hooks push updates',
-		#text : 'SHOULD Agent hooks are the push channel: a session start writes its id, transcript path, folder and launch id into a registry folder, other hooks report changes, and the manager accepts what they push.'
+		#text : 'SHOULD Agent hooks are the push channel: a session start writes its id, transcript path, folder and launch id into a registry folder, other hooks report changes, and the workbench image accepts what they push.'
 	},
 	{
 		#id : 'agent-workbench/client-6.9',
@@ -832,13 +872,13 @@
 	{
 		#id : 'agent-workbench/client-7.4',
 		#title : 'Activity facts from the agent',
-		#text : 'MUST The agent\'s activity: its title (custom over AI title over first prompt), the colour chosen in the agent, user prompts with times, messages, token use and cost per model including sub-agents, without streaming duplicates, the sub-agents and the last activity.',
+		#text : 'MUST The agent\'s activity: its title (custom over AI title over first prompt), the colour chosen in the agent, user prompts with times, messages, token use and cost per model of the main conversation, and the sub-agents\' apart with a total that includes them, as Claude Code reports them, without streaming duplicates, the sub-agents with what each did, every branch of a Claude Code transcript with what a rewind or a retry left marked as not on the latest one, and the last activity.',
 		#verdict : 'partly met: no cost per model'
 	},
 	{
 		#id : 'agent-workbench/client-7.5',
 		#title : 'Read transcripts incrementally',
-		#text : 'MUST Transcripts, which grow to hundreds of MB, are read incrementally: cached by size and modification time, only appended bytes parsed.'
+		#text : 'MUST Transcripts, which grow to hundreds of MB, are read incrementally, by gt4llm\'s session reading layer: a file is read again only when its size or modification time changed, only appended bytes are parsed, and each chunk is decoded outside the transcript\'s lock.'
 	},
 	{
 		#id : 'agent-workbench/client-7.6',
@@ -863,12 +903,12 @@
 	{
 		#id : 'agent-workbench/client-8.2',
 		#title : 'Mark every world',
-		#text : 'MUST The session image marks every world it opens: the session title in the window title, the background tint and a coloured label in the top bar (a dropdown with the session\'s information and actions), retrying until the world exists; the manager tints the session\'s tool.'
+		#text : 'MUST The agent image marks every world it opens: the session title in the window title, the background tint and a coloured label in the top bar (a dropdown with the session\'s information and actions), retrying until the world exists; the workbench image tints the session\'s tool.'
 	},
 	{
 		#id : 'agent-workbench/client-8.3',
 		#title : 'Colour and title from the agent',
-		#text : 'MUST The colour and title can change from inside the agent (/color, /rename, its own title), and the image and the manager follow; the last entry of each kind wins.'
+		#text : 'MUST The colour and title can change from inside the agent (/color, /rename, its own title), and the image and the workbench image follow; the last entry of each kind wins.'
 	},
 	{
 		#id : 'agent-workbench/client-8.4',
@@ -898,8 +938,8 @@
 	{
 		#id : 'agent-workbench/client-10.1',
 		#title : 'Save changes at shutdown',
-		#text : 'MUST Uncommitted changes of a session are saved to a file in its workspace at shutdown and loaded after the relaunch; a session image closed by hand offers to save its changes and quit.',
-		#verdict : 'partly met: a session image closed by hand does not offer to save its changes'
+		#text : 'MUST Uncommitted changes of a session are saved to a file in its workspace at shutdown and loaded after the relaunch; an agent image closed by hand offers to save its changes and quit.',
+		#verdict : 'partly met: an agent image closed by hand does not offer to save its changes'
 	},
 	{
 		#id : 'agent-workbench/client-10.4',
@@ -908,9 +948,9 @@
 	},
 	{
 		#id : 'agent-workbench/client-10.5',
-		#title : 'A session image updates itself',
-		#text : 'MUST A session image can update itself to a new build; the new image starts with the saved changes and calls a resume hook that relinks shared archives, restarts the services from the descriptor, deletes leftovers, re-marks its worlds and reports each step.',
-		#verdict : 'partly met: the resume steps are an action; the manager does not run them by itself when an updated image comes back'
+		#title : 'An agent image updates itself',
+		#text : 'MUST An agent image can update itself to a new build; the new image starts with the saved changes and calls a resume hook that relinks shared archives, restarts the services from the descriptor, deletes leftovers, re-marks its worlds and reports each step.',
+		#verdict : 'partly met: the resume steps are an action; the workbench image does not run them by itself when an updated image comes back'
 	},
 	{
 		#id : 'agent-workbench/client-10.6',
@@ -919,18 +959,18 @@
 	},
 	{
 		#id : 'agent-workbench/client-11',
-		#title : 'Manager image lifecycle',
-		#text : 'A client\'s requirements on what the manager does when it starts and quits.'
+		#title : 'Workbench image lifecycle',
+		#text : 'A client\'s requirements on what the workbench image does when it starts and quits.'
 	},
 	{
 		#id : 'agent-workbench/client-11.1',
 		#title : 'Rescan and reconnect at start',
-		#text : 'MUST At start the manager rescans the sessions root, rebuilds the sessions from their descriptors (no other store), and reconnects to the running ones in the background.'
+		#text : 'MUST At start the workbench image rescans the sessions root, rebuilds the sessions from their descriptors (no other store), and reconnects to the running ones in the background.'
 	},
 	{
 		#id : 'agent-workbench/client-11.2',
 		#title : 'A shutdown policy',
-		#text : 'MUST At image shutdown the manager applies a policy: shut the sessions down, or save their changes and leave them running (the default), as a setting plus a one-shot override for the next shutdown.'
+		#text : 'MUST At image shutdown the workbench image applies a policy: shut the sessions down, or save their changes and leave them running (the default), as a setting plus a one-shot override for the next shutdown.'
 	},
 	{
 		#id : 'agent-workbench/client-11.3',
@@ -961,7 +1001,7 @@
 	{
 		#id : 'agent-workbench/client-12.3',
 		#title : 'Setup, then prompt',
-		#text : 'MUST After the image is up and before the agent starts, a setup block can run in the session image (for example to register tools or put an object into the MCP object storage); its result feeds the prompt.'
+		#text : 'MUST After the image is up and before the agent starts, a setup block can run in the agent image (for example to register tools or put an object into the MCP object storage); its result feeds the prompt.'
 	},
 	{
 		#id : 'agent-workbench/client-12.4',
@@ -980,8 +1020,8 @@
 	},
 	{
 		#id : 'agent-workbench/client-13.1',
-		#title : 'Manager MCP tools',
-		#text : 'MUST The manager offers MCP tools: launch (prompt, optional title) answers a summary at once, list answers all summaries, shutdown stops one session or, without an id, every running one, keeping their folders. A summary has the session id, status, title, workspace, ports and whether the agent runs.'
+		#title : 'Workbench tools',
+		#text : 'MUST The workbench image offers MCP tools: launch (prompt, optional title) answers a summary at once, list answers all summaries, shutdown stops one session or, without an id, every running one, keeping their folders. A summary has the session id, status, title, workspace, ports and whether the agent runs.'
 	},
 	{
 		#id : 'agent-workbench/client-13.2',

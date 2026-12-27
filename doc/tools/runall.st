@@ -1,5 +1,6 @@
-"Runs every non-live example of the workbench packages (and of Gt4Llm-Workbench-Requirements when it is loaded) in a protected fork; writes '{{OUT}}': first line total N failures M, second line the wall time, then one failing Class>>selector | failure text per line. Poll the file ('{{OUT}}.progress' names the example that runs). OUT must be an absolute path in an existing folder; a failure of the run itself goes to the Transcript, never to OUT. Refuses to start while another run (runall or runlist) is in progress: the marker file example-run.marker next to the image, stale after 90 minutes."
-| out classes prog marker |
+"Runs every non-live example of the workbench's packages, as the loaded baseline BaselineOfGt4LlmWorkbench lists them (a listed package that is not loaded, such as the optional Gt4Llm-Workbench-Requirements, is left out), in a protected fork; writes '{{OUT}}': first line total N failures M, second line the wall time, then one failing Class>>selector | failure text per line. Poll the file ('{{OUT}}.progress' names the example that runs). OUT must be an absolute path in an existing folder; a failure of the run itself goes to the Transcript, never to OUT. Refuses to start while another run (runall or runlist) is in progress: the marker file example-run.marker next to the image, stale after 90 minutes; refuses without the baseline."
+| out classes prog marker baseline |
+baseline := Smalltalk globals at: #BaselineOfGt4LlmWorkbench ifAbsent: [ ^ 'refused: BaselineOfGt4LlmWorkbench is not loaded; it lists the packages whose examples run' ].
 ((FileSystem disk pathFromString: '{{OUT}}') isAbsolute and: [ '{{OUT}}' asFileReference parent exists ])
 	ifFalse: [ ^ 'refused: OUT must be an absolute path in an existing folder: {{OUT}}' ].
 marker := FileLocator imageDirectory asFileReference / 'example-run.marker'.
@@ -8,7 +9,7 @@ marker := FileLocator imageDirectory asFileReference / 'example-run.marker'.
 marker ensureDelete; writeStreamDo: [ :s | s nextPutAll: 'runall {{OUT}} started ' , DateAndTime now printString ].
 out := '{{OUT}}' asFileReference.
 out ensureDelete. prog := ('{{OUT}}' , '.progress') asFileReference.
-classes := (#('Gt4Llm-Workbench' 'Gt4Llm-Workbench-Session' 'Gt4Llm-Workbench-Requirements') flatCollect: [ :aName | (PackageOrganizer default packageNamed: aName ifAbsent: [ nil ]) ifNil: [ #() ] ifNotNil: [ :aPackage | aPackage definedClasses ] ])
+classes := ((baseline project version packages collect: [ :each | each name ]) flatCollect: [ :aName | (PackageOrganizer default packageNamed: aName ifAbsent: [ nil ]) ifNil: [ #() ] ifNotNil: [ :aPackage | aPackage definedClasses ] ])
 	select: [ :c | (c name endsWith: 'Examples') and: [ (c name includesSubstring: 'Live') not ] ].
 [ [ [ | failures total started |
   started := DateAndTime now.

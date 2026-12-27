@@ -1,5 +1,11 @@
 "
-I map the requirements of my catalog to the examples whose tags name them, keep the result of each example's last run through me, and show them by kind with their status. I belong to an optional package: the workbench packages do not depend on me.
+I map the requirements of a {{gtClass:GtLRequirementCatalog}} to the examples that name them, and say which are proven.
+
+{{gtMethod:GtLRequirementCoverage class>>#current}} is the coverage of the image, which keeps the results of the examples it ran; the workbench offers it as the action Requirements coverage. {{gtMethod:GtLRequirementCoverage>>#refresh}} reads the data file and the `<gtLRequirement:>` pragmas of the catalog's packages again, each tagged example a {{gtClass:GtLCoveredExample}}; {{gtMethod:GtLRequirementCoverage>>#runAll}} runs them all (the button Run examples does it in the background, {{gtMethod:GtLRequirementCoverage>>#runAllInBackground}}) but the live ones and keeps each result.
+
+A requirement is proven only when every example that names it ran here and passed and its data says nothing else ({{gtMethod:GtLRequirementCoverage>>#statusOf:}}): named but not run, failing, partly met and unnamed requirements are not. A group counts through its members. My Requirements view shows them by kind ({{gtClass:GtLRequirementKind}}) with their examples; other views list the requirements no example names, the tagged examples that name no id, and the ids the data file lacks.
+
+I belong to an optional package: the other workbench packages do not depend on me.
 "
 Class {
 	#name : 'GtLRequirementCoverage',

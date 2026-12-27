@@ -1,5 +1,7 @@
 "
-I am the settings of a work session's agent: what its current run started with, and what its next run starts with. An agent in a Terminal cannot be changed while it runs, so a change is written into the work session's spec and applies at the next Continue or New conversation.
+I am the properties of a work session's agent that apply at its next run: what the current run started with, and what the next one gets where it differs.
+
+An agent in a Terminal cannot be changed while it runs, so a change goes into the work session's spec ({{gtMethod:GtLWorkSession>>#changeAgentSettings:}}) and applies at the next Continue or New conversation. An ACP work session shows me too when no run is live, or when its agent image cannot report the live session's options. My note names the model the transcript reports, which says what a default model resolved to.
 "
 Class {
 	#name : 'GtLNextRunProperties',

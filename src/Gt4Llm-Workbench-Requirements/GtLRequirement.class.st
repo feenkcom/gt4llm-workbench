@@ -1,5 +1,7 @@
 "
-I am one requirement of a catalog: an id (namespace/kind-number, such as agent-workbench/request-12.1), a title, a text and an optional verdict ('partly met: …'), read from the catalog's data file. When the file is not loaded I have the id only.
+I am one requirement of a {{gtClass:GtLRequirementCatalog}}: what the workbench must do, by its id.
+
+My id is the catalog's namespace, a slash and the entry, such as agent-workbench/request-12.1; its kind (request, rule, client) is the part before the last dash ({{gtMethod:GtLRequirement>>#kindName}}), and a dot makes me a member of a group (client-6.4 of client-6). From the catalog's data file I get a title, a text and an optional verdict, such as 'partly met: …', when examples name me but do not prove all of me. Without the data file I have my id only. My Text view shows me.
 "
 Class {
 	#name : 'GtLRequirement',

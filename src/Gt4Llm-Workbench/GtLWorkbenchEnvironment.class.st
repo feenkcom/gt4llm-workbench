@@ -1,21 +1,25 @@
 "
-I am the outside world of a workbench as seams, injected per workbench so that examples run the workbench with fakes, without processes, images or network: the process runner, port probe, clock (stamps only), waiter (real time with timeouts), id generator, downloader, control channel connector, operation scheduler, package exporter, the platform (GtLPlatform) and what the manager knows of its GT (GtLManagerGtBase). I also hold the agent home, the manager's inherited environment variables, its VM session id and its private and manager directories.
+I am the outside world of one workbench: what it reads of the machine and the services it acts through.
+
+Each part is a seam, a place where an example or a client puts a fake in place of the real thing, so that examples run a workbench without processes, images or network.
+
+My seams: the host ({{gtClass:GtLHost}}: the operating system as the workbench uses it), the port probe, the clock ({{gtClass:GtLWorkbenchClock}}), the waiter, the id generator ({{gtClass:GtLIdGenerator}}), the control channel connector ({{gtClass:GtLChannelConnector}}), the operation scheduler, the package exporter and what the workbench image knows of its GT ({{gtClass:GtLWorkbenchImageGtBase}}). I also answer the agent home (the home of the account the image runs as, not its HOME variable), the inherited environment variables, the VM session id, the private directory for files with secret values and the workbench image's installation folder.
+
+What I read of the machine is read once per image start, and a copy of the image reads it again where it runs ({{gtMethod:GtLWorkbenchEnvironment>>#resetAfterImageStart}}); a value an example or a client gives ({{gtMethod:GtLWorkbenchEnvironment>>#given:put:}}) stays.
 "
 Class {
 	#name : 'GtLWorkbenchEnvironment',
 	#superclass : 'Object',
 	#instVars : [
-		'processRunner',
 		'portProbe',
 		'clock',
 		'waiter',
 		'idGenerator',
-		'downloader',
 		'channelConnector',
 		'scheduler',
 		'vmSessionId',
 		'packageExporter',
-		'managerGtBase',
+		'workbenchImageGtBase',
 		'machineState',
 		'givenState'
 	],
@@ -26,11 +30,11 @@ Class {
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> agentHome [
-	"The home of the account the image runs as, from the platform's account database: a copied, headless or CI manager image may run with another HOME. Only a platform without that database falls back to the image's home."
+	"The home of the account the image runs as, from the host's account database: a copied, headless or CI workbench image may run with another HOME. Only a host without that database falls back to the image's home."
 
 	^ self
 		givenAt: #agentHome
-		orRead: [ self platform accountHomePath
+		orRead: [ self host account homePath
 				ifNil: [ FileLocator home asFileReference ]
 				ifNotNil: [ :aPath | aPath asFileReference ] ]
 ]
@@ -61,16 +65,6 @@ GtLWorkbenchEnvironment >> clock: aClock [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchEnvironment >> downloader [
-	^ downloader ifNil: [ downloader := GtLDownloader new ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> downloader: aDownloader [
-	downloader := aDownloader
-]
-
-{ #category : 'accessing' }
 GtLWorkbenchEnvironment >> fromThisMachine: aKey read: aBlock [
 	"What aBlock reads of the machine and the VM session the image runs in, read once per image start: a copied image forgets what the saving one read (resetAfterImageStart) and reads it again where it runs."
 
@@ -97,6 +91,18 @@ GtLWorkbenchEnvironment >> givenAt: aKey orRead: aBlock [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchEnvironment >> host [
+	"The operating system as the workbench uses it (GtLHost): processes, files, the shell of its scripts and hooks, the default terminal, the layout and download names of GT, the account. The one a client gives (host:), else the host of this VM (GtLHost class>>current)."
+
+	^ self givenAt: #host orRead: [ GtLHost current ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchEnvironment >> host: aHost [
+	self given: #host put: aHost
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchEnvironment >> idGenerator [
 	^ idGenerator ifNil: [ idGenerator := GtLIdGenerator new ]
 ]
@@ -119,37 +125,13 @@ GtLWorkbenchEnvironment >> inheritedEnvironment: aDictionary [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchEnvironment >> managerDirectory [
-	"The installation of the manager image, whose release the work sessions are compared with."
-
-	^ self
-		givenAt: #managerDirectory
-		orRead: [ FileLocator imageDirectory asFileReference ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> managerDirectory: aDirectory [
-	self given: #managerDirectory put: aDirectory
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> managerGtBase [
-	^ managerGtBase ifNil: [ managerGtBase := GtLManagerGtBase current ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> managerGtBase: aManagerGtBase [
-	managerGtBase := aManagerGtBase
-]
-
-{ #category : 'accessing' }
 GtLWorkbenchEnvironment >> now [
 	^ self clock now
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> packageExporter [
-	"Exports the packages a fresh session image loads (GtLPackageExporter); examples fake it where the export is not their subject."
+	"Exports the packages a fresh agent image loads (GtLPackageExporter); examples fake it where the export is not their subject."
 
 	^ packageExporter ifNil: [ packageExporter := GtLPackageExporter new ]
 ]
@@ -160,22 +142,8 @@ GtLWorkbenchEnvironment >> packageExporter: aPackageExporter [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchEnvironment >> platform [
-	"The operating system as the workbench uses it: process ids, the shell of its scripts and hooks, the default terminal, the names of GT's downloads (GtLPlatform). The one a client gives (platform:), else the platform class that runs on this system (GtLPlatform class>>forOSPlatform:)."
-
-	^ self
-		givenAt: #platform
-		orRead: [ GtLPlatform forOSPlatform: OSPlatform current ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> platform: aPlatform [
-	self given: #platform put: aPlatform
-]
-
-{ #category : 'accessing' }
 GtLWorkbenchEnvironment >> portProbe [
-	^ portProbe ifNil: [ portProbe := GtLPortProbe new ]
+	^ portProbe ifNil: [ portProbe := self host ports ]
 ]
 
 { #category : 'accessing' }
@@ -189,7 +157,7 @@ GtLWorkbenchEnvironment >> privateDirectory [
 
 	^ self
 		givenAt: #privateDirectory
-		orRead: [ FileLocator temp asFileReference / self platform privateDirectoryName ]
+		orRead: [ FileLocator temp asFileReference / self host account privateDirectoryName ]
 ]
 
 { #category : 'accessing' }
@@ -197,19 +165,9 @@ GtLWorkbenchEnvironment >> privateDirectory: aDirectory [
 	self given: #privateDirectory put: aDirectory
 ]
 
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> processRunner [
-	^ processRunner ifNil: [ processRunner := GtLProcessRunner new ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchEnvironment >> processRunner: aProcessRunner [
-	processRunner := aProcessRunner
-]
-
 { #category : 'session management' }
 GtLWorkbenchEnvironment >> resetAfterImageStart [
-	"A snapshot keeps what the saving image read of its machine: its environment variables (HOME, PATH, ...), the account's home, the image's folder, the temp folder and the platform. This start reads them again; what an example or a client gave (given:put:) stays."
+	"A snapshot keeps what the saving image read of its machine: its environment variables (HOME, PATH, ...), the account's home, the image's folder, the temp folder and the host. This start reads them again; what an example or a client gave (given:put:) stays."
 
 	machineState := nil
 ]
@@ -226,7 +184,7 @@ GtLWorkbenchEnvironment >> scheduler: aScheduler [
 
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> vmSessionId [
-	"The VM session of this image: a copy of a manager image runs the same objects in another VM session."
+	"The VM session of this image: a copy of a workbench image runs the same objects in another VM session."
 
 	^ vmSessionId ifNil: [ Smalltalk session id asString ]
 ]
@@ -244,4 +202,28 @@ GtLWorkbenchEnvironment >> waiter [
 { #category : 'accessing' }
 GtLWorkbenchEnvironment >> waiter: aWaiter [
 	waiter := aWaiter
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchEnvironment >> workbenchImageDirectory [
+	"The installation of the workbench image, whose release the work sessions are compared with."
+
+	^ self
+		givenAt: #workbenchImageDirectory
+		orRead: [ FileLocator imageDirectory asFileReference ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchEnvironment >> workbenchImageDirectory: aDirectory [
+	self given: #workbenchImageDirectory put: aDirectory
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchEnvironment >> workbenchImageGtBase [
+	^ workbenchImageGtBase ifNil: [ workbenchImageGtBase := GtLWorkbenchImageGtBase current ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchEnvironment >> workbenchImageGtBase: aWorkbenchImageGtBase [
+	workbenchImageGtBase := aWorkbenchImageGtBase
 ]

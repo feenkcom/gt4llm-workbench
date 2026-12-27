@@ -1,5 +1,9 @@
 "
-I copy the files of explicit source paths into one folder of the agent folder; every file I write is workbench-owned and recorded in the folder's manifest. My subclasses ask the agent kind for that folder (skills, sub-agents, rules); a kind that reads none of them gets nothing, and my note says so. Nothing is read from the user's own ~/.claude unless a source names it.
+I am a configuration part that copies files, given by their paths, into one folder of the agent folder.
+
+My subclasses say which folder, as the agent kind reads it ({{gtMethod:GtLCopiedFilesPart>>#targetFolderFor:}}): {{gtClass:GtLSkillsPart}}, {{gtClass:GtLSubAgentsPart}} and {{gtClass:GtLRulesPart}}. A source is a file, copied under its name, or a folder, copied with its tree; a source that does not exist gives nothing. The sources are read in the workbench image, on the file system of the work session, and only the paths given are read: nothing comes from the user's own ~/.claude unless a source names it.
+
+The files I write are the workbench's, recorded in the manifest of the agent folder. An agent kind without that folder gets nothing, and the New session form says so in a note ({{gtMethod:GtLCopiedFilesPart>>#notesFor:}}).
 "
 Class {
 	#name : 'GtLCopiedFilesPart',
@@ -101,7 +105,7 @@ GtLCopiedFilesPart >> writeTo: anAgentFolder for: anAgentKind [
 	theWritten := self sources
 			flatCollect: [ :aPath | 
 				self
-					copy: (anAgentFolder directory fileSystem referenceTo: aPath)
+					copy: (anAgentFolder sourceReferenceTo: aPath)
 					into: anAgentFolder
 					at: aTarget ].
 	^ theWritten

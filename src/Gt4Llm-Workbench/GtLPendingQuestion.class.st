@@ -1,5 +1,9 @@
 "
-I am one question the agent of a live run, or one of its sub-agents, waits for, as the session image reports it: an AskUserQuestion form with its message and its fields (GtLQuestionField), who asks and the run that asked. The workbench answers me as the ACP tab does: field by field in an answer (newAnswer), then submitted or skipped; a form the session image cannot show can only be skipped.
+I am a question that the agent of a live ACP run, or one of its sub-agents, waits for.
+
+It is a form to fill (as Claude Code's AskUserQuestion asks), with its message and its fields ({{gtClass:GtLQuestionField}}).
+
+The workbench lists me with the permission requests ({{gtClass:GtLPendingPermission}}) and answers me as the ACP tab would: {{gtMethod:GtLPendingQuestion>>#newAnswer}} gives a {{gtClass:GtLQuestionAnswer}} to fill field by field, then to submit or skip. A form whose fields the ACP tab cannot show either can only be skipped (isSupported). The answer goes to the run that asked (launchId).
 "
 Class {
 	#name : 'GtLPendingQuestion',
@@ -50,7 +54,7 @@ GtLPendingQuestion >> elementIn: aPermissionsPage [
 
 { #category : 'accessing' }
 GtLPendingQuestion >> fields [
-	"GtLQuestionField, in the form's order; none for a form the session image cannot show."
+	"GtLQuestionField, in the form's order; none for a form the agent image cannot show."
 
 	^ fields
 ]

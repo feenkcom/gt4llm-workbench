@@ -1,5 +1,7 @@
 "
-I am one property of a work session's agent session as the header and the Properties view show it: its value now, the value the next run gets when it differs, how it can change, and the object it opens.
+I am one row of an agent session's properties: a label, the value now and, when it differs, the value the next run gets.
+
+I also say how the property can change (live, at the next run or conversation, or never) and hold the object a click opens: the settings, the setup, an option of the live ACP session or the MCP servers. {{gtClass:GtLAgentSessionProperties}} makes me and lists me in its Properties view; the work session's header shows me.
 "
 Class {
 	#name : 'GtLAgentSessionProperty',

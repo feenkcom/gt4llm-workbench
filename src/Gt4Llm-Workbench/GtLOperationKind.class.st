@@ -1,5 +1,9 @@
 "
-I am one kind of operation of a workbench's registry: my key and label, my gate (the states that allow me and the conditions I need), my builder (a block that adds the steps of an operation), my default arguments when I take some (a prompt), what the toolbar does for me, whether I start an image, and whether my menu item shows my plan first. Built-in and client kinds are class-side methods with the pragma <gtLWorkbenchOperationKind:>.
+I am one kind of operation a work session or the workbench can be asked for, such as Stop image or Delete: an entry of the workbench's registry.
+
+A kind says what can be asked and when; it does not run anything. I hold my key and label, my gate (the states of a work session that allow me and the conditions I need besides them, {{gtClass:GtLOperationCondition}}), and the typed planner that plans my operations from their facts ({{gtMethod:GtLOperationKind>>#planner:}}). My flags say how the UI and the rules treat me: a toolbar or a lifecycle action, starts or replaces the image, destructive, shows its plan before it runs, offered by no menu (Rename and the held processes have views of their own), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
+
+Each built-in kind is a class-side method marked with the pragma {{gtPragma:gtLWorkbenchOperationKind:}}, as {{gtMethod:GtLOperationKind class>>#stopImage}}; a client package adds a kind the same way, as an extension method with a planner of its own, and {{gtClass:GtLOperationRegistry}} finds it. {{gtMethod:GtLOperationKind>>#refusalReasonIn:}} answers why a work session's status refuses me now, or nil; the menus, the Gates view and the queue all ask it.
 "
 Class {
 	#name : 'GtLOperationKind',
@@ -9,14 +13,18 @@ Class {
 		'label',
 		'stateKeys',
 		'conditions',
-		'builder',
 		'defaultArguments',
 		'userAction',
 		'isToolbarAction',
 		'startsImage',
 		'isDestructive',
 		'isLifecycleAction',
-		'showsItsPlan'
+		'showsItsPlan',
+		'journalsInParent',
+		'plannerClass',
+		'hasMenuItem',
+		'isOnTheWorkbench',
+		'replacesTheImage'
 	],
 	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
@@ -35,31 +43,39 @@ GtLOperationKind class >> answerPermission [
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsPendingPermission;
 		defaultArguments: [ :aWorkSession | nil ];
-		builder: [ :anOperation :aWorkSession :aPermissionAnswer | 
-			aWorkSession launchMode
-				addAnswerPermissionStepsTo: anOperation
-				for: aWorkSession
-				answer: aPermissionAnswer ];
+		planner: GtLAnswerPermissionPlanner;
 		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLPermissionsPage workSession: aWorkSession) ];
 		yourself
 ]
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> changeCodeSync [
-	"In the Lifecycle menu of a stopped work session: its own action lists the code syncs with what each would do (GtLCodeSyncPage); the operation takes the chosen one."
+GtLOperationKind class >> changeCodePolicy [
+	"In the Lifecycle menu of a stopped work session: its own action lists the code policies with what each would do (GtLCodePolicyPage); the operation takes the chosen one."
 
 	<gtLWorkbenchOperationKind: 155>
 	^ (self
-		key: #changeCodeSync
-		label: 'Change workbench code'
+		key: #changeCodePolicy
+		label: 'Change agent image code'
 		states: #(#stopped #incomplete))
 		defaultArguments: [ :aWorkSession | nil ];
-		builder: [ :anOperation :aWorkSession :aCodeSync | 
-			(GtLCodeSyncChangeStepBuilder workSession: aWorkSession codeSync: aCodeSync)
-				addStepsTo: anOperation ];
-		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLCodeSyncPage workSession: aWorkSession) ];
+		planner: GtLChangeCodePolicyPlanner;
+		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLCodePolicyPage workSession: aWorkSession) ];
 		beToolbarAction;
 		beLifecycleAction;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> changeSetting [
+	"An operation on the workbench target (GtLWorkbench>>#change:to:)."
+
+	<gtLWorkbenchOperationKind: 220>
+	^ (self
+		key: #changeSetting
+		label: 'Change a setting'
+		states: #())
+		planner: GtLChangeSettingPlanner;
+		beOnTheWorkbench;
 		yourself
 ]
 
@@ -71,7 +87,7 @@ GtLOperationKind class >> closeWorlds [
 		label: 'Close all worlds'
 		states: #(#running #adopted))
 		needs: GtLOperationCondition needsWindowedVm;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorldsStepBuilder workSession: aWorkSession) addCloseWorldsStepsTo: anOperation ];
+		planner: GtLCloseWorldsPlanner;
 		yourself
 ]
 
@@ -85,12 +101,7 @@ GtLOperationKind class >> continueFromStopped [
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
-		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLImageStartStepBuilder workSession: aWorkSession)
-				addStartImageStepsTo: anOperation.
-			(GtLAgentStartStepBuilder workSession: aWorkSession)
-				addLaunchStepsTo: anOperation
-				launch: anAgentLaunch ];
+		planner: GtLStartAndContinuePlanner;
 		beToolbarAction;
 		beImageStart;
 		yourself
@@ -103,10 +114,9 @@ GtLOperationKind class >> create [
 		key: #create
 		label: 'Create'
 		states: #())
-		builder: [ :anOperation :aWorkSession :aRequest | 
-			(GtLWorkSessionCreationStepBuilder workSession: aWorkSession request: aRequest)
-				addStepsTo: anOperation ];
+		planner: GtLCreatePlanner;
 		beImageStart;
+		beJournalingInParent;
 		yourself
 ]
 
@@ -117,9 +127,7 @@ GtLOperationKind class >> debugStartup [
 		key: #debugStartup
 		label: 'Debug'
 		states: #(#startupFailed))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLProblemInspectionStepBuilder workSession: aWorkSession)
-				addDebugStartupStepsTo: anOperation ];
+		planner: GtLDebugStartupPlanner;
 		userAction: [ :aWorkSession :anElement | 
 			| anOperation |
 			anOperation := aWorkSession submitOperation: #debugStartup.
@@ -136,13 +144,26 @@ GtLOperationKind class >> delete [
 		key: #delete
 		label: 'Delete'
 		states: #(#stopped #incomplete #descriptorProblem))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLWorkSessionDeletion workSession: aWorkSession withAgentFolder: false)
-				addStepsTo: anOperation ];
+		planner: GtLDeletePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
 		beDestructive;
+		beJournalingInParent;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> deleteUnused [
+	"An operation on the workbench target (GtLWorkbench>>#deleteUnusedSince:)."
+
+	<gtLWorkbenchOperationKind: 210>
+	^ (self
+		key: #deleteUnused
+		label: 'Delete unused'
+		states: #())
+		planner: GtLDeleteUnusedPlanner;
+		beOnTheWorkbench;
 		yourself
 ]
 
@@ -153,13 +174,12 @@ GtLOperationKind class >> deleteWithAgentFolder [
 		key: #deleteWithAgentFolder
 		label: 'Delete with agent folder'
 		states: #(#stopped #incomplete))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLWorkSessionDeletion workSession: aWorkSession withAgentFolder: true)
-				addStepsTo: anOperation ];
+		planner: GtLDeleteWithAgentFolderPlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
 		beDestructive;
+		beJournalingInParent;
 		yourself
 ]
 
@@ -171,9 +191,7 @@ GtLOperationKind class >> interruptImage [
 		label: 'Interrupt the busy process'
 		states: #(#unresponsive))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageInterruptStepBuilder workSession: aWorkSession)
-				addInterruptImageStepsTo: anOperation ];
+		planner: GtLInterruptImagePlanner;
 		beLifecycleAction;
 		yourself
 ]
@@ -194,7 +212,7 @@ GtLOperationKind class >> killImage [
 		label: 'Kill image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addKillImageStepsTo: anOperation ];
+		planner: GtLKillImagePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beDestructive;
@@ -211,10 +229,7 @@ GtLOperationKind class >> launchAgent [
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsNoLiveAgentRun;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch newConversationWith: '' ];
-		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLAgentStartStepBuilder workSession: aWorkSession)
-				addLaunchStepsTo: anOperation
-				launch: anAgentLaunch ];
+		planner: GtLNewConversationPlanner;
 		yourself
 ]
 
@@ -225,9 +240,7 @@ GtLOperationKind class >> openFolder [
 		key: #openFolder
 		label: 'Open folder'
 		states: #(#descriptorProblem))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLProblemInspectionStepBuilder workSession: aWorkSession)
-				addOpenFolderStepsTo: anOperation ];
+		planner: GtLOpenFolderPlanner;
 		userAction: [ :aWorkSession :anElement | 
 			| anOperation |
 			anOperation := aWorkSession submitOperation: #openFolder.
@@ -248,7 +261,7 @@ GtLOperationKind class >> openWorld [
 		states: #(#running #adopted))
 		needs: (GtLOperationCondition
 				needsWindowedVmHinting: 'stop it and use Start with a GT window');
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageWorldsStepBuilder workSession: aWorkSession) addOpenWorldStepsTo: anOperation ];
+		planner: GtLOpenAGtWindowPlanner;
 		yourself
 ]
 
@@ -259,9 +272,7 @@ GtLOperationKind class >> reallocatePorts [
 		key: #reallocatePorts
 		label: 'Reallocate ports'
 		states: #(#conflict))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLServiceChangeStepBuilder workSession: aWorkSession)
-				addReallocatePortsStepsTo: anOperation ];
+		planner: GtLReallocatePortsPlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -275,7 +286,7 @@ GtLOperationKind class >> refreshConfiguration [
 		label: 'Refresh configuration'
 		states: #(#running #adopted #stopped #startupFailed #unresponsive #imageDownAgentAlive))
 		needs: GtLOperationCondition needsAgent;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLAgentFolderRefresh workSession: aWorkSession) addStepsTo: anOperation ];
+		planner: GtLRefreshConfigurationPlanner;
 		yourself
 ]
 
@@ -287,12 +298,11 @@ GtLOperationKind class >> refreshImage [
 		label: 'Refresh image'
 		states: #(#stopped))
 		needs: GtLOperationCondition needsOwnedImage;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageRefreshStepBuilder workSession: aWorkSession)
-				addRefreshStepsTo: anOperation ];
+		planner: GtLRefreshImagePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
+		beReplacingTheImage;
 		yourself
 ]
 
@@ -306,6 +316,20 @@ GtLOperationKind class >> registeredPragmas [
 ]
 
 { #category : 'built-in kinds' }
+GtLOperationKind class >> rename [
+	"Not in a menu: the work session's title field renames it (GtLWorkSession>>#rename:), in any state."
+
+	<gtLWorkbenchOperationKind: 175>
+	^ (self
+		key: #rename
+		label: 'Rename'
+		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		planner: GtLRenameWorkSessionPlanner;
+		beWithoutMenuItem;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
 GtLOperationKind class >> resumeAfterSelfUpdate [
 	"In the Actions menu, not the toolbar: an adopted image's toolbar is full."
 
@@ -314,9 +338,7 @@ GtLOperationKind class >> resumeAfterSelfUpdate [
 		key: #resumeAfterSelfUpdate
 		label: 'Resume after a self-update'
 		states: #(#adopted))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageStartStepBuilder workSession: aWorkSession)
-				addResumeAfterSelfUpdateStepsTo: anOperation ];
+		planner: GtLResumeAfterSelfUpdatePlanner;
 		yourself
 ]
 
@@ -330,10 +352,22 @@ GtLOperationKind class >> resumeAgent [
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
-		builder: [ :anOperation :aWorkSession :anAgentLaunch | 
-			(GtLAgentStartStepBuilder workSession: aWorkSession)
-				addLaunchStepsTo: anOperation
-				launch: anAgentLaunch ];
+		planner: GtLContinueConversationPlanner;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> resumeHeldProcesses [
+	"Not in a menu: the buttons of the image processes' view offer it (GtLWorkSession>>#newHeldProcessesButton:tooltip:action:); it needs a live image, and its planner refuses it while the image holds no process."
+
+	<gtLWorkbenchOperationKind: 47>
+	^ (self
+		key: #resumeHeldProcesses
+		label: 'Resume held processes'
+		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		needs: GtLOperationCondition needsLiveImage;
+		planner: GtLResumeHeldProcessesPlanner;
+		beWithoutMenuItem;
 		yourself
 ]
 
@@ -344,11 +378,7 @@ GtLOperationKind class >> retry [
 		key: #retry
 		label: 'Retry'
 		states: #(#incomplete))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLConversationImportStepBuilder pendingIn: aWorkSession)
-				ifNotNil: [ :anImport | anImport addStepsTo: anOperation ].
-			(GtLImageStartStepBuilder workSession: aWorkSession)
-				addProvisionAndStartStepsTo: anOperation ];
+		planner: GtLRetryPlanner;
 		beToolbarAction;
 		beImageStart;
 		yourself
@@ -361,7 +391,7 @@ GtLOperationKind class >> shutdown [
 		key: #shutdown
 		label: 'Shut down'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #imageDownAgentAlive))
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addShutdownStepsTo: anOperation ];
+		planner: GtLShutdownPlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
@@ -376,7 +406,7 @@ GtLOperationKind class >> startImage [
 		label: 'Start image'
 		states: #(#stopped #imageDownAgentAlive))
 		needs: GtLOperationCondition needsFreeInstallation;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStartStepBuilder workSession: aWorkSession) addStartImageStepsTo: anOperation ];
+		planner: GtLStartImagePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beImageStart;
@@ -390,9 +420,7 @@ GtLOperationKind class >> startMcpServer [
 		key: #startMcpServer
 		label: 'Start MCP server'
 		states: #(#running #adopted))
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLServiceChangeStepBuilder workSession: aWorkSession)
-				addStartMcpServerStepsTo: anOperation ];
+		planner: GtLStartMcpServerPlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -409,9 +437,7 @@ GtLOperationKind class >> startWithWindow [
 		states: #(#stopped #imageDownAgentAlive))
 		needs: GtLOperationCondition needsHeadlessVm;
 		needs: GtLOperationCondition needsFreeInstallation;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageStartStepBuilder workSession: aWorkSession)
-				addStartWithAGtWindowStepsTo: anOperation ];
+		planner: GtLStartWithAGtWindowPlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beImageStart;
@@ -427,8 +453,22 @@ GtLOperationKind class >> stopAgent [
 		states: #(#running #adopted #imageDownAgentAlive))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsLiveAgentRun;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLAgentStopStepBuilder workSession: aWorkSession) addStopAgentStepTo: anOperation ];
+		planner: GtLStopAgentPlanner;
 		beToolbarAction;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> stopAll [
+	"An operation on the workbench target (GtLStopAll is its one behaviour), or beside an operation that holds it."
+
+	<gtLWorkbenchOperationKind: 200>
+	^ (self
+		key: #stopAll
+		label: 'Stop all'
+		states: #())
+		planner: GtLStopAllPlanner;
+		beOnTheWorkbench;
 		yourself
 ]
 
@@ -440,7 +480,7 @@ GtLOperationKind class >> stopImage [
 		label: 'Stop image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | (GtLImageStopStepBuilder workSession: aWorkSession) addStopImageStepsTo: anOperation ];
+		planner: GtLStopImagePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		yourself
@@ -454,9 +494,7 @@ GtLOperationKind class >> stopImageWithoutSaving [
 		label: 'Stop without saving'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageStopStepBuilder workSession: aWorkSession)
-				addStopWithoutSavingStepsTo: anOperation ];
+		planner: GtLStopWithoutSavingPlanner;
 		beLifecycleAction;
 		beShowingItsPlan;
 		yourself
@@ -471,10 +509,23 @@ GtLOperationKind class >> suspendRestoredProcesses [
 		states: #(#running))
 		needs: GtLOperationCondition needsLiveImage;
 		needs: GtLOperationCondition needsRunningRestoredProcess;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLRestoredProcessSuspensionStepBuilder workSession: aWorkSession)
-				addSuspendStepsTo: anOperation ];
+		planner: GtLSuspendRestoredProcessesPlanner;
 		beLifecycleAction;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> terminateHeldProcesses [
+	"Not in a menu, as resumeHeldProcesses."
+
+	<gtLWorkbenchOperationKind: 48>
+	^ (self
+		key: #terminateHeldProcesses
+		label: 'Terminate held processes'
+		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		needs: GtLOperationCondition needsLiveImage;
+		planner: GtLTerminateHeldProcessesPlanner;
+		beWithoutMenuItem;
 		yourself
 ]
 
@@ -486,22 +537,13 @@ GtLOperationKind class >> updateImage [
 		label: 'Update image'
 		states: #(#stopped))
 		needs: GtLOperationCondition needsOwnedImage;
-		builder: [ :anOperation :aWorkSession :theArguments | 
-			(GtLImageRefreshStepBuilder workSession: aWorkSession)
-				addUpdateStepsTo: anOperation ];
+		planner: GtLUpdateImagePlanner;
 		beToolbarAction;
 		beLifecycleAction;
 		beShowingItsPlan;
+		beReplacingTheImage;
 		beImageStart;
 		yourself
-]
-
-{ #category : 'building' }
-GtLOperationKind >> addStepsTo: anOperation for: aWorkSession with: theArguments [
-	builder
-		value: anOperation
-		value: aWorkSession
-		value: theArguments
 ]
 
 { #category : 'initialization' }
@@ -514,9 +556,29 @@ GtLOperationKind >> beImageStart [
 	startsImage := true
 ]
 
+{ #category : 'initialization' }
+GtLOperationKind >> beJournalingInParent [
+	"My operations make or remove their work session's folder (Create, the Deletes), so they journal in the parent's journal: the workbench target's."
+
+	journalsInParent := true
+
+]
+
 { #category : 'accessing' }
 GtLOperationKind >> beLifecycleAction [
 	isLifecycleAction := true
+]
+
+{ #category : 'initialization' }
+GtLOperationKind >> beOnTheWorkbench [
+	"A kind of the workbench target, not of a work session: no state of a work session gates it; its planner's gate is the workbench's (GtLWorkbenchPlanner), and the operation environment finds its planner here (GtLWorkbench>>#workbenchPlannerAt:)."
+
+	isOnTheWorkbench := true
+]
+
+{ #category : 'initialization' }
+GtLOperationKind >> beReplacingTheImage [
+	replacesTheImage := true
 ]
 
 { #category : 'building' }
@@ -529,11 +591,11 @@ GtLOperationKind >> beToolbarAction [
 	isToolbarAction := true
 ]
 
-{ #category : 'building' }
-GtLOperationKind >> builder: aBlock [
-	"aBlock adds the steps of an operation of this kind: [ :anOperation :aWorkSession :theArguments | ... ]. It runs once, inside the operation's process."
+{ #category : 'initialization' }
+GtLOperationKind >> beWithoutMenuItem [
+	"A kind a view of its own offers (the title field, the buttons of the held processes), not the Actions or the Lifecycle menu."
 
-	builder := aBlock
+	hasMenuItem := false
 ]
 
 { #category : 'gate' }
@@ -557,17 +619,16 @@ GtLOperationKind >> defaultArgumentsFor: aWorkSession [
 GtLOperationKind >> gateText [
 	^ String
 		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: (stateKeys isEmpty ifTrue: [ 'a new work session' ] ifFalse: [ self statesText ]).
+			aStream nextPutAll: self statesText.
 			conditions
 				ifNotEmpty: [ aStream
 						nextPutAll: '; needs ';
 						nextPutAll: (', ' join: (conditions collect: [ :each | each label ])) ] ]
 ]
 
-{ #category : 'building' }
-GtLOperationKind >> hasBuilder [
-	^ builder notNil
+{ #category : 'testing' }
+GtLOperationKind >> hasMenuItem [
+	^ hasMenuItem ~~ false
 ]
 
 { #category : 'accessing' }
@@ -595,8 +656,26 @@ GtLOperationKind >> isLifecycleAction [
 ]
 
 { #category : 'testing' }
+GtLOperationKind >> isOnTheWorkbench [
+	^ isOnTheWorkbench == true
+]
+
+{ #category : 'testing' }
+GtLOperationKind >> isReadOnly [
+	"A kind whose planner changes nothing: it is judged on the state its work session is in under the operation that holds it, and its plan is admitted while that operation runs."
+
+	^ plannerClass notNil and: [ plannerClass isReadOnly ]
+]
+
+{ #category : 'testing' }
 GtLOperationKind >> isToolbarAction [
 	^ isToolbarAction
+]
+
+{ #category : 'testing' }
+GtLOperationKind >> journalsInParent [
+	^ journalsInParent == true
+
 ]
 
 { #category : 'accessing' }
@@ -621,6 +700,20 @@ GtLOperationKind >> performOn: aWorkSession from: anElement [
 		ifNotNil: [ :aBlock | aBlock value: aWorkSession value: anElement ]
 ]
 
+{ #category : 'building' }
+GtLOperationKind >> planner: aPlannerClass [
+	"The one way a kind names its typed planner. A work session's kind names a subclass of GtLWorkSessionPlanner: an operation of the kind is planned by a new instance from the operation's facts, for the operation's arguments (GtLWorkSessionOperation>>#addStepsOf:for:). A kind of the workbench target (beOnTheWorkbench) names a subclass of GtLWorkbenchPlanner, which plans on that target. The kind keeps its key, label, states, flags and the API selector that submits it."
+
+	plannerClass := aPlannerClass
+]
+
+{ #category : 'accessing' }
+GtLOperationKind >> plannerClass [
+	"The typed planner that plans my operations (planner:)."
+
+	^ plannerClass
+]
+
 { #category : 'printing' }
 GtLOperationKind >> printOn: aStream [
 	aStream
@@ -632,13 +725,17 @@ GtLOperationKind >> printOn: aStream [
 
 { #category : 'gate' }
 GtLOperationKind >> refusalReasonIn: aStatus [
-	^ self refusalReasonIn: aStatus inTheActionsRow: false
+	^ self refusalReasonIn: aStatus inTheMenuItemsRow: false
 ]
 
 { #category : 'gate' }
-GtLOperationKind >> refusalReasonIn: aStatus inTheActionsRow: aBoolean [
-	"The conditions that hold whatever the state (GtLOperationCondition>>#precedesTheState) come first: a work session without an agent says so in every state. In a row of the Actions view (aBoolean), beside my label and the badge that shows the state, both are left out: needs Incomplete."
+GtLOperationKind >> refusalReasonIn: aStatus inTheMenuItemsRow: aBoolean [
+	"The conditions that hold whatever the state (GtLOperationCondition>>#precedesTheState) come first: a work session without an agent says so in every state. In a row of the Menu items view (aBoolean), beside my label and the badge that shows the state, both are left out: needs Incomplete. A read-only kind is judged on the state under the operation that holds the work session."
 
+	(self isReadOnly and: [ aStatus isBusy ])
+		ifTrue: [ ^ self
+				refusalReasonIn: aStatus withoutBusyOperation
+				inTheMenuItemsRow: aBoolean ].
 	(self
 		refusingConditionAmong: (conditions select: [ :each | each precedesTheState ])
 		in: aStatus) ifNotNil: [ :aCondition | ^ aCondition refusalReasonIn: aStatus ].
@@ -655,6 +752,13 @@ GtLOperationKind >> refusingConditionAmong: theConditions in: aStatus [
 	^ theConditions
 		detect: [ :each | (each refusalReasonIn: aStatus) notNil ]
 		ifNone: [ nil ]
+]
+
+{ #category : 'testing' }
+GtLOperationKind >> replacesTheImage [
+	"A kind that replaces the image (Refresh, Update): once a later one swapped in a newer image, an Undo of an earlier one is refused."
+
+	^ replacesTheImage == true
 ]
 
 { #category : 'initialization' }
@@ -703,9 +807,12 @@ GtLOperationKind >> stateKeys [
 
 { #category : 'accessing' }
 GtLOperationKind >> statesText [
-	"The labels of the states that allow me, as a person reads them: 'Stopped, Incomplete or Descriptor problem'."
+	"The labels of the states that allow me, as a person reads them: 'Stopped, Incomplete or Descriptor problem', or any state; a kind that no state allows, such as Create, needs a new work session, and a kind of the workbench target needs the workbench."
 
 	| theLabels |
+	self isOnTheWorkbench ifTrue: [ ^ 'the workbench' ].
+	stateKeys isEmpty ifTrue: [ ^ 'a new work session' ].
+	stateKeys size = GtLWorkSessionState all size ifTrue: [ ^ 'any state' ].
 	theLabels := stateKeys
 			collect: [ :aKey | (GtLWorkSessionState all detect: [ :each | each key = aKey ]) label ].
 	theLabels size = 1 ifTrue: [ ^ theLabels first ].

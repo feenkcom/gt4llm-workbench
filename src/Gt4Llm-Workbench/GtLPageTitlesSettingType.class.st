@@ -1,5 +1,7 @@
 "
-I am the type of a setting that lists Lepiter page titles: one title per line in the editor, a JSON array in settings.json. An empty text is an empty list, not the default.
+I am the type of a setting that lists Lepiter page titles, such as the skill pages of the workbench agent: one title per line when typed, a JSON array in `settings.json`.
+
+An empty text is an empty list, so no page at all, not the default.
 "
 Class {
 	#name : 'GtLPageTitlesSettingType',

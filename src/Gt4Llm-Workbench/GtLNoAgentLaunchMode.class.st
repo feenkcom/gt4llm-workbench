@@ -1,5 +1,7 @@
 "
-I am the launch mode of worker images and image-only work sessions: no agent, the null object every agent call of the workbench asks (GtLWorkSessionSpec>>#launchModeOrNoAgent, GtLWorkSession>>#launchMode). I add no launch steps, stopping or abandoning a run has nothing to do, and the gates of the agent operations refuse with ""this work session has no agent"" (GtLOperationCondition class>>#needsAgent).
+I am the run mode of a work session without an agent: a worker image, or an image-only work session.
+
+I am the null object that every agent call of the workbench asks; {{gtMethod:GtLWorkSession>>#launchMode}} answers me also for a spec that names no run mode. I add no launch steps, stopping or abandoning a run has nothing to do, and my capabilities have no agent, so the gates of the agent operations refuse with ""this work session has no agent"" ({{gtMethod:GtLOperationCondition class>>#needsAgent}}).
 "
 Class {
 	#name : 'GtLNoAgentLaunchMode',
@@ -31,8 +33,7 @@ GtLNoAgentLaunchMode >> abandon: aRun in: aWorkSession after: anOperation [
 ]
 
 { #category : 'launching' }
-GtLNoAgentLaunchMode >> addStartStepsTo: anOperation for: aWorkSession run: aRun [
-	
+GtLNoAgentLaunchMode >> addStartActionsTo: aPlan launchStep: anIndex host: aHost [
 ]
 
 { #category : 'accessing' }

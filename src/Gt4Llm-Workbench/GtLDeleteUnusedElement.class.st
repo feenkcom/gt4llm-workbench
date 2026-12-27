@@ -1,5 +1,9 @@
 "
-I am the content of the workbench's ""Delete unused sessions…"" dropdown: the work sessions unused for a week, the plan Delete runs on each, and Confirm. After Confirm I show what was deleted.
+I am the content of the workbench's Delete unused sessions… dropdown ({{gtMethod:GtLWorkbench>>#gtDeleteUnusedActionFor:}}).
+
+I show the work sessions nobody used for a week, the plan Delete runs on each, and Confirm.
+
+Delete unused never loses work: a work session whose Delete is refused or would lose work is not deleted but listed as kept, with why, to be deleted one by one from its own menu. Confirm submits one Delete unused operation of the workbench for exactly the work sessions I showed ({{gtMethod:GtLWorkbench>>#deleteUnusedPlanOf:since:}}); each of its steps checks again that its work session was not used since and loses no work. Deleted work sessions go to the trash. After Confirm I show the summary of the operation and of each Delete it ran.
 "
 Class {
 	#name : 'GtLDeleteUnusedElement',
@@ -7,7 +11,9 @@ Class {
 	#instVars : [
 		'workbench',
 		'previewed',
-		'kept'
+		'kept',
+		'since',
+		'operation'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -16,20 +22,26 @@ Class {
 
 { #category : 'private' }
 GtLDeleteUnusedElement >> confirm [
-	| theOperations |
-	theOperations := GtLOperationRequester
+	"One Delete unused operation of the workbench for the sessions shown, with the time they were found unused since: each child step checks again that its session was not used since and loses no work."
+
+	operation := GtLOperationRequester
 			value: 'actions menu'
-			during: [ previewed collect: [ :each | each key submit: each value ] ].
+			during: [ workbench
+					submitWorkbenchPlan: (workbench
+							deleteUnusedPlanOf: (previewed collect: [ :each | each key ]) asArray
+							since: since) ].
 	self removeChildren.
 	self
 		addChild: (self
-				newLabel: (String cr join: (theOperations collect: [ :each | each summary ]))
+				newLabel: (String cr
+						join: {operation summary}
+								, ((workbench childOperationsOf: operation) collect: [ :each | each summary ]))
 				id: #deleted)
 ]
 
 { #category : 'private' }
 GtLDeleteUnusedElement >> deletePlanOf: aWorkSession [
-	^ (aWorkSession actions detect: [ :each | each key = #delete ] ifNone: [ nil ])
+	^ (aWorkSession menuItems detect: [ :each | each key = #delete ] ifNone: [ nil ])
 		ifNotNil: [ :anAction | anAction plan ]
 ]
 
@@ -63,15 +75,23 @@ GtLDeleteUnusedElement >> newLabel: aString id: anId [
 		id: anId
 ]
 
+{ #category : 'accessing' }
+GtLDeleteUnusedElement >> operation [
+	"The Delete unused operation Confirm submitted, nil before."
+
+	^ operation
+]
+
 { #category : 'private' }
 GtLDeleteUnusedElement >> preview [
 	"Delete unused never loses work: a session whose plan loses work, or whose Delete is refused, is kept and listed with why."
 
 	previewed := OrderedCollection new.
 	kept := OrderedCollection new.
+	since := workbench environment now - workbench unusedAge.
 	GtLOperationRequester
 		value: 'actions menu'
-		during: [ workbench unusedForAWeek
+		during: [ (workbench unusedSince: since)
 				do: [ :each | 
 					(self deletePlanOf: each)
 						ifNil: [ kept add: each -> 'it has no Delete' ]

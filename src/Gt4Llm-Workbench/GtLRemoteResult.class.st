@@ -1,5 +1,7 @@
 "
-I am the answer of an evaluation over a control channel: a value, an error, or a time-out.
+I am the answer of one evaluation over a control channel: a value, an error with its text, or a time-out.
+
+{{gtClass:GtLControlChannel}} answers me instead of signalling, so a caller tests {{gtMethod:GtLRemoteResult>>#isSuccess}} and never gets a debugger for a failure in the agent image.
 "
 Class {
 	#name : 'GtLRemoteResult',

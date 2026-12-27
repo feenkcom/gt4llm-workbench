@@ -1,5 +1,9 @@
 "
-I am one immutable probe result of a work session, with its time, so that its status and views are derived from one consistent observation: its directory and descriptor, its installation, the image status file and whether its process is alive, the image's pulse and a crash it left, the ports listening (and those held by others), whether MCP answers and the control channel is verified, the agent's liveness and the latest hook event.
+I am one probe of a work session by the monitor: what was found, and when.
+
+I hold what the probe observed: the session folder and the problems of its `session.json`, whether the installation is complete, the image's status file and whether its process is alive, the image's pulse and a crash it left, the ports that listen (and those another process holds), whether MCP answers and the control channel is verified, the agent's liveness and the latest hook event. The status of the work session ({{gtClass:GtLWorkSessionStatus}}), its views and its gates are derived from me, so they all read one consistent observation.
+
+Only the monitor makes me ({{gtClass:GtLWorkbenchMonitor}}), and I am not changed once cached: a hook event consumed later answers a copy ({{gtMethod:GtLWorkSessionFacts>>#withLatestAgentEvent:}}). The facts that differ from the previous probe ({{gtMethod:GtLWorkSessionFacts>>#changedFactNamesFrom:}}) make a plan judged on the older ones stale. Destructive steps do not trust me: they check fresh state themselves, read when they run ({{gtClass:GtLWorkSession}}).
 "
 Class {
 	#name : 'GtLWorkSessionFacts',
@@ -48,6 +52,20 @@ GtLWorkSessionFacts >> agentRunAlive [
 	^ self agentLiveness isGone not
 ]
 
+{ #category : 'comparing' }
+GtLWorkSessionFacts >> changedFactNamesFrom: aFacts [
+	"The names of my compared facts whose values differ from those of aFacts, in the order of comparedFacts; all of them when there were no facts before."
+
+	| theMine theOthers |
+	theMine := self comparedFacts.
+	aFacts ifNil: [ ^ theMine collect: [ :each | each key ] ].
+	theOthers := aFacts comparedFacts.
+	^ (1 to: theMine size)
+		select: [ :each | (theMine at: each) value ~= (theOthers at: each) value ]
+		thenCollect: [ :each | (theMine at: each) key ]
+
+]
+
 { #category : 'accessing' }
 GtLWorkSessionFacts >> channelTimedOut [
 	^ channelTimedOut ifNil: [ false ]
@@ -68,26 +86,29 @@ GtLWorkSessionFacts >> channelVerified: aBoolean [
 	channelVerified := aBoolean
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionFacts >> comparedValues [
-	^ {self hasDirectory.
-		self descriptorProblems size.
-		self rowProblems asArray.
-		self installationComplete.
-		imageStatus ifNotNil: [ :aStatus | aStatus state ].
-		self imageAlive.
-		imageState.
-		self startedOutside.
-		self listeningPorts asArray.
-		self foreignPorts asArray.
-		self mcpAnswers.
-		self channelVerified.
-		self channelTimedOut.
-		self agentRunAlive.
-		self agentLiveness printString.
-		latestAgentEvent ifNotNil: [ :anEvent | anEvent kind ].
-		pulseNotRespondingReason.
-		crash}
+{ #category : 'comparing' }
+GtLWorkSessionFacts >> comparedFacts [
+	"Each fact a probe compares, name -> value: the facts whose values changed are noted on the work session's target, so a plan judged meanwhile is refused as stale with their names (changedFactNamesFrom:). Each feeds the status that the gates read."
+
+	^ {'hasDirectory' -> self hasDirectory.
+		'descriptorProblems' -> self descriptorProblems size.
+		'rowProblems' -> self rowProblems asArray.
+		'installationComplete' -> self installationComplete.
+		'imageStatus' -> (imageStatus ifNotNil: [ :aStatus | aStatus state ]).
+		'imageAlive' -> self imageAlive.
+		'imageState' -> imageState.
+		'startedOutside' -> self startedOutside.
+		'listeningPorts' -> self listeningPorts asArray.
+		'foreignPorts' -> self foreignPorts asArray.
+		'mcpAnswers' -> self mcpAnswers.
+		'channelVerified' -> self channelVerified.
+		'channelTimedOut' -> self channelTimedOut.
+		'agentRunAlive' -> self agentRunAlive.
+		'agentLiveness' -> self agentLiveness printString.
+		'latestAgentEvent' -> (latestAgentEvent ifNotNil: [ :anEvent | anEvent kind ]).
+		'pulseNotRespondingReason' -> pulseNotRespondingReason.
+		'crash' -> crash}
+
 ]
 
 { #category : 'accessing' }
@@ -323,11 +344,6 @@ GtLWorkSessionFacts >> rowProblems: aCollection [
 	"Problems shown on the row that change no state, such as a known row's descriptor that turned unreadable."
 
 	rowProblems := aCollection
-]
-
-{ #category : 'comparing' }
-GtLWorkSessionFacts >> sameFactsAs: aFacts [
-	^ aFacts notNil and: [ self comparedValues = aFacts comparedValues ]
 ]
 
 { #category : 'accessing' }

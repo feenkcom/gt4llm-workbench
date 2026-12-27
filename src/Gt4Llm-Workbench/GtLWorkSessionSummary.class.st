@@ -1,12 +1,16 @@
 "
-I am what the manager's MCP tools answer about one work session, read from cached facts only: ids, title, status, agent state, workspace, ports, and the agent's last answer (the completion signal: agentState waitingForYou with lastAnswer).
+I am what the workbench tools say about one work session, as it is when I am made.
+
+I am read from the facts the workbench already has (what the monitor last observed), never by calling the agent image: the ids, title, agent and run mode, status, state and agentState, the folders, ports and MCP URL, what the agent does now, its last answer, and the outcome of the call that made me. agentState waitingForYou with a lastAnswer is the signal that a launched agent finished its task. lastAnswer is the answer of the latest turn the agent ended, so after a stopped or interrupted turn it belongs to an earlier prompt.
+
+I have no view of my own: {{gtClass:GtLWorkSessionSummaries}} shows summaries in a table, and the agent reads me as JSON, through my Magritte descriptions.
 "
 Class {
 	#name : 'GtLWorkSessionSummary',
 	#superclass : 'Object',
 	#instVars : [
 		'workSessionId',
-		'agentSessionId',
+		'conversationId',
 		'title',
 		'status',
 		'agentState',
@@ -22,9 +26,9 @@ Class {
 		'agent',
 		'runMode'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }
@@ -74,19 +78,6 @@ GtLWorkSessionSummary >> agentRunningDescription [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionSummary >> agentSessionId [
-	^ agentSessionId
-]
-
-{ #category : 'magritte' }
-GtLWorkSessionSummary >> agentSessionIdDescription [
-	<magritteDescription>
-	^ MAStringDescription new
-		label: 'Agent session id';
-		accessor: #agentSessionId
-]
-
-{ #category : 'accessing' }
 GtLWorkSessionSummary >> agentState [
 	^ agentState
 ]
@@ -98,6 +89,19 @@ GtLWorkSessionSummary >> agentStateDescription [
 		label: 'Agent state';
 		accessor: #agentState;
 		beRequired
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionSummary >> conversationId [
+	^ conversationId
+]
+
+{ #category : 'magritte' }
+GtLWorkSessionSummary >> conversationIdDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Conversation id';
+		accessor: #conversationId
 ]
 
 { #category : 'accessing' }
@@ -206,7 +210,7 @@ GtLWorkSessionSummary >> setWorkSession: aWorkSession [
 	| aStatus |
 	aStatus := aWorkSession status.
 	workSessionId := aWorkSession id.
-	agentSessionId := aWorkSession currentConversation
+	conversationId := aWorkSession currentConversation
 			ifNotNil: [ :aConversation | aConversation conversationId ].
 	title := aWorkSession title.
 	agent := aWorkSession spec agentKind

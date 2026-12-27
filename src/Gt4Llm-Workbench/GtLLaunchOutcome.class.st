@@ -1,5 +1,7 @@
 "
-I am the outcome of a launch, kept by its run: my kind (started, failed, timed out or cancelled), the reason, the process identity of a start, and the label of the step a launch that did not start ended at. A run persists me in three keys.
+I am how the launch of an agent run ended: started, failed, timed out or cancelled, with a message.
+
+The last start step of the run mode answers me, and the run keeps me ({{gtMethod:GtLAgentRun>>#outcome:}}). A start carries what started: the agent process of a Terminal or detached launch, the conversation id through ACP. An outcome that did not start names, when known, the label of the step it ended at; #isFailed is true for each of them. The run persists me as three keys: outcome, outcomeReason and failedStep.
 "
 Class {
 	#name : 'GtLLaunchOutcome',

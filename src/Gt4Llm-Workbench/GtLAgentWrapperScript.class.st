@@ -1,5 +1,14 @@
 "
-I am the script that starts an agent in a terminal, for a work session's run and for the manager's own agent: I change to the agent folder, unset the harness variables the agent must not inherit (except those the agent environment sets again), read and delete the agent environment file, run the lines a launch mode adds, and exec the agent kind's command line. My shell (GtLShellDialect, from the platform) writes me.
+I am the shell script that starts an agent, in a terminal or as a detached process, for a work session's run and for the workbench agent.
+
+In order, I:
+- change to the agent folder;
+- unset the variables of the agent harness that runs this image (such as CLAUDECODE) and those the agent kind removes, unless the environment file sets them again;
+- read and delete the agent environment file ({{gtClass:GtLAgentEnvironmentFile}});
+- run the lines the run mode adds (such as the launch id, the pid file and the exit on a cancelled marker);
+- exec the agent kind's command line, so the process is the agent.
+
+The host's shell ({{gtClass:GtLShellDialect}}) writes my text ({{gtMethod:GtLAgentWrapperScript>>#contents}}), which the Script view shows.
 "
 Class {
 	#name : 'GtLAgentWrapperScript',
@@ -38,7 +47,12 @@ GtLAgentWrapperScript >> commandLine [
 
 { #category : 'accessing' }
 GtLAgentWrapperScript >> contents [
-	^ shell wrapperContentsOf: self
+	^ shell
+		wrapperContentsIn: self folder
+		unsetting: self unsetVariables
+		environmentFile: self environmentFile file
+		lines: self lines
+		commandLine: self commandLine
 ]
 
 { #category : 'accessing' }

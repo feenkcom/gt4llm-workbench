@@ -1,5 +1,9 @@
 "
-I am announced by a workbench on its own announcer when it is deactivated (the workbench is disabled in the image). Its open tools and cards show why it refuses to act; GtLWorkbenchDeactivationLifted, announced when the deactivation is lifted, and GtLWorkbenchActivated clear that.
+I am announced by a workbench on its own announcer when it is deactivated ({{gtMethod:GtLWorkbench>>#deactivateBecause:}}).
+
+That happens when the workbench is disabled in the image, when the image's workbench moved to another root, or when a script deactivated it.
+
+Its open tools and cards show the reason why it refuses to act, with New session disabled. {{gtClass:GtLWorkbenchDeactivationLifted}} and {{gtClass:GtLWorkbenchActivated}} clear that.
 "
 Class {
 	#name : 'GtLWorkbenchDeactivated',

@@ -1,5 +1,9 @@
 "
-I am a condition an operation kind needs besides its states, such as 'an agent run is alive'. I answer the reason I refuse for a work session's status, or nil. A kind lists its conditions, so the gate of a kind is its states plus its conditions, and the Gates view can explain each refusal. A condition that holds or not whatever the state, such as having an agent (beforeTheState), is asked before the states, so a work session without an agent says so in every state.
+I am a condition an operation kind needs besides the states that allow it, such as ""the image is alive"" or ""the work session has an agent"".
+
+A kind lists its conditions ({{gtMethod:GtLOperationKind>>#needs:}}), so its gate is its states plus its conditions, and every refusal can say what is missing. {{gtMethod:GtLOperationCondition>>#refusalReasonIn:}} answers the reason I refuse for a work session's status, or nil when I hold; {{gtMethod:GtLOperationCondition>>#shortRefusalIn:}} says it in a few words for a disabled menu item. A condition that holds or not whatever the state ({{gtMethod:GtLOperationCondition>>#beforeTheState}}, as having an agent) is asked before the states, so its reason is the one shown in every state.
+
+The built-in conditions are class-side methods, as {{gtMethod:GtLOperationCondition class>>#needsLiveImage}}.
 "
 Class {
 	#name : 'GtLOperationCondition',

@@ -1,5 +1,9 @@
 "
-I show one turn of an agent conversation, as the ACP chat does: the user's prompt on the right, the agent's answer on the left, each in an expander whose collapsed header is a one-line preview, and between them the tool calls in an expander whose header is the one-line work summary (tool calls by tool, failures, duration). Prompt and answer start expanded, the tool calls collapsed; the turns element keeps what the user changed per turn. Open the work opens the turn.
+I show one turn of an agent conversation ({{gtClass:GtLAgentTurn}}) in the full chat.
+
+As the ACP chat does, the user's prompt is on the right and the agent's answer on the left, each in a card. The prompt and the answer are expanders whose collapsed header is a one-line preview; between them, in the answer's card, the tool calls are an expander whose header is the turn's work summary (tool calls by tool, failures). The prompt and the answer start expanded and the tool calls collapsed; the full chat ({{gtClass:GtLFullChatElement}}) keeps what the user changed per turn and the styled Markdown, so a turn element rebuilt while scrolling looks the same. I show at most the last eight tool calls, each a {{gtClass:GtLAgentToolCallElement}}; Open the work opens the turn with all of them.
+
+The caption of the answer says who wrote it, how long the turn lasted, its output tokens and what the turn says of its answer ({{gtClass:GtLTurnState}}: working, waiting for your permission, interrupted, no answer). Texts that are not an answer yet are grey. Build me with {{gtMethod:GtLAgentTurnElement>>#turn:at:state:}}.
 "
 Class {
 	#name : 'GtLAgentTurnElement',

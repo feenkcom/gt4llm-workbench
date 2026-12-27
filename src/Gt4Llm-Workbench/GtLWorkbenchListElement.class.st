@@ -1,5 +1,11 @@
 "
-I am the fixed narrow list of work sessions, grouped by the workbench's categories (Uncategorised last); a folded category shows its header only. Selecting a row spawns the work session tool in the next pane, so several work sessions can be open side by side; a row dragged onto a category header moves its work session there, and Add category adds one (disabled, with the reason, while the workbench is read-only). When the list is rebuilt (a create, a delete, a fold), the selection follows its work session, never its index, and opens nothing.
+I am the narrow list of the work sessions of a workbench, its Sessions view ({{gtMethod:GtLWorkbench>>#gtListFor:}}).
+
+The work sessions are grouped by the workbench's categories, Uncategorised last; each category has a header ({{gtClass:GtLWorkSessionCategoryHeaderElement}}) and a folded one shows only its header. Each work session is a row ({{gtClass:GtLWorkSessionRowElement}}). What I let a user do:
+- select a row to open its work session in the next pane; a shift-click opens it after the work sessions already open, so several can be seen side by side
+- drag a row onto a category header to move its work session there, and add a category with Add category; while the categories cannot change (a read-only workbench) the button is disabled and the reason is shown under it
+
+I rebuild my rows when the workbench announces that its work sessions or its categories changed ({{gtClass:GtLWorkbenchWorkSessionsChanged}}: a create, a delete, a move, a fold). The selection then follows its work session, not its index, and opens nothing.
 "
 Class {
 	#name : 'GtLWorkbenchListElement',
@@ -40,7 +46,7 @@ GtLWorkbenchListElement >> dragItemFor: aRow [
 
 { #category : 'accessing' }
 GtLWorkbenchListElement >> headers [
-	^ (list query // GtLSessionCategoryHeaderElement) all
+	^ (list query // GtLWorkSessionCategoryHeaderElement) all
 ]
 
 { #category : 'initialization' }
@@ -61,7 +67,7 @@ GtLWorkbenchListElement >> initialize [
 	problemLabel := self newProblemLabel.
 	list := BrGroupedList new
 			matchParent;
-			headerElementStencil: [ GtLSessionCategoryHeaderElement new ];
+			headerElementStencil: [ GtLWorkSessionCategoryHeaderElement new ];
 			headerDataBinder: [ :aHeader :aGroup | 
 				aHeader
 					workbench: workbench
@@ -114,7 +120,7 @@ GtLWorkbenchListElement >> newAddCategoryButton [
 								label: 'Add category';
 								beSmallSize;
 								yourself ]
-						content: [ GtLSessionCategoryEditorElement new
+						content: [ GtLWorkSessionCategoryEditorElement new
 								workbench: workbench
 								category: nil ]);
 		icon: BrGlamorousVectorIcons add;
@@ -262,7 +268,7 @@ GtLWorkbenchListElement >> workbench: aWorkbench [
 	workbench ifNotNil: [ workbench announcer unsubscribe: self ].
 	workbench := aWorkbench.
 	aWorkbench announcer weak
-		when: GtLWorkbenchSessionsChanged
+		when: GtLWorkbenchWorkSessionsChanged
 		send: #onSessionsChanged:
 		to: self.
 	self updateItems

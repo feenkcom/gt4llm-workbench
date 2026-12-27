@@ -1,5 +1,10 @@
 "
-I build the small charts of the wide At a glance cards from an agent activity: the context size as a column per message, and the tool calls as a bar per kind (red when one failed). Each column or bar opens what it shows.
+I build the two small charts of the wide At a glance cards from the activity of the current conversation ({{gtClass:GtLAgentActivity}}).
+
+- {{gtMethod:GtLWorkSessionCharts class>>#contextChartFor:}}: a column per message, as high as the context after it, for the latest 120 messages; a column's tooltip gives its tokens and time.
+- {{gtMethod:GtLWorkSessionCharts class>>#toolBarsFor:}}: a bar per tool kind, the most used first, red when one of its calls failed; a click on a bar opens the calls of that kind.
+
+Before any message or tool call, a chart is a grey line that says so. The card methods that use me are {{gtMethod:GtLWorkSessionCard class>>#contextChartCardFor:}} and {{gtMethod:GtLWorkSessionCard class>>#toolKindsCardFor:}}.
 "
 Class {
 	#name : 'GtLWorkSessionCharts',

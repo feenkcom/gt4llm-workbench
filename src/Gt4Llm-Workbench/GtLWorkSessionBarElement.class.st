@@ -1,5 +1,7 @@
 "
-I am the work session's own colour as a thin vertical bar at the start of a row or a header: I say which work session, never its state, which the glance status badge shows.
+I am the thin vertical bar in a work session's own colour, at the start of its row or its header.
+
+My colour says which work session it is (the marker colour of its {{gtClass:GtLWorkSessionAppearance}}), never its state, which the status badge ({{gtClass:GtLGlanceStatusBadgeElement}}) shows. The rows of the workbench's lists ({{gtClass:GtLWorkSessionRowElement}}), the work session header ({{gtClass:GtLWorkSessionHeaderElement}}) and the workbench's Table view use me.
 "
 Class {
 	#name : 'GtLWorkSessionBarElement',

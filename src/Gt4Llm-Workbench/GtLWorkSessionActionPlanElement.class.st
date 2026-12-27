@@ -1,5 +1,11 @@
 "
-I am the submenu of a work session's menu item: the steps of the plan of a GtLWorkSessionAction, with their markers and intents, and buttons that do what a click on the item does (GtLWorkSessionAction>>#menuBehaviour): Run and Run and inspect submit the plan I show, never a new one, and a kind with its own user action runs it instead; Inspect plan opens the plan. I build the plan once; a plan that cannot be built, or an action refused since the menu opened, shows only why.
+I am the plan submenu of an item of a work session's Lifecycle or Actions menu: what the operation would do, before anything runs.
+
+A menu item has no tooltip, so an allowed item ({{gtMethod:GtLWorkSessionMenuItem>>#asPhlowActionRequestedBy:}}) opens me to show its plan ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}): each step with its marker and intent. An item that shows its plan first (its kind asks for it, or its plan loses work) pins me on a click, so that the user reads the plan before running it.
+
+My buttons do what a click on the item does ({{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}}): Run and Run and inspect submit the very plan I show ({{gtMethod:GtLWorkSessionMenuItem>>#confirm:}}), never a new one; a kind with its own user action (the code policy choice) runs that action instead; Inspect plan opens the plan.
+
+I build the plan once, when I open, in the scope of the menu that asked ({{gtClass:GtLOperationRequester}}), so the operation records who requested it. An item refused since the menu opened, or a plan whose steps cannot be built, shows only why.
 "
 Class {
 	#name : 'GtLWorkSessionActionPlanElement',
@@ -98,7 +104,7 @@ GtLWorkSessionActionPlanElement >> newText: aText [
 
 { #category : 'building' }
 GtLWorkSessionActionPlanElement >> newToolbar [
-	"Run does what a click on the item does: a kind with its own user action (Change workbench code) runs it and opens its page, any other submits the plan shown."
+	"Run does what a click on the item does: a kind with its own user action (Change agent image code) runs it and opens its page, any other submits the plan shown."
 
 	| theButtons |
 	theButtons := action menuBehaviour = #opensAPage

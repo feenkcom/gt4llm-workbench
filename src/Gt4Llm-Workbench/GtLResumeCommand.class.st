@@ -1,5 +1,9 @@
 "
-I am ""resume in a terminal"" as an object: the resume line of the work session's current conversation, the agent folder it runs in and the names of the environment it gets. Run does it the workbench's way, through the Continue the conversation operation (or Start and continue when the image is stopped), with its steps and trace; Copy gives the line to run by hand.
+I am ""resume in a terminal"" of a work session, as an object.
+
+I hold the resume line of its current conversation, the agent folder it runs in, the names of the environment variables it gets (never their values, which can be secrets), and the operation the workbench runs for it.
+
+The Overview row Resume in a terminal opens me. Copy gives the line to run by hand. Run does it the workbench's way, as an operation with its steps and trace: Continue the conversation in a running image, else Start and continue when the image is stopped ({{gtMethod:GtLResumeCommand>>#chooseAction}}). I make that plan once, when I am made, so my Plan view shows the plan Run submits, and the queue refuses it when another operation made it stale.
 "
 Class {
 	#name : 'GtLResumeCommand',
@@ -34,7 +38,7 @@ GtLResumeCommand >> chooseAction [
 	"Continue the conversation in a running image, Start and continue in a stopped one; refused with its reason otherwise."
 
 	| theActions |
-	theActions := workSession actions.
+	theActions := workSession menuItems.
 	^ (self class runKinds
 		collect: [ :aKey | theActions detect: [ :each | each key = aKey ] ifNone: [ nil ] ])
 		detect: [ :each | each notNil and: [ each isAllowed ] ]

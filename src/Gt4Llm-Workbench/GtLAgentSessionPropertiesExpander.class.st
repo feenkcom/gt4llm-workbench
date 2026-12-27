@@ -1,5 +1,9 @@
 "
-I am the header's second expander, under Details: collapsed, the agent session's model, effort, mode, language and setup, tagged live or next run; expanded, gt4llm's ACP configuration form on those properties, the rows that cannot change, a note and Refresh. I am hidden when the work session has no Claude agent, and I never ask the session image while I am built.
+I am the expander of a work session's header, under Details, that shows and changes the settings of the agent session: model, effort, permission mode, language and setup.
+
+Collapsed, I sum them up in one line, tagged live (read from the running ACP session) or next run (what the next launch uses), with a pending change shown as ""next run: ..."" beside its value. Expanded, I show gt4llm's ACP configuration form ({{gtClass:GtLACPSessionConfigurationForm}}) on those properties, the rows that cannot change (a click opens what a row stands for), a note, a failure when reading failed, and Refresh, which asks again. What I show comes from {{gtMethod:GtLWorkSession>>#agentSessionProperties}}, a {{gtClass:GtLAgentSessionProperties}} that the run mode gives: live options of an ACP session ({{gtClass:GtLAcpSessionProperties}}) or the next-run settings ({{gtClass:GtLNextRunProperties}}).
+
+Building me never asks the agent image: a live session is read in the background when I am first shown, and again while it had nothing to report. I am hidden while the work session has no agent with settings of its own.
 "
 Class {
 	#name : 'GtLAgentSessionPropertiesExpander',
@@ -173,7 +177,7 @@ GtLAgentSessionPropertiesExpander >> onWorkSessionChanged: anAnnouncement [
 
 { #category : 'updating' }
 GtLAgentSessionPropertiesExpander >> refresh [
-	"Asks again: a live session is read once more, and a session image that could not report its settings is asked again."
+	"Asks again: a live session is read once more, and an agent image that could not report its settings is asked again."
 
 	propertiesKey := nil.
 	self update

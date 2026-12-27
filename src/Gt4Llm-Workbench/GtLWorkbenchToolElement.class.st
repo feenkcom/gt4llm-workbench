@@ -1,5 +1,7 @@
 "
-I am the element of the workbench phlow tool: a header with New session and Refresh above the workbench's views, the Sessions list first.
+I am the element of the Workbench tab of a workbench's inspector ({{gtClass:GtLWorkbenchPhlowTool}}).
+
+I show a header (the title, New session, Refresh and the workbench's actions menu, {{gtMethod:GtLWorkbench>>#gtActionsDropdownFor:}}) above all the views of the workbench, the Sessions list ({{gtClass:GtLWorkbenchListElement}}) first. While the workbench refuses to act (it is deactivated or this image may only read it), a grey note under the header says why ({{gtMethod:GtLWorkbench>>#readOnlyRefusal}}) and New session is disabled; I update the note when the workbench is activated or deactivated.
 "
 Class {
 	#name : 'GtLWorkbenchToolElement',
@@ -44,7 +46,7 @@ GtLWorkbenchToolElement >> listElement [
 
 { #category : 'initialization' }
 GtLWorkbenchToolElement >> newActionsDropdown [
-	"The workbench's actions menu, the one its inspector shows: manager tools, manager agent, stop all, delete unused."
+	"The workbench's actions menu, the one its inspector shows: workbench tools, workbench agent, stop all, delete unused."
 
 	^ (workbench gtActionsDropdownFor: GtPhlowAction noAction)
 		asElement: [ :anElement | anElement ]

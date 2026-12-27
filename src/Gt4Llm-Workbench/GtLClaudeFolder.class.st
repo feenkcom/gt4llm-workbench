@@ -1,6 +1,11 @@
 "
-I am a Claude configuration folder (Claude's default ~/.claude, or the one a request, a profile or the setting claudeFolder chooses) as the workbench reads it: its projects folder holds one project per agent folder, named by Claude's slug of the folder's path (slugOfPath: on my class side), with the transcripts <id>.jsonl of its conversations. Of several copies of one conversation the latest is the conversation (latestFirst:); orphaned and superseded copies are not transcripts.
-My class side has the rules of a folder as a person types it: ~ is the HOME of the agent (fileAtTypedPath:home:ifNotInHome:), Claude's default is stored as none however it is typed (storedPathOf:home:), and textOf:in: names a folder as ~/… again; hasLogin says whether a chosen folder has its .claude.json. I also do the file work of continuing a conversation: copying a transcript in (copyTranscript:of:into:) and setting the other copies aside (setAsideTranscriptsOf:besides:at:); the Claude Code kind decides when.
+I am a Claude folder, the folder Claude Code runs with (CLAUDE_CONFIG_DIR), as the workbench reads and writes it: its login and the transcripts of its conversations.
+
+Its projects folder holds one project per agent folder, named by Claude's slug of the folder's path ({{gtMethod:GtLClaudeFolder class>>#slugOfPath:}}), with one transcript `<id>.jsonl` per conversation. {{gtMethod:GtLClaudeFolder>>#transcriptsOf:}} and {{gtMethod:GtLClaudeFolder>>#transcriptCopiesNoting:}} find them as gt4llm's {{gtClass:GtLClaudeCodeSessionStore}} does, the latest copy first; orphaned and superseded files are not transcripts. {{gtMethod:GtLClaudeFolder>>#hasLogin}} says whether a chosen folder has its .claude.json, without which Claude Code stops at its first-run onboarding.
+
+My class side has the rules of a folder as a person types it: ~ is the HOME of the agent ({{gtMethod:GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:}}), Claude's default ~/.claude is stored as none however it is typed ({{gtMethod:GtLClaudeFolder class>>#storedPathOf:home:}}), and textOf:in: names a folder as ~/… again.
+
+To continue a conversation in another agent folder I copy its transcript into that folder's project, never over a different file ({{gtMethod:GtLClaudeFolder>>#copyTranscript:of:into:through:}}), and rename its other copies to `<id>.superseded-<time>.jsonl`, which Claude Code and the store skip ({{gtMethod:GtLClaudeFolder>>#setAsideTranscriptsOf:besides:at:through:}}); the Claude Code agent kind decides when.
 "
 Class {
 	#name : 'GtLClaudeFolder',
@@ -47,28 +52,9 @@ GtLClaudeFolder class >> slugOf: aFolder [
 
 { #category : 'file names' }
 GtLClaudeFolder class >> slugOfPath: aString [
-	"Claude Code's project folder name: every character but an ASCII letter or digit becomes -, as it named the project of a folder with a space, +, é and parentheses (claude 2.1.345)."
+	"Claude Code's project folder name, as gt4llm's session layer makes it; the host keeps the same rule for images without the layer (GtLAgentConventions>>claudeSlugOfPath:)."
 
-	^ aString
-		collect: [ :each | 
-			(each isAlphaNumeric and: [ each asInteger < 128 ])
-				ifTrue: [ each ]
-				ifFalse: [ $- ] ]
-]
-
-{ #category : 'file names' }
-GtLClaudeFolder class >> stampOf: aDateAndTime [
-	"The stamp of a superseded transcript's name: yyyymmdd-hhmm."
-
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: (aDateAndTime year printPaddedWith: $0 to: 4);
-				nextPutAll: (aDateAndTime month printPaddedWith: $0 to: 2);
-				nextPutAll: (aDateAndTime dayOfMonth printPaddedWith: $0 to: 2);
-				nextPut: $-;
-				nextPutAll: (aDateAndTime hour printPaddedWith: $0 to: 2);
-				nextPutAll: (aDateAndTime minute printPaddedWith: $0 to: 2) ]
+	^ GtLClaudeCodeSessionStore slugOfPath: aString
 ]
 
 { #category : 'typed paths' }
@@ -111,7 +97,7 @@ GtLClaudeFolder >> childrenOf: aFolder noting: theProblems [
 ]
 
 { #category : 'writing' }
-GtLClaudeFolder >> copyTranscript: aSource of: anId into: anAgentFolderDirectory [
+GtLClaudeFolder >> copyTranscript: aSource of: anId into: anAgentFolderDirectory through: aHost [
 	"Into my transcript of anId in the project of anAgentFolderDirectory. The source is that transcript when the new agent folder is the recorded one, in the same Claude folder: nothing moves. A different file already there is never replaced; the same one is kept, and a sidecar folder a copy left half done is completed."
 
 	| aTarget aSidecar aTargetSidecar theMissing |
@@ -123,15 +109,12 @@ GtLClaudeFolder >> copyTranscript: aSource of: anId into: anAgentFolderDirectory
 	aSidecar := aSource parent / anId.
 	aTargetSidecar := aTarget parent / anId.
 	theMissing := self filesOf: aSidecar missingIn: aTargetSidecar.
-	aTarget exists
-		ifFalse: [ aTarget parent ensureCreateDirectory.
-			aSource copyTo: aTarget ].
+	aTarget exists ifFalse: [ aHost copyFile: aSource to: aTarget ].
 	theMissing
 		do: [ :each | 
 			| aCopy |
 			aCopy := aTargetSidecar resolve: (each relativeTo: aSidecar).
-			aCopy parent ensureCreateDirectory.
-			each copyTo: aCopy ].
+			aHost copyFile: each to: aCopy ].
 	^ #copied
 ]
 
@@ -167,11 +150,9 @@ GtLClaudeFolder >> isDefaultIn: aHome [
 
 { #category : 'testing' }
 GtLClaudeFolder >> isTranscriptFile: aFile [
-	"As the gt4llm store reads them: neither orphaned nor superseded files."
+	"As the gt4llm store reads them (GtLClaudeCodeSessionStore class>>#isSessionFileName:): neither orphaned nor superseded files."
 
-	^ (aFile basename endsWith: '.jsonl')
-		and: [ (aFile basename includesSubstring: '.orphaned-') not
-				and: [ (aFile basename includesSubstring: '.superseded-') not ] ]
+	^ GtLClaudeCodeSessionStore isSessionFileName: aFile basename
 ]
 
 { #category : 'private' }
@@ -186,13 +167,6 @@ GtLClaudeFolder >> printOn: aStream [
 	aStream
 		nextPutAll: 'Claude folder ';
 		nextPutAll: directory fullName
-]
-
-{ #category : 'accessing' }
-GtLClaudeFolder >> projectDirectoryOf: aFolder [
-	"Where Claude keeps the conversations it has in aFolder."
-
-	^ self projectsDirectory / (self class slugOf: aFolder)
 ]
 
 { #category : 'accessing' }
@@ -213,7 +187,7 @@ GtLClaudeFolder >> reasonOf: anError at: aFile [
 ]
 
 { #category : 'writing' }
-GtLClaudeFolder >> setAsideTranscriptsOf: anId besides: aTarget at: aDateAndTime [
+GtLClaudeFolder >> setAsideTranscriptsOf: anId besides: aTarget at: aDateAndTime through: aHost [
 	"Every other <anId>.jsonl of mine is renamed to <anId>.superseded-<yyyymmdd-hhmm>.jsonl in its own folder, which Claude Code and gt4llm's store skip; its sidecar folder stays. Answers the from -> to paths."
 
 	^ ((self transcriptsOf: anId)
@@ -222,7 +196,7 @@ GtLClaudeFolder >> setAsideTranscriptsOf: anId besides: aTarget at: aDateAndTime
 			| aFrom aRenamed |
 			aFrom := each fullName.
 			aRenamed := self supersededFileFor: each at: aDateAndTime.
-			each renameTo: aRenamed basename.
+			aHost rename: each to: aRenamed.
 			aFrom -> aRenamed fullName ]
 ]
 
@@ -235,7 +209,7 @@ GtLClaudeFolder >> setDirectory: aDirectory [
 GtLClaudeFolder >> supersededFileFor: aTranscript at: aDateAndTime [
 	| aBase aFile anAttempt |
 	aBase := aTranscript basenameWithoutExtension , '.superseded-'
-			, (self class stampOf: aDateAndTime).
+			, (GtLIdGenerator stampOf: aDateAndTime).
 	aFile := aTranscript parent / (aBase , '.jsonl').
 	anAttempt := 1.
 	[ aFile exists ]
@@ -276,24 +250,15 @@ GtLClaudeFolder >> transcriptCopiesNoting: theProblems [
 
 { #category : 'accessing' }
 GtLClaudeFolder >> transcriptFileOf: aConversationId in: aFolder [
-	^ (self projectDirectoryOf: aFolder) / (aConversationId , '.jsonl')
+	^ (GtLClaudeCodeSessionStore on: directory)
+		sessionFileOf: aConversationId
+		inProjectOf: aFolder
 ]
 
 { #category : 'reading' }
 GtLClaudeFolder >> transcriptsOf: anId [
-	"Every <anId>.jsonl of the project folders, the latest first. The name is compared exactly: a case-insensitive disk also finds the file for an id typed in another case. A file gone since the folder was listed is skipped."
+	"Every <anId>.jsonl of the project folders, the latest first, as gt4llm's session store finds them (GtLClaudeCodeSessionStore>>#copiesOfSessionId:). The name is compared exactly: a case-insensitive disk also finds the file for an id typed in another case."
 
-	| theFound |
 	(GtLClaudeConversationToContinue isConversationId: anId) ifFalse: [ ^ #() ].
-	self projectsDirectory isDirectory ifFalse: [ ^ #() ].
-	theFound := OrderedCollection new.
-	self projectsDirectory directories
-		do: [ :aProject | 
-			| aFile |
-			aFile := aProject / (anId , '.jsonl').
-			(aFile exists and: [ aProject childNames includes: aFile basename ])
-				ifTrue: [ [ theFound add: aFile -> aFile modificationTime ]
-						on: FileDoesNotExistException
-						do: [ :anError | nil ] ] ].
-	^ (self latestFirst: theFound) collect: [ :each | each key ]
+	^ (GtLClaudeCodeSessionStore on: directory) copiesOfSessionId: anId
 ]

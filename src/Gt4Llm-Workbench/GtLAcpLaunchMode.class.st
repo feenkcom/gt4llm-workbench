@@ -1,5 +1,11 @@
 "
-I run the agent (Claude Code or Codex) through its ACP adapter inside the session image, so that the user follows and answers the agent in the image's ACP tab. The manager installs the adapter the agent kind names once per pinned version (GtLAcpAdapter) and drives GtLAcpSessionDriver in the image through the control channel, which also gives the conversation id and the run's liveness. The workbench can also answer the agent's permission requests and questions through the channel (Answer permission), each to the run that asked, which an image without a GT window needs. Continue sends the prompt into the live ACP session when the agent waits for you, and otherwise starts a new adapter that loads the conversation by its id.
+I am the ACP run mode: the agent runs through its ACP adapter inside the agent image, where the user follows and answers it in an ACP tab.
+
+ACP (Agent Client Protocol) is the protocol of an adapter program that wraps a coding agent; {{gtPackage:Gt4Llm-ACP}} is its client in the agent image. A launch installs the adapter the agent kind pins ({{gtClass:GtLAcpAdapter}}; the work session keeps the version of its first launch), checks that the image can drive it, and starts the ACP session in the image through its control channel ({{gtClass:GtLAcpSessionDriver}}).
+
+The same channel gives the conversation id (the adapter assigns it, so it is always captured), the run's liveness and context usage, and the permission requests and questions the run waits for. The workbench can answer them (Answer permission), each to the run that asked, which an image without a GT window needs. While the run is alive a prompt goes into the live session ({{gtMethod:GtLAcpLaunchMode>>#canPromptTheLiveRun:in:}}); otherwise Continue starts a new adapter that loads or resumes the conversation by its id.
+
+An image that does not answer, or whose channel is not verified, makes the liveness unknown, never gone, so a busy image keeps its run.
 "
 Class {
 	#name : 'GtLAcpLaunchMode',
@@ -30,7 +36,7 @@ GtLAcpLaunchMode class >> useFormChoiceIn: aRequest [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> abandon: aRun in: aWorkSession after: anOperation [
-	"The session image may run an ACP session for a launch that failed, timed out or was cancelled: it is stopped there by its launch id. When the image does not answer, it is possibly alive and the run stays open."
+	"The agent image may run an ACP session for a launch that failed, timed out or was cancelled: it is stopped there by its launch id. When the image does not answer, it is possibly alive and the run stays open."
 
 	| aResult |
 	(self hasSentStartIn: anOperation) ifFalse: [ ^ nil ].
@@ -92,108 +98,43 @@ GtLAcpLaunchMode >> adapterIn: aWorkSession [
 ]
 
 { #category : 'permissions' }
-GtLAcpLaunchMode >> addAnswerPermissionStepsTo: anOperation for: aWorkSession answer: anAnswer [
-	(anOperation
-		addStep: 'Answer the agent'
-		do: [ :aStep | aStep message: (self answer: anAnswer in: aWorkSession) ])
-		beCommitPoint: 'the session image gives the answer to the ACP agent that asked, as its tab would; the agent goes on'
-]
-
-{ #category : 'windows' }
-GtLAcpLaunchMode >> addOpenGtWindowStepsTo: anOperation for: aWorkSession [
-	(anOperation
-		addStep: 'Open the ACP tab in the world'
-		do: [ :aStep | 
-			aStep
-				message: (self
-						openTabOf: aWorkSession currentRun
-						in: aWorkSession
-						step: aStep) ])
-		intent: 'asks the session image to open the ACP tab of the live run in the marked world, where its permission prompts are answered, and waits for it'
+GtLAcpLaunchMode >> addAnswerActionsTo: aPlan answer: anAnswer host: aHost [
+	(aPlan add: (GtLAnswerAgentAction answer: anAnswer)) beCommitPoint
 ]
 
 { #category : 'launching' }
-GtLAcpLaunchMode >> addPromptStepsTo: anOperation for: aWorkSession run: aRun prompt: aString [
-	aString trimBoth
-		ifEmpty: [ ^ (anOperation
-				addStep: 'Leave the ACP session waiting'
-				do: [ :aStep | 
-					aStep
-						message: 'nothing sent: the ACP session of run ' , aRun launchId
-								, ' waits for a prompt here or in its chat' ])
-				intent: 'sends nothing: the live ACP session already waits for a prompt; it is neither closed nor loaded again' ].
-	(anOperation
-		addStep: 'Send the prompt to the ACP session'
-		do: [ :aStep | 
-			| anAnswer |
-			anAnswer := self
-					evaluate: (self promptSourceFor: aRun prompt: aString)
-					in: aWorkSession.
-			anAnswer = 'sent' ifFalse: [ self error: anAnswer asString ].
-			aRun
-				consume: ((GtLAgentEvent
-						launchId: aRun launchId
-						kind: #prompted
-						time: aWorkSession now)
-						detail: 'prompted from the workbench';
-						data: {'prompt' -> aString} asDictionary;
-						yourself).
-			aStep message: 'sent to the ACP session of run ' , aRun launchId ])
-		intent: 'gives the prompt to the live ACP session in the session image and marks the run prompted, so its agent works and its answer from before is no longer the last; the run, its chat tab and its adapter stay'
+GtLAcpLaunchMode >> addOpenGtWindowActionsTo: aPlan host: aHost [
+	aPlan add: GtLOpenAcpTabAction new
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> addPromptActionsTo: aPlan run: aRun prompt: aDictionary host: aHost [
+	^ aPlan add: (GtLSendAcpPromptAction run: aRun prompt: aDictionary)
 ]
 
 { #category : 'steps' }
-GtLAcpLaunchMode >> addStartStepsTo: anOperation for: aWorkSession run: aRun [
-	(anOperation
-		addStep: 'Provision the ACP adapter'
-		do: [ :aStep | 
-			self
-				provision: aRun
-				in: aWorkSession
-				step: aStep ])
-		intent: 'makes sure the ACP adapter is installed for the agent'.
-	(anOperation
-		addStep: 'Check that the session image can drive ACP'
-		do: [ :aStep | aStep message: (self checkImageCanDriveAcpIn: aWorkSession) ])
-		beGuard: 'refuses when the session image has no ACP client; nothing is started yet'.
-	(anOperation
-		addStep: self startStepLabel
-		do: [ :aStep | 
-			aStep
-				message: (self
-						evaluate: (self startExpressionFor: aRun in: aWorkSession)
-						in: aWorkSession) ])
-		beCommitPoint: 'the session image starts the ACP session; from here stopping means stopping the agent'.
-	(anOperation
-		addStep: 'Wait for the ACP session'
-		do: [ :aStep | 
-			aWorkSession
-				record: (self
-						waitForSessionOf: aRun
-						in: aWorkSession
-						step: aStep)
-				of: aRun
-				step: aStep ])
-		intent: 'waits for the ACP session and records the run''s identity or its failure'
+GtLAcpLaunchMode >> addStartActionsTo: aPlan launchStep: anIndex host: aHost [
+	aPlan add: (GtLProvisionAcpAdapterAction launchStep: anIndex).
+	(aPlan add: GtLCheckImageDrivesAcpAction new) role: #guard.
+	(aPlan add: (GtLStartAcpSessionAction launchStep: anIndex))
+		beCommitPoint.
+	aPlan add: (GtLWaitForAcpSessionAction launchStep: anIndex)
 ]
 
 { #category : 'permissions' }
-GtLAcpLaunchMode >> answer: anAnswer in: aWorkSession [
-	"anAnswer goes to the run whose request was listed, never to a later one."
+GtLAcpLaunchMode >> answerLaunch: aLaunchId driverMessage: aMessageSource selector: aSelector answer: aText in: aWorkSession [
+	"The answer goes to the run whose request was listed (aLaunchId), never to a later one."
 
 	| aRun aReply |
-	anAnswer
-		ifNil: [ self
-				error: 'no answer chosen: Answer permission lists the pending requests with their options' ].
 	aRun := aWorkSession currentRun.
-	((self isLiveRun: aRun) and: [ aRun launchId = anAnswer launchId ])
+	((self isLiveRun: aRun) and: [ aRun launchId = aLaunchId ])
 		ifFalse: [ self
-				error: 'the run ' , anAnswer launchId printString
+				error: 'the run ' , aLaunchId printString
 						, ' that asked has ended: its request is no longer pending' ].
 	aReply := self
 			evaluate: (self
-					driverSource: anAnswer driverMessage
-					for: anAnswer driverSelector
+					driverSource: aMessageSource
+					for: aSelector
 					orElse: self olderDriverRefusal)
 			in: aWorkSession.
 	aReply = 'answered'
@@ -201,12 +142,20 @@ GtLAcpLaunchMode >> answer: anAnswer in: aWorkSession [
 				error: (aReply = 'not pending'
 						ifTrue: [ 'the request is no longer pending: it was answered or cancelled' ]
 						ifFalse: [ aReply ]) ].
-	^ 'answered: ' , anAnswer printString
+	^ 'answered: ' , aText
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> asksForStrictClaudeCode: anAgentKind [
+	"Claude Code through ACP is strict when its delivery is: claude-agent-acp takes strictMcpConfig from the Claude Code options of the request."
+
+	^ anAgentKind mcpDelivery isStrict
+		and: [ anAgentKind acpClientClassName = GtLAcpSessionDriver defaultClientClassName ]
 ]
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> canPromptTheLiveRun: aRun in: aWorkSession [
-	"The ACP session of a live run runs in the session image: the driver gives it the prompt."
+	"The ACP session of a live run runs in the agent image: the driver gives it the prompt."
 
 	^ aRun notNil and: [ aRun hasEnded not and: [ aWorkSession status isAgentRunAlive ] ]
 
@@ -214,7 +163,7 @@ GtLAcpLaunchMode >> canPromptTheLiveRun: aRun in: aWorkSession [
 
 { #category : 'accessing' }
 GtLAcpLaunchMode >> capabilities [
-	"The run's agent process is the adapter, owned by the session image's ACP connection: its liveness comes through the channel. Its permission requests can be answered through the channel too, without the ACP tab."
+	"The run's agent process is the adapter, owned by the agent image's ACP connection: its liveness comes through the channel. Its permission requests can be answered through the channel too, without the ACP tab."
 
 	^ super capabilities
 		at: #canContinue put: true;
@@ -243,7 +192,7 @@ GtLAcpLaunchMode >> captureIdentityOf: aRun from: aState in: aWorkSession [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> checkImageCanDriveAcpIn: aWorkSession [
-	"The driver is bootstrapped into every session image, but it drives Gt4Llm-ACP, which only some images have, and the ACP client of the agent kind, which older GT versions do not have. A driver of older workbench code (an image that keeps its own) starts Claude Code for every request: another agent is refused before it is sent."
+	"The driver is bootstrapped into every agent image, but it drives Gt4Llm-ACP, which only some images have, and the ACP client of the agent kind, which older GT versions do not have. A driver of older workbench code (an image that keeps its own) starts Claude Code for every request: another agent is refused before it is sent."
 
 	| anAgentKind theClasses |
 	anAgentKind := aWorkSession spec agentKind.
@@ -254,7 +203,7 @@ GtLAcpLaunchMode >> checkImageCanDriveAcpIn: aWorkSession [
 				, ' allSatisfy: [ :each | Smalltalk includesKey: each ]) printString'
 		in: aWorkSession) = 'true'
 		ifFalse: [ self
-				error: 'the session image cannot drive ' , anAgentKind label
+				error: 'the agent image cannot drive ' , anAgentKind label
 						, ' through ACP: it has no Gt4Llm-ACP with ' , (', ' join: theClasses)
 						, ' (an older GT)' ].
 	(anAgentKind acpClientClassName = GtLAcpSessionDriver defaultClientClassName
@@ -262,14 +211,14 @@ GtLAcpLaunchMode >> checkImageCanDriveAcpIn: aWorkSession [
 				evaluate: '(GtLAcpSessionDriver class canUnderstand: #defaultClientClassName) printString'
 				in: aWorkSession) = 'true' ])
 		ifFalse: [ self
-				error: 'the session image keeps older workbench code, whose ACP driver starts only Claude Code: start it with a code sync that pushes the manager''s code to run '
+				error: 'the agent image keeps older workbench code, whose ACP driver starts only Claude Code: start it with Agent image code: Take the workbench image''s code to run '
 						, anAgentKind label , ' through ACP' ].
-	^ 'the session image has Gt4Llm-ACP with ' , theClasses first
+	^ 'the agent image has Gt4Llm-ACP with ' , theClasses first
 ]
 
 { #category : 'channel' }
 GtLAcpLaunchMode >> contextUsageIn: aState [
-	"Older session packages do not report the context."
+	"A state without contextUsed and contextSize has no context usage."
 
 	| aUsed aSize |
 	aUsed := aState at: 'contextUsed' ifAbsent: [ ^ nil ].
@@ -282,13 +231,18 @@ GtLAcpLaunchMode >> contextUsageIn: aState [
 ]
 
 { #category : 'launching' }
+GtLAcpLaunchMode >> continuedByLoadNote [
+	^ 'this agent image''s gt4llm cannot resume an ACP session, so the Codex conversation is continued by load: the adapter replays it'
+]
+
+{ #category : 'launching' }
 GtLAcpLaunchMode >> conversationOf: aRun in: aWorkSession [
 	^ aWorkSession conversations detect: [ :each | each runs includes: aRun ]
 ]
 
 { #category : 'channel' }
 GtLAcpLaunchMode >> driverSource: aMessageSource for: aSelector orElse: aText [
-	"Newer driver API behind a guard: an older session package answers aText instead of failing."
+	"Newer driver API behind a guard: an older agent-image package answers aText instead of failing."
 
 	^ '(GtLAcpSessionDriver current respondsTo: ' , aSelector printString
 		, ') ifTrue: [ GtLAcpSessionDriver current ' , aMessageSource
@@ -304,7 +258,7 @@ GtLAcpLaunchMode >> drivesTheAgentThroughAcp [
 GtLAcpLaunchMode >> environmentFor: aRun in: aWorkSession [
 	^ aWorkSession resolvedAgentEnvironment copy
 		at: 'GTL_WORKBENCH_LAUNCH_ID' put: aRun launchId;
-		addAll: (aWorkSession spec agentKind launchVariablesIn: aWorkSession);
+		addAll: (aWorkSession spec agentKind launchVariablesFor: aRun in: aWorkSession);
 		yourself
 ]
 
@@ -312,10 +266,10 @@ GtLAcpLaunchMode >> environmentFor: aRun in: aWorkSession [
 GtLAcpLaunchMode >> evaluate: aSourceString in: aWorkSession [
 	| aResult |
 	aResult := (aWorkSession controlChannel
-			ifNil: [ self error: 'the session image has no control channel' ])
+			ifNil: [ self error: 'the agent image has no control channel' ])
 			evaluate: aSourceString.
 	aResult isSuccess
-		ifFalse: [ self error: 'the session image did not answer: ' , aResult errorText ].
+		ifFalse: [ self error: 'the agent image did not answer: ' , aResult errorText ].
 	^ aResult value
 ]
 
@@ -331,6 +285,24 @@ GtLAcpLaunchMode >> identityModeFor: anAgentKind [
 	^ #captured
 ]
 
+{ #category : 'launching' }
+GtLAcpLaunchMode >> imageReadsClaudeCodeOptionsIn: aWorkSession [
+	"Whether the driver of the agent image passes Claude Code options: its code has readsClaudeCodeOptions and its gt4llm takes SDK options."
+
+	^ (self
+		evaluate: '((GtLAcpSessionDriver class canUnderstand: #readsClaudeCodeOptions) and: [ GtLAcpSessionDriver readsClaudeCodeOptions ]) printString'
+		in: aWorkSession) = 'true'
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> imageResumesAcpSessionsIn: aWorkSession [
+	"Whether the agent image's gt4llm resumes an ACP session (GtLAcpSessionDriver class>>#resumesSessions)."
+
+	^ (self
+		evaluate: '((GtLAcpSessionDriver class canUnderstand: #resumesSessions) and: [ GtLAcpSessionDriver resumesSessions ]) printString'
+		in: aWorkSession) = 'true'
+]
+
 { #category : 'initialization' }
 GtLAcpLaunchMode >> initialize [
 	super initialize
@@ -340,7 +312,7 @@ GtLAcpLaunchMode >> initialize [
 GtLAcpLaunchMode >> isImageGoneOf: aWorkSession [
 	^ aWorkSession imageController identity
 		ifNil: [ true ]
-		ifNotNil: [ :anIdentity | (anIdentity isAliveIn: aWorkSession environment processRunner) not ]
+		ifNotNil: [ :anIdentity | (anIdentity isAliveIn: aWorkSession environment host processes) not ]
 ]
 
 { #category : 'testing' }
@@ -398,41 +370,13 @@ GtLAcpLaunchMode >> livenessOf: aRun in: aWorkSession [
 ]
 
 { #category : 'validation' }
-GtLAcpLaunchMode >> mcpDeliveryChoiceOf: aMcpDelivery [
-	^ aMcpDelivery sendsServersThroughAcp
-		ifTrue: [ GtLStrictRunMcpDelivery new formChoice ]
-		ifFalse: [ aMcpDelivery formChoice ]
-]
-
-{ #category : 'validation' }
-GtLAcpLaunchMode >> mcpDeliveryChoicesFrom: theChoices [
-	"Through ACP every delivery that puts the servers in the request does the same (the adapter loads the folder's .mcp.json too): one choice stands for them, the strict one."
-
-	| aStrict |
-	aStrict := GtLStrictRunMcpDelivery new formChoice.
-	^ (theChoices
-		reject: [ :each | 
-			each key ~= aStrict
-				and: [ (GtLFormChoices classUnder: GtLMcpDelivery at: each key) new
-						sendsServersThroughAcp ] ])
-		collect: [ :each | 
-			each key = aStrict
-				ifTrue: [ each key -> 'In the ACP request' ]
-				ifFalse: [ each ] ]
-]
-
-{ #category : 'validation' }
-GtLAcpLaunchMode >> mcpDeliveryLabelOf: aMcpDelivery [
-	"Through ACP a delivery that puts the servers in the request is the request (session/new), whatever file it names for a terminal."
-
-	^ aMcpDelivery sendsServersThroughAcp
-		ifTrue: [ 'In the ACP request' ]
-		ifFalse: [ aMcpDelivery label ]
-]
-
-{ #category : 'validation' }
 GtLAcpLaunchMode >> mcpDeliveryNoteFor: anAgentKind [
 	^ anAgentKind mcpDeliveryNoteThroughAcp
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> notStrictNote [
+	^ 'this agent image''s gt4llm cannot pass Claude Code options through ACP, so the run is not strict: your own Claude MCP servers also reach the agent'
 ]
 
 { #category : 'validation' }
@@ -457,17 +401,17 @@ GtLAcpLaunchMode >> notesFor: aRequest [
 
 { #category : 'permissions' }
 GtLAcpLaunchMode >> olderDriverRefusal [
-	^ 'this session package cannot answer the agent: open a GT window'
+	^ 'this agent-image package cannot answer the agent: open a GT window'
 ]
 
 { #category : 'windows' }
 GtLAcpLaunchMode >> olderDriverTabText [
-	^ 'older session package: open the ACP session from the ACP registry tool'
+	^ 'older agent-image package: open the ACP session from the ACP registry tool'
 ]
 
 { #category : 'windows' }
 GtLAcpLaunchMode >> openTabOf: aRun in: aWorkSession step: aStep [
-	"The session image waits for the marked world as long as a launch may take; I wait a little longer, so its own no world or failure arrives."
+	"The agent image waits for the marked world as long as a launch may take; I wait a little longer, so its own no world or failure arrives."
 
 	| aWait anAnswer aState |
 	(self isLiveRun: aRun)
@@ -545,7 +489,7 @@ GtLAcpLaunchMode >> pendingRequestsFrom: aText of: aRun then: aBlock [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> permissionModeFor: aWorkSession [
-	"The mode of the ACP session comes from the agent kind's settings, as for Terminal, in the adapter's spelling, nil when it is left to the agent folder. Prompts are answered in the ACP tab of the session image, or from the workbench (Answer permission)."
+	"The mode of the ACP session comes from the agent kind's settings, as for Terminal, in the adapter's spelling, nil when it is left to the agent folder. Prompts are answered in the ACP tab of the agent image, or from the workbench (Answer permission)."
 
 	^ aWorkSession spec agentKind settings acpModeId
 ]
@@ -563,20 +507,18 @@ GtLAcpLaunchMode >> polledStateOf: aRun in: aWorkSession [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> prepare: aRun in: aWorkSession launch: anAgentLaunch [
-	"The request for the session image, and the run's MCP configuration: the ACP session gets its servers in the request; the file serves the resume line outside."
+	"The request for the agent image, and the run's MCP configuration: the ACP session gets its servers in the request; the file serves the resume line outside."
 
 	| aFile |
 	self writeMcpConfigurationOf: aRun in: aWorkSession.
 	aFile := self requestFileOf: aRun in: aWorkSession.
-	aFile
-		ensureDelete;
-		writeStreamDo: [ :aStream | 
-			aStream
-				nextPutAll: (STONJSON
-						toStringPretty: (self
-								requestFor: aRun
-								in: aWorkSession
-								launch: anAgentLaunch)) ].
+	aWorkSession environment host
+		write: (STONJSON
+				toStringPretty: (self
+						requestFor: aRun
+						in: aWorkSession
+						launch: anAgentLaunch))
+		to: aFile.
 	^ aFile fullName
 ]
 
@@ -593,10 +535,10 @@ GtLAcpLaunchMode >> printedValueOf: aKey in: aString [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> promptSourceFor: aRun prompt: aString [
-	"Works with any session package that has the driver: sessionAt: and the ACP session's prompt:, which only sends the request."
+	"Works with any agent-image package that has the driver: sessionAt: and the ACP session's prompt:, which only sends the request."
 
 	^ '(GtLAcpSessionDriver current sessionAt: ' , aRun launchId printString
-		, ') ifNil: [ ''the session image has no ACP session for run ' , aRun launchId
+		, ') ifNil: [ ''the agent image has no ACP session for run ' , aRun launchId
 		, ''' ] ifNotNil: [ :aSession | aSession canPrompt ifTrue: [ aSession prompt: '
 		, aString printString
 		, '. ''sent'' ] ifFalse: [ ''the ACP session cannot take a prompt now'' ] ]'
@@ -635,7 +577,7 @@ GtLAcpLaunchMode >> readPendingRequestsIn: aWorkSession then: aBlock [
 						then: aBlock ]
 				ifFalse: [ aBlock
 						value: #()
-						value: 'the session image did not answer: ' , anEvaluation result errorText asString ] ])
+						value: 'the agent image did not answer: ' , anEvaluation result errorText asString ] ])
 		start
 ]
 
@@ -650,7 +592,7 @@ GtLAcpLaunchMode >> readSpecParameters: aDictionary [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> readableFailure: aString [
-	"An older session image reports an ACP error as the print string of its dictionary: keep its message and code, the details of its data, and what the driver appended after it (such as the model asked for). A print string that is cut has nothing appended."
+	"An older agent image reports an ACP error as the print string of its dictionary: keep its message and code, the details of its data, and what the driver appended after it (such as the model asked for). A print string that is cut has nothing appended."
 
 	| aMessage aCode aDetails anEnd |
 	(aString beginsWith: 'a Dictionary(') ifFalse: [ ^ aString ].
@@ -682,7 +624,7 @@ GtLAcpLaunchMode >> requestFileOf: aRun in: aWorkSession [
 
 { #category : 'launching' }
 GtLAcpLaunchMode >> requestFor: aRun in: aWorkSession launch: anAgentLaunch [
-	"What the session image needs to start or continue the ACP session, without the environment: its values are never written to files. The client names the agent kind's ACP client class (older drivers ignore it and start Claude Code: checkImageCanDriveAcpIn: refuses another agent there). The names of the agent harness variables travel, so the image removes them from what the adapter inherits, and so do the names the agent kind's setup removes. The agent kind's settings travel as entries the driver applies once the session exists. An image that starts without a world is told not to wait for one: its tab opens with Open a GT window (an older driver ignores the key and waits)."
+	"What the agent image needs to start or continue the ACP session, without the environment: its values are never written to files. The client names the agent kind's ACP client class (older drivers ignore it and start Claude Code: checkImageCanDriveAcpIn: refuses another agent there). The names of the agent harness variables travel, so the image removes them from what the adapter inherits, and so do the names the agent kind's setup removes. The agent kind's settings travel as entries the driver applies once the session exists. An image that starts without a world is told not to wait for one: its tab opens with Open a GT window (an older driver ignores the key and waits). A strict delivery of Claude Code asks for strictMcpConfig in the Claude Code options (claudeCodeOptions), which the start drops, with a note, when the agent image's gt4llm cannot pass them."
 
 	| anAgentKind aRequest |
 	anAgentKind := aWorkSession spec agentKind.
@@ -706,6 +648,10 @@ GtLAcpLaunchMode >> requestFor: aRun in: aWorkSession launch: anAgentLaunch [
 						, anAgentKind removedVariableNames) asArray;
 			at: 'removedPrefixes' put: GtLCommand harnessVariablePrefixes;
 			yourself.
+	(self asksForStrictClaudeCode: anAgentKind)
+		ifTrue: [ aRequest
+				at: 'claudeCodeOptions' put: {'strictMcpConfig' -> true} asDictionary;
+				at: 'nonStrictDeliveryLabel' put: GtLRunMcpDelivery formLabel ].
 	(GtLWindowChoice closestTo: aWorkSession spec) opensAWorldAtStart
 		ifFalse: [ aRequest at: 'worldTimeoutSeconds' put: 0 ].
 	^ aRequest
@@ -720,9 +666,29 @@ GtLAcpLaunchMode >> resumeLineFor: aConversation in: aWorkSession [
 	^ super resumeLineFor: aConversation in: aWorkSession
 ]
 
+{ #category : 'launching' }
+GtLAcpLaunchMode >> sendPrompt: aString to: aRun in: aWorkSession [
+	"The live ACP session gets the prompt, and the run is marked prompted."
+
+	| anAnswer |
+	anAnswer := self
+			evaluate: (self promptSourceFor: aRun prompt: aString)
+			in: aWorkSession.
+	anAnswer = 'sent' ifFalse: [ self error: anAnswer asString ].
+	aRun
+		consume: ((GtLAgentEvent
+				launchId: aRun launchId
+				kind: #prompted
+				time: aWorkSession now)
+				detail: 'prompted from the workbench';
+				data: {'prompt' -> aString} asDictionary;
+				yourself).
+	^ 'sent to the ACP session of run ' , aRun launchId
+]
+
 { #category : 'accessing' }
 GtLAcpLaunchMode >> sessionPropertiesOf: aWorkSession [
-	"A run that has not ended has a live ACP session in the session image; the expander asks it in the background."
+	"A run that has not ended has a live ACP session in the agent image; the expander asks it in the background."
 
 	^ (aWorkSession currentRun notNil and: [ aWorkSession currentRun hasEnded not ])
 		ifTrue: [ GtLAcpSessionProperties workSession: aWorkSession ]
@@ -737,13 +703,42 @@ GtLAcpLaunchMode >> setsAsideOtherTranscriptsOfAContinuedConversation [
 ]
 
 { #category : 'launching' }
-GtLAcpLaunchMode >> startExpressionFor: aRun in: aWorkSession [
+GtLAcpLaunchMode >> start: aRun in: aWorkSession [
+	"Starts the ACP session in the agent image; answers what the step says. Claude Code options the image cannot pass are left out of the request, and the answer says that the run is not strict. A Codex conversation is continued by resume when the image's gt4llm can, asked before the start; otherwise the request says it is continued by load, and the answer says so."
+
+	| aRequest theNotes |
+	aRequest := self startRequestFor: aRun in: aWorkSession.
+	theNotes := OrderedCollection new.
+	((aRequest includesKey: 'claudeCodeOptions')
+		and: [ (self imageReadsClaudeCodeOptionsIn: aWorkSession) not ])
+		ifTrue: [ aRequest removeKey: 'claudeCodeOptions'.
+			aRun beNotStrict.
+			theNotes add: self notStrictNote ].
+	((aRequest at: 'client' ifAbsent: [ nil ]) = 'GtLACPCodexClient'
+		and: [ (aRequest at: 'resume' ifAbsent: [ nil ]) notNil
+				and: [ (self imageResumesAcpSessionsIn: aWorkSession) not ] ])
+		ifTrue: [ aRequest at: 'codexContinuesBy' put: 'load'.
+			theNotes add: self continuedByLoadNote ].
+	^ (self evaluate: (self startExpressionOf: aRequest) in: aWorkSession) asString
+		, (String
+				streamContents: [ :aStream | theNotes do: [ :each | aStream nextPutAll: '; ' , each ] ])
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> startExpressionOf: aRequest [
+	^ 'GtLAcpSessionDriver current startFromSton: '
+		, (STON toString: aRequest) printString
+]
+
+{ #category : 'launching' }
+GtLAcpLaunchMode >> startRequestFor: aRun in: aWorkSession [
+	"The request Prepare launch wrote, with the environment, which is never written to a file."
+
 	| aRequest |
 	aRequest := STONJSON
 			fromString: (self requestFileOf: aRun in: aWorkSession) contents.
 	aRequest at: 'environment' put: (self environmentFor: aRun in: aWorkSession).
-	^ 'GtLAcpSessionDriver current startFromSton: '
-		, (STON toString: aRequest) printString
+	^ aRequest
 ]
 
 { #category : 'launching' }

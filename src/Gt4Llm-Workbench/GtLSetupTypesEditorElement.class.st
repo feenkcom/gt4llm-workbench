@@ -1,5 +1,7 @@
 "
-I am the value of a setup types setting in the workbench's Settings view (for Claude Code, the Claude settings the workbench can write for a session): one checkbox per type the agent kind knows. A click changes the setting at once; a refused change (the last type unchecked, a manager without the lease) shows the reason and the boxes go back to the setting's value.
+I am the editor of a setup types setting in the workbench's Settings view: which setup types the New session form offers for one agent kind.
+
+For Claude Code, a setup type is which Claude settings the workbench can write for a work session: None or Bedrock. I show one checkbox per setup type the agent kind knows; a click changes the setting at once ({{gtMethod:GtLWorkbench>>#change:to:}}). A type checked goes last, and the checked types are shown first in the setting's order, since the first one is the type of a new request. A refused change (the last type unchecked, a workbench image that may not write) shows the reason, and the boxes go back to the setting's value.
 "
 Class {
 	#name : 'GtLSetupTypesEditorElement',

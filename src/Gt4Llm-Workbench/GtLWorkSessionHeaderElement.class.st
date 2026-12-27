@@ -1,5 +1,17 @@
 "
-I am the header of the work session tool: the work session at a glance and the operations it allows now, tinted with its world tint. My title row holds the session bar, the title, the status badge, the words the badge does not say (the running tool, waiting for your prompt, the failure, or why the workbench is deactivated; shown only when they fit whole, else the Details line says them, and as a tooltip), the context the conversation uses and, on the right, the frequent operations the status allows, the Lifecycle dropdown and the Actions dropdown. Below it are the collapsed Details and agent session properties expanders, and the progress of the running operation, or of the last one when it failed, with Cancel. The agent is prompted from the Chat tab's composer, not from me.
+I am the header of the work session tool: the work session at a glance, and the operations it allows now.
+
+My title row holds, from the left:
+- the work session's colour bar ({{gtClass:GtLWorkSessionBarElement}}), its title and its status badge ({{gtClass:GtLGlanceStatusBadgeElement}});
+- the words the badge does not say (the running tool, waiting for your prompt, a failure, or why the workbench is deactivated), and the context the conversation uses (a click opens it);
+- on the right, the buttons of the operations a user asks for often ({{gtMethod:GtLWorkSession>>#frequentMenuItems}}), the Lifecycle dropdown and the Actions dropdown.
+
+The two dropdowns are the work session's own actions ({{gtMethod:GtLWorkSession>>#gtLifecycleDropdownFor:}}, {{gtMethod:GtLWorkSession>>#gtActionsDropdownFor:}}), so the header and the inspector offer the same menus. Under the title row come the Details expander ({{gtClass:GtLWorkSessionDetailsExpander}}), the agent session properties expander ({{gtClass:GtLAgentSessionPropertiesExpander}}), and the progress of the running operation, or of the last one when it failed, with Cancel ({{gtClass:GtLOperationProgressElement}}).
+
+- My background is the work session's world tint, the tint of its agent image's worlds.
+- Words beside the badge that do not fit whole are hidden rather than cut, and the Details line says them ({{gtMethod:GtLWorkSessionHeaderElement>>#updateStateReasonVisibility}}).
+- I follow the work session's changes and the workbench's activation and deactivation, with at most one update waiting however many changes come ({{gtClass:TGtLUpdatesOnAnnouncements}}).
+- The agent is prompted from the Chat tab's composer, not from me.
 "
 Class {
 	#name : 'GtLWorkSessionHeaderElement',
@@ -136,7 +148,7 @@ GtLWorkSessionHeaderElement >> isToolbarTopRight [
 GtLWorkSessionHeaderElement >> lifecycleIds [
 	"The kinds the Lifecycle menu offers enabled now; it is built from these actions."
 
-	^ (workSession lifecycleActions select: [ :each | each isAllowed ])
+	^ (workSession lifecycleMenuItems select: [ :each | each isAllowed ])
 		collect: [ :each | each key ]
 ]
 
@@ -204,11 +216,11 @@ GtLWorkSessionHeaderElement >> repaints [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> shownOperation [
-	"The running operation, or the last one when it failed, so its failure stays visible until the next operation."
+	"The running operation, or the last one when it ended without doing what was asked, so its failure stays visible until the next operation."
 
 	^ workSession queue current
 		ifNil: [ workSession queue lastOperation
-				ifNotNil: [ :anOperation | anOperation isFailed ifTrue: [ anOperation ] ifFalse: [ nil ] ] ]
+				ifNotNil: [ :anOperation | anOperation endedWithoutDoingIt ifTrue: [ anOperation ] ifFalse: [ nil ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -296,7 +308,7 @@ GtLWorkSessionHeaderElement >> updateStateReasonVisibility [
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateToolbar [
 	toolbar removeAllItems.
-	workSession frequentActions
+	workSession frequentMenuItems
 		do: [ :each | toolbar addItem: (self newButtonFor: each) ]
 ]
 

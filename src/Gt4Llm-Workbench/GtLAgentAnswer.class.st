@@ -1,5 +1,9 @@
 "
-I am the agent's latest answer in a conversation: its Markdown text, when it was written, and the turn it ends (nil when only the run's Stop hook reported it, before the transcript was read). The work session answers me as lastAnswer for its views and its header. An answer without text (none) says that the agent has not answered yet.
+I am the agent's last answer in a conversation: its Markdown text, when it was written, and the turn it ends.
+
+The conversation decides me ({{gtMethod:GtLAgentConversation>>#lastAnswer}}), and the work session answers me as its last answer ({{gtMethod:GtLWorkSession>>#lastAnswer}}). I am the one source for the Last answer view, the card, the Chat and the workbench tools. My turn is nil when the answer comes from the run's event (a Stop hook, an ACP turn end) before the transcript shows it. An answer without text ({{gtMethod:GtLAgentAnswer class>>#none}}) says that the agent has not answered yet.
+
+My class side turns Markdown into one line of plain text for previews and comparisons ({{gtMethod:GtLAgentAnswer class>>#plainTextOf:}}).
 "
 Class {
 	#name : 'GtLAgentAnswer',

@@ -1,6 +1,14 @@
 "
-I am the conversations an agent keeps in its own store, outside any work session, that a new work session of that agent can continue, also when the folder they ran in is gone. I read them through the workbench's scheduler, never in the UI process, each on its own, so that one that cannot be read is a read problem and the others are listed; the latest first, then by id, as gt4llm's session stores sort their sessions; when a read ends I announce GtLContinuableConversationsChanged.
-My Spotter searches them by title, id and recorded folder, and finds a pasted id that the last read did not list (gtSearchByTitleFor: and the searches next to it); the New session form opens it from its Continue a conversation… button. My Conversations view lists them; a row opens the New session form continuing it, or the work session that has it. My subclasses read a store: GtLClaudeFolderConversations a Claude folder, GtLCodexHomeConversations a Codex home; the workbench keeps one of them per store.
+I am the conversations that an agent keeps in its own store, outside any work session.
+
+A new work session of that agent can continue one of them, even when the folder it ran in is gone.
+
+My subclasses each read one kind of store through gt4llm's session reading layer: {{gtClass:GtLClaudeFolderConversations}} reads a Claude folder and {{gtClass:GtLCodexHomeConversations}} a Codex home. The workbench keeps one of me per store, and the agent kind gives it to a request ({{gtMethod:GtLAgentKind>>#continuableConversationsFor:}}). Each conversation is a {{gtClass:GtLConversationToContinue}}.
+
+- I read in the background, through the workbench's scheduler, and never in the UI process. Asking for my conversations starts the first read ({{gtMethod:GtLAgentConversationStore>>#conversations}}).
+- I read each conversation on its own, so one that cannot be read becomes a read problem and the others are still listed. They are listed latest first, then by id. When a read ends, I announce {{gtClass:GtLContinuableConversationsChanged}}.
+- My Conversations view lists them. A row opens the New session form continuing that conversation, or the work session that already has it.
+- My Spotter searches them by title, id and recorded folder. It also finds a pasted id that the last read did not list ({{gtMethod:GtLAgentConversationStore>>#gtSearchByPastedIdFor:}}). The New session form opens this Spotter from its Continue a conversation… button.
 "
 Class {
 	#name : 'GtLAgentConversationStore',
@@ -250,7 +258,7 @@ GtLAgentConversationStore >> printOn: aStream [
 
 { #category : 'reading' }
 GtLAgentConversationStore >> read [
-	"In the caller's process, once over the store; what cannot be read is a read problem and the others are listed. The latest first, as gt4llm's session stores sort their sessions (GtLACPExternalSessionStore>>#sessions), then by id."
+	"In the caller's process, once over the store; what cannot be read is a read problem and the others are listed. The latest first, as gt4llm's session stores sort their sessions (GtLSessionStore>>#sessions), then by id."
 
 	| theProblems |
 	theProblems := OrderedCollection new.
@@ -275,7 +283,7 @@ GtLAgentConversationStore >> readConversationsNoting: theProblems [
 
 { #category : 'reading' }
 GtLAgentConversationStore >> readInBackground [
-	"Through the workbench's scheduler: a background process in the manager, the caller's in the examples. A Refresh asked during a read reads again after it; a failed read leaves the last list (or none), so showing it starts no read again."
+	"Through the workbench's scheduler: a background process in the workbench image, the caller's in the examples. A Refresh asked during a read reads again after it; a failed read leaves the last list (or none), so showing it starts no read again."
 
 	| aBlock aProcess |
 	isReading ifTrue: [ ^ rereads := true ].

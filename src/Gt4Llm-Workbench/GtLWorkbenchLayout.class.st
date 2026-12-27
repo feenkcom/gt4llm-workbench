@@ -1,12 +1,16 @@
 "
-I know where a workbench keeps its files, so that the folder structure is defined in one place: sessions/, agents/, downloads/, exports/, registry/, measurements/, backups/ and trash/ under the root, its files (settings.json, manager.lock, categories.json, journal.jsonl), and the manager's own agent folder outside the root. A client may give another default root with a class-side method marked <gtLWorkbenchLayout: n> of a higher n; the image's workbench may be on another root still (GtLWorkbenchRootChoice), with my other names (withRoot:).
+I name the folders and files of a workbench under its root, so that the structure of the root is defined in one place.
+
+Under the root: `sessions/` (one folder per work session, with its `session.json`), `creating/`, `agents/`, `downloads/`, `exports/`, `registry/`, `measurements/`, `logs/`, `backups/` and `trash/`, and the files `settings.json`, `lease.lock`, `categories.json` and `journal.jsonl`. The workbench agent's folder is outside the root ({{gtMethod:GtLWorkbenchLayout>>#workbenchAgentFolder}}).
+
+{{gtMethod:GtLWorkbenchLayout class>>#current}} is the layout of the code: the class-side method with the highest `<gtLWorkbenchLayout: n>`, whose default root is `~/gt/workbench`; a client package adds one with a higher n. The image's workbench may still be on another root ({{gtClass:GtLWorkbenchRootChoice}}), with the same names ({{gtMethod:GtLWorkbenchLayout>>#withRoot:}}). Paths kept in records resolve on the file system of my root ({{gtMethod:GtLWorkbenchLayout>>#fileAt:}}), so a workbench on a memory file system never touches the disk.
 "
 Class {
 	#name : 'GtLWorkbenchLayout',
 	#superclass : 'Object',
 	#instVars : [
 		'root',
-		'managerAgentFolder',
+		'workbenchAgentFolder',
 		'sessionsFolderName'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
@@ -60,6 +64,13 @@ GtLWorkbenchLayout >> createExclusively: aDirectory [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchLayout >> creatingDirectory [
+	"A Create makes the folder of its work session here, under the session's name, and renames it into the sessions folder once its session.json is written: no session folder is ever seen without its descriptor."
+
+	^ root / 'creating'
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchLayout >> descriptorFileIn: aSessionDirectory [
 	^ aSessionDirectory / GtLWorkSessionDescriptor fileName
 ]
@@ -94,8 +105,8 @@ GtLWorkbenchLayout >> folderLike: aFileReference for: aNameForm [
 ]
 
 { #category : 'testing' }
-GtLWorkbenchLayout >> hasDefaultManagerAgentFolder [
-	^ managerAgentFolder isNil
+GtLWorkbenchLayout >> hasDefaultWorkbenchAgentFolder [
+	^ workbenchAgentFolder isNil
 ]
 
 { #category : 'testing' }
@@ -117,20 +128,14 @@ GtLWorkbenchLayout >> journalFile [
 
 { #category : 'accessing' }
 GtLWorkbenchLayout >> leaseFile [
-	^ root / 'manager.lock'
+	^ root / 'lease.lock'
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchLayout >> managerAgentFolder [
-	"Outside the root. By default under the home, for the root of the code's layout; a layout moved to another root has its own beside that root (withRoot:)."
+GtLWorkbenchLayout >> logsDirectory [
+	"The workbench image's Beacon log files; nothing of the workbench deletes them."
 
-	^ managerAgentFolder
-		ifNil: [ FileLocator home asFileReference / 'gt' / 'Claude-manager' ]
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchLayout >> managerAgentFolder: aDirectory [
-	managerAgentFolder := aDirectory
+	^ root / 'logs'
 ]
 
 { #category : 'accessing' }
@@ -189,11 +194,24 @@ GtLWorkbenchLayout >> trashDirectory [
 
 { #category : 'copying' }
 GtLWorkbenchLayout >> withRoot: aDirectory [
-	"The same names on another root. Its manager agent folder is beside that root (Claude-manager-<root name>), since the manager agent's .mcp.json names one manager's port: two managers on two roots never share it. The same root answers myself."
+	"The same names on another root. Its workbench agent folder is beside that root (Claude-workbench-<root name>), since the workbench agent's .mcp.json names one workbench image's port: two workbench images on two roots never share it. The same root answers myself."
 
 	aDirectory = root ifTrue: [ ^ self ].
 	^ self copy
 		root: aDirectory;
-		managerAgentFolder: aDirectory parent / ('Claude-manager-' , aDirectory basename);
+		workbenchAgentFolder: aDirectory parent / ('Claude-workbench-' , aDirectory basename);
 		yourself
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> workbenchAgentFolder [
+	"Outside the root. By default under the home, for the root of the code's layout; a layout moved to another root has its own beside that root (withRoot:)."
+
+	^ workbenchAgentFolder
+		ifNil: [ FileLocator home asFileReference / 'gt' / 'Claude-workbench' ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> workbenchAgentFolder: aDirectory [
+	workbenchAgentFolder := aDirectory
 ]

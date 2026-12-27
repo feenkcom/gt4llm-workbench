@@ -1,5 +1,12 @@
 "
-I am the status of a work session now, derived from the monitor's facts, the running operation and the spec's capabilities, so that every view, gate and tool reads the same answer. I hold its state (a row of the state table, GtLWorkSessionState) with its reason, its agent state (#none, #working, #needsPermission, #waitingForYou, #unknown, #launchFailed or #ended) and the gates: which operation is allowed and why not. The glance badge (GtLGlanceStatus) is derived from me. When the last probe of the work session failed my facts are old: isStale says so and staleReason says why.
+I am the status of a work session: its state, its agent's state and which operations it allows, derived from the monitor's last facts.
+
+I am made from the facts ({{gtClass:GtLWorkSessionFacts}}), the operation that holds the work session, the spec's capabilities and the operation registry ({{gtMethod:GtLWorkSession>>#status}}), so that every view, gate and workbench tool reads the same answer. I hold:
+- the state ({{gtClass:GtLWorkSessionState}}) with its reason;
+- the agent state: #none, #working, #needsPermission, #waitingForYou, #unknown, #launchFailed or #ended ({{gtMethod:GtLWorkSessionStatus>>#deriveAgentState}});
+- the gates: which operation kinds are allowed and why the others are refused ({{gtMethod:GtLWorkSessionStatus>>#allows:}}, my Gates view).
+
+Scripts compare me with the keys the waits take: {{gtMethod:GtLWorkSessionStatus>>#isInState:}}, isInAgentState: and isInState:agentState:, as {{gtMethod:GtLWorkSession>>#waitUntilState:within:}} does. When the last probe failed my facts are older than they look: {{gtMethod:GtLWorkSessionStatus>>#isStale}} says so and staleReason says why. The badge a user sees at a glance ({{gtClass:GtLGlanceStatus}}) is derived from me.
 "
 Class {
 	#name : 'GtLWorkSessionStatus',
@@ -75,8 +82,15 @@ GtLWorkSessionStatus >> allows: anOperationKind [
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> busyReason [
-	"Busy comes first: a work session being created has no facts yet, and its running step is the best now line."
+	"Busy comes first: a work session being created has no facts yet, and its running step is the best now line. An operation read back from another workbench image runs there, or may: the runner's words."
 
+	busyOperation state = #runningElsewhere
+		ifTrue: [ ^ busyOperation label , ' still runs in another workbench image ('
+				, busyOperation id , ')' ].
+	busyOperation state = #livenessUnknown
+		ifTrue: [ ^ 'cannot tell whether ' , busyOperation label
+				, ' still runs in another workbench image (' , busyOperation id
+				, '): the lease holder is not known yet' ].
 	^ busyOperation currentStep
 		ifNil: [ busyOperation label ]
 		ifNotNil: [ :aStep | busyOperation label , ': ' , aStep label ]
@@ -221,7 +235,7 @@ GtLWorkSessionStatus >> imageLabel [
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> incompleteReason [
-	"Why the installation is not complete: how this manager's latest Create ended (cancelled or interrupted, at its step), else that there is no complete installation."
+	"Why the installation is not complete: how this workbench image's latest Create ended (cancelled or interrupted, at its step), else that there is no complete installation."
 
 	^ (capabilities at: #endedCreation ifAbsent: [ nil ])
 		ifNil: [ 'no complete installation' ]
@@ -381,10 +395,10 @@ GtLWorkSessionStatus >> state: aState reason: aString [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionStatus >> workingTurnText [
-	"What the turn the agent works on says: that it works, or waits for your permission in the middle of its work."
-
-	^ agentState = #needsPermission
-		ifTrue: [ 'waiting for your permission' ]
-		ifFalse: [ 'working…' ]
+GtLWorkSessionStatus >> withoutBusyOperation [
+	^ self class
+		facts: facts
+		busy: nil
+		capabilities: capabilities
+		registry: registry
 ]

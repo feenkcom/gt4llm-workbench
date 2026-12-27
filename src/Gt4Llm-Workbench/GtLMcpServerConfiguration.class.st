@@ -1,9 +1,20 @@
 "
-I am one MCP server an agent of a work session gets: its name, and the entry each agent needs for it, Claude Code's (--mcp-config), the ACP adapter's (session/new) and Codex's (a table of .codex/config.toml), or why one of them cannot carry me (acpRefusalReasonFor:, codexRefusalReason; the delivery of the agent asks, GtLMcpDelivery>>#problemsOfMcpServers:in:). Values of secrets are never stored: an entry refers to a variable of the agent environment as ${NAME}, and the names I refer to join the agent environment. Clients add server kinds (a class-side formLabel) or known servers with a fixed configuration (a class-side default with <gtLWorkbenchKnownMcpServer: n>) as my subclasses.
+I am one MCP server that the agent of a work session gets: a name, and the entry each agent needs for it.
+
+I give three entries, which my Configuration view shows:
+- Claude Code's entry for its MCP configuration, the run's --mcp-config file or the folder's .mcp.json ({{gtMethod:GtLMcpServerConfiguration>>#claudeEntryIn:}});
+- the ACP adapter's entry of the session/new request ({{gtMethod:GtLMcpServerConfiguration>>#acpEntryIn:}});
+- Codex's table of .codex/config.toml ({{gtMethod:GtLMcpServerConfiguration>>#codexEntryIn:}}).
+
+I also say why ACP or Codex cannot carry me ({{gtMethod:GtLMcpServerConfiguration>>#acpRefusalReasonFor:}}, codexRefusalReason); the MCP delivery asks it for each server ({{gtMethod:GtLMcpDelivery>>#problemsOfMcpServers:in:}}). The agent names my tools `mcp__<name>__<tool>`.
+
+Values of secrets are never stored: a value refers to a variable of the agent environment as ${NAME}, a literal value under a name that looks like a secret's is a problem, and the variables I refer to are passed on to the agent ({{gtMethod:GtLWorkbench>>#agentEnvironmentEntriesFor:}}).
+
+My subclasses are the kinds of server: {{gtClass:GtLAgentImageMcpServer}} (the agent image's own), {{gtClass:GtLHttpMcpServer}} and {{gtClass:GtLStdioMcpServer}}. A client adds a kind that the New session form offers with a class-side formLabel marked `<gtLWorkbenchFormChoice: n>`, or a known server with a fixed configuration, which the form lists with a checkbox, with a class-side default marked `<gtLWorkbenchKnownMcpServer: n>` ({{gtMethod:GtLWorkbench>>#knownMcpServers}}).
 "
 Class {
 	#name : 'GtLMcpServerConfiguration',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'name'
 	],
@@ -43,7 +54,7 @@ GtLMcpServerConfiguration class >> enabledFor: aSpec [
 { #category : 'servers' }
 GtLMcpServerConfiguration class >> imageServersOf: aSpec [
 	^ (aSpec services select: [ :each | each isMcp ])
-		collect: [ :each | GtLSessionImageMcpServer service: each ]
+		collect: [ :each | GtLAgentImageMcpServer service: each ]
 		as: Array
 ]
 
@@ -258,7 +269,7 @@ GtLMcpServerConfiguration >> isEnabledIn: aSpec [
 ]
 
 { #category : 'testing' }
-GtLMcpServerConfiguration >> isServedByTheSessionImage [
+GtLMcpServerConfiguration >> isServedByTheAgentImage [
 	^ false
 ]
 

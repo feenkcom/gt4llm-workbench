@@ -1,5 +1,17 @@
 "
-I am an agent kind that is a coding agent's command-line program: I hold its own settings (a GtLAgentSettings subclass), which become the flags and ACP entries of a launch, and its setup (one of the setup types under my subclass's setupTypeRoot: Claude Code's Claude settings type or Codex's sign-in type), which the workbench offers by the setting setupTypesSettingKey. What runs the same for each such agent is here: completing the setup, the notes of one no longer offered, the command lines of a launch and their records; my subclasses say what their agent reads and writes.
+I am the agent kind of a coding agent's command-line program, such as Claude Code or Codex.
+
+I hold the agent's own settings (a {{gtClass:GtLAgentSettings}} subclass, #settingsClass), which become the flags and ACP entries of a launch, and its setup type (#setup), one of the classes under my subclass's setupTypeRoot: the Claude settings type of Claude Code, the sign-in type of Codex. A profile's template has no setup type; a request gives me the first one the workbench offers ({{gtMethod:GtLCodingAgentKind>>#completeIn:environment:}}). A setup type that a profile, a script or a work session keeps stays valid when the workbench does not offer it, with a note.
+
+What runs the same for every coding agent is here: completing the setup, its notes and problems, the form sections of the agent and its model, and putting the command line together. Every coding agent can run in a terminal and through ACP.
+
+To add a coding agent, subclass me and give (read {{gtClass:GtLClaudeCodeAgentKind}} and {{gtClass:GtLCodexAgentKind}} beside this list):
+- on the class side: a jsonType (my name in session.json), a formLabel with `<gtLWorkbenchFormChoice:>` so that the New session form offers me, and the setup types (setupTypeRoot, defaultSetupTypes);
+- the settings class (a {{gtClass:GtLAgentSettings}} subclass), the form section (formSectionId, formFieldClass) and the MCP delivery (mcpDelivery);
+- the command line ({{gtMethod:GtLCodingAgentKind>>#commandLineFor:conversation:in:continuing:typing:}}) and defaultExecutable, what the agent reads in its folder and what the workbench adds there (configurationContributionsIn:), and how a folder is trusted (trust:in:, untrust:in:);
+- the ACP adapter that runs the agent (acpAdapter, acpClientClassName);
+- the transcripts: where one is (transcriptFileFor:in:) and its reader ({{gtMethod:GtLAgentKind>>#entryReaderFor:}}), a gt4llm {{gtClass:GtLSessionEntryReader}} on a {{gtClass:GtLSessionDecoder}} of the agent's format; {{gtClass:GtLAgentActivityBuilder}} says how a third format fits;
+- optionally: the hook events (installedHookEvents, eventKindOfHookNamed:data:) and the conversations a new work session can continue (continuableConversationsFor:, importConversation:into:).
 "
 Class {
 	#name : 'GtLCodingAgentKind',
@@ -87,11 +99,75 @@ GtLCodingAgentKind >> fillEvent: anAgentEvent fromRecord: aDictionary [
 		conversationId: (aDictionary at: 'session_id' ifAbsent: [ nil ])
 ]
 
+{ #category : 'form' }
+GtLCodingAgentKind >> formFieldClass [
+	"The field element of my agent's section in the request form."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'form' }
+GtLCodingAgentKind >> formSectionId [
+	^ self subclassResponsibility
+]
+
+{ #category : 'form' }
+GtLCodingAgentKind >> formSectionsFor: aForm [
+	"The summaries ask the request's kind: a form keeps its sections while the agent stays of my kind, through another profile too."
+
+	| aField |
+	aField := self formFieldClass onChange: [ aForm refresh ].
+	^ {GtLAgentFormSection
+			id: self formSectionId
+			title: self label
+			content: aField
+			field: aField
+			summary: [ :aRequest | aRequest agentKind setupFormSummaryOf: aRequest ].
+		GtLAgentFormSection
+			id: #model
+			title: 'Model'
+			content: aField settingsPane
+			field: aField
+			summary: [ :aRequest | aRequest agentKind settings summaryTextFor: aRequest agentKind setup ]}
+]
+
 { #category : 'views' }
 GtLCodingAgentKind >> inspectableSetupFor: aSpec in: aWorkbench [
 	"What a work session's Overview and header open for my setup."
 
 	^ setup
+]
+
+{ #category : 'accessing' }
+GtLCodingAgentKind >> mcpDelivery [
+	"How the run's MCP servers reach my agent (GtLMcpDelivery), a default of my kind unless chosen."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'mcp' }
+GtLCodingAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
+	"The deliveries made for my agent, as aLaunchMode tells them apart."
+
+	^ aLaunchMode
+		mcpDeliveryChoicesFrom: (self mcpDeliveryClasses
+				collect: [ :each | each new formChoice -> each formLabel ])
+]
+
+{ #category : 'converting' }
+GtLCodingAgentKind >> mcpDeliveryFrom: aRecord [
+	| aDelivery |
+	aDelivery := GtLMcpDelivery fromSpecDictionary: aRecord.
+	(aDelivery isResolved not
+		or: [ self class includesBehavior: aDelivery class agentKindClass ])
+		ifTrue: [ ^ aDelivery ].
+	^ (GtLUnresolvedRecord
+		dictionary: aRecord
+		role: GtLMcpDelivery jsonRole
+		reason: #unreadable)
+		readError: 'it is a delivery of ' , aDelivery class agentKindClass new label , ', not of '
+				, self label;
+		yourself
 ]
 
 { #category : 'initialization' }
@@ -183,6 +259,13 @@ GtLCodingAgentKind >> setup: aSetup [
 	setup := aSetup
 ]
 
+{ #category : 'form' }
+GtLCodingAgentKind >> setupFormSummaryOf: aRequest [
+	"The summary of my agent's section in the form of aRequest."
+
+	^ self subclassResponsibility
+]
+
 { #category : 'setup types' }
 GtLCodingAgentKind >> setupShortTextFor: aSpec in: aWorkbench [
 	^ setup shortLabel
@@ -214,10 +297,10 @@ GtLCodingAgentKind >> setupTypeTextIn: aWorkbenchOrNil [
 ]
 
 { #category : 'command lines' }
-GtLCodingAgentKind >> shellPrefix [
+GtLCodingAgentKind >> shellPrefixIn: aShell [
 	^ setup
 		ifNil: [ '' ]
-		ifNotNil: [ setup shellPrefixWith: self environmentEntries ]
+		ifNotNil: [ setup shellPrefixWith: self environmentEntries in: aShell ]
 ]
 
 { #category : 'launching' }
@@ -229,6 +312,13 @@ GtLCodingAgentKind >> shellWord: aString in: aShell [
 				allSatisfy: [ :each | each isAlphaNumeric or: [ '-_.' includes: each ] ] ])
 		ifTrue: [ aString ]
 		ifFalse: [ aShell quoted: aString ]
+]
+
+{ #category : 'accessing' }
+GtLCodingAgentKind >> subRecords [
+	^ {self settings.
+		setup.
+		self mcpDelivery} reject: [ :each | each isNil ]
 ]
 
 { #category : 'printing' }

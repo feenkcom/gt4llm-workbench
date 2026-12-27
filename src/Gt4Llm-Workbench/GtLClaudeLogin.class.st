@@ -1,5 +1,9 @@
 "
-I am a login of Claude Code into the Claude folder the agent of a spec runs with (GtLWorkSessionRequest>>#claudeLogin): a script under the workbench's root that runs the claude of the spec's agent kind with that folder (CLAUDE_CONFIG_DIR only for a folder other than Claude's default) and the agent's HOME, in a terminal of the workbench's terminal application, where the user types /login once. The folder is shared by the work sessions that use it. The New session form offers me for None, the setup that writes no Claude settings, on any folder, and the workbench's actions menu for the manager agent on the same terms (GtLManagerAgent>>#claudeLogin); Bedrock has no login.
+I am the login of Claude Code into the Claude folder the agent of a spec runs with.
+
+{{gtMethod:GtLClaudeLogin>>#open}} writes a script under the workbench's root (claude-logins) and runs it in a terminal of the workbench's terminal application, where the user types /login once. The script runs the claude executable of the spec's agent kind with the agent's HOME and, for a folder other than Claude's default, CLAUDE_CONFIG_DIR, so the login lands in the folder the work sessions use whatever the terminal's own HOME or shell profile say. The folder is shared by the work sessions that use it. I do not check whether the login worked: the user sees it in the terminal.
+
+A request gives me for the form's Log in ({{gtMethod:GtLWorkSessionRequest>>#claudeLogin}}), and the workbench agent for the workbench's actions menu ({{gtMethod:GtLWorkbenchAgent>>#claudeLogin}}); both offer me only for a setup that offers a login: None, never Bedrock. My Script view shows what the terminal runs.
 "
 Class {
 	#name : 'GtLClaudeLogin',
@@ -53,9 +57,10 @@ GtLClaudeLogin >> gtScriptFor: aView [
 GtLClaudeLogin >> open [
 	"No check of the login state: the user sees it in the terminal."
 
-	self directory ensureCreateDirectory.
-	(GtLAtomicFile on: self scriptFile) write: self scriptText.
-	workbench environment processRunner
+	workbench environment host
+		ensureFolder: self directory;
+		write: self scriptText to: self scriptFile.
+	workbench environment host processes
 		spawnDetached: (workbench terminalApplication
 				commandToOpen: self scriptFile
 				titled: 'Claude login: ' , self folderName
@@ -79,20 +84,15 @@ GtLClaudeLogin >> scriptFile [
 
 { #category : 'accessing' }
 GtLClaudeLogin >> scriptText [
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: '#!/bin/sh';
-				lf;
-				nextPutAll: 'echo ';
-				nextPutAll: (GtLCommand
-						shellQuoted: 'Type /login to log Claude Code in to ' , self folderName);
-				lf;
-				nextPutAll: 'exec ';
-				nextPutAll: (self agentKind setup
-						shellPrefixWith: self agentKind environmentEntries , self sessionEntries);
-				nextPutAll: (GtLCommand shellQuoted: self agentKind executable);
-				lf ]
+	"The login script in the host's shell (GtLShellDialect>>loginScriptSaying:running:)."
+
+	| aShell |
+	aShell := workbench environment host shell.
+	^ aShell
+		loginScriptSaying: 'Type /login to log Claude Code in to ' , self folderName
+		running: (self agentKind setup
+				shellPrefixWith: self agentKind environmentEntries , self sessionEntries
+				in: aShell) , (aShell quoted: self agentKind executable)
 ]
 
 { #category : 'accessing' }

@@ -1,5 +1,7 @@
 "
-I make the links of a copy plan through the process runner: a symbolic link per linked entry, and a tree of folders with a link per file for entries linked file by file. Windows needs junctions and hard links instead.
+I make the links of a copy of an installation: a symbolic link for a linked entry, and a tree of real folders with a link per file for an entry linked file by file.
+
+The copy image source asks me for the entries its copy plan links ({{gtMethod:GtLCopyInstallationImageSource>>#link:for:step:}}). A link always points at the real target, never at another link, so it does not dangle when another work session that held a link goes ({{gtMethod:GtLLinkMaker>>#link:to:for:}}). The host makes each link (its files service's link command, run by its processes service), and a link that cannot be made fails the step with the command's error.
 "
 Class {
 	#name : 'GtLLinkMaker',
@@ -14,14 +16,10 @@ GtLLinkMaker >> link: aLink to: aSource for: aWorkSession [
 	"A link points at the real target, never at a link: a link into another session's link would dangle when that session goes."
 
 	| aTarget aResult |
-	aLink parent ensureCreateDirectory.
-	aTarget := aWorkSession environment processRunner realPathOf: aSource.
-	aResult := aWorkSession environment processRunner
-			runShort: (GtLCommand
-					executable: '/bin/ln'
-					arguments: {'-s'.
-							aTarget fullName.
-							aLink fullName}).
+	aWorkSession environment host ensureFolder: aLink parent.
+	aTarget := aWorkSession environment host files realPathOf: aSource.
+	aResult := aWorkSession environment host processes
+			runShort: (aWorkSession environment host files linkCommandOf: aLink to: aTarget).
 	aResult isSuccess
 		ifFalse: [ self
 				error: 'could not link ' , aLink fullName , ' to ' , aTarget fullName , ': '
@@ -55,7 +53,7 @@ GtLLinkMaker >> linkTree: aSource at: aTarget for: aWorkSession [
 				to: aSource
 				for: aWorkSession.
 			^ 1 ].
-	aTarget ensureCreateDirectory.
+	aWorkSession environment host ensureFolder: aTarget.
 	^ aSource children
 		inject: 0
 		into: [ :aSum :each | 

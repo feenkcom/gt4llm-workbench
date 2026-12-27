@@ -1,5 +1,11 @@
 "
-I am the root of the Agent Workbench and its programmatic API: I create, list, stop and delete work sessions, each with its own GT image and agent, under one root folder. My API answers operations, never remote results, and every mutating call goes through the work session's operation queue, so that the UI, scripts and MCP tools act the same way. I hold the layout, the profiles, the catalog of work sessions, the environment (the seams to the outside world), the port allocator, the settings and the monitor. Scripts get the image's own workbench from GtLWorkbenchActivation workbench, which says why when there is none, and copy their scripts from GtLWorkbenchScriptingExamples; examples build their own workbench (root:environment:).
+I am the Agent Workbench: the root object and the API of the work sessions kept under one root folder.
+
+A work session is one task with its own GT image (its agent image) and its own coding agent. I create work sessions from a request ({{gtMethod:GtLWorkbench>>#newRequest}}, {{gtMethod:GtLWorkbench>>#create:}}), list those my catalog reads from the root ({{gtMethod:GtLWorkbench>>#workSessions}}, {{gtClass:GtLWorkSessionCatalog}}), and run the operations of the whole workbench: Stop all ({{gtClass:GtLStopAll}}), Delete unused ({{gtMethod:GtLWorkbench>>#deleteUnusedSince:}}) and the change of a setting ({{gtMethod:GtLWorkbench>>#change:to:}}). The operations of one work session (start, stop, prompt, delete) are sent to its {{gtClass:GtLWorkSession}}. My API answers operations, never remote results, so the UI, scripts and the workbench tools act the same way.
+
+I hold the layout of the root ({{gtClass:GtLWorkbenchLayout}}), the profiles new requests start from ({{gtClass:GtLWorkbenchProfile}}), the settings ({{gtClass:GtLWorkbenchSettings}}), my environment, the outside world as parts an example can replace by fakes ({{gtClass:GtLWorkbenchEnvironment}}), the port allocator ({{gtClass:GtLPortAllocator}}), the lease ({{gtClass:GtLWorkbenchLease}}) and the monitor ({{gtClass:GtLWorkbenchMonitor}}). Only the workbench image that holds the lease writes under the root; another one on the same root is read-only and says why ({{gtMethod:GtLWorkbench>>#readOnlyReason}}). My announcer tells open tools what changed ({{gtClass:GtLWorkbenchWorkSessionsChanged}}, {{gtClass:GtLWorkbenchSettingsChanged}}). While I hold the lease and the setting writesBeaconLogs is on, I write a Beacon log of what my operations, the MCP tool calls, the host calls, the lease, the ports and the monitor did to the root's `logs/`, one file `beacon-workbench-<VM session>-<instance>.jsonl` per VM session ({{gtMethod:GtLWorkbench>>#beaconLogFile}}).
+
+Scripts take the image's own workbench from {{gtMethod:GtLWorkbenchActivation class>>#workbench}}, which says why when there is none. A script or an example builds another workbench on a root of its own with {{gtMethod:GtLWorkbench class>>#root:environment:}} and activates it with {{gtMethod:GtLWorkbenchActivation class>>#activate:}}.
 "
 Class {
 	#name : 'GtLWorkbench',
@@ -15,10 +21,9 @@ Class {
 		'announcer',
 		'palette',
 		'lease',
-		'spawnMutex',
-		'capacity',
+		'operationEnvironment',
 		'registry',
-		'managerService',
+		'workbenchToolsService',
 		'builtInProfiles',
 		'lepiterDatabase',
 		'newSessionDraft',
@@ -29,7 +34,7 @@ Class {
 		'foldsInMemory',
 		'categoriesMutex',
 		'continuableConversations',
-		'journal'
+		'beaconLogReaders'
 	],
 	#classVars : [
 		'Default'
@@ -51,6 +56,18 @@ GtLWorkbench class >> defaultIfMade [
 	^ Default
 ]
 
+{ #category : 'operations' }
+GtLWorkbench class >> imageCapacityName [
+	^ 'images'
+]
+
+{ #category : 'quit policy' }
+GtLWorkbench class >> kindsOfTheQuitPolicy [
+	"What a workbench being disabled still admits: Stop all and the shutdowns it runs."
+
+	^ #(#shutdown #stopAll)
+]
+
 { #category : 'instance creation' }
 GtLWorkbench class >> layout: aLayout environment: anEnvironment [
 	^ self new setLayout: aLayout environment: anEnvironment
@@ -58,10 +75,10 @@ GtLWorkbench class >> layout: aLayout environment: anEnvironment [
 
 { #category : 'menu' }
 GtLWorkbench class >> menuGroupNamed: aSymbol [
-	"The groups of the workbench's Actions menu in their order: the sessions, the manager agent, inspection and removal."
+	"The groups of the workbench's Actions menu in their order: the sessions, the workbench agent, inspection and removal."
 
 	| anIndex |
-	anIndex := #(#Sessions #'Manager agent' #Inspection #Removal) indexOf: aSymbol.
+	anIndex := #(#Sessions #'Workbench agent' #Inspection #Removal) indexOf: aSymbol.
 	^ BrMenuItemGroupConfiguration new
 		name: aSymbol;
 		priority: anIndex * 10
@@ -97,26 +114,27 @@ GtLWorkbench class >> useAsDefault: aWorkbench [
 
 { #category : 'actions' }
 GtLWorkbench >> activate [
-	"The entry points (home card, manager tools, manager service, image startup) activate the workbench through GtLWorkbenchActivation>>activatedWorkbench: the lease, the trash sweep, a descriptor scan, the sweep of agent environment files left by ended runs, then the monitor, which probes and reconnects in the background (never in a UI or MCP request process), and the manager service of the settings. One manager per root: while another live manager holds the lease, or while I am deactivated, nothing is activated and the reason is in the monitor's errors, which the workbench tool shows. Answers self; again is harmless."
+	"The entry points (home card, workbench tools, workbench tools service, image startup) activate the workbench through GtLWorkbenchActivation>>activatedWorkbench: the lease, the trash sweep, the folders a cut Create left in creating, a descriptor scan, the sweep of agent environment files left by ended runs, then the monitor, which probes and reconnects in the background (never in a UI or MCP request process), and the workbench tools service of the settings. One workbench image per root: while another live workbench image holds the lease, or while I am deactivated, nothing is activated and the reason is in the monitor's errors, which the workbench tool shows. Answers self; again is harmless."
 
 	monitor isRunning ifTrue: [ ^ self ].
 	self lease acquire ifFalse: [ ^ self noteActivationRefused ].
 	self sweepTrash do: [ :each | monitor noteError: each ].
+	self sweepCreatingFolders do: [ :each | monitor noteError: each ].
 	catalog scan.
 	self sweepAgentEnvironmentFiles do: [ :each | monitor noteError: each ].
 	monitor start.
-	(self mayWrite and: [ settings managerMcpPort notNil ])
-		ifTrue: [ [ self managerService restore ]
+	(self mayWrite and: [ settings workbenchToolsPort notNil ])
+		ifTrue: [ [ self workbenchToolsService restore ]
 				on: Error
 				do: [ :anError | 
 					monitor
-						noteError: 'manager service not restored: ' , anError messageText asString ] ].
+						noteError: 'workbench tools service not restored: ' , anError messageText asString ] ].
 	self announcer announce: (GtLWorkbenchActivated workbench: self)
 ]
 
 { #category : 'accessing' }
 GtLWorkbench >> activityNumberAt: aKey of: aWorkSession [
-	"A number of the current conversation's activity snapshot, which the descriptor keeps across manager restarts; nil before there is one."
+	"A number of the current conversation's activity snapshot, which the descriptor keeps across workbench image restarts; nil before there is one."
 
 	^ (self activitySnapshotOf: aWorkSession)
 		ifNotNil: [ :aSnapshot | aSnapshot at: aKey ifAbsent: [ nil ] ]
@@ -133,8 +151,14 @@ GtLWorkbench >> addCategory: aName [
 	^ self changeCategories: [ :theCategories | theCategories add: aName ]
 ]
 
-{ #category : 'manager' }
-GtLWorkbench >> addManagerToolsTo: aMcpServer [
+{ #category : 'profiles' }
+GtLWorkbench >> addProfile: aProfile [
+	profiles addFirst: aProfile.
+	^ aProfile
+]
+
+{ #category : 'workbench tools' }
+GtLWorkbench >> addWorkbenchToolsTo: aMcpServer [
 	"Uses only tools and addTools:, which release v1.1.721 has too; it lacks GtLMcpServer>>addToolsUnlessServed:. Adding again adds no duplicates."
 
 	| theServedNames |
@@ -144,24 +168,18 @@ GtLWorkbench >> addManagerToolsTo: aMcpServer [
 				reject: [ :each | theServedNames includes: each name ]) asArray
 ]
 
-{ #category : 'profiles' }
-GtLWorkbench >> addProfile: aProfile [
-	profiles addFirst: aProfile.
-	^ aProfile
-]
-
 { #category : 'admitting' }
 GtLWorkbench >> admissionRefusalReasonFor: anOperation [
-	"Read at every admission, from the lease file itself. While I am being deactivated, only shutdowns are admitted: those of the quit policy."
+	"Read at every admission, from the lease file itself. While I am being deactivated, only the operations of my quit policy are admitted (kindsOfTheQuitPolicy). The typed actions name the host intent they need (GtLAction>>#hostIntent), so a plan the host cannot run is refused already when it is made (GtLPlan>>#add:)."
 
-	(self lease isBeingWithdrawn and: [ anOperation kindKey ~= #shutdown ])
-		ifTrue: [ ^ self deactivatingReason ].
+	(self deactivationRefusalOf: anOperation kindKey)
+		ifNotNil: [ :aReason | ^ aReason ].
 	^ self lease refusalReasonAtAdmission
 ]
 
 { #category : 'agent environment' }
 GtLWorkbench >> agentEnvironmentEntriesFor: aSpec [
-	"Every variable an agent of aSpec gets or is denied, with where it comes from. The session's own names come first; the agent kind adds its setup's names, the MCP servers the names their entries refer to as ${NAME}; inherited values are the manager's; the agent kind's settings entries follow, and the names it removes are dropped last: the session's own names may inherit the Bedrock names. The env keys of the agent folder's Claude settings follow, as Claude Code reads them there, not passed. HOME is never the manager image's: unless the session sets it literally, it is the agent home."
+	"Every variable an agent of aSpec gets or is denied, with where it comes from. The session's own names come first; the agent kind adds its setup's names, the MCP servers the names their entries refer to as ${NAME}; inherited values are the workbench image's; the agent kind's settings entries follow, and the names it removes are dropped last: the session's own names may inherit the Bedrock names. The env keys of the agent folder's Claude settings follow, as Claude Code reads them there, not passed. HOME is never the workbench image's: unless the session sets it literally, it is the agent home."
 
 	| anEnvironment theOrigins anAgentKind theInherited theEntries |
 	aSpec agentEnvironment ifNil: [ ^ #() ].
@@ -279,9 +297,9 @@ GtLWorkbench >> announceCategoriesChanged [
 ]
 
 { #category : 'announcing' }
-GtLWorkbench >> announceSessionsChanged [
+GtLWorkbench >> announceWorkSessionsChanged [
 	self announcer
-		announce: (GtLWorkbenchSessionsChanged new
+		announce: (GtLWorkbenchWorkSessionsChanged new
 				workbench: self;
 				yourself)
 ]
@@ -291,11 +309,106 @@ GtLWorkbench >> announcer [
 	^ announcer ifNil: [ announcer := Announcer new ]
 ]
 
+{ #category : 'beacon' }
+GtLWorkbench >> applyBeaconLogSetting [
+	"While I hold my lease, my Beacon log follows writesBeaconLogs: on, my observer emits and appends to beaconLogFile; off, it emits and writes nothing. Without the lease nothing is written under my root. A file that cannot be written is a problem of the observer and stops nothing. Answers my observer, nil before my lease was first taken."
+
+	| anObserver |
+	anObserver := self beaconObserver.
+	self lease state = #held
+		ifFalse: [ anObserver ifNotNil: [ anObserver stopWriting ].
+			^ anObserver ].
+	anObserver ifNil: [ anObserver := self startBeaconObserver ].
+	settings writesBeaconLogs
+		ifTrue: [ anObserver enableEmitting.
+			[ anObserver writeTo: self beaconLogFile ]
+				on: Error
+				do: [ :anError | 
+					anObserver noteProblem: anError.
+					anError return: nil ] ]
+		ifFalse: [ anObserver
+				disableEmitting;
+				stopWriting ].
+	^ anObserver
+]
+
 { #category : 'claude' }
 GtLWorkbench >> awsConfiguration [
 	"The AWS configuration of the agent home, where Bedrock values come from when the workbench sets none."
 
 	^ GtLAwsConfiguration in: self agentHome
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> beaconFilesIn: aWorkSession [
+	"The Beacon files of a work session's logs."
+
+	^ self beaconFilesInFolder: aWorkSession directory
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> beaconFilesInFolder: aSessionFolder [
+	| aLogs |
+	aLogs := aSessionFolder / 'logs'.
+	aLogs exists ifFalse: [ ^ #() ].
+	^ aLogs files
+		select: [ :each | (each basename beginsWith: 'beacon-') and: [ each extension = 'jsonl' ] ]
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> beaconLogFile [
+	"This workbench object's file: one per role, VM session and the instance part of my operation environment's ids (GtLOperationIds>>#instance, which the plans the core makes for me carry; a work session operation's id has none), appended to after an activation again. Two workbench objects of one VM session on one root, such as one that took the other's stale lease over, never write one file."
+
+	^ layout logsDirectory
+		/ ('beacon-workbench-' , self operationVmSession , '-'
+				, self operationEnvironment ids instance , '.jsonl')
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> beaconLogFiles [
+	"Every Beacon log file under my root, the workbench image's and those kept from work sessions, newest first."
+
+	| theDirectory |
+	theDirectory := layout logsDirectory.
+	theDirectory exists ifFalse: [ ^ #() ].
+	^ ((theDirectory allChildren
+		select: [ :each | 
+			each isFile
+				and: [ (each basename beginsWith: 'beacon-') and: [ each extension = 'jsonl' ] ] ])
+		asSortedCollection: [ :a :b | 
+			a modificationTime > b modificationTime
+				or: [ a modificationTime = b modificationTime and: [ a basename >= b basename ] ] ])
+		asArray
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> beaconLogReaders [
+	"A reader per Beacon log file (beaconLogFiles), kept while its file has the size and modification time it had when read, so that the Log view parses again only a file that changed."
+
+	| theOld theReaders |
+	theOld := beaconLogReaders ifNil: [ Dictionary new ].
+	theReaders := Dictionary new.
+	^ self beaconLogFiles
+		collect: [ :each | 
+			| aReader |
+			aReader := theOld
+					at: each fullName
+					ifPresent: [ :anOld | anOld isCurrent ifTrue: [ anOld ] ifFalse: [ nil ] ]
+					ifAbsent: [ nil ].
+			aReader ifNil: [ aReader := GtLBeaconLogReader file: each ].
+			theReaders at: each fullName put: aReader.
+			beaconLogReaders := theReaders.
+			aReader ]
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> beaconObserver [
+	"My Beacon observer (GtLBeaconObserver) in my operation environment, once my lease was taken; nil before."
+
+	operationEnvironment ifNil: [ ^ nil ].
+	^ operationEnvironment observers
+		detect: [ :each | (each isKindOf: GtLBeaconObserver) and: [ each origin == self ] ]
+		ifNone: [ nil ]
 ]
 
 { #category : 'claude' }
@@ -326,13 +439,9 @@ GtLWorkbench >> builtInProfiles [
 
 { #category : 'accessing' }
 GtLWorkbench >> capacity [
-	^ capacity
-]
+	"The running images of my work sessions and the admitted operations that start one, against the settings' maxRunningImages: an operation that starts an image takes a place at admission, in the runner's mutex, and gives it back at its end."
 
-{ #category : 'admitting' }
-GtLWorkbench >> capacityRefusalFor: anOperation [
-	(registry startsImage: anOperation kindKey) ifFalse: [ ^ nil ].
-	^ capacity admit: anOperation
+	^ self operationEnvironment capacityAt: self class imageCapacityName
 ]
 
 { #category : 'accessing' }
@@ -342,10 +451,10 @@ GtLWorkbench >> catalog [
 
 { #category : 'categories' }
 GtLWorkbench >> categories [
-	"Read at each use: the file is the truth, and only the lease holder writes it. While this manager may not write it, the folds shown are the ones it keeps in memory; once it may write, they are forgotten and the file's are shown."
+	"Read at each use: the file is the truth, and only the lease holder writes it. While this workbench image may not write it, the folds shown are the ones it keeps in memory; once it may write, they are forgotten and the file's are shown."
 
 	| theCategories |
-	theCategories := GtLSessionCategories onFile: self layout categoriesFile.
+	theCategories := GtLWorkSessionCategories onFile: self layout categoriesFile.
 	(self refusalToChange: theCategories)
 		ifNil: [ foldsInMemory := nil ]
 		ifNotNil: [ :aReason | theCategories foldsInMemory: foldsInMemory ].
@@ -354,20 +463,29 @@ GtLWorkbench >> categories [
 
 { #category : 'categories' }
 GtLWorkbench >> categoriesMutex [
-	"Made on first use by a workbench built before the mutex existed (code loaded into a running manager)."
+	"Made on first use by a workbench built before the mutex existed (code loaded into a running workbench image)."
 
 	^ categoriesMutex ifNil: [ categoriesMutex := Mutex new ]
 ]
 
 { #category : 'settings' }
 GtLWorkbench >> change: aSetting to: aString [
-	"Answers the reason when the change is refused; only the lease holder writes settings.json. The Settings view updates on a change: a setup type offered or no longer offered brings or hides its settings."
+	"Answers the reason when the change is refused or fails, nil when it is done: a change of a setting is an operation on the workbench target (GtLChangeSettingPlanner); if it is interrupted, its undo sets the old value again. The answer waits for the operation's end, at most the Stop all timeout, so that a settings.json that cannot be written reaches the caller; only the lease holder writes it. The Settings view updates on a change: a setup type offered or no longer offered brings or hides its settings."
 
+	| aPlan anOperation |
 	self mayWrite ifFalse: [ ^ self readOnlyRefusal ].
-	(aSetting set: aString in: settings) ifNotNil: [ :aReason | ^ aReason ].
-	^ self saveSettings
-		ifNil: [ self announcer announce: GtLWorkbenchSettingsChanged new.
-			nil ]
+	aPlan := self
+			workbenchPlanOf: #changeSetting
+			for: (Dictionary new
+					at: 'setting' put: aSetting key asString;
+					at: 'text' put: aString;
+					yourself).
+	aPlan refusal ifNotNil: [ :aReason | ^ aReason ].
+	anOperation := self submitWorkbenchPlan: aPlan.
+	self waitForTheEndOf: anOperation.
+	(anOperation isEnded and: [ anOperation isDone not ])
+		ifTrue: [ ^ anOperation reason ifNil: [ anOperation summary ] ].
+	^ nil
 ]
 
 { #category : 'categories' }
@@ -394,6 +512,32 @@ GtLWorkbench >> changeSettingAt: aSettingKey to: aString [
 		ifNotNil: [ :aSetting | self change: aSetting to: aString ]
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> checkImageStartAllowed [
+	"A deactivated workbench starts no image, also for an operation admitted before (GtLImageController>>#start:)."
+
+	self deactivationReason
+		ifNotNil: [ :aReason | self error: 'no image is started: ' , aReason ]
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> childOperationsOf: anOperation [
+	"The child operations anOperation's steps ran (their outputs childOperation and childOperations), as the runner knows them; a child refused before its admission is only in its step's outputs."
+
+	| theIds |
+	theIds := OrderedCollection new.
+	anOperation outputs keys asSortedCollection
+		do: [ :anIndex | 
+			| theOutputs |
+			theOutputs := anOperation outputs at: anIndex.
+			(theOutputs at: 'childOperation' ifAbsent: [ nil ])
+				ifNotNil: [ :anId | theIds add: anId ].
+			theIds addAll: (theOutputs at: 'childOperations' ifAbsent: [ #() ]) ].
+	^ (theIds
+		collect: [ :each | self operationEnvironment runner operationAt: each ]
+		thenReject: [ :each | each isNil ]) asArray
+]
+
 { #category : 'conversations' }
 GtLWorkbench >> continuableConversationsAt: aKey ifAbsentPut: aBlock [
 	"The lists of conversations an agent kind can continue, one per store (a Claude folder), kept so a store is read once until its Refresh."
@@ -417,20 +561,25 @@ GtLWorkbench >> create: aRequest [
 
 { #category : 'api' }
 GtLWorkbench >> create: aRequest previewed: aCreateOperation [
-	"Submits the operation whose steps were shown (its builder already ran), asked by whoever submits it now. An operation submitted before is refused by a record of its own and stays as it is."
+	"Submits the operation whose steps were shown (its builder already ran), asked by whoever submits it now. An operation submitted before is refused by a record of its own and stays as it is. A plan the host refuses (a step whose intent it has not built) or a request with problems is refused before the catalogue holds its work session: a refused Create adds no row."
 
 	| aQueue theProblems |
 	aCreateOperation isRefused ifTrue: [ ^ aCreateOperation ].
 	aQueue := aCreateOperation workSession queue.
 	(aQueue isNew: aCreateOperation)
 		ifFalse: [ ^ aQueue submit: aCreateOperation gate: [ nil ] ].
+	aCreateOperation plan refusal
+		ifNotNil: [ :aReason | 
+			aCreateOperation refuseUnsubmitted: aReason.
+			^ aCreateOperation ].
 	theProblems := aRequest validate.
 	theProblems
 		ifNotEmpty: [ aCreateOperation
-				refuse: ('; ' join: (theProblems collect: [ :each | each text ])).
+				refuseUnsubmitted: ('; ' join: (theProblems collect: [ :each | each text ])).
 			^ aCreateOperation ].
 	aCreateOperation requestedBy: GtLOperationRequester value.
 	catalog add: aCreateOperation workSession.
+	self ensureRootForTheWorkbenchJournal.
 	^ aQueue submit: aCreateOperation gate: [ nil ]
 ]
 
@@ -445,7 +594,7 @@ GtLWorkbench >> deactivateBecause: aReason [
 { #category : 'activation' }
 GtLWorkbench >> deactivatingReason [
 	self lease isBeingWithdrawn ifFalse: [ ^ nil ].
-	^ 'the workbench is being disabled in this image: only the shutdowns of its quit policy are admitted'
+	^ 'the workbench is being disabled in this image: only the Shut downs of its quit policy are admitted'
 ]
 
 { #category : 'activation' }
@@ -453,14 +602,17 @@ GtLWorkbench >> deactivationReason [
 	^ self lease withdrawalReason ifNil: [ self deactivatingReason ]
 ]
 
-{ #category : 'deprecated' }
-GtLWorkbench >> defaultClaudeConfigDirectory [
-	^ self defaultClaudeFolder
+{ #category : 'operations' }
+GtLWorkbench >> deactivationRefusalOf: aKindKey [
+	(self lease isBeingWithdrawn
+		and: [ (self class kindsOfTheQuitPolicy includes: aKindKey) not ])
+		ifTrue: [ ^ self deactivatingReason ].
+	^ nil
 ]
 
 { #category : 'claude' }
 GtLWorkbench >> defaultClaudeFolder [
-	"The Claude folder a new request for Claude Code and the manager agent start from (the setting claudeFolder): nil for Claude's default."
+	"The Claude folder a new request for Claude Code and the workbench agent start from (the setting claudeFolder): nil for Claude's default."
 
 	^ GtLClaudeFolder storedPathOf: settings claudeFolder home: self agentHome
 ]
@@ -470,10 +622,32 @@ GtLWorkbench >> defaultProfile [
 	^ self profiles first
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> deleteUnusedPlanOf: theWorkSessions since: aDateAndTimeOrNil [
+	| aRequest |
+	aRequest := Dictionary new
+			at: 'workSessions'
+				put: (theWorkSessions collect: [ :each | each id ]) asArray;
+			yourself.
+	aDateAndTimeOrNil
+		ifNotNil: [ aRequest at: 'unusedSince' put: aDateAndTimeOrNil asString ].
+	^ self workbenchPlanOf: #deleteUnused for: aRequest
+]
+
 { #category : 'api' }
 GtLWorkbench >> deleteUnusedSince: aDateAndTime [
-	^ (self unusedSince: aDateAndTime)
-		collect: [ :each | each deleteUnlessItLosesWork ]
+	"Delete unused: one operation on the workbench target whose steps run a Delete of each work session unusedSince: aDateAndTime as its children (GtLDeleteUnusedPlanner). Each child step checks again that its work session was not used since aDateAndTime, and a child that would lose work is refused with what it would lose; the others go on. Answers the operation; its children are childOperationsOf:."
+
+	^ self
+		submitWorkbenchPlan: (self deleteUnusedPlanOf: (self unusedSince: aDateAndTime) since: aDateAndTime)
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> emitBeaconSignal: aSignal [
+	"Through my observer, once my lease was taken; nothing before. Answers aSignal."
+
+	self beaconObserver ifNotNil: [ :anObserver | anObserver emit: aSignal ].
+	^ aSignal
 ]
 
 { #category : 'activation' }
@@ -491,6 +665,16 @@ GtLWorkbench >> endedRunOfEnvironmentFile: aFile [
 	^ nil
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> ensureRootForTheWorkbenchJournal [
+	"Create journals in the workbench journal, the root's journal.jsonl, before its folder step makes the root's first folders: a journal never creates its folder, so the lease holder makes the root here. A root it cannot make leaves the Create refused by its journal."
+
+	self mayWrite ifFalse: [ ^ self ].
+	[ environment host ensureFolder: layout root ]
+		on: Error
+		do: [ :anError | anError return: nil ]
+]
+
 { #category : 'accessing' }
 GtLWorkbench >> environment [
 	^ environment
@@ -499,13 +683,6 @@ GtLWorkbench >> environment [
 { #category : 'form choices' }
 GtLWorkbench >> exampleFormChoiceClasses [
 	^ exampleFormChoiceClasses ifNil: [ #() ]
-]
-
-{ #category : 'form choices' }
-GtLWorkbench >> exampleFormChoiceClasses: aCollectionOfClasses [
-	"Only the examples' workbenches offer extension classes that exist for the examples."
-
-	exampleFormChoiceClasses := aCollectionOfClasses
 ]
 
 { #category : 'setup types' }
@@ -519,7 +696,7 @@ GtLWorkbench >> exampleSetupTypeClassesOf: anAgentKindClass [
 
 { #category : 'categories' }
 GtLWorkbench >> foldCategory: aName collapsed: aBoolean [
-	"Folds or unfolds a category of the Sessions list; every list of this workbench follows. Only the lease holder writes the fold into categories.json: another manager, or one that cannot read the file, folds in memory, from the folds it shows, and answers why."
+	"Folds or unfolds a category of the Sessions list; every list of this workbench follows. Only the lease holder writes the fold into categories.json: another workbench image, or one that cannot read the file, folds in memory, from the folds it shows, and answers why."
 
 	| aReason theFolds |
 	aReason := self
@@ -540,13 +717,12 @@ GtLWorkbench >> forgetNewSessionDraft: aRequest [
 
 ]
 
-{ #category : 'activation' }
+{ #category : 'reading' }
 GtLWorkbench >> forgetWhatWasReadFromDisk [
-	"An earlier version of this code may have made the work sessions, their conversations and journals, the settings, the journal and the lists of conversations to continue, and this code may have been loaded while I was disabled: they are read again, the rows by the next scan, and the monitor probes them at its next tick. The open tools keep me, and the scan announces the new rows."
+	"An earlier version of this code may have made the work sessions, their conversations and journals, the settings and the lists of conversations to continue, and this code may have been loaded while I was disabled: they are read again, the rows by the next scan, and the monitor probes them at its next tick. The open tools keep me, and the scan announces the new rows."
 
 	settings := self readSettings.
 	catalog := GtLWorkSessionCatalog workbench: self.
-	journal := nil.
 	continuableConversations := nil.
 	monitor probeAtTheNextTick
 ]
@@ -569,7 +745,7 @@ GtLWorkbench >> formChoicesUnder: aClass [
 
 { #category : 'formats' }
 GtLWorkbench >> formatMigrationBackupDirectory [
-	"One folder per manager run for the files it migrates: backups/format-migration-<stamp>, the relative paths of the files under the root kept inside."
+	"One folder per workbench image run for the files it migrates: backups/format-migration-<stamp>, the relative paths of the files under the root kept inside."
 
 	^ formatMigrationBackupDirectory
 		ifNil: [ formatMigrationBackupDirectory := layout backupsDirectory
@@ -578,7 +754,7 @@ GtLWorkbench >> formatMigrationBackupDirectory [
 
 { #category : 'formats' }
 GtLWorkbench >> formatMigrationBackupOf: aFile [
-	"Where a durable file of an older format is copied once, before this manager first writes it in the current format; nil for a file outside the root, whose owner keeps the copy."
+	"Where a durable file of an older format is copied once, before this workbench image first writes it in the current format; nil for a file outside the root, whose owner keeps the copy."
 
 	(layout root contains: aFile) ifFalse: [ ^ nil ].
 	^ self formatMigrationBackupDirectory resolve: (aFile relativeTo: layout root)
@@ -600,6 +776,31 @@ GtLWorkbench >> gtActionsDropdownFor: anAction [
 		id: #'workbench-actions';
 		priority: 5;
 		menuItemsForObject: self fromTarget: GtLWorkbenchActionTarget
+]
+
+{ #category : 'views' }
+GtLWorkbench >> gtBeaconLogFor: aView [
+	<gtView>
+	^ aView columnedTree
+		title: 'Log';
+		priority: 72;
+		question: 'What did this workbench image do, signal by signal: which operations and steps ran how long, which MCP tool calls, host calls, lease and port changes and monitor cycles happened? One Beacon log file per start of the workbench image, newest first, with its size; its signals, grouped per operation and call, are read when its row is expanded.';
+		items: [ self beaconLogReaders ];
+		children: [ :each | each logChildren ];
+		column: 'Time'
+			text: [ :each | each logTimeText ]
+			width: 110;
+		column: 'Signal'
+			text: [ :each | each logSignalText ]
+			width: 220;
+		column: 'Key'
+			text: [ :each | each logKeyText ]
+			width: 200;
+		column: 'What' text: [ :each | each logWhatText ];
+		column: 'Duration'
+			text: [ :each | each logDurationText ]
+			width: 80;
+		actionUpdateButton
 ]
 
 { #category : 'views' }
@@ -684,7 +885,7 @@ GtLWorkbench >> gtJournalFor: aView [
 			width: 120;
 		column: 'What' text: [ :each | each whatText ];
 		send: [ :each | each objectToOpen ];
-		updateWhen: GtLWorkbenchSessionsChanged , GtLWorkSessionChanged
+		updateWhen: GtLWorkbenchWorkSessionsChanged , GtLWorkSessionChanged
 			in: [ self announcer ]
 ]
 
@@ -704,7 +905,7 @@ GtLWorkbench >> gtLayoutFor: aView [
 				'Hook registry' -> layout registryDirectory.
 				'Settings' -> layout settingsFile.
 				'Backups of older formats' -> layout backupsDirectory.
-				'Manager agent folder' -> self managerAgentFolder} ];
+				'Workbench agent folder' -> self workbenchAgentFolder} ];
 		column: 'Role'
 			text: [ :each | each key ]
 			width: 160;
@@ -730,20 +931,20 @@ GtLWorkbench >> gtListFor: aView [
 ]
 
 { #category : 'actions' }
-GtLWorkbench >> gtLogInManagerAgentActionFor: anAction [
+GtLWorkbench >> gtLogInWorkbenchAgentActionFor: anAction [
 	<gtAction>
 	^ anAction button
 		target: GtLWorkbenchActionTarget;
-		label: 'Log in Claude Code for the manager agent';
-		id: #'workbench-log-in-manager-agent';
+		label: 'Log in Claude Code for the workbench agent';
+		id: #'workbench-log-in-workbench-agent';
 		priority: 52;
-		menuItemGroup: (self class menuGroupNamed: #'Manager agent');
-		menuDisable: [ self managerAgent claudeLoginRefusal notNil ];
-		menuItemPreview: [ self managerAgent claudeLoginRefusal
+		menuItemGroup: (self class menuGroupNamed: #'Workbench agent');
+		menuDisable: [ self workbenchAgent claudeLoginRefusal notNil ];
+		menuItemPreview: [ self workbenchAgent claudeLoginRefusal
 				ifNil: [ 'Terminal with /login into the Claude folder '
-						, self managerAgent claudeLogin folderName ]
+						, self workbenchAgent claudeLogin folderName ]
 				ifNotNil: [ :aReason | self menuReasonOf: aReason ] ];
-		action: [ self managerAgent claudeLogin ifNotNil: [ :aLogin | aLogin open ] ]
+		action: [ self workbenchAgent claudeLogin ifNotNil: [ :aLogin | aLogin open ] ]
 ]
 
 { #category : 'gt-extensions' }
@@ -775,17 +976,50 @@ GtLWorkbench >> gtNewSessionActionFor: anAction [
 ]
 
 { #category : 'actions' }
-GtLWorkbench >> gtOpenManagerAgentActionFor: anAction [
+GtLWorkbench >> gtOpenWorkbenchAgentActionFor: anAction [
 	<gtAction>
 	^ anAction button
 		target: GtLWorkbenchActionTarget;
-		label: 'Open the manager agent';
-		id: #'workbench-open-manager-agent';
+		label: 'Open the workbench agent';
+		id: #'workbench-open-workbench-agent';
 		priority: 51;
-		menuItemGroup: (self class menuGroupNamed: #'Manager agent');
-		menuDisable: [ self managerAgent refusalReason notNil ];
-		menuItemPreview: [ self menuReasonOf: self managerAgent refusalReason ];
-		action: [ self managerAgent open ]
+		menuItemGroup: (self class menuGroupNamed: #'Workbench agent');
+		menuDisable: [ self workbenchAgent refusalReason notNil ];
+		menuItemPreview: [ self menuReasonOf: self workbenchAgent refusalReason ];
+		action: [ self workbenchAgent open ]
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkbench >> gtOperationsFor: aView [
+	<gtView>
+	| aList |
+	aList := aView columnedList
+			title: 'Operations';
+			priority: 66;
+			question: 'Which operations ran on the work sessions of this workbench, also before the workbench image restarted: on which work session, when, who asked, how did each end, and which repaired which? An operation that did not end done offers its repairs in its menu and as its actions.';
+			items: [ self operationsOfWorkSessions asArray ];
+			column: 'Started'
+				text: [ :each | 
+					each startedAt
+						ifNil: [ '' ]
+						ifNotNil: [ :aTime | aTime asLocal printString first: 19 ] ]
+				width: 150;
+			column: 'Work session'
+				text: [ :each | each workSession title ]
+				width: 160;
+			column: 'Operation'
+				text: [ :each | each label ]
+				width: 190;
+			column: 'State'
+				text: [ :each | each state ]
+				width: 80;
+			column: 'Asked by'
+				text: [ :each | each requestedBy ]
+				width: 115;
+			column: 'Summary' text: [ :each | each rowSummary ];
+			updateWhen: GtLWorkbenchWorkSessionsChanged , GtLWorkSessionChanged
+				in: [ self announcer ].
+	^ GtLWorkSessionOperation addRepairItemsTo: aList
 ]
 
 { #category : 'gt-extensions' }
@@ -822,7 +1056,7 @@ GtLWorkbench >> gtQuitPolicyFor: aView [
 	^ aView columnedList
 		title: 'Quit policy';
 		priority: 65;
-		question: 'What happens to the running work sessions when this manager image quits?';
+		question: 'What happens to the running work sessions when this workbench image quits?';
 		items: [ settings quitPolicyToggles ];
 		column: 'Setting' text: [ :each | each key ];
 		column: 'On'
@@ -879,7 +1113,7 @@ GtLWorkbench >> gtRestoreFor: aView [
 		title: 'Restore';
 		priority: 18;
 		question: 'For every conversation of every work session: what is it about, and how do I continue it in a terminal (the user''s session overview page, derived from the descriptors)?';
-		updateWhen: GtLWorkbenchSessionsChanged , GtLWorkSessionChanged
+		updateWhen: GtLWorkbenchWorkSessionsChanged , GtLWorkSessionChanged
 			in: [ self announcer ];
 		items: [ self restoreEntries ];
 		column: 'Title'
@@ -904,19 +1138,19 @@ GtLWorkbench >> gtRestoreFor: aView [
 ]
 
 { #category : 'actions' }
-GtLWorkbench >> gtServeManagerToolsActionFor: anAction [
+GtLWorkbench >> gtServeWorkbenchToolsActionFor: anAction [
 	<gtAction>
 	^ anAction button
 		target: GtLWorkbenchActionTarget;
-		label: 'Serve manager tools on port ' , self managerService proposedPort printString;
-		id: #'workbench-serve-manager-tools';
+		label: 'Serve workbench tools on port ' , self workbenchToolsService proposedPort printString;
+		id: #'workbench-serve-workbench-tools';
 		priority: 50;
-		menuItemGroup: (self class menuGroupNamed: #'Manager agent');
-		menuDisable: [ self isReadOnly or: [ self managerService isRunning ] ];
-		menuItemPreview: [ self managerService isRunning
-				ifTrue: [ 'serving on port ' , self managerService port printString ]
+		menuItemGroup: (self class menuGroupNamed: #'Workbench agent');
+		menuDisable: [ self isReadOnly or: [ self workbenchToolsService isRunning ] ];
+		menuItemPreview: [ self workbenchToolsService isRunning
+				ifTrue: [ 'serving on port ' , self workbenchToolsService port printString ]
 				ifFalse: [ self isReadOnly ifTrue: [ 'read-only' ] ifFalse: [ '' ] ] ];
-		action: [ self managerService startOnPort: self managerService proposedPort ]
+		action: [ self workbenchToolsService startOnPort: self workbenchToolsService proposedPort ]
 ]
 
 { #category : 'views' }
@@ -950,13 +1184,15 @@ GtLWorkbench >> gtStopAllActionFor: anAction [
 ]
 
 { #category : 'gt-extensions' }
-GtLWorkbench >> gtStrategyTypesFor: aView [
+GtLWorkbench >> gtTypedRecordTypesFor: aView [
 	<gtView>
 	^ aView forward
-		title: 'Strategy types';
+		title: 'Record types';
 		priority: 81;
 		question: 'Which name does each persisted strategy have in the files, and which older names does it still read?';
-		object: [ GtLStrategyTypes new ];
+		object: [ GtLRecordTypes new
+				builtInPackageNames: GtLWorkbenchPackages workbenchPackageNames;
+				yourself ];
 		view: #gtTypesFor:
 ]
 
@@ -966,7 +1202,7 @@ GtLWorkbench >> gtWorkSessionsFor: aView [
 	^ aView columnedList
 		title: 'Table';
 		priority: 15;
-		question: 'Which work sessions exist, in which state, what does each agent do now, how much context and how many output tokens has it used, and which sessions are older than the manager?';
+		question: 'Which work sessions exist, in which state, what does each agent do now, how much context and how many output tokens has it used, and which sessions are older than the workbench image?';
 		items: [ self workSessions ];
 		column: ''
 			stencil: [ :each | 
@@ -1006,7 +1242,7 @@ GtLWorkbench >> gtWorkSessionsFor: aView [
 		column: 'Created'
 			text: [ :each | each createdDate ifNil: [ '' ] ]
 			width: 90;
-		updateWhen: GtLWorkbenchSessionsChanged , GtLWorkSessionChanged
+		updateWhen: GtLWorkbenchWorkSessionsChanged , GtLWorkSessionChanged
 			in: [ self announcer ]
 ]
 
@@ -1034,7 +1270,7 @@ GtLWorkbench >> importBedrockSettingsFrom: aFileOrFolder [
 
 { #category : 'testing' }
 GtLWorkbench >> isActive [
-	"Whether a manager activated me: my monitor runs or I hold the lease."
+	"Whether a workbench image activated me: my monitor runs or I hold the lease."
 
 	^ monitor isRunning or: [ self lease state = #held ]
 ]
@@ -1049,50 +1285,116 @@ GtLWorkbench >> isDeactivated [
 	^ self lease isWithdrawn
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> isMakingTheFolderOf: aName [
+	^ self workSessions
+		anySatisfy: [ :each | 
+			each name = aName
+				and: [ each operations
+						anySatisfy: [ :anOperation | 
+							anOperation kindKey = #create
+								and: [ #(#pending #running) includes: anOperation state ] ] ] ]
+]
+
 { #category : 'testing' }
 GtLWorkbench >> isReadOnly [
 	^ self mayWrite not
 ]
 
-{ #category : 'accessing' }
+{ #category : 'journal' }
 GtLWorkbench >> journal [
-	^ journal ifNil: [ journal := GtLWorkbenchJournal workbench: self ]
+	"The workbench target's journal, journal.jsonl in my root: Create and Delete of the work sessions, and the lease taken."
+
+	^ self operationEnvironment workbenchTarget journal
 ]
 
 { #category : 'accessing' }
 GtLWorkbench >> journalLines [
-	"Every work session's journal lines, each with the name of its work session, and the workbench's own lines (a deleted work session keeps its name), newest first. Lines of the same time keep their order in the file, the last first."
+	"Every line of the work sessions' journals and of the workbench target's journal, each with the name of its work session (a deleted one keeps the name its plan journaled), newest first. Lines of the same time keep their order in the file, the last first."
 
-	^ self journalLinesWith: self journal readLines
+	^ self journalLinesWith: self journal read
 ]
 
-{ #category : 'accessing' }
-GtLWorkbench >> journalLinesWith: theWorkbenchLines [
-	"As journalLines, with the lines of the workbench's own journal already read."
+{ #category : 'journal' }
+GtLWorkbench >> journalLinesWith: aReading [
+	"As journalLines, with a reading of the workbench target's journal. Its lines come before those of the work sessions' journals among lines of the same time: Create runs before a work session's journal begins."
 
-	| theLines |
+	| theLines theNames |
 	theLines := OrderedCollection new.
+	theNames := self workSessionNamesIn: aReading.
+	aReading lines
+		do: [ :each | theLines add: (theNames at: (each at: 'operation' ifAbsent: [ nil ]) ifAbsent: [ 'workbench' ]) -> each ].
 	self workSessions
-		do: [ :aWorkSession | 
-			aWorkSession journal readLines
-				do: [ :each | theLines add: aWorkSession name -> each ] ].
-	theWorkbenchLines
-		do: [ :each | theLines add: (each at: 'name' ifAbsent: [ 'workbench' ]) -> each ].
+		do: [ :aWorkSession | aWorkSession journal lines do: [ :each | theLines add: aWorkSession name -> each ] ].
 	^ theLines reversed asArray
 		sort: [ :a :b | (self timeOfJournalLine: a value) >= (self timeOfJournalLine: b value) ]
 ]
 
+{ #category : 'journal' }
+GtLWorkbench >> journalOn: aFile [
+	"A journal of my root (the workbench target's, or a work session's): only the lease holder writes it, and its operations read back as the workbench's."
+
+	^ (GtLJournal file: aFile)
+		writePolicy: [ self journalWriteRefusal ];
+		operationReader: [ :theEvents :anId | GtLWorkSessionOperation readBack: theEvents id: anId ];
+		otherEvents: GtLWorkSessionStateLines events;
+		yourself
+]
+
 { #category : 'accessing' }
 GtLWorkbench >> journalRows [
-	"The rows of the Journal view: the problems of one read of the workbench's journal and of its failed writes first, then the journalLines."
+	"The rows of the Journal view: the problems of one read of the workbench target's journal and of the lines this image could not write there first, then the journalLines, each with the plan of its operation."
 
-	| theWorkbenchLines theProblems |
-	theWorkbenchLines := self journal readLines.
-	theProblems := self journal problems.
-	^ (theProblems
+	| aReading theLines thePlans |
+	aReading := self journal read.
+	theLines := self journalLinesWith: aReading.
+	thePlans := GtLWorkbenchJournalLineRow plansIn: (theLines collect: [ :each | each value ]).
+	^ ((aReading problems , self journal writeProblems)
 		collect: [ :each | GtLWorkbenchJournalProblemRow journal: self journal text: each ])
-		, ((self journalLinesWith: theWorkbenchLines)
-				collect: [ :each | GtLWorkbenchJournalLineRow workSessionName: each key line: each value ])
+		, (theLines
+				collect: [ :each | 
+					GtLWorkbenchJournalLineRow
+						workSessionName: each key
+						line: each value
+						plan: (thePlans at: (each value at: 'operation' ifAbsent: [ nil ]) ifAbsent: [ nil ]) ])
+]
+
+{ #category : 'journal' }
+GtLWorkbench >> journalWriteRefusal [
+	"The write policy of my journals: the lease (lease.lock is read on every line)."
+
+	^ self mayWrite
+		ifTrue: [ nil ]
+		ifFalse: [ (self readOnlyRefusal ifNil: [ 'another workbench image holds the lease' ]) asString ]
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> keepBeaconFilesInFolder: aSessionFolder named: aName [
+	"The Beacon files of the logs of a work session folder (in place, or in the trash) move to logs/sessions/<aName>/ under my root, a name already there getting a unique suffix. Answers the files moved."
+
+	| theFiles aDirectory |
+	theFiles := self beaconFilesInFolder: aSessionFolder.
+	theFiles ifEmpty: [ ^ #() ].
+	aDirectory := environment host
+			ensureFolder: layout logsDirectory / 'sessions' / aName.
+	^ theFiles
+		collect: [ :each | 
+			| aTarget |
+			aTarget := aDirectory / each basename.
+			aTarget exists
+				ifTrue: [ aTarget := aDirectory
+							/ (each basenameWithoutExtension , '-' , UUID new asString36 , '.jsonl') ].
+			environment host rename: each to: aTarget.
+			aTarget ]
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> keepBeaconFilesOf: aWorkSession [
+	"Every Beacon file is kept (the workbench deletes none): before its folder goes, the Beacon files of a work session's logs move to logs/sessions/<name>/ under my root. Answers the files moved."
+
+	^ self
+		keepBeaconFilesInFolder: aWorkSession directory
+		named: aWorkSession name asString
 ]
 
 { #category : 'accessing' }
@@ -1115,6 +1417,24 @@ GtLWorkbench >> lease [
 
 	^ lease
 		ifNil: [ lease := GtLWorkbenchLease workbench: self holderId: UUID new asString36 ]
+]
+
+{ #category : 'lease' }
+GtLWorkbench >> leaseFact [
+	"The lease as the operations read it: this image holds it while it may write (also a workbench that never asked for it, while no live workbench image holds it); else the VM session and the holder id that hold lease.lock, and whether its holder is stale. Reads lease.lock: the monitor notes it in each cycle (noteLease)."
+
+	| aHolder |
+	self mayWrite
+		ifTrue: [ ^ GtLLeaseFact
+				holder: self operationVmSession
+				id: self lease holderId
+				stale: false ].
+	aHolder := [ self lease currentHolder ] on: Error do: [ :anError | anError return: nil ].
+	aHolder ifNil: [ ^ GtLLeaseFact holder: nil stale: true ].
+	^ GtLLeaseFact
+		holder: (aHolder at: 'vmSessionId' ifAbsent: [ nil ])
+		id: (aHolder at: 'holderId' ifAbsent: [ nil ])
+		stale: ([ self lease isStale: aHolder ] on: Error do: [ :anError | anError return: true ])
 ]
 
 { #category : 'accessing' }
@@ -1143,40 +1463,16 @@ GtLWorkbench >> liftDeactivation [
 		ifTrue: [ self announcer announce: (GtLWorkbenchDeactivationLifted workbench: self) ]
 ]
 
-{ #category : 'manager' }
-GtLWorkbench >> managerAgent [
-	^ GtLManagerAgent workbench: self
-]
-
-{ #category : 'manager' }
-GtLWorkbench >> managerAgentFolder [
-	"A workbench whose root is not on the disk keeps the default folder on the root's file system, under its environment's home: an example that forgets to set the folder never writes into the real home."
-
-	^ settings managerAgentFolder
-		ifNil: [ (layout hasDefaultManagerAgentFolder
-				and: [ layout root fileSystem isDiskFileSystem not ])
-				ifTrue: [ layout root fileSystem
-						referenceTo: (environment agentHome / 'gt' / 'Claude-manager') path ]
-				ifFalse: [ layout managerAgentFolder ] ]
-		ifNotNil: [ :aName | layout root fileSystem referenceTo: aName ]
-]
-
-{ #category : 'manager' }
-GtLWorkbench >> managerAgentFolder: aDirectory [
-	"Answers why settings.json was not written, or nil."
-
-	settings managerAgentFolder: aDirectory fullName.
-	^ self saveSettings
-]
-
-{ #category : 'manager' }
-GtLWorkbench >> managerService [
-	^ managerService ifNil: [ managerService := GtLManagerService workbench: self ]
-]
-
 { #category : 'accessing' }
-GtLWorkbench >> managerVersion [
-	^ GtLInstallationVersion of: environment managerDirectory
+GtLWorkbench >> locationOf: aFile [
+	"aFile under my folder as a location of the root workbench, which my operations resolve (GtLWorkbenchOperationEnvironment>>#folderOfRoot:)."
+
+	| aRoot |
+	aRoot := layout root fullName.
+	aFile fullName = aRoot ifTrue: [ ^ GtLLocation root: 'workbench' path: '' ].
+	(aFile fullName beginsWith: aRoot , '/')
+		ifFalse: [ ^ self error: aFile fullName , ' is not under the workbench folder ' , aRoot ].
+	^ GtLLocation root: 'workbench' path: (aFile fullName allButFirst: aRoot size + 1)
 ]
 
 { #category : 'testing' }
@@ -1240,17 +1536,41 @@ GtLWorkbench >> newSessionFormExtent: aPoint [
 
 { #category : 'activation' }
 GtLWorkbench >> notActivatedReason [
-	"Why activate left me inactive: I am deactivated, or another live manager holds my root's lease (one manager per root)."
+	"Why activate left me inactive: I am deactivated, or another live workbench image holds my root's lease (one workbench image per root)."
 
 	^ 'not activated: '
 		, (self deactivationReason
-				ifNil: [ (self lease readOnlyReason ifNil: [ GtLWorkbenchLease anotherManagerText ])
-						, '; one manager per root: quit the other manager, or activate again once its lease is stale' ])
+				ifNil: [ (self lease readOnlyReason ifNil: [ GtLWorkbenchLease anotherWorkbenchImageText ])
+						, '; one workbench image per root: quit the other workbench image, or activate again once its lease is stale' ])
 ]
 
 { #category : 'activation' }
 GtLWorkbench >> noteActivationRefused [
 	monitor noteError: self notActivatedReason
+]
+
+{ #category : 'lease' }
+GtLWorkbench >> noteLease [
+	"The monitor's note of the lease, in each cycle: only the lease holder runs operations; another holder noted stops this image's operations at once, without undo, and a holder change makes every target restore again (GtLOperationEnvironment>>#noteLease:)."
+
+	self operationEnvironment noteLease: self leaseFact
+]
+
+{ #category : 'lease' }
+GtLWorkbench >> noteLeaseTakenFrom: aPreviousHolderOrNil [
+	"This image now holds the lease: one leaseTaken line in the workbench target's journal, with the holder and VM session it took the lease from when it took a stale one over, and the lease noted at once."
+
+	| aData |
+	self noteLease.
+	aData := OrderedDictionary new
+			at: 'holderId' put: self lease holderId;
+			at: 'vmSession' put: self operationVmSession;
+			at: 'previousHolderId' put: (aPreviousHolderOrNil ifNotNil: [ :aHolder | aHolder at: 'holderId' ifAbsent: [ nil ] ]);
+			at: 'previousVmSession' put: (aPreviousHolderOrNil ifNotNil: [ :aHolder | aHolder at: 'vmSessionId' ifAbsent: [ nil ] ]);
+			yourself.
+	[ self journal appendOther: 'leaseTaken' time: self environment now data: aData ]
+		on: GtLJournalUnavailable
+		do: [ :anError | anError return: nil ]
 ]
 
 { #category : 'setup types' }
@@ -1287,9 +1607,40 @@ GtLWorkbench >> offersSetupTypeClass: aSetupTypeClass [
 		includes: aSetupTypeClass
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> operationEnvironment [
+	"What my operations share: the runner that admits them, their targets, the capacity of running images (GtLWorkbenchOperationEnvironment). My root holds the workbench journal, which never creates its folder (ensureRootForTheWorkbenchJournal)."
+
+	^ operationEnvironment ifNil: [ operationEnvironment := GtLWorkbenchOperationEnvironment workbench: self ]
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> operationVmSession [
+	"The VM session my operations are made in: their ids start with it, and an image start begins a new one."
+
+	^ environment vmSessionId ifNil: [ 'vm' ]
+
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> operationsOfWorkSessions [
+	"The operations of my work sessions, also those read back from their journals, newest first; one not started yet comes first."
+
+	^ (self workSessions flatCollect: [ :each | each operations ])
+		asSortedCollection: [ :a :b | a startedAt isNil or: [ b startedAt notNil and: [ a startedAt >= b startedAt ] ] ]
+]
+
 { #category : 'accessing' }
 GtLWorkbench >> palette [
 	^ palette
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> plannerAt: aKindKey [
+	"A new planner of the registry's kind aKindKey, or nil: a GtLWorkbenchPlanner for a kind of the workbench target, a GtLWorkSessionPlanner for a kind of a work session."
+
+	^ (self registry kindAt: aKindKey asSymbol ifAbsent: [ nil ])
+		ifNotNil: [ :aKind | aKind plannerClass ifNotNil: [ :aClass | aClass new ] ]
 ]
 
 { #category : 'accessing' }
@@ -1344,14 +1695,14 @@ GtLWorkbench >> quickStartProfile [
 
 { #category : 'accessing' }
 GtLWorkbench >> readOnlyReason [
-	"Why this manager writes nothing, the one text every refusal shows, without a prefix of its own: it is deactivating, or another GT image manages its sessions (GtLWorkbenchLease>>#readOnlyReason); nil while it may write."
+	"Why this workbench image writes nothing, the one text every refusal shows, without a prefix of its own: it is deactivating, or another GT image manages its sessions (GtLWorkbenchLease>>#readOnlyReason); nil while it may write."
 
 	^ self deactivatingReason ifNil: [ self lease readOnlyReason ]
 ]
 
 { #category : 'accessing' }
 GtLWorkbench >> readOnlyRefusal [
-	"What a refused change of this manager says: read-only, and why, while another GT image manages the sessions (readOnlyReason, which owns the reason); a workbench that is disabled or deactivating says only that; nil while it may write."
+	"What a refused change of this workbench image says: read-only, and why, while another GT image manages the sessions (readOnlyReason, which owns the reason); a workbench that is disabled or deactivating says only that; nil while it may write."
 
 	^ self readOnlyReason
 		ifNotNil: [ :aReason | 
@@ -1362,11 +1713,18 @@ GtLWorkbench >> readOnlyRefusal [
 
 { #category : 'settings' }
 GtLWorkbench >> readSettings [
+	"A settings.json that cannot be read is a problem, as a journal line or a session.json that cannot be: the workbench runs on the default settings and never writes over the file, and the problem says what is wrong with the file (whySettingsCannotBeRead:) and how to repair it."
+
 	| aFile |
 	aFile := self settingsFile.
-	^ aFile exists
-		ifTrue: [ GtLWorkbenchSettings fromReading: aFile read ]
-		ifFalse: [ GtLWorkbenchSettings new ]
+	aFile exists ifFalse: [ ^ GtLWorkbenchSettings new ].
+	^ [ GtLWorkbenchSettings fromReading: aFile read ]
+		on: Error
+		do: [ :anError | 
+			GtLWorkbenchSettings
+				unreadable: 'settings.json ' , (self whySettingsCannotBeRead: anError)
+						, ': the workbench uses the default settings and never writes over the file; correct or remove '
+						, layout settingsFile fullName , ', then disable and enable the workbench' ]
 ]
 
 { #category : 'api' }
@@ -1384,6 +1742,14 @@ GtLWorkbench >> refreshContinuableConversations [
 
 	continuableConversations
 		ifNotNil: [ :theLists | theLists do: [ :each | each isRead ifTrue: [ each refresh ] ] ]
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> refusalOfWorkbenchOperation: aKindKey [
+	"The gate of an operation on the workbench target (GtLWorkbenchPlanner), read again at its admission from the lease file itself."
+
+	^ (self deactivationRefusalOf: aKindKey)
+		ifNil: [ self lease refusalReasonAtAdmission ]
 ]
 
 { #category : 'categories' }
@@ -1407,12 +1773,14 @@ GtLWorkbench >> removeCategory: aName [
 
 { #category : 'catalog' }
 GtLWorkbench >> removeWorkSession: aWorkSession [
-	"Delete frees the work session's ports and forgets its category."
+	"Delete frees the work session's ports, forgets its category and takes its target out of the operation environment."
 
 	catalog remove: aWorkSession.
+	aWorkSession operationTarget unregister.
 	portAllocator releaseAllOf: aWorkSession name.
 	self
 		changeCategories: [ :theCategories | theCategories forget: aWorkSession name ]
+
 ]
 
 { #category : 'categories' }
@@ -1421,14 +1789,17 @@ GtLWorkbench >> renameCategory: anOldName to: aNewName [
 		changeCategories: [ :theCategories | theCategories rename: anOldName to: aNewName ]
 ]
 
-{ #category : 'activation' }
+{ #category : 'operations' }
 GtLWorkbench >> resetAfterImageStart [
-	"The objects of a snapshot in a new VM session: the saved monitor process stops, the lease is a new one, not asked for yet, and the environment reads the machine again. A workbench saved while deactivated reads again what it read from disk, as liftDeactivation does, since its new lease is no longer withdrawn."
+	"The objects of a snapshot in a new VM session: the saved monitor process stops, the lease is a new one, not asked for yet, the environment reads the machine again, and the operations of the earlier VM session stop (GtLOperationEnvironment>>#startNewVmSession:): their journal says they were interrupted, and the processes they owned are left as they are: an interrupted operation waits for the user. Each work session forgets the state it observed, so its first probe compares with its journal. The lease is not known until the monitor notes it (noteLease). A workbench saved while deactivated reads again what it read from disk, as liftDeactivation does, since its new lease is no longer withdrawn."
 
 	[ monitor stop ] on: Error do: [ :anError | anError return: nil ].
 	self isDeactivated ifTrue: [ self forgetWhatWasReadFromDisk ].
 	lease := nil.
-	environment resetAfterImageStart
+	self workSessions do: [ :each | each forgetTheObservedState ].
+	environment resetAfterImageStart.
+	operationEnvironment
+		ifNotNil: [ :anEnvironment | anEnvironment startNewVmSession: self operationVmSession ]
 ]
 
 { #category : 'agent environment' }
@@ -1488,18 +1859,18 @@ GtLWorkbench >> setLayout: aLayout environment: anEnvironment [
 	monitor := GtLWorkbenchMonitor workbench: self.
 	palette := GtLWorkSessionColorPalette default.
 	registry := GtLOperationRegistry default.
-	capacity := GtLImageCapacity workbench: self.
-	spawnMutex := Mutex new.
 	categoriesMutex := Mutex new.
 	profiles := OrderedCollection new
 ]
 
 { #category : 'settings' }
 GtLWorkbench >> setting: aSelector to: aBoolean [
-	"Answers why settings.json was not written, or nil."
+	"Answers why settings.json was not written, or nil; a setting of the list changes as change:to: changes it."
 
-	settings perform: aSelector asMutator with: aBoolean.
-	^ self saveSettings
+	^ (GtLWorkbenchSettings named: aSelector ifNone: [ nil ])
+		ifNil: [ settings perform: aSelector asMutator with: aBoolean.
+			self saveSettings ]
+		ifNotNil: [ :aSetting | self change: aSetting to: (aSetting type textOf: aBoolean) ]
 ]
 
 { #category : 'accessing' }
@@ -1512,14 +1883,40 @@ GtLWorkbench >> settingsFile [
 	^ GtLJsonFile on: layout settingsFile format: GtLWorkbenchSettings jsonFormat
 ]
 
-{ #category : 'locking' }
-GtLWorkbench >> spawnCritical: aBlock [
-	"One image spawn at a time per workbench: the fresh precondition and the spawn of two work sessions on one installation cannot interleave. A deactivated workbench spawns nothing, also for an operation admitted before."
+{ #category : 'operations' }
+GtLWorkbench >> singleFlightOn: anOwnedLock subject: aString [
+	"The single flight of a shared artefact of mine, the install of an ACP adapter (GtLAcpAdapter>>#provisionIn:step:): its owner names my lease holder, and a lock of an owner without a pid is stale when that owner no longer holds my lease."
 
-	^ spawnMutex
-		critical: [ self deactivationReason
-				ifNotNil: [ :aReason | self error: 'no image is started: ' , aReason ].
-			aBlock value ]
+	^ (GtLSingleFlight
+		lock: anOwnedLock
+		host: environment host
+		subject: aString)
+		noteOwner: 'holderId' as: self lease holderId;
+		judgeOwnersWithoutProcessBy: [ :theOwner | 
+			self lease currentHolder
+				ifNil: [ true ]
+				ifNotNil: [ :aHolder | 
+					(aHolder at: 'holderId' ifAbsent: [ nil ])
+						~= (theOwner at: 'holderId' ifAbsent: [ nil ]) ] ];
+		yourself
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> startBeaconObserver [
+	"My observer emits my signals and those of my operations; its file takes them and the host calls of my hosts. The launches of agents start and end with launch signals. A change of the settings applies writesBeaconLogs at once."
+
+	| anObserver |
+	anObserver := GtLBeaconObserver origin: self.
+	anObserver
+		accept: environment host;
+		accept: self operationEnvironment host;
+		signalClass: GtLLaunchSignal forKinds: #(#launchAgent #resumeAgent).
+	self operationEnvironment addObserver: anObserver.
+	self announcer weak
+		when: GtLWorkbenchSettingsChanged
+		send: #applyBeaconLogSetting
+		to: self.
+	^ anObserver
 ]
 
 { #category : 'accessing' }
@@ -1538,6 +1935,20 @@ GtLWorkbench >> stopAllBlocking [
 	^ (GtLStopAll workbench: self) run left
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> stopAllInFlight [
+	"The Stop all that runs now, on the workbench target or beside an operation that holds it, or nil."
+
+	| aRunner |
+	aRunner := self operationEnvironment runner.
+	{self operationEnvironment workbenchTarget id.
+		GtLWorkbenchTarget besideId}
+		do: [ :anId | 
+			(aRunner holderOf: anId)
+				ifNotNil: [ :anOperation | anOperation plan kindKey asString = 'stopAll' ifTrue: [ ^ anOperation ] ] ].
+	^ nil
+]
+
 { #category : 'accessing' }
 GtLWorkbench >> stopAllRefusal [
 	"Why Stop all is disabled, or nil."
@@ -1547,14 +1958,43 @@ GtLWorkbench >> stopAllRefusal [
 		ifTrue: [ 'no live work session' ]
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> stopAllTarget [
+	"Stop all must always work: it runs on the workbench target, unless an operation still holds that target after Stop all cancelled it and waited (a Delete unused, a change of a setting, that has not ended); then on the target beside it (GtLWorkbenchTarget class>>#besideTheWorkbenchTargetIn:), journaled in the same root journal."
+
+	self workbenchOperationInFlight
+		ifNil: [ ^ self operationEnvironment workbenchTarget ].
+	^ self operationEnvironment stopAllTarget
+]
+
+{ #category : 'beacon' }
+GtLWorkbench >> stopBeaconLog [
+	"The file is closed; my observer stays and emits."
+
+	self beaconObserver ifNotNil: [ :anObserver | anObserver stopWriting ]
+]
+
 { #category : 'actions' }
-GtLWorkbench >> stopManagerServiceKeepingItsPort [
-	managerService ifNotNil: [ :aService | aService stopKeepingThePort ]
+GtLWorkbench >> stopWorkbenchToolsServiceKeepingItsPort [
+	workbenchToolsService ifNotNil: [ :aService | aService stopKeepingThePort ]
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> submitWorkbenchPlan: aPlan [
+	"An operation on the workbench target, confirmed by its plan (its digest) and asked by whoever this process says asks (GtLOperationRequester). The root holds the target's journal, which never creates its folder (ensureRootForTheWorkbenchJournal). A plan refused when it was made is refused with its reason."
+
+	self ensureRootForTheWorkbenchJournal.
+	^ self operationEnvironment runner
+		submit: aPlan
+		confirmed: aPlan digest
+		requester: GtLOperationRequester value
+		cause: nil
+		parent: nil
 ]
 
 { #category : 'activation' }
 GtLWorkbench >> sweepAgentEnvironmentFiles [
-	"The wrapper deletes the environment file it reads, and a launch that ends without a started agent deletes it too; a manager that stopped during a launch leaves it behind. Only the files of this workbench's runs that ended or never started go, from this workbench's own private directory. Answers what it could not delete."
+	"The wrapper deletes the environment file it reads, and a launch that ends without a started agent deletes it too; a workbench image that stopped during a launch leaves it behind. Only the files of this workbench's runs that ended or never started go, from this workbench's own private directory, and the directory itself once it is empty: nothing else removes it. Answers what it could not delete."
 
 	| aDirectory theProblems |
 	theProblems := OrderedCollection new.
@@ -1563,12 +2003,37 @@ GtLWorkbench >> sweepAgentEnvironmentFiles [
 	(aDirectory files select: [ :each | each extension = 'env' ])
 		do: [ :aFile | 
 			(self endedRunOfEnvironmentFile: aFile)
-				ifNotNil: [ [ aFile ensureDelete ]
+				ifNotNil: [ [ environment host deleteTree: aFile ]
 						on: Error
 						do: [ :anError | 
 							theProblems
 								add: 'agent environment file ' , aFile basename , ' not deleted: '
 										, anError messageText asString ] ] ].
+	[ aDirectory hasChildren ifFalse: [ aDirectory delete ] ]
+		on: Error
+		do: [ :anError | 
+			theProblems
+				add: 'private directory ' , aDirectory basename , ' not deleted: '
+						, anError messageText asString ].
+	^ theProblems
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> sweepCreatingFolders [
+	"The folders a Create made under creating and never renamed into the sessions folder, since the image quit in its folder step: only the lease holder removes them, never one that a Create of this image still makes. They hold at most a session.json. Answers what it could not remove."
+
+	| theProblems |
+	theProblems := OrderedCollection new.
+	(self mayWrite and: [ layout creatingDirectory exists ])
+		ifFalse: [ ^ theProblems ].
+	layout creatingDirectory directories
+		do: [ :each | 
+			(self isMakingTheFolderOf: each basename)
+				ifFalse: [ [ environment host deleteTree: each ]
+						on: Error
+						do: [ :anError | 
+							theProblems
+								add: 'creating/' , each basename , ' is not removed: ' , anError messageText asString ] ] ].
 	^ theProblems
 ]
 
@@ -1583,7 +2048,7 @@ GtLWorkbench >> sweepTrash [
 	layout trashDirectory directories
 		do: [ :each | 
 			| anEntry |
-			anEntry := GtLTrashEntry on: each.
+			anEntry := GtLTrashEntry on: each host: environment host.
 			(anEntry isMovedBy: self)
 				ifFalse: [ [ anEntry finishIn: self ]
 						on: Error
@@ -1598,7 +2063,7 @@ GtLWorkbench >> terminalApplication [
 	"Opens terminals for actions outside a work session's spec, such as a Claude folder's login; ACP profiles have no terminal application of their own."
 
 	^ terminalApplication
-		ifNil: [ self environment platform defaultTerminalApplication ]
+		ifNil: [ self environment host defaultTerminalApplication ]
 ]
 
 { #category : 'accessing' }
@@ -1608,7 +2073,7 @@ GtLWorkbench >> terminalApplication: aTerminalApplication [
 
 { #category : 'accessing' }
 GtLWorkbench >> timeOfJournalLine: aLine [
-	^ (GtLTraceEntry timeFrom: (aLine at: 'time' ifAbsent: [ nil ]))
+	^ (GtLWorkbenchJournalLineRow timeOf: (aLine at: 'time' ifAbsent: [ nil ]))
 		ifNil: [ DateAndTime epoch ]
 ]
 
@@ -1657,9 +2122,61 @@ GtLWorkbench >> usedColorNames [
 		collect: [ :each | each appearance ifNotNil: [ :anAppearance | anAppearance colorName ] ]
 ]
 
+{ #category : 'operations' }
+GtLWorkbench >> waitForTheEndOf: anOperation [
+	"For a one-step operation whose caller answers how it ended (change:to:, GtLWorkSession>>#rename:): at most the Stop all timeout."
+
+	(anOperation isRefused or: [ anOperation isEnded ]) ifTrue: [ ^ self ].
+	environment waiter
+		waitUntil: [ anOperation isEnded ]
+		timeout: settings stopAllTimeout
+]
+
+{ #category : 'settings' }
+GtLWorkbench >> whySettingsCannotBeRead: anError [
+	"What is wrong with settings.json, in words: the error of its reading says it only of a JSON object its format refuses."
+
+	| aFile aContents aJson |
+	aFile := layout settingsFile.
+	aFile isDirectory ifTrue: [ ^ 'is a folder, not a file' ].
+	aFile isReadable
+		ifFalse: [ ^ 'cannot be read: this account has no permission to read it' ].
+	aContents := [ aFile contents ]
+			on: Error
+			do: [ :aReadError | ^ 'is not UTF-8 text' ].
+	aContents trimBoth isEmpty ifTrue: [ ^ 'is empty' ].
+	aJson := [ GtLJson read: aContents ]
+			on: Error
+			do: [ :aParseError | ^ 'is not JSON (' , anError messageText asString , ')' ].
+	aJson isDictionary ifFalse: [ ^ 'is not a JSON object' ].
+	^ 'cannot be read (' , anError messageText asString , ')'
+]
+
 { #category : 'accessing' }
 GtLWorkbench >> workSessionNamed: aString [
 	^ self workSessions detect: [ :each | each name = aString ] ifNone: [ nil ]
+]
+
+{ #category : 'journal' }
+GtLWorkbench >> workSessionNamesIn: aReading [
+	"The name of the work session of each operation of a reading of the workbench target's journal, by the id its lines carry: the name a plan journaled for its target (a deleted work session keeps it), else the name of the work session with that id."
+
+	| theNamesById theNames |
+	theNamesById := Dictionary new.
+	self workSessions do: [ :each | each id ifNotNil: [ :anId | theNamesById at: anId put: each name ] ].
+	aReading operations
+		do: [ :each | 
+			(each plan notNil and: [ each plan request isDictionary ])
+				ifTrue: [ (each plan request at: 'workSession' ifAbsent: [ nil ])
+						ifNotNil: [ :aName | each journaledTargetIds do: [ :anId | theNamesById at: anId put: aName ] ] ] ].
+	theNames := Dictionary new.
+	aReading operations
+		do: [ :each | 
+			each plan
+				ifNotNil: [ (each journaledTargetIds reversed
+						detect: [ :anId | theNamesById includesKey: anId ]
+						ifNone: [ nil ]) ifNotNil: [ :anId | theNames at: each id put: (theNamesById at: anId) ] ] ].
+	^ theNames
 ]
 
 { #category : 'accessing' }
@@ -1670,4 +2187,65 @@ GtLWorkbench >> workSessionWithId: aString ifNone: aBlock [
 { #category : 'accessing' }
 GtLWorkbench >> workSessions [
 	^ catalog workSessions
+]
+
+{ #category : 'workbench tools' }
+GtLWorkbench >> workbenchAgent [
+	^ GtLWorkbenchAgent workbench: self
+]
+
+{ #category : 'workbench tools' }
+GtLWorkbench >> workbenchAgentFolder [
+	"A workbench whose root is not on the disk keeps the default folder on the root's file system, under its environment's home: an example that forgets to set the folder never writes into the real home."
+
+	^ settings workbenchAgentFolder
+		ifNil: [ (layout hasDefaultWorkbenchAgentFolder
+				and: [ layout root fileSystem isDiskFileSystem not ])
+				ifTrue: [ layout root fileSystem
+						referenceTo: (environment agentHome / 'gt' / 'Claude-workbench') path ]
+				ifFalse: [ layout workbenchAgentFolder ] ]
+		ifNotNil: [ :aName | layout root fileSystem referenceTo: aName ]
+]
+
+{ #category : 'workbench tools' }
+GtLWorkbench >> workbenchAgentFolder: aDirectory [
+	"Answers why settings.json was not written, or nil."
+
+	settings workbenchAgentFolder: aDirectory fullName.
+	^ self saveSettings
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> workbenchImageVersion [
+	^ GtLInstallationVersion of: environment workbenchImageDirectory
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> workbenchOperationInFlight [
+	"The operation that holds the workbench target (Stop all, Delete unused, a change of a setting), or nil."
+
+	^ self operationEnvironment runner
+		holderOf: self operationEnvironment workbenchTarget id
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> workbenchPlanOf: aKindKey for: aRequest [
+	"The plan of the registry's kind aKindKey on the workbench target."
+
+	^ (self workbenchPlannerAt: aKindKey)
+		planFor: aRequest
+		on: self operationEnvironment workbenchTarget
+]
+
+{ #category : 'operations' }
+GtLWorkbench >> workbenchPlannerAt: aKindKey [
+	"A new planner of the registry's kind aKindKey on the workbench target (Stop all, Delete unused, Change a setting), or nil."
+
+	^ (self registry kindAt: aKindKey asSymbol ifAbsent: [ nil ])
+		ifNotNil: [ :aKind | aKind isOnTheWorkbench ifTrue: [ aKind plannerClass new ] ifFalse: [ nil ] ]
+]
+
+{ #category : 'workbench tools' }
+GtLWorkbench >> workbenchToolsService [
+	^ workbenchToolsService ifNil: [ workbenchToolsService := GtLWorkbenchToolsService workbench: self ]
 ]

@@ -1,5 +1,7 @@
 "
-I am the answer to a pending permission request: the request and the id of the chosen option. I am the argument of the Answer permission operation; I say which driver message carries me (driverSelector, driverMessage) and the launch mode sends it to the run whose request was listed.
+I am the answer chosen for a pending permission request: the request ({{gtClass:GtLPendingPermission}}) and the id of the chosen option.
+
+The Permissions page hands me to the Answer permission operation, whose step ({{gtClass:GtLAnswerAgentAction}}) keeps only my literals: the run's launch id, the driver message that carries me with its selector (driverMessage, driverSelector), and my print as the answer. The run mode sends that message to the agent image's ACP driver for the run that asked ({{gtMethod:GtLAcpLaunchMode>>#answerLaunch:driverMessage:selector:answer:in:}}); a request that is no longer pending, or a run that has ended, fails the step with the reason.
 "
 Class {
 	#name : 'GtLPermissionAnswer',

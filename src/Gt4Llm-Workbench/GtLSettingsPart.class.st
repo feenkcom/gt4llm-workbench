@@ -1,5 +1,9 @@
 "
-I give keys to one of the agent folder's Claude settings files, the shared .claude/settings.json unless my file is #local (.claude/settings.local.json), one settings entry per leaf of my dictionary; a list at a key Claude Code reads as a list (permissions.allow, hooks.<event>…) gives its elements one by one (GtLClaudeSettingsListEntry). The agent kind writes them with the keys of its setup. A key the folder sets itself is kept, and the workbench removes only the keys and elements it wrote and the user left unchanged.
+I am keys that a work session puts into the Claude settings files of its agent folder.
+
+I hold a dictionary, and each of its leaves is one key of .claude/settings.json, the file shared with the project, or of .claude/settings.local.json, the personal one, when my file is #local ({{gtMethod:GtLSettingsPart>>#file:}}). A list at a key that Claude Code reads as a list (permissions.allow, the hooks of an event) adds its elements to the folder's list instead of replacing it ({{gtClass:GtLClaudeSettingsListEntry}}).
+
+I write no file myself: the agent kind writes my entries ({{gtMethod:GtLSettingsPart>>#settingsEntries}}) together with the keys of its setup. A key the folder sets itself is kept, and the workbench removes only the keys and elements it wrote and the user left unchanged. An agent kind without Claude settings files (Codex) gets nothing, and the New session form says so in a note.
 "
 Class {
 	#name : 'GtLSettingsPart',

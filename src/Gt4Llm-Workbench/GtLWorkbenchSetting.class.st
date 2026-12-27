@@ -1,5 +1,9 @@
 "
-I am one setting of settings.json: the accessor of its value, its label, its description and its type (GtLSettingType), which gives its key in the file, its text and its JSON form. I parse the text the user typed and answer the reason when I refuse it, so a value that would break the workbench (a zero timeout, a negative port) never reaches the file. GtLWorkbenchSettings class>>#all lists every setting once.
+I am one setting of `settings.json`: its key, label, description and type ({{gtClass:GtLSettingType}}).
+
+I set the value the user typed ({{gtMethod:GtLWorkbenchSetting>>#set:in:}}) and answer the reason when my type refuses it, so a value that would break the workbench (a zero timeout, a port range that is not two ports) never reaches the file; I read my value from the file and leave it at its default when my type refuses it ({{gtMethod:GtLWorkbenchSetting>>#read:into:}}). My type gives my key in the file, my text and my JSON form. A setting of one setup type, such as a Bedrock setting, shows only while the workbench offers that type ({{gtMethod:GtLWorkbenchSetting>>#isShownIn:}}); its value stays in the file. My Description view says what I change, my default and my key.
+
+{{gtMethod:GtLWorkbenchSettings class>>#all}} lists every setting once; {{gtClass:GtLMcpPortRangeSetting}} and {{gtClass:GtLSetupTypesSetting}} are the settings with rules of their own.
 "
 Class {
 	#name : 'GtLWorkbenchSetting',

@@ -1,0 +1,239 @@
+Extension { #name : 'DiskStore' }
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlAppend: theBytes to: aFile [
+	"open(2) with O_APPEND, then one write(2) of all the bytes: the system moves to the end and writes in one step, so two writers never write at one offset. A short write goes on with the rest, again at the end. The file is opened inside the protected block and closed once it is open, so no error or terminate leaves its descriptor open (gtlOpenToAppend:)."
+
+	| aDescriptor aRest aFailure |
+	[ aDescriptor := self gtlOpenToAppend: aFile.
+	aDescriptor < 0
+		ifTrue: [ aFailure := 'could not open ' , aFile fullName , ' to append to it' ]
+		ifFalse: [ aRest := theBytes asByteArray ].
+	[ aFailure notNil or: [ aRest isEmpty ] ]
+		whileFalse: [ | aWritten |
+			aWritten := self
+					gtlWrite: aDescriptor
+					bytes: aRest
+					size: aRest size.
+			aWritten > 0
+				ifTrue: [ aRest := aRest allButFirst: aWritten ]
+				ifFalse: [ aFailure := 'could not append to ' , aFile fullName ] ] ]
+		ensure: [ (aDescriptor notNil and: [ aDescriptor >= 0 ])
+				ifTrue: [ self gtlClose: aDescriptor ] ].
+	aFailure ifNotNil: [ self error: aFailure ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlAppendFlags [
+	"O_WRONLY | O_APPEND, whose values differ between macOS and Linux. The host refuses Windows."
+
+	OSPlatform current isMacOS ifTrue: [ ^ 16r0001 | 16r0008 ].
+	OSPlatform current isUnix ifTrue: [ ^ 8r1 | 8r2000 ].
+	^ self
+		error: 'an append in one write of the system is known only on macOS and Linux'
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlClose: aDescriptor [
+	^ self ffiCall: #(int close #(int aDescriptor)) library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlCopyLink: aSourcePath to: aTargetPath [
+	(self
+		gtlSymlink: (self gtlLinkTargetOf: aSourcePath)
+		at: (self stringFromPath: aTargetPath)) = 0
+		ifFalse: [ self error: 'could not copy the link ' , (self stringFromPath: aSourcePath) ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlCopyPermissionsFrom: aSourcePath to: aTargetPath [
+	self
+		file: aTargetPath
+		posixPermissions: (self permissions: aSourcePath) posixPermission
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlCreate: aFile exclusivelyFrom: aTemporary [
+	"link(2) fails when the target exists: of two writers exactly one creates the file."
+
+	| isCreated |
+	isCreated := (self gtlLink: aTemporary fullName to: aFile fullName) = 0.
+	File deleteFile: aTemporary fullName.
+	^ isCreated
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlCreateDirectoryExclusively: aDirectory [
+	"mkdir(2) fails when the directory exists: two processes never both create it."
+
+	^ (self gtlMkdir: aDirectory fullName) = 0
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlCreateEmptyFileExclusively: aFile [
+	"An empty temporary file in the folder of aFile, then link(2) to its name: a file another writer created meanwhile is left as it is. The folder is never made: in a missing one the temporary file cannot be created. Answers whether it created aFile."
+
+	| aTemporary |
+	aTemporary := aFile parent
+			/ ('.' , aFile basename , '.' , UUID new asString36 , '.tmp').
+	aTemporary writeStream close.
+	^ self gtlCreate: aFile exclusivelyFrom: aTemporary
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlEnsurePrivateDirectory: aPath [
+	"aPath as a folder for files with secret values, that no other account can read or change: made when missing, closed to others (0700), and every folder of its real path owned by this account or by root and writable by no other account, unless it is sticky (as /tmp, where only an entry's owner may rename or remove it). Signals otherwise, for example when another account made a folder of that name in a shared temporary folder first: then nothing is written there."
+
+	| aUserId |
+	self ensureCreateDirectory: aPath.
+	self gtlMakeOwnerOnly: aPath.
+	aUserId := self gtlUserId.
+	(self gtlRealPathOf: aPath) withParents reverse
+		do: [ :each | 
+			| anOwner aMode |
+			anOwner := self uidOf: each.
+			aMode := File modeOf: (self stringFromPath: each).
+			(anOwner = aUserId or: [ anOwner = 0 ])
+				ifFalse: [ ^ self
+						error: (self stringFromPath: each)
+								, ' belongs to another account: no secret is written below it' ].
+			((aMode bitAnd: 8r022) ~= 0 and: [ (aMode bitAnd: 8r1000) = 0 ])
+				ifTrue: [ ^ self
+						error: (self stringFromPath: each)
+								, ' may be changed by other accounts: no secret is written below it' ] ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlIsRegularFile: aPath [
+	^ File modeIsRegular: (File modeOf: (self stringFromPath: aPath))
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlIsSameFile: aPath as: anotherPath [
+	"The same device and inode: one file, whatever the spelling of the two paths. False when either does not exist."
+
+	| aString anotherString |
+	aString := self stringFromPath: aPath.
+	anotherString := self stringFromPath: anotherPath.
+	^ [ (File fileAttribute: aString number: 3)
+		= (File fileAttribute: anotherString number: 3)
+		and: [ (File fileAttribute: aString number: 4)
+				= (File fileAttribute: anotherString number: 4) ] ]
+		on: Error
+		do: [ :anError | anError return: false ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlLink: anExistingPath to: aNewPath [
+	^ self
+		ffiCall: #(int link #(String anExistingPath #, String aNewPath))
+		library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlLinkTargetOf: aPath [
+	| aBuffer aSize |
+	aBuffer := ByteArray new: 4096.
+	aSize := self
+			gtlReadLink: (self stringFromPath: aPath)
+			into: aBuffer
+			size: aBuffer size.
+	aSize < 0
+		ifTrue: [ ^ self error: 'could not read the link ' , (self stringFromPath: aPath) ].
+	^ (aBuffer first: aSize) utf8Decoded
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlMakeExecutable: aPath [
+	self file: aPath posixPermissions: 8r755
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlMakeOwnerOnly: aPath [
+	self
+		file: aPath
+		posixPermissions: ((self isDirectory: aPath) ifTrue: [ 8r700 ] ifFalse: [ 8r600 ])
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlMkdir: aPathString [
+	^ self ffiCall: #(int mkdir #(String aPathString #, int 8r755)) library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlOpen: aPathString flags: anInteger [
+	^ self
+		ffiCall: #(int open #(String aPathString #, int anInteger))
+		library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlOpenToAppend: aFile [
+	"The descriptor of aFile opened to append, negative when it cannot be opened. A missing file is created first, exclusively and in its folder only (gtlCreateEmptyFileExclusively:), so a file another writer created meanwhile keeps its lines; O_CREAT is not used, since the mode it takes is a variadic argument of open(2). A file that goes missing between the check and the open (another image's rotation moved it away) is created and opened once more."
+
+	| aDescriptor |
+	aFile exists ifFalse: [ self gtlCreateEmptyFileExclusively: aFile ].
+	aDescriptor := self gtlOpen: aFile fullName flags: self gtlAppendFlags.
+	(aDescriptor < 0 and: [ aFile exists not ])
+		ifTrue: [ self gtlCreateEmptyFileExclusively: aFile.
+			aDescriptor := self gtlOpen: aFile fullName flags: self gtlAppendFlags ].
+	^ aDescriptor
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlReadLink: aPathString into: aBuffer size: aSize [
+	^ self
+		ffiCall: #(long readlink #(String aPathString #, ByteArray aBuffer #, size_t aSize))
+		library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlRealPath: aPathString into: aBuffer [
+	^ self
+		ffiCall: #(void #* realpath #(String aPathString #, ByteArray aBuffer))
+		library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlRealPathOf: aPath [
+	"The path with every link resolved, or the path itself when it does not exist. The buffer holds PATH_MAX bytes of Linux (4096; macOS has 1024)."
+
+	| aBuffer |
+	aBuffer := ByteArray new: 4096.
+	(self gtlRealPath: (self stringFromPath: aPath) into: aBuffer) isNull
+		ifTrue: [ ^ aPath ].
+	^ self pathFromString: (aBuffer copyUpTo: 0) utf8Decoded
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlReplace: aFile with: aTemporary [
+	"rename(2) replaces the target atomically. Both paths are encoded as the file plugin reads them (UTF-8), as rename:to: does. The primitive answers nil when the system refuses: the temporary file is then removed and the replace signals, and the target keeps what it held."
+
+	(File
+		rename: (File encodePathString: aTemporary fullName)
+		to: (File encodePathString: aFile fullName))
+		ifNil: [ [ File deleteFile: aTemporary fullName ]
+				on: Error
+				do: [ :anError | anError return: nil ].
+			self error: 'the system refused to replace ' , aFile fullName ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlSymlink: aTargetString at: aLinkString [
+	^ self
+		ffiCall: #(int symlink #(String aTargetString #, String aLinkString))
+		library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlUserId [
+	^ self ffiCall: #(uint32 getuid #()) library: LibC
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlWrite: aDescriptor bytes: aByteArray size: aSize [
+	^ self
+		ffiCall: #(long write #(int aDescriptor #, ByteArray aByteArray #, size_t aSize))
+		library: LibC
+]

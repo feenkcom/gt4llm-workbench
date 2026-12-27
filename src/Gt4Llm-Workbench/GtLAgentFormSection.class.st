@@ -1,5 +1,7 @@
 "
-I am a section of the New session form that an agent kind gives for its own settings (GtLAgentKind>>#formSectionsFor:): its id and title, the element it shows, the field element that refreshes from the request, and how its header sums up the request in one line. The form places me after the Image section and knows no agent by name.
+I am a section of the New session form that an agent kind gives for its own settings, so that the form ({{gtClass:GtLWorkSessionRequestElement}}) names no agent.
+
+An agent kind answers its sections from {{gtMethod:GtLAgentKind>>#formSectionsFor:}} (a coding agent gives its setup and its Model, {{gtMethod:GtLCodingAgentKind>>#formSectionsFor:}}); the form shows them after the Image section and builds them again when the agent changes. Each section has an id, a title, the element it shows, the field element that the form refreshes from the request after each change, and a block that sums up the request in the one line of the section's header ({{gtMethod:GtLAgentFormSection>>#summaryIn:}}). Build me with {{gtMethod:GtLAgentFormSection class>>#id:title:content:field:summary:}}.
 "
 Class {
 	#name : 'GtLAgentFormSection',

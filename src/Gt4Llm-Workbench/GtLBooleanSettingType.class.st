@@ -1,5 +1,5 @@
 "
-I am the type of a setting that is true or false. I read the editor's text: only 'true' or 'false', anything else is refused with the reason.
+I am the type of a setting that is true or false: the typed text must be exactly true or false, and a file value that is neither is refused.
 "
 Class {
 	#name : 'GtLBooleanSettingType',
@@ -12,6 +12,13 @@ Class {
 { #category : 'accessing' }
 GtLBooleanSettingType >> name [
 	^ 'true or false'
+]
+
+{ #category : 'converting' }
+GtLBooleanSettingType >> problemOfJson: anObject [
+	(anObject isNil or: [ anObject == true or: [ anObject == false ] ])
+		ifTrue: [ ^ nil ].
+	^ 'not true or false'
 ]
 
 { #category : 'parsing' }

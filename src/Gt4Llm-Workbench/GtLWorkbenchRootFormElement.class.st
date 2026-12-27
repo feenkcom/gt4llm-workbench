@@ -1,5 +1,9 @@
 "
-I am the Workbench folder… form of the Coder of GtLWorkbenchActivation: the folder the image's workbench uses and what decided it, a field for another folder (the folder in use by default), what that folder holds (a workbench and its number of work sessions, or a new folder) or why it is refused, and Enable, or Switch while the workbench is enabled, which says that a switch disables the workbench on the current folder and is refused while its work sessions or operations run. The plain toggle never asks for a folder.
+I am the Workbench folder… form, which chooses the folder of the image's workbench.
+
+It opens from the Coder of {{gtClass:GtLWorkbenchActivation}} ({{gtMethod:GtLWorkbenchActivation class>>#gtWorkbenchFolderFor:}}).
+
+I show the folder in use and what decided it ({{gtClass:GtLWorkbenchRootChoice}}), a field for another folder (the one in use at first), what the typed folder holds (a workbench and its number of work sessions, or a new folder that will be made) or, in red, why it is refused. My button is Enable while the workbench is disabled and Switch while it is enabled; a switch disables the workbench on the current folder and enables it on the new one, moves no files, and is refused while work sessions or operations of the current folder run. While the environment variable GTL_WORKBENCH_ROOT names the folder, the button is disabled and the note says to start the image without it. The plain enable toggle never asks for a folder.
 "
 Class {
 	#name : 'GtLWorkbenchRootFormElement',
@@ -162,19 +166,6 @@ GtLWorkbenchRootFormElement >> showEndedWith: aFailureOrNil [
 				ifNil: [ self gray: 'Enabled at ' , enablement rootChoice root fullName ]
 				ifNotNil: [ :aFailure | self red: aFailure messageText asString ]).
 	self updateForTypedFolder
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchRootFormElement >> shownTexts [
-	"What the form says, by part, for examples."
-
-	^ Dictionary new
-		at: #inUse put: inUseLabel text asString;
-		at: #contents put: contentsLabel text asString;
-		at: #note put: noteEditor text asString;
-		at: #button put: button label asString;
-		at: #result put: resultLabel text asString;
-		yourself
 ]
 
 { #category : 'accessing' }

@@ -1,5 +1,7 @@
 "
-I am the type of a workbench setting: I parse the text the user typed (signalling the reason when I refuse it), give the text of a value, and convert a value to and from its JSON form in settings.json. My subclasses are the types the settings use.
+I am the type of a workbench setting: I read the text the user typed, give the text of a value and convert a value to and from its form in `settings.json`.
+
+{{gtMethod:GtLSettingType>>#valueFrom:}} answers the value of a typed text, or signals an error whose text says what is expected; {{gtMethod:GtLSettingType>>#problemOfJson:}} says why a value read from the file is refused, and a refused value leaves the setting at its default. My subclasses are the types the settings of {{gtClass:GtLWorkbenchSettings}} use: durations, whole numbers, true or false, texts and paths, port ranges, model ids, page titles and setup types.
 "
 Class {
 	#name : 'GtLSettingType',

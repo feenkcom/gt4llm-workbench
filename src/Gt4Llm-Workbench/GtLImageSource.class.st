@@ -1,9 +1,20 @@
 "
-I provide the installation of a new work session: I validate myself, resolve my parameters into the spec (a tag, a path), contribute the provisioning steps of Create and Retry, tell the version and whether the work session owns the installation.
+I am where the installation of a work session comes from: the GT image its agent image runs.
+
+A work session's spec names one of my subclasses, a typed record of the role imageSource, so the descriptor and the journal keep the source as data, never as a class name. I do not install anything myself: I add the typed actions that provide my installation to a plan, my plan fragment ({{gtMethod:GtLImageSource>>#addProvisioningActionsTo:from:planner:}}). The planners of Create and Retry put it between the steps that begin the provisioning and those that record the installation ({{gtMethod:GtLStartImagePlanner>>#addInstallationStepsTo:from:}}); Refresh image and Update image put it after the clear of `image.new`, before the own work is carried and the new image is swapped in ({{gtClass:GtLRefreshImagePlanner}}).
+
+What I also tell:
+- the problems of a request before Create ({{gtMethod:GtLTypedRecord>>#problemsFor:}}), asked again on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}) before a Refresh removes anything ({{gtMethod:GtLImageSource>>#freshProblemsFor:}});
+- the installation I make and whether the work session owns it ({{gtMethod:GtLImageSource>>#installationFor:}}, {{gtMethod:GtLImageSource>>#ownsInstallation}}): Refresh and Delete never touch an installation the session only uses;
+- the parts of the old image a Refresh or Update keeps, its git repositories and Epicea sessions by default ({{gtMethod:GtLImageSource>>#keptOnRefresh}});
+- what the workbench image knows of the image's workbench code before it starts ({{gtMethod:GtLImageSource>>#agentImageCodeIn:}});
+- the code policy a new request proposes ({{gtMethod:GtLImageSource>>#defaultCodePolicyIn:}}): Take it if newer ({{gtClass:GtLNewerCodePolicy}}), except for a copy of this workbench image ({{gtClass:GtLCopyInstallationImageSource}}), which proposes the workbench image's code. A spec that names no code policy falls back to another default, the workbench image's code ({{gtClass:GtLWorkbenchImageCodePolicy}}).
+
+The request form edits four subclasses: {{gtClass:GtLLocalBuildImageSource}}, {{gtClass:GtLReleaseImageSource}}, {{gtClass:GtLCopyInstallationImageSource}} and {{gtClass:GtLExistingInstallationImageSource}}; its fifth choice, the profile's image, keeps any other source a profile names, such as a {{gtClass:GtLBlockImageSource}}, as it is ({{gtMethod:GtLImageSource>>#formChoice}}). The steps of my fragments are image source actions ({{gtClass:GtLImageSourceAction}}).
 "
 Class {
 	#name : 'GtLImageSource',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#category : 'Gt4Llm-Workbench-Image',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Image'
@@ -53,8 +64,18 @@ GtLImageSource class >> useFormText: aString in: aRequest [
 ]
 
 { #category : 'provisioning' }
-GtLImageSource >> addProvisioningStepsTo: anOperation for: aWorkSession [
+GtLImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner: aPlanner [
+	"My plan fragment: the actions that provide my installation, which aPlanner adds to aPlan (GtLWorkSessionPlanner>>#add:to:from:). It sits between the work session's own steps that begin the provisioning and record the installation (GtLStartImagePlanner>>#addInstallationStepsTo:from:); in a Refresh it provides the new image in image.new (GtLRefreshImagePlanner)."
+
 	self subclassResponsibility
+]
+
+{ #category : 'code policy' }
+GtLImageSource >> agentImageCodeIn: aWorkbench [
+	"What the workbench image knows of the workbench code of the image I provide, before it starts."
+
+	^ GtLAgentImageCode
+		unknown: 'the image source does not say before the first start'
 ]
 
 { #category : 'accessing' }
@@ -62,16 +83,11 @@ GtLImageSource >> buildKind [
 	^ self subclassResponsibility
 ]
 
-{ #category : 'code sync' }
-GtLImageSource >> defaultAgentConfigurationSourceIn: aWorkbench [
-	^ GtLManagerAgentConfigurationSource new
-]
+{ #category : 'code policy' }
+GtLImageSource >> defaultCodePolicyIn: aWorkbench [
+	"The workbench image does not know the image's workbench code: the image takes its code only where the image's is older or missing, never a downgrade."
 
-{ #category : 'code sync' }
-GtLImageSource >> defaultCodeSyncIn: aWorkbench [
-	"The manager does not know the image's workbench code: it pushes its own only where the image's is older or missing, never a downgrade."
-
-	^ GtLPushWhenOlderCodeSync new
+	^ GtLNewerCodePolicy new
 ]
 
 { #category : 'form' }
@@ -135,12 +151,27 @@ GtLImageSource >> ownsInstallation [
 	^ true
 ]
 
-{ #category : 'code sync' }
-GtLImageSource >> sessionImageCodeIn: aWorkbench [
-	"What the manager knows of the workbench code of the image I provide, before it starts."
+{ #category : 'refresh' }
+GtLImageSource >> pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession [
+	"The parts kept on refresh (keptOnRefresh) that the swap of a Refresh or Update moves from the image it replaces into image.new (GtLImageRefresh>>#keptPaths): they are not in image.new before the swap, so its version reads them where they are (GtLInstallationVersion>>#readKept:from:), and a copy leaves them out. None for a Create."
 
-	^ GtLSessionImageCode
-		unknown: 'the image source does not say before the first start'
+	| anOld |
+	anOld := aWorkSession installation.
+	(anOld isNil or: [ (aWorkSession installationIn: aStep) == anOld ])
+		ifTrue: [ ^ #() ].
+	^ (self keptOnRefresh
+		select: [ :each | aWorkSession spec imageSource keptOnRefresh includes: each ])
+		select: [ :each | 
+			| aPart |
+			aPart := anOld directory resolveString: each.
+			aPart exists or: [ aPart isSymlink ] ]
+]
+
+{ #category : 'accessing' }
+GtLImageSource >> preCopyHooks [
+	"The hooks whose actions run before an installation is copied: only a copy of an installation has them (GtLCopyInstallationImageSource)."
+
+	^ #()
 ]
 
 { #category : 'accessing' }

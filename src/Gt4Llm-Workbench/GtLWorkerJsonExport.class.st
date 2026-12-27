@@ -1,5 +1,7 @@
 "
-I write agent-<port>.json per ready worker into my directory: its work session id, and per service its name, port and MCP server name. I am the orchestrator's default export.
+I am the default worker export: I write one file `agent-<port>.json` per ready worker into my directory.
+
+Each file has the worker's work session id and, for each of its services, the name, port and MCP server name ({{gtMethod:GtLWorkerJsonExport>>#exportOf:}}), in the format {{gtMethod:GtLWorkerJsonExport class>>#jsonFormat}}. Only the controlling agent reads these files; no code of the workbench does. The orchestrator makes me when it is given no export, on the folder workers of the workbench's exports ({{gtMethod:GtLWorkerOrchestrator>>#export}}).
 "
 Class {
 	#name : 'GtLWorkerJsonExport',
@@ -7,9 +9,9 @@ Class {
 	#instVars : [
 		'directory'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }

@@ -1,5 +1,9 @@
 "
-I am the requirements of one namespace, such as agent-workbench: the entries of a STON data file in the checkout of the repository that holds my packages (or a file set for my namespace), and the packages whose examples name them in <gtLRequirement:> tags. I find the ids a tag text starts with. My class-side gtLRequirement: is the selector of the tag and says how a tag links to me.
+I am the requirements of one namespace, such as agent-workbench, read from a STON data file, and the rule by which an example names them.
+
+{{gtMethod:GtLRequirementCatalog class>>#default}} is the catalog of the Agent Workbench, read; {{gtMethod:GtLRequirementCatalog class>>#workbench}} makes it unread. Its texts come from doc/requirements.ston in the checkout of the Iceberg repository that holds one of the workbench's packages ({{gtMethod:GtLRequirementCatalog>>#dataFile}}; {{gtMethod:GtLRequirementCatalog class>>#useDataFile:forNamespace:}} sets another file). {{gtMethod:GtLRequirementCatalog>>#load}} reads the file again; without it, or with a file that cannot be read, I am empty and say why ({{gtMethod:GtLRequirementCatalog>>#problem}}), and a coverage still shows the ids its tags name. Each entry is a {{gtClass:GtLRequirement}}; the texts are data, never code.
+
+An example names requirements with a pragma `<gtLRequirement: 'ids, then what the example shows'>`; {{gtMethod:GtLRequirementCatalog>>#idsIn:}} finds the ids at the start of such a text and {{gtMethod:GtLRequirementCatalog>>#sentenceIn:}} the words after them. My class-side {{gtMethod:GtLRequirementCatalog class>>#gtLRequirement:}} is the pragma's selector, so implementors of the pragma lead here and explain it. The pragma is plain data: the workbench packages carry it without this package, which only reads it.
 "
 Class {
 	#name : 'GtLRequirementCatalog',
@@ -43,23 +47,6 @@ GtLRequirementCatalog class >> gtLRequirement: aTagText [
 	^ (aCatalog idsIn: aTagText) collect: [ :each | aCatalog requirementAt: each ]
 ]
 
-{ #category : 'instance creation' }
-GtLRequirementCatalog class >> namespace: aNamespace fromString: aString [
-	"A catalog read from STON text, for examples: it covers no package and has no repository; its data file is a memory file with the text, so a reload reads the same text."
-
-	| aFile |
-	aFile := FileSystem memory / 'requirements.ston'.
-	aFile writeStreamDo: [ :aStream | aStream nextPutAll: aString ].
-	^ (self new
-		setNamespace: aNamespace
-		title: aNamespace
-		packageNames: #()
-		dataPath: nil)
-		dataFile: aFile;
-		load;
-		yourself
-]
-
 { #category : 'settings' }
 GtLRequirementCatalog class >> useDataFile: aFileReference forNamespace: aNamespace [
 	"Reads the catalog of aNamespace from aFileReference instead of the file in its repository; nil goes back to the repository."
@@ -71,12 +58,12 @@ GtLRequirementCatalog class >> useDataFile: aFileReference forNamespace: aNamesp
 
 { #category : 'instance creation' }
 GtLRequirementCatalog class >> workbench [
-	"The requirements of the Agent Workbench, read from doc/requirements.ston of the repository that holds its packages (gt4llm-workbench)."
+	"The requirements of the Agent Workbench, read from doc/requirements.ston of the repository that holds its packages (gt4llm-workbench); its packages are the baseline's (GtLWorkbenchPackages)."
 
 	^ self new
 		setNamespace: 'agent-workbench'
 		title: 'Agent Workbench'
-		packageNames: #('Gt4Llm-Workbench-Session' 'Gt4Llm-Workbench' 'Gt4Llm-Workbench-Requirements')
+		packageNames: GtLWorkbenchPackages packageNames
 		dataPath: 'doc/requirements.ston'
 ]
 

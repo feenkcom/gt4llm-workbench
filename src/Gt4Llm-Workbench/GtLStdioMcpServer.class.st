@@ -1,5 +1,7 @@
 "
-I am an MCP server the agent starts as a command and talks to through stdin and stdout; it runs with the agent's home and folder, and its environment values may be ${NAME} references to the agent environment.
+I am an MCP server that the agent starts as a command and talks to through its standard input and output.
+
+I hold the command, its arguments and its environment; a secret value is written as ${NAME}, a variable of the agent environment. The command runs with the agent's home and folder. Codex expands no ${NAME}: it forwards a variable only under its own name (NAME=${NAME}), and a server that needs more is refused for Codex in a terminal ({{gtMethod:GtLStdioMcpServer>>#codexRefusalReason}}).
 "
 Class {
 	#name : 'GtLStdioMcpServer',

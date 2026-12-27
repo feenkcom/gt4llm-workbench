@@ -1,5 +1,7 @@
 "
-I hold the values of an agent's environment variables for one launch, outside every session folder. I write them into a file only my owner can read (0600 in a 0700 folder), in my shell's assignments (GtLShellDialect), and the wrapper reads me and deletes me before the agent starts, so no value ends up in a wrapper, a trace or a journal.
+I am the file that carries the values of an agent's environment variables for one launch.
+
+A Terminal or detached launch, and the workbench agent, write me ({{gtMethod:GtLAgentEnvironmentFile>>#write}}) outside every session folder, into the workbench's private folder ({{gtMethod:GtLWorkbench>>#privateDirectory}}), readable by the owner only (0600 in a 0700 folder), as assignments of the host's shell ({{gtClass:GtLShellDialect}}). The wrapper script reads and deletes me before the agent starts, so no value ends up in a wrapper, a trace or a journal. My Variables view shows the names only.
 "
 Class {
 	#name : 'GtLAgentEnvironmentFile',
@@ -62,8 +64,7 @@ GtLAgentEnvironmentFile >> variables [
 
 { #category : 'writing' }
 GtLAgentEnvironmentFile >> write [
-	file parent ensureCreateDirectory.
-	file fileSystem store gtlMakeOwnerOnly: file parent path.
+	file fileSystem store gtlEnsurePrivateDirectory: file parent path.
 	file
 		ensureDelete;
 		ensureCreateFile.

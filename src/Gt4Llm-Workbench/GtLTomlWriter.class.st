@@ -1,5 +1,7 @@
 "
-I write a TOML document from nested dictionaries: in each table the keys with plain values first (strings with their escapes, booleans, numbers, arrays), then its tables under their headers; a table that holds only tables gets no header of its own. Keys are bare when TOML allows it, else quoted. I write only what the workbench needs (no dates, no inline tables) and read nothing.
+I am the writer of TOML, the format of Codex's config.toml, from nested dictionaries.
+
+In each table the keys with plain values come first (strings with their escapes, booleans, numbers, arrays), then its tables under their headers; a table without plain values gets no header of its own. Keys are bare when TOML allows it, else quoted. {{gtMethod:GtLTomlWriter class>>#toml:}} writes a document, such as the agent folder's .codex/config.toml; {{gtMethod:GtLTomlWriter class>>#inline:}} writes an inline table, the value of one -c override on Codex's command line; {{gtMethod:GtLTomlWriter class>>#quoted:}} writes one string. I write only what the workbench needs (no dates) and read nothing.
 "
 Class {
 	#name : 'GtLTomlWriter',
@@ -23,6 +25,27 @@ GtLTomlWriter class >> escapes [
 		at: Character newPage put: '\f';
 		at: Character cr put: '\r';
 		yourself
+]
+
+{ #category : 'writing' }
+GtLTomlWriter class >> inline: aDictionary [
+	"An inline table {key=value, …}, nested tables inline too: one value of a -c override."
+
+	^ String
+		streamContents: [ :aStream | 
+			| aWriter |
+			aWriter := self new.
+			aStream nextPut: ${.
+			aDictionary associations
+				do: [ :each | 
+					aStream
+						nextPutAll: (aWriter keyText: each key);
+						nextPut: $=.
+					each value isDictionary
+						ifTrue: [ aStream nextPutAll: (self inline: each value) ]
+						ifFalse: [ aStream nextPutAll: (aWriter valueText: each value) ] ]
+				separatedBy: [ aStream nextPutAll: ', ' ].
+			aStream nextPut: $} ]
 ]
 
 { #category : 'converting' }
@@ -71,6 +94,14 @@ GtLTomlWriter >> keyText: aKey [
 				allSatisfy: [ :each | (each isAlphaNumeric and: [ each asInteger < 128 ]) or: [ '-_' includes: each ] ] ])
 		ifTrue: [ aKey ]
 		ifFalse: [ self class quoted: aKey ]
+]
+
+{ #category : 'writing' }
+GtLTomlWriter >> valueText: aValue [
+	| aWriter |
+	aWriter := self class new.
+	aWriter writeValue: aValue.
+	^ aWriter contents
 ]
 
 { #category : 'writing' }

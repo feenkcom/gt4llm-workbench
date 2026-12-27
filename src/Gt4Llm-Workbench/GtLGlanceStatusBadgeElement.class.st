@@ -1,5 +1,7 @@
 "
-I show a glance status as a small rounded badge in its reserved colour, as the ACP session's state badge does. The header, the rows of the Sessions list and the Table use me; the reason is shown next to me, not in me.
+I show the glance status of a work session ({{gtClass:GtLGlanceStatus}}) as a small rounded badge in its reserved colour.
+
+The header of a work session, the rows of the Sessions list and of the Start card, the workbench's Table view and {{gtMethod:GtLGlanceStatus class>>#gtStatusesFor:}} use me, so a status looks the same everywhere. I show only the status's label; the reason is shown next to me by the element that uses me. Set what I show with {{gtMethod:GtLGlanceStatusBadgeElement>>#status:}}.
 "
 Class {
 	#name : 'GtLGlanceStatusBadgeElement',

@@ -1,5 +1,7 @@
 "
-I am the Permissions page that Answer permission opens: what the live run of a work session waits for (permission requests and questions, a sub-agent's ones too), read from its image through the workbench's scheduler, never in the UI process. A permission has a button per option, a question a field per answer with Submit and Skip; an answer disables its buttons until the operation ends, then I show its outcome and read the requests again. When the image cannot list them, I say why.
+I am the page that Answer permission opens: what the live run of a work session waits for, its permission requests and questions, a sub-agent's too.
+
+I read them through the launch mode of the work session, which the form calls its run mode ({{gtMethod:GtLWorkSession>>#pendingRequestsThen:}}): a run through ACP asks its agent image, in the workbench's scheduler, never in the UI process; a launch mode that cannot answer the agent from the workbench says so, and I show why. A permission has one button per option, a question one field per answer with Submit and Skip. An answer is an operation ({{gtMethod:GtLPermissionsPage>>#answer:}}): its buttons stay disabled until it ended, then I show its outcome and read the requests again.
 "
 Class {
 	#name : 'GtLPermissionsPage',
@@ -276,7 +278,7 @@ GtLPermissionsPage >> questionElementFor: aPendingQuestion [
 	aPendingQuestion isSupported
 		ifFalse: [ aPane
 				addChild: (self
-						newNote: 'The session image cannot show this form: skip it, or open a GT window to answer it in the ACP tab') ].
+						newNote: 'The agent image cannot show this form: skip it, or open a GT window to answer it in the ACP tab') ].
 	aPendingQuestion fields
 		do: [ :each | aPane addChild: (self fieldElementFor: each in: aDraft) ].
 	^ aPane
@@ -302,7 +304,7 @@ GtLPermissionsPage >> refresh [
 
 { #category : 'accessing' }
 GtLPermissionsPage >> refusal [
-	"Why the image could not list the requests (an older session package, no answer), or nil."
+	"Why the image could not list the requests (an older agent-image package, no answer), or nil."
 
 	^ refusal
 ]
@@ -329,7 +331,7 @@ GtLPermissionsPage >> requestsElement [
 						yourself) ].
 	requests
 		ifNil: [ ^ aPane
-				addChild: ((self newNote: 'Reading what the agent waits for from the session image…')
+				addChild: ((self newNote: 'Reading what the agent waits for from the agent image…')
 						id: #'permission-reading';
 						yourself) ].
 	requests

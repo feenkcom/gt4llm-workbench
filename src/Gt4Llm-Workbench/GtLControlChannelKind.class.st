@@ -1,9 +1,11 @@
 "
-I am the kind of control channel between the manager and a session image (PharoLink; an MCP channel would be another subclass). I name the service the channel connects to and make the channel.
+I am the kind of control channel a work session's spec names: how the workbench image reaches its agent image.
+
+I am a typed record (role controlChannel), so the spec keeps me by type, and I make the channels of my kind ({{gtMethod:GtLControlChannelKind>>#newChannel}}) for the image service named control. {{gtClass:GtLPharoLinkChannelKind}} is the one kind, and the default of a spec that names none.
 "
 Class {
 	#name : 'GtLControlChannelKind',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#category : 'Gt4Llm-Workbench-Status',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Status'

@@ -1,5 +1,9 @@
 "
-I install a GT release from GitHub (feenkcom/gtoolkit): the zip is downloaded once into downloads/ with curl (single flight, temp name then rename, checksum checked when published), then unpacked into the work session's image/ folder.
+I am an image source that installs a GT release of feenkcom/gtoolkit from GitHub, named by its tag.
+
+My plan fragment has two steps ({{gtMethod:GtLReleaseImageSource>>#addProvisioningActionsTo:from:planner:}}): the download of the release's zip into the release cache `downloads/` of the root, which all work sessions share ({{gtClass:GtLDownloadAction}}: one download at a time, checked against the sha256 published beside the asset, reused when it is there), then its unpack into the installation folder ({{gtClass:GtLUnpackReleaseAction}}). My tag is the installation's version, so I need no step that records it.
+
+Whether the release carries the workbench code is judged from its tag against the setting First GT release with the workbench ({{gtMethod:GtLReleaseImageSource>>#agentImageCodeIn:}}). My persisted type is release; a request without a resolved tag is a problem.
 "
 Class {
 	#name : 'GtLReleaseImageSource',
@@ -51,11 +55,6 @@ GtLReleaseImageSource class >> tag: aTag isAtLeast: anOtherTag [
 	^ true
 ]
 
-{ #category : 'constants' }
-GtLReleaseImageSource class >> unpackTimeout [
-	^ 10 minutes
-]
-
 { #category : 'form' }
 GtLReleaseImageSource class >> useFormText: aString in: aRequest [
 	aRequest useReleaseImage: aString
@@ -75,16 +74,48 @@ GtLReleaseImageSource class >> versionNumbersOfTag: aString [
 	^ theParts collect: [ :each | each asInteger ]
 ]
 
-{ #category : 'steps' }
-GtLReleaseImageSource >> addProvisioningStepsTo: anOperation for: aWorkSession [
-	(anOperation
-		addStep: 'Download ' , (self assetNameIn: aWorkSession workbench)
-		do: [ :aStep | self ensureDownloadedFor: aWorkSession step: aStep ])
+{ #category : 'provisioning' }
+GtLReleaseImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner: aPlanner [
+	"The two steps of a release: its download into the release cache (downloads/, shared by every work session, verified against the checksum published beside the asset), then its unpack; a release records no version step of its own (its tag is its version)."
+
+	| aWorkbench |
+	aWorkbench := aFacts target workSession workbench.
+	(aPlanner
+		add: (GtLDownloadAction
+				url: (self assetUrlIn: aWorkbench)
+				checksumUrl: (self assetUrlIn: aWorkbench) , '.sha256'
+				file: (aWorkbench locationOf: (self cachedZipIn: aWorkbench)))
+		to: aPlan
+		from: aFacts)
 		intent: 'downloads the release and checks its sha256, or reuses the download'.
-	(anOperation
-		addStep: 'Unpack release'
-		do: [ :aStep | self unpackFor: aWorkSession step: aStep ])
-		intent: 'unpacks the release into the installation folder'
+	aPlanner
+		add: (GtLUnpackReleaseAction label: 'Unpack release' imageSource: self)
+		to: aPlan
+		from: aFacts
+]
+
+{ #category : 'code policy' }
+GtLReleaseImageSource >> agentImageCodeIn: aWorkbench [
+	"A release carries the workbench code from the settings' first release with the workbench on; without that setting the workbench image knows only what its own GT tells (GtLWorkbenchImageGtBase), and with tags that do not compare it does not know. The version of the code is known only once the image has started."
+
+	| aFirst |
+	tag
+		ifNil: [ ^ GtLAgentImageCode unknown: 'the release tag is not resolved yet' ].
+	aFirst := aWorkbench settings firstReleaseWithWorkbench
+			ifNil: [ ^ aWorkbench environment workbenchImageGtBase agentImageCodeOfRelease: tag ].
+	^ (self class tag: tag isAtLeast: aFirst)
+		ifNil: [ GtLAgentImageCode
+				unknown: 'the tags ' , tag , ' and ' , aFirst
+						, ' (setting First GT release with the workbench) cannot be compared' ]
+		ifNotNil: [ :isAtLeast | 
+			isAtLeast
+				ifTrue: [ GtLAgentImageCode
+						version: nil
+						origin: 'GT release ' , tag , ' is not older than ' , aFirst
+								, ', the first release with the workbench in the settings' ]
+				ifFalse: [ GtLAgentImageCode
+						none: 'GT release ' , tag , ' is older than ' , aFirst
+								, ', the first release with the workbench in the settings' ] ]
 ]
 
 { #category : 'accessing' }
@@ -107,32 +138,6 @@ GtLReleaseImageSource >> buildKind [
 { #category : 'provisioning' }
 GtLReleaseImageSource >> cachedZipIn: aWorkbench [
 	^ aWorkbench layout downloadsDirectory / (self assetNameIn: aWorkbench)
-]
-
-{ #category : 'code sync' }
-GtLReleaseImageSource >> carriesTheWorkbenchIn: aWorkbench [
-	^ (self sessionImageCodeIn: aWorkbench) isKnownWithWorkbenchCode
-]
-
-{ #category : 'code sync' }
-GtLReleaseImageSource >> defaultAgentConfigurationSourceIn: aWorkbench [
-	"A release with the workbench writes the agent folder with its own code, at every start."
-
-	^ (self carriesTheWorkbenchIn: aWorkbench)
-		ifTrue: [ GtLSessionImageAgentConfigurationSource new ]
-		ifFalse: [ super defaultAgentConfigurationSourceIn: aWorkbench ]
-]
-
-{ #category : 'provisioning' }
-GtLReleaseImageSource >> downloadIn: aWorkbench [
-	^ GtLCachedDownload
-		url: (self assetUrlIn: aWorkbench)
-		file: (self cachedZipIn: aWorkbench)
-]
-
-{ #category : 'provisioning' }
-GtLReleaseImageSource >> ensureDownloadedFor: aWorkSession step: aStep [
-	(self downloadIn: aWorkSession workbench) ensureFor: aWorkSession step: aStep
 ]
 
 { #category : 'form' }
@@ -169,7 +174,7 @@ GtLReleaseImageSource >> readSpecParameters: aDictionary [
 
 { #category : 'accessing' }
 GtLReleaseImageSource >> releasePlatform [
-	"The platform part of the release asset's name this spec names (MacOS-aarch64), or nil: the platform of the manager (GtLPlatform>>releasePlatformName)."
+	"The platform part of the release asset's name this spec names (MacOS-aarch64), or nil: the one of the workbench image's host (GtLInstallationLayout>>releasePlatformName)."
 
 	^ releasePlatform
 ]
@@ -182,31 +187,7 @@ GtLReleaseImageSource >> releasePlatform: aStringOrNil [
 { #category : 'accessing' }
 GtLReleaseImageSource >> releasePlatformIn: aWorkbench [
 	^ releasePlatform
-		ifNil: [ aWorkbench environment platform releasePlatformName ]
-]
-
-{ #category : 'code sync' }
-GtLReleaseImageSource >> sessionImageCodeIn: aWorkbench [
-	"A release carries the workbench code from the settings' first release with the workbench on; without that setting the manager knows only what its own GT tells (GtLManagerGtBase), and with tags that do not compare it does not know. The version of the code is known only once the image has started."
-
-	| aFirst |
-	tag
-		ifNil: [ ^ GtLSessionImageCode unknown: 'the release tag is not resolved yet' ].
-	aFirst := aWorkbench settings firstReleaseWithWorkbench
-			ifNil: [ ^ aWorkbench environment managerGtBase sessionImageCodeOfRelease: tag ].
-	^ (self class tag: tag isAtLeast: aFirst)
-		ifNil: [ GtLSessionImageCode
-				unknown: 'the tags ' , tag , ' and ' , aFirst
-						, ' (setting First GT release with the workbench) cannot be compared' ]
-		ifNotNil: [ :isAtLeast | 
-			isAtLeast
-				ifTrue: [ GtLSessionImageCode
-						version: nil
-						origin: 'GT release ' , tag , ' is not older than ' , aFirst
-								, ', the first release with the workbench (setting)' ]
-				ifFalse: [ GtLSessionImageCode
-						none: 'GT release ' , tag , ' is older than ' , aFirst
-								, ', the first release with the workbench (setting)' ] ]
+		ifNil: [ aWorkbench environment host layout releasePlatformName ]
 ]
 
 { #category : 'accessing' }
@@ -217,26 +198,6 @@ GtLReleaseImageSource >> tag [
 { #category : 'accessing' }
 GtLReleaseImageSource >> tag: aString [
 	tag := aString
-]
-
-{ #category : 'provisioning' }
-GtLReleaseImageSource >> unpackFor: aWorkSession step: anOperationStep [
-	| anImageDirectory anExitCode |
-	anImageDirectory := aWorkSession installation directory.
-	anImageDirectory ensureCreateDirectory.
-	anExitCode := anOperationStep
-			runLong: (GtLCommand
-					executable: '/usr/bin/ditto'
-					arguments: {'-x'.
-							'-k'.
-							(self cachedZipIn: aWorkSession workbench) fullName.
-							anImageDirectory fullName})
-			exitCodeFile: aWorkSession directory / 'logs' / 'unpack.exit'
-			timeout: self class unpackTimeout
-			progress: [  ].
-	anExitCode = 0
-		ifFalse: [ self error: 'unpacking failed with exit code ' , anExitCode printString ].
-	anOperationStep message: 'unpacked into ' , anImageDirectory fullName
 ]
 
 { #category : 'accessing' }

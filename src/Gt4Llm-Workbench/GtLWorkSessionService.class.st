@@ -1,5 +1,9 @@
 "
-I am one service of a work session: its spec (name, kind, requested port) and the port the image reported as bound.
+I am one service the agent image of a work session serves, such as its MCP server or its control channel.
+
+I hold the service spec of the work session's spec (name, kind, requested port) and the port the image reported it bound.
+
+My port is the bound one once the image reported it, else the requested one; my url names that port on the loopback address (127.0.0.1).
 "
 Class {
 	#name : 'GtLWorkSessionService',
@@ -31,13 +35,6 @@ GtLWorkSessionService >> boundPort: anInteger [
 { #category : 'accessing' }
 GtLWorkSessionService >> name [
 	^ spec name
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionService >> playgroundIn: aWorkSession [
-	"Every service opens the same playground: evaluation goes through the control channel, whichever service row the user clicked."
-
-	^ GtLImagePlayground workSession: aWorkSession
 ]
 
 { #category : 'accessing' }

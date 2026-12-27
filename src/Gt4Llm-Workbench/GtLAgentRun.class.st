@@ -1,5 +1,11 @@
 "
-I am one launch of the agent for a conversation: launch id, launch mode, process identity, prompt, the MCP services it was given, the agent settings it started with, start and end, outcome and the hook events consumed for me.
+I am one launch of the agent for a conversation, from the pending run before the agent starts to its end.
+
+I record what the run was started with: its launch id, run mode, agent process, prompt, the MCP servers given to the agent and the agent settings. I also record how the launch went ({{gtClass:GtLLaunchOutcome}}) and when and why the run ended. {{gtClass:GtLPrepareLaunchAction}} adds me before anything starts. A run still pending when its operation ends is recorded as failed, or as cancelled when the operation was cancelled.
+
+While I run, the agent's hook records and an ACP session's prompts and turn ends reach me as events ({{gtClass:GtLAgentEvent}}, {{gtMethod:GtLAgentRun>>#consume:}}). From them I know my latest prompt, the answer the agent reported and when it last ended a turn. My conversation uses these before the transcript shows them: to say that a turn ended ({{gtMethod:GtLAgentRun>>#endReportOf:}}), to give an answer that is newer than the transcript's ({{gtMethod:GtLAgentRun>>#answersAfter:}}), and to show the turn of a prompt the transcript does not have yet ({{gtMethod:GtLAgentRun>>#pendingTurn}}).
+
+The work session's session.json keeps me ({{gtMethod:GtLAgentRun>>#writtenDictionary}}), with my latest event only. A run read back works from that event and from the answer and the last turn end it kept. When Claude Code starts a new conversation in the same process (after /clear), I go on in that conversation as a copy of myself without the prompt and answer of the one before ({{gtMethod:GtLAgentRun>>#continuationAfter:}}).
 "
 Class {
 	#name : 'GtLAgentRun',
@@ -25,7 +31,10 @@ Class {
 		'eventAnswer',
 		'pendingTurn',
 		'latestTurnEndAt',
-		'wentOnAt'
+		'wentOnAt',
+		'ownMcpServers',
+		'givenMcpServerNames',
+		'notStrict'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -90,6 +99,11 @@ GtLAgentRun >> askedAt [
 		ifNone: [ nil ])
 		ifNil: [ startedAt ]
 		ifNotNil: [ :anEvent | startedAt ifNil: [ anEvent time ] ifNotNil: [ anEvent time max: startedAt ] ]
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> beNotStrict [
+	notStrict := true
 ]
 
 { #category : 'outcome' }
@@ -194,6 +208,18 @@ GtLAgentRun >> failedStep [
 { #category : 'accessing' }
 GtLAgentRun >> failedStep: aStepLabel [
 	outcome := outcome atStep: aStepLabel
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> givenMcpServerNames [
+	"The names of the servers this run gave the agent, as written for its launch (the port resolved)."
+
+	^ givenMcpServerNames ifNil: [ #() ]
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> givenMcpServerNames: theNames [
+	givenMcpServerNames := theNames asArray
 ]
 
 { #category : 'events' }
@@ -343,6 +369,13 @@ GtLAgentRun >> hasPrompt [
 ]
 
 { #category : 'accessing' }
+GtLAgentRun >> hasRecordedItsMcpServers [
+	"Whether my launch recorded the servers it gave the agent (a run of an older workbench image, or read without them, did not)."
+
+	^ givenMcpServerNames notNil
+]
+
+{ #category : 'accessing' }
 GtLAgentRun >> identity [
 	^ identity
 ]
@@ -369,6 +402,13 @@ GtLAgentRun >> isAsked [
 
 	^ self hasPrompt
 		or: [ self knownEvents anySatisfy: [ :each | each isPrompted ] ]
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> isNotStrict [
+	"Whether the run was to be strict but its agent image could not pass the Claude Code options through ACP (GtLAcpLaunchMode>>#start:in:), so the agent's own servers reached it too."
+
+	^ notStrict = true
 ]
 
 { #category : 'testing' }
@@ -563,6 +603,18 @@ GtLAgentRun >> outcomeText [
 ]
 
 { #category : 'accessing' }
+GtLAgentRun >> ownMcpServers [
+	"The servers of the agent's own configuration read before this run (GtLAgentOwnMcpServers), or nil when they were not read."
+
+	^ ownMcpServers
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> ownMcpServers: anOwnMcpServersOrNil [
+	ownMcpServers := anOwnMcpServersOrNil
+]
+
+{ #category : 'accessing' }
 GtLAgentRun >> pendingTurn [
 	"The turn of my latest prompt while the transcript does not show it yet (GtLConversationChat>>#workingTurn), without a prompt when a #prompted event does not say it: the same object while that prompt stays my latest, so that the views keep it."
 
@@ -623,6 +675,10 @@ GtLAgentRun >> readFrom: aDictionary [
 	claudeSettings := aDictionary at: 'claudeSettings' ifAbsent: [ nil ].
 	wentOnAt := (aDictionary at: 'wentOnAt' ifAbsent: [ nil ])
 			ifNotNil: [ :aString | DateAndTime fromString: aString ].
+	ownMcpServers := GtLAgentOwnMcpServers
+			fromDictionary: (aDictionary at: 'ownMcpServers' ifAbsent: [ nil ]).
+	givenMcpServerNames := aDictionary at: 'givenMcpServers' ifAbsent: [ nil ].
+	notStrict := aDictionary at: 'notStrict' ifAbsent: [ nil ].
 	self keepUnknownKeysOf: aDictionary
 ]
 
@@ -638,7 +694,7 @@ GtLAgentRun >> startedAt: aDateAndTime [
 
 { #category : 'accessing' }
 GtLAgentRun >> startedBy [
-	"#manager for a run this workbench launched; a run started outside is not in the descriptor."
+	"#workbenchImage for a run this workbench launched; a run started outside is not in the descriptor."
 
 	^ startedBy
 ]
@@ -682,7 +738,7 @@ GtLAgentRun >> wasAskedAfter: aTurn [
 
 { #category : 'converting' }
 GtLAgentRun >> writtenDictionary [
-	"Everything the manager must remember after a restart: the outcome, the latest agent event (turn state), the last answer and when the agent last ended a turn, the end, who started the run and when it went on in its conversation after the agent was in another (wentOnAt). Every key is written, nil or not, so each key read is a key written."
+	"Everything the workbench image must remember after a restart: the outcome, the latest agent event (turn state), the last answer and when the agent last ended a turn, the end, who started the run and when it went on in its conversation after the agent was in another (wentOnAt), and the MCP servers it gave the agent and those of the agent's own configuration read before it, and whether a strict run could not be strict (notStrict). Every key is written, nil or not, so each key read is a key written."
 
 	| aDictionary |
 	aDictionary := OrderedDictionary new
@@ -711,5 +767,9 @@ GtLAgentRun >> writtenDictionary [
 		at: 'latestTurnEndAt'
 			put: (self latestTurnEndTime ifNotNil: [ :aTime | aTime printString ]);
 		at: 'agentVersion' put: agentVersion;
+		at: 'givenMcpServers' put: givenMcpServerNames;
+		at: 'notStrict' put: notStrict;
+		at: 'ownMcpServers'
+			put: (ownMcpServers ifNotNil: [ ownMcpServers asDictionary ]);
 		yourself
 ]

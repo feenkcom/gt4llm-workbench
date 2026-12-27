@@ -1,5 +1,9 @@
 "
-I am the AWS configuration of an agent home (~/.aws/config) as far as Bedrock needs it: its profiles, the region of each, and whether a profile logs in through SSO. I give the Bedrock values a work session takes when neither it nor the workbench sets them: the profile (the only named one, else the first that logs in through SSO, else default), its region, and the command that refreshes its login.
+I am the AWS configuration of an agent home (~/.aws/config), read as far as Bedrock needs it.
+
+I read the file's sections into profiles, the region of each (else the default profile's) and whether a profile logs in through SSO; credentials are never read. A Bedrock setup takes from me what neither it nor the workbench sets ({{gtMethod:GtLAwsConfiguration>>#bedrockSetupFor:}}): the profile ({{gtMethod:GtLAwsConfiguration>>#defaultProfileName}}: the only named one, else the first that logs in through SSO, else default), its region and, for an SSO profile, the command that refreshes its login (`aws sso login --profile <name>`). A missing or unreadable file has no profiles.
+
+{{gtMethod:GtLAwsConfiguration class>>#in:}} reads the file of a home, and {{gtMethod:GtLWorkbench>>#awsConfiguration}} answers the one of the workbench's agent home. My Profiles view lists the profiles and the one a Bedrock session takes.
 "
 Class {
 	#name : 'GtLAwsConfiguration',

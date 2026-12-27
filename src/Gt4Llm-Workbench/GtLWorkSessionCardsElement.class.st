@@ -1,5 +1,7 @@
 "
-I show the cards of a work session in a flow of small tiles, as the GT home shows its cards. I rebuild the cards when the work session changes.
+I am the At a glance view of a work session ({{gtMethod:GtLWorkSession>>#gtCardsFor:}}): its cards as tiles in a flow, as the GT home shows its cards.
+
+The cards are those of every card method of the image ({{gtMethod:GtLWorkSessionCard class>>#cardsFor:}}), so a client package can add its own; each is shown by a {{gtClass:GtLWorkSessionCardElement}}. I follow the work session and build all the cards again on each of its changes ({{gtClass:GtLWorkSessionChanged}}).
 "
 Class {
 	#name : 'GtLWorkSessionCardsElement',

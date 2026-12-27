@@ -1,5 +1,9 @@
 "
-I am the MCP servers field of the New session form: one row per server the work session can get, in three groups (the servers of the session image with their ports, the known servers of the workbench, and the servers added in this form), each with a checkbox for whether the agent gets it, where it runs and an inspect button. My Add dropdown adds another server of the image or a server of a registered kind through a small inline editor.
+I am the MCP servers field of the New session form: which MCP servers the agent of the work session gets, and how it gets them.
+
+I list the servers the request can give the agent ({{gtMethod:GtLWorkSessionRequest>>#availableMcpServers}}) in three groups: those of the agent image, with their port (empty: one is taken from the workbench's range); those known to the workbench; and the others, added in this form. Each row has a checkbox for whether the agent gets it, its kind, where it runs, an inspect button, and a remove button for a server added here or an extra server of the image. Add MCP server adds another server of the image, or opens a small editor for a server of a registered kind ({{gtClass:GtLMcpServerConfiguration}}) that shows its problems and refuses a name already used. Under the servers I say how the agent gets them for its run mode ({{gtClass:GtLMcpDelivery}}), a choice when the agent kind offers more than one way.
+
+Every change edits the request, then the form rebuilds me.
 "
 Class {
 	#name : 'GtLMcpServersFieldElement',
@@ -82,7 +86,7 @@ GtLMcpServersFieldElement >> isRemovable: aServer [
 	"Servers added in this form, and image servers besides the main one."
 
 	^ (request isAddedMcpServer: aServer)
-		or: [ aServer isServedByTheSessionImage and: [ aServer key ~= 'mcp' ] ]
+		or: [ aServer isServedByTheAgentImage and: [ aServer key ~= 'mcp' ] ]
 ]
 
 { #category : 'private' }
@@ -292,7 +296,7 @@ GtLMcpServersFieldElement >> newRemoveButtonFor: aServer [
 		icon: BrGlamorousVectorIcons remove;
 		label: 'Remove ' , aServer name;
 		id: (self idFor: 'mcp-remove' of: aServer);
-		action: [ aServer isServedByTheSessionImage
+		action: [ aServer isServedByTheAgentImage
 				ifTrue: [ request removeServiceNamed: aServer key ]
 				ifFalse: [ request removeMcpServerNamed: aServer key ].
 			onRebuild value ]
@@ -329,7 +333,7 @@ GtLMcpServersFieldElement >> newRowFor: aServer [
 			cellSpacing: 6;
 			padding: (BlInsets left: 22);
 			addChild: (self
-					newGreyLabel: (aServer isServedByTheSessionImage
+					newGreyLabel: (aServer isServedByTheAgentImage
 							ifTrue: [ 'offered to the agent' ]
 							ifFalse: [ 'the agent gets it' ])).
 	aRow := BrVerticalPane new
@@ -339,7 +343,7 @@ GtLMcpServersFieldElement >> newRowFor: aServer [
 			margin: (BlInsets bottom: 4);
 			addChildren: {aFirstLine.
 					aSecondLine}.
-	aServer isServedByTheSessionImage
+	aServer isServedByTheAgentImage
 		ifTrue: [ aRow
 				addChild: ((self newPortEditorFor: aServer)
 						padding: (BlInsets left: 22)) ]
@@ -369,15 +373,15 @@ GtLMcpServersFieldElement >> refreshFor: aRequest [
 			collect: [ :each | each key ].
 	self removeChildren.
 	self
-		addGroup: 'Of the session image'
-		with: (theServers select: [ :each | each isServedByTheSessionImage ]).
+		addGroup: 'Of the agent image'
+		with: (theServers select: [ :each | each isServedByTheAgentImage ]).
 	self
 		addGroup: 'Known to the workbench'
 		with: (theServers select: [ :each | theKnownKeys includes: each key ]).
 	self
 		addGroup: 'Other servers'
 		with: (theServers
-				reject: [ :each | each isServedByTheSessionImage or: [ theKnownKeys includes: each key ] ]).
+				reject: [ :each | each isServedByTheAgentImage or: [ theKnownKeys includes: each key ] ]).
 	self addChild: self newAddButton.
 	draft ifNotNil: [ self addChild: self newEditorPane ].
 	aRequest agentKind ifNotNil: [ :aKind | self addDeliveryOf: aKind ]

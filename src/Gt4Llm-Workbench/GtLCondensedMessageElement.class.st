@@ -1,5 +1,7 @@
 "
-I show one message of the condensed chat: a bar for the size of the prompt (role #user) or the answer (role #agent) of a turn, and a line of information under it. A click opens the turn.
+I am one message of the condensed chat ({{gtClass:GtLCondensedChatElement}}): a bar for the size of a turn's prompt or answer, and a line of information under it.
+
+A prompt (role #user) is a blue bar on the right with its time and size; an answer (role #agent) is a grey bar on the left, red when a tool call of the turn failed, with its time, size, output tokens, tools and the turn's state. The bar's width grows with the square root of the size ({{gtMethod:GtLCondensedMessageElement class>>#widthFor:}}), so a long answer is long but does not hide the others. A click opens the turn.
 "
 Class {
 	#name : 'GtLCondensedMessageElement',

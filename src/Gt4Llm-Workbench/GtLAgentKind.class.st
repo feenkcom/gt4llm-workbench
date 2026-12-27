@@ -1,9 +1,20 @@
 "
-I am the kind of agent a work session runs, such as Claude Code: the strategy that keeps the workbench independent of one agent. I add what my agent needs to its agent folder (its hooks and settings keys) and say where the configuration parts write (rulesFolder, skillsFolder, subAgentsFolder: nil for what my agent does not read), build the command lines of a new or a resumed conversation, and say how a conversation gets its id (identityModeIn:) and how its activity is read from the transcript. My own settings are a GtLAgentSettings (settings); a request chooses me and the launch mode as two choices (useAgentKind:, useLaunchMode:). I also trust or untrust a folder for my agent, and list and import the conversations of my agent's own store that a new work session can continue.
+I am the kind of agent a work session runs, such as Claude Code or Codex.
+
+I keep the workbench independent of one agent: whatever differs between agents asks me. What I answer:
+- what my agent reads in its agent folder: its instructions file and the folders the configuration parts write to ({{gtMethod:GtLAgentKind>>#rulesFolder}}, skillsFolder, subAgentsFolder; nil for what it does not read);
+- what the workbench adds there for it: hooks, settings keys, files of my own ({{gtMethod:GtLAgentKind>>#configurationContributionsIn:}});
+- the command line of a new or a continued conversation ({{gtMethod:GtLAgentKind>>#commandLineFor:conversation:in:continuing:}});
+- how a new conversation gets its id, given before the launch or captured from the agent ({{gtMethod:GtLAgentKind>>#identityModeIn:}});
+- where its transcript is, and the reader of that transcript ({{gtMethod:GtLAgentKind>>#entryReaderFor:}}).
+
+I also turn my agent's hook records into agent-neutral events, trust or untrust a folder for my agent, and list the conversations of my agent's own store that a new work session can continue ({{gtMethod:GtLAgentKind>>#continuableConversationsFor:}}).
+
+A request chooses me and the run mode as two separate choices ({{gtMethod:GtLWorkSessionRequest>>#useAgentKind:}}, {{gtMethod:GtLWorkSessionRequest>>#useLaunchMode:}}). The spec ({{gtClass:GtLWorkSessionSpec}}) keeps me as data, under a type name rather than a class name ({{gtClass:GtLTypedRecord}}). A coding agent is a subclass of {{gtClass:GtLCodingAgentKind}}, which says what a new one needs; the examples add a script agent.
 "
 Class {
 	#name : 'GtLAgentKind',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'executable'
 	],
@@ -11,26 +22,6 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
-
-{ #category : 'setup types' }
-GtLAgentKind class >> currentSetupTypeNameOf: aName [
-	"The current name of the setup type that aName names, also an older name of it (setupTypeAliases); anything that is no name is answered as it is, for the choice to refuse."
-
-	aName isString ifFalse: [ ^ aName ].
-	^ (self setupTypeClasses
-		detect: [ :each | each setupTypeAliases includes: aName asSymbol ]
-		ifNone: [ nil ])
-		ifNil: [ aName ]
-		ifNotNil: [ :aClass | aClass new formChoice ]
-]
-
-{ #category : 'setup types' }
-GtLAgentKind class >> currentSetupTypeNamesOf: theNames [
-	"theNames as their current names (currentSetupTypeNameOf:), each once, where it comes first."
-
-	^ (theNames collect: [ :each | self currentSetupTypeNameOf: each ])
-		asOrderedCollection removeDuplicates asArray
-]
 
 { #category : 'setup types' }
 GtLAgentKind class >> defaultSetupTypes [
@@ -64,17 +55,6 @@ GtLAgentKind class >> jsonRole [
 { #category : 'setup types' }
 GtLAgentKind class >> notOfferedText [
 	^ 'not offered by this workbench'
-]
-
-{ #category : 'setup types' }
-GtLAgentKind class >> offerSettingNameOf: aName [
-	"How settings.json keeps the name of one of my setup types; a name I do not know is kept as it is."
-
-	^ (self setupTypeClasses
-		detect: [ :each | each new formChoice = aName ]
-		ifNone: [ nil ])
-		ifNil: [ aName asString ]
-		ifNotNil: [ :aClass | aClass offerSettingName ]
 ]
 
 { #category : 'setup types' }
@@ -145,7 +125,7 @@ GtLAgentKind class >> setupTypesSettingLabel [
 
 { #category : 'tools' }
 GtLAgentKind class >> toolName [
-	"How the manager's MCP tools name my agent: launchWorkSession's agent, and the agent of listWorkSessions and listProfiles."
+	"How the workbench tools name my agent: launchWorkSession's agent, and the agent of listWorkSessions and listProfiles."
 
 	^ self jsonType
 ]
@@ -159,7 +139,7 @@ GtLAgentKind >> acpAdapter [
 
 { #category : 'acp' }
 GtLAgentKind >> acpClientClassName [
-	"The name of the Gt4Llm-ACP client class that drives my agent in the session image; nil when I do not run through ACP."
+	"The name of the Gt4Llm-ACP client class that drives my agent in the agent image; nil when I do not run through ACP."
 
 	^ nil
 ]
@@ -172,6 +152,13 @@ GtLAgentKind >> acpRequestEntries [
 { #category : 'testing' }
 GtLAgentKind >> actsWithoutAsking [
 	^ false
+]
+
+{ #category : 'launching' }
+GtLAgentKind >> addBeforeLaunchActionsTo: aPlan in: aWorkSession host: aHost [
+	"The actions of my agent before Prepare launch; answers the index of the step whose output ownMcpServers the run records, or nil. None by default."
+
+	^ nil
 ]
 
 { #category : 'environment' }
@@ -192,8 +179,8 @@ GtLAgentKind >> canContinue: aConversationToContinue [
 ]
 
 { #category : 'testing' }
-GtLAgentKind >> canRunTheManagerAgent [
-	"The manager's own agent needs a command line without a run: freshCommandLineWithMcpConfiguration:prompt:shell:."
+GtLAgentKind >> canRunTheWorkbenchAgent [
+	"The workbench agent needs a command line without a run: freshCommandLineWithMcpConfiguration:prompt:shell:."
 
 	^ false
 ]
@@ -238,7 +225,7 @@ GtLAgentKind >> completeIn: aWorkbench environment: anAgentEnvironmentOrNil [
 
 { #category : 'configuration' }
 GtLAgentKind >> configurationContributionsIn: aContext [
-	"What the manager writes into the agent folder for me at Create and Refresh, and the session image at every start when it writes the agent folder (GtLWorkbenchAgentConfigurationWriter), besides the files of the configuration parts: hooks, settings keys, files of my own."
+	"What the workbench image renders for me at every start and at Refresh configuration, and the agent image writes into the agent folder (GtLAgentConfigurationRenderer, GtLWorkbenchConfigurationWriter), besides the files of the configuration parts: hooks, settings keys, files of my own."
 
 	^ #()
 ]
@@ -258,6 +245,13 @@ GtLAgentKind >> defaultExecutable [
 { #category : 'environment' }
 GtLAgentKind >> entriesOriginLabel [
 	^ 'agent settings'
+]
+
+{ #category : 'activity' }
+GtLAgentKind >> entryReaderFor: aTranscript [
+	"gt4llm's GtLSessionEntryReader of the transcript's file, with the decoder of this agent's own format (a GtLSessionDecoder), whose entries GtLAgentActivityBuilder applies to the transcript's agent-neutral GtLAgentActivity."
+
+	^ self subclassResponsibility
 ]
 
 { #category : 'environment' }
@@ -332,7 +326,7 @@ GtLAgentKind >> formSectionsFor: aForm [
 
 { #category : 'launching' }
 GtLAgentKind >> freshCommandLineWithMcpConfiguration: aFile prompt: aPromptFileOrNil shell: aShell [
-	"A new conversation whose identity nobody tracks, with the MCP servers of aFile only and the prompt in aPromptFileOrNil, in the platform's shell."
+	"A new conversation whose identity nobody tracks, with the MCP servers of aFile only and the prompt in aPromptFileOrNil, in the host's shell."
 
 	^ self subclassResponsibility
 ]
@@ -349,12 +343,12 @@ GtLAgentKind >> hookCommandFor: anEventName in: aWorkSession [
 	^ self
 		hookCommandFor: anEventName
 		registry: aWorkSession workbench layout registryDirectory fullName
-		shell: aWorkSession environment platform shell
+		shell: aWorkSession environment host shell
 ]
 
 { #category : 'hooks' }
 GtLAgentKind >> hookCommandFor: anEventName registry: aRegistryPath shell: aShell [
-	"The command of the workbench's hook for anEventName, in the shell of the platform: it writes the hook's input as a record into the registry folder, which the manager reads (GtLAgentEvent); the same text whoever writes the agent folder, the manager or the session image."
+	"The command of the workbench's hook for anEventName, in the shell of the host: it writes the hook's input as a record into the registry folder, which the workbench image reads (GtLAgentEvent); the same text whoever writes the agent folder, the workbench image or the agent image."
 
 	^ aShell registryHookCommandFor: anEventName registry: aRegistryPath
 ]
@@ -369,13 +363,6 @@ GtLAgentKind >> identityModeIn: aWorkSession [
 	"How a new conversation of aWorkSession gets its id: given before the launch (#preAssigned) or captured from the agent (#captured), as the launch mode says."
 
 	^ aWorkSession launchMode identityModeFor: self
-]
-
-{ #category : 'configuration' }
-GtLAgentKind >> imageMcpEntriesIn: aContext [
-	"The entries the session image writes for its own MCP servers into the agent folder, with the ports it bound: none for an agent without MCP delivery."
-
-	^ #()
 ]
 
 { #category : 'conversations' }
@@ -399,11 +386,11 @@ GtLAgentKind >> instructionsFileName [
 	^ 'AGENTS.md'
 ]
 
-{ #category : 'configuration' }
-GtLAgentKind >> launchOwnedFilesFor: aSpec [
-	"The files of the agent folder I write before each launch (prepareAgentFolderFor:in:), not at Create: Refresh configuration keeps them."
+{ #category : 'launching' }
+GtLAgentKind >> launchVariablesFor: aRun in: aWorkSession [
+	"The variables of a launch of aRun (launchVariablesIn: by default)."
 
-	^ #()
+	^ self launchVariablesIn: aWorkSession
 ]
 
 { #category : 'launching' }
@@ -519,11 +506,25 @@ GtLAgentKind >> offeredMcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
 		select: [ :each | theOffered includes: each key ]
 ]
 
+{ #category : 'mcp servers' }
+GtLAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
+	"The MCP servers of my agent's own configuration that a run would also load (GtLAgentOwnMcpServers), or nil when I do not read them."
+
+	^ nil
+]
+
 { #category : 'launching' }
 GtLAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
 	"Writes what the agent folder needs before the run starts, after the run is recorded. Answers what the Prepare launch step says, empty for nothing."
 
 	^ ''
+]
+
+{ #category : 'mcp servers' }
+GtLAgentKind >> prepareListingFor: aStep in: aWorkSession [
+	"What the plan's step does before it reads my agent's own servers (ownMcpServersFor:in:), which only read."
+
+	
 ]
 
 { #category : 'validating' }
@@ -552,10 +553,11 @@ GtLAgentKind >> removedVariableNames [
 GtLAgentKind >> resumeLineFor: aConversation in: aWorkSession [
 	"What a user types in a terminal to continue the conversation outside the workbench: the restore line of the user's session overview page. It reuses the MCP configuration of the conversation's last run, and the shell prefix gives it the variables of my setup."
 
+	| aHost |
+	aHost := aWorkSession environment host.
 	^ 'cd '
-		, (aWorkSession environment platform shell
-				quoted: aWorkSession agentFolder directory fullName) , ' && '
-		, self shellPrefix
+		, (aHost shell quoted: (aHost nativePathOf: aWorkSession agentFolder directory)) , ' && '
+		, (self shellPrefixIn: aHost shell)
 		, (self
 				commandLineFor: (aConversation runs last copy
 						prompt: '';
@@ -574,7 +576,7 @@ GtLAgentKind >> rulesFolder [
 
 { #category : 'testing' }
 GtLAgentKind >> runsThroughAcp [
-	"Whether an ACP adapter runs my agent inside the session image."
+	"Whether an ACP adapter runs my agent inside the agent image."
 
 	^ false
 ]
@@ -649,8 +651,8 @@ GtLAgentKind >> setupTypeTextIn: aWorkbenchOrNil [
 ]
 
 { #category : 'command lines' }
-GtLAgentKind >> shellPrefix [
-	"What a command line of mine needs in front of it outside a wrapper script: names to remove and literals to set (env …); empty by default."
+GtLAgentKind >> shellPrefixIn: aShell [
+	"What a command line of mine needs in front of it outside a wrapper script, in the host's shell aShell: names to remove and literals to set; empty by default."
 
 	^ ''
 ]
@@ -712,13 +714,6 @@ GtLAgentKind >> terminalPromptOf: aRun in: aWorkSession [
 { #category : 'data locations' }
 GtLAgentKind >> transcriptFileFor: aConversationId in: aWorkSession [
 	self subclassResponsibility
-]
-
-{ #category : 'activity' }
-GtLAgentKind >> transcriptReaderFor: aTranscript [
-	"A reader that fills the transcript's agent-neutral GtLAgentActivity from its file, in this agent's own format."
-
-	^ self subclassResponsibility
 ]
 
 { #category : 'accessing' }

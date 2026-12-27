@@ -1,5 +1,15 @@
 "
-I am one row of the workbench list: the work session's colour as a bar at my start, the title with its glance status badge, the state with its reason (wrapped to two lines, cut with … beyond, and all of it as a tooltip), what the agent does now (a running tool or the last prompt, never the answer, which the Chat and Last answer tabs show), and the ports and creation time; compact (the Start card), only the bar, the title and the state. I subscribe only to my own work session, so a change repaints only me.
+I am the row of one work session in the workbench's lists.
+
+The lists are the Sessions list ({{gtClass:GtLWorkbenchListElement}}) and the Work sessions card of GT's Start section ({{gtClass:GtLWorkbenchHomeCardElement}}).
+
+I show:
+- the work session's colour bar, its title and its status badge;
+- the words the badge does not say, wrapped to two lines and cut with … beyond, with the whole state as a tooltip;
+- what the agent does now: a running tool or the last prompt, never the answer, which the Chat and Last answer tabs show;
+- a line of details: ports, context size, sub-agents, creation date and how its version compares with the workbench image's. Compact ({{gtMethod:GtLWorkSessionRowElement>>#beCompact}}, on the Start card), I show only the bar, the title, the badge and the state.
+
+I follow only my own work session, so that its change repaints only me.
 "
 Class {
 	#name : 'GtLWorkSessionRowElement',

@@ -1,5 +1,9 @@
 "
-I make an element follow the announcements of a work session or a chat (follow:on:) and update in the UI process (updateFor: with the aspects of the announcements), with at most one update waiting however many announcements come before it runs; a hidden element keeps only that one.
+I make an element of the workbench update in the UI process when the object it shows announces a change.
+
+An element follows one announcer with {{gtMethod:TGtLUpdatesOnAnnouncements>>#follow:on:}} (a work session's {{gtClass:GtLWorkSessionChanged}}, a chat's {{gtClass:GtLConversationChatChanged}}) and implements {{gtMethod:TGtLUpdatesOnAnnouncements>>#updateFor:}}, which gets the aspects (symbols) of the announcements since its last update. The work session monitor announces often and from its own process, so at most one update waits in the UI process however many announcements come before it runs ({{gtMethod:TGtLUpdatesOnAnnouncements>>#queueUpdateFor:}}); an element that is not shown keeps only that one. The subscription is weak, so an element that is gone stops following.
+
+An element that uses me sends initializePendingUpdates in its initialize, before it follows anything.
 "
 Trait {
 	#name : 'TGtLUpdatesOnAnnouncements',

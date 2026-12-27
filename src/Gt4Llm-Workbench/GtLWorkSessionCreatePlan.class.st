@@ -1,5 +1,9 @@
 "
-I am a Create the user inspects before it runs: a snapshot of the request, and the Create operation built from it, with its steps, intents and markers. My Spec is the spec that operation persists and my Problems are the ones found when I was built. Run submits that very operation through the workbench, as the form's Create does; when the request changed after me, Run refuses me as stale, and a second Run is refused by the queue.
+I am the Create of a work session request, made to be inspected before it runs.
+
+I hold the Create operation built from the request, with its plan and steps, and the problems the request had when I was made.
+
+A script or a user sees exactly what Create will do before it does it ({{gtMethod:GtLWorkSessionRequest>>#createPlan}} makes me): my Plan and Steps views show the operation's steps, my Spec view the spec the new work session will persist, and my Problems view what keeps it from running (the request's problems, a step the host refuses, a request changed since). {{gtMethod:GtLWorkSessionCreatePlan>>#run}} submits that very operation through the workbench, as the New session form's Create does, and the runner judges it as any other plan. When the request changed after I was made, Run refuses me as stale, and a second Run is refused.
 "
 Class {
 	#name : 'GtLWorkSessionCreatePlan',
@@ -133,11 +137,15 @@ GtLWorkSessionCreatePlan >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLWorkSessionCreatePlan >> problems [
-	"The problems of the request when this plan was built, and whether the request changed since."
+	"The problems of the request when this plan was built, the host's refusal of the plan (a step whose intent the host has not built), and whether the request changed since."
 
+	| theProblems |
+	theProblems := problems.
+	operation plan refusal
+		ifNotNil: [ :aReason | theProblems := theProblems , {GtLRequestProblem source: 'Host' text: aReason} ].
 	^ self isStale
-		ifTrue: [ problems , {GtLRequestProblem source: 'Plan' text: self staleReason} ]
-		ifFalse: [ problems ]
+		ifTrue: [ theProblems , {GtLRequestProblem source: 'Plan' text: self staleReason} ]
+		ifFalse: [ theProblems ]
 ]
 
 { #category : 'accessing' }
@@ -150,7 +158,7 @@ GtLWorkSessionCreatePlan >> run [
 	"Refused as stale when the request changed after the plan: Run submits only what the plan shows."
 
 	self isStale
-		ifTrue: [ operation refuse: self staleReason.
+		ifTrue: [ operation refuseUnsubmitted: self staleReason.
 			^ operation ].
 	^ GtLOperationRequester
 		value: 'create plan'

@@ -1,5 +1,9 @@
 "
-I am an agent-neutral event of one run, made by the run's agent kind from a hook record: #started (with the transcript path and, for a captured identity, the conversation id), #prompted (the user sent a prompt: the agent works on it), #turnEnded (with the last answer: waiting for you), #needsPermission, #ended (with the reason) or #unknown. The latest event of a run is persisted with the run.
+I am one thing the agent reported during a run, in agent-neutral words: #started, #prompted, #turnEnded, #needsPermission, #conversationEnded, #ended, or #unknown.
+
+Most events come from the hook records that the workbench's hooks write into the registry folder. The run's agent kind reads each record into an event ({{gtMethod:GtLAgentKind>>#eventFromRecordFile:}}). An ACP run's prompts and turn ends become events too. A run consumes me ({{gtMethod:GtLAgentRun>>#consume:}}).
+
+What I carry depends on my kind. A start can carry the transcript path and, when the identity is captured, the conversation id. A turn end can carry the agent's last answer. A #prompted event can carry its prompt, when the record says it. #conversationEnded means that the agent ended its conversation but goes on in the same run, as Claude Code does after /clear. Only the latest event of a run is persisted with the run, and without its answer, which the run keeps itself.
 "
 Class {
 	#name : 'GtLAgentEvent',
@@ -65,15 +69,6 @@ GtLAgentEvent class >> launchId: aString kind: aSymbol time: aDateAndTime [
 		kind: aSymbol
 		time: aDateAndTime
 		data: Dictionary new
-]
-
-{ #category : 'instance creation' }
-GtLAgentEvent class >> launchId: aString kind: aSymbol time: aDateAndTime data: aDictionary [
-	^ self new
-		setLaunchId: aString
-		kind: aSymbol
-		time: aDateAndTime
-		data: aDictionary
 ]
 
 { #category : 'record files' }

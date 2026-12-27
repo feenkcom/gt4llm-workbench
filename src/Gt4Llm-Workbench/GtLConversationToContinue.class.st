@@ -1,9 +1,15 @@
 "
-I am a conversation that an agent kept in its own store, outside any work session, for a new work session to continue: its id, title, transcript, the folder it recorded as its cwd (and whether that folder is gone) and when it changed. The request carries me as its choice (GtLWorkSessionRequest>>#continueConversation:), and the continued conversation keeps a copy of me as its origin, with how and when it was brought into the agent folder; so I am a typed record of the role conversationOrigin, a GtLWorkbenchStrategy only for that persistence. I refuse a conversation that a work session of the workbench has: it is continued there. My paths are text, resolved in the workbench's file system.
+I am a conversation that an agent kept in its own store, outside any work session, for a new work session to continue.
+
+I hold its id, title, transcript, the folder it ran in as its records name it (and whether that folder is gone) and when it changed.
+
+A conversation store ({{gtClass:GtLAgentConversationStore}}) lists me; the request takes me as its choice ({{gtMethod:GtLWorkSessionRequest>>#continueConversation:}}), and {{gtMethod:GtLConversationToContinue>>#problemsFor:}} says what stops it: a work session of the workbench has me already (continue it there), the request's agent cannot continue me, or my transcript is gone. Create brings me into the new agent folder through the agent kind ({{gtMethod:GtLAgentKind>>#importConversation:into:}}), and the continued conversation keeps a copy of me as its origin, with how and when I was brought in.
+
+I am persisted as a typed record of the role conversationOrigin ({{gtClass:GtLTypedRecord}}); my paths are text, resolved in the workbench's file system. There is one subclass per agent's store: {{gtClass:GtLClaudeConversationToContinue}} and {{gtClass:GtLCodexConversationToContinue}}.
 "
 Class {
 	#name : 'GtLConversationToContinue',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#instVars : [
 		'conversationId',
 		'title',
@@ -229,7 +235,7 @@ GtLConversationToContinue >> problemsFor: aRequest [
 
 { #category : 'converting' }
 GtLConversationToContinue >> readSpecParameters: aDictionary [
-	"A value of the wrong kind, as a hand edit or another writer may leave, makes the record unreadable: it is kept verbatim with the reason (GtLStrategyTypes>>strategyFrom:role:)."
+	"A value of the wrong kind, as a hand edit or another writer may leave, makes the record unreadable: it is kept verbatim with the reason (GtLRecordTypes>>recordFrom:role:)."
 
 	conversationId := self string: 'conversationId' in: aDictionary.
 	title := self string: 'title' in: aDictionary.

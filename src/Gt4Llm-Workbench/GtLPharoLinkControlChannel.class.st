@@ -1,5 +1,7 @@
 "
-I am a control channel over PharoLink: the manager evaluates Smalltalk in the session image through its PharoLink server. I open the connection on demand and release it.
+I am a control channel over PharoLink: the workbench image evaluates Smalltalk in the agent image through the image's PharoLink server.
+
+I connect to 127.0.0.1 only, the address that server listens on ({{gtClass:GtLLoopbackPharoLinkServer}}), never to a name that may resolve to another address. I open the connection when I connect and release it when I close.
 "
 Class {
 	#name : 'GtLPharoLinkControlChannel',
@@ -14,11 +16,13 @@ Class {
 
 { #category : 'private' }
 GtLPharoLinkControlChannel >> open [
+	"The agent image's PharoLink server listens on 127.0.0.1 only (GtLLoopbackPharoLinkServer): the channel connects to that address, never to a name that may resolve to another one."
+
 	| aSettings |
 	aSettings := LanguageLinkSettings pharoDefaultSettings.
 	aSettings
 		serverProcessClass: LanguageLinkManualProcess;
-		serverSocketAddress: (LanguageLinkSocketAddress from: 'localhost:' , port printString).
+		serverSocketAddress: (LanguageLinkSocketAddress from: '127.0.0.1:' , port printString).
 	application := PharoLinkApplication newWith: aSettings.
 	application start
 ]

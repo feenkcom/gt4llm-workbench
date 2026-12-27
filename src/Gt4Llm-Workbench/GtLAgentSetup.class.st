@@ -1,9 +1,19 @@
 "
-I am the setup type of a coding agent: how it signs in and where its own folder is (Claude Code's Claude folder, Codex's home), the part of the agent kind the form chooses as one type (GtLClaudeSetup, GtLCodexSetup). I give the protocol both share: my agent kind class and the name the setting of offered types gives me (offerSettingName, setupTypeAliases), labels and summaries, my agent's login, which the caller opens (loginFor:in:), what runs the agent outside a wrapper (shellPrefixWith:), and the rule that my folder is an absolute path. My subclasses give the folder (folderPath, folderNoun) and what differs.
+I am the setup type of a coding agent: one way the workbench offers to run it, with the agent's own folder (Claude Code's Claude folder, Codex's home).
+
+The agent kind of a request holds one of me, chosen in the New session form or by a script, and the spec ({{gtClass:GtLWorkSessionSpec}}) persists me as a typed record ({{gtClass:GtLTypedRecord}}). My subclasses per agent are {{gtClass:GtLClaudeSetup}} and {{gtClass:GtLCodexSetup}}; a concrete subclass becomes a form choice through a class-side formLabel marked `<gtLWorkbenchFormChoice: n>`, and the workbench offers those its setting names ({{gtClass:GtLSetupTypesSetting}}).
+
+What every setup type answers:
+- {{gtMethod:GtLAgentSetup>>#completeIn:}}: take from the workbench the values I lack, such as Bedrock's or the Codex home, when a request takes me
+- {{gtMethod:GtLAgentSetup>>#loginFor:in:}}: the login into my folder, which the caller opens; offersLogin says whether the form offers it
+- {{gtMethod:GtLAgentSetup>>#shellPrefixWith:in:}}: what runs the agent outside a wrapper, such as a resume line or a login, with my variables set
+- the labels and summaries of the form, the Overview and the profiles
+
+My folder must be an absolute path: a relative one is a problem of the request ({{gtMethod:GtLAgentSetup>>#problemsFor:}}).
 "
 Class {
 	#name : 'GtLAgentSetup',
-	#superclass : 'GtLWorkbenchStrategy',
+	#superclass : 'GtLTypedRecord',
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
@@ -17,26 +27,6 @@ GtLAgentSetup class >> agentKindClass [
 { #category : 'testing' }
 GtLAgentSetup class >> isAbstract [
 	^ self == GtLAgentSetup
-]
-
-{ #category : 'setup types' }
-GtLAgentSetup class >> offerSettingName [
-	"How settings.json names me in the setting of the setup types my agent kind offers (GtLAgentKind class>>#setupTypesSettingKey)."
-
-	^ self new formChoice asString
-]
-
-{ #category : 'setup types' }
-GtLAgentSetup class >> otherSetupTypeNames [
-	^ #()
-]
-
-{ #category : 'setup types' }
-GtLAgentSetup class >> setupTypeAliases [
-	"The other names that still mean me in that setting and in the choice edits: otherSetupTypeNames and my older JSON types."
-
-	^ self otherSetupTypeNames , self jsonTypeAliases
-		collect: [ :each | each asSymbol ]
 ]
 
 { #category : 'initialization' }
@@ -122,8 +112,8 @@ GtLAgentSetup >> problemsFor: aContext [
 ]
 
 { #category : 'environment' }
-GtLAgentSetup >> shellPrefixWith: theEntries [
-	"What runs the agent outside a wrapper (a resume line, a login): env with what I set and theEntries (name -> value). Empty when there is nothing to change."
+GtLAgentSetup >> shellPrefixWith: theEntries in: aShell [
+	"What runs the agent outside a wrapper (a resume line, a login), in the host's shell aShell: what I set and theEntries (name -> value), and what I remove. Empty when there is nothing to change."
 
 	^ self subclassResponsibility
 ]

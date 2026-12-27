@@ -1,5 +1,11 @@
 "
-I am a sign-in type of Codex: which Codex home (CODEX_HOME) it uses, by default the user's ~/.codex, and whether the workbench chooses its model and effort. My subclasses are the types a workbench offers through its setting codexSignInTypes; a Bedrock type would be one more subclass, with its own variables and keys.
+I am a sign-in type of Codex: how Codex reaches its model, with the Codex home (CODEX_HOME) it uses.
+
+The Codex home holds Codex's config.toml, its login (auth.json) and the rollouts its conversations are read from; it is shared by the work sessions that use it. Nil is Codex's default, ~/.codex of the agent's HOME, which {{gtMethod:GtLCodexSetup>>#completeIn:}} fills in as a full path. My subclasses are the types the workbench offers through its setting codexSignInTypes:
+- {{gtClass:GtLPlainCodexSetup}}: Codex's own login in the home; the workbench passes the model and the reasoning effort
+- {{gtClass:GtLCodexHomeConfigSetup}}: the home's config.toml decides the model, the effort and the provider ({{gtMethod:GtLCodexSetup>>#passesModelSettings}})
+
+{{gtMethod:GtLCodexSetup>>#loginFor:in:}} gives the {{gtClass:GtLCodexLogin}} into the home; {{gtClass:GtLCodexHome}} reads it.
 "
 Class {
 	#name : 'GtLCodexSetup',
@@ -109,17 +115,13 @@ GtLCodexSetup >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'environment' }
-GtLCodexSetup >> shellPrefixWith: theEntries [
-	"env with the Codex home and theEntries."
+GtLCodexSetup >> shellPrefixWith: theEntries in: aShell [
+	"The Codex home and theEntries set."
 
-	| theWords |
-	theWords := (codexHome
-			ifNil: [ #() ]
-			ifNotNil: [ :aPath | {'CODEX_HOME=' , (GtLCommand shellQuoted: aPath)} ])
-			, (theEntries asArray
-					collect: [ :each | each key , '=' , (GtLCommand shellQuoted: each value) ]).
-	theWords ifEmpty: [ ^ '' ].
-	^ 'env ' , (' ' join: theWords) , ' '
+	^ aShell
+		envPrefixOf: (codexHome ifNil: [ #() ] ifNotNil: [ :aPath | {'CODEX_HOME' -> aPath} ])
+				, theEntries asArray
+		removing: #()
 ]
 
 { #category : 'converting' }

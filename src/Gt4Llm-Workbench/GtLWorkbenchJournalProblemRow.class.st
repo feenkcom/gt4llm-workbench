@@ -1,5 +1,7 @@
 "
-I am a problem of the workbench's own journal as its Journal view shows it, a line that could not be read or written, answering what GtLWorkbenchJournalLineRow answers for a line. I open the journal, whose Problems view lists every problem.
+I am a problem of a journal as the Journal views show it: a line that could not be read or written.
+
+I answer what {{gtClass:GtLWorkbenchJournalLineRow}} answers for a line, so the views list both in one table, and I open the journal ({{gtClass:GtLJournal}}), whose Problems view lists every problem.
 "
 Class {
 	#name : 'GtLWorkbenchJournalProblemRow',

@@ -1,5 +1,7 @@
 "
-I am the answer of the list and shutdown tools: the summaries of several work sessions.
+I am what the listWorkSessions, shutdownWorkSessions and deleteUnusedWorkSessions tools answer: the summaries of several work sessions ({{gtClass:GtLWorkSessionSummary}}).
+
+My Summaries view shows what the agent learns of each session as a table; the agent reads the same data as JSON, through my Magritte descriptions.
 "
 Class {
 	#name : 'GtLWorkSessionSummaries',
@@ -7,9 +9,9 @@ Class {
 	#instVars : [
 		'summaries'
 	],
-	#category : 'Gt4Llm-Workbench-Manager',
+	#category : 'Gt4Llm-Workbench-WorkbenchTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'Manager'
+	#tag : 'WorkbenchTools'
 }
 
 { #category : 'instance creation' }
@@ -17,16 +19,6 @@ GtLWorkSessionSummaries class >> of: aCollectionOfWorkSessions [
 	^ self new
 		setSummaries: (aCollectionOfWorkSessions collect: [ :each | GtLWorkSessionSummary of: each ])
 				asArray
-]
-
-{ #category : 'instance creation' }
-GtLWorkSessionSummaries class >> ofOperations: aCollectionOfOperations [
-	^ self new
-		setSummaries: (aCollectionOfOperations
-				collect: [ :each | 
-					(GtLWorkSessionSummary of: each workSession)
-						lastOutcome: each summary;
-						yourself ]) asArray
 ]
 
 { #category : 'gt-extensions' }

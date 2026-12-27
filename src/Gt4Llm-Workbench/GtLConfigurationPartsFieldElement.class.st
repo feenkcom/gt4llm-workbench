@@ -1,5 +1,7 @@
 "
-I am the Configuration field of the New session form: the parts the profile chose for the agent folder, and the skill folders to copy (one path per line). Nothing comes from the user's own ~/.claude unless a path names it.
+I am the field of the New session form's Agent folder section that shows the configuration parts and edits the skill folders to copy.
+
+I show, as ""Configuration parts: …"", the parts the request writes into the agent folder ({{gtClass:GtLAgentConfigurationPart}}, mostly chosen by the profile), and an editor of the skill folders to copy, one path per line, into the folder where the agent reads its skills. The paths become one {{gtClass:GtLSkillsPart}} of the request ({{gtMethod:GtLWorkSessionRequest>>#skillSources:}}); no skill comes from the user's own folders unless a path names it. An agent that reads no skills gets none, and my caption says so.
 "
 Class {
 	#name : 'GtLConfigurationPartsFieldElement',

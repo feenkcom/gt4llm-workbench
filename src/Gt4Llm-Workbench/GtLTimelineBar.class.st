@@ -1,5 +1,7 @@
 "
-I am one bar of a timeline lane: a span of time, a label for the tooltip, a kind (GtLTimelineBarKind: conversation, run, turn, tool call, failed tool call, sub-agent) that picks the colour, and the object a click opens. A label that costs (a turn's prompt preview, a tool call's) is computed when it is first asked (a tooltip, the Bars views), not when the timeline is built. A bar without an end lasts until the timeline's end (it is still running).
+I am one bar of a timeline row: a span of time, a label, a kind, and the object a click opens.
+
+My kind ({{gtClass:GtLTimelineBarKind}}) chooses my colour and how I am drawn. A bar without an end is still running and lasts until the timeline's end. Some labels cost time to compute, such as a turn's prompt preview or a tool call's. Such a label is computed when it is first asked for (by a tooltip or a Bars view), not when the timeline is built ({{gtMethod:GtLTimelineBar class>>#labelComputedBy:start:end:object:kind:}}). My class side says what a tooltip shows and what a click opens when several bars are under the pointer ({{gtMethod:GtLTimelineBar class>>#tooltipTextOf:}}, {{gtMethod:GtLTimelineBar class>>#objectOf:}}).
 "
 Class {
 	#name : 'GtLTimelineBar',

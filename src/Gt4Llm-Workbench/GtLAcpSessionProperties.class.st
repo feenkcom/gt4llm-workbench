@@ -1,5 +1,9 @@
 "
-I am the live configuration options of a running ACP session, read from the session image's ACP driver through the control channel. A change is sent to the running ACP session and also kept in the work session's settings, so the next run keeps it. Until my first refresh answers I show the settings the run started with; building me asks the image nothing. A reading that fails or has nothing to report yet is asked again a few seconds later; only a driver too old to report its options gives the next-run properties instead.
+I am the properties of the live ACP session of a run that has not ended: the values the ACP adapter reports now.
+
+I read them from the agent image's {{gtClass:GtLAcpSessionDriver}} through the control channel, in the background ({{gtMethod:GtLAcpSessionProperties>>#refreshThen:}}); building me asks the image nothing, and until the first reading answers I show the settings the run started with. A reading that fails, or finds no session yet because it is still starting, is asked again a few seconds later. An agent image whose driver is too old to report its options gives {{gtClass:GtLNextRunProperties}} instead, with a note that says so.
+
+A change ({{gtMethod:GtLAcpSessionProperties>>#setConfigOption:value:}}) shows at once and goes to the running session; when it is one of the agent kind's settings it is also kept in the work session's settings, so the next conversation starts with it. A change the work session refuses now (an operation runs, the workbench is read-only) is not sent, so the live session and the settings keep agreeing.
 "
 Class {
 	#name : 'GtLAcpSessionProperties',
@@ -141,7 +145,7 @@ GtLAcpSessionProperties >> isLive [
 
 { #category : 'private' }
 GtLAcpSessionProperties >> isOlderDriverFailure: aResult [
-	"An older session package: the image answers that its driver does not understand the selector, whatever the wording of its GT version."
+	"An older agent-image package: the image answers that its driver does not understand the selector, whatever the wording of its GT version."
 
 	^ aResult errorText asString includesSubstring: '#configOptionsOf:'
 ]
@@ -155,7 +159,7 @@ GtLAcpSessionProperties >> lastRefresh [
 
 { #category : 'accessing' }
 GtLAcpSessionProperties >> launchId [
-	"Empty once the run is gone: the session image then answers that it has no session for it."
+	"Empty once the run is gone: the agent image then answers that it has no session for it."
 
 	^ workSession currentRun ifNil: [ '' ] ifNotNil: [ :aRun | aRun launchId ]
 ]
@@ -206,19 +210,19 @@ GtLAcpSessionProperties >> note [
 		ifNotNil: [ ^ 'live ACP session: could not read its settings (' , readFailure
 				, '); asks again shortly' ].
 	^ liveOptions
-		ifNil: [ 'live ACP session: reading its settings from the session image…' ]
+		ifNil: [ 'live ACP session: reading its settings from the agent image…' ]
 		ifNotNil: [ 'live ACP session: a change goes to the running session and is kept for the next conversation' ]
 ]
 
 { #category : 'private' }
 GtLAcpSessionProperties >> propertiesAfter: anEvaluation [
-	"An empty answer means the session image has no session for the launch yet: the options stay unread, so the settings the run started with show and a later update of the header reads again. So does a failed reading, unless the driver is too old to report its options."
+	"An empty answer means the agent image has no session for the launch yet: the options stay unread, so the settings the run started with show and a later update of the header reads again. So does a failed reading, unless the driver is too old to report its options."
 
 	readAt := workSession environment now.
 	anEvaluation result isSuccess
 		ifFalse: [ (self isOlderDriverFailure: anEvaluation result)
 				ifTrue: [ ^ (GtLNextRunProperties workSession: workSession)
-						extraNote: 'this session image cannot report its live settings ('
+						extraNote: 'this agent image cannot report its live settings ('
 								, anEvaluation result errorText asString , ')';
 						yourself ].
 			readFailure := anEvaluation result errorText asString.
@@ -245,7 +249,7 @@ GtLAcpSessionProperties >> readOnlyRows [
 
 { #category : 'refreshing' }
 GtLAcpSessionProperties >> refreshThen: aBlock [
-	"Through the workbench's scheduler, never in the caller's process. A session image whose driver cannot report its options (an older session package) answers a failure: aBlock then gets the next-run properties, which say so."
+	"Through the workbench's scheduler, never in the caller's process. An agent image whose driver cannot report its options (an older agent-image package) answers a failure: aBlock then gets the next-run properties, which say so."
 
 	refresh := GtLImageEvaluation
 			workSession: workSession
@@ -257,7 +261,7 @@ GtLAcpSessionProperties >> refreshThen: aBlock [
 
 { #category : 'changing' }
 GtLAcpSessionProperties >> setConfigOption: anId value: aValue [
-	"Optimistic: the value shows at once, the session image applies it in the background, then the options are read again. A change that maps to a Claude setting is kept for the next conversation (fast mode and agent stay live only). A change the work session refuses is not sent: the live session and the settings keep agreeing."
+	"Optimistic: the value shows at once, the agent image applies it in the background, then the options are read again. A change that maps to a Claude setting is kept for the next conversation (fast mode and agent stay live only). A change the work session refuses is not sent: the live session and the settings keep agreeing."
 
 	workSession agentSettingsRefusal
 		ifNotNil: [ :aReason | 

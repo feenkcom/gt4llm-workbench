@@ -1,5 +1,9 @@
 "
-I am the files of one GT installation: image, changes, the VM app. I know my build kind, origin and version and whether the work session owns me (an installation registered in place is never deleted).
+I am the GT installation a work session's image runs from: its folder with the image, the changes and the VM.
+
+I know how the installation was made (build kind, origin, version, commit) and whether it is complete: {{gtMethod:GtLImageInstallation>>#isCompleteOn:}} is true once its image source finished filling the folder ({{gtMethod:GtLImageInstallation>>#beginProvisioning}} marks the start, so an interrupted copy or download reads as Incomplete) and its image and VM are there. `session.json` keeps me.
+
+An installation the work session made is its own; one it only uses in place (an existing installation) is not owned ({{gtMethod:GtLImageInstallation>>#isOwnedByWorkSession}}), and Refresh and Update never replace it. {{gtMethod:GtLImageInstallation>>#liveClaimsWith:}} answers which processes still use me: the identity in my installation lock, or a VM the operating system shows running my image.
 "
 Class {
 	#name : 'GtLImageInstallation',
@@ -14,8 +18,7 @@ Class {
 		'owned',
 		'commit',
 		'provisioning',
-		'provisionedAt',
-		'replacedInstallation'
+		'provisionedAt'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -37,6 +40,13 @@ GtLImageInstallation class >> fromDictionary: aDictionary in: aLayout [
 			at: (aDictionary at: 'provisionedAt' ifAbsent: [ nil ]);
 		keepUnknownKeysOf: aDictionary;
 		yourself
+]
+
+{ #category : 'accessing' }
+GtLImageInstallation class >> lockFileName [
+	"The workbench's installation lock (GtLInstallationLock) in an installation folder."
+
+	^ 'workbench.lock'
 ]
 
 { #category : 'converting' }
@@ -90,6 +100,9 @@ GtLImageInstallation >> endProvisioningAt: aDateAndTime [
 
 { #category : 'accessing' }
 GtLImageInstallation >> imageFile [
+	"The .image of my folder, or nil while there is none (also while my folder is not made yet: a Create cancelled before its unpack)."
+
+	directory isDirectory ifFalse: [ ^ nil ].
 	^ (directory filesMatching: '*.image')
 		ifEmpty: [ nil ]
 		ifNotEmpty: [ :theFiles | theFiles first ]
@@ -97,14 +110,16 @@ GtLImageInstallation >> imageFile [
 
 { #category : 'accessing' }
 GtLImageInstallation >> installationLock [
-	^ GtLInstallationLock in: directory
+	^ GtLInstallationLock in: directory fileName: self class lockFileName
 ]
 
 { #category : 'testing' }
-GtLImageInstallation >> isComplete [
+GtLImageInstallation >> isCompleteOn: aHost [
+	"Provisioned, with its image and its VM where aHost, the host of the workbench's environment, lays it out."
+
 	^ self isProvisioned
 		and: [ directory exists
-				and: [ self imageFile notNil and: [ self vmExecutable exists ] ] ]
+				and: [ self imageFile notNil and: [ (self vmExecutableOn: aHost) exists ] ] ]
 ]
 
 { #category : 'testing' }
@@ -120,18 +135,18 @@ GtLImageInstallation >> isProvisioned [
 ]
 
 { #category : 'testing' }
-GtLImageInstallation >> liveClaimsWith: aProcessRunner [
+GtLImageInstallation >> liveClaimsWith: aProcessService [
 	"May an image start from, or be copied from, this installation: a live identity in its workbench.lock, or a VM whose arguments name its .image, asked from the OS. Only for an operation's fresh precondition."
 
 	| theClaims |
 	theClaims := OrderedCollection new.
 	self installationLock identity
 		ifNotNil: [ :anIdentity | 
-			(anIdentity isAliveIn: aProcessRunner)
+			(anIdentity isAliveIn: aProcessService)
 				ifTrue: [ theClaims add: 'the installation lock' -> anIdentity ] ].
-	(aProcessRunner imageProcessesNaming: self imageFile)
+	(aProcessService imageProcessesNaming: self imageFile)
 		do: [ :anIdentity | 
-			(theClaims anySatisfy: [ :each | each value isSameAs: anIdentity ])
+			(theClaims anySatisfy: [ :each | each value isSameProcessAs: anIdentity ])
 				ifFalse: [ theClaims add: ('a VM running ' , self imageFile basename) -> anIdentity ] ].
 	^ theClaims
 ]
@@ -151,11 +166,6 @@ GtLImageInstallation >> owned: aBoolean [
 	owned := aBoolean
 ]
 
-{ #category : 'provisioning' }
-GtLImageInstallation >> persistedInstallation [
-	^ replacedInstallation ifNil: [ self ]
-]
-
 { #category : 'printing' }
 GtLImageInstallation >> printOn: aStream [
 	aStream
@@ -172,13 +182,6 @@ GtLImageInstallation >> provisionedAt [
 	^ provisionedAt
 ]
 
-{ #category : 'provisioning' }
-GtLImageInstallation >> replacing: anInstallation [
-	"A refresh provisions me in image.new while the descriptor still names anInstallation: an interrupted refresh leaves the old image Stopped."
-
-	replacedInstallation := anInstallation
-]
-
 { #category : 'initialization' }
 GtLImageInstallation >> setProvisioning: aStringOrNil at: aTimeStringOrNil [
 	provisioning := aStringOrNil ifNotNil: [ aStringOrNil asSymbol ].
@@ -189,7 +192,6 @@ GtLImageInstallation >> setProvisioning: aStringOrNil at: aTimeStringOrNil [
 { #category : 'provisioning' }
 GtLImageInstallation >> swapInto: aDirectory at: aDateAndTime [
 	directory := aDirectory.
-	replacedInstallation := nil.
 	self endProvisioningAt: aDateAndTime
 ]
 
@@ -204,9 +206,8 @@ GtLImageInstallation >> version: aString [
 ]
 
 { #category : 'accessing' }
-GtLImageInstallation >> vmExecutable [
-	^ directory / 'GlamorousToolkit.app' / 'Contents' / 'MacOS'
-		/ 'GlamorousToolkit-cli'
+GtLImageInstallation >> vmExecutableOn: aHost [
+	^ aHost layout vmExecutableIn: directory
 ]
 
 { #category : 'converting' }

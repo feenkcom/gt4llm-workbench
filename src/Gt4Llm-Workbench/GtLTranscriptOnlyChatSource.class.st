@@ -1,5 +1,7 @@
 "
-I am the source of a GtLConversationChat that has only a transcript: no work session and no run, so no turn is working and a turn ends only as its transcript ends it. Nothing reads the file for me: whoever made the transcript calls GtLTranscript>>#readWith:maxChunks: as often as it wants the chat to follow the file (the monitor does it for a work session), and the chat hears each read. My conversation has no id; I print as the transcript's file.
+I am the source of a Chat ({{gtClass:GtLConversationChat}}) that shows a transcript file alone, without a work session or a run.
+
+{{gtMethod:GtLConversationChat class>>#onTranscript:}} makes such a Chat. Without a run, no turn is working or waiting for permission, and a turn ends only when its transcript ends it. Nothing reads the file for me: whoever made the transcript calls {{gtMethod:GtLTranscript>>#readWith:maxChunks:}} as often as the Chat should follow the file, and the Chat hears each read ({{gtClass:GtLTranscriptRead}}). My conversation has no id and no run; I print as my transcript file.
 "
 Class {
 	#name : 'GtLTranscriptOnlyChatSource',

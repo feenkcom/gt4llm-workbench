@@ -1,5 +1,9 @@
 "
-I am the view model of one conversation as the Chat shows it: its turns with the one the agent works on (workingTurn), what each turn says of its answer (stateOf:, a GtLTurnState), the last answer and what the agent does now. My source supplies the conversation and the facts of its run through a small protocol (chatConversation, chatRun, chatIsAgentWorking, chatIsWaitingForPermission, chatNoAnswerText, chatNoAgentText, chatAgentText, chatNow, subscribeChat:): a GtLWorkSession for its current conversation, or a GtLTranscriptOnlyChatSource for a transcript file alone. I announce a GtLConversationChatChanged, with the aspect, on each change of the source, and a GtLConversationLastAnswerChanged when the last answer changed.
+I am the chat of one conversation: its turns as the Chat shows them, the turn the agent works on, what each turn says of its answer, and the last answer.
+
+I am the one model behind the Chat, the Timeline and the Last answer views, so they agree: the full and the condensed chat ({{gtClass:GtLFullChatElement}}, {{gtClass:GtLCondensedChatElement}}) follow my announcer and show what I decide. {{gtMethod:GtLConversationChat>>#stateOf:}} answers a {{gtClass:GtLTurnState}} (working, waiting for your permission, answered, interrupted or no answer) with the reason; {{gtMethod:GtLConversationChat>>#workingTurn}} and {{gtMethod:GtLConversationChat>>#nowText}} say what the agent does now. While the transcript does not show the run's latest prompt yet, the run's pending turn stands for it.
+
+My source gives me the conversation and the facts of its run through a small protocol (chatConversation, chatRun, chatIsAgentWorking, …, subscribeChat:): a work session for its current conversation ({{gtMethod:GtLWorkSession>>#chat}}), or a transcript file alone ({{gtMethod:GtLConversationChat class>>#onTranscript:}}), which has no run, so no turn of it is working. On each change of the source I announce a {{gtClass:GtLConversationChatChanged}} with its aspect, and a {{gtClass:GtLConversationLastAnswerChanged}} only when the last answer's text or turn changed.
 "
 Class {
 	#name : 'GtLConversationChat',
@@ -18,7 +22,7 @@ Class {
 GtLConversationChat class >> aspectsThatKeepTheLastAnswer [
 	"The aspects of a source's change that cannot change the last answer: a change of them computes it not again."
 
-	^ #(#settings #agentSessionProperties #imageToolCall #title #codeSync #pendingRequests)
+	^ #(#settings #agentSessionProperties #imageToolCall #title #codePolicy #pendingRequests)
 ]
 
 { #category : 'instance creation' }
@@ -216,7 +220,7 @@ GtLConversationChat >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLConversationChat >> readingText [
-	"While a manager that read the work session back reads the transcript up to its end, what the Chat says of it; nil otherwise."
+	"While a workbench image that read the work session back reads the transcript up to its end, what the Chat says of it; nil otherwise."
 
 	^ self transcript
 		ifNotNil: [ :aTranscript | 

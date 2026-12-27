@@ -1,5 +1,7 @@
 "
-I am signalled by enable, enableAtNextStart and disable of GtLWorkbenchEnablement while a disabling of the workbench runs: its quit policy may still stop work sessions, and an enabled setting over a workbench that is being deactivated would refuse everything while saying it is enabled. Enable or disable again once the disabling ended.
+I am the refusal to enable or disable the workbench while a disabling of it runs.
+
+{{gtClass:GtLWorkbenchEnablement}} signals me from enable, enableAtNextStart and disable: the quit policy of the disabling may still stop work sessions, and enabling then would leave the setting on over a workbench that refuses everything. Enable or disable again once the disabling ended.
 "
 Class {
 	#name : 'GtLWorkbenchEnablementBusy',

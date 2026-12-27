@@ -1,5 +1,7 @@
 "
-I am the agent folder policy that creates a new folder under the workbench's agents/ folder, named like the work session. A folder name the user gave is refused when its agent folder exists already, also in another case or spelling that Claude takes for the same project.
+I am the agent folder policy that creates a new folder for the agent under the root's `agents/`, named like the work session; I am the default.
+
+A Delete keeps my folder, with its transcripts, unless it is Delete with agent folder. So that a new work session never shares the conversations of a folder left by an earlier one, a folder name the user gives is refused when its agent folder exists already, also under a name that differs only in case or that Claude Code takes for the same project ({{gtMethod:GtLNewAgentFolderPolicy>>#problemsFor:}}); to use such a folder, the user chooses an existing folder ({{gtClass:GtLExistingAgentFolderPolicy}}).
 "
 Class {
 	#name : 'GtLNewAgentFolderPolicy',

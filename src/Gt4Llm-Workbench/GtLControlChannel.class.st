@@ -1,5 +1,9 @@
 "
-I am a connection from the manager to one session image. I evaluate clean block sources with a timeout in a protected process and answer GtLRemoteResult objects: a timeout, an error here and a failure in the remote image are failed results, never a debugger. After connecting I verify the identity: the remote image directory and VM session id.
+I am the connection from the workbench image to one agent image, through which the workbench evaluates code in that image.
+
+{{gtMethod:GtLControlChannel>>#evaluate:}} sends a source and answers a {{gtClass:GtLRemoteResult}}. The call runs in a protected process with a time-out, so a hanging image never blocks the caller: a time-out, an error here and a failure in the agent image are failed results, never a debugger. Inside an operation's step the call is traced in the step's record.
+
+After connecting I read the agent image's folder and VM session id; {{gtMethod:GtLControlChannel>>#verifyIdentityFor:}} then checks that I reach the image of the work session's installation, and only a verified channel is used to ask the image anything ({{gtMethod:GtLImageController>>#mayAskTheImage}}). My kind ({{gtClass:GtLControlChannelKind}}) makes me; {{gtClass:GtLPharoLinkControlChannel}} is the one in use.
 "
 Class {
 	#name : 'GtLControlChannel',
@@ -59,7 +63,7 @@ GtLControlChannel >> gtChannelFor: aView [
 	^ aView columnedList
 		title: 'Channel';
 		priority: 10;
-		question: 'Is the manager connected to the right session image, and what went wrong last?';
+		question: 'Is the workbench image connected to the right agent image, and what went wrong last?';
 		items: [ {'State' -> self state.
 				'Port' -> port.
 				'Remote image directory' -> remoteImageDirectory.
@@ -212,7 +216,7 @@ GtLControlChannel >> within: aBlock [
 			forkAt: Processor userBackgroundPriority
 			named: 'GtL control channel ' , port printString.
 	(aSemaphore waitTimeoutMilliseconds: self timeout asMilliSeconds)
-		ifTrue: [ aProcess terminate.
+		ifTrue: [ GtLOperation terminateProcess: aProcess.
 			^ GtLRemoteResult timedOut ].
 	^ aResult
 ]

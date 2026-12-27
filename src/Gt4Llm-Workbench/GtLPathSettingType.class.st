@@ -1,5 +1,7 @@
 "
-I am the type of a path setting: any text. An empty text means no path (nil).
+I am the type of a path setting: any text, trimmed; an empty text means no path.
+
+{{gtClass:GtLHomePathSettingType}} is the stricter type of a folder an agent uses wherever it runs.
 "
 Class {
 	#name : 'GtLPathSettingType',

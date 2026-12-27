@@ -1,5 +1,7 @@
 "
-I am one kind of requirement in a coverage (request, rule, client) with its top-level entries; a group lists its members below it. The Requirements view shows me with the counts of my requirements.
+I am one kind of requirement in a coverage, such as request, rule or client, with its requirements.
+
+I hold the top-level requirements of my kind; a member of a group is shown below its group, not in my list. A coverage's Requirements view shows me first, with the counts of my requirements by status ({{gtMethod:GtLRequirementCoverage>>#countsOf:}}).
 "
 Class {
 	#name : 'GtLRequirementKind',

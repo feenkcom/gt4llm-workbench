@@ -1,5 +1,11 @@
 "
-I am one tool call of an agent turn, as read from the transcript: the tool, its input, and once its result is in, whether it failed and the start of the result. When I come from a work session's transcript I know the work session, so a call of the session image's MCP server links to the tool call the image ran (my GtLImageToolCall).
+I am one tool call of an agent turn, as the transcript records it.
+
+I hold the tool and its input and, once its result is in, whether it failed and the first 2000 characters of the result.
+
+- An MCP tool is named `mcp__<server>__<tool>`, and I show it as `<server>: <tool>` ({{gtMethod:GtLAgentToolCall>>#shortName}}).
+- When I come from a work session's transcript, I know the work session. So a call to the agent image's MCP server links to the call the image ran ({{gtMethod:GtLAgentToolCall>>#imageToolCall}}, a {{gtClass:GtLImageToolCall}}). A call to a server that the run did not give the agent is flagged ({{gtMethod:GtLAgentToolCall>>#isOfAnOutsideServer}}).
+- An Agent or Task call starts one sub-agent, and a Workflow call starts several. I show what they did, through the transcript I was read from ({{gtMethod:GtLAgentToolCall>>#subagentEntries}}): from their own files, or from the inline side chain of an older transcript. I also show what Claude Code reports of the sub-agent ({{gtClass:GtLSubagentUsage}}).
 "
 Class {
 	#name : 'GtLAgentToolCall',
@@ -13,7 +19,9 @@ Class {
 		'startedAt',
 		'endedAt',
 		'workSession',
-		'imageToolCall'
+		'imageToolCall',
+		'transcript',
+		'subagentUsage'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -51,11 +59,11 @@ GtLAgentToolCall >> endedAt: aDateAndTime [
 { #category : 'views' }
 GtLAgentToolCall >> gtInTheImageFor: aView [
 	<gtView>
-	self isServedByTheSessionImage ifFalse: [ ^ aView empty ].
+	self isServedByTheAgentImage ifFalse: [ ^ aView empty ].
 	^ aView forward
-		title: 'In the session image';
+		title: 'In the agent image';
 		priority: 30;
-		question: 'Can this tool call be inspected in the session image, and if not, why not?';
+		question: 'Can this tool call be inspected in the agent image, and if not, why not?';
 		object: [ self imageToolCall lookedUp ];
 		view: #gtInTheImageFor:
 ]
@@ -78,11 +86,11 @@ GtLAgentToolCall >> gtInputFor: aView [
 { #category : 'views' }
 GtLAgentToolCall >> gtInspectInTheImageActionFor: anAction [
 	<gtAction>
-	self isServedByTheSessionImage ifFalse: [ ^ anAction noAction ].
+	self isServedByTheAgentImage ifFalse: [ ^ anAction noAction ].
 	^ anAction button
 		icon: BrGlamorousVectorIcons inspect;
 		label: 'In the image';
-		tooltip: 'Inspect in the session image';
+		tooltip: 'Inspect in the agent image';
 		id: #'tool-call-inspect-in-image';
 		priority: 10;
 		action: [ :aButton | aButton phlow spawnObject: self imageToolCall lookedUp ]
@@ -97,6 +105,49 @@ GtLAgentToolCall >> gtResultFor: aView [
 		priority: 10;
 		question: 'What did the tool answer (the first 2000 characters)?';
 		text: [ resultText ]
+]
+
+{ #category : 'gt-extensions' }
+GtLAgentToolCall >> gtSubagentFor: aView [
+	<gtView>
+	self startsSubagents ifFalse: [ ^ aView empty ].
+	^ aView columnedList
+		title: 'Sub-agent';
+		priority: 15;
+		question: 'What did the sub-agents of this call do (an Agent call''s one, a workflow''s several), as their own conversations show it, and which sub-agent wrote each entry?';
+		items: [ self subagentEntriesByAgent asArray ];
+		column: 'Agent'
+			text: [ :each | each key ifNil: [ '' ] ifNotNil: [ :aSession | aSession agentId ifNil: [ '' ] ] ]
+			width: 90;
+		column: 'Time'
+			text: [ :each | 
+				each value time
+					ifNil: [ '' ]
+					ifNotNil: [ :aTime | aTime asLocal asTime print24 ] ]
+			width: 65;
+		column: 'Kind'
+			text: [ :each | each value kindName ]
+			width: 110;
+		column: 'Entry'
+			text: [ :each | GtLAgentAnswer firstLineOf: each value summary ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'gt-extensions' }
+GtLAgentToolCall >> gtSubagentUsageFor: aView [
+	<gtView>
+	self startsSubagents ifFalse: [ ^ aView empty ].
+	^ aView columnedList
+		title: 'Sub-agent usage';
+		priority: 16;
+		question: 'What does Claude Code report of this sub-agent (its tool uses, its final context and its duration), which files hold its conversation, and how many tokens did it use?';
+		items: [ self subagentUsageRows ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 250;
+		column: 'Value'
+			text: [ :each | (each value ifNil: [ '' ]) gtDisplayString ifEmpty: [ '—' ] ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'testing' }
@@ -125,14 +176,30 @@ GtLAgentToolCall >> isFailed [
 ]
 
 { #category : 'testing' }
-GtLAgentToolCall >> isServedByTheSessionImage [
+GtLAgentToolCall >> isOfAnOutsideServer [
+	"Whether my MCP server is none of the servers the run live at my start gave the agent, names compared after rewriting every character outside [A-Za-z0-9] to _; a call no run holds, or of a run that did not record its servers, is not flagged."
+
+	| aRun theNames |
+	(self serverName isNil or: [ workSession isNil ]) ifTrue: [ ^ false ].
+	aRun := workSession runAt: startedAt.
+	(aRun isNil or: [ aRun hasRecordedItsMcpServers not ]) ifTrue: [ ^ false ].
+	theNames := aRun givenMcpServerNames
+			collect: [ :each | GtLAgentOwnMcpServer normalizedName: each ].
+	^ (theNames includes: (GtLAgentOwnMcpServer normalizedName: self serverName))
+		not
+]
+
+{ #category : 'testing' }
+GtLAgentToolCall >> isServedByTheAgentImage [
 	^ self mcpServer
 		ifNil: [ false ]
-		ifNotNil: [ :aServer | aServer isServedByTheSessionImage ]
+		ifNotNil: [ :aServer | aServer isServedByTheAgentImage ]
 ]
 
 { #category : 'testing' }
 GtLAgentToolCall >> isSubagent [
+	"Whether I am a sub-agent call (Agent, Task), as the activity's sub-agents and the card count them; a Workflow call starts sub-agents too (startsSubagents), but is no sub-agent itself."
+
 	^ #('Task' 'Agent') includes: name
 ]
 
@@ -221,6 +288,13 @@ GtLAgentToolCall >> startedAt: aDateAndTime [
 	startedAt := aDateAndTime
 ]
 
+{ #category : 'testing' }
+GtLAgentToolCall >> startsSubagents [
+	"Whether I start sub-agents, whose content I then show: an Agent or Task call starts one, a Workflow call several."
+
+	^ #('Task' 'Agent' 'Workflow') includes: name
+]
+
 { #category : 'accessing' }
 GtLAgentToolCall >> statusColor [
 	self hasResult ifFalse: [ ^ BrGlamorousColors primaryBorderColor ].
@@ -233,6 +307,69 @@ GtLAgentToolCall >> statusColor [
 GtLAgentToolCall >> statusText [
 	self hasResult ifFalse: [ ^ 'running' ].
 	^ self isFailed ifTrue: [ 'failed' ] ifFalse: [ 'done' ]
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> subagentEntries [
+	"What my sub-agents did: the entries of their own conversations, read from their files, or from my inline side chain in an older transcript; empty for a call that starts no sub-agent."
+
+	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
+	^ transcript subagentEntriesOfCall: id
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> subagentEntriesByAgent [
+	"subagentEntries with the sub-agent file that wrote each (nil for an inline side chain), for a workflow whose several sub-agents write in turn."
+
+	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
+	^ transcript subagentEntriesByAgentOfCall: id
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> subagentSessions [
+	"The files of my sub-agents (gt4llm's GtLClaudeCodeSubagentSession: one for an Agent call, several for a workflow), empty when it ran inline, its files are gone, or I start no sub-agent."
+
+	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
+	^ transcript subagentSessionsOfCall: id
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> subagentUsage [
+	"What Claude Code reports of my sub-agent (a GtLSubagentUsage), once my result or my task notification gave it; nil before, and for any other call."
+
+	^ subagentUsage
+]
+
+{ #category : 'consuming' }
+GtLAgentToolCall >> subagentUsage: aSubagentUsage [
+	subagentUsage := aSubagentUsage
+]
+
+{ #category : 'gt-extensions' }
+GtLAgentToolCall >> subagentUsageRows [
+	| theSessions |
+	theSessions := self subagentSessions.
+	^ {'Reported by Claude Code' -> self subagentUsageText.
+		'Tool uses' -> (subagentUsage ifNotNil: [ :aUsage | aUsage toolUses ]).
+		'Tokens (its final context)'
+			-> (subagentUsage ifNotNil: [ :aUsage | aUsage tokens ]).
+		'Duration (ms)' -> (subagentUsage ifNotNil: [ :aUsage | aUsage durationMs ])}
+		, (theSessions
+				ifEmpty: [ {'Its file' -> 'none: it ran inline, or its file is gone'} ]
+				ifNotEmpty: [ theSessions asArray collect: [ :each | 'Its file' -> each ] ])
+		, {'Tokens it used, with its sub-agents'
+					-> (theSessions
+							ifEmpty: [ nil ]
+							ifNotEmpty: [ theSessions
+									inject: 0
+									into: [ :aSum :each | aSum + (GtLAgentActivity totalOf: each tokenCountsByModelWithSubagents) ] ])}
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> subagentUsageText [
+	"Claude Code's line for my sub-agent (5 tool uses · 1.2k tokens · 1.0 s), empty when it is not known."
+
+	^ subagentUsage ifNil: [ '' ] ifNotNil: [ :aUsage | aUsage printString ]
 ]
 
 { #category : 'accessing' }
@@ -256,6 +393,13 @@ GtLAgentToolCall >> toolName [
 	^ self serverName
 		ifNil: [ name ]
 		ifNotNil: [ :aServerName | name allButFirst: aServerName size + 7 ]
+]
+
+{ #category : 'accessing' }
+GtLAgentToolCall >> transcript: aTranscript [
+	"The transcript I was read from (GtLTranscript): a sub-agent call reaches its sub-agent's content through it."
+
+	transcript := aTranscript
 ]
 
 { #category : 'accessing' }

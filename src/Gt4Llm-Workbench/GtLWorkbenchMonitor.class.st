@@ -1,5 +1,12 @@
 "
-I am the only background worker of a workbench and the only one that probes, so that views, gates and MCP tools read cached facts and never wait for an image. I probe each work session (ports, status files, identities, channels) in its own protected process, stopped at the probe timeout, and the ports of the workbench's ranges for request validation. I also consume the hook records of registry/, read transcripts a bounded number of chunks per tick, and end the runs whose agent process is gone without a SessionEnd. I keep my measurements under measurements/, never in a session folder, and announce per work session only when something changed.
+I am the background worker of a workbench that probes its work sessions and keeps their facts.
+
+I run while the workbench is active: one {{gtMethod:GtLWorkbenchMonitor>>#tick}} per transcript period (2 s by default) and a probe once per monitor period (5 s), so that views, gates and workbench tools read the facts I cached and never wait for an image. My work:
+- I probe each work session in its own protected process, stopped at the probe timeout (10 s): ports, status files, process identities, control channels, pulse and crash reports, giving its {{gtClass:GtLWorkSessionFacts}}; and the ports of the workbench's ranges, which validation reads instead of probing.
+- I consume the hook records the agents' runs drop in `registry/`, capture the conversation id of a run that gave it neither at its launch nor by a hook record (Codex without hooks) from the agent's own files, read transcripts in a bounded number of chunks per tick, and end the runs whose agent process is gone.
+- I renew the lease when no renewal process does, sweep the trash, measure resources ({{gtClass:GtLWorkSessionResources}}) into `measurements/`, never into a session folder, and emit one Beacon signal per probe cycle ({{gtClass:GtLMonitorCycleSignal}}).
+
+A workbench image that does not hold the lease runs me but writes nothing: no record consumed, no id captured, no measurement, no sweep. I announce a change of a work session ({{gtClass:GtLWorkSessionChanged}}) only when something changed, after it was persisted; a subscriber that fails is noted as one of my errors (my Monitor view) and stops nothing else.
 "
 Class {
 	#name : 'GtLWorkbenchMonitor',
@@ -61,16 +68,14 @@ GtLWorkbenchMonitor >> addAgentFactsTo: theFacts for: aWorkSession [
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> addCrashFactsTo: theFacts for: aWorkSession [
-	"My image process that is gone while no operation stopped it crashed: a stop or a kill forgets the image process when it ends."
+	"My image process that is gone while no operation runs crashed: a stop or a kill forgets the image process when it ends. Its reason names the operation that was interrupted, if that was the last one, since it may have stopped the image."
 
 	| aController |
 	theFacts imageAlive ifTrue: [ ^ self ].
 	aController := aWorkSession imageController.
 	(aWorkSession isBusy not and: [ aController imageProcess notNil ])
-		ifTrue: [ (aController noteCrashAt: theFacts probedAt)
-				ifNotNil: [ :aCrash | 
-					aWorkSession workbench mayWrite
-						ifTrue: [ aWorkSession journal appendCrash: aCrash ] ] ].
+		ifTrue: [ (aController noteCrashAt: theFacts probedAt after: aWorkSession interruptedOperation)
+				ifNotNil: [ :aCrash | aWorkSession journalCrash: aCrash ] ].
 	theFacts crash: aController lastCrash
 ]
 
@@ -157,7 +162,7 @@ GtLWorkbenchMonitor >> addPortFactsTo: theFacts for: aWorkSession [
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> addPulseFactsTo: theFacts status: anImageStatus identity: anIdentity for: aWorkSession [
-	"Only the pulse of the live image's own VM session counts, and only while this manager probed without a gap: after the manager itself slept, a pulse written before says nothing yet. An image without a watchdog (an older session package) writes no pulse."
+	"Only the pulse of the live image's own VM session counts, and only while this workbench image probed without a gap: after the workbench image itself slept, a pulse written before says nothing yet. An image without a watchdog (an older agent-image package) writes no pulse."
 
 	| aPulse |
 	(anImageStatus notNil and: [ (self isStale: anImageStatus of: anIdentity) not ])
@@ -178,13 +183,13 @@ GtLWorkbenchMonitor >> addPulseFactsTo: theFacts status: anImageStatus identity:
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> adoptIfUnknown: anImageStatus by: aWorkSession [
-	"A live image the work session did not spawn in this manager or an earlier one (an outside restart) is adopted; the adoption is persisted, so it keeps its meaning after a manager restart."
+	"A live image the work session did not spawn in this workbench image or an earlier one (an outside restart) is adopted; the adoption is persisted, so it keeps its meaning after a workbench image restart."
 
 	(anImageStatus isNil or: [ anImageStatus identity isNil ]) ifTrue: [ ^ self ].
-	(anImageStatus identity isAliveIn: self environment processRunner)
+	(anImageStatus identity isAliveIn: self environment host processes)
 		ifFalse: [ ^ self ].
 	(aWorkSession imageIdentity notNil
-		and: [ anImageStatus identity isSameAs: aWorkSession imageIdentity ])
+		and: [ anImageStatus identity isSameProcessAs: aWorkSession imageIdentity ])
 		ifTrue: [ ^ self ].
 	aWorkSession
 		critical: [ aWorkSession imageController adoptFrom: anImageStatus.
@@ -241,7 +246,7 @@ GtLWorkbenchMonitor >> consumeRecords: theFiles ofLaunch: aLaunchId [
 				do: [ :each | 
 					aWorkSession
 						consumeAgentEvent: (aWorkSession spec agentKind eventFromRecordFile: each).
-					each ensureDelete.
+					self environment host deleteTree: each.
 					isChanged := true ].
 			aWorkSession moveSameSecondTurnEndAfterItsPrompt
 				ifTrue: [ isChanged := true ] ]
@@ -267,7 +272,7 @@ GtLWorkbenchMonitor >> consumeRegistry [
 GtLWorkbenchMonitor >> dropIfOld: aRecordFile [
 	self environment now
 		- (DateAndTime fromUnixTime: (GtLAgentEvent epochOfFile: aRecordFile))
-		> 1 hour ifTrue: [ aRecordFile ensureDelete ]
+		> 1 hour ifTrue: [ self environment host deleteTree: aRecordFile ]
 ]
 
 { #category : 'accessing' }
@@ -291,7 +296,7 @@ GtLWorkbenchMonitor >> factsFor: aWorkSession [
 		descriptorProblems: aWorkSession problems asArray , aWorkSession recordProblems.
 	theFacts rowProblems: aWorkSession rowProblems.
 	theFacts
-		installationComplete: (aWorkSession installation notNil and: [ aWorkSession installation isComplete ]).
+		installationComplete: (aWorkSession installation notNil and: [ (aWorkSession installation isCompleteOn: aWorkSession environment host) ]).
 	aStatus := self imageStatusOf: aWorkSession.
 	theFacts imageStatus: aStatus.
 	self
@@ -365,7 +370,7 @@ GtLWorkbenchMonitor >> imageStateOf: anIdentity status: anImageStatus [
 	anIdentity ifNil: [ ^ nil ].
 	(anImageStatus notNil
 		and: [ anImageStatus identity notNil
-				and: [ anImageStatus identity isSameAs: anIdentity ] ])
+				and: [ anImageStatus identity isSameProcessAs: anIdentity ] ])
 		ifTrue: [ ^ anImageStatus state asSymbol ].
 	^ #starting
 ]
@@ -430,12 +435,12 @@ GtLWorkbenchMonitor >> isStale: anImageStatus of: anIdentity [
 	^ anIdentity notNil
 		and: [ anImageStatus notNil
 				and: [ anImageStatus identity notNil
-						and: [ (anImageStatus identity isSameAs: anIdentity) not ] ] ]
+						and: [ (anImageStatus identity isSameProcessAs: anIdentity) not ] ] ]
 ]
 
 { #category : 'agents' }
 GtLWorkbenchMonitor >> isTurnEndIn: aLaunchModeLiveness of: aRun in: aWorkSession [
-	"Whether a launch mode that tells whether the agent works (ACP) reports that the agent ended a turn of aRun since the previous probe. A session image that counts the prompts that ended says it: more than at the previous probe, the latest with a stop reason other than cancelled (a cancelled prompt is an interrupted turn); at the first probe (after a restart of the manager), any, while the session does not prompt and aRun has not ended a turn since it was asked; a session that prompts gives the count of the next probe. An older one only says whether the session prompts: it stopped prompting since the previous probe, or aRun was asked, the transcript shows the turn of that prompt and aRun has not ended a turn since."
+	"Whether a launch mode that tells whether the agent works (ACP) reports that the agent ended a turn of aRun since the previous probe. An agent image that counts the prompts that ended says it: more than at the previous probe, the latest with a stop reason other than cancelled (a cancelled prompt is an interrupted turn); at the first probe (after a restart of the workbench image), any, while the session does not prompt and aRun has not ended a turn since it was asked; a session that prompts gives the count of the next probe. An older one only says whether the session prompts: it stopped prompting since the previous probe, or aRun was asked, the transcript shows the turn of that prompt and aRun has not ended a turn since."
 
 	aLaunchModeLiveness completedPrompts
 		ifNotNil: [ :aCount | 
@@ -480,12 +485,12 @@ GtLWorkbenchMonitor >> lastProbe [
 GtLWorkbenchMonitor >> liveIdentityOf: aWorkSession status: anImageStatus [
 	"The first live claim of the work session's own VM: its status file first, then the VM it recorded at spawn or the installation's lock written for its folder (before the status says ready). A VM of another work session on a shared installation is not mine, nor the VM of the folder a copied folder came from."
 
-	| aRunner |
-	aRunner := self environment processRunner.
+	| aProcessService |
+	aProcessService := self environment host processes.
 	(aWorkSession descriptorNamesAnotherFolder not
 		and: [ anImageStatus notNil
 				and: [ anImageStatus identity notNil
-						and: [ anImageStatus identity isAliveIn: aRunner ] ] ])
+						and: [ anImageStatus identity isAliveIn: aProcessService ] ] ])
 		ifTrue: [ ^ anImageStatus identity ].
 	^ aWorkSession imageController myLiveClaims
 		ifEmpty: [ nil ]
@@ -626,9 +631,10 @@ GtLWorkbenchMonitor >> printOn: aStream [
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> probe: aWorkSession [
-	"The work session hears when the probe starts and ends, so an operation that ended before it started tells its end after it (GtLWorkSession>>#probeEnded:), also when the probe fails: then its status is stale (GtLWorkSessionStatus>>#isStale) until a probe reads its facts, and a whenEnded: block sees that."
+	"The work session hears when the probe starts and ends, so an operation that ended before it started tells its end after it (GtLWorkSession>>#probeEnded:), also when the probe fails: then its status is stale (GtLWorkSessionStatus>>#isStale) until a probe reads its facts, and a whenEnded: block sees that. A row held by an operation of another workbench image reads its journal again first, so it is busy no longer than that operation."
 
 	| aProbe |
+	aWorkSession restoreAgainWhileRunningElsewhere.
 	aProbe := aWorkSession probeStarted.
 	^ [ [ self readFactsOf: aWorkSession ]
 		on: Error
@@ -640,17 +646,19 @@ GtLWorkbenchMonitor >> probe: aWorkSession [
 { #category : 'probing' }
 GtLWorkbenchMonitor >> probeAll [
 	lastProbe := self environment now.
-	workbench workSessions
+	self protect: [ workbench noteLease ] in: 'lease'.
+	self probedWorkSessions
 		do: [ :each | self protect: [ self probe: each ] in: 'probe ' , each name asString ]
 ]
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> probeAllInBackground [
-	"Each work session is probed in its own protected process at the background priority: a session whose channel or MCP hangs delays only itself, and a probe that outlives the probe timeout is stopped. The ports (probePortRange) are probed in one more such process."
+	"The lease is noted first (each cycle). Each work session is probed in its own protected process at the background priority: a session whose channel or MCP hangs delays only itself, and a probe that outlives the probe timeout is stopped. The ports (probePortRange) are probed in one more such process."
 
 	lastProbe := self environment now.
+	self protect: [ workbench noteLease ] in: 'lease'.
 	self stopProbesOlderThan: workbench settings probeTimeout.
-	workbench workSessions
+	self probedWorkSessions
 		do: [ :each | (self isProbing: each) ifFalse: [ self forkProbeOf: each ] ].
 	self probePortRangeInBackground
 ]
@@ -683,7 +691,7 @@ GtLWorkbenchMonitor >> probeInstallations [
 			self installationClaims
 				at: aPath
 				put: ((GtLImageInstallation new directory: aDirectory)
-						liveClaimsWith: self environment processRunner) asArray ]
+						liveClaimsWith: self environment host processes) asArray ]
 ]
 
 { #category : 'ports' }
@@ -714,6 +722,13 @@ GtLWorkbenchMonitor >> probePortRangeInBackground [
 ]
 
 { #category : 'private' }
+GtLWorkbenchMonitor >> probedWorkSessions [
+	"A row whose Create has not written its session.json yet has nothing to probe. Its first probe would change every fact of its target while the Create is admitted, and refuse the Create as stale. A row whose session.json went away from outside is probed: the crash of its image is seen."
+
+	^ workbench workSessions reject: [ :each | each isBeingCreated ]
+]
+
+{ #category : 'private' }
 GtLWorkbenchMonitor >> probesAgain [
 	"The work sessions to probe once more when their probe in flight ended."
 
@@ -737,23 +752,23 @@ GtLWorkbenchMonitor >> pulseNotRespondingReasonOf: aPulse identity: anIdentity a
 	aLimit := workbench settings unresponsiveAfter.
 	(aPulse isSilentAt: aTime after: aLimit)
 		ifFalse: [ ^ aPulse problemAt: aTime after: aLimit ].
-	^ (self environment processRunner osStateOf: anIdentity)
+	^ (self environment host processes osStateOf: anIdentity)
 		ifNil: [ aPulse problemAt: aTime after: aLimit ]
 		ifNotNil: [ :anOsState | (aPulse silenceTextAt: aTime) , ': ' , anOsState silenceText ]
 ]
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
-	"Only the lease holder re-marks the worlds of an image: a reader never changes what the holder's images show."
+	"Only the lease holder re-marks the worlds of an image: a reader never changes what the holder's images show. Each fact that changed is noted on the work session's target, so a plan judged before the change is refused as stale, with the name of the fact."
 
-	| theFacts isChanged |
+	| theFacts theChanges |
 	theFacts := self factsFor: aWorkSession.
-	isChanged := aWorkSession facts isNil
-			or: [ (aWorkSession facts sameFactsAs: theFacts) not ].
+	theChanges := theFacts changedFactNamesFrom: aWorkSession facts.
 	aWorkSession facts: theFacts.
+	theChanges do: [ :each | aWorkSession operationTarget noteFactsChanged: each ].
 	aWorkSession observeState.
 	aWorkSession workbench mayWrite ifTrue: [ aWorkSession remarkWorldsIfChanged ].
-	isChanged ifTrue: [ aWorkSession announceAspect: #status ].
+	theChanges ifNotEmpty: [ aWorkSession announceAspect: #status ].
 	^ aWorkSession status
 ]
 
@@ -823,20 +838,10 @@ GtLWorkbenchMonitor >> resourcePeriod [
 
 { #category : 'resources' }
 GtLWorkbenchMonitor >> rssKilobytesOf: aWorkSession [
-	| aResult |
 	(aWorkSession facts notNil and: [ aWorkSession facts imageAlive ])
 		ifFalse: [ ^ nil ].
 	aWorkSession imageIdentity ifNil: [ ^ nil ].
-	aResult := self environment processRunner
-			runShort: (GtLCommand
-					executable: '/bin/ps'
-					arguments: {'-o'.
-							'rss='.
-							'-p'.
-							aWorkSession imageIdentity pid printString}).
-	^ aResult isSuccess
-		ifTrue: [ aResult output trimBoth asInteger ]
-		ifFalse: [ nil ]
+	^ self environment host processes residentKilobytesOf: aWorkSession imageIdentity
 ]
 
 { #category : 'agents' }
@@ -857,6 +862,23 @@ GtLWorkbenchMonitor >> setWorkbench: aWorkbench [
 	transcriptBacklog := Dictionary new
 ]
 
+{ #category : 'signals' }
+GtLWorkbenchMonitor >> signalCycleWriting: aBoolean [
+	"A probe cycle: the workbench's Beacon log follows its setting, then a cycle signal."
+
+	workbench applyBeaconLogSetting.
+	workbench
+		emitBeaconSignal: (GtLMonitorCycleSignal
+				key: 'monitor'
+				event: 'cycle'
+				data: (Dictionary new
+						at: 'tick' put: ticks;
+						at: 'writes' put: aBoolean;
+						at: 'workSessions' put: workbench workSessions size;
+						at: 'errors' put: self errors size;
+						yourself))
+]
+
 { #category : 'running' }
 GtLWorkbenchMonitor >> start [
 	self isRunning ifTrue: [ ^ self ].
@@ -875,13 +897,10 @@ GtLWorkbenchMonitor >> start [
 { #category : 'resources' }
 GtLWorkbenchMonitor >> startDiskUsageOf: aWorkSession [
 	| aDirectory |
-	aDirectory := (self measurementsDirectoryOf: aWorkSession)
-			ensureCreateDirectory.
-	self environment processRunner
-		startLong: ((GtLCommand
-				executable: '/usr/bin/du'
-				arguments: {'-sk'.
-						aWorkSession directory fullName})
+	aDirectory := self environment host
+			ensureFolder: (self measurementsDirectoryOf: aWorkSession).
+	self environment host processes
+		startLong: ((self environment host files diskUsageCommandOf: aWorkSession directory)
 				logFile: aDirectory / 'du.out';
 				yourself)
 		exitCodeFile: aDirectory / 'du.exit'
@@ -889,26 +908,34 @@ GtLWorkbenchMonitor >> startDiskUsageOf: aWorkSession [
 
 { #category : 'running' }
 GtLWorkbenchMonitor >> stop [
+	"Every process is terminated through the one guard (GtLOperation class>>#terminateProcess:), outside my probe mutex, which a probe's unwinding takes: a terminate waits for that unwinding. A probe that a timeout terminated and whose unwinding still runs, in its work session's lock say, is not terminated again: a second terminate would cut its unwinding short."
+
+	| theProbes |
 	running := false.
 	workbench lease stopRenewing.
-	process ifNotNil: [ :aProcess | aProcess terminate ].
+	process ifNotNil: [ :aProcess | GtLOperation terminateProcess: aProcess ].
 	process := nil.
-	probeMutex
-		critical: [ self probesAgain removeAll.
-			probesInFlight values do: [ :each | each key terminate ].
-			probesInFlight removeAll ]
+	theProbes := probeMutex
+			critical: [ | theProcesses |
+				self probesAgain removeAll.
+				theProcesses := probesInFlight values collect: [ :each | each key ].
+				probesInFlight removeAll.
+				theProcesses ].
+	theProbes do: [ :each | GtLOperation terminateProcess: each ]
 ]
 
 { #category : 'probing' }
 GtLWorkbenchMonitor >> stopProbesOlderThan: aDuration [
+	"A probe that outlived aDuration is terminated once (GtLOperation class>>#terminateProcess:); it stays in flight until its unwinding ended, and a later call, in another process too, neither terminates it again nor notes its timeout again."
+
 	| theStale |
 	theStale := probeMutex
 			critical: [ probesInFlight associations
 					select: [ :each | DateAndTime now - each value value > aDuration ] ].
 	theStale
 		do: [ :each | 
-			self noteError: 'probe of ' , each key name asString , ' timed out'.
-			each value key terminate ]
+			(GtLOperation terminateProcess: each value key)
+				ifTrue: [ self noteError: 'probe of ' , each key name asString , ' timed out' ] ]
 ]
 
 { #category : 'identities' }
@@ -925,7 +952,7 @@ GtLWorkbenchMonitor >> takesTheLastIdentityScanOf: aWorkSession [
 
 { #category : 'running' }
 GtLWorkbenchMonitor >> tick [
-	"Hook records, captured ids and transcripts on every tick, probes and the trash sweep on their own cadence, resources every minute. A manager that does not hold the lease watches but writes nothing: no records consumed, no ids captured, no measurements, no sweep. The lease has its own renewal process while the monitor runs; a monitor driven tick by tick renews it here."
+	"Hook records, captured ids and transcripts on every tick, probes and the trash sweep on their own cadence, resources every minute. A workbench image that does not hold the lease watches but writes nothing: no records consumed, no ids captured, no measurements, no sweep. The lease has its own renewal process while the monitor runs; a monitor driven tick by tick renews it here."
 
 	| mayWrite isProbeDue |
 	ticks := ticks + 1.
@@ -944,6 +971,7 @@ GtLWorkbenchMonitor >> tick [
 						protect: [ workbench sweepTrash do: [ :each | self noteError: each ] ]
 						in: 'trash sweep' ] ].
 	(mayWrite and: [ self isResourceMeasureDue ]) ifTrue: [ self measureResources ].
+	isProbeDue ifTrue: [ self signalCycleWriting: mayWrite ].
 	self announceChange
 ]
 

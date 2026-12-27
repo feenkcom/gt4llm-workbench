@@ -1,5 +1,14 @@
 "
-I am what the user asks for in a new work session: a title, a first prompt, an optional folder name, and a draft spec (draftSpec) that starts as a copy of the chosen profile's template; the profile itself is never edited. I validate by asking every strategy, the naming policy and the port allocator, and preview the exact steps Create will run, including bringing in a conversation to continue (GtLConversationToContinue). Every edit answers me, so a script can cascade edits; an edit that cannot apply changes nothing and stays one of my problems, labelled by its part, until that part is edited or replaced (lastRefusal answers it at once, forgetRefusals clears all). offeredChoicesOf: lists what each choice edit takes now, and GtLWorkbenchScriptingExamples shows every edit as a script.
+I am what the user asks for when making a new work session: a profile, a title, a first prompt, an optional folder name and a draft spec.
+
+The draft spec starts as a copy of the profile's template. The edits of those parts are {{gtMethod:GtLWorkSessionRequest>>#profile:}} (a profile from {{gtMethod:GtLWorkbench>>#profileNamed:}}; the draft starts again from its template), {{gtMethod:GtLWorkSessionRequest>>#title:}}, {{gtMethod:GtLWorkSessionRequest>>#prompt:}} and {{gtMethod:GtLWorkSessionRequest>>#folderName:}}.
+
+The New session form edits me, and so can a script or a client's own UI, with the same edits: every field of the form is one of my intention-revealing edits, such as useAgentKindChoice:, useRunModeChoice:, useWindowChoice:, claudeModel: or continueConversationWithId:. {{gtMethod:GtLWorkbench>>#newRequest}} starts one from the default profile; the profile itself is never edited.
+
+- Every edit answers me, so edits cascade. An edit that cannot apply changes nothing and stays one of my problems ({{gtClass:GtLRequestProblem}}), labelled by its part, until that part is edited or replaced; {{gtMethod:GtLWorkSessionRequest>>#lastRefusal}} answers it at once, {{gtMethod:GtLWorkSessionRequest>>#forgetRefusals}} clears them.
+- {{gtMethod:GtLWorkSessionRequest>>#offeredChoicesOf:}} lists what each choice edit takes now, following the request: a Codex request offers no Claude Code choice, and the setup choices are only those the workbench offers.
+- {{gtMethod:GtLWorkSessionRequest>>#validate}} asks every strategy, the naming policy and the port allocator; Create is refused while there is a problem. {{gtMethod:GtLWorkSessionRequest>>#notes}} tells what should be seen without refusing Create.
+- {{gtMethod:GtLWorkSessionRequest>>#spec}} is the resolved spec, a snapshot that later edits never reach; {{gtMethod:GtLWorkSessionRequest>>#createPlan}} shows the exact Create, including bringing in a conversation to continue, before {{gtMethod:GtLWorkbench>>#create:}} runs it.
 "
 Class {
 	#name : 'GtLWorkSessionRequest',
@@ -16,8 +25,7 @@ Class {
 		'conversationToContinue',
 		'conversationTitle',
 		'keepsOriginalTranscript',
-		'agentConfigurationSource',
-		'codeSync',
+		'codePolicy',
 		'refusals',
 		'lastRefusal',
 		'agentPartsSetAside',
@@ -56,8 +64,7 @@ GtLWorkSessionRequest class >> labelOfPart: aPart [
 	^ {#agent -> 'Agent'.
 		#imageSource -> 'Image'.
 		#window -> 'Window'.
-		#codeSync -> 'Workbench code'.
-		#agentConfigurationSource -> 'Agent folder'.
+		#codePolicy -> 'Agent image code'.
 		#configurationPart -> 'Agent folder'.
 		#agentEnvironment -> 'Agent environment'.
 		#mcpDelivery -> 'MCP delivery'.
@@ -116,9 +123,25 @@ GtLWorkSessionRequest >> addAgent: anAgentKind launchMode: aLaunchMode [
 
 { #category : 'specs' }
 GtLWorkSessionRequest >> addAgentConfigurationStepTo: aSpec [
-	"The choice is a step: when the session image writes the agent folder, a step of the workbench's built-in writer does it at every start; when the manager writes it, the spec has no such step (GtLAgentConfigurationSource>>applyTo:)."
+	"A spec with an agent has one step of the workbench's built-in writer, after the steps that start the MCP services and before any other step that writes the agent configuration after them, so that a client's writer finds the workbench's files in place: the agent image writes the agent configuration the workbench image rendered at every start. The step says it is not fatal, so an agent image whose code does not know the writer still becomes ready. A spec without an agent has none."
 
-	self agentConfigurationSource applyTo: aSpec
+	| theSteps anIndex |
+	aSpec agentKind
+		ifNil: [ ^ aSpec startupSteps
+				removeAll: (aSpec startupSteps select: [ :each | each writesBuiltInConfiguration ]) ].
+	(aSpec startupSteps anySatisfy: [ :each | each writesBuiltInConfiguration ])
+		ifTrue: [ ^ self ].
+	theSteps := aSpec startupSteps asOrderedCollection copy.
+	anIndex := (theSteps findLast: [ :each | aSpec startsAnMcpService: each ]) + 1.
+	[ anIndex <= theSteps size
+		and: [ (theSteps at: anIndex) isAgentConfigurationStep not ] ]
+		whileTrue: [ anIndex := anIndex + 1 ].
+	theSteps
+		add: ((GtLWriteAgentConfigurationAction writer: GtLWorkbenchConfigurationWriter new)
+				fatal: false;
+				yourself)
+		beforeIndex: anIndex.
+	aSpec startupSteps: theSteps
 ]
 
 { #category : 'agent folder' }
@@ -148,7 +171,7 @@ GtLWorkSessionRequest >> addMcpServerConfiguration: aConfiguration [
 
 { #category : 'editing' }
 GtLWorkSessionRequest >> addMcpService [
-	"Another MCP server of the session image, on a port allocated at Create unless the user types one; the image starts it at startup. Answers me."
+	"Another MCP server of the agent image, on a port allocated at Create unless the user types one; the image starts it at startup. Answers me."
 
 	| aName |
 	aName := 'mcp-' , (self mcpServices size + 1) printString.
@@ -163,7 +186,7 @@ GtLWorkSessionRequest >> addMcpService [
 				yourself).
 	draftSpec
 		startupSteps: (draftSpec startupSteps asOrderedCollection
-				add: (GtLStartMcpServerStep service: aName);
+				add: (GtLStartMcpServerAction service: aName);
 				yourself).
 	^ self
 ]
@@ -180,24 +203,6 @@ GtLWorkSessionRequest >> adoptConversationTitle: aString [
 	(title isEmptyOrNil or: [ title = conversationTitle ])
 		ifTrue: [ title := aString ].
 	conversationTitle := aString
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequest >> agentChoice [
-	"The name from before the agent and its run mode were two choices: the run mode (runModeChoice)."
-
-	^ self runModeChoice
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequest >> agentConfigurationSource [
-	"Who writes the workbench's configuration into the agent folder: this request's choice, else the profile's (GtLWorkbenchProfile>>agentConfigurationSource), else its template's (a step of the built-in writer means the session image), else the image source's default (GtLImageSource>>defaultAgentConfigurationSourceIn:)."
-
-	agentConfigurationSource ifNotNil: [ ^ agentConfigurationSource ].
-	profile agentConfigurationSource ifNotNil: [ :aSource | ^ aSource ].
-	^ draftSpec writesBuiltInConfigurationInTheImage
-		ifTrue: [ draftSpec agentConfigurationSource ]
-		ifFalse: [ draftSpec imageSource defaultAgentConfigurationSourceIn: workbench ]
 ]
 
 { #category : 'agent environment' }
@@ -219,7 +224,7 @@ GtLWorkSessionRequest >> agentFolderPolicy: anAgentFolderPolicy [
 
 { #category : 'validation' }
 GtLWorkSessionRequest >> agentFolderProblemsFor: aSpec [
-	"An existing agent folder whose manifest the workbench cannot read or write over is a problem of its own. A shared agent folder is configured by the work session that created it: another configuration is a problem, and so are another writer of the workbench's configuration and a server name another work session writes into its .mcp.json too. An existing folder whose Claude settings cannot be read, or contradict a key the setup needs, the provider, is one too."
+	"An existing agent folder whose manifest the workbench cannot read or write over is a problem of its own. A shared agent folder is configured by the work session that created it: another configuration is a problem, and so is a server name another work session writes into its .mcp.json too. An existing folder whose Claude settings cannot be read, or contradict a key the setup needs, the provider, is one too."
 
 	| aFolder theProblems |
 	aSpec agentKind ifNil: [ ^ #() ].
@@ -237,7 +242,6 @@ GtLWorkSessionRequest >> agentFolderProblemsFor: aSpec [
 						text: 'it was configured by a work session with another configuration ('
 								, aFolder configurationOwner
 								, '), its Claude setup values included: use the same values or a new folder') ].
-	theProblems addAll: (self sharedFolderSourceProblemsFor: aSpec in: aFolder).
 	theProblems addAll: (self sharedFolderServerProblemsFor: aSpec in: aFolder).
 	([ aFolder claudeSettings
 		readAll;
@@ -253,6 +257,13 @@ GtLWorkSessionRequest >> agentHome [
 	"The HOME its agent runs with: the agent home, or the one its profile sets. A typed ~ is this folder."
 
 	^ workbench agentHomeFor: self spec
+]
+
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> agentImageCode [
+	"What the workbench image knows of the image's workbench code before the start, from the image source."
+
+	^ draftSpec imageSource agentImageCodeIn: workbench
 ]
 
 { #category : 'accessing' }
@@ -279,13 +290,6 @@ GtLWorkSessionRequest >> allocatePortForService: aName [
 		about: (self serviceNameOrNil: aName)
 		do: [ explicitPorts removeKey: aName ifAbsent: [ nil ].
 			nil ]
-]
-
-{ #category : 'mcp servers' }
-GtLWorkSessionRequest >> availableMcpServerAt: aKey [
-	^ self availableMcpServers
-		detect: [ :each | each key = aKey ]
-		ifNone: [ self error: 'no MCP server named ' , aKey ]
 ]
 
 { #category : 'private - refusals' }
@@ -487,11 +491,6 @@ GtLWorkSessionRequest >> claudeAgentKind [
 	^ draftSpec agentKind ifNotNil: [ :aKind | aKind claudeAgentKind ]
 ]
 
-{ #category : 'deprecated' }
-GtLWorkSessionRequest >> claudeConfigDirectory: aPathStringOrNil [
-	^ self claudeFolder: aPathStringOrNil
-]
-
 { #category : 'claude settings' }
 GtLWorkSessionRequest >> claudeContextSize: aKeyOrNil [
 	"One of GtLClaudeCodeSettings class>>#contextSizeChoices, nil for the model's default."
@@ -614,34 +613,34 @@ GtLWorkSessionRequest >> claudeUltracode: aBoolean [
 		do: [ self editClaude: [ :aKind | aKind settings ultracode: aBoolean ] ]
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> codeSync [
-	"How the workbench code reaches the session image: this request's choice, else the profile template's, else the image source's default (GtLImageSource>>defaultCodeSyncIn:)."
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> codePolicy [
+	"How the workbench code reaches the agent image: this request's choice, else the profile template's, else the image source's default (GtLImageSource>>defaultCodePolicyIn:)."
 
-	^ codeSync
-		ifNil: [ draftSpec chosenCodeSync
-				ifNil: [ draftSpec imageSource defaultCodeSyncIn: workbench ] ]
+	^ codePolicy
+		ifNil: [ draftSpec chosenCodePolicy
+				ifNil: [ draftSpec imageSource defaultCodePolicyIn: workbench ] ]
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> codeSyncOutcome [
-	self codeSync isResolved ifFalse: [ ^ self codeSync problem ].
-	^ self codeSync outcomeFor: self sessionImageCode
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> codePolicyOutcome [
+	self codePolicy isResolved ifFalse: [ ^ self codePolicy problem ].
+	^ self codePolicy outcomeFor: self agentImageCode
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> codeSyncProblemsOf: aSpec [
-	"An unresolved code sync is a problem of the spec's strategies already."
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> codePolicyProblemsOf: aSpec [
+	"An unresolved code policy is a problem of the spec's strategies already."
 
-	aSpec codeSync isResolved ifFalse: [ ^ #() ].
-	^ aSpec codeSync problemsWith: self sessionImageCode
+	aSpec codePolicy isResolved ifFalse: [ ^ #() ].
+	^ aSpec codePolicy problemsWith: self agentImageCode
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> codeSyncSummaryText [
-	^ self codeSync isResolved
-		ifTrue: [ self codeSync summaryText ]
-		ifFalse: [ self codeSync label ]
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> codePolicySummaryText [
+	^ self codePolicy isResolved
+		ifTrue: [ self codePolicy summaryText ]
+		ifFalse: [ self codePolicy label ]
 ]
 
 { #category : 'codex settings' }
@@ -827,7 +826,7 @@ GtLWorkSessionRequest >> createPlan [
 GtLWorkSessionRequest >> disable: anMcpServer [
 	| aKey |
 	aKey := anMcpServer key.
-	anMcpServer isServedByTheSessionImage
+	anMcpServer isServedByTheAgentImage
 		ifTrue: [ (draftSpec disabledMcpServices includes: aKey)
 				ifFalse: [ draftSpec disabledMcpServices: (draftSpec disabledMcpServices copyWith: aKey) ].
 			^ self ].
@@ -924,7 +923,7 @@ GtLWorkSessionRequest >> editCodex: aBlock value: aValue among: theChoices named
 
 { #category : 'private' }
 GtLWorkSessionRequest >> enable: anMcpServer [
-	anMcpServer isServedByTheSessionImage
+	anMcpServer isServedByTheAgentImage
 		ifTrue: [ ^ draftSpec
 				disabledMcpServices: (draftSpec disabledMcpServices copyWithout: anMcpServer key) ].
 	(anMcpServer isEnabledIn: draftSpec) ifTrue: [ ^ self ].
@@ -942,6 +941,13 @@ GtLWorkSessionRequest >> enableMcpServer: aKey [
 		do: [ self
 				availableMcpServerAt: aKey
 				refusalOr: [ :aServer | self enable: aServer ] ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionRequest >> existingAgentFolder [
+	"The agent folder the request names when it exists already, else nil."
+
+	^ self existingAgentFolderOf: draftSpec
 ]
 
 { #category : 'private' }
@@ -1116,7 +1122,7 @@ GtLWorkSessionRequest >> importBedrockSettingsFrom: aPathString [
 
 { #category : 'agent environment' }
 GtLWorkSessionRequest >> inheritAgentEnvironmentVariable: aName [
-	"The agent gets the manager's value of aName at each launch; the value is never written."
+	"The agent gets the workbench image's value of aName at each launch; the value is never written."
 
 	^ self
 		edit: 'inheritAgentEnvironmentVariable: ' , aName asString
@@ -1189,12 +1195,12 @@ GtLWorkSessionRequest >> isContinuingAConversation [
 	^ self conversationChoice = #continue
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> isDefaultCodeSync [
-	"Whether the code sync is the one the image source gives by default."
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> isDefaultCodePolicy [
+	"Whether the code policy is the one the image source gives by default."
 
-	^ self codeSync class
-		== (draftSpec imageSource defaultCodeSyncIn: workbench) class
+	^ self codePolicy class
+		== (draftSpec imageSource defaultCodePolicyIn: workbench) class
 ]
 
 { #category : 'conversation' }
@@ -1354,9 +1360,7 @@ GtLWorkSessionRequest >> offeredChoices [
 			put: [ draftSpec agentKind
 					ifNil: [ #() ]
 					ifNotNil: [ :aKind | aKind offeredMcpDeliveryChoicesFor: draftSpec launchModeOrNoAgent in: workbench ] ];
-		at: #agentConfigurationSource
-			put: [ workbench formChoicesUnder: GtLAgentConfigurationSource ];
-		at: #codeSync put: [ workbench formChoicesUnder: GtLCodeSync ];
+		at: #codePolicy put: [ workbench formChoicesUnder: GtLCodePolicy ];
 		at: #permissionMode
 			put: [ self
 					choicesOfClaude: [ GtLClaudePermissionMode all collect: [ :each | each key -> each label ] ] ];
@@ -1376,9 +1380,8 @@ GtLWorkSessionRequest >> offeredChoices [
 
 { #category : 'choices' }
 GtLWorkSessionRequest >> offeredChoicesOf: aRole [
-	"What the choice edit of aRole takes now (none of the choices of Claude Code or of Codex for a request without that agent), as key -> label in the order the New session form shows them, so a client's UI lists them instead of hard-coding them: #agentKind (useAgentKindChoice:), #runMode (useRunModeChoice:; #agent is its older name), #imageSource (useImageChoice:text:), #window (useWindowChoice:), #claudeSetup (useClaudeSetupChoice:), #mcpDelivery (useMcpDeliveryChoice:), #agentConfigurationSource (useAgentConfigurationSourceChoice:), #codeSync (useCodeSyncChoice:), #permissionMode (usePermissionModeChoice:), #codexSetup (useCodexSetupChoice:), #codexReasoningEffort (codexReasoningEffort:), #codexApprovalPolicy (codexApprovalPolicy:) and #codexSandbox (codexSandbox:)."
+	"What the choice edit of aRole takes now (none of the choices of Claude Code or of Codex for a request without that agent), as key -> label in the order the New session form shows them, so a client's UI lists them instead of hard-coding them: #agentKind (useAgentKindChoice:), #runMode (useRunModeChoice:), #imageSource (useImageChoice:text:), #window (useWindowChoice:), #claudeSetup (useClaudeSetupChoice:), #mcpDelivery (useMcpDeliveryChoice:), #codePolicy (useCodePolicyChoice:), #permissionMode (usePermissionModeChoice:), #codexSetup (useCodexSetupChoice:), #codexReasoningEffort (codexReasoningEffort:), #codexApprovalPolicy (codexApprovalPolicy:) and #codexSandbox (codexSandbox:)."
 
-	aRole = #agent ifTrue: [ ^ self offeredChoicesOf: #runMode ].
 	^ (self offeredChoices
 		at: aRole
 		ifAbsent: [ ^ self
@@ -1426,7 +1429,7 @@ GtLWorkSessionRequest >> preview [
 			title: title) newOperation: #create with: self.
 	[ anOperation buildSteps ]
 		on: Error
-		do: [ :anError | anOperation refuse: 'the steps cannot be built: ' , anError messageText ].
+		do: [ :anError | anOperation refuseUnsubmitted: 'the steps cannot be built: ' , anError messageText ].
 	^ anOperation
 ]
 
@@ -1487,8 +1490,8 @@ GtLWorkSessionRequest >> prompt: aString [
 GtLWorkSessionRequest >> reasonNotToAddMcpServer: aConfiguration [
 	"Why addMcpServerConfiguration: would refuse aConfiguration, or nil: for a UI that shows it before adding."
 
-	aConfiguration isServedByTheSessionImage
-		ifTrue: [ ^ 'the MCP servers of the session image come from its MCP services: enable or disable a service instead' ].
+	aConfiguration isServedByTheAgentImage
+		ifTrue: [ ^ 'the MCP servers of the agent image come from its MCP services: enable or disable a service instead' ].
 	(self availableMcpServers anySatisfy: [ :each | each key = aConfiguration key ])
 		ifTrue: [ ^ 'there is already an MCP server named ' , aConfiguration key ].
 	^ nil
@@ -1658,9 +1661,9 @@ GtLWorkSessionRequest >> runModeChoice [
 
 { #category : 'editing' }
 GtLWorkSessionRequest >> runSetupSource: aSource thenPrompt: aTemplate [
-	"ASource runs in the session image when it is ready; its string answer replaces {setup} in aTemplate, and {prompt} is the prompt of the request."
+	"ASource runs in the agent image when it is ready; its string answer replaces {setup} in aTemplate, and {prompt} is the prompt of the request."
 
-	draftSpec managerHooks
+	draftSpec lifecycleHooks
 		add: (GtLSetupThenPromptHook setupSource: aSource prompt: aTemplate)
 ]
 
@@ -1687,13 +1690,6 @@ GtLWorkSessionRequest >> saveBedrockValuesAsTheWorkbenchSettings [
 { #category : 'private - refusals' }
 GtLWorkSessionRequest >> serviceNameOrNil: aName [
 	^ (draftSpec serviceNamed: aName) ifNotNil: [ aName ]
-]
-
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> sessionImageCode [
-	"What the manager knows of the image's workbench code before the start, from the image source."
-
-	^ draftSpec imageSource sessionImageCodeIn: workbench
 ]
 
 { #category : 'private - agent' }
@@ -1800,11 +1796,6 @@ GtLWorkSessionRequest >> setsAsideOtherTranscripts [
 		and: [ draftSpec launchModeOrNoAgent setsAsideOtherTranscriptsOfAContinuedConversation ]
 ]
 
-{ #category : 'deprecated' }
-GtLWorkSessionRequest >> settings [
-	^ self draftSpec
-]
-
 { #category : 'validation' }
 GtLWorkSessionRequest >> sharedFolderServerProblemsFor: aSpec in: anAgentFolder [
 	"Two work sessions that write their MCP servers into one agent folder's .mcp.json cannot both name a server without its port: one key would serve both, and the last launch would point both agents at its image."
@@ -1826,23 +1817,6 @@ GtLWorkSessionRequest >> sharedFolderServerProblemsFor: aSpec in: anAgentFolder 
 							source: 'Agent folder'
 							text: each name , ' writes its MCP server ' , theShared first
 									, ' into this agent folder''s .mcp.json too: one key cannot point both agents at their images; give the server a name with <port> (serverName), or choose another MCP delivery or folder'} ] ]
-]
-
-{ #category : 'validation' }
-GtLWorkSessionRequest >> sharedFolderSourceProblemsFor: aSpec in: anAgentFolder [
-	"One folder has one writer of the workbench's configuration: the manager at Create, or the session images at every start; mixed, what one wrote the other would never keep up to date."
-
-	^ (workbench workSessions
-		select: [ :each | 
-			each agentFolder notNil
-				and: [ each agentFolder directory = anAgentFolder directory
-						and: [ each spec agentConfigurationSource ~= aSpec agentConfigurationSource ] ] ])
-		collect: [ :each | 
-			GtLRequestProblem
-				source: 'Agent folder'
-				text: each name , ' uses this agent folder with its configuration written by '
-						, each spec agentConfigurationSource summaryText
-						, ': one folder has one writer of the workbench''s configuration; choose the same writer or another folder' ]
 ]
 
 { #category : 'accessing' }
@@ -1875,7 +1849,7 @@ GtLWorkSessionRequest >> spec [
 				asOrderedCollection.
 	explicitPorts
 		keysAndValuesDo: [ :aName :aPort | (aSpec serviceNamed: aName) ifNotNil: [ :aService | aService port: aPort ] ].
-	aSpec codeSync: self codeSync specCopy.
+	aSpec codePolicy: self codePolicy specCopy.
 	aSpec agentKind
 		ifNotNil: [ :aKind | aKind recordWorkbenchSettingsIn: workbench ].
 	self addAgentConfigurationStepTo: aSpec.
@@ -1906,33 +1880,8 @@ GtLWorkSessionRequest >> unknownFamiliesText: theFamilies [
 ]
 
 { #category : 'editing' }
-GtLWorkSessionRequest >> useAgentChoice: aChoice [
-	"The edit from before the agent and its run mode were two choices: its older keys #claude and #claudeThroughAcp name Claude Code in a Terminal and through ACP, as they did; every other key is a run mode (useRunModeChoice:)."
-
-	aChoice = #claude ifTrue: [ ^ self useClaudeInTerminal ].
-	aChoice = #claudeThroughAcp ifTrue: [ ^ self useClaudeThroughAcp ].
-	^ self useRunModeChoice: aChoice
-]
-
-{ #category : 'settings' }
-GtLWorkSessionRequest >> useAgentConfigurationSourceChoice: aChoice [
-	"One of offeredChoicesOf: #agentConfigurationSource. The spec gets the choice as its startup steps (addAgentConfigurationStepTo:)."
-
-	^ self
-		edit: 'useAgentConfigurationSourceChoice:'
-		of: #agentConfigurationSource
-		do: [ self
-				choice: aChoice
-				under: GtLAgentConfigurationSource
-				named: 'writer of the agent folder'
-				do: [ :aClass | 
-					agentConfigurationSource := aClass new.
-					nil ] ]
-]
-
-{ #category : 'editing' }
-GtLWorkSessionRequest >> useAgentFolderInsideTheSession [
-	self agentFolderPolicy: GtLInsideSessionAgentFolderPolicy new
+GtLWorkSessionRequest >> useAgentFolderInsideTheWorkSession [
+	self agentFolderPolicy: GtLInsideWorkSessionAgentFolderPolicy new
 ]
 
 { #category : 'editing' }
@@ -1978,7 +1927,7 @@ GtLWorkSessionRequest >> useClaudeCodeIn: aLaunchMode [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> useClaudeInTerminal [
-	"Claude Code in a Terminal: a Claude Code agent keeps its settings, another agent or none gets Claude Code's defaults. The terminal is left to the platform, which opens its own at launch."
+	"Claude Code in a Terminal: a Claude Code agent keeps its settings, another agent or none gets Claude Code's defaults. The terminal is left to the host, which opens its own at launch."
 
 	^ self
 		edit: 'useClaudeInTerminal'
@@ -2006,18 +1955,16 @@ GtLWorkSessionRequest >> useClaudeSetup: aClaudeSetup [
 
 { #category : 'claude settings' }
 GtLWorkSessionRequest >> useClaudeSetupChoice: aChoice [
-	"One of offeredChoicesOf: #claudeSetup: the Claude settings the workbench writes for the session, as it offers them (claudeSignInTypes), or an older name of one (#agentFolder and #plain are #none). The Claude folder stays. A choice it does not offer is refused with the reason; a script sets it with useClaudeSetup:."
+	"One of offeredChoicesOf: #claudeSetup: the Claude settings the workbench writes for the session, as it offers them (claudeSignInTypes). The Claude folder stays. A choice it does not offer is refused with the reason; a script sets it with useClaudeSetup:."
 
 	^ self
 		edit: 'useClaudeSetupChoice:'
 		of: #claudeSetup
 		do: [ self
 				claudeRefusalOr: [ :aKind | 
-					| aCurrent |
-					aCurrent := GtLClaudeCodeAgentKind currentSetupTypeNameOf: aChoice.
-					(self refusalOfSetupTypeChoice: aCurrent)
+					(self refusalOfSetupTypeChoice: aChoice)
 						ifNil: [ self
-								choice: aCurrent
+								choice: aChoice
 								among: (self offeredChoicesOf: #claudeSetup)
 								under: GtLClaudeSetup
 								named: GtLClaudeCodeAgentKind setupTypeNoun
@@ -2038,19 +1985,19 @@ GtLWorkSessionRequest >> useClaudeThroughAcp [
 		do: [ self useClaudeCodeIn: GtLAcpLaunchMode new ]
 ]
 
-{ #category : 'code sync' }
-GtLWorkSessionRequest >> useCodeSyncChoice: aChoice [
-	"One of offeredChoicesOf: #codeSync."
+{ #category : 'code policy' }
+GtLWorkSessionRequest >> useCodePolicyChoice: aChoice [
+	"One of offeredChoicesOf: #codePolicy."
 
 	^ self
-		edit: 'useCodeSyncChoice:'
-		of: #codeSync
+		edit: 'useCodePolicyChoice:'
+		of: #codePolicy
 		do: [ self
 				choice: aChoice
-				under: GtLCodeSync
+				under: GtLCodePolicy
 				named: 'workbench code'
 				do: [ :aClass | 
-					codeSync := aClass new.
+					codePolicy := aClass new.
 					nil ] ]
 ]
 
@@ -2092,7 +2039,7 @@ GtLWorkSessionRequest >> useCodexSetup: aCodexSetup [
 
 { #category : 'codex settings' }
 GtLWorkSessionRequest >> useCodexSetupChoice: aChoice [
-	"One of offeredChoicesOf: #codexSetup: the sign-in types the workbench offers (codexSignInTypes), or an older name of one; a script sets another with useCodexSetup:."
+	"One of offeredChoicesOf: #codexSetup: the sign-in types the workbench offers (codexSignInTypes); a script sets another with useCodexSetup:."
 
 	^ self
 		edit: 'useCodexSetupChoice:'
@@ -2100,7 +2047,7 @@ GtLWorkSessionRequest >> useCodexSetupChoice: aChoice [
 		do: [ self
 				codexRefusalOr: [ :aKind | 
 					self
-						choice: (GtLCodexAgentKind currentSetupTypeNameOf: aChoice)
+						choice: aChoice
 						among: (self offeredChoicesOf: #codexSetup)
 						under: GtLCodexSetup
 						named: 'Codex sign-in type'
@@ -2292,8 +2239,8 @@ GtLWorkSessionRequest >> validate [
 		do: [ :aStrategy | 
 			(aStrategy problemsFor: self)
 				do: [ :aText | theProblems add: (GtLRequestProblem source: aStrategy label text: aText) ] ].
-	(self codeSyncProblemsOf: aSpec)
-		do: [ :aText | theProblems add: (GtLRequestProblem source: 'Workbench code' text: aText) ].
+	(self codePolicyProblemsOf: aSpec)
+		do: [ :aText | theProblems add: (GtLRequestProblem source: 'Agent image code' text: aText) ].
 	aSpec agentKind
 		ifNotNil: [ :aKind | 
 			(aKind problemsIn: workbench folder: (self existingAgentFolderOf: aSpec))
@@ -2311,6 +2258,8 @@ GtLWorkSessionRequest >> validate [
 	theProblems addAll: (self agentFolderProblemsFor: aSpec).
 	aSpec agentConfigurationProblems
 		do: [ :aText | theProblems add: (GtLRequestProblem source: 'Agent folder' text: aText) ].
+	aSpec imageSideStrategyProblems
+		do: [ :aText | theProblems add: (GtLRequestProblem source: 'Startup steps' text: aText) ].
 	theProblems addAll: self runningImagesProblems.
 	^ theProblems asArray
 ]
@@ -2325,11 +2274,6 @@ GtLWorkSessionRequest >> windowChoice [
 	"The choice the settings are closest to (GtLWindowChoice)."
 
 	^ GtLWindowChoice closestTo: draftSpec
-]
-
-{ #category : 'settings' }
-GtLWorkSessionRequest >> withGtWindow: aBoolean [
-	self useWindowChoice: (aBoolean ifTrue: [ #gtWindow ] ifFalse: [ #headless ])
 ]
 
 { #category : 'accessing' }

@@ -1,5 +1,7 @@
 "
-I am a pre-copy hook given as the source of a block [ :aSourceDirectory :aStep | ... ], for examples and quick client experiments.
+I am a pre-copy hook given as the source of a block [ :aSourceDirectory :aStep | ... ], for examples and quick experiments of a client.
+
+My record keeps my label and the block's source. Before a copy I answer one action ({{gtMethod:GtLBlockPreCopyHook>>#actionsAt:for:}}, a {{gtClass:GtLBlockPreCopyAction}}) that values the block with the installation to copy and the step. A hook without a block source is a problem of the request ({{gtMethod:GtLBlockPreCopyHook>>#problemsFor:}}). My persisted type is block.
 "
 Class {
 	#name : 'GtLBlockPreCopyHook',
@@ -23,14 +25,15 @@ GtLBlockPreCopyHook class >> label: aLabel source: aBlockSource [
 	^ self new setLabel: aLabel source: aBlockSource
 ]
 
-{ #category : 'provisioning' }
-GtLBlockPreCopyHook >> addStepsTo: anOperation for: aWorkSession copying: aCopySource [
-	anOperation
-		addStep: self label
-		do: [ :aStep | 
-			(Smalltalk compiler evaluate: source)
-				value: (aCopySource sourceDirectoryFor: aWorkSession)
-				value: aStep ]
+{ #category : 'actions' }
+GtLBlockPreCopyHook >> actionsAt: aPoint for: aWorkSession [
+	"Before the copy, my block as an action that compiles my source when it performs, with the installation the work session's image source copies."
+
+	aPoint = #beforeCopy ifFalse: [ ^ #() ].
+	^ {GtLBlockPreCopyAction
+			label: self label
+			source: source
+			installation: aWorkSession spec imageSource path}
 ]
 
 { #category : 'accessing' }

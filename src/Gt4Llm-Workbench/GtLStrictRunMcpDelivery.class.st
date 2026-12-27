@@ -1,5 +1,7 @@
 "
-I give Claude Code only the run's own servers: --mcp-config <session>/mcp-<launchId>.json --strict-mcp-config, so neither the folder's .mcp.json, nor the user's servers, nor a sub-agent's inline servers load (checked with claude 2.1.345). Through ACP the request carries the same servers, but there is no strict: the adapter loads the folder's .mcp.json and the user's servers too (claude-agent-acp 0.114.0), so through ACP I am the same as the run file without strict and the form offers one choice for both. I am the default.
+I am the default MCP delivery of Claude Code: only the run's own servers reach the agent.
+
+In a terminal the command line has `--mcp-config <session folder>/mcp-<launch id>.json --strict-mcp-config`, so neither the folder's .mcp.json, nor the user's servers, nor the servers a sub-agent lists inline load (checked with claude 2.1.345). Through ACP the request carries the same servers and asks claude-agent-acp for strictMcpConfig in its Claude Code options; an agent image whose gt4llm cannot pass these options runs with the run's servers but not strict, and the start step says so.
 "
 Class {
 	#name : 'GtLStrictRunMcpDelivery',
@@ -34,6 +36,11 @@ GtLStrictRunMcpDelivery >> formChoice [
 
 { #category : 'testing' }
 GtLStrictRunMcpDelivery >> isDefault [
+	^ true
+]
+
+{ #category : 'testing' }
+GtLStrictRunMcpDelivery >> isStrict [
 	^ true
 ]
 

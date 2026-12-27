@@ -1,5 +1,9 @@
 "
-I name the folder of one work session as the user asked, in the New session form or through the launch tool. I am made from the request's folder name and never stored in a profile. I refuse a name that is unsafe for the file system or for Claude's project folders, and one whose session folder exists already (GtLNewAgentFolderPolicy refuses one whose agent folder exists); the folder is created exclusively, once, so one created meanwhile fails Create before anything exists.
+I am the naming policy of a work session whose folder name the user gave, in the New session form or through the workbench tools.
+
+A name has only lower-case letters a-z, digits and -, does not start or end with -, and has at most 64 characters: Claude Code turns the other characters of an agent folder's path into - for its project folder, and a case-insensitive volume makes Foo and foo one folder, so other names could let two agent folders share their transcripts ({{gtMethod:GtLExplicitNamingPolicy class>>#allowedCharacters}}). I refuse a name whose session folder exists already, also under a name of the same form; {{gtClass:GtLNewAgentFolderPolicy}} refuses one whose agent folder exists.
+
+I try only that name: when another work session holds it, or its folder was made after the request was validated, Create fails before anything of the work session exists.
 "
 Class {
 	#name : 'GtLExplicitNamingPolicy',
@@ -24,24 +28,27 @@ GtLExplicitNamingPolicy class >> folderName: aString [
 	^ self new setFolderName: aString
 ]
 
+{ #category : 'persistence' }
+GtLExplicitNamingPolicy class >> jsonType [
+	^ 'folderName'
+]
+
 { #category : 'accessing' }
 GtLExplicitNamingPolicy class >> maxSize [
 	^ 64
 ]
 
-{ #category : 'naming' }
-GtLExplicitNamingPolicy >> createDirectoryFor: aTitle in: aLayout environment: anEnvironment [
-	"One attempt: a name other than the one the user gave is never tried."
-
-	| aDirectory |
-	aDirectory := aLayout sessionsDirectory / folderName.
-	(aLayout createExclusively: aDirectory)
-		ifFalse: [ self error: 'the session folder ' , folderName , ' exists already' ].
-	^ aDirectory
-]
-
 { #category : 'accessing' }
 GtLExplicitNamingPolicy >> folderName [
+	^ folderName
+]
+
+{ #category : 'naming' }
+GtLExplicitNamingPolicy >> folderNameFor: aTitle in: aLayout environment: anEnvironment taken: aBlock [
+	"One attempt: a name other than the one the user gave is never tried. A folder of that name made after the request was validated fails the folder step, which makes the folder exclusively, before anything of the work session exists."
+
+	(aBlock value: folderName)
+		ifTrue: [ self error: 'another work session is named ' , folderName ].
 	^ folderName
 ]
 
@@ -72,6 +79,12 @@ GtLExplicitNamingPolicy >> problemsFor: aRequest [
 	^ self nameProblems ifEmpty: [ self sessionFolderProblemsFor: aRequest ]
 ]
 
+{ #category : 'converting' }
+GtLExplicitNamingPolicy >> readSpecParameters: aDictionary [
+	super readSpecParameters: aDictionary.
+	folderName := self string: 'folderName' in: aDictionary
+]
+
 { #category : 'validating' }
 GtLExplicitNamingPolicy >> sessionFolderProblemsFor: aRequest [
 	| aLayout |
@@ -86,4 +99,10 @@ GtLExplicitNamingPolicy >> sessionFolderProblemsFor: aRequest [
 { #category : 'initialization' }
 GtLExplicitNamingPolicy >> setFolderName: aString [
 	folderName := aString
+]
+
+{ #category : 'converting' }
+GtLExplicitNamingPolicy >> writeSpecParametersTo: aDictionary [
+	super writeSpecParametersTo: aDictionary.
+	aDictionary at: 'folderName' put: folderName
 ]

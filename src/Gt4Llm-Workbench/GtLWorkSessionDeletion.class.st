@@ -1,6 +1,13 @@
 "
-I am the delete of one work session: guards on fresh state, then the rename of its folder to trash/<name>-<id> (the row leaves the scan at once and a late writer cannot bring the folder back), then the trust and agent folder rules, then the tree delete with links removed as links.
-An agent folder another work session uses is never touched. A folder the workbench created goes only when asked (Delete with agent folder); from a user's own folder the last delete removes the files the manifest lists as ours.
+I am the Delete of one work session: the rules and the texts that the steps of its plan act through.
+
+{{gtClass:GtLDeletePlanner}} and {{gtClass:GtLDeleteWithAgentFolderPlanner}} plan a Delete as typed actions ({{gtClass:GtLDeletionAction}} and its subclasses), and every step asks me, so that what a plan says it will do and what its steps do are decided in one place:
+- the guard ({{gtMethod:GtLWorkSessionDeletion>>#checkGuardsShowing:step:}}) checks fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}): a session folder, no image or agent run of it alive, no other work session keeping or linking anything inside it, and no lost work that the plan did not show;
+- the lost work, what exists nowhere else (uncommitted git work of an installation inside the folder, the image's own Epicea changes), is read once, when the plan is made ({{gtMethod:GtLWorkSessionDeletion>>#shownLostWork}}), never in the monitor's probe;
+- the commit point writes the trash marker ({{gtClass:GtLTrashEntry}}), then, under the work session's mutex, renames the folder into the root's `trash/` and removes the row, so a writer that waited for the mutex writes nothing ({{gtMethod:GtLWorkSessionDeletion>>#move:toTrash:step:}});
+- then the trust entry and the agent folder ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}): a folder another work session uses is kept; a user's own folder is kept and loses only what the workbench wrote into it; a folder the workbench created goes only with Delete with agent folder; one inside the session folder goes with it.
+
+The trash sweep finishes a Delete cut after its commit point with the same finish steps ({{gtMethod:GtLWorkSessionDeletion>>#finishFrom:}}).
 "
 Class {
 	#name : 'GtLWorkSessionDeletion',
@@ -8,8 +15,7 @@ Class {
 	#instVars : [
 		'workSession',
 		'withAgentFolder',
-		'trashDirectory',
-		'shownLoss'
+		'trashDirectory'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -19,42 +25,6 @@ Class {
 { #category : 'instance creation' }
 GtLWorkSessionDeletion class >> workSession: aWorkSession withAgentFolder: aBoolean [
 	^ self new setWorkSession: aWorkSession withAgentFolder: aBoolean
-]
-
-{ #category : 'steps' }
-GtLWorkSessionDeletion >> addFinishStepsTo: anOperation [
-	"The steps after the commit point (the rename): the trash sweep runs them again for a delete that was interrupted."
-
-	(anOperation addStep: 'Remove trust' do: [ :aStep | self removeTrust: aStep ])
-		intent: self trustIntent.
-	(anOperation
-		addStep: 'Agent folder'
-		do: [ :aStep | self cleanAgentFolder: aStep ]) intent: self agentFolderIntent.
-	(anOperation
-		addStep: 'Delete the trashed folder'
-		do: [ :aStep | self deleteTrash: aStep ])
-		intent: 'deletes the session folder from the trash'
-]
-
-{ #category : 'building' }
-GtLWorkSessionDeletion >> addStepsTo: anOperation [
-	| aMove |
-	shownLoss := self shownLostWork.
-	(anOperation addStep: 'Check guards' do: [ :aStep | self checkGuards: aStep ])
-		beGuard: 'refuses unless it is a session folder, no image or agent run of it is alive, no other work session keeps or links anything inside it and no work appeared that this plan does not show; nothing is moved yet'.
-	aMove := (anOperation
-			addStep: 'Move the folder to trash'
-			do: [ :aStep | self moveToTrash: aStep ])
-			beCommitPoint: (shownLoss
-					ifEmpty: [ '' ]
-					ifNotEmpty: [ 'loses work that exists nowhere else: ' , ('; ' join: shownLoss) , '; ' ])
-					, 'the work session is gone from here on: its journal closes, the steps after it only clean up'.
-	shownLoss ifNotEmpty: [ aMove beLosingWork ].
-	self addFinishStepsTo: anOperation.
-	anOperation
-		addEndAction: [ :anEndedOperation | 
-			self markTrashInterrupted.
-			workSession workbench refreshContinuableConversations ]
 ]
 
 { #category : 'steps' }
@@ -81,9 +51,9 @@ GtLWorkSessionDeletion >> agentFolderIntent [
 				, ' and its configuration backups (Delete with agent folder removes them)' ]
 ]
 
-{ #category : 'steps' }
-GtLWorkSessionDeletion >> checkGuards: aStep [
-	"On fresh state: the folder is a session folder, no VM of this work session is alive (nor any VM of an installation the delete removes; another work session's VM on a shared installation does not block), no agent run is alive, no other work session keeps its agent folder inside this folder or links into it, and the work that would be lost is the work the plan showed. The agent folder's manifest and the trust it records are read here, before the folder may move: after the rename only steps that cannot fail on a read remain."
+{ #category : 'guards' }
+GtLWorkSessionDeletion >> checkGuardsShowing: theShownLostWork step: aStep [
+	"On fresh state: the folder is a session folder, no VM of this work session is alive (nor any VM of an installation the delete removes; another work session's VM on a shared installation does not block), no agent run is alive, no other work session keeps its agent folder inside this folder or links into it, and the work that would be lost is the work the plan showed (theShownLostWork). The agent folder's manifest and the trust it records are read here, before the folder may move: after the move only steps that cannot fail on a read remain."
 
 	| aDirectory |
 	aDirectory := workSession directory.
@@ -106,7 +76,7 @@ GtLWorkSessionDeletion >> checkGuards: aStep [
 			self
 				error: theOthers first name
 						, ' links into this folder: delete it first, or copy it again without links' ].
-	(self lostWork reject: [ :each | shownLoss includes: each ])
+	(self lostWork reject: [ :each | theShownLostWork includes: each ])
 		ifNotEmpty: [ :theNew | 
 			self
 				error: 'it would lose work that the plan did not show: ' , theNew first
@@ -122,7 +92,7 @@ GtLWorkSessionDeletion >> checkGuards: aStep [
 
 { #category : 'steps' }
 GtLWorkSessionDeletion >> cleanAgentFolder: aStep [
-	| aFolder aDeletion |
+	| aFolder |
 	aFolder := workSession agentFolder.
 	aFolder ifNil: [ ^ aStep message: 'no agent folder' ].
 	(workSession directory contains: aFolder directory)
@@ -140,40 +110,49 @@ GtLWorkSessionDeletion >> cleanAgentFolder: aStep [
 	withAgentFolder
 		ifFalse: [ ^ aStep
 				message: 'kept with its configuration backups: Delete with agent folder removes them' ].
-	aDeletion := GtLSafeDeletion new.
-	aDeletion deleteTree: aFolder directory.
-	aDeletion deleteTree: aFolder backupsDirectory.
-	aStep message: aDeletion count printString , ' entries deleted'
+	aStep
+		message: ((aStep host deleteTree: aFolder directory) count
+				+ (aStep host deleteTree: aFolder backupsDirectory) count) printString
+				, ' entries deleted'
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> deleteTrash: aStep [
-	"The monitor's measurements of the work session go with it."
+GtLWorkSessionDeletion >> deleteMeasurementsIn: aStep [
+	"The monitor's measurements of the work session, which go with its folder."
 
-	| aDeletion |
-	aDeletion := GtLSafeDeletion new.
-	aDeletion deleteTree: trashDirectory.
-	aDeletion
-		deleteTree: (workSession workbench monitor measurementsDirectoryOf: workSession).
-	aStep
-		message: aDeletion count printString , ' entries deleted, ' , aDeletion links printString
-				, ' links removed as links'
+	^ aStep host
+		deleteTree: (workSession workbench monitor measurementsDirectoryOf: workSession)
 ]
 
 { #category : 'steps' }
 GtLWorkSessionDeletion >> finishFrom: aTrashDirectory [
-	"Answers the summary of the finish steps; signals when one fails, so the entry stays and the sweep names it."
+	"The finish steps of a Delete cut after its commit point, on the work session read back from the descriptor that moved with the folder. Answers their summary; signals when one fails, so the entry stays and the sweep names it."
 
 	| anOperation |
 	trashDirectory := aTrashDirectory.
 	workSession beDeletedBy: self.
 	anOperation := GtLWorkSessionOperation
-			kindKey: #delete
+			kindKey: (withAgentFolder
+					ifTrue: [ #deleteWithAgentFolder ]
+					ifFalse: [ #delete ])
 			workSession: workSession
-			builder: [ :anOperationToBuild | self addFinishStepsTo: anOperationToBuild ].
+			planner: (GtLDeleteFinishPlanner
+					withAgentFolder: withAgentFolder
+					trashed: (workSession workbench locationOf: aTrashDirectory))
+			arguments: nil.
 	anOperation run.
 	anOperation isDone ifFalse: [ self error: anOperation summary ].
 	^ '; ' join: (anOperation steps collect: [ :each | each message asString ])
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> guardIntent [
+	^ 'refuses unless it is a session folder, no image or agent run of it is alive, no other work session keeps or links anything inside it and no work appeared that this plan does not show; nothing is moved yet'
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> hasMeasurements [
+	^ (workSession workbench monitor measurementsDirectoryOf: workSession) exists
 ]
 
 { #category : 'private' }
@@ -189,7 +168,7 @@ GtLWorkSessionDeletion >> imagesRunningInsideTheFolder [
 		do: [ :each | theImageFiles addAll: (each filesMatching: '*.image') ].
 	theImageFiles
 		do: [ :anImageFile | 
-			(workSession environment processRunner imageProcessesNaming: anImageFile)
+			(workSession environment host processes imageProcessesNaming: anImageFile)
 				do: [ :anIdentity | 
 					theClaims
 						add: ('a VM running ' , (anImageFile relativeTo: aDirectory) pathString)
@@ -198,29 +177,15 @@ GtLWorkSessionDeletion >> imagesRunningInsideTheFolder [
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> journalDeletionBy: aStep [
-	| anOperation aLastOutcome |
-	anOperation := aStep operation.
-	aLastOutcome := workSession operations reversed
-			detect: [ :each | each isEnded ]
-			ifFound: [ :each | each summary ]
-			ifNone: [ 'none' ].
-	workSession workbench journal
-		append: (OrderedDictionary new
-				at: 'event' put: 'workSessionDeleted';
-				at: 'operation' put: (anOperation ifNotNil: [ anOperation id ]);
-				at: 'kind' put: 'delete';
-				at: 'workSession' put: workSession id;
-				at: 'name' put: workSession name;
-				at: 'title' put: workSession title;
-				at: 'lastOutcome' put: aLastOutcome;
-				at: 'requestedBy'
-					put: (anOperation ifNil: [ '?' ] ifNotNil: [ anOperation requestedBy ]);
-				at: 'summary'
-					put: 'deleted, asked by '
-							, (anOperation ifNil: [ '?' ] ifNotNil: [ anOperation requestedBy asString ])
-							, '; its last operation: ' , aLastOutcome;
-				yourself)
+GtLWorkSessionDeletion >> journalCloseIntent [
+	^ 'closes the work session''s journal before its folder moves, so no line lands in the old place; a Delete that stops before the move opens it again'
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> keepBeaconFilesIn: aTrashedFolder [
+	workSession workbench
+		keepBeaconFilesInFolder: aTrashedFolder
+		named: workSession name asString
 ]
 
 { #category : 'accessing' }
@@ -239,7 +204,7 @@ GtLWorkSessionDeletion >> liveClaimsAgainstDeletion [
 		and: [ anInstallation directory notNil
 				and: [ workSession directory contains: anInstallation directory ] ])
 		ifTrue: [ theClaims
-				addAll: (anInstallation liveClaimsWith: workSession environment processRunner) ].
+				addAll: (anInstallation liveClaimsWith: workSession environment host processes) ].
 	(anInstallation isNil or: [ anInstallation directory isNil ])
 		ifTrue: [ theClaims addAll: self imagesRunningInsideTheFolder ].
 	^ theClaims
@@ -256,7 +221,7 @@ GtLWorkSessionDeletion >> lostWork [
 		and: [ anInstallation directory notNil
 				and: [ workSession directory contains: anInstallation directory ] ])
 		ifTrue: [ theLost
-				addAll: ((GtLRepositoryWork runner: workSession environment processRunner)
+				addAll: ((GtLRepositoryWork processes: workSession environment host processes)
 						lostWorkIn: anInstallation directory) ].
 	self ownChangesText ifNotNil: [ :aText | theLost add: aText ].
 	^ theLost asArray
@@ -265,24 +230,24 @@ GtLWorkSessionDeletion >> lostWork [
 { #category : 'steps' }
 GtLWorkSessionDeletion >> markTrashInterrupted [
 	(trashDirectory notNil and: [ trashDirectory exists ])
-		ifTrue: [ (GtLTrashEntry on: trashDirectory) markInterrupted ]
+		ifTrue: [ (GtLTrashEntry on: trashDirectory host: workSession environment host)
+				markInterrupted ]
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> moveToTrash: aStep [
-	"Under the work session's mutex: a writer that waited for it finds the work session deleted and writes nothing. The trash marker is written first: whoever finds the folder in trash knows how to finish the delete."
+GtLWorkSessionDeletion >> move: aDirectory toTrash: aTrashedDirectory step: aStep [
+	"Under the work session's mutex: a writer that waited for it finds the work session deleted and writes nothing. The trash marker is written first: whoever finds the folder in trash knows how to finish the delete. When the operation ends, however it ends, a trash entry still there is marked interrupted, so the trash sweep finishes it, and the conversations that can be continued are read again."
 
-	| aDirectory anEntry |
-	aDirectory := workSession directory.
-	trashDirectory := self layout trashDirectory ensureCreateDirectory
-			/ (aDirectory basename , '-' , workSession id asString).
-	trashDirectory exists
-		ifTrue: [ trashDirectory := trashDirectory parent
-					/ (trashDirectory basename , '-' , UUID new asString36) ].
-	anEntry := GtLTrashEntry on: aDirectory.
+	| anEntry |
+	trashDirectory := aTrashedDirectory.
+	aStep
+		addEndAction: [ :anEndedOperation | 
+			self markTrashInterrupted.
+			workSession workbench refreshContinuableConversations ].
+	anEntry := GtLTrashEntry on: aDirectory host: aStep host.
 	anEntry markFor: workSession workbench withAgentFolder: withAgentFolder.
 	workSession
-		critical: [ [ aDirectory fileSystem rename: aDirectory to: trashDirectory ]
+		critical: [ [ aStep host rename: aDirectory to: aTrashedDirectory ]
 				on: Error
 				do: [ :anError | 
 					anEntry unmark.
@@ -290,9 +255,15 @@ GtLWorkSessionDeletion >> moveToTrash: aStep [
 					anError pass ].
 			workSession beDeletedBy: self.
 			workSession workbench removeWorkSession: workSession ].
-	self journalDeletionBy: aStep.
-	aStep record changedFile: aDirectory by: #movedToTrash.
-	aStep message: aDirectory basename , ' moved to ' , trashDirectory fullName
+	aStep record changedFile: aDirectory by: #movedToTrash
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> moveIntentLosing: theLostWork [
+	^ (theLostWork
+		ifEmpty: [ '' ]
+		ifNotEmpty: [ 'loses work that exists nowhere else: ' , ('; ' join: theLostWork) , '; ' ])
+		, 'the work session is gone from here on: its journal is never written again, the steps after it only clean up'
 ]
 
 { #category : 'accessing' }
@@ -330,13 +301,13 @@ GtLWorkSessionDeletion >> printOn: aStream [
 
 { #category : 'steps' }
 GtLWorkSessionDeletion >> releaseImageRecordsIn: anAgentFolder [
-	"What this work session's session image alone wrote into a folder another work session keeps goes when nobody changed it, and its records with it; a failure keeps it and says why."
+	"What this work session's agent image alone wrote into a folder another work session keeps goes when nobody changed it, and its records with it; a failure keeps it and says why."
 
 	^ [ (anAgentFolder releaseImageRecordsOf: workSession name)
 		ifEmpty: [ '' ]
-		ifNotEmpty: [ :theTouched | '; removed what its session image wrote: ' , (', ' join: theTouched) ] ]
+		ifNotEmpty: [ :theTouched | '; removed what its agent image wrote: ' , (', ' join: theTouched) ] ]
 		on: Error
-		do: [ :anError | '; kept what its session image wrote (' , anError messageText , ')' ]
+		do: [ :anError | '; kept what its agent image wrote (' , anError messageText , ')' ]
 ]
 
 { #category : 'steps' }

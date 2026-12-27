@@ -1,5 +1,13 @@
 "
-I am one agent conversation (the agent's session id): my runs, and my transcript (a GtLTranscript: the file, its reader, the activity read from it and the snapshot persisted of it), which only the monitor reads. I decide whether the agent ended a turn (endReasonOf:), from the transcript and from what my runs report. A conversation a work session continued from an agent's own store keeps where it came from as its origin (a GtLConversationToContinue).
+I am one agent conversation: the agent's session id (Claude Code) or thread id (Codex), its runs and its transcript.
+
+- Each launch of the agent for me is a run ({{gtClass:GtLAgentRun}}). The agent part of a work session ({{gtClass:GtLWorkSessionAgent}}) holds its conversations. A /clear in Claude Code starts a new conversation in the same process, and the run goes on there as a copy of itself ({{gtMethod:GtLAgentRun>>#continuationAfter:}}).
+- My id is either given before the launch or captured from the agent once it starts (Codex, and every ACP run). The run mode decides which ({{gtMethod:GtLAgentKind>>#identityModeIn:}}). A captured id can come before the agent writes its transcript, so the transcript is looked up again until it is there ({{gtMethod:GtLAgentConversation>>#findTranscriptWith:in:}}).
+- My transcript ({{gtClass:GtLTranscript}}) is read by the monitor, and my turns come from it ({{gtMethod:GtLAgentConversation>>#turns}}).
+- I decide whether the agent ended a turn, from the transcript and from what my runs report ({{gtMethod:GtLAgentConversation>>#endReasonOf:}}). That decides which text is my last answer ({{gtMethod:GtLAgentConversation>>#lastAnswer}}).
+- A conversation that a work session continues from an agent's own store keeps where it came from as its origin ({{gtClass:GtLConversationToContinue}}).
+
+I persist into the work session's session.json. A key that I do not know is kept and written back. When another writer changed the file, I merge with it key by key, and my runs merge one by one ({{gtMethod:GtLAgentConversation>>#mergeFrom:base:in:}}).
 "
 Class {
 	#name : 'GtLAgentConversation',
@@ -128,7 +136,7 @@ GtLAgentConversation >> currentRun [
 
 { #category : 'testing' }
 GtLAgentConversation >> endReasonOf: aTurn [
-	"Why the agent ended aTurn, or nil while it has not: a later turn follows it in the transcript, the transcript says that it ended (Codex's task_complete), or one of my runs reports its end (GtLAgentRun>>#endReportOf:: a Stop hook, an ACP end of turn). A turn the user interrupted, or that the transcript does not show yet, has not ended."
+	"Why the agent ended aTurn, or nil while it has not: a later turn follows it in the transcript, the transcript says that it ended (Claude Code's turn_duration, Codex's task_complete), or one of my runs reports its end (GtLAgentRun>>#endReportOf:: a Stop hook, an ACP end of turn). A turn the user interrupted, or that the transcript does not show yet, has not ended."
 
 	| theTurns anIndex |
 	theTurns := self activity turns.
@@ -326,7 +334,7 @@ GtLAgentConversation >> isPersistedAs: aDictionary [
 
 { #category : 'accessing' }
 GtLAgentConversation >> lastAnswer [
-	"The last answer: the text of the last turn the agent ended (hasEnded:), with its Markdown and its turn; the latest run's own answer comes first when it is newer (GtLAgentRun>>#answersAfter:), before the transcript shows it, and while a manager that read me back reads my transcript up to its end (GtLTranscript>>#isCatchingUp). The texts of a turn the agent has not ended are not an answer."
+	"The last answer: the text of the last turn the agent ended (hasEnded:), with its Markdown and its turn; the latest run's own answer comes first when it is newer (GtLAgentRun>>#answersAfter:), before the transcript shows it, and while a workbench image that read me back reads my transcript up to its end (GtLTranscript>>#isCatchingUp). The texts of a turn the agent has not ended are not an answer."
 
 	| aTurn aRun |
 	aRun := self latestStartedRun.

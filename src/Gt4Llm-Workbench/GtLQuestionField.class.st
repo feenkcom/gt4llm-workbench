@@ -1,5 +1,9 @@
 "
-I am one field of a question of the agent: its key, its title and description, its type as the form's schema names it, and its choices (value -> title), empty for a field answered with text. A field of type array takes several of my choices.
+I am one field of a question of the agent ({{gtClass:GtLPendingQuestion}}).
+
+I hold its key, title and description, the type the form's schema gives it (string, number, integer, boolean or array) and its choices as value -> title.
+
+A field without choices is answered with text; a field of type array takes several of its choices, any other one. The Permissions page shows me as a text input or as my choices, and the answer keeps what was given under my key ({{gtClass:GtLQuestionAnswer}}).
 "
 Class {
 	#name : 'GtLQuestionField',

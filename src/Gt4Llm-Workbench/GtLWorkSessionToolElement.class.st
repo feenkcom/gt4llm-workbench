@@ -1,5 +1,7 @@
 "
-I am the work session tool: the tinted header above the work session's own views. The header follows the work session's changes; the views are its gtView methods.
+I am the work session tool: the work session's header ({{gtClass:GtLWorkSessionHeaderElement}}) above its views, its gtView methods by priority, as the inspector shows them.
+
+{{gtClass:GtLWorkSessionTool}} builds me. The header follows the work session's changes; the views are built once, and each updates on the announcements it names. A shift-click in the Sessions list opens a work session beside the last work session tool open ({{gtMethod:GtLWorkbenchListElement>>#openBeside:}}).
 "
 Class {
 	#name : 'GtLWorkSessionToolElement',

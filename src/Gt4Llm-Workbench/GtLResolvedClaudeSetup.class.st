@@ -1,5 +1,7 @@
 "
-I am a Claude setup as the agent of one work session runs it: the setup with the spec and workbench that resolve the agent's environment, so my Setup view names the Claude folder and the trust file Claude Code uses, also when a profile sets HOME or CLAUDE_CONFIG_DIR. A work session's Overview and header open me; the setup alone shows only what it sets itself.
+I am the Claude setup of one work session as its agent runs it: the setup together with the spec and the workbench that resolve the agent's environment.
+
+The setup alone ({{gtClass:GtLClaudeSetup}}) knows only what it sets itself. With the resolved environment and its HOME, my Setup view names the Claude folder and the trust file (.claude.json) Claude Code really uses, also when a profile sets HOME or CLAUDE_CONFIG_DIR. The Overview of a work session and the Setup property of its header open me ({{gtMethod:GtLClaudeCodeAgentKind>>#inspectableSetupFor:in:}}).
 "
 Class {
 	#name : 'GtLResolvedClaudeSetup',

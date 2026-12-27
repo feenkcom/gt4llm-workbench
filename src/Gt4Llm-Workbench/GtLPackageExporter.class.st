@@ -1,5 +1,7 @@
 "
-I export packages as the Tonel files a session image loads (GtLBootstrapExport), and keep each export in memory while the code is unchanged: the files of a set of packages are serialized once, and any code change of the image (a method, class, protocol, package or tag announcement of SystemAnnouncer) forgets them all. Examples fake me (GtLFakePackageExporter, GtLWorkbenchEnvironment>>packageExporter) where the export itself is not the subject.
+I export packages as the Tonel files an agent image loads, and keep each export in memory while the code of the image is unchanged.
+
+{{gtMethod:GtLPackageExporter>>#exportOf:}} answers the files of a set of packages and their digest, which names the export's folder ({{gtClass:GtLBootstrapExport}}). The files are written once per set of packages; any change of code in the image (a method, class, protocol, package or tag) forgets every export, so the next start of an agent image exports the code it would load. The workbench's environment holds the exporter ({{gtMethod:GtLWorkbenchEnvironment>>#packageExporter}}), and examples may give a fake one where the export is not their subject.
 "
 Class {
 	#name : 'GtLPackageExporter',

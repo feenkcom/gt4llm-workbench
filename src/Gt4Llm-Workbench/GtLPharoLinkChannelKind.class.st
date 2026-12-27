@@ -1,5 +1,7 @@
 "
-I am the PharoLink kind of control channel: the manager reaches a session image through PharoLink, and I make those channels (GtLPharoLinkControlChannel) for a spec that names me.
+I am the PharoLink kind of control channel: the workbench image reaches the agent image through the image's PharoLink server.
+
+I make {{gtClass:GtLPharoLinkControlChannel}}s, and I am the kind a work session uses when its spec names none ({{gtMethod:GtLWorkSession>>#controlChannelKind}}).
 "
 Class {
 	#name : 'GtLPharoLinkChannelKind',
