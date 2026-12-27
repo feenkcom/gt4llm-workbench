@@ -199,6 +199,37 @@ GtLHostExamples >> aFakeHostPlaysTheCloneOfAFolderToANewPath [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aFakeHostShowsItsCallsItsMemoryFilesAndItsProcesses [
+	<gtExample>
+	<return: #GtLFakeHost>
+	| aHost aLocation |
+	aHost := GtLFakeHost on: GtLHost macOS.
+	aLocation := self location: 'images' path: 'gt-1/color.json'.
+	aHost
+		writeJson: (Dictionary new
+				at: 'value' put: 'blue';
+				yourself)
+		to: aLocation.
+	aHost exists: aLocation.
+	aHost processes add: 'mds' arguments: '/usr/libexec/mds -x'.
+	self
+		assert: (aHost calls collect: [ :each | each at: 'kind' ]) asArray
+		equals: #('change' 'read').
+	self
+		assert: ((aHost filesIn: aHost fileSystem root) collect: [ :each | each basename ])
+				asArray
+		equals: #('downloads' 'images' 'journals' 'logs' 'sessions').
+	self
+		assert: (aHost processes argumentLineOf: aHost processes processes first)
+		equals: '/usr/libexec/mds -x'.
+	#(#gtCallsFor: #gtFilesFor: #gtProcessesFor: #gtSummaryFor: #gtCapabilitiesFor:)
+		do: [ :aSelector | self assertView: aSelector of: aHost ].
+	#(#gtProcessesFor: #gtCommandsFor:)
+		do: [ :aSelector | self assertView: aSelector of: aHost processes ].
+	^ aHost
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aFileOpenedDuringASpawnDoesNotLeakIntoTheDetachedProcess [
 	"A process above the spawner's priority wakes while the detached line is made and opens files: they are opened before the image's descriptors are marked close-on-exec, and nothing runs between the marking and the spawn, so the child (ls of its own /dev/fd, which opens one or two descriptors itself) gets only stdin, stdout and stderr. On the real host."
 
@@ -505,6 +536,20 @@ GtLHostExamples >> anIdentityReadsTheSameUnderAnyLocale [
 	self assert: (aBefore isSameProcessAs: anAfter).
 	self assert: anOsState notNil.
 	^ anAfter
+]
+
+{ #category : 'asserting' }
+GtLHostExamples >> assertView: aSelector of: anObject [
+	"The view aSelector of anObject renders without error, as the inspector shows it (a forward view as the view it forwards to)."
+
+	| aView aResult |
+	aView := anObject perform: aSelector with: GtPhlowEmptyView new.
+	(aView respondsTo: #computeForwardedView)
+		ifTrue: [ aView := aView computeForwardedView ].
+	aResult := GtPhlowViewTester new testView: aView.
+	self
+		assert: aResult isOk
+		description: [ aSelector , ' fails on ' , anObject printString ]
 ]
 
 { #category : 'examples' }

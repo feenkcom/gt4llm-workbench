@@ -358,6 +358,53 @@ GtLHost >> freezeTreesOf: theProcesses [
 
 ]
 
+{ #category : 'views' }
+GtLHost >> gtCapabilitiesFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Capabilities';
+		question: 'Which capabilities has this system built, and what does each one let a caller do?';
+		priority: 25;
+		items: [ | theBuilt |
+			theBuilt := self capabilities.
+			(GtLHost capabilityLabels associations
+				asSortedCollection: [ :a :b | a key < b key ])
+				collect: [ :each | 
+					{each key.
+						each value.
+						theBuilt includes: each key} ] ];
+		column: 'Capability'
+			text: [ :each | each first ]
+			width: 140;
+		column: 'Built'
+			text: [ :each | 
+				(each at: 3)
+					ifTrue: [ 'yes' ]
+					ifFalse: [ 'no' asRopedText foreground: Color red ] ]
+			width: 50;
+		column: 'What it is' text: [ :each | each second ]
+]
+
+{ #category : 'views' }
+GtLHost >> gtSummaryFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Summary';
+		question: 'Which system is this host, may it change anything, and which folders do its named roots stand for?';
+		priority: 20;
+		items: [ {'System' -> self systemName.
+				'Architecture' -> self architecture.
+				'Read only' -> (self isReadOnly ifTrue: [ 'yes' ] ifFalse: [ 'no' ])}
+				, ((self roots associations asSortedCollection: [ :a :b | a key < b key ])
+						collect: [ :each | ('Root ' , each key) -> each value ]) asArray ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value'
+			text: [ :each | each value isString ifTrue: [ each value ] ifFalse: [ each value printString ] ];
+		send: [ :each | each value ]
+]
+
 { #category : 'capabilities' }
 GtLHost >> hasCapability: aSymbol [
 	^ self capabilities includes: aSymbol

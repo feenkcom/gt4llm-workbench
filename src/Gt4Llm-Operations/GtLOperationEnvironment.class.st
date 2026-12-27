@@ -117,6 +117,97 @@ GtLOperationEnvironment >> fork: aBlock at: aPriority named: aName [
 	^ aProcess resume
 ]
 
+{ #category : 'views' }
+GtLOperationEnvironment >> gtCapacitiesFor: aView [
+	<gtView>
+	capacities isEmpty ifTrue: [ ^ aView empty ].
+	^ aView columnedList
+		title: 'Capacities';
+		question: 'Which counted capacities limit the operations of this environment, and how many places of each are in use?';
+		priority: 25;
+		items: [ capacities values asSortedCollection: [ :a :b | a name < b name ] ];
+		column: 'Capacity' text: [ :each | each name ];
+		column: 'Used'
+			text: [ :each | each usedCount ]
+			width: 60;
+		column: 'Limit'
+			text: [ :each | each limit ]
+			width: 60;
+		column: 'Admitted'
+			text: [ :each | each admitted size ]
+			width: 70
+]
+
+{ #category : 'views' }
+GtLOperationEnvironment >> gtOperationsFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Operations';
+		priority: 20;
+		object: [ runner ];
+		view: #gtOperationsFor:
+]
+
+{ #category : 'views' }
+GtLOperationEnvironment >> gtPlannersFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Planners';
+		question: 'Which kinds of operation can this environment plan, and which planner plans each kind?';
+		priority: 15;
+		items: [ planners associations asSortedCollection: [ :a :b | a key < b key ] ];
+		column: 'Kind'
+			text: [ :each | each key ]
+			width: 160;
+		column: 'Planner' text: [ :each | each value class name ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLOperationEnvironment >> gtSummaryFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Summary';
+		question: 'Which image and VM session is this environment for, may it run operations, how does it run them, and does anything need attention?';
+		priority: 5;
+		items: [ {'Role' -> ids role.
+				'VM session' -> ids vmSession.
+				'Host' -> host.
+				'Lease' -> lease.
+				'Holds the lease' -> self holdsLease.
+				'Runs operations'
+					-> (forksOperations
+							ifTrue: [ 'each in a process of its own, at priority ' , priority printString ]
+							ifFalse: [ 'in the process that submits them' ]).
+				'Planners' -> planners size.
+				'Targets' -> targets size.
+				'Capacities' -> capacities size.
+				'Observers' -> observers size.
+				'Observer problems' -> observerProblems asArray} ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLOperationEnvironment >> gtTargetsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Targets';
+		question: 'Which targets do the operations of this environment change, how did the last operation on each end, and which resources does each stand for?';
+		priority: 10;
+		items: [ targets values asSortedCollection: [ :a :b | a id < b id ] ];
+		column: 'Target' text: [ :each | each id ];
+		column: 'Last outcome' text: [ :each | each lastOutcome ifNil: [ '' ] ];
+		column: 'Epoch'
+			text: [ :each | each epoch ]
+			width: 60;
+		column: 'Resources'
+			text: [ :each | ', ' join: (each resources ifNil: [ #() ]) ]
+]
+
 { #category : 'lease' }
 GtLOperationEnvironment >> holdsLease [
 	"Invariant: operations run only in the lease holder. Any other noted holder, stale or not, means this image does not hold it: another VM session, or in this VM session another holder id than mine (leaseHolderId), such as a second workbench object on my root that took my stale lease over. Before the first read (unknown) the image is taken to hold it: an image takes the lease at activation, before its runner admits anything."
@@ -235,6 +326,16 @@ GtLOperationEnvironment >> observers [
 { #category : 'planners' }
 GtLOperationEnvironment >> plannerAt: aKindKey [
 	^ planners at: aKindKey ifAbsent: [ nil ]
+]
+
+{ #category : 'printing' }
+GtLOperationEnvironment >> printOn: aStream [
+	ids ifNil: [ ^ super printOn: aStream ].
+	aStream
+		nextPutAll: 'Operations of ';
+		nextPutAll: ids role;
+		nextPutAll: ' in ';
+		nextPutAll: ids vmSession
 ]
 
 { #category : 'accessing' }

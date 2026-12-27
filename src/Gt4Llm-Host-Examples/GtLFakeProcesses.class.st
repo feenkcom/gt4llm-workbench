@@ -41,6 +41,15 @@ GtLFakeProcesses >> add: aName executable: aPath arguments: anArgumentLine [
 		yourself
 ]
 
+{ #category : 'private' }
+GtLFakeProcesses >> argumentLineOf: aProcess [
+	| theArguments |
+	theArguments := aProcess arguments ifNil: [ ^ '' ].
+	^ theArguments isString
+		ifTrue: [ theArguments ]
+		ifFalse: [ ' ' join: theArguments ]
+]
+
 { #category : 'running' }
 GtLFakeProcesses >> basicRun: aCommand [
 	self commands add: aCommand.
@@ -97,6 +106,44 @@ GtLFakeProcesses >> currentProcessIdSource [
 { #category : 'querying' }
 GtLFakeProcesses >> executablePathOf: aPid [
 	^ (self processWithPid: aPid) ifNotNil: [ :aProcess | aProcess executable ]
+]
+
+{ #category : 'views' }
+GtLFakeProcesses >> gtCommandsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Commands';
+		question: 'Which short commands were run on these fake processes, in order?';
+		priority: 10;
+		items: [ self commands withIndexCollect: [ :each :anIndex | anIndex -> each ] ];
+		column: '#'
+			text: [ :each | each key ]
+			width: 40;
+		column: 'Command' text: [ :each | each value printString ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLFakeProcesses >> gtProcessesFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Processes';
+		question: 'Which fake processes exist, which still run, which signals did each get, and with which arguments was each started?';
+		priority: 5;
+		items: [ self processes asArray ];
+		column: 'Pid'
+			text: [ :each | each pid ]
+			width: 60;
+		column: 'Name'
+			text: [ :each | each name ]
+			width: 140;
+		column: 'Running'
+			text: [ :each | each isRunning ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
+			width: 60;
+		column: 'Signals'
+			text: [ :each | ', ' join: (each signals ifNil: [ #() ]) ]
+			width: 80;
+		column: 'Arguments' text: [ :each | self argumentLineOf: each ]
 ]
 
 { #category : 'testing' }

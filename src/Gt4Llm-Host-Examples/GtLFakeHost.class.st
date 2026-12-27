@@ -167,6 +167,11 @@ GtLFakeHost >> fileSystem [
 	^ fileSystem
 ]
 
+{ #category : 'private' }
+GtLFakeHost >> filesIn: aFolder [
+	^ aFolder children asSortedCollection: [ :a :b | a basename < b basename ]
+]
+
 { #category : 'scripting' }
 GtLFakeHost >> freeBytes: anInteger [
 	freeBytes := anInteger
@@ -187,6 +192,58 @@ GtLFakeHost >> freezeTreesOf: theProcesses [
 		with: [ (theProcesses collect: [ :each | each pid printString ]) asArray ]
 		do: [ super freezeTreesOf: theProcesses ]
 
+]
+
+{ #category : 'views' }
+GtLFakeHost >> gtCallsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Calls';
+		question: 'What did code ask of this host, in order, which calls changed something, and which native command would each be on its system?';
+		priority: 5;
+		items: [ calls withIndexCollect: [ :each :anIndex | anIndex -> each ] ];
+		column: '#'
+			text: [ :each | each key ]
+			width: 40;
+		column: 'Kind'
+			text: [ :each | 
+				| aKind |
+				aKind := each value at: 'kind'.
+				aKind = 'change' ifTrue: [ aKind asRopedText bold ] ifFalse: [ aKind ] ]
+			width: 70;
+		column: 'Intent'
+			text: [ :each | each value at: 'intent' ]
+			width: 140;
+		column: 'Native command'
+			text: [ :each | (each value at: 'native') ifNil: [ '' ] ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLFakeHost >> gtFilesFor: aView [
+	<gtView>
+	^ aView columnedTree
+		title: 'Files';
+		question: 'Which files and folders are in the memory file system of this host, under which root, and how big is each file?';
+		priority: 10;
+		items: [ self filesIn: fileSystem root ];
+		children: [ :each | each isDirectory ifTrue: [ self filesIn: each ] ifFalse: [ #() ] ];
+		column: 'Name' text: [ :each | each basename ];
+		column: 'Size'
+			text: [ :each | each isFile ifTrue: [ each size printString ] ifFalse: [ '' ] ]
+			width: 70;
+		expandUpTo: 3
+]
+
+{ #category : 'views' }
+GtLFakeHost >> gtProcessesFor: aView [
+	<gtView>
+	(self processes respondsTo: #gtProcessesFor:) ifFalse: [ ^ aView empty ].
+	^ aView forward
+		title: 'Processes';
+		priority: 15;
+		object: [ self processes ];
+		view: #gtProcessesFor:
 ]
 
 { #category : 'testing' }

@@ -20,6 +20,20 @@ Class {
 	#tag : 'Support'
 }
 
+{ #category : 'asserting' }
+GtLOperationExampleFixtures >> assertView: aSelector of: anObject [
+	"The view aSelector of anObject renders without error, as the inspector shows it (a forward view as the view it forwards to)."
+
+	| aView aResult |
+	aView := anObject perform: aSelector with: GtPhlowEmptyView new.
+	(aView respondsTo: #computeForwardedView)
+		ifTrue: [ aView := aView computeForwardedView ].
+	aResult := GtPhlowViewTester new testView: aView.
+	self
+		assert: aResult isOk
+		description: [ aSelector , ' fails on ' , anObject printString ]
+]
+
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> block: aKey to: aValue on: aHost [
 	aHost writeJson: Dictionary new to: (GtLExampleSettingAction blockerIn: 'gt-1' key: aKey value: aValue)

@@ -452,6 +452,34 @@ GtLOperationRunnerExamples >> anEndHookThatNeverTellsIsTimedOut [
 	^ anOperation
 ]
 
+{ #category : 'examples' }
+GtLOperationRunnerExamples >> anEnvironmentShowsItsTargetsPlannersAndOperations [
+	<gtExample>
+	<return: #GtLOperationEnvironment>
+	| anEnvironment aTarget anOperation |
+	anEnvironment := self environment.
+	anEnvironment
+		addCapacity: (GtLCapacity
+				named: 'images'
+				limit: 2
+				running: [ #() ]).
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	anOperation := anEnvironment runner
+			submit: ((anEnvironment plannerAt: 'example')
+					planFor: (Dictionary new
+							at: 'settings' put: #(#('color' 'v0' 'blue'));
+							yourself)
+					on: aTarget).
+	self assert: anOperation isDone.
+	self
+		assert: anEnvironment printString
+		equals: 'Operations of ' , anEnvironment ids role , ' in vm1'.
+	self assert: aTarget lastOutcome equals: 'example done'.
+	#(#gtSummaryFor: #gtTargetsFor: #gtPlannersFor: #gtOperationsFor: #gtCapacitiesFor:)
+		do: [ :aSelector | self assertView: aSelector of: anEnvironment ].
+	^ anEnvironment
+]
+
 { #category : 'examples - locks' }
 GtLOperationRunnerExamples >> anObserverOfTheStartedEventRunsAfterTheRunnersMutex [
 	"Observers and announcements of the started event are told after the runner's mutex, so an observer that waits for another process's submit gets its answer."
