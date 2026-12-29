@@ -4,8 +4,8 @@ I test continuing a Claude Code conversation whose work session and agent folder
 - Listing ({{gtClass:GtLClaudeFolderConversations}}): the conversations of the request's Claude folder are read once per folder through the scheduler, the latest first, and include those of deleted folders. One unreadable folder leaves the others listed, and the list is read again after Refresh, Create and Delete.
 - Choosing: the Conversations view, the Spotter, the Start card and the workbench's Actions menu open the New session form continuing a conversation, whose title follows the choice. The Spotter finds one by title, id or folder, and a pasted id by its file name, compared exactly also on a disk that ignores case.
 - Refusals: only a Claude agent continues a conversation, and one that a work session has is refused and opens that work session.
-- Create ({{gtClass:GtLClaudeConversationToContinue}}, {{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}): before any process starts, the latest transcript and its sub-agents folder are copied into the project of the new agent folder, named as Claude Code names project folders, in Terminal and through ACP (where the other copies are set aside unless kept). In the recorded folder nothing is copied.
-- Create's failures: a different transcript already there stops Create, a half-copied sub-agents folder is completed, and Retry brings the conversation in after a failure.
+- Create ({{gtClass:GtLClaudeConversationToContinue}}, {{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}): before any process starts, the latest transcript and its subagents folder are copied into the project of the new agent folder, named as Claude Code names project folders, in Terminal and through ACP (where the other copies are set aside unless kept). In the recorded folder nothing is copied.
+- Create's failures: a different transcript already there stops Create, a half-copied subagents folder is completed, and Retry brings the conversation in after a failure.
 - Read back: the origin says how the conversation was brought in, and an origin of an unknown type or with a field of the wrong kind is kept as it is on disk. The workbench agent's launch continues a conversation too.
 
 The fixture ({{gtMethod:GtLWorkbenchContinueConversationExamples>>#workbenchWithAConversationOfADeletedFolder}}) is a Claude folder in the workbench's memory file system, with a conversation of a deleted folder and one of a folder that exists; the operating system is fake and no agent runs. Only {{gtMethod:GtLWorkbenchContinueConversationExamples>>#pastedIdIsComparedExactlyOnACaseInsensitiveDisk}} needs a real disk: it uses a temporary folder and deletes it. Continuing a Codex conversation is in {{gtClass:GtLWorkbenchCodexSessionExamples}}.
@@ -43,7 +43,7 @@ GtLWorkbenchContinueConversationExamples >> acpWorkbench [
 
 { #category : 'fixtures' }
 GtLWorkbenchContinueConversationExamples >> addConversationsTo: aWorkbench [
-	"One conversation of a deleted folder, with the folder Claude Code keeps its sub-agents in, and one of a folder that exists."
+	"One conversation of a deleted folder, with the folder Claude Code keeps its subagents in, and one of a folder that exists."
 
 	| aClaudeFolder aFile aLiveFolder |
 	aClaudeFolder := aWorkbench agentHome / '.claude'.
@@ -70,20 +70,15 @@ GtLWorkbenchContinueConversationExamples >> addConversationsTo: aWorkbench [
 
 { #category : 'examples - Claude folder' }
 GtLWorkbenchContinueConversationExamples >> claudeFolderNamesProjectsAsTheSessionStoreDoes [
-	"The workbench names the project folder of a Claude Code conversation through gt4llm's session layer; the host keeps its own rule for agent images without the layer, and the two agree."
+	"The workbench names the project folder of a Claude Code conversation through gt4llm's session layer: every character but an ASCII letter or digit becomes -, as Claude Code named the project of a folder with a space, +, é and parentheses."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.11 the workbench, its host and gt4llm''s session store name the project folder of a folder alike, so a transcript the workbench copies is the one the store finds'>
+	<gtLRequirement: 'agent-workbench/request-9.11 the workbench and gt4llm''s session store name the project folder of a folder alike, so a transcript the workbench copies is the one the store finds'>
 	| thePaths |
 	thePaths := #('/work/project' '/tmp/a folder+with (parens)' '/tmp/café' 'C:\work\project' '/tmp/under_score.dot~tilde').
-	thePaths
-		do: [ :each | 
-			self
-				assert: (GtLHost macOS agents claudeSlugOfPath: each)
-				equals: (GtLClaudeCodeSessionStore slugOfPath: each) ].
 	self
-		assert: (GtLClaudeFolder slugOfPath: thePaths second)
-		equals: '-tmp-a-folder-with--parens-'.
+		assert: (thePaths collect: [ :each | GtLClaudeFolder slugOfPath: each ])
+		equals: #('-work-project' '-tmp-a-folder-with--parens-' '-tmp-caf-' 'C--work-project' '-tmp-under-score-dot-tilde').
 	^ thePaths collect: [ :each | each -> (GtLClaudeFolder slugOfPath: each) ]
 ]
 
@@ -96,10 +91,10 @@ GtLWorkbenchContinueConversationExamples >> continuedConversationIsReadBackWithI
 			continuingAConversationCopiesItsTranscriptIntoTheNewAgentFolder.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession workbench environment.
+			system: aWorkSession workbench system.
 	aSecond refresh.
 	aScanned := aSecond workSessionNamed: aWorkSession name.
-	anOrigin := aScanned currentConversation origin.
+	anOrigin := aScanned agent currentConversation origin.
 	self assert: anOrigin jsonType equals: 'claudeFolderConversation'.
 	self assert: anOrigin conversationId equals: self conversationId.
 	self assert: anOrigin directory equals: self deletedFolderPath.
@@ -112,7 +107,7 @@ GtLWorkbenchContinueConversationExamples >> continuedConversationIsReadBackWithI
 	self
 		assert: (anOrigin overviewRows detect: [ :each | each label = 'Recorded folder' ]) text
 		equals: self deletedFolderPath , ' (folder deleted)'.
-	aDictionary := aWorkSession currentConversation asDictionary copy.
+	aDictionary := aWorkSession agent currentConversation asDictionary copy.
 	aDictionary
 		at: 'origin'
 		put: (Dictionary new
@@ -133,7 +128,7 @@ GtLWorkbenchContinueConversationExamples >> continuedConversationIsReadBackWithI
 GtLWorkbenchContinueConversationExamples >> continuingAConversationCopiesItsTranscriptIntoTheNewAgentFolder [
 	<gtExample>
 	<return: #GtLWorkSession>
-	<gtLRequirement: 'agent-workbench/request-9.11 Create continuing a conversation of a deleted folder (Claude in Terminal) copies its transcript and sub-agents folder into the project of the new agent folder before any process starts, leaves the original where it was, records the conversation with the old id and its origin (type claudeFolderConversation), and launches claude --resume with that id'>
+	<gtLRequirement: 'agent-workbench/request-9.11 Create continuing a conversation of a deleted folder (Claude in Terminal) copies its transcript and subagents folder into the project of the new agent folder before any process starts, leaves the original where it was, records the conversation with the old id and its origin (type claudeFolderConversation), and launches claude --resume with that id'>
 	| aWorkbench anOriginal theOriginalContents aRequest anOperation aWorkSession aConversation aCopy aDescriptor anOrigin aStepLabels |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	anOriginal := self originalIn: aWorkbench.
@@ -148,8 +143,8 @@ GtLWorkbenchContinueConversationExamples >> continuingAConversationCopiesItsTran
 		assert: (aStepLabels indexOf: 'Bring the conversation into the agent folder')
 		equals: (aStepLabels indexOf: 'Create session folder') + 1.
 	aWorkSession := anOperation workSession.
-	aConversation := aWorkSession currentConversation.
-	self assert: aWorkSession conversations size equals: 1.
+	aConversation := aWorkSession agent currentConversation.
+	self assert: aWorkSession agent conversations size equals: 1.
 	self assert: aConversation conversationId equals: self conversationId.
 	aCopy := self copyIn: aWorkSession.
 	self assert: aConversation transcriptFile equals: aCopy.
@@ -158,7 +153,8 @@ GtLWorkbenchContinueConversationExamples >> continuingAConversationCopiesItsTran
 	self
 		assert: (aCopy parent / self conversationId / 'subagents' / 'agent-a1.jsonl') exists.
 	self
-		assert: ((aWorkSession fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh')
+		assert: ((aWorkSession
+				fileNamed: 'launch-' , aWorkSession agent currentRun launchId , '.sh')
 				contents includesSubstring: '--resume ''' , self conversationId , '''').
 	aDescriptor := STONJSON
 			fromString: (aWorkSession fileNamed: 'session.json') contents.
@@ -188,15 +184,15 @@ GtLWorkbenchContinueConversationExamples >> continuingAConversationThroughAcpLoa
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	anAcpRequest := STONJSON
 			fromString: (aWorkSession fileNamed: 'acp-' , aRun launchId , '.json') contents.
 	self assert: (anAcpRequest at: 'resume') equals: self conversationId.
 	self
 		assert: (anAcpRequest at: 'directory')
 		equals: aWorkSession agentFolder directory fullName.
-	aConversation := aWorkSession currentConversation.
-	self assert: aWorkSession conversations size equals: 1.
+	aConversation := aWorkSession agent currentConversation.
+	self assert: aWorkSession agent conversations size equals: 1.
 	self assert: aConversation identityMode equals: #captured.
 	self assert: aConversation conversationId equals: self conversationId.
 	self assert: aConversation transcriptFile equals: (self copyIn: aWorkSession).
@@ -228,7 +224,7 @@ GtLWorkbenchContinueConversationExamples >> continuingThroughAcpSetsTheOtherTran
 	self
 		assert: (anOriginal parent / self conversationId / 'subagents') isDirectory.
 	self assert: (self copyIn: aWorkSession) contents equals: theContents.
-	anOrigin := aWorkSession currentConversation origin.
+	anOrigin := aWorkSession agent currentConversation origin.
 	self assert: anOrigin transcript equals: anOriginal fullName.
 	self
 		assert: anOrigin setAside
@@ -261,10 +257,14 @@ GtLWorkbenchContinueConversationExamples >> conversationContinuedInItsRecordedFo
 	self
 		assert: aWorkSession agentFolder directory fullName
 		equals: self deletedFolderPath.
-	self assert: aWorkSession currentConversation transcriptFile equals: anOriginal.
-	self assert: aWorkSession currentConversation origin transfer equals: #inPlace.
 	self
-		assert: (aWorkSession currentConversation origin transferText
+		assert: aWorkSession agent currentConversation transcriptFile
+		equals: anOriginal.
+	self
+		assert: aWorkSession agent currentConversation origin transfer
+		equals: #inPlace.
+	self
+		assert: (aWorkSession agent currentConversation origin transferText
 				beginsWith: 'continued where it was').
 	self assert: anOriginal parent files size equals: 1.
 	^ aWorkSession
@@ -301,7 +301,7 @@ GtLWorkbenchContinueConversationExamples >> conversationOfAWorkSessionIsNotConti
 	anElement
 		when: GtPhlowObjectToSpawn
 		do: [ :anEvent | theSpawned := anEvent object ].
-	aForm chooseConversationFrom: aConversation in: anElement.
+	aForm conversationField chooseConversationFrom: aConversation in: anElement.
 	self assert: theSpawned == aWorkSession.
 	self assert: aRequest conversationToContinue isNil.
 	aRequest continueConversation: aConversation.
@@ -320,21 +320,20 @@ GtLWorkbenchContinueConversationExamples >> conversationOfAnotherClaudeFolderIsC
 	| aWorkbench aRequest aWorkSession |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	aRequest := self requestContinuingIn: aWorkbench.
-	self
-		assert: (aRequest claudeFolder: '~/.claude-own') lastRefusal isNil.
+	self assert: (aRequest claudeFolder: '~/.claude-own') lastRefusal isNil.
 	self assert: aRequest validate isEmpty.
 	self
 		assert: (aRequest notes
 				includes: 'the conversation is in the Claude folder /home/.claude: Create copies it into /home/.claude-own, the folder of this session').
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self
-		assert: aWorkSession currentConversation transcriptFile
+		assert: aWorkSession agent currentConversation transcriptFile
 		equals: aWorkbench agentHome / '.claude-own' / 'projects'
 				/ (GtLClaudeFolder slugOf: aWorkSession agentFolder directory)
 				/ (self conversationId , '.jsonl').
-	self assert: aWorkSession currentConversation transcriptFile exists.
+	self assert: aWorkSession agent currentConversation transcriptFile exists.
 	self
-		assert: aWorkSession currentConversation origin claudeFolder
+		assert: aWorkSession agent currentConversation origin claudeFolder
 		equals: '/home/.claude'.
 	self assert: (self originalIn: aWorkbench) exists.
 	^ aWorkSession
@@ -427,10 +426,10 @@ GtLWorkbenchContinueConversationExamples >> createCopiesTheLatestTranscriptAtTha
 			named: '-continued-since'.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self
-		assert: aWorkSession currentConversation transcriptFile contents
+		assert: aWorkSession agent currentConversation transcriptFile contents
 		equals: aLatest contents.
 	self
-		assert: aWorkSession currentConversation origin transcript
+		assert: aWorkSession agent currentConversation origin transcript
 		equals: aLatest fullName.
 	^ aWorkSession
 ]
@@ -509,11 +508,11 @@ GtLWorkbenchContinueConversationExamples >> importRefusesWhenAnotherTranscriptHa
 	self
 		assert: anOperation failedStep message
 		equals: 'another transcript is at ' , anOther fullName , ': nothing was copied'.
-	self assert: aWorkbench environment host processes processes isEmpty.
+	self assert: aWorkbench system host processes processes isEmpty.
 	self assert: anOther contents equals: '{"type":"user"}' , String lf.
-	self assert: anOperation workSession conversations size equals: 1.
-	self assert: anOperation workSession conversations first isAwaitingImport.
-	self assert: anOperation workSession currentConversation isNil.
+	self assert: anOperation workSession agent conversations size equals: 1.
+	self assert: anOperation workSession agent conversations first isAwaitingImport.
+	self assert: anOperation workSession agent currentConversation isNil.
 	^ anOperation
 ]
 
@@ -528,8 +527,9 @@ GtLWorkbenchContinueConversationExamples >> keepingTheOriginalTranscriptLeavesIt
 	self assert: aRequest setsAsideOtherTranscripts not.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self assert: (self originalIn: aWorkbench) exists.
-	self assert: aWorkSession currentConversation origin setAside isEmpty.
-	self assert: aWorkSession currentConversation origin keepsOriginalTranscript.
+	self assert: aWorkSession agent currentConversation origin setAside isEmpty.
+	self
+		assert: aWorkSession agent currentConversation origin keepsOriginalTranscript.
 	self
 		assert: (self requestContinuingIn: self workbenchWithAConversationOfADeletedFolder)
 				setsAsideOtherTranscripts not.
@@ -558,7 +558,8 @@ GtLWorkbenchContinueConversationExamples >> latestOfSeveralCopiesIsContinued [
 		assert: (aRequest notes
 				includes: '1 older copy of this conversation is in other projects of the Claude folder: Create copies the latest, '
 						, aLatest fullName).
-	aContinued := (aWorkbench create: aRequest) workSession currentConversation.
+	aContinued := (aWorkbench create: aRequest) workSession agent
+			currentConversation.
 	self assert: aContinued transcriptFile contents equals: aLatest contents.
 	^ aContinued
 ]
@@ -610,7 +611,7 @@ GtLWorkbenchContinueConversationExamples >> oneUnreadableFolderLeavesTheOthersLi
 	| aWorkbench aStore aClaudeFolder theConversations aScheduler |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScheduler := GtLRecordingScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	aStore := GtLUnlistableFolderMemoryStore new.
 	aClaudeFolder := (FileSystem store: aStore) / 'claude'.
 	self
@@ -680,7 +681,7 @@ GtLWorkbenchContinueConversationExamples >> originWithAFieldOfTheWrongKindIsKept
 	| aWorkSession aDictionary anOrigin aConversation |
 	aWorkSession := self
 			continuingAConversationCopiesItsTranscriptIntoTheNewAgentFolder.
-	aDictionary := aWorkSession currentConversation asDictionary copy.
+	aDictionary := aWorkSession agent currentConversation asDictionary copy.
 	anOrigin := (aDictionary at: 'origin') copy.
 	anOrigin
 		at: 'at' put: 'yesterday';
@@ -793,7 +794,7 @@ GtLWorkbenchContinueConversationExamples >> profileConversationsListConversation
 	| aWorkbench aScheduler theConversations aConversation |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	aScheduler := GtLRecordingScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	theConversations := self conversationsOf: aWorkbench.
 	self
 		assert: theConversations claudeFolder
@@ -847,7 +848,7 @@ GtLWorkbenchContinueConversationExamples >> refreshDuringAReadReadsAgainAfterIt 
 	| aWorkbench aScheduler theConversations |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	aScheduler := GtLDeferringScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	theConversations := self conversationsOf: aWorkbench.
 	theConversations refresh.
 	self assert: theConversations isReading.
@@ -890,13 +891,13 @@ GtLWorkbenchContinueConversationExamples >> retryAfterAFailedImportBringsTheConv
 	self
 		assert: (aRetry steps collect: [ :each | each label ]) first
 		equals: 'Bring the conversation into the agent folder'.
-	self assert: aWorkSession conversations size equals: 1.
+	self assert: aWorkSession agent conversations size equals: 1.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
-	self assert: aWorkSession currentConversation origin isBroughtIn.
+	self assert: aWorkSession agent currentConversation origin isBroughtIn.
 	self
-		assert: aWorkSession currentConversation transcriptFile contents
+		assert: aWorkSession agent currentConversation transcriptFile contents
 		equals: (self originalIn: aWorkSession workbench) contents.
 	^ aWorkSession
 ]
@@ -1030,14 +1031,14 @@ GtLWorkbenchContinueConversationExamples >> spotterSearchesTheConversationsByTit
 { #category : 'examples' }
 GtLWorkbenchContinueConversationExamples >> startCardContinuesAConversationInTheNewSessionForm [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the workbench''s Start card has Continue a conversation… right after New session: it opens the New session form on the draft, continuing a conversation, with the Spotter of the conversations open on it, its search focused; Escape closes only the Spotter, and acting on a conversation leaves the form open, continuing it; a read-only workbench disables it'>
+	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the workbench''s Start card has Continue in a new work session… right after New session: it opens the New session form on the draft, continuing a conversation, with the Spotter of the conversations open on it, its search focused; Escape closes only the Spotter, and acting on a conversation leaves the form open, continuing it; a read-only workbench disables it'>
 	| aWorkbench aScripter aCard aButtons aForm theScripting |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	theScripting := GtLWorkbenchScripterExamples new.
 	aScripter := theScripting
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aWorkbench)
+			scripterOn: (GtLStartCardElement new workbench: aWorkbench)
 			model: aWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
 	aButtons := (aScripter element query // #continueConversation) anyOne parent
 			children.
 	self
@@ -1045,7 +1046,7 @@ GtLWorkbenchContinueConversationExamples >> startCardContinuesAConversationInThe
 		equals: (aButtons indexOf: (aScripter element query // #newSession) anyOne) + 1.
 	self
 		assert: (aScripter element query // #continueConversation) anyOne label asString
-		equals: 'Continue a conversation…'.
+		equals: 'Continue in a new work session…'.
 	self
 		assert: (aScripter element query // #continueConversation) anyOne isEnabled.
 	theScripting click: #continueConversation in: aScripter.
@@ -1053,7 +1054,7 @@ GtLWorkbenchContinueConversationExamples >> startCardContinuesAConversationInThe
 	self assert: aForm request == aWorkbench newSessionDraft.
 	self assert: aForm request isContinuingAConversation.
 	self
-		assert: aForm conversationText
+		assert: aForm conversationField conversationText
 		equals: 'Choose the conversation to continue: search it, or paste its id'.
 	self
 		assert: (theScripting
@@ -1084,7 +1085,9 @@ GtLWorkbenchContinueConversationExamples >> startCardContinuesAConversationInThe
 	self
 		assert: aForm request conversationToContinue title
 		equals: 'Live folder work'.
-	self assert: (aForm conversationText beginsWith: 'Continues Live folder work').
+	self
+		assert: (aForm conversationField conversationText
+				beginsWith: 'Continues Live folder work').
 	theScripting assertNoRenderingErrorsIn: aScripter.
 	aCard workbench: (self readOnlyWorkbenchImageOn: aWorkbench).
 	self
@@ -1135,7 +1138,7 @@ GtLWorkbenchContinueConversationExamples >> transcriptLinesFor: anId in: aFolder
 { #category : 'examples - ui' }
 GtLWorkbenchContinueConversationExamples >> workbenchActionContinuesAConversationInTheNewSessionForm [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the workbench''s Actions menu has Continue a conversation…, after New session: it says which Claude folder it searches and opens the New session form on the draft, continuing a conversation, which asks to choose it; a read-only workbench disables it'>
+	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the workbench''s Actions menu has Continue in a new work session…, after New session: it says which Claude folder it searches and opens the New session form on the draft, continuing a conversation, which asks to choose it; a read-only workbench disables it'>
 	| aWorkbench theActions anAction aDropdown aForm |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
 	theActions := GtLWorkbenchActionsExamples new
@@ -1158,9 +1161,9 @@ GtLWorkbenchContinueConversationExamples >> workbenchActionContinuesAConversatio
 	self assert: aForm request == aWorkbench newSessionDraft.
 	self assert: aForm request isContinuingAConversation.
 	self
-		assert: aForm conversationText
+		assert: aForm conversationField conversationText
 		equals: 'Choose the conversation to continue: search it, or paste its id'.
-	self assert: aForm isClearConversationShown.
+	self assert: aForm conversationField isClearConversationShown.
 	self
 		assert: (GtLWorkbenchActionsExamples new
 				isDisabled: ((GtLWorkbenchActionsExamples new
@@ -1176,17 +1179,18 @@ GtLWorkbenchContinueConversationExamples >> workbenchAgentLaunchContinuesAConver
 	<gtLRequirement: 'agent-workbench/request-9.11 the workbench agent''s launch tool takes continueConversation, the id of a conversation the agent keeps: the new work session continues it'>
 	| aWorkbench aWorkSession |
 	aWorkbench := self workbenchWithAConversationOfADeletedFolder.
-	GtLWorkbenchToolsExamples new
+	GtLWorkbenchMcpToolsExamples new
 		call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
 		with: {'prompt' -> 'What word did you reply before?'.
 				'continueConversation' -> self conversationId} asDictionary.
 	aWorkSession := aWorkbench workSessions first.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
-	self assert: aWorkSession currentConversation origin isBroughtIn.
+	self assert: aWorkSession agent currentConversation origin isBroughtIn.
 	self
-		assert: ((aWorkSession fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh')
+		assert: ((aWorkSession
+				fileNamed: 'launch-' , aWorkSession agent currentRun launchId , '.sh')
 				contents includesSubstring: '--resume ''' , self conversationId , '''').
 	^ aWorkSession
 ]
@@ -1194,7 +1198,7 @@ GtLWorkbenchContinueConversationExamples >> workbenchAgentLaunchContinuesAConver
 { #category : 'examples' }
 GtLWorkbenchContinueConversationExamples >> workbenchWithAConversationOfADeletedFolder [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.11 the fixture: the Claude folder of the agent home keeps a conversation whose recorded folder (an agent folder of a deleted workbench) is gone, with its sub-agents folder, and one of a folder that exists'>
+	<gtLRequirement: 'agent-workbench/request-9.11 the fixture: the Claude folder of the agent home keeps a conversation whose recorded folder (an agent folder of a deleted workbench) is gone, with its subagents folder, and one of a folder that exists'>
 	| aWorkbench aFile |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aFile := self addConversationsTo: aWorkbench.

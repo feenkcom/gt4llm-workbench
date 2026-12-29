@@ -1,12 +1,12 @@
 "
-I am the listWorkSessions tool: I answer the summaries of all work sessions of the workbench ({{gtClass:GtLWorkSessionSummaries}}), from the facts the monitor last observed.
+I am the listWorkSessions tool: I answer the summaries of all work sessions of the workbench ({{gtClass:GtLWorkSessionSummaries}}), from what the monitor last observed.
 "
 Class {
 	#name : 'GtLListWorkSessionsTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'accessing' }

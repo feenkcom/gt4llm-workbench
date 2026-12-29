@@ -15,9 +15,9 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLStartupFailure class >> fromStatus: anImageStatus [
+GtLStartupFailure class >> fromStatus: aStartupStatus [
 	^ self new
-		setStep: (anImageStatus steps
+		setStep: (aStartupStatus steps
 				detect: [ :each | (each at: 'state' ifAbsent: [ nil ]) asString = 'failed' ]
 				ifNone: [ nil ])
 ]

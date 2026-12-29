@@ -18,7 +18,7 @@ GtLCancelWorkSessionOperationsAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLCancelWorkSessionOperationsAction class >> parameters [
-	^ {GtLParameter named: #timeoutMilliseconds kind: #integer}
+	^ {GtLActionParameter named: #timeoutMilliseconds kind: #integer}
 ]
 
 { #category : 'instance creation' }
@@ -41,24 +41,24 @@ GtLCancelWorkSessionOperationsAction >> label [
 ]
 
 { #category : 'running' }
-GtLCancelWorkSessionOperationsAction >> performIn: aStep [
+GtLCancelWorkSessionOperationsAction >> performIn: aContext [
 	"An operation that has not ended in time stays: its work session is left busy, and the later steps say so."
 
 	| theOperations |
-	theOperations := ((self workbenchIn: aStep) workSessions
-			collect: [ :each | each queue current ]) reject: [ :each | each isNil ].
+	theOperations := ((self workbenchIn: aContext) workSessions
+			collect: [ :each | each submissions current ]) reject: [ :each | each isNil ].
 	theOperations do: [ :each | each cancel ].
 	theOperations
-		ifNotEmpty: [ aStep
+		ifNotEmpty: [ aContext
 				message: 'cancels ' , (', ' join: (theOperations collect: [ :each | each label ])).
-			(aStep
+			(aContext
 				waitFor: 'the cancelled operations to end'
-				until: [ theOperations allSatisfy: [ :each | each isEnded ] ]
+				until: [ theOperations allSatisfy: [ :each | each isEndSettled ] ]
 				timeout: self timeout)
-				ifFalse: [ aStep
+				ifFalse: [ aContext
 						message: 'not ended within ' , (GtLWaitFailed textOf: self timeout) , ': '
 								, (', '
-										join: ((theOperations reject: [ :each | each isEnded ])
+										join: ((theOperations reject: [ :each | each isEndSettled ])
 												collect: [ :each | each label ])) ] ].
-	self probeAllIn: aStep
+	self probeAllIn: aContext
 ]

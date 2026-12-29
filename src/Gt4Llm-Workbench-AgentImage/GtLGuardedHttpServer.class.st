@@ -2,7 +2,7 @@
 I am the HTTP server of an agent image's MCP service, guarded against other machines, taken ports and floods of connections.
 
 - I listen on the loopback interface (127.0.0.1) only: the MCP server evaluates any code, and every URL written for it names this machine. Before I bind I check that no process holds my port on every interface ({{gtMethod:GtLGuardedHttpServer>>#checkThatNoProcessHoldsThePort}}), since on macOS my loopback bind would then succeed and take that process's local connections.
-- I bind my socket in the process that starts me ({{gtMethod:GtLGuardedHttpServer>>#start}}): a taken port is an error my caller handles (the startup run then takes another port), not an unhandled error in my listener that would end a headless image.
+- I bind my socket in the process that starts me ({{gtMethod:GtLGuardedHttpServer>>#start}}): a taken port is an error my caller handles (the startup then takes another port), not an unhandled error in my listener that would end a headless image.
 - I keep at most {{gtMethod:GtLGuardedHttpServer class>>#connectionLimit}} connections: while a busy process starves my handlers, further connections are answered 503 and closed, so they cannot use up the image's external semaphores, whose exhaustion quits the image.
 "
 Class {

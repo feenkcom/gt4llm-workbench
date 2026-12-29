@@ -9,9 +9,9 @@ Class {
 	#instVars : [
 		'profiles'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -38,8 +38,8 @@ GtLProfileSummaries >> gtProfilesFor: aView [
 		column: 'Default'
 			text: [ :each | 
 				each isQuickStart
-					ifTrue: [ 'launchWorkSession' ]
-					ifFalse: [ each isDefault ifTrue: [ 'New session' ] ifFalse: [ '' ] ] ]
+					ifTrue: [ 'New session and launchWorkSession' ]
+					ifFalse: [ '' ] ]
 ]
 
 { #category : 'magritte' }

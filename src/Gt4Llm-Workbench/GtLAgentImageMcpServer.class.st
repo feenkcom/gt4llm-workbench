@@ -52,9 +52,12 @@ GtLAgentImageMcpServer >> claudeEntryIn: aWorkSession [
 
 { #category : 'entries' }
 GtLAgentImageMcpServer >> codexEntryIn: aWorkSession [
-	^ OrderedDictionary new
-		at: 'url' put: (self urlIn: aWorkSession);
-		yourself
+	"Without the url before Create allocates the port: TOML has no null."
+
+	| anEntry |
+	anEntry := OrderedDictionary new.
+	(self urlIn: aWorkSession) ifNotNil: [ :aUrl | anEntry at: 'url' put: aUrl ].
+	^ anEntry
 ]
 
 { #category : 'accessing' }

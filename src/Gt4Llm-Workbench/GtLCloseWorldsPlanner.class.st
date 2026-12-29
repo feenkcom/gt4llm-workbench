@@ -17,8 +17,7 @@ GtLCloseWorldsPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 		add: (GtLMarkWorldsAction
 				label: 'Close all worlds'
 				worlds: #closeAll
-				marking: (aFacts at: 'worldMarking')
-				of: aFacts target workSession imageController))
+				marking: (aFacts at: 'worldMarking')))
 		beCommitPoint;
 		intent: 'the agent image closes every world it shows and keeps running headless; its services stay up'.
 	^ aPlan

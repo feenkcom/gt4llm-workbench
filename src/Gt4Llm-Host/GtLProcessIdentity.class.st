@@ -49,6 +49,24 @@ GtLProcessIdentity >> asProcessIdentity [
 	^ self
 ]
 
+{ #category : 'views' }
+GtLProcessIdentity >> gtIdentityFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Identity';
+		priority: 5;
+		question: 'Which OS process is this, told apart from a later one with the same pid by its start time, and which launch and VM session made it?';
+		items: [ {'Pid' -> pid.
+				'Start time' -> startTime.
+				'Launch' -> launchId.
+				'VM session' -> vmSessionId} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value'
+			text: [ :each | each value ifNil: [ '' ] ifNotNil: [ :aValue | aValue asString ] ]
+]
+
 { #category : 'testing' }
 GtLProcessIdentity >> isAliveIn: aProcessService [
 	"Whether the process that has my pid now is still the one I name."
@@ -96,8 +114,9 @@ GtLProcessIdentity >> printOn: aStream [
 	aStream
 		nextPutAll: 'pid ';
 		print: pid;
-		nextPutAll: ' started ';
-		nextPutAll: (startTime ifNil: [ '?' ])
+		nextPutAll: ' (started ';
+		nextPutAll: (startTime ifNil: [ '?' ]);
+		nextPutAll: ')'
 ]
 
 { #category : 'accessing' }

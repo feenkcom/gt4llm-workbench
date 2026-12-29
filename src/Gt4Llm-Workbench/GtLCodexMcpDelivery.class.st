@@ -75,11 +75,11 @@ GtLCodexMcpDelivery >> mcpServersTableFor: aRun in: aWorkSession [
 ]
 
 { #category : 'validating' }
-GtLCodexMcpDelivery >> problemsOfMcpServers: theServers in: aLaunchMode [
+GtLCodexMcpDelivery >> problemsOfMcpServers: theServers in: aRunMode [
 	"In a terminal, what .codex/config.toml cannot carry."
 
-	aLaunchMode drivesTheAgentThroughAcp
-		ifTrue: [ ^ super problemsOfMcpServers: theServers in: aLaunchMode ].
+	aRunMode drivesTheAgentThroughAcp
+		ifTrue: [ ^ super problemsOfMcpServers: theServers in: aRunMode ].
 	^ (theServers collect: [ :each | each codexRefusalReason ])
 		reject: [ :each | each isNil ]
 ]

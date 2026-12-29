@@ -1,7 +1,7 @@
 "
 I am one state of a work session, one row of the state table, such as Running, Stopped or Not responding.
 
-The states are: Unknown; Busy; Descriptor problem; Starting; Startup failed; Not responding; Running; Running (adopted); Incomplete; Conflict (a process the workbench does not know holds one of its ports); ""Image down, agent alive""; Stopped.
+The states are: Unknown; Busy; Deleted (a Delete passed its commit point: nothing is allowed any more); Descriptor problem; Starting; Startup failed; Not responding; Running; Running (adopted); Incomplete; Conflict (a process the workbench does not know holds one of its ports); ""Image down, agent alive""; Stopped.
 
 The table is data ({{gtMethod:GtLWorkSessionState class>>#all}}, my State table view): each state has a key that scripts and waits use (#running, #stopped, …), a label and a colour. I am the part of a work session's status ({{gtClass:GtLWorkSessionStatus}}) that decides which operations are allowed, but the operations are not mine: the operation registry ({{gtClass:GtLOperationRegistry}}) says which kinds each state allows, so the table, the gates and the toolbar cannot disagree. A state is compared with a key through the status ({{gtMethod:GtLWorkSessionStatus>>#isInState:}}): I do not equal my key.
 "
@@ -32,6 +32,7 @@ GtLWorkSessionState class >> all [
 
 	^ {self unknown.
 		self busy.
+		self deleted.
 		self descriptorProblem.
 		self starting.
 		self startupFailed.
@@ -58,6 +59,16 @@ GtLWorkSessionState class >> conflict [
 		key: #conflict
 		label: 'Conflict'
 		color: (Color fromHexString: 'E04848')
+]
+
+{ #category : 'states' }
+GtLWorkSessionState class >> deleted [
+	"A work session whose Delete passed its commit point: nothing brings it back, and no operation is allowed."
+
+	^ self
+		key: #deleted
+		label: 'Deleted'
+		color: (Color fromHexString: '998877')
 ]
 
 { #category : 'states' }
@@ -182,7 +193,7 @@ GtLWorkSessionState >> color [
 GtLWorkSessionState >> endsAWait [
 	"Without an operation in flight, nothing brings a work session in this state to running or to an agent state."
 
-	^ #(#stopped #incomplete #startupFailed #descriptorProblem #conflict)
+	^ #(#stopped #incomplete #startupFailed #descriptorProblem #conflict #deleted)
 		includes: key
 ]
 

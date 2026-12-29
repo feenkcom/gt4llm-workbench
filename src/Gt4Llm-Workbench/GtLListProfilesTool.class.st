@@ -3,15 +3,15 @@ I am the listProfiles tool: I answer the profiles of the workbench ({{gtClass:Gt
 "
 Class {
 	#name : 'GtLListProfilesTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'accessing' }
 GtLListProfilesTool >> description [
-	^ 'Answers the profiles of the Agent Workbench: the profileName that launchWorkSession takes, what each starts (image source, agent and its runMode, and for Claude Code the Claude folder it runs with) and which one launchWorkSession uses without a profileName.'
+	^ 'Answers the profiles of the Agent Workbench: the profileName that launchWorkSession takes, what each starts (image source, agent and its runMode, and for Claude Code the Claude folder it runs with), and isQuickStart, true for the one profile that launchWorkSession uses without a profileName and the New session form starts with.'
 ]
 
 { #category : 'accessing' }

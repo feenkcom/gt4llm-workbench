@@ -1,7 +1,7 @@
 "
 I plan Stop image: the agent image saves and quits when it can, else it quits without saving and keeps its own work for its next start.
 
-My kind is {{gtMethod:GtLOperationKind class>>#stopImage}}. First the lifecycle hooks' actions before the stop (best effort: Stop always goes on). Then, when the image can save (it is ready and its control channel, the connection through which the workbench image talks to it, was verified, so the fact saveRefusal is nil), {{gtClass:GtLImageSaveAndQuitAction}}; otherwise the quit without saving of {{gtClass:GtLEndImagePlanner}}, whose plan says why the image cannot save. The choice is made from the facts the plan shows, so the step never does less than its plan says.
+My kind is {{gtMethod:GtLOperationKind class>>#stopImage}}. First the lifecycle hooks' actions before the stop (best effort: Stop always goes on). Then, when the image can save (it is ready and its control channel, the connection through which the workbench image talks to it, was verified, so the fact saveRefusal is nil), {{gtClass:GtLSaveAndQuitImageAction}}; otherwise the quit without saving of {{gtClass:GtLEndImagePlanner}}, whose plan says why the image cannot save. The choice is made from the facts the plan shows, so the step never does less than its plan says.
 
 Shut down uses the same stop through {{gtClass:GtLShutdownImagePlanner}}, which finds the image process when its step runs, so it also stops a process the work session lost track of.
 "
@@ -15,10 +15,18 @@ Class {
 
 { #category : 'planning' }
 GtLStopImagePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
+	"An agent run that is alive keeps running without the image and its MCP server: the step that ends the image says so, and that Shut down stops both."
+
 	self
 		addStopStepsTo: aPlan
 		for: (self identityFrom: aFacts)
 		from: aFacts.
+	(aFacts at: 'agentRunAlive') == true
+		ifTrue: [ (aPlan steps reversed detect: [ :each | each intent notNil ] ifNone: [ nil ])
+				ifNotNil: [ :aStep | 
+					aStep
+						intent: aStep intent
+								, '; the agent run keeps running without its image and its MCP server (Image down, agent alive): Shut down stops both' ] ].
 	^ aPlan
 ]
 
@@ -32,7 +40,7 @@ GtLStopImagePlanner >> addStopStepsTo: aPlan for: anIdentityOrNil from: aFacts [
 		from: aFacts.
 	(self savesFrom: aFacts)
 		ifTrue: [ (self
-				add: (GtLImageSaveAndQuitAction identity: anIdentityOrNil)
+				add: (GtLSaveAndQuitImageAction identity: anIdentityOrNil)
 				to: aPlan
 				from: aFacts)
 				beCommitPoint;

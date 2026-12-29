@@ -7,7 +7,7 @@ My kind is {{gtMethod:GtLOperationKind class>>#stopAll}}; {{gtClass:GtLStopAll}}
 - a second pass that waits for those together, then shuts down the work sessions that came alive meanwhile ({{gtClass:GtLShutdownLiveWorkSessionsAction}})
 - a final probe whose output lists what is still busy or alive ({{gtClass:GtLListLiveWorkSessionsAction}})
 
-The request's confirmsChildren says whether my confirmation covers each child: true from the UI and at quit; false from the workbench agent, whose Shut downs that would lose work are refused and left running.
+The request's showsLosses says whether a person will see my plan, from the UI or through the quit policy: then each Shut down step says what it would lose ({{gtMethod:GtLPlanStep>>#beLosing:}}), so the plan needs that confirmation, which {{gtClass:GtLStopAll}} describes. Without it, from a script or the workbench agent, no step shows a loss and a Shut down that would lose work is refused and left running.
 "
 Class {
 	#name : 'GtLStopAllPlanner',
@@ -19,26 +19,31 @@ Class {
 
 { #category : 'planning' }
 GtLStopAllPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
-	"The first pass submits one Shut down per live work session, each in a step of its own, without waiting; the second pass waits for them together, so they run side by side and the longest save bounds the wait, not their sum."
+	"The first pass submits one Shut down per live work session, each in a step of its own, without waiting; the second pass waits for them together, so they run side by side and the longest save bounds the wait, not their sum. Made for a person (the request's showsLosses), each step shows what its Shut down would lose now, so my plan needs the person's confirmation when one loses work, and each Shut down runs only when it loses no more than shown."
 
-	| aWorkbench isConfirmed aTimeout aStopAll |
+	| aWorkbench showsLosses aTimeout aStopAll |
 	aWorkbench := self workbenchOf: aFacts.
-	isConfirmed := aRequest at: 'confirmsChildren' ifAbsent: [ true ].
+	showsLosses := aRequest at: 'showsLosses' ifAbsent: [ false ].
 	aTimeout := aWorkbench settings stopAllTimeout.
 	aStopAll := GtLStopAll workbench: aWorkbench.
 	aPlan add: (GtLCancelWorkSessionOperationsAction timeout: aTimeout).
 	aStopAll liveWorkSessions
 		do: [ :each | 
-			(aPlan
-				add: (GtLRunWorkSessionChildAction
-						kind: #shutdown
-						of: each
-						confirmed: isConfirmed
-						preview: (aStopAll planTextFor: each)
-						timeout: aTimeout
-						waits: false)) beBestEffort ].
-	(aPlan
-		add: (GtLShutdownLiveWorkSessionsAction confirmed: isConfirmed timeout: aTimeout)) beBestEffort.
+			| theLosses aText aStep |
+			theLosses := showsLosses ifTrue: [ aStopAll lossesOf: each ] ifFalse: [ #() ].
+			aStep := aPlan
+					add: (GtLRunWorkSessionChildAction
+							kind: #shutdown
+							of: each
+							losing: theLosses
+							preview: (aText := aStopAll planTextFor: each)
+							timeout: aTimeout
+							waits: false).
+			aStep
+				intent: aText;
+				beBestEffort.
+			theLosses do: [ :aLoss | aStep beLosing: aLoss ] ].
+	(aPlan add: (GtLShutdownLiveWorkSessionsAction timeout: aTimeout)) beBestEffort.
 	aPlan add: GtLListLiveWorkSessionsAction new.
 	^ aPlan
 ]

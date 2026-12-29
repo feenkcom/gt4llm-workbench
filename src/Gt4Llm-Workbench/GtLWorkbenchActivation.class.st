@@ -3,7 +3,9 @@ I am the activation of one workbench in this image: I start it (the lease, a sca
 
 My class side is the entry point for scripts and for turning the workbench on and off. {{gtMethod:GtLWorkbenchActivation class>>#workbench}} answers the image's own workbench, activated, or signals {{gtClass:GtLWorkbenchNotActivated}} with the reason. {{gtMethod:GtLWorkbenchActivation class>>#enable}}, {{gtMethod:GtLWorkbenchActivation class>>#enableIn:}} (on a folder of the user's choice) and {{gtMethod:GtLWorkbenchActivation class>>#disable}} change the image's setting, kept by {{gtMethod:GtLWorkbenchActivation class>>#enablement}} ({{gtClass:GtLWorkbenchEnablement}}); {{gtMethod:GtLWorkbenchActivation class>>#root}} and rootChoice say which folder the image's workbench uses and what decided it. A workbench a script made on another root is started with {{gtMethod:GtLWorkbenchActivation class>>#activate:}} and stopped with deactivate:.
 
-While the workbench is enabled, my class side is a SessionManager handler. At image start it activates the image's workbench; at quit it applies the quit policy ({{gtMethod:GtLWorkbenchActivation>>#applyQuitPolicy}}): running work sessions keep running, and the next start adopts them, unless the settings say to stop them. Every entry point goes through {{gtMethod:GtLWorkbenchActivation>>#startUp}}, which refuses with the reason when gt4llm lacks the session reading layer, the workbench's baseline is not loaded or the host cannot replace files atomically. It activates nothing in an agent image ({{gtMethod:GtLWorkbenchActivation>>#shouldManageSessions}}): one started with the environment variable `GTL_WORK_SESSION_DESCRIPTOR` naming its descriptor ({{gtMethod:GtLWorkSessionDescriptor class>>#markerVariable}}), or one inside a work session folder; an unreadable descriptor counts as one too.
+While the workbench is enabled, my class side is a SessionManager handler. At image start it activates the image's workbench. At quit it applies the quit policy ({{gtMethod:GtLWorkbenchActivation>>#applyQuitPolicy}}): running work sessions keep running and the next start adopts them, unless the settings stop them at every quit or at the next one only; then Stop all runs, also when turning off the next-quit-only setting fails, which the monitor's errors say.
+
+Every entry point goes through {{gtMethod:GtLWorkbenchActivation>>#startUp}}. It refuses with the reason when gt4llm lacks the session reading layer, the workbench's baseline is not loaded or the host cannot replace files atomically, and it activates nothing in an agent image ({{gtMethod:GtLWorkbenchActivation>>#shouldManageSessions}}): one started with `GTL_WORK_SESSION_DESCRIPTOR` naming its descriptor ({{gtMethod:GtLWorkSessionDescriptor class>>#markerVariable}}), or one inside a work session folder, also when its descriptor cannot be read.
 
 The Coder of my class has the ""Workbench enabled"" toggle, the ""Workbench folder…"" dropdown and the Enablement view.
 "
@@ -28,7 +30,7 @@ Class {
 
 { #category : 'scripting' }
 GtLWorkbenchActivation class >> activate: aWorkbench [
-	"A workbench a script made on another root (GtLWorkbench root:environment:) gets the lease, a scan and the monitor, without which nothing probes its work sessions; the image's own workbench goes through its enablement. Answers aWorkbench, or signals GtLWorkbenchNotActivated with the reason, also when another live workbench image holds that root."
+	"A workbench a script made on another root (GtLWorkbench root:system:) gets the lease, a scan and the monitor, without which nothing probes its work sessions; the image's own workbench goes through its enablement. Answers aWorkbench, or signals GtLWorkbenchNotActivated with the reason, also when another live workbench image holds that root."
 
 	^ self activatedThrough: (self entryGateOf: aWorkbench)
 ]
@@ -52,7 +54,7 @@ GtLWorkbenchActivation class >> announcer [
 
 { #category : 'scripting' }
 GtLWorkbenchActivation class >> deactivate: aWorkbench [
-	"Ends what activate: started on another root: the workbench tools service stops, the quit policy runs (the work sessions keep running unless the workbench's settings say to stop them), the monitor stops and the lease is released; activate: lifts it again. Answers what a Stop all of the quit policy left behind, nothing when the policy leaves the work sessions running. The image's own workbench is disabled instead (disable)."
+	"Ends what activate: started on another root: the workbench MCP tools service stops, the quit policy runs (the work sessions keep running unless the workbench's settings say to stop them), the monitor stops and the lease is released; activate: lifts it again. Answers what a Stop all of the quit policy left behind, nothing when the policy leaves the work sessions running. The image's own workbench is disabled instead (disable)."
 
 	(self enablement decidesAbout: aWorkbench)
 		ifTrue: [ ^ self
@@ -64,7 +66,7 @@ GtLWorkbenchActivation class >> deactivate: aWorkbench [
 
 { #category : 'enabling' }
 GtLWorkbenchActivation class >> disable [
-	"Stops the workbench tools service and the monitor, applies the quit policy (the work sessions keep running unless the settings say to stop them), releases the root, unregisters the startup handler and hides the Start card in every open world. Refused while operations run, or while a disabling runs; answers at once when already disabled. Answers what is left running."
+	"Stops the workbench MCP tools service and the monitor, applies the quit policy (the work sessions keep running unless the settings say to stop them), releases the root, unregisters the startup handler and hides the Start card in every open world. Refused while operations run, or while a disabling runs; answers at once when already disabled. Answers what is left running."
 
 	^ self enablement disable
 ]
@@ -139,7 +141,7 @@ GtLWorkbenchActivation class >> enablement [
 	"The image's, saved with the image, unless an example put its own in place for its process."
 
 	^ GtLWorkbenchEnablementVariable value
-		ifNil: [ enablement ifNil: [ enablement := GtLWorkbenchEnablement forThisImage ] ]
+		ifNil: [ enablement ifNil: [ enablement := GtLWorkbenchEnablement new ] ]
 ]
 
 { #category : 'accessing' }
@@ -271,21 +273,27 @@ GtLWorkbenchActivation class >> workbench: aWorkbench imageDirectory: aDirectory
 
 { #category : 'actions' }
 GtLWorkbenchActivation >> activatedWorkbench [
-	"The one gate of the entry points that activate a workbench: the image startup, the home card, the workbench tools and the workbench tools service. An agent image, or a copy of one, activates nothing and answers nil."
+	"The one gate of the entry points that activate a workbench: the image startup, the Start card, the workbench MCP tools and the workbench MCP tools service. An agent image, or a copy of one, activates nothing and answers nil."
 
 	^ self startUp ifTrue: [ workbench ] ifFalse: [ nil ]
 ]
 
 { #category : 'running' }
 GtLWorkbenchActivation >> applyQuitPolicy [
-	"Answers what is left after Stop all; nothing when the policy leaves the work sessions running. The one-shot override is used up."
+	"Answers what is left after Stop all; nothing when the policy leaves the work sessions running. The policy is the person's standing choice: it confirms its own shutdowns (GtLStopAll>>#beConfirmedByTheQuitPolicy). The one-shot override is turned off only once Stop all has run, so a quit cut meanwhile (an error, an image that dies) leaves it on for the next quit. When settings.json cannot be written the override stays on, and the monitor's errors say why."
 
-	| aSettings |
-	aSettings := workbench settings.
-	aSettings shouldStopWorkSessionsAtQuit ifFalse: [ ^ #() ].
-	aSettings stopAllAtNextQuit: false.
-	workbench saveSettings.
-	^ workbench stopAllBlocking
+	| aStopAll theLeft |
+	workbench settings shouldStopWorkSessionsAtQuit ifFalse: [ ^ #() ].
+	aStopAll := (GtLStopAll workbench: workbench)
+			beConfirmedByTheQuitPolicy;
+			yourself.
+	theLeft := aStopAll run left.
+	(workbench writeSettings: {#stopAllAtNextQuit -> false} asDictionary)
+		ifNotNil: [ :aReason | 
+			workbench monitor
+				noteError: 'the quit policy could not turn off Stop work sessions at the next quit only: '
+						, aReason ].
+	^ theLeft
 ]
 
 { #category : 'accessing' }
@@ -300,18 +308,18 @@ GtLWorkbenchActivation >> cancelRunningOperations [
 	| theOperations |
 	theOperations := self runningOperations.
 	theOperations do: [ :each | each cancel ].
-	workbench environment waiter
-		waitUntil: [ theOperations allSatisfy: [ :each | each isEnded ] ]
-		timeout: workbench settings stopAllTimeout
+	workbench operationEnvironment
+		waitForTheEndsOf: theOperations
+		within: workbench settings stopAllTimeout
 ]
 
 { #category : 'running' }
 GtLWorkbenchActivation >> deactivateBecause: aReason cancellingOperations: aBoolean [
-	"What quitting does (shutDown), after the workbench tools service stops; its port stays in the settings, so the next activation serves it again. From the start only the quit policy's shutdowns are admitted; at the end the workbench refuses to act until it is activated again, also when a step failed. Answers what the quit policy left running."
+	"What quitting does (shutDown), after the workbench MCP tools service stops; its port stays in the settings, so the next activation serves it again. From the start only the quit policy's shutdowns are admitted; at the end the workbench refuses to act until it is activated again, also when a step failed. Answers what the quit policy left running."
 
 	^ [ workbench beginDeactivation.
 	aBoolean ifTrue: [ self cancelRunningOperations ].
-	workbench stopWorkbenchToolsServiceKeepingItsPort.
+	workbench stopWorkbenchMcpToolsServiceKeepingItsPort.
 	self shutDown ] ensure: [ workbench deactivateBecause: aReason ]
 ]
 
@@ -336,6 +344,28 @@ GtLWorkbenchActivation >> forWorkbench: aWorkbench [
 		yourself
 ]
 
+{ #category : 'views' }
+GtLWorkbenchActivation >> gtActivationFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Activation';
+		priority: 5;
+		question: 'Which workbench and root does this activation run, from which image folder and VM session, is its lease held and does its monitor run?';
+		items: [ {'Workbench' -> workbench.
+				'Root' -> workbench layout root.
+				'Image folder' -> imageDirectory.
+				'VM session' -> (vmSession ifNotNil: [ :aSession | aSession id asString ]).
+				'From an earlier VM session' -> self isFromAnEarlierSession.
+				'Lease' -> workbench lease.
+				'Monitor running' -> workbench monitor isRunning.
+				'Environment variables' -> environmentVariables} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
+]
+
 { #category : 'accessing' }
 GtLWorkbenchActivation >> imageDirectory [
 	^ imageDirectory
@@ -343,9 +373,7 @@ GtLWorkbenchActivation >> imageDirectory [
 
 { #category : 'testing' }
 GtLWorkbenchActivation >> isFromAnEarlierSession [
-	"An activation made by an earlier version recorded no VM session: it is taken as one of this session."
-
-	^ (vmSession ifNil: [ vmSession := Smalltalk session ]) ~~ Smalltalk session
+	^ vmSession ~~ Smalltalk session
 ]
 
 { #category : 'testing' }
@@ -406,7 +434,7 @@ GtLWorkbenchActivation >> runningOperations [
 
 	| theOperations |
 	theOperations := (workbench workSessions
-			collect: [ :each | each queue current ]
+			collect: [ :each | each submissions current ]
 			thenReject: [ :each | each isNil ]) asOrderedCollection.
 	workbench workbenchOperationInFlight
 		ifNotNil: [ :anOperation | 
@@ -451,7 +479,7 @@ GtLWorkbenchActivation >> shutDown [
 
 { #category : 'running' }
 GtLWorkbenchActivation >> startUp [
-	"Every entry point that activates a workbench reaches me: the image start (startUpNotingErrors), the scripts (activatedThrough:), the Start card, the workbench tools and their service (activatedWorkbench). So the checks that gt4llm has the session reading layer, that the workbench's baseline is loaded and that the host can replace files atomically are here, before anything starts: without one of them the activation is refused with its reason."
+	"Every entry point that activates a workbench reaches me: the image start (startUpNotingErrors), the scripts (activatedThrough:), the Start card, the workbench MCP tools and their service (activatedWorkbench). So the checks that gt4llm has the session reading layer, that the workbench's baseline is loaded and that the host can replace files atomically are here, before anything starts: without one of them the activation is refused with its reason."
 
 	self shouldManageSessions ifFalse: [ ^ false ].
 	(self missingSessionLayerReason
@@ -465,7 +493,7 @@ GtLWorkbenchActivation >> startUp [
 
 { #category : 'running' }
 GtLWorkbenchActivation >> startUpNotingErrors [
-	"Nothing may stop the image start: an error is noted in the monitor's errors, which the workbench tool shows."
+	"Nothing may stop the image start: an error is noted in the monitor's errors, which the Workbench tool shows."
 
 	^ [ self startUp ]
 		on: Error
@@ -478,7 +506,7 @@ GtLWorkbenchActivation >> startUpNotingErrors [
 GtLWorkbenchActivation >> unbuiltHostReason [
 	"Why the workbench cannot be activated on this host, or nil: the lease, the descriptors, the statuses and the settings are all replaced atomically, so a host that has not built that refuses the activation, and nothing half-works (GtLHost>>refusalFor:)."
 
-	^ workbench environment host refusalFor: #enableWorkbench
+	^ workbench system host refusalFor: #enableWorkbench
 ]
 
 { #category : 'accessing' }

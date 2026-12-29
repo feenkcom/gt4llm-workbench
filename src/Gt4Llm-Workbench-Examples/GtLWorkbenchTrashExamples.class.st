@@ -34,6 +34,7 @@ GtLWorkbenchTrashExamples >> deleteInterruptedAfterTheRenameIsFinishedAtTheNextA
 				aPlanner
 					addAction: (GtLCheckDeletableAction showing: #());
 					addAction: (GtLMoveSessionToTrashAction of: aWorkSession withAgentFolder: true) ].
+	self assert: anOperation prepareToSubmit isNil.
 	anOperation run.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aTrash := aWorkbench operationEnvironment
@@ -43,9 +44,7 @@ GtLWorkbenchTrashExamples >> deleteInterruptedAfterTheRenameIsFinishedAtTheNextA
 	self assert: anAgentDirectory exists.
 	aWorkbench lease release.
 	self assert: aWorkbench layout leaseFile exists not.
-	aNext := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aNext := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	[ aNext activate ] ensure: [ aNext monitor stop ].
 	self assert: aTrash exists not.
 	self assert: aNext layout trashDirectory children isEmpty.
@@ -68,7 +67,7 @@ GtLWorkbenchTrashExamples >> refreshEntriesAfterTheCommitRollForwardAndMyRunning
 	aTrash := aWorkbench layout trashDirectory ensureCreateDirectory.
 	aCommitted := (aTrash / 'committed-image') ensureCreateDirectory.
 	(aCommitted / 'GlamorousToolkit.image') ensureCreateFile.
-	(GtLTrashEntry on: aCommitted host: aWorkbench environment host)
+	(GtLTrashEntry on: aCommitted host: aWorkbench system host)
 		markRefreshFor: aWorkbench
 			sessionDirectory: aWorkSession directory
 			kept: #('pharo-local/iceberg');
@@ -78,14 +77,14 @@ GtLWorkbenchTrashExamples >> refreshEntriesAfterTheCommitRollForwardAndMyRunning
 	(aStillKept / 'pharo-local' / 'extra') ensureCreateDirectory.
 	aStillKept / 'pharo-local' / 'extra' / 'Work.st'
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'kept work' ].
-	(GtLTrashEntry on: aStillKept host: aWorkbench environment host)
+	(GtLTrashEntry on: aStillKept host: aWorkbench system host)
 		markRefreshFor: aWorkbench
 			sessionDirectory: aWorkSession directory
 			kept: #('pharo-local/extra');
 		markCommitted;
 		markInterrupted.
 	aRunning := (aTrash / 'running-image') ensureCreateDirectory.
-	(GtLTrashEntry on: aRunning host: aWorkbench environment host)
+	(GtLTrashEntry on: aRunning host: aWorkbench system host)
 		markRefreshFor: aWorkbench
 		sessionDirectory: aWorkSession directory
 		kept: #().
@@ -112,18 +111,18 @@ GtLWorkbenchTrashExamples >> trashEntryAnEarlierRunOfTheSameWorkbenchImageLeftIs
 	self assert: aWorkbench lease acquire.
 	aTrash := aWorkbench layout trashDirectory ensureCreateDirectory.
 	anEntry := (aTrash / 'deleted-1') ensureCreateDirectory.
-	(GtLTrashEntry on: anEntry host: aWorkbench environment host)
+	(GtLTrashEntry on: anEntry host: aWorkbench system host)
 		markFor: aWorkbench
 		withAgentFolder: false.
-	aMarker := (GtLTrashEntry on: anEntry host: aWorkbench environment host)
+	aMarker := (GtLTrashEntry on: anEntry host: aWorkbench system host)
 			markerContents.
 	self assert: (aMarker at: 'vmSessionId') equals: aWorkbench lease vmSessionId.
 	self assert: aWorkbench sweepTrash isEmpty.
 	self assert: anEntry exists.
 	aMarker at: 'vmSessionId' put: 'an earlier vm session'.
-	(GtLAtomicFile
-		on: (GtLTrashEntry on: anEntry host: aWorkbench environment host) marker)
-		writeJson: aMarker.
+	GtLCanonicalJson
+		write: aMarker
+		toFile: (GtLTrashEntry on: anEntry host: aWorkbench system host) marker.
 	self assert: aWorkbench sweepTrash isEmpty.
 	self assert: anEntry exists not.
 	^ aWorkbench
@@ -139,23 +138,44 @@ GtLWorkbenchTrashExamples >> trashEntryOfANewerWorkbenchImageIsLeftWithAProblem 
 	aTrash := aWorkbench layout trashDirectory ensureCreateDirectory.
 	anEntry := (aTrash / 'deleted-1') ensureCreateDirectory.
 	(anEntry / 'GlamorousToolkit.image') ensureCreateFile.
-	(GtLTrashEntry on: anEntry host: aWorkbench environment host)
+	(GtLTrashEntry on: anEntry host: aWorkbench system host)
 		markFor: aWorkbench withAgentFolder: false;
 		markInterrupted.
-	aMarker := (GtLTrashEntry on: anEntry host: aWorkbench environment host) marker.
+	aMarker := (GtLTrashEntry on: anEntry host: aWorkbench system host) marker.
 	self
-		assert: ((GtLAtomicFile on: aMarker) readJson at: 'formatVersion')
+		assert: ((GtLCanonicalJson readFile: aMarker) at: 'formatVersion')
 		equals: 1.
 	GtLFileFormatExamples new rewrite: aMarker asFormat: 2.
 	theProblems := aWorkbench sweepTrash.
 	self assert: anEntry exists.
 	self
 		assert: theProblems asArray
-		equals: #('trash/deleted-1 is not finished: trash-entry.json format 2 is newer than 1: read-only').
+		equals: #('trash/deleted-1 is not finished: trash-entry.json format 2 was written by a newer or an unreleased workbench (this one reads format 1): read-only').
 	GtLFileFormatExamples new rewrite: aMarker asFormat: 1.
 	self assert: aWorkbench sweepTrash isEmpty.
 	self assert: anEntry exists not.
 	^ theProblems
+]
+
+{ #category : 'examples' }
+GtLWorkbenchTrashExamples >> trashEntryOfANewerWorkbenchImageIsNeverRewritten [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.10 trash-entry.json has a declared format: a marker that a newer workbench image wrote is never written over: marking its entry interrupted is refused with a problem that names the format, and the marker stays as it was'>
+	| aWorkbench anEntry aTrashEntry aProblem |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	anEntry := (aWorkbench layout trashDirectory ensureCreateDirectory
+			/ 'deleted-1') ensureCreateDirectory.
+	aTrashEntry := GtLTrashEntry on: anEntry host: aWorkbench system host.
+	aTrashEntry markFor: aWorkbench withAgentFolder: false.
+	GtLFileFormatExamples new rewrite: aTrashEntry marker asFormat: 2.
+	aProblem := [ aTrashEntry markInterrupted.
+		nil ] on: Error do: [ :anError | anError messageText ].
+	self
+		assert: aProblem
+		equals: 'trash-entry.json is not written over: trash-entry.json format 2 was written by a newer or an unreleased workbench (this one reads format 1): read-only'.
+	self assert: (aTrashEntry markerContents at: 'formatVersion') equals: 2.
+	self assert: (aTrashEntry markerContents at: 'state') equals: 'running'.
+	^ aTrashEntry
 ]
 
 { #category : 'examples' }
@@ -167,7 +187,7 @@ GtLWorkbenchTrashExamples >> trashSweepLeavesWhatItsOwnOperationMovesAndNamesWha
 	self assert: aWorkbench lease acquire.
 	aTrash := aWorkbench layout trashDirectory ensureCreateDirectory.
 	aMoving := (aTrash / 'moving-image-1') ensureCreateDirectory.
-	(GtLTrashEntry on: aMoving host: aWorkbench environment host)
+	(GtLTrashEntry on: aMoving host: aWorkbench system host)
 		markFor: aWorkbench
 		withAgentFolder: false.
 	aLeftover := (aTrash / 'old-image-2') ensureCreateDirectory.
@@ -181,7 +201,7 @@ GtLWorkbenchTrashExamples >> trashSweepLeavesWhatItsOwnOperationMovesAndNamesWha
 	self assert: aBroken exists.
 	self assert: theProblems size equals: 1.
 	self assert: (theProblems first beginsWith: 'trash/broken-3 is not finished: ').
-	(GtLTrashEntry on: aMoving host: aWorkbench environment host) markInterrupted.
+	(GtLTrashEntry on: aMoving host: aWorkbench system host) markInterrupted.
 	self assert: aWorkbench sweepTrash size equals: 1.
 	self assert: aMoving exists not.
 	^ theProblems

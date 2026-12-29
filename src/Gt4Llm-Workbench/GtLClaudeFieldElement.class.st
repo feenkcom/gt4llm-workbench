@@ -3,7 +3,8 @@ I am the field of the New session form for Claude Code, shown in its Claude Code
 
 How Claude Code runs:
 - the Claude folder it runs with (its login, settings and conversations; empty: ~/.claude), with Log in… when the setup offers it, and a note naming the folder in use when the field leaves it to the agent's environment
-- the Claude settings the workbench writes for the work session, None or Bedrock, shown only while there is something to choose or fill in; for Bedrock the AWS profile and region, behind More… the model id of each family, the command that refreshes the AWS login and an import from a folder already set up for Bedrock, and buttons that load the workbench's Bedrock values into the form or save the form's as the workbench's
+- the Claude settings the workbench writes for the work session, None or Bedrock, shown only while there is something to choose or fill in
+- the box of the chosen setup type, which the setup type supplies ({{gtMethod:GtLClaudeSetup>>#newFormElementOn:}}, the Bedrock values in {{gtClass:GtLBedrockSettingsElement}}); I build it again when the setup type changes ({{gtMethod:GtLClaudeFieldElement>>#refreshSetupElementFor:}})
 
 The Model section: the model (a choice or any alias or id), the context window, the effort, ultracode, the permission mode and the language Claude Code answers in; the last two may be left to the agent folder. Every choice edits the request through its Claude edits, so a script can make the same request.
 "
@@ -17,19 +18,6 @@ Class {
 		'loginButton',
 		'folderInUseNote',
 		'sessionSettingsPane',
-		'awsPane',
-		'awsProfileEditor',
-		'awsRegionEditor',
-		'bedrockActionsPane',
-		'bedrockSettingsPane',
-		'bedrockMoreButton',
-		'bedrockModelsEditor',
-		'bedrockModelsProblem',
-		'bedrockModelsInUse',
-		'bedrockAuthRefreshEditor',
-		'bedrockDefaultLabel',
-		'bedrockImportEditor',
-		'shownSetup',
 		'modelPane',
 		'modelChoices',
 		'shownModelLabels',
@@ -41,9 +29,9 @@ Class {
 		'languageChoices',
 		'languageEditor',
 		'typesOtherLanguage',
-		'loadButton',
-		'saveButton',
-		'bedrockImportPane'
+		'setupElementPane',
+		'setupElement',
+		'shownSetupClass'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -78,20 +66,6 @@ GtLClaudeFieldElement >> idPrefix [
 	^ 'claude'
 ]
 
-{ #category : 'editing' }
-GtLClaudeFieldElement >> importBedrockSettings [
-	"The imported values become the workbench's Bedrock settings and this request's; the refresh shows them before the note says so."
-
-	| aReason |
-	aReason := request importBedrockSettingsFrom: bedrockImportEditor text asString.
-	self settingChanged.
-	self
-		note: bedrockDefaultLabel
-		text: (aReason
-				ifNil: [ 'imported as the workbench''s Bedrock settings: '
-						, (request claudeAgentKind setup originTextIn: request workbench) ])
-]
-
 { #category : 'initialization' }
 GtLClaudeFieldElement >> initialize [
 	super initialize.
@@ -110,7 +84,9 @@ GtLClaudeFieldElement >> initialize [
 			label: 'Log in…';
 			id: #'claude-login';
 			action: [ self logIn ].
-	self initializeAwsFields.
+	setupElementPane := BrVerticalPane new
+			hMatchParent;
+			vFitContent.
 	sessionSettingsPane := BrVerticalPane new
 			id: #'claude-session-settings';
 			hMatchParent;
@@ -118,7 +94,7 @@ GtLClaudeFieldElement >> initialize [
 			cellSpacing: 4;
 			addChildren: {self newCaption: 'Claude settings written for this session'.
 					setupPane.
-					awsPane}.
+					setupElementPane}.
 	fieldsPane := BrVerticalPane new
 			id: #'claude-settings';
 			hMatchParent;
@@ -133,104 +109,6 @@ GtLClaudeFieldElement >> initialize [
 					sessionSettingsPane}.
 	self addChild: fieldsPane.
 	self initializeSettingsPane
-]
-
-{ #category : 'initialization' }
-GtLClaudeFieldElement >> initializeAwsFields [
-	"Bedrock asks for the AWS profile and region; the model ids, the login refresh and the import are behind More. Two buttons move the values between the form and the workbench's Bedrock settings, and say what they did."
-
-	awsProfileEditor := self
-			newEditor: #'claude-aws-profile'
-			onChange: [ :aString | request bedrockAwsProfile: aString ].
-	awsRegionEditor := self
-			newEditor: #'claude-aws-region'
-			onChange: [ :aString | request bedrockAwsRegion: aString ].
-	bedrockModelsEditor := self
-			newEditor: #'claude-bedrock-models'
-			onChange: [ :aString | self modelIdsTyped: aString ].
-	bedrockModelsProblem := self newNote: #'claude-bedrock-models-problem'.
-	bedrockModelsInUse := self newNote: #'claude-bedrock-models-in-use'.
-	bedrockAuthRefreshEditor := self
-			newEditor: #'claude-bedrock-auth-refresh'
-			onChange: [ :aString | request bedrockAuthRefreshCommand: aString ].
-	bedrockDefaultLabel := self newNote: #'claude-bedrock-default-result'.
-	bedrockImportEditor := self
-			newEditor: #'claude-bedrock-import-path'
-			onChange: [ :aString |  ].
-	bedrockImportPane := BrVerticalPane new
-			hMatchParent;
-			vFitContent;
-			cellSpacing: 4;
-			addChildren: {self
-						newCaption: 'Import the Bedrock settings of a folder Claude Code already runs through Bedrock in'.
-					self
-						newRowWith: {bedrockImportEditor.
-								self
-									newButton: 'Import'
-									id: #'claude-bedrock-import'
-									action: [ self importBedrockSettings ]}}.
-	bedrockSettingsPane := BrVerticalPane new
-			id: #'claude-bedrock-more-pane';
-			hMatchParent;
-			vFitContent;
-			cellSpacing: 4;
-			visibility: BlVisibility gone;
-			addChildren: {self
-						newCaption: 'Model id of each family (family=id, separated by commas; empty: the ids for the region)'.
-					bedrockModelsEditor.
-					bedrockModelsProblem.
-					bedrockModelsInUse.
-					self
-						newCaption: 'Command that refreshes the AWS login (awsAuthRefresh; empty: none)'.
-					bedrockAuthRefreshEditor.
-					bedrockImportPane}.
-	bedrockMoreButton := self
-			newButton: 'More…'
-			id: #'claude-bedrock-more'
-			action: [ self toggleMoreBedrockSettings ].
-	loadButton := self
-			newButton: 'Load the workbench''s values'
-			id: #'claude-bedrock-load-workbench-settings'
-			action: [ self loadTheWorkbenchSettings ].
-	saveButton := self
-			newButton: 'Save as the workbench''s values'
-			id: #'claude-bedrock-save-as-workbench-settings'
-			action: [ self saveAsTheWorkbenchSettings ].
-	bedrockActionsPane := BrVerticalPane new
-			hMatchParent;
-			vFitContent;
-			cellSpacing: 4;
-			addChildren: {BrHorizontalFlow new
-						hMatchParent;
-						vFitContent;
-						addChildren: ({loadButton.
-								saveButton.
-								bedrockMoreButton}
-								do: [ :each | 
-									each
-										margin: (BlInsets
-												top: 0
-												right: 6
-												bottom: 4
-												left: 0) ];
-								yourself).
-					bedrockDefaultLabel.
-					bedrockSettingsPane}.
-	awsPane := BrVerticalPane new
-			id: #'claude-bedrock-pane';
-			hMatchParent;
-			vFitContent;
-			cellSpacing: 4;
-			padding: (BlInsets
-					top: 4
-					left: 10
-					bottom: 4
-					right: 10);
-			border: (BlBorder paint: Color veryLightGray width: 1);
-			addChildren: {self
-						newRowWith: {self newLabelledColumn: 'AWS profile' with: awsProfileEditor.
-								self newLabelledColumn: 'AWS region' with: awsRegionEditor}.
-					bedrockActionsPane}
 ]
 
 { #category : 'initialization' }
@@ -303,83 +181,8 @@ GtLClaudeFieldElement >> initializeSettingsPane [
 ]
 
 { #category : 'editing' }
-GtLClaudeFieldElement >> loadTheWorkbenchSettings [
-	"The refresh shows the loaded values first: it clears the note of a setup it has not shown yet."
-
-	| aReason |
-	aReason := request loadTheWorkbenchBedrockSettings.
-	self settingChanged.
-	self
-		note: bedrockDefaultLabel
-		text: (aReason
-				ifNil: [ 'loaded ' , (request claudeAgentKind setup originTextIn: request workbench) ])
-]
-
-{ #category : 'editing' }
 GtLClaudeFieldElement >> logIn [
 	^ request claudeLogin open
-]
-
-{ #category : 'editing' }
-GtLClaudeFieldElement >> modelIdsTyped: aString [
-	"A text that does not read as family=id pairs yet keeps the ids the request has, and says why; the request keeps the refusal as a problem until a text reads."
-
-	self
-		note: bedrockModelsProblem
-		text: ((request bedrockModelIdsText: aString) lastRefusal
-				ifNil: [ '' ]
-				ifNotNil: [ :aRefusal | aRefusal text ])
-]
-
-{ #category : 'initialization' }
-GtLClaudeFieldElement >> newButton: aLabel id: anId action: aBlock [
-	^ BrButton new
-		aptitude: BrGlamorousButtonWithLabelAptitude new;
-		label: aLabel;
-		id: anId;
-		action: aBlock
-]
-
-{ #category : 'initialization' }
-GtLClaudeFieldElement >> newLabelledColumn: aLabel with: anElement [
-	^ BrVerticalPane new
-		hMatchParent;
-		vFitContent;
-		cellSpacing: 2;
-		addChildren: {BrLabel new
-					aptitude: (BrGlamorousLabelAptitude new
-							fontSize: 11;
-							foreground: Color gray);
-					text: aLabel.
-				anElement}
-]
-
-{ #category : 'updating' }
-GtLClaudeFieldElement >> refreshAwsFieldsFor: aSetup [
-	"Another setup than the one shown, after a switch for instance, shows its own values: a text half typed for the previous one goes, with its note. Both Bedrock setups have a profile and region; only the one that writes its settings into the agent folder has the rest."
-
-	| isAnotherSetup |
-	isAnotherSetup := aSetup ~~ shownSetup.
-	shownSetup := aSetup.
-	isAnotherSetup ifTrue: [ self note: bedrockDefaultLabel text: '' ].
-	awsPane visibility: (self visibleIf: aSetup usesAws).
-	aSetup usesAws ifFalse: [ ^ self ].
-	self show: (aSetup awsProfile ifNil: [ '' ]) in: awsProfileEditor.
-	self show: (aSetup awsRegion ifNil: [ '' ]) in: awsRegionEditor.
-	bedrockActionsPane visibility: (self visibleIf: aSetup writesBedrockSettings).
-	aSetup writesBedrockSettings ifFalse: [ ^ self ].
-	self refreshWorkbenchBedrockActions.
-	isAnotherSetup
-		ifTrue: [ bedrockModelsEditor text: aSetup modelIdsText.
-			self note: bedrockModelsProblem text: '' ]
-		ifFalse: [ self refreshModelIdsFor: aSetup ].
-	self
-		note: bedrockModelsInUse
-		text: 'Claude Code gets: '
-				, (aSetup modelIdsText ifEmpty: [ 'its own ids (no region to take them from)' ]).
-	self
-		show: (aSetup authRefreshCommand ifNil: [ '' ])
-		in: bedrockAuthRefreshEditor
 ]
 
 { #category : 'updating' }
@@ -398,7 +201,7 @@ GtLClaudeFieldElement >> refreshFields [
 	self showClaudeFolderOf: aSetup.
 	self refreshFolderInUseFor: aKind.
 	loginButton visibility: (self visibleIf: aSetup offersLogin).
-	self refreshAwsFieldsFor: aSetup.
+	self refreshSetupElementFor: aSetup.
 	self refreshModelChoicesFor: aSetup.
 	self select: (aSettings model ifNil: [ #default ]) in: modelChoices.
 	self show: (aSettings model ifNil: [ '' ]) in: modelEditor.
@@ -457,20 +260,6 @@ GtLClaudeFieldElement >> refreshModelChoicesFor: aSetup [
 ]
 
 { #category : 'updating' }
-GtLClaudeFieldElement >> refreshModelIdsFor: aSetup [
-	"The text being typed stays while it reads as the setup's ids, or does not read as ids yet."
-
-	| theTyped |
-	theTyped := [ GtLBedrockClaudeSetup
-			modelIdsFromText: bedrockModelsEditor text asString ]
-			on: Error
-			do: [ :anError | ^ self ].
-	theTyped = aSetup modelIds ifTrue: [ ^ self ].
-	bedrockModelsEditor text: aSetup modelIdsText.
-	self note: bedrockModelsProblem text: ''
-]
-
-{ #category : 'updating' }
 GtLClaudeFieldElement >> refreshSessionSettingsFor: aKind [
 	"The Claude settings for the session show unless there is nothing to choose or to fill in: the workbench offers one, the request has it, and it writes nothing for the session (None). With the default offer, None only, the form shows the Claude folder alone."
 
@@ -482,23 +271,15 @@ GtLClaudeFieldElement >> refreshSessionSettingsFor: aKind [
 ]
 
 { #category : 'updating' }
-GtLClaudeFieldElement >> refreshWorkbenchBedrockActions [
-	"Load, Save and Import move values between the form and the workbench's Bedrock settings, so they show only while the workbench offers Bedrock; a request that keeps a Bedrock type no longer offered still shows and edits its own values."
+GtLClaudeFieldElement >> refreshSetupElementFor: aSetup [
+	"The values the setup type needs come in its own element (GtLClaudeSetup>>#newFormElementOn:), made again when the type changes; Bedrock's is the Bedrock box."
 
-	| isOffered |
-	isOffered := request claudeAgentKind setupTypeIsOfferedIn: request workbench.
-	{loadButton.
-		saveButton.
-		bedrockImportPane}
-		do: [ :each | each visibility: (self visibleIf: isOffered) ]
-]
-
-{ #category : 'editing' }
-GtLClaudeFieldElement >> saveAsTheWorkbenchSettings [
-	self
-		note: bedrockDefaultLabel
-		text: (request saveBedrockValuesAsTheWorkbenchSettings
-				ifNil: [ 'saved: new sessions through Bedrock start from these values' ])
+	aSetup class == shownSetupClass
+		ifFalse: [ shownSetupClass := aSetup class.
+			setupElement := aSetup newFormElementOn: form.
+			setupElementPane removeChildren.
+			setupElement ifNotNil: [ :anElement | setupElementPane addChild: anElement ] ].
+	setupElement ifNotNil: [ :anElement | anElement refreshFor: request ]
 ]
 
 { #category : 'accessing' }
@@ -525,18 +306,10 @@ GtLClaudeFieldElement >> showClaudeFolderOf: aSetup [
 ]
 
 { #category : 'editing' }
-GtLClaudeFieldElement >> toggleMoreBedrockSettings [
-	| isShown |
-	isShown := bedrockSettingsPane visibility = BlVisibility visible.
-	bedrockSettingsPane visibility: (self visibleIf: isShown not).
-	bedrockMoreButton label: (isShown ifTrue: [ 'More…' ] ifFalse: [ 'Less' ])
-]
-
-{ #category : 'editing' }
 GtLClaudeFieldElement >> ultracodeChanged: aBoolean [
 	suppressed ifTrue: [ ^ self ].
 	request claudeUltracode: aBoolean.
-	self settingChanged
+	self refreshForm
 ]
 
 { #category : 'editing' }

@@ -8,10 +8,10 @@ My methods, by group:
 - how the session goes: failWith:, neverReady, loseSession, restart, beWorking:, endAPromptBecause:, useContext:of:, and beCodexAdapter for the options codex-acp advertises;
 - the agent's requests: {{gtMethod:GtLFakeAcpImage>>#askForPermission}} and askQuestion add a pending request; answer:with:kind:of: takes the workbench's answer, answerInTheAcpTab a person's in the agent image;
 - the ACP tab a GT window opens: openTools:, closeTabs, failTabsWith:, neverSettleTabs;
-- older images: {{gtMethod:GtLFakeAcpImage>>#beOlderDriver}} is a driver without the later methods, beImageWithout: an image that lacks an ACP class;
+- images that cannot: beImageWithout: an image that lacks an ACP class, {{gtMethod:GtLFakeAcpImage>>#failToolCallsWith:}} a driver that cannot look up a tool call;
 - what happened: prompts, configChanges and permissionAnswers tell an example what the workbench sent.
 
-Examples get me with {{gtMethod:GtLWorkbenchAcpExamples>>#acpImageOf:}}, one per workbench. Besides GtLWorkbenchAcpExamples, the Codex ACP, continue-conversation, ACP scripter, image tool call, agent kind, MCP delivery, scripter and scripting examples use me through it. When the driver's evaluations change, the texts I match in setProcesses: must change with them.
+Examples get me with {{gtMethod:GtLWorkbenchAcpExamples>>#acpImageOf:}}, one per workbench. Besides {{gtClass:GtLWorkbenchAcpExamples}}, the Codex ACP, continue-conversation, ACP scripter, image tool call, agent kind, MCP delivery, scripter and scripting examples use me through it. When the driver's evaluations change, the texts I match in setProcesses: must change with them.
 "
 Class {
 	#name : 'GtLFakeAcpImage',
@@ -27,7 +27,6 @@ Class {
 		'configOptions',
 		'configChanges',
 		'contextUsage',
-		'isOlderDriver',
 		'permissionAnswers',
 		'tabOutcome',
 		'pendingRequests',
@@ -37,7 +36,8 @@ Class {
 		'requestLaunches',
 		'lastLaunchId',
 		'completedPrompts',
-		'stopReason'
+		'stopReason',
+		'toolCallFailure'
 	],
 	#category : 'Gt4Llm-Workbench-Examples-Support',
 	#package : 'Gt4Llm-Workbench-Examples',
@@ -46,7 +46,7 @@ Class {
 
 { #category : 'accessing' }
 GtLFakeAcpImage class >> classCheckText [
-	"What the workbench image's check of the agent image's ACP classes contains (GtLAcpLaunchMode>>#checkImageCanDriveAcpIn:)."
+	"What the workbench image's check of the agent image's ACP classes contains (GtLAcpRunMode>>#checkImageCanDriveAcpIn:)."
 
 	^ 'Smalltalk includesKey: each'
 ]
@@ -85,17 +85,8 @@ GtLFakeAcpImage >> answerInTheAcpTab [
 ]
 
 { #category : 'driver' }
-GtLFakeAcpImage >> answerOfAnOlderDriverTo: aSource [
-	"An older driver does not respond to the selector the source guards: the image answers the guard's ifFalse: text."
-
-	^ (RBParser parseExpression: aSource) arguments second body statements first
-		value
-]
-
-{ #category : 'driver' }
 GtLFakeAcpImage >> answerPermission: aSource [
 	| theArguments |
-	isOlderDriver ifTrue: [ ^ self answerOfAnOlderDriverTo: aSource ].
 	theArguments := self argumentsOf: #answerPermission:with:of: in: aSource.
 	^ self
 		answer: theArguments first
@@ -107,7 +98,6 @@ GtLFakeAcpImage >> answerPermission: aSource [
 { #category : 'driver' }
 GtLFakeAcpImage >> answerQuestion: aSource [
 	| theArguments |
-	isOlderDriver ifTrue: [ ^ self answerOfAnOlderDriverTo: aSource ].
 	theArguments := self argumentsOf: #answerQuestion:with:of: in: aSource.
 	^ self
 		answer: theArguments first
@@ -125,7 +115,7 @@ GtLFakeAcpImage >> argumentOf: aSource [
 
 { #category : 'driver' }
 GtLFakeAcpImage >> argumentsOf: aSelector in: aSource [
-	"The literal arguments the workbench image sends the driver's aSelector, inside the respondsTo: guard of a newer API."
+	"The literal arguments the workbench image sends the driver's aSelector."
 
 	^ ((RBParser parseExpression: aSource) allChildren
 		detect: [ :each | each isMessage and: [ each selector = aSelector ] ])
@@ -229,13 +219,6 @@ GtLFakeAcpImage >> beImageWithout: aClassName [
 ]
 
 { #category : 'accessing' }
-GtLFakeAcpImage >> beOlderDriver [
-	"An older agent-image package: its driver has neither configOptionsOf: nor setConfigOption:value:of:, nor the later openToolsInMarkedWorld, permissionsOf: and answerPermission:with:of:."
-
-	isOlderDriver := true
-]
-
-{ #category : 'accessing' }
 GtLFakeAcpImage >> beWorking: aBoolean [
 	"As the real driver reports a ready session: prompting or waiting for a prompt."
 
@@ -294,9 +277,6 @@ GtLFakeAcpImage >> configOptions [
 
 { #category : 'driver' }
 GtLFakeAcpImage >> configOptionsTextFor: aSource [
-	isOlderDriver
-		ifTrue: [ self
-				error: 'Instance of GtLAcpSessionDriver did not understand #configOptionsOf:' ].
 	((self launchAt: (self argumentOf: aSource)) at: 'state') = 'ready'
 		ifFalse: [ ^ STON toString: #() ].
 	^ STON toString: self configOptions
@@ -331,6 +311,13 @@ GtLFakeAcpImage >> endTheRunWhileTheTabOpens [
 { #category : 'accessing' }
 GtLFakeAcpImage >> failTabsWith: aMessage [
 	tabOutcome := 'failed: ' , aMessage
+]
+
+{ #category : 'accessing' }
+GtLFakeAcpImage >> failToolCallsWith: aText [
+	"The driver cannot look up a tool call (the session of the run is gone): toolCallFor: fails with aText."
+
+	toolCallFailure := aText
 ]
 
 { #category : 'accessing' }
@@ -377,7 +364,6 @@ GtLFakeAcpImage >> openTools: aSource [
 	"As the driver after a GT window opened: every ready launch whose tab is not shown asks for one; it is requested at once and opens (or fails as told) later."
 
 	| theLaunchIds |
-	isOlderDriver ifTrue: [ ^ self answerOfAnOlderDriverTo: aSource ].
 	theLaunchIds := (launches keys
 			select: [ :each | 
 				((launches at: each) at: 'state') = 'ready'
@@ -406,7 +392,6 @@ GtLFakeAcpImage >> pendingRequestsOf: aLaunchId [
 
 { #category : 'driver' }
 GtLFakeAcpImage >> pendingRequestsTextFor: aSource [
-	isOlderDriver ifTrue: [ ^ self answerOfAnOlderDriverTo: aSource ].
 	^ STON
 		toString: (self
 				pendingRequestsOf: (self argumentsOf: #pendingRequestsOf: in: aSource) first)
@@ -500,9 +485,6 @@ GtLFakeAcpImage >> setConfigOption: aSource [
 	"As the driver applies a change of the header to the live session: the option takes the value."
 
 	| theArguments anOption |
-	isOlderDriver
-		ifTrue: [ self
-				error: 'GtLAcpSessionDriver does not understand #setConfigOption:value:of:' ].
 	theArguments := (RBParser parseExpression: aSource) arguments
 			collect: [ :each | each value ].
 	anOption := self configOptions
@@ -521,13 +503,9 @@ GtLFakeAcpImage >> setProcesses: aFakeProcessService [
 	launches := Dictionary new.
 	prompts := OrderedCollection new.
 	configChanges := OrderedCollection new.
-	isOlderDriver := false.
 	processes
 		answer: [ :aSource | 'true' ]
 		toEvaluationsIncluding: self class classCheckText.
-	processes
-		answer: [ :aSource | isOlderDriver not printString ]
-		toEvaluationsIncluding: 'canUnderstand: #defaultClientClassName'.
 	processes
 		answer: [ :aSource | self start: (STON fromString: (self argumentOf: aSource)) ]
 		toEvaluationsIncluding: 'startFromSton:'.
@@ -562,10 +540,10 @@ GtLFakeAcpImage >> setProcesses: aFakeProcessService [
 		toEvaluationsIncluding: 'pendingRequestsOf:'.
 	processes
 		answer: [ :aSource | self answerPermission: aSource ]
-		toEvaluationsIncluding: 'answerPermission:with:of:'.
+		toEvaluationsIncluding: 'current answerPermission:'.
 	processes
 		answer: [ :aSource | self answerQuestion: aSource ]
-		toEvaluationsIncluding: 'answerQuestion:with:of:'
+		toEvaluationsIncluding: 'current answerQuestion:'
 ]
 
 { #category : 'driver' }
@@ -652,11 +630,10 @@ GtLFakeAcpImage >> tabRequests [
 
 { #category : 'driver' }
 GtLFakeAcpImage >> toolCallFor: aSource [
-	"A local stand-in for the remote ACP tool call."
+	"A local stand-in for the remote ACP tool call, or the failure failToolCallsWith: asked for."
 
 	| theArguments |
-	isOlderDriver
-		ifTrue: [ self error: 'GtLAcpSessionDriver does not understand #toolCallWithId:of:' ].
+	toolCallFailure ifNotNil: [ :aText | self error: aText ].
 	theArguments := (RBParser parseExpression: aSource) arguments
 			collect: [ :each | each value ].
 	^ GtLACPToolCall new

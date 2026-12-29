@@ -1,9 +1,9 @@
 "
 I test how a worker orchestrator tells the controlling agent about its ready workers, and what Serve writes into the workbench agent's folder from its profile.
 
-My orchestrators launch three workers from a worker profile on a memory workbench whose capacity is two ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#readyOrchestrator}}). My examples cover:
+My orchestrators launch three workers from a worker profile on a memory workbench whose running limit is two ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#readyOrchestrator}}). My examples cover:
 - the JSON export, the default: `agent-<port>.json` per ready worker under the workbench's exports ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#jsonExportIsTheDefault}})
-- the Claude sub-agent export: it writes one sub-agent per ready worker, with its server inline and its tools allowed ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#subAgentExportWritesOneFilePerReadyWorker}}), and a client's export changes the sub-agent's text
+- the Claude subagent export: it writes one subagent per ready worker, with its server inline and its tools allowed ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#subAgentExportWritesOneFilePerReadyWorker}}), and a client's export changes the subagent's text
 - exporting again drops the workers that are gone and keeps the files the user changed and the folder's own rules; workers that share one server name are refused
 - an export the controlling agent cannot use, because its MCP delivery is strict: a problem in the Export view, and the launch is refused before any worker starts ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#orchestratorRefusesAnExportItsControllingAgentCannotUse}})
 - the workbench agent's folder: it gets the configuration parts of its profile but not the profile's instructions, keeps a part the user changed and drops one removed from the profile ({{gtMethod:GtLWorkbenchWorkerExportExamples>>#workbenchAgentFolderGetsTheProfilesParts}})
@@ -14,9 +14,9 @@ My orchestrators launch three workers from a worker profile on a memory workbenc
 Class {
 	#name : 'GtLWorkbenchWorkerExportExamples',
 	#superclass : 'Object',
-	#category : 'Gt4Llm-Workbench-Examples-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-Examples-McpTools',
 	#package : 'Gt4Llm-Workbench-Examples',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'fixtures' }
@@ -24,7 +24,7 @@ GtLWorkbenchWorkerExportExamples >> allowedIn: anAgentFolder [
 	| aFile |
 	aFile := anAgentFolder directory / '.claude' / 'settings.local.json'.
 	aFile exists ifFalse: [ ^ #() ].
-	^ (((GtLAtomicFile on: aFile) readJson
+	^ (((GtLCanonicalJson readFile: aFile)
 		at: 'permissions'
 		ifAbsent: [ Dictionary new ]) at: 'allow' ifAbsent: [ #() ]) asArray
 ]
@@ -32,7 +32,7 @@ GtLWorkbenchWorkerExportExamples >> allowedIn: anAgentFolder [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> clientSubAgentExportNamesToolsAndModel [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 a client''s worker export changes the sub-agent''s text (here its tools and model) by overriding frontmatterFieldsFor: and keeps the inline server and the permission'>
+	<gtLRequirement: 'agent-workbench/request-9.5 a client''s worker export changes the subagent''s text (here its tools and model) by overriding frontmatterFieldsFor: and keeps the inline server and the permission'>
 	| anOrchestrator anExport aText |
 	anOrchestrator := self readyOrchestrator.
 	anExport := GtLExampleWorkerSubAgentExport
@@ -77,7 +77,7 @@ GtLWorkbenchWorkerExportExamples >> jsonExportIsTheDefault [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> orchestratorRefusesAnExportItsControllingAgentCannotUse [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 Claude Code skips the inline servers of sub-agents under --strict-mcp-config (checked live with claude 2.1.345): a sub-agent export into the workbench agent''s folder, whose agent runs strict by default, is a problem the orchestrator''s Export view shows, and launching or exporting is refused with it before any worker starts; with the run file without strict for the workbench agent it is fine'>
+	<gtLRequirement: 'agent-workbench/request-9.5 Claude Code skips the inline servers of subagents under --strict-mcp-config (checked live with claude 2.1.345): a subagent export into the workbench agent''s folder, whose agent runs strict by default, is a problem the orchestrator''s Export view shows, and launching or exporting is refused with it before any worker starts; with the run file without strict for the workbench agent it is fine'>
 	| aWorkbench anOrchestrator anError aProblem |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anOrchestrator := GtLWorkerOrchestrator
@@ -91,7 +91,7 @@ GtLWorkbenchWorkerExportExamples >> orchestratorRefusesAnExportItsControllingAge
 	anOrchestrator
 		export: (GtLClaudeSubAgentWorkerExport forWorkbenchAgentOf: aWorkbench).
 	aProblem := 'the agent of ' , aWorkbench workbenchAgentFolder fullName
-			, ' does not load the MCP servers of the worker sub-agents: it needs Claude Code with an MCP delivery other than "only the run''s servers (strict)", which hides them'.
+			, ' does not load the MCP servers of the worker subagents: it needs Claude Code with an MCP delivery other than "only the run''s servers (strict)", which hides them'.
 	self assert: (anOrchestrator exportRows includes: 'Problem' -> aProblem).
 	anError := [ anOrchestrator launch.
 		nil ] on: Error do: [ :each | each ].
@@ -118,11 +118,11 @@ GtLWorkbenchWorkerExportExamples >> orchestratorRefusesAnExportItsControllingAge
 
 { #category : 'fixtures' }
 GtLWorkbenchWorkerExportExamples >> readyOrchestrator [
-	"Two ready workers of three, the third refused over the capacity."
+	"Two ready workers of three, the third refused over the running limit."
 
 	| aWorkbench aProfile anOrchestrator |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings maxRunningImages: 2.
+	aWorkbench settings at: #maxRunningImages put: 2.
 	aProfile := GtLWorkbenchProfile
 			name: 'Fake worker'
 			description: 'For examples'
@@ -141,7 +141,7 @@ GtLWorkbenchWorkerExportExamples >> readyOrchestrator [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> subAgentExportKeepsAFileTheUserChanged [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 a sub-agent file the user changed is kept as it is when its worker is exported again, and the orchestrator''s Export view says so; another export into the same folder under another group name keeps its own sub-agents apart'>
+	<gtLRequirement: 'agent-workbench/request-9.5 a subagent file the user changed is kept as it is when its worker is exported again, and the orchestrator''s Export view says so; another export into the same folder under another group name keeps its own subagents apart'>
 	| anOrchestrator anExport aFolder aFile anEdited aSecond |
 	anOrchestrator := self subAgentExportWritesOneFilePerReadyWorker.
 	anExport := anOrchestrator export.
@@ -173,7 +173,7 @@ GtLWorkbenchWorkerExportExamples >> subAgentExportKeepsAFileTheUserChanged [
 
 { #category : 'fixtures' }
 GtLWorkbenchWorkerExportExamples >> subAgentExportOf: anOrchestrator [
-	"Into a controlling folder whose agent is Claude Code with the run file without strict, so it loads the sub-agents' inline servers."
+	"Into a controlling folder whose agent is Claude Code with the run file without strict, so it loads the subagents' inline servers."
 
 	^ GtLClaudeSubAgentWorkerExport
 		folder: (self controllingFolderOf: anOrchestrator)
@@ -185,7 +185,7 @@ GtLWorkbenchWorkerExportExamples >> subAgentExportOf: anOrchestrator [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> subAgentExportRemovesGoneWorkers [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 exporting again replaces the earlier export: a worker that is gone loses its sub-agent and its permission, a sub-agent the user changed is kept as the user''s, and the folder''s own rules stay: its rules file and its own settings'>
+	<gtLRequirement: 'agent-workbench/request-9.5 exporting again replaces the earlier export: a worker that is gone loses its subagent and its permission, a subagent the user changed is kept as the user''s, and the folder''s own rules stay: its rules file and its own settings'>
 	| anOrchestrator anExport aFolder theWorkers aFile aRules anOwnSettings |
 	anOrchestrator := self readyOrchestrator.
 	anExport := self subAgentExportOf: anOrchestrator.
@@ -219,7 +219,7 @@ GtLWorkbenchWorkerExportExamples >> subAgentExportRemovesGoneWorkers [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> subAgentExportWritesOneFilePerReadyWorker [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 the Claude sub-agent export writes one sub-agent per ready worker into an agent folder, with the worker''s MCP server inline at its URL as a list (the form Claude Code reads), and allows its tools in settings.local.json, as list elements of the folder''s group workers'>
+	<gtLRequirement: 'agent-workbench/request-9.5 the Claude subagent export writes one subagent per ready worker into an agent folder, with the worker''s MCP server inline at its URL as a list (the form Claude Code reads), and allows its tools in settings.local.json, as list elements of the folder''s group workers'>
 	| anOrchestrator anExport aFolder theFiles aText |
 	anOrchestrator := self readyOrchestrator.
 	anExport := self subAgentExportOf: anOrchestrator.
@@ -251,7 +251,7 @@ GtLWorkbenchWorkerExportExamples >> subAgentExportWritesOneFilePerReadyWorker [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> workbenchAgentFolderGetsTheProfilesParts [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 the workbench agent''s folder gets the configuration parts of its profile (sub-agents, rules, a client''s part), with the Claude settings as before, but not the profile''s instructions: the workbench agent keeps its own rules file'>
+	<gtLRequirement: 'agent-workbench/request-9.5 the workbench agent''s folder gets the configuration parts of its profile (subagents, rules, a client''s part), with the Claude settings as before, but not the profile''s instructions: the workbench agent keeps its own rules file'>
 	| aWorkbench aSources aTemplate aFolder aDirectory |
 	aWorkbench := GtLWorkbenchClaudeSettingsExamples new bedrockWorkbench.
 	aSources := (aWorkbench layout root fileSystem / 'sources')
@@ -272,7 +272,7 @@ GtLWorkbenchWorkerExportExamples >> workbenchAgentFolderGetsTheProfilesParts [
 	self assert: (aDirectory / 'CLAUDE.md') exists not.
 	self assert: (aDirectory / '.claude' / 'rules' / 'workbench.md') exists.
 	self
-		assert: (((GtLAtomicFile on: aDirectory / '.claude' / 'settings.local.json') readJson
+		assert: (((GtLCanonicalJson readFile: aDirectory / '.claude' / 'settings.local.json')
 				at: 'env') at: 'AWS_PROFILE')
 		equals: 'gt-dev'.
 	self
@@ -284,7 +284,7 @@ GtLWorkbenchWorkerExportExamples >> workbenchAgentFolderGetsTheProfilesParts [
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> workbenchAgentFolderKeepsEditedPartsAndDropsRemovedOnes [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 serving the workbench tools again keeps a part''s file of the workbench agent''s folder that the user changed, and the workbench tools service''s Agent folder view says so; the file of a part dropped from the profile goes when it is as the workbench wrote it'>
+	<gtLRequirement: 'agent-workbench/request-9.5 serving the workbench MCP tools again keeps a part''s file of the workbench agent''s folder that the user changed, and the workbench MCP tools service''s Agent folder view says so; the file of a part dropped from the profile goes when it is as the workbench wrote it'>
 	| aWorkbench aDirectory anEdited aTemplate aNote |
 	aWorkbench := self workbenchAgentFolderGetsTheProfilesParts.
 	aDirectory := aWorkbench workbenchAgentFolder.
@@ -316,12 +316,12 @@ GtLWorkbenchWorkerExportExamples >> workbenchAgentWithTheFolderDeliveryEnablesIt
 	aDirectory := aWorkbench workbenchAgentFolder.
 	aLocal := aDirectory / '.claude' / 'settings.local.json'.
 	self
-		assert: ((GtLAtomicFile on: aLocal) readJson includesKey: 'enabledMcpjsonServers') not.
+		assert: ((GtLCanonicalJson readFile: aLocal) includesKey: 'enabledMcpjsonServers') not.
 	aWorkbench workbenchAgent profile template agentKind
 		mcpDelivery: GtLFolderMcpDelivery new.
 	aWorkbench workbenchAgent prepareFolderForMcpPort: 8399.
 	self
-		assert: ((GtLAtomicFile on: aLocal) readJson at: 'enabledMcpjsonServers') asArray
+		assert: ((GtLCanonicalJson readFile: aLocal) at: 'enabledMcpjsonServers') asArray
 		equals: #('workbench').
 	self
 		assert: ((aWorkbench workbenchAgent
@@ -333,10 +333,10 @@ GtLWorkbenchWorkerExportExamples >> workbenchAgentWithTheFolderDeliveryEnablesIt
 { #category : 'examples' }
 GtLWorkbenchWorkerExportExamples >> workersWithOneServerNameAreRefused [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.5 workers whose MCP servers have one name (a worker profile without <port> in its serverName) would share one sub-agent file: the sub-agent export refuses them with the reason and writes nothing'>
+	<gtLRequirement: 'agent-workbench/request-9.5 workers whose MCP servers have one name (a worker profile without <port> in its serverName) would share one subagent file: the subagent export refuses them with the reason and writes nothing'>
 	| aWorkbench aTemplate anOrchestrator anExport anError |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings maxRunningImages: 2.
+	aWorkbench settings at: #maxRunningImages put: 2.
 	aTemplate := GtLWorkbenchProfile
 			workerTemplateFrom: GtLWorkbenchExamples new fakeInstallationSource.
 	(aTemplate services detect: [ :each | each isMcp ]) options
@@ -356,7 +356,7 @@ GtLWorkbenchWorkerExportExamples >> workersWithOneServerNameAreRefused [
 		nil ] on: Error do: [ :each | each ].
 	self
 		assert: anError messageText
-		equals: 'the workers'' MCP servers share the name worker: give the worker profile a server name with <port> (serverName), so each worker gets its own sub-agent'.
+		equals: 'the workers'' MCP servers share the name worker: give the worker profile a server name with <port> (serverName), so each worker gets its own subagent'.
 	self assert: (anExport agentFolder directory / '.claude' / 'agents') exists not.
 	^ anOrchestrator
 ]
@@ -369,12 +369,13 @@ GtLWorkbenchWorkerExportExamples >> writeOwnRulesInto: anAgentFolder [
 	aRules := (anAgentFolder directory / '.claude' / 'rules') ensureCreateDirectory
 			/ 'project.md'.
 	(GtLAtomicFile on: aRules) write: '# Project rules'.
-	(GtLAtomicFile on: anAgentFolder directory / '.claude' / 'settings.json')
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'permissions'
 					put: (OrderedDictionary new
 							at: 'allow' put: #('Bash(git status)');
 							yourself);
-				yourself).
+				yourself)
+		toFile: anAgentFolder directory / '.claude' / 'settings.json'.
 	^ aRules
 ]

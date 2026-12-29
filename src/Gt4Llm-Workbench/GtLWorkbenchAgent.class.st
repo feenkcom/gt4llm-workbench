@@ -1,11 +1,10 @@
 "
-I am the workbench agent: the Claude Code a user opens from the workbench to control its work sessions through the workbench tools.
+I am the workbench agent: the Claude Code a user opens from the workbench to control its work sessions through the workbench MCP tools.
 
-I run in my own folder ({{gtMethod:GtLWorkbench>>#workbenchAgentFolder}}), whose .mcp.json points at the port of the workbench tools server ({{gtClass:GtLWorkbenchToolsService}}); the folder keeps no conversation state of mine. I take my agent, environment and terminal from the first profile made for me ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}: Claude Code, started from a wrapper script), and I start from a wrapper script ({{gtClass:GtLAgentWrapperScript}}) as a work session's agent does. My instructions ({{gtMethod:GtLWorkbenchAgent>>#purposeInstructions}}) tell me to use the tools only when the user asks: to create work sessions (sub-agents in images of their own), or to inspect or debug them, never on my own initiative.
-
-- {{gtMethod:GtLWorkbenchAgent>>#prepareFolderForMcpPort:}}, sent at every Serve, writes my instructions as .claude/rules/workbench.md, generated from the tools so that they never name a tool that does not exist ({{gtMethod:GtLWorkbenchAgent>>#instructions}}), my server in .mcp.json, the skills of the workbench's skill pages, and the Claude settings and configuration parts of my profile ({{gtMethod:GtLWorkbenchAgent>>#configureFolderIn:for:}}). It keeps the user's own CLAUDE.md, other servers and edited files; while my agent could not run with them, it writes no settings and no parts.
-- {{gtMethod:GtLWorkbenchAgent>>#openWithPrompt:}} opens me in a terminal (the workbench's action Open the workbench agent); {{gtMethod:GtLWorkbenchAgent>>#refusalReason}} says why I cannot open: the tools are not served, no profile is made for me, or my setup has problems.
-- {{gtMethod:GtLWorkbenchAgent>>#claudeLogin}} answers the login of my Claude folder (its open runs /login in a terminal) when its Claude settings offer one (not with Bedrock); {{gtMethod:GtLWorkbenchAgent>>#claudeLoginRefusal}} says why not.
+I run in my own folder ({{gtMethod:GtLWorkbench>>#workbenchAgentFolder}}), whose .mcp.json points at the port of the workbench MCP tools server ({{gtClass:GtLWorkbenchMcpToolsService}}). I take my agent, environment and terminal from the first profile that runs Claude Code in a terminal ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}), and start from a wrapper script ({{gtClass:GtLAgentWrapperScript}}) as a work session's agent does. My instructions tell me to use the tools only when the user asks: to create work sessions (subagents in images of their own), or to inspect or debug them, never on my own initiative ({{gtMethod:GtLWorkbenchAgent>>#purposeInstructions}}).
+- {{gtMethod:GtLWorkbenchAgent>>#prepareFolderForMcpPort:}}, sent at every Serve, writes my instructions as .claude/rules/workbench.md, generated from the tools so that they never name a tool that does not exist ({{gtMethod:GtLWorkbenchAgent>>#instructions}}), my server in .mcp.json, the skills of the workbench's skill pages, and my profile's Claude settings and configuration parts ({{gtMethod:GtLWorkbenchAgent>>#configureFolderIn:for:}}). It keeps the user's own CLAUDE.md, other servers and edited files, and writes no settings and no parts while my profile has problems.
+- {{gtMethod:GtLWorkbenchAgent>>#openWithPrompt:}} opens me in a terminal; {{gtMethod:GtLWorkbenchAgent>>#refusalReason}} says why I cannot open: the tools are not served, no profile runs Claude Code in a terminal, or my setup has problems.
+- {{gtMethod:GtLWorkbenchAgent>>#claudeLogin}} answers the login of my Claude folder when my Claude settings offer one (not with Bedrock); {{gtMethod:GtLWorkbenchAgent>>#claudeLoginRefusal}} says why not.
 "
 Class {
 	#name : 'GtLWorkbenchAgent',
@@ -13,9 +12,9 @@ Class {
 	#instVars : [
 		'workbench'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'accessing' }
@@ -27,9 +26,9 @@ GtLWorkbenchAgent class >> partsGroupName [
 
 { #category : 'accessing' }
 GtLWorkbenchAgent class >> skillDescription [
-	"How Claude decides to load a skill page of the workbench agent: only on the user's explicit request, since the workbench is not the usual way to make sub-agents."
+	"How Claude decides to load a skill page of the workbench agent: only on the user's explicit request, since the workbench is not the usual way to make subagents."
 
-	^ 'Controls the Agent Workbench of this GT image through its workbench MCP tools: create work sessions (each with its own GT image and agent), give them prompts, wait for them and read their answers, stop and delete them, and inspect or debug them. Use it only when the user explicitly asks to use the Agent Workbench, for example to create work sessions or sub-agents in their own GT images, or to inspect or debug work sessions. It is not the normal way to create sub-agents: without such a request, use your usual sub-agents.'
+	^ 'Controls the Agent Workbench of this GT image through its workbench MCP tools: create work sessions (each with its own GT image and agent), give them prompts, wait for them and read their answers, stop and delete them, and inspect or debug them. Use it only when the user explicitly asks to use the Agent Workbench, for example to create work sessions or subagents in their own GT images, or to inspect or debug work sessions. It is not the normal way to create subagents: without such a request, use your usual subagents.'
 ]
 
 { #category : 'accessing' }
@@ -49,7 +48,7 @@ GtLWorkbenchAgent >> agentEnvironmentFileFor: aSpec [
 	^ (GtLAgentEnvironmentFile
 		file: workbench privateDirectory / 'workbench-agent.env'
 		variables: (workbench resolvedAgentEnvironmentFor: aSpec))
-		shell: workbench environment host shell;
+		shell: workbench system host shell;
 		yourself
 ]
 
@@ -86,7 +85,7 @@ GtLWorkbenchAgent >> configureFolderIn: anAgentFolder [
 
 { #category : 'actions' }
 GtLWorkbenchAgent >> configureFolderIn: anAgentFolder for: aSpec [
-	"The skills of the workbench's skill pages, whatever the profile. The folder's Claude settings get what the agent kind of aSpec writes there, such as the Bedrock settings, and the name of the workbench tools server when its MCP delivery reads it from the folder's .mcp.json. The files of the profile's configuration parts (sub-agents, rules, a client's parts; not its instructions: the workbench agent has its own) are the group profileParts: one of a part dropped from the profile goes when unchanged, and one the user changed is kept. No settings and no parts while the agent could not run with them, so that Claude started there by hand is not sent to a provider it cannot reach."
+	"The skills of the workbench's skill pages, whatever the profile. The folder's Claude settings get what the agent kind of aSpec writes there, such as the Bedrock settings, and the name of the workbench MCP tools server when its MCP delivery reads it from the folder's .mcp.json. The files of the profile's configuration parts (subagents, rules, a client's parts; not its instructions: the workbench agent has its own) are the group profileParts: one of a part dropped from the profile goes when unchanged, and one the user changed is kept. No settings and no parts while the agent could not run with them, so that Claude started there by hand is not sent to a provider it cannot reach."
 
 	self writeSkillsIn: anAgentFolder.
 	(self problemsWith: aSpec) ifNotEmpty: [ ^ anAgentFolder ].
@@ -110,20 +109,34 @@ GtLWorkbenchAgent >> directory [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchAgent >> environment [
-	"A terminal opens the workbench agent as it opens a work session's: in the workbench's environment."
-
-	^ workbench environment
-]
-
-{ #category : 'accessing' }
 GtLWorkbenchAgent >> folder [
 	^ workbench workbenchAgentFolder
 ]
 
+{ #category : 'views' }
+GtLWorkbenchAgent >> gtAgentFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Agent';
+		priority: 5;
+		question: 'Where does the workbench agent run, which instructions, skills and MCP server does it get, from which profile, and can it be opened now?';
+		items: [ {'Folder' -> self directory.
+				'Instructions' -> self instructionsPath.
+				'Skills' -> self skillParts.
+				'MCP server' -> self serverName.
+				'Profile' -> self profile.
+				'Opens now'
+					-> (self refusalReason ifNil: [ 'yes' ] ifNotNil: [ :aReason | 'no: ' , aReason ])} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
+]
+
 { #category : 'accessing' }
 GtLWorkbenchAgent >> instructions [
-	"Generated from the tools the workbench tools server serves, so the instructions never name a tool that does not exist."
+	"Generated from the tools the workbench MCP tools server serves, so the instructions never name a tool that does not exist."
 
 	^ String
 		streamContents: [ :aStream | 
@@ -133,13 +146,13 @@ GtLWorkbenchAgent >> instructions [
 				cr;
 				nextPutAll: 'You control the Agent Workbench of this GT image through the MCP server `';
 				nextPutAll: self serverName;
-				nextPutAll: '`. Each work session has its own GT image and agent. Every tool answers an outcome; a refusal (busy, not allowed in this state, capacity, ...) is an error with the reason.';
+				nextPutAll: '`. Each work session has its own GT image and agent. Every tool answers an outcome; a refusal (busy, not allowed in this state, running limit, ...) is an error with the reason.';
 				cr;
 				cr;
 				nextPutAll: self purposeInstructions;
 				cr;
 				cr.
-			(GtLWorkbenchTool allFor: workbench)
+			(GtLWorkbenchMcpTool allFor: workbench)
 				do: [ :each | 
 					aStream
 						nextPutAll: '- `';
@@ -182,7 +195,8 @@ GtLWorkbenchAgent >> isInstructionsFileEditedIn: anAgentFolder [
 	aFile := anAgentFolder directory resolveString: self instructionsPath.
 	aFile exists ifFalse: [ ^ false ].
 	aDigest := anAgentFolder ownedFiles at: self instructionsPath ifAbsent: [ nil ].
-	^ aDigest isNil or: [ (GtLAtomicFile digestOf: aFile contents) ~= aDigest ]
+	^ aDigest isNil
+		or: [ (GtLCanonicalJson digestOfText: aFile contents) ~= aDigest ]
 ]
 
 { #category : 'actions' }
@@ -195,17 +209,17 @@ GtLWorkbenchAgent >> openWithPrompt: aString [
 	| aSpec |
 	self refusalReason ifNotNil: [ :aReason | ^ self error: aReason ].
 	aSpec := self spec.
-	workbench environment host ensureFolder: self folder / 'logs'.
+	workbench system host ensureFolder: self folder / 'logs'.
 	(self configureFolderIn: (GtLAgentFolder directory: self folder) for: aSpec)
 		saveManifest.
-	workbench environment host write: aString to: self promptFile.
+	workbench system host write: aString to: self promptFile.
 	(self agentEnvironmentFileFor: aSpec) write.
-	workbench environment host
+	workbench system host
 		write: (self wrapperOf: aSpec withPrompt: aString notEmpty)
 		to: self wrapperFile.
-	^ workbench environment host processes
+	^ workbench system host processes
 		spawnDetached: ((aSpec terminalApplication
-				ifNil: [ workbench environment host defaultTerminalApplication ])
+				ifNil: [ workbench system host defaultTerminalApplication ])
 				commandToOpen: self wrapperFile
 				titled: 'Workbench agent'
 				colored: nil
@@ -214,11 +228,11 @@ GtLWorkbenchAgent >> openWithPrompt: aString [
 
 { #category : 'actions' }
 GtLWorkbenchAgent >> prepareFolderForMcpPort: aPort [
-	"My folder: outside the root, the same configuration files as a work session's agent folder, with the workbench tools server, whose tools launch, list and shut down work sessions, and the Claude settings of my setup. The instructions are a rules file: the user's CLAUDE.md and the user's edits of that file are kept."
+	"My folder: outside the root, the same configuration files as a work session's agent folder, with the workbench MCP tools server, whose tools launch, list and shut down work sessions, and the Claude settings of my setup. The instructions are a rules file: the user's CLAUDE.md and the user's edits of that file are kept."
 
 	| aFolder |
 	aFolder := GtLAgentFolder
-			directory: (workbench environment host ensureFolder: self folder).
+			directory: (workbench system host ensureFolder: self folder).
 	(self isInstructionsFileEditedIn: aFolder)
 		ifFalse: [ aFolder writeOwnedFile: self instructionsPath contents: self instructions ].
 	aFolder
@@ -267,7 +281,7 @@ GtLWorkbenchAgent >> promptFile [
 
 { #category : 'accessing' }
 GtLWorkbenchAgent >> purposeInstructions [
-	^ 'You control the Agent Workbench through these tools when the user asks you to: to create work sessions or sub-agents in their own images, or to inspect or debug them. Do not create work sessions on your own initiative.'
+	^ 'You control the Agent Workbench through these tools when the user asks you to: to create work sessions or subagents in their own images, or to inspect or debug them. Do not create work sessions on your own initiative.'
 		, (workbench settings workbenchAgentSkillPages
 				ifEmpty: [ '' ]
 				ifNotEmpty: [ ' The skills of this folder (.claude/skills) teach how: use them whenever you act on work sessions.' ])
@@ -275,8 +289,8 @@ GtLWorkbenchAgent >> purposeInstructions [
 
 { #category : 'testing' }
 GtLWorkbenchAgent >> refusalReason [
-	workbench workbenchToolsService isRunning
-		ifFalse: [ ^ 'serve the workbench tools first: the agent''s .mcp.json points at their port' ].
+	workbench workbenchMcpToolsService isRunning
+		ifFalse: [ ^ 'serve the workbench MCP tools first: the agent''s .mcp.json points at their port' ].
 	self profile
 		ifNil: [ ^ 'no Claude-in-Terminal profile to take the agent from' ].
 	(self problemsWith: self spec)
@@ -286,7 +300,7 @@ GtLWorkbenchAgent >> refusalReason [
 
 { #category : 'accessing' }
 GtLWorkbenchAgent >> serverName [
-	"The name I see the workbench tools by, in my folder's .mcp.json."
+	"The name I see the workbench MCP tools by, in my folder's .mcp.json."
 
 	^ 'workbench'
 ]
@@ -304,7 +318,7 @@ GtLWorkbenchAgent >> skillParts [
 
 { #category : 'accessing' }
 GtLWorkbenchAgent >> skillsNoteOf: anAgentFolder [
-	"What the workbench agent folder holds of each skill page, for the workbench tools service's Agent folder view."
+	"What the workbench agent folder holds of each skill page, for the workbench MCP tools service's Agent folder view."
 
 	| theEdited |
 	theEdited := (anAgentFolder groupNamed: self class skillsGroupName)
@@ -330,9 +344,16 @@ GtLWorkbenchAgent >> spec [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchAgent >> system [
+	"A terminal opens the workbench agent as it opens a work session's: with the workbench system."
+
+	^ workbench system
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchAgent >> wrapperFile [
 	^ self folder
-		/ ('launch-workbench-agent' , workbench environment host shell wrapperExtension)
+		/ ('launch-workbench-agent' , workbench system host shell wrapperExtension)
 ]
 
 { #category : 'private' }
@@ -343,11 +364,11 @@ GtLWorkbenchAgent >> wrapperOf: aSpec withPrompt: aBoolean [
 { #category : 'private' }
 GtLWorkbenchAgent >> wrapperScriptOf: aSpec withPrompt: aBoolean [
 	| aShell |
-	aShell := workbench environment host shell.
+	aShell := workbench system host shell.
 	^ (GtLAgentWrapperScript
 		folder: self folder
 		environmentFile: (self agentEnvironmentFileFor: aSpec)
-		inheritedEnvironment: workbench environment inheritedEnvironment
+		inheritedEnvironment: workbench system inheritedEnvironment
 		commandLine: (aSpec agentKind
 				freshCommandLineWithMcpConfiguration: self folder / '.mcp.json'
 				prompt: (aBoolean ifTrue: [ self promptFile ] ifFalse: [ nil ])

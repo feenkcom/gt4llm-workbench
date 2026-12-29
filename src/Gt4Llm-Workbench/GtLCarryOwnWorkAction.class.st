@@ -28,30 +28,23 @@ GtLCarryOwnWorkAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLCarryOwnWorkAction class >> parameters [
-	^ {GtLParameter named: #file kind: #string}
+	^ {GtLActionParameter named: #file kind: #string}
 ]
 
 { #category : 'running' }
-GtLCarryOwnWorkAction >> checkIn: aStep [
+GtLCarryOwnWorkAction >> checkIn: aContext [
 	"My file is named by my operation, so a record of it is my own carry, done once it is also there."
 
 	| aDirectory aName |
-	aDirectory := (self workSessionIn: aStep) directory.
+	aDirectory := (self workSessionIn: aContext) directory.
 	aName := self at: #file.
 	((GtLSentChanges in: aDirectory) includes: aName)
 		ifTrue: [ (aDirectory / 'changes' / aName) exists
-				ifTrue: [ ^ GtLCheck
+				ifTrue: [ ^ GtLCheckResult
 						satisfied: 'changes/sent.json records ' , aName , ' already, and the file is there' ].
-			^ GtLCheck
+			^ GtLCheckResult
 				needed: 'changes/sent.json records ' , aName , ', but the file is not there' ].
-	^ GtLCheck needed: 'changes/sent.json does not record ' , aName
-]
-
-{ #category : 'running' }
-GtLCarryOwnWorkAction >> compensationIn: aStep [
-	"Forgets my file and its record; whether the replay step goes is decided when the undo runs (GtLForgetCarriedWorkAction>>#removesReplayStepOf:)."
-
-	^ GtLForgetCarriedWorkAction file: (self at: #file)
+	^ GtLCheckResult needed: 'changes/sent.json does not record ' , aName
 ]
 
 { #category : 'accessing' }
@@ -65,10 +58,17 @@ GtLCarryOwnWorkAction >> label [
 ]
 
 { #category : 'running' }
-GtLCarryOwnWorkAction >> performIn: aStep [
-	"Before the swap a failure, a cancel or an Undo forgets the carried file again (compensationIn:); after it, the file is the only copy of the session's work in the new image."
+GtLCarryOwnWorkAction >> performIn: aContext [
+	"Before the swap a failure, a cancel or an Undo forgets the carried file again (undoActionIn:); after it, the file is the only copy of the session's work in the new image."
 
 	(GtLCarriedWork
-		workSession: (self workSessionIn: aStep)
-		fileNamed: (self at: #file)) carry: aStep
+		workSession: (self workSessionIn: aContext)
+		fileNamed: (self at: #file)) carry: aContext
+]
+
+{ #category : 'running' }
+GtLCarryOwnWorkAction >> undoActionIn: aContext [
+	"Forgets my file and its record; whether the replay step goes is decided when the undo runs (GtLForgetCarriedWorkAction>>#removesReplayStepOf:)."
+
+	^ GtLForgetCarriedWorkAction file: (self at: #file)
 ]

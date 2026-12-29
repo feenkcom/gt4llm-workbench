@@ -1,23 +1,9 @@
 "
-I test the host ({{gtClass:GtLHost}}), the one place where code meets the operating system.
+I show what the host ({{gtClass:GtLHost}}) and its services do on each system: what a system builds and refuses, how it renders one intent as its own command, and how processes and files are read and changed.
 
-The examples check what each system builds and refuses, how it renders an intent, and what its processes and files services do.
+The main scenarios: one rule refuses what a system has not built ({{gtMethod:GtLHostExamples>>#windowsRefusesEveryIntentWithItsCapability}}); an unknown system is never POSIX ({{gtMethod:GtLHostExamples>>#unknownSystemIsNeverTreatedAsPosix}}); each system renders an intent as its own command ({{gtMethod:GtLHostExamples>>#eachHostRendersTheSameIntentAsItsOwnCommand}}); a read-only host refuses every change ({{gtMethod:GtLHostExamples>>#aReadOnlyHostRefusesEveryChange}}); a reused pid is another process ({{gtMethod:GtLHostExamples>>#aReusedPidIsAnotherProcess}}); a detached process has a process group of its own and inherits no descriptor ({{gtMethod:GtLHostExamples>>#aDetachedProcessHasAProcessGroupOfItsOwn}}); a process that only holds an image file is no image process ({{gtMethod:GtLHostExamples>>#spotlightHoldingANewImageIsNoImageProcess}}). Others cover deletes, resource keys, checksums, shell quoting and Linux's /proc.
 
-They cover:
-- refusals: one rule refuses what a system has not built and names the intent, the system and the capability; Windows and an unknown system refuse every intent that needs one ({{gtMethod:GtLHostExamples>>#windowsRefusesEveryIntentWithItsCapability}})
-- detection: the host of this machine is detected once per image start, never as a consumer's subclass, and an unknown system is never treated as POSIX ({{gtMethod:GtLHostExamples>>#unknownSystemIsNeverTreatedAsPosix}})
-- rendering: each system renders the same intent as its own command, as ditto on macOS and bsdtar or unzip on Linux ({{gtMethod:GtLHostExamples>>#eachHostRendersTheSameIntentAsItsOwnCommand}})
-- naming: each system names its VM, its release assets and its clone and checksum commands ({{gtMethod:GtLHostExamples>>#macOSAndLinuxNameTheirFilesAndCommands}})
-- the shell: it quotes every word as one, and its lines run under dash
-- the gate: a read-only host refuses every change of the host and of its services, and no effect of a service skips the gate ({{gtMethod:GtLHostExamples>>#aReadOnlyHostRefusesEveryChange}})
-- identities: a process is its pid and its start time, read the same under any locale, so a reused pid is another process ({{gtMethod:GtLHostExamples>>#aReusedPidIsAnotherProcess}})
-- signals: a tree is signalled only while its root is the process it names, a stop never lists the image's own process group, and a ps that fails is an error, not a gone process
-- detached processes: each has a process group of its own and inherits no descriptor opened during its spawn ({{gtMethod:GtLHostExamples>>#aDetachedProcessHasAProcessGroupOfItsOwn}})
-- image processes: a process that only has an image file open, as Spotlight has a fresh copy, is none ({{gtMethod:GtLHostExamples>>#spotlightHoldingANewImageIsNoImageProcess}})
-- Linux: processes and their groups are read from /proc
-- files: resource keys are real paths, case-folded where the file system is not case sensitive; a delete removes a dangling link itself and says why when it fails; a private folder is closed to other accounts
-
-Linux and Windows run on fake hosts ({{gtClass:GtLFakeHost}}), with a Linux /proc in a memory file system. The examples of what only a real system does run on this machine's host, with short shell commands and in temporary folders, and return early where that host is not POSIX.
+Linux and Windows run on fake hosts ({{gtClass:GtLFakeHost}}), with a Linux /proc in a memory file system; what only a real system does runs on this machine's host in temporary folders, and returns early where that host is not POSIX.
 
 {{gtExample:GtLHostExamples>>#windowsRefusesEveryIntentWithItsCapability|codeExpanded=false|previewExpanded=true|previewHeight=300}}
 "
@@ -176,9 +162,9 @@ GtLHostExamples >> aDetachedProcessStartsUnderDash [
 ]
 
 { #category : 'examples' }
-GtLHostExamples >> aFakeHostPlaysTheCloneOfAFolderToANewPath [
+GtLHostExamples >> aFakeHostPlaysTheCloneOfEntriesIntoAFolder [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 the fake host plays the files service''s clone of a folder to a path where nothing is yet as cp -R does: the new folder is a copy of the source'>
+	<gtLRequirement: 'agent-workbench/rule-14 the fake host plays the files service''s clone of entries into a folder as cp -R does: each entry is copied under its own name'>
 	| aHost aSource aTarget anExit |
 	aHost := GtLFakeHost
 			on: GtLHost macOS
@@ -187,11 +173,12 @@ GtLHostExamples >> aFakeHostPlaysTheCloneOfAFolderToANewPath [
 					yourself).
 	aSource := aHost fileSystem root / 'gt-1'.
 	(aSource / 'bin') ensureCreateDirectory.
-	(aSource / 'bin' / 'vm') writeStreamDo: [ :aStream | aStream nextPutAll: 'the vm' ].
-	aTarget := aHost fileSystem root / 'gt-1-copy'.
+	aSource / 'bin' / 'vm'
+		writeStreamDo: [ :aStream | aStream nextPutAll: 'the vm' ].
+	aTarget := (aHost fileSystem root / 'gt-1-copy') ensureCreateDirectory.
 	anExit := aHost fileSystem root / 'clone.exit'.
 	aHost
-		startLong: (aHost files cloneCommandOf: aSource to: aTarget)
+		startLong: (aHost files cloneCommandOfEntries: {aSource / 'bin'} into: aTarget)
 		exitCodeFile: anExit.
 	self assert: anExit contents equals: '0'.
 	self assert: (aTarget / 'bin' / 'vm') contents equals: 'the vm'.
@@ -274,6 +261,20 @@ GtLHostExamples >> aFileOpenedDuringASpawnDoesNotLeakIntoTheDetachedProcess [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aPidAboveTheLargestIsNoProcess [
+	"A pid above the largest one macOS gives names no process: ps refuses it as too large, and its identity is none, as a pid that no process has now. So a lock whose owner names such a pid is stale. On another system the example only answers its processes."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-10 a pid no process can have is a process that is gone, not a ps that fails'>
+	| aProcesses |
+	aProcesses := GtLHost current processes.
+	aProcesses class == GtLPosixProcesses ifFalse: [ ^ aProcesses ].
+	self assert: (aProcesses identityOf: aProcesses largestPid + 1) isNil.
+	self assert: (aProcesses identityOf: 999999) isNil.
+	^ aProcesses
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aPrivateFolderIsClosedToOtherAccounts [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-27 the folder of the files with secret values (the agent environment files) is closed to other accounts (0700), and no secret is written below a folder that another account may change, as one made first by another account in a shared temporary folder (on the real disk)'>
@@ -347,7 +348,7 @@ GtLHostExamples >> aReadOnlyHostRefusesEveryChange [
 	"A signal by the pid alone is tried with a pid above the limit of every system, so a gate that let it through would reach no process."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 planning, checks and previews get a read-only copy of the host: it reads as the host reads and signals GtLSideEffectWhilePlanning on every change of the host and of its services (commands, spawns, long commands, signals, terminations, file changes), also through the host''s processes service; only a reading tool (ps, lsof, df, a checksum) runs on it as a query; the host itself still changes, and its services keep it as their host'>
+	<gtLRequirement: 'agent-workbench/request-9.7 planning, checks and previews get a read-only copy of the host: it reads as the host reads and signals GtLReadOnlyHostRefusal on every change of the host and of its services (commands, spawns, long commands, signals, terminations, file changes), also through the host''s processes service; only a reading tool (ps, lsof, df, a checksum) runs on it as a query; the host itself still changes, and its services keep it as their host'>
 	| aHost aReadOnly aLocation theRefused aProcessService |
 	aHost := self fakeMacHost.
 	aHost processes.
@@ -375,15 +376,14 @@ GtLHostExamples >> aReadOnlyHostRefusesEveryChange [
 								, anAssociation key printString , ' ran on a read-only host' ].
 					theRefused add: anAssociation key class name , '>>' , anAssociation value ] ].
 	self
-		assert: (#('GtLPosixProcesses>>runShort:' 'GtLPosixProcesses>>spawnDetached:' 'GtLPosixProcesses>>startLong:exitCodeFile:' 'GtLPosixProcesses>>signal:pid:' 'GtLPosixProcesses>>signal:treeOf:' 'GtLPosixProcesses>>signal:identity:' 'GtLPosixProcesses>>terminate:waiter:timeout:' 'GtLLinuxProcesses>>runShort:' 'GtLFakeProcesses>>spawnDetached:' 'GtLFakeHost>>writeJson:to:' 'GtLFakeHost>>download:to:' 'GtLMacHost>>deleteTree:')
+		assert: (#('GtLPosixProcesses>>runShort:' 'GtLPosixProcesses>>spawnDetached:' 'GtLPosixProcesses>>startLong:exitCodeFile:' 'GtLPosixProcesses>>signal:treeOf:' 'GtLPosixProcesses>>signal:identity:' 'GtLPosixProcesses>>terminate:poller:timeout:' 'GtLLinuxProcesses>>runShort:' 'GtLFakeProcesses>>spawnDetached:' 'GtLFakeHost>>writeJson:to:' 'GtLFakeHost>>download:to:' 'GtLMacHost>>deleteTree:')
 				difference: theRefused) isEmpty.
 	aProcessService := GtLHost macOS asReadOnly processes.
 	self
 		assert: ({[ aProcessService
 					runShort: (GtLCommand executable: '/usr/bin/touch' arguments: #('/tmp/gtl-read-only')) ].
 				[ aProcessService
-					spawnDetached: (GtLCommand executable: '/usr/bin/true' arguments: #()) ].
-				[ aProcessService signal: 'TERM' pid: 2147483647 ]}
+					spawnDetached: (GtLCommand executable: '/usr/bin/true' arguments: #()) ]}
 				allSatisfy: [ :each | self isRefused: each ]).
 	self
 		assert: (self
@@ -394,8 +394,9 @@ GtLHostExamples >> aReadOnlyHostRefusesEveryChange [
 				isRefused: [ aReadOnly processes
 						query: (GtLCommand executable: '/bin/ps' arguments: #('-A')) ]) not.
 	self
-		assert: ({[ aReadOnly spawn: 'an image' ].
-				[ aReadOnly kill: (aHost spawn: 'an agent') ].
+		assert: ({[ aReadOnly spawn: (GtLCommand executable: 'gt' arguments: #()) ].
+				[ aReadOnly
+					kill: (aHost spawn: (GtLCommand executable: 'agent' arguments: #())) ].
 				[ aReadOnly run: (GtLCommand executable: '/usr/bin/true' arguments: #()) ]}
 				allSatisfy: [ :each | self isRefused: each ]).
 	self
@@ -405,6 +406,43 @@ GtLHostExamples >> aReadOnlyHostRefusesEveryChange [
 	self assert: ((aReadOnly readJson: aLocation) at: 'a') equals: 1.
 	self assert: self effectsWithoutTheGate isEmpty.
 	^ theRefused asSet asSortedCollection asArray
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aReadingToolWithATimeoutRunsInTheReadingLocaleToo [
+	"A reading tool that may take a while (query:timeout:, as du of a large tree) runs in the reading locale as a short one (query:) does: ps's start time reads the same through both while the image has the locale of another language (on the real host)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-10 a reading tool''s output reads the same whatever locale and time zone the image runs in: it runs in the C locale and in UTC, with or without a timeout'>
+	| aProcesses aCommand theValues thePrevious aShort aLong |
+	aProcesses := GtLHost current processes.
+	(aProcesses readingCommandOf: (GtLCommand executable: '/bin/ps' arguments: #()))
+		environment isEmpty ifTrue: [ ^ aProcesses ].
+	aCommand := GtLCommand
+			executable: '/bin/ps'
+			arguments: {'-o'.
+					'lstart='.
+					'-p'.
+					aProcesses currentProcessId printString}.
+	theValues := {'LC_ALL' -> 'de_DE.UTF-8'.
+			'LANG' -> 'de_DE.UTF-8'.
+			'LC_TIME' -> 'de_DE.UTF-8'}.
+	thePrevious := theValues
+			collect: [ :each | each key -> (OSEnvironment current at: each key ifAbsent: [ nil ]) ].
+	[ theValues
+		do: [ :each | OSEnvironment current setEnv: each key value: each value ].
+	aShort := (aProcesses query: aCommand) output trimBoth.
+	aLong := (aProcesses query: aCommand timeout: 10 seconds) output trimBoth ]
+		ensure: [ thePrevious
+				do: [ :each | 
+					[ each value
+						ifNil: [ OSEnvironment current unsetEnv: each key ]
+						ifNotNil: [ OSEnvironment current setEnv: each key value: each value ] ]
+						on: Error
+						do: [ :anError | anError return: nil ] ] ].
+	self assert: aShort notEmpty.
+	self assert: aLong equals: aShort.
+	^ aLong
 ]
 
 { #category : 'examples' }
@@ -438,7 +476,7 @@ GtLHostExamples >> aReusedPidIsAnotherProcess [
 	<gtLRequirement: 'agent-workbench/rule-10 a process is its pid and its start time: once the OS gives the pid to another process, the identity that was owned is no longer alive, and the host finds no process for it'>
 	| aHost aProcess anIdentity anOther |
 	aHost := self fakeMacHost.
-	aProcess := aHost spawn: 'an agent image'.
+	aProcess := aHost processes spawnNamed: 'an agent image'.
 	anIdentity := aProcess asProcessIdentity.
 	self assert: (aHost isAlive: aProcess).
 	self
@@ -447,26 +485,30 @@ GtLHostExamples >> aReusedPidIsAnotherProcess [
 	anOther := aHost reusePid: aProcess pid name: 'another program'.
 	self assert: anOther pid equals: aProcess pid.
 	self assert: anOther startTime ~= aProcess startTime.
-	self assert: (aHost processWithPid: aProcess pid startTime: aProcess startTime) isNil.
+	self
+		assert: (aHost processWithPid: aProcess pid startTime: aProcess startTime) isNil.
 	self assert: (anIdentity isAliveIn: aHost processes) not.
-	self assert: ((aHost processes identityOf: aProcess pid) isSameProcessAs: anIdentity) not.
-	self assert: (aHost currentProcessIdentity at: 'startTime') equals: aHost processes ownIdentity startTime.
-	self assert: (aHost currentProcessIdentity at: 'pid') equals: aHost processes ownIdentity pid.
-	(GtLHostProcess identity: anOther asProcessIdentity name: anOther name host: aHost) kill.
+	self
+		assert: ((aHost processes identityOf: aProcess pid) isSameProcessAs: anIdentity) not.
+	aHost
+		kill: (GtLHostProcess
+				identity: anOther asProcessIdentity
+				name: anOther name
+				host: aHost).
 	self assert: anOther isAlive not.
 	^ aHost processes processes
 ]
 
 { #category : 'examples' }
 GtLHostExamples >> aStoredIdentityNeverListsAProcessGroup [
-	"Only the step that started a long command lists the process group its wrapper led (GtLOperationStep>>#stopTheGroupLeftBy:). An identity read back from a record is refused: once its process is gone, a group of that id may be another program's."
+	"Only the step that started a long command lists the process group its wrapper led (GtLStepContext>>#stopTheGroupLeftBy:). An identity read back from a record is refused: once its process is gone, a group of that id may be another program's."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 the process group a process led is listed only for a process the host started, never for a stored identity'>
 	| aHost aWrapper aChild aRefusal |
 	aHost := self fakeMacHost.
-	aWrapper := aHost spawn: 'a wrapper'.
-	aChild := (aHost spawn: 'its cp')
+	aWrapper := aHost processes spawnNamed: 'a wrapper'.
+	aChild := (aHost processes spawnNamed: 'its cp')
 			processGroup: aWrapper pid;
 			yourself.
 	self
@@ -487,15 +529,19 @@ GtLHostExamples >> aTreeIsSignalledOnlyWhileItsRootIsTheProcessItNames [
 	<gtLRequirement: 'agent-workbench/rule-10 a signal to a tree reaches each member by identity: once the root ended and the OS gave its pid to another process, neither that process nor its children get it'>
 	| aHost anOwned anIdentity aStranger aStrangersChild aLive aLiveChild |
 	aHost := self fakeMacHost.
-	anOwned := aHost spawn: 'an owned child'.
+	anOwned := aHost processes spawnNamed: 'an owned child'.
 	anIdentity := anOwned asProcessIdentity.
 	aStranger := aHost reusePid: anOwned pid name: 'another program'.
-	aStrangersChild := (aHost spawn: 'a child of the other program') parentPid: aStranger pid; yourself.
+	aStrangersChild := (aHost processes spawnNamed: 'a child of the other program')
+			parentPid: aStranger pid;
+			yourself.
 	aHost signal: 'TERM' treeOf: anIdentity.
 	self assert: aStranger signals isEmpty.
 	self assert: aStrangersChild signals isEmpty.
-	aLive := aHost spawn: 'a live process'.
-	aLiveChild := (aHost spawn: 'its child') parentPid: aLive pid; yourself.
+	aLive := aHost processes spawnNamed: 'a live process'.
+	aLiveChild := (aHost processes spawnNamed: 'its child')
+			parentPid: aLive pid;
+			yourself.
 	aHost signal: 'TERM' treeOf: aLive asProcessIdentity.
 	self assert: aLive signals asArray equals: #('TERM').
 	self assert: aLiveChild signals asArray equals: #('TERM').
@@ -587,16 +633,17 @@ GtLHostExamples >> changesOf: aHost [
 
 	| theChanges |
 	theChanges := OrderedCollection new.
-	({aHost} , (#(#processes #files #account #layout #agents #terminals #ports)
-			collect: [ :each | aHost perform: each ]))
+	{aHost}
+		, (#(#processes #files #account #layout #ports)
+				collect: [ :each | aHost perform: each ])
 		do: [ :aReceiver | 
 			((aReceiver class withAllSuperclasses
 				select: [ :each | self hostPackageNames includes: each package name ])
 				flatCollect: [ :each | each selectors ]) asSet
 				do: [ :aSelector | 
 					((#(#change:do: #change:with:do:) includes: aSelector) not
-						and: [ ((aReceiver class lookupSelector: aSelector) messages
-								includesAny: #(#change:do: #change:with:do:)) ])
+						and: [ (aReceiver class lookupSelector: aSelector) messages
+								includesAny: #(#change:do: #change:with:do:) ])
 						ifTrue: [ theChanges add: aReceiver -> aSelector ] ] ].
 	^ theChanges
 ]
@@ -604,12 +651,13 @@ GtLHostExamples >> changesOf: aHost [
 { #category : 'examples' }
 GtLHostExamples >> eachHostRendersTheSameIntentAsItsOwnCommand [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 steps ask the host for an intent, never a command: the same unpack is ditto on macOS and bsdtar on Linux (unzip where bsdtar is not installed; a checksum without sha256sum is read in the image), and Windows refuses it with its reason before anything happens'>
+	<gtLRequirement: 'agent-workbench/request-9.7 steps ask the host for an intent, never a command: the same unpack is ditto on macOS and bsdtar on Linux (unzip where bsdtar is not installed; a checksum is computed in the image on every system), and Windows refuses it with its reason before anything happens'>
 	| theHosts theNatives anArchive |
 	theHosts := {GtLFakeHost on: GtLHost macOS.
 			GtLFakeHost on: GtLHost linux.
 			GtLFakeHost on: GtLHost windows}.
-	anArchive := STONJSON toString: {'files' -> {'GlamorousToolkit.image' -> 'image'} asDictionary} asDictionary.
+	anArchive := STONJSON
+			toString: {'files' -> {'GlamorousToolkit.image' -> 'image'} asDictionary} asDictionary.
 	theNatives := theHosts
 			collect: [ :aHost | 
 				(aHost fileAt: (self location: 'downloads' path: 'gt.zip'))
@@ -617,7 +665,8 @@ GtLHostExamples >> eachHostRendersTheSameIntentAsItsOwnCommand [
 				[ aHost
 					unpack: (self location: 'downloads' path: 'gt.zip')
 					into: (self location: 'images' path: 'gt').
-				(aHost changes detect: [ :each | (each at: 'intent') = 'unpackArchive' ]) at: 'native' ]
+				(aHost changes detect: [ :each | (each at: 'intent') = 'unpackArchive' ])
+					at: 'native' ]
 					on: GtLHostRefusal
 					do: [ :aRefusal | aRefusal return: aRefusal messageText ] ].
 	self
@@ -630,13 +679,12 @@ GtLHostExamples >> eachHostRendersTheSameIntentAsItsOwnCommand [
 		assert: theNatives third
 		equals: 'Unpacking an archive is not built for Windows yet: it needs a shell and its commands'.
 	self assert: theHosts third changes isEmpty.
-	theHosts second
-		withoutProgram: '/usr/bin/bsdtar';
-		withoutProgram: '/usr/bin/sha256sum'.
+	theHosts second withoutProgram: '/usr/bin/bsdtar'.
 	self
 		assert: (theHosts second files
 				unpackCommandOf: (theHosts second fileAt: (self location: 'downloads' path: 'gt.zip'))
-				into: (theHosts second fileAt: (self location: 'images' path: 'gt2'))) commandString
+				into: (theHosts second fileAt: (self location: 'images' path: 'gt2')))
+				commandString
 		equals: '''/usr/bin/unzip'' ''-q'' ''-o'' ''/downloads/gt.zip'' ''-d'' ''/images/gt2'''.
 	theHosts second withoutProgram: '/usr/bin/unzip'.
 	self
@@ -646,14 +694,43 @@ GtLHostExamples >> eachHostRendersTheSameIntentAsItsOwnCommand [
 			nil ] on: Error do: [ :anError | anError messageText ])
 		equals: 'Unpacking an archive on Linux needs bsdtar or unzip: install one of them (the package libarchive-tools or unzip)'.
 	self
-		assert: (theHosts second files sha256Of: (theHosts second fileAt: (self location: 'downloads' path: 'gt.zip')))
+		assert: (theHosts second files
+				sha256Of: (theHosts second fileAt: (self location: 'downloads' path: 'gt.zip')))
 		equals: (SHA256 hashMessage: anArchive asByteArray) hex.
 	self assert: theHosts second processes commands isEmpty.
 	self
-		assert: ((theHosts first fileAt: (self location: 'images' path: 'gt/GlamorousToolkit.image'))
-				contents)
+		assert: (theHosts first
+				fileAt: (self location: 'images' path: 'gt/GlamorousToolkit.image'))
+				contents
 		equals: 'image'.
 	^ theNatives
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> eachHostSaysWhichPathsAreAbsolute [
+	"An absolute path names the same file whatever folder a process starts in. macOS and Linux read a slash first; Windows reads a drive and a separator or a network share, and reads a slash first as a folder of the drive a process starts on. A fake host keeps the rule of the system it plays."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 each host says which paths are absolute by the rule of its system'>
+	| aWindows |
+	{GtLHost macOS.
+		GtLHost linux.
+		GtLFakeHost on: GtLHost macOS}
+		do: [ :aHost | 
+			self assert: (aHost isAbsolutePath: '/Users/someone/agents').
+			self assert: (aHost isAbsolutePath: 'agents') not.
+			self assert: (aHost isAbsolutePath: 'C:\Users\someone') not ].
+	aWindows := GtLFakeHost on: GtLHost windows.
+	{GtLHost windows.
+		aWindows}
+		do: [ :aHost | 
+			self assert: (aHost isAbsolutePath: 'C:\Users\someone\agents').
+			self assert: (aHost isAbsolutePath: 'd:/agents').
+			self assert: (aHost isAbsolutePath: '\\server\share\agents').
+			self assert: (aHost isAbsolutePath: '/Users/someone/agents') not.
+			self assert: (aHost isAbsolutePath: 'C:agents') not.
+			self assert: (aHost isAbsolutePath: 'agents') not ].
+	^ aWindows
 ]
 
 { #category : 'private' }
@@ -780,7 +857,7 @@ GtLHostExamples >> hostPackageNames [
 { #category : 'private' }
 GtLHostExamples >> isRefused: aBlock [
 	^ [ aBlock value.
-	false ] on: GtLSideEffectWhilePlanning do: [ :anError | anError return: true ]
+	false ] on: GtLReadOnlyHostRefusal do: [ :anError | anError return: true ]
 ]
 
 { #category : 'private' }
@@ -906,7 +983,7 @@ GtLHostExamples >> location: aRoot path: aPath [
 { #category : 'examples' }
 GtLHostExamples >> macOSAndLinuxNameTheirFilesAndCommands [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 the host names its VM, its downloads and the commands of its intents: the .app VM, MacOS assets, ditto, cp -c and shasum on macOS; bin/ VM, Linux assets, bsdtar, cp --reflink=auto and sha256sum on Linux; Windows has no capability'>
+	<gtLRequirement: 'agent-workbench/request-9.7 the host names its VM, its downloads and the commands of its intents: the .app VM, MacOS assets, ditto and cp -c on macOS; bin/ VM, Linux assets, bsdtar and cp --reflink=auto on Linux; Windows has no capability'>
 	| aMac aLinux aFolder |
 	aMac := GtLHost macOS architecture: 'aarch64'.
 	aLinux := GtLHost linux architecture: 'x86_64'.
@@ -921,21 +998,15 @@ GtLHostExamples >> macOSAndLinuxNameTheirFilesAndCommands [
 	self assert: aLinux layout releasePlatformName equals: 'Linux-x86_64'.
 	self assert: aLinux layout installerTarget equals: 'x86_64-unknown-linux-gnu'.
 	self
-		assert: (aMac files cloneCommandOf: aFolder to: aFolder / 'copy') arguments first
+		assert: (aMac files cloneCommandOfEntries: {aFolder} into: aFolder / 'copy') arguments
+				first
 		equals: '-c'.
 	self
-		assert: (aLinux files cloneCommandOf: aFolder to: aFolder / 'copy') arguments first
+		assert: (aLinux files cloneCommandOfEntries: {aFolder} into: aFolder / 'copy') arguments
+				first
 		equals: '--reflink=auto'.
-	self
-		assert: (aMac files sha256CommandOf: aFolder) executable
-		equals: '/usr/bin/shasum'.
-	self
-		assert: (aLinux files sha256CommandOf: aFolder) executable
-		equals: '/usr/bin/sha256sum'.
 	self assert: aMac isCaseSensitive not.
 	self assert: aLinux isCaseSensitive.
-	self assert: aLinux terminals defaultTerminalType isNil.
-	self assert: aMac terminals defaultTerminalType equals: 'macTerminal'.
 	self assert: GtLHost windows capabilities isEmpty.
 	^ {aMac.
 		aLinux}
@@ -1125,6 +1196,49 @@ GtLHostExamples >> theProcessGroupOfThisImageIsNeverListed [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> theSha256OfAFileIsComputedInTheImageOnEverySystem [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 the sha256 of a file is computed in the image, with no tool, the same on every system: the published digests of the empty text, of abc and of a million a (FIPS 180-2), and a file longer than one read of 1 MB gets the digest of its bytes'>
+	| aRoot aLong theDigests |
+	aRoot := FileSystem memory root.
+	(aRoot / 'empty') ensureCreateFile.
+	aRoot / 'abc' writeStreamDo: [ :aStream | aStream nextPutAll: 'abc' ].
+	aRoot / 'million'
+		binaryWriteStreamDo: [ :aStream | aStream nextPutAll: (ByteArray new: 1000000 withAll: $a asInteger) ].
+	aLong := (1 to: 3 * GtLFileService sha256ChunkSize + 5)
+			collect: [ :each | each \\ 251 ]
+			as: ByteArray.
+	aRoot / 'long' binaryWriteStreamDo: [ :aStream | aStream nextPutAll: aLong ].
+	theDigests := {GtLHost macOS.
+			GtLHost linux.
+			GtLHost windows}
+			collect: [ :aHost | 
+				#('empty' 'abc' 'million' 'long')
+					collect: [ :each | aHost files sha256Of: aRoot / each ] ].
+	self assert: theDigests asSet size equals: 1.
+	self
+		assert: theDigests first
+		equals: {'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'.
+				'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'.
+				'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0'.
+				(SHA256 new hashMessage: aLong) hex}.
+	^ theDigests first
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> theSha256OfAFolderIsRefused [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.7 only a regular file has a sha256: a folder is refused at once, never read (a read of a folder answers no bytes and never ends)'>
+	| aFolder aText |
+	aFolder := (FileSystem memory root / 'a-folder') ensureCreateDirectory.
+	aText := [ GtLHost macOS files sha256Of: aFolder.
+		nil ] on: Error do: [ :anError | anError messageText ].
+	self assert: aText equals: '/a-folder is not a regular file: it has no sha256'.
+	self assert: (GtLHost macOS isFile: aFolder) not.
+	^ aText
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> unknownSystemIsNeverTreatedAsPosix [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.7 a system the workbench does not know gets a host without capabilities, never POSIX: every intent is refused with its name'>
@@ -1162,25 +1276,39 @@ GtLHostExamples >> windowsRefusesEveryIntentWithItsCapability [
 	self assert: (theRefusals allSatisfy: [ :each | each value notNil ]).
 	self
 		assert: (GtLHost intents keys
-				allSatisfy: [ :each | (GtLHost macOS refusalFor: each) isNil and: [ (GtLHost linux refusalFor: each) isNil ] ]).
+				allSatisfy: [ :each | 
+					(GtLHost macOS refusalFor: each) isNil
+						and: [ (GtLHost linux refusalFor: each) isNil ] ]).
 	self assert: (aWindows refusalFor: #rename) isNil.
 	self
 		assert: ({[ aWindows run: (GtLCommand executable: 'git' arguments: #('status')) ].
 				[ aWindows files freeBytesAt: FileSystem memory root ].
-				[ aWindows files linkCommandOf: FileSystem memory root / 'a' to: FileSystem memory root / 'b' ].
+				[ aWindows files
+					linkCommandOf: FileSystem memory root / 'a'
+					to: FileSystem memory root / 'b' ].
 				[ aWindows files diskUsageCommandOf: FileSystem memory root ].
 				[ aWindows shell ]}
-				collect: [ :each | [ each value. nil ] on: GtLHostRefusal do: [ :aRefusal | aRefusal return: aRefusal messageText ] ])
+				collect: [ :each | 
+					[ each value.
+					nil ]
+						on: GtLHostRefusal
+						do: [ :aRefusal | aRefusal return: aRefusal messageText ] ])
 		equals: {'Running a command is not built for Windows yet: it needs a shell and its commands'.
 				'Running a command is not built for Windows yet: it needs a shell and its commands'.
 				'Linking a file is not built for Windows yet: it needs junctions or hard links'.
 				'Running a command is not built for Windows yet: it needs a shell and its commands'.
 				'Writing scripts and hook commands is not built for Windows yet: it needs a shell and its commands'}.
 	self assert: (GtLHost windows isKindOf: GtLUnbuiltHost).
-	self assert: (GtLHost forOSPlatform: GtLExampleOSPlatform new) class superclass equals: GtLUnbuiltHost.
 	self
-		assert: ([ (GtLFakeHost on: aWindows) spawn: 'an agent image'.
-			nil ] on: GtLHostRefusal do: [ :aRefusal | aRefusal return: aRefusal messageText ])
+		assert: (GtLHost forOSPlatform: GtLExampleOSPlatform new) class superclass
+		equals: GtLUnbuiltHost.
+	self
+		assert: ([ (GtLFakeHost on: aWindows)
+				spawn: (GtLCommand executable: 'gt' arguments: #()).
+
+			nil ]
+				on: GtLHostRefusal
+				do: [ :aRefusal | aRefusal return: aRefusal messageText ])
 		equals: 'Starting a detached process is not built for Windows yet: it needs process identity, detaching and tree termination'.
 	^ theRefusals asArray
 ]

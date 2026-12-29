@@ -3,7 +3,7 @@ I am the rule that names the folder of a new work session: `session-<yyyymmdd>-<
 
 The title (the user's, or the one the agent gives its conversation) is shown in the lists and never used for the folder, so a rename moves nothing. A profile holds its naming policy ({{gtMethod:GtLWorkbenchProfile>>#namingPolicy}}, me by default); a request whose user gave a folder name uses {{gtClass:GtLExplicitNamingPolicy}} instead.
 
-Create chooses the name in a step of its own ({{gtClass:GtLChooseSessionNameAction}}), one name at a time across the workbench: {{gtMethod:GtLWorkSessionNamingPolicy>>#folderNameFor:in:environment:taken:}} tries up to 10 candidates until one names no existing folder and no other work session of the workbench, and fails after that; the next step makes the folder exclusively. A client policy subclasses me and overrides {{gtMethod:GtLWorkSessionNamingPolicy>>#candidateNameFor:in:attempt:}}, which gets the title.
+The name is chosen when the plan of Create is made ({{gtMethod:GtLWorkSessionRequest>>#sessionNameNoting:}}), so the work session has its id from the first line of its Create: {{gtMethod:GtLWorkSessionNamingPolicy>>#folderNameFor:in:environment:taken:}} tries up to 10 candidates until one names no existing folder and no other work session of the workbench, and fails after that. The submit checks the name again and adds the row under one lock ({{gtMethod:GtLWorkbench>>#create:previewed:}}), and the folder step makes the folder exclusively. A client policy subclasses me and overrides {{gtMethod:GtLWorkSessionNamingPolicy>>#candidateNameFor:in:attempt:}}, which gets the title.
 "
 Class {
 	#name : 'GtLWorkSessionNamingPolicy',
@@ -18,7 +18,7 @@ Class {
 
 { #category : 'persistence' }
 GtLWorkSessionNamingPolicy class >> jsonRole [
-	"A naming policy is a record of the Create plan's name step (GtLChooseSessionNameAction), so a plan read back holds it."
+	"A naming policy is a typed record of its own role, so a client's policy is a type of its own."
 
 	^ #namingPolicy
 ]

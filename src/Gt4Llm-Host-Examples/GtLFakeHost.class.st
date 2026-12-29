@@ -1,8 +1,8 @@
 "
 I am a host for examples: the system of a real host, with every effect faked in memory and recorded.
 
-{{gtMethod:GtLFakeHost class>>#on:}} takes a host of a system ({{gtMethod:GtLHost class>>#macOS}}, linux or windows), whose name, capabilities, case rule and pure services I keep: the shell, the layout, the account, the terminals and the commands of the files service. I never let that host change anything. What changes the world I fake:
-- processes: {{gtClass:GtLFakeProcesses}}, or a processes service of an example's own (on:processes:)
+{{gtMethod:GtLFakeHost class>>#on:}} takes a host of a system ({{gtMethod:GtLHost class>>#macOS}}, linux or windows), whose name, capabilities, case rule and pure services I keep: the shell, the layout, the account and the commands of the files service. I never let that host change anything. What changes the world I fake:
+- processes: {{gtClass:GtLFakeProcesses}}, or a processes service of an example's own (on:processes:). I fake no process call myself: the host's process calls go to that service as on a real host, and its gate records them in my calls
 - files: a memory file system ({{gtMethod:GtLFakeHost>>#fileSystem}}) with the roots downloads, images, journals, sessions and logs
 - downloads of the URLs I serve ({{gtMethod:GtLFakeHost>>#serve:at:}}), unpacks of a fake archive (a JSON object of file names and contents) that can wait on a semaphore or fail after some files, programs taken away (withoutProgram:) and the free space
 
@@ -25,7 +25,9 @@ Class {
 		'fakeProcesses',
 		'fileSystem',
 		'missingPrograms',
-		'freeBytes'
+		'freeBytes',
+		'roots',
+		'renameFailure'
 	],
 	#category : 'Gt4Llm-Host-Examples-Support',
 	#package : 'Gt4Llm-Host-Examples',
@@ -80,7 +82,7 @@ GtLFakeHost >> change: anIntent with: theArguments do: aBlock [
 	"theArguments, or a block that answers them, are read only once the change is allowed."
 
 	self isReadOnly
-		ifTrue: [ ^ GtLSideEffectWhilePlanning signal: anIntent , ' asked of a read-only host' ].
+		ifTrue: [ ^ GtLReadOnlyHostRefusal signal: anIntent , ' asked of a read-only host' ].
 	self refuseUnless: anIntent.
 	self record: 'change' intent: anIntent with: theArguments value.
 	^ aBlock value
@@ -158,8 +160,25 @@ GtLFakeHost >> exists: aLocation [
 ]
 
 { #category : 'scripting' }
+GtLFakeHost >> failRenamesWith: aString [
+	renameFailure := aString
+]
+
+{ #category : 'scripting' }
 GtLFakeHost >> failUnpackAfter: anInteger [
 	failUnpackAfter := anInteger
+]
+
+{ #category : 'accessing' }
+GtLFakeHost >> fileAt: aFileOrLocation [
+	"A file reference as it is, or a location through my named roots, the folders of my memory file system that the examples' environments name no folder for (GtLOperationEnvironment>>#fileAt:)."
+
+	(aFileOrLocation respondsTo: #root) ifFalse: [ ^ aFileOrLocation ].
+	^ self
+		resolve: aFileOrLocation
+		in: (roots
+				at: aFileOrLocation root
+				ifAbsent: [ self error: 'no root named ' , aFileOrLocation root asString ])
 ]
 
 { #category : 'accessing' }
@@ -185,21 +204,12 @@ GtLFakeHost >> freeBytesAt: aFileOrLocation [
 	^ freeBytes ifNil: [ 100 * 1024 * 1024 * 1024 ]
 ]
 
-{ #category : 'processes' }
-GtLFakeHost >> freezeTreesOf: theProcesses [
-	^ self
-		change: #terminateTree
-		with: [ (theProcesses collect: [ :each | each pid printString ]) asArray ]
-		do: [ super freezeTreesOf: theProcesses ]
-
-]
-
 { #category : 'views' }
 GtLFakeHost >> gtCallsFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Calls';
-		question: 'What did code ask of this host, in order, which calls changed something, and which native command would each be on its system?';
+		question: 'What did code ask of this host, in order, which calls changed something, and what would each be on its system: its command where it has one, else its intent and arguments?';
 		priority: 5;
 		items: [ calls withIndexCollect: [ :each :anIndex | anIndex -> each ] ];
 		column: '#'
@@ -214,7 +224,7 @@ GtLFakeHost >> gtCallsFor: aView [
 		column: 'Intent'
 			text: [ :each | each value at: 'intent' ]
 			width: 140;
-		column: 'Native command'
+		column: 'Command or intent'
 			text: [ :each | (each value at: 'native') ifNil: [ '' ] ];
 		send: [ :each | each value ]
 ]
@@ -253,29 +263,14 @@ GtLFakeHost >> hasProgram: aPath [
 	^ (self missingPrograms includes: aPath) not
 ]
 
-{ #category : 'testing' }
-GtLFakeHost >> isAlive: aProcess [
-	"A fake process of GtLFakeProcesses answers itself; any other process is asked by its identity, of whatever processes service I hold."
-
-	self record: 'read' intent: #isAlive with: {aProcess pid printString}.
-	^ self processes
-		isAlive: ((aProcess isKindOf: GtLFakeHostProcess)
-				ifTrue: [ aProcess ]
-				ifFalse: [ aProcess asProcessIdentity ])
+{ #category : 'paths' }
+GtLFakeHost >> isAbsolutePath: aString [
+	^ systemHost isAbsolutePath: aString
 ]
 
 { #category : 'testing' }
 GtLFakeHost >> isCaseSensitive [
 	^ systemHost isCaseSensitive
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> kill: aProcess [
-	^ self
-		change: #terminateTree
-		with: [ {aProcess pid printString} ]
-		do: [ (aProcess asProcessIdentity isSameProcessAs: (self processes identityOf: aProcess pid))
-				ifTrue: [ self processes basicSignal: 'KILL' pid: aProcess pid ] ]
 ]
 
 { #category : 'scripting' }
@@ -329,11 +324,6 @@ GtLFakeHost >> newShell [
 	^ systemHost newShell
 ]
 
-{ #category : 'services' }
-GtLFakeHost >> newTerminals [
-	^ systemHost newTerminals
-]
-
 { #category : 'scripting' }
 GtLFakeHost >> occupiedPorts [
 	^ occupiedPorts ifNil: [ occupiedPorts := Set new ]
@@ -350,17 +340,15 @@ GtLFakeHost >> outputFileOf: theArguments [
 
 { #category : 'processes' }
 GtLFakeHost >> playClone: theArguments [
-	"cp -R: the arguments after -R are the sources and the target; into an existing folder each source goes under its own name (cloneCommandOfEntries:into:), else the one source becomes the target (cloneCommandOf:to:)."
+	"cp -R: the arguments after -R are the sources and the target folder, into which each source goes under its own name (cloneCommandOfEntries:into:)."
 
 	| theSources aTarget |
 	theSources := (theArguments allButFirst: (theArguments indexOf: '-R'))
 			allButLast collect: [ :each | fileSystem referenceTo: each ].
 	aTarget := fileSystem referenceTo: theArguments last.
 	aTarget isDirectory
-		ifTrue: [ theSources do: [ :each | each copyAllTo: aTarget / each basename ] ]
-		ifFalse: [ theSources size = 1
-				ifFalse: [ ^ self error: 'cp -R to ' , aTarget fullName , ', which is no folder, takes one source' ].
-			theSources first copyAllTo: aTarget ]
+		ifFalse: [ ^ self error: 'cp -R into ' , aTarget fullName , ', which is no folder' ].
+	theSources do: [ :each | each copyAllTo: aTarget / each basename ]
 ]
 
 { #category : 'processes' }
@@ -370,7 +358,7 @@ GtLFakeHost >> playLong: aCommand exitCodeFile: anExitFile [
 	| theArguments anExitCode |
 	theArguments := aCommand arguments.
 	anExitCode := [ aCommand executable
-			= (self files cloneCommandOf: fileSystem root to: fileSystem root) executable
+			= (self files cloneCommandOfEntries: #() into: fileSystem root) executable
 			ifTrue: [ self playClone: theArguments.
 				0 ]
 			ifFalse: [ aCommand executable
@@ -399,25 +387,6 @@ GtLFakeHost >> postCopy [
 	fakeProcesses := fakeProcesses copy
 ]
 
-{ #category : 'processes' }
-GtLFakeHost >> processOf: anIdentity name: aString [
-	"The process my processes service has for anIdentity, or one of the identity when it ended already (a long command that ended at once)."
-
-	^ (self processWithPid: anIdentity pid)
-		ifNil: [ GtLHostProcess identity: anIdentity name: aString host: self ]
-		ifNotNil: [ :aProcess |
-			aProcess startTime = anIdentity startTime
-				ifTrue: [ aProcess ]
-				ifFalse: [ GtLHostProcess identity: anIdentity name: aString host: self ] ]
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> processWithPid: anInteger startTime: aString [
-	self record: 'read' intent: #processIdentity with: {anInteger printString}.
-	^ (self processWithPid: anInteger)
-		ifNotNil: [ :aProcess | aProcess startTime = aString ifTrue: [ aProcess ] ifFalse: [ nil ] ]
-]
-
 { #category : 'locations' }
 GtLFakeHost >> readJson: aLocation [
 	self record: 'read' intent: #readJson with: {aLocation printString}.
@@ -443,6 +412,7 @@ GtLFakeHost >> rename: aLocation to: anotherLocation [
 		with: {aLocation printString.
 				anotherLocation printString}
 		do: [ | aFile |
+			renameFailure ifNotNil: [ self error: renameFailure ].
 			aFile := self fileAt: aLocation.
 			aFile fileSystem rename: aFile to: (self fileAt: anotherLocation) ]
 ]
@@ -452,14 +422,6 @@ GtLFakeHost >> reusePid: anInteger name: aName [
 	"The OS gave the pid of an ended process to another one (after a restart, say)."
 
 	^ self processes reusePid: anInteger name: aName
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> run: aCommand [
-	^ self
-		change: #runCommand
-		with: {aCommand printString}
-		do: [ self processes basicRun: aCommand ]
 ]
 
 { #category : 'scripting' }
@@ -477,59 +439,21 @@ GtLFakeHost >> setSystemHost: aHost processes: aProcessService [
 	fakeProcesses := aProcessService.
 	fileSystem := FileSystem memory.
 	aRoot := fileSystem root.
+	roots := Dictionary new.
 	#('downloads' 'images' 'journals' 'sessions' 'logs')
-		do: [ :each | self root: each is: (aRoot / each) ensureCreateDirectory ]
+		do: [ :each | roots at: each put: (aRoot / each) ensureCreateDirectory ]
 ]
 
 { #category : 'locations' }
 GtLFakeHost >> sha256Of: aLocation [
 	| aFile |
-	self record: 'read' intent: #sha256 with: {aLocation printString}.
+	self
+		record: 'read'
+		intent: #sha256
+		with: {aLocation printString}.
 	aFile := self fileAt: aLocation.
 	aFile exists ifFalse: [ ^ nil ].
-	^ (SHA256 hashMessage: aFile contents asByteArray) hex
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> signal: aName treeOf: aProcess [
-	"Fire and forget: the signal is sent now and nothing waits for the tree to end."
-
-	^ self
-		change: #terminateTree
-		with: [ {aProcess pid printString} ]
-		do: [ self processes basicSignal: aName treeOf: aProcess asProcessIdentity ]
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> spawn: aNameOrCommand [
-	"A command goes to the processes service I hold (GtLFakeProcesses or an example's, such as the workbench's fake processes service); a name is a fake process of GtLFakeProcesses."
-
-	| aName |
-	^ self
-		change: #spawnDetached
-		with: [ aName := aNameOrCommand isString
-					ifTrue: [ aNameOrCommand ]
-					ifFalse: [ aNameOrCommand commandString ].
-			{aName} ]
-		do: [ aNameOrCommand isString
-				ifTrue: [ self processes spawnNamed: aName ]
-				ifFalse: [ self
-						processOf: (self processes basicSpawnDetached: aNameOrCommand)
-						name: aName ] ]
-]
-
-{ #category : 'processes' }
-GtLFakeHost >> startLong: aCommand exitCodeFile: aLocation [
-	"A process of the processes service I hold: GtLFakeProcesses leaves the exit code to the example, the workbench's fake processes service writes it as its long behaviour says. The file's folder is made first."
-
-	^ self
-		change: #spawnDetached
-		with: [ {aCommand commandString.
-				aLocation printString} ]
-		do: [ (self fileAt: aLocation) parent ensureCreateDirectory.
-			self
-				processOf: (self processes basicStartLong: aCommand exitCodeFile: (self fileAt: aLocation))
-				name: aCommand commandString ]
+	^ self files sha256Of: aFile
 ]
 
 { #category : 'scripting' }
@@ -601,7 +525,7 @@ GtLFakeHost >> write: aString to: aLocation [
 
 { #category : 'locations' }
 GtLFakeHost >> writeJson: aDictionary to: aLocation [
-	"Atomic, and the text the real host writes (GtLAtomicFile class>>#jsonStringOf:): a temporary file renamed over the target. The memory file system cannot rename over a file, so the delete and the rename run as an unwind block, which a terminate completes: a process terminated in a write never leaves the file missing. A write cut before its temporary file is complete (a terminate, an error) deletes that file and leaves the target as it was."
+	"Atomic, and the text the real host writes (GtLCanonicalJson class>>#textOf:): a temporary file renamed over the target. The memory file system cannot rename over a file, so the delete and the rename run as an unwind block, which a terminate completes: a process terminated in a write never leaves the file missing. A write cut before its temporary file is complete (a terminate, an error) deletes that file and leaves the target as it was."
 
 	^ self
 		change: #replaceFile
@@ -613,7 +537,7 @@ GtLFakeHost >> writeJson: aDictionary to: aLocation [
 			isWritten := false.
 			[ aTemporary
 				ensureDelete;
-				writeStreamDo: [ :s | s nextPutAll: (GtLAtomicFile jsonStringOf: aDictionary) ].
+				writeStreamDo: [ :s | s nextPutAll: (GtLCanonicalJson textOf: aDictionary) ].
 			isWritten := true ]
 				ensure: [ isWritten
 						ifTrue: [ aFile ensureDelete.

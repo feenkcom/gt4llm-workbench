@@ -43,20 +43,23 @@ GtLWorkbenchHostMatrixExamples >> lifecycleOn: aHost [
 
 	| aWorkSession theSteps aVm |
 	aWorkSession := self createdOn: aHost.
-	aVm := aWorkSession installation vmExecutableOn: aWorkSession environment host.
+	aVm := aWorkSession installation vmExecutableOn: aWorkSession system host.
 	self assert: aVm exists.
-	self assert: (aWorkSession installation isCompleteOn: aWorkSession environment host).
+	self assert: (aWorkSession installation isCompleteOn: aWorkSession system host).
 	theSteps := OrderedDictionary new.
 	theSteps at: 'create' put: aWorkSession status label.
 	#(#stopImage #refreshImage #delete)
-		do: [ :aSelector |
+		do: [ :aSelector | 
 			| anOperation |
 			anOperation := aWorkSession perform: aSelector.
-			self assert: anOperation isDone description: [ aSelector , ': ' , anOperation summary ].
+			self
+				assert: anOperation isDone
+				description: [ aSelector , ': ' , anOperation summary ].
 			theSteps at: aSelector put: anOperation summary ].
 	self assert: aWorkSession directory exists not.
 	^ theSteps
-		at: 'vm' put: (aVm fullName allButFirst: aWorkSession directory fullName size);
+		at: 'vm'
+			put: (aVm fullName allButFirst: aWorkSession directory fullName size);
 		yourself
 ]
 
@@ -101,22 +104,19 @@ GtLWorkbenchHostMatrixExamples >> windowsRefusesALaunchWhenItsPlanIsMade [
 	| aWorkSession aMacHost aCount anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
-	aMacHost := aWorkSession environment host.
-	aCount := aWorkSession environment host processes commands size.
-	aWorkSession environment
-		host: (GtLFakeHost
-				on: GtLHost windows
-				processes: aWorkSession environment host processes).
-	[ anOperation := aWorkSession launchAgent: 'Explain BlElement' ]
-		ensure: [ aWorkSession environment host: aMacHost ].
+	aMacHost := aWorkSession system host.
+	aCount := aWorkSession system host processes commands size.
+	aWorkSession system
+		host: (GtLFakeHost on: GtLHost windows processes: aWorkSession system host processes).
+	[ anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Explain BlElement') ]
+		ensure: [ aWorkSession system host: aMacHost ].
 	self assert: anOperation isRefused.
 	self
 		assert: anOperation refusalReason
 		equals: 'Writing scripts and hook commands is not built for Windows yet: it needs a shell and its commands'.
-	self
-		assert: aWorkSession environment host processes commands size
-		equals: aCount.
-	self assert: aWorkSession currentRun hasEnded.
+	self assert: aWorkSession system host processes commands size equals: aCount.
+	self assert: aWorkSession agent currentRun hasEnded.
 	^ anOperation
 ]
 
@@ -130,21 +130,24 @@ GtLWorkbenchHostMatrixExamples >> windowsRefusesTheLifecycleWithItsText [
 	aWorkbench := self workbenchOn: GtLHost windows.
 	aCreate := aWorkbench create: (self requestIn: aWorkbench).
 	self assert: aCreate isRefused.
-	self assert: aWorkbench environment host processes commands isEmpty.
-	aWorkSession := self createdOn: (GtLHost named: 'MacOS' architecture: 'aarch64').
-	aMacHost := aWorkSession environment host.
-	aWindowsHost := GtLFakeHost on: GtLHost windows processes: aWorkSession environment host processes.
-	aRefusalOf := [ :aSelector |
+	self assert: aWorkbench system host processes commands isEmpty.
+	aWorkSession := self
+			createdOn: (GtLHost named: 'MacOS' architecture: 'aarch64').
+	aMacHost := aWorkSession system host.
+	aWindowsHost := GtLFakeHost
+			on: GtLHost windows
+			processes: aWorkSession system host processes.
+	aRefusalOf := [ :aSelector | 
 		| anOperation |
-		aWorkSession environment host: aWindowsHost.
-		aCount := aWorkSession environment host processes commands size.
-		anOperation := aWorkSession perform: aSelector.
+		aWorkSession system host: aWindowsHost.
+		aCount := aWorkSession system host processes commands size.
+		anOperation := aWorkSession submitOperation: aSelector.
 		self assert: anOperation isRefused.
-		self assert: aWorkSession environment host processes commands size equals: aCount.
-		aWorkSession environment host: aMacHost.
+		self assert: aWorkSession system host processes commands size equals: aCount.
+		aWorkSession system host: aMacHost.
 		aSelector -> anOperation refusalReason ].
 	theRefusals := OrderedCollection with: #create -> aCreate refusalReason.
-	#(#stopImage #stopImageWithoutSaving #killImage)
+	#(#stopImage #stopWithoutSaving #killImage)
 		do: [ :aSelector | theRefusals add: (aRefusalOf value: aSelector) ].
 	self assert: aWorkSession stopImage isDone.
 	#(#refreshImage #delete #deleteWithAgentFolder)
@@ -172,14 +175,14 @@ GtLWorkbenchHostMatrixExamples >> workbenchOn: aHost [
 	aFileSystem := FileSystem memory.
 	aWorkbench := GtLWorkbench
 			root: aFileSystem / 'workbench'
-			environment: (GtLWorkbenchExamples new
+			system: (GtLWorkbenchExamples new
 					fakeEnvironmentWithHome: (aFileSystem / 'home') ensureCreateDirectory
 					on: aHost).
 	aWorkbench lepiterDatabase: LeDatabase new.
 	aWorkbench settings
-		agentLaunchTimeout: 1 second;
-		imageStartTimeout: 2 seconds;
-		channelTimeout: 300 milliSeconds.
+		at: #agentLaunchTimeout put: 1 second;
+		at: #imageStartTimeout put: 2 seconds;
+		at: #channelTimeout put: 300 milliSeconds.
 	aWorkbench
 		addProfile: (GtLWorkbenchProfile
 				name: 'Fake installation of the host'

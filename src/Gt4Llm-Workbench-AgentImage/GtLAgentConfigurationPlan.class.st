@@ -73,7 +73,7 @@ GtLAgentConfigurationPlan >> applyFileRow: aRow [
 	aRow decision = #share
 		ifTrue: [ ^ record
 				shareFile: aRow path
-				digest: (GtLAtomicFile digestOf: aRow contribution contents withUnixLineEndings) ].
+				digest: (GtLCanonicalJson digestOfText: aRow contribution contents withUnixLineEndings) ].
 	aRow decision = #replace ifTrue: [ self backUp: aRow path ].
 	(#(#write #replace) includes: aRow decision)
 		ifTrue: [ record writeOwnedFile: aRow path contents: aRow contribution contents ]
@@ -383,7 +383,8 @@ GtLAgentConfigurationPlan >> rowOfFile: aContribution [
 	aPath := aContribution path.
 	aFile := agentFolder directory resolveString: aPath.
 	aWriter := record writerName.
-	aDigest := GtLAtomicFile digestOf: aContribution contents withUnixLineEndings.
+	aDigest := GtLCanonicalJson
+			digestOfText: aContribution contents withUnixLineEndings.
 	(record ownedFiles includesKey: aPath)
 		ifFalse: [ aFile exists
 				ifFalse: [ ^ self

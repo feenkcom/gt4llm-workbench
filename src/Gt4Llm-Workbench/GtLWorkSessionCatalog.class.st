@@ -34,9 +34,28 @@ GtLWorkSessionCatalog >> add: aWorkSession [
 GtLWorkSessionCatalog >> addRowReadFrom: aDirectory stamp: aStamp [
 	| aWorkSession |
 	aWorkSession := self readRowAt: aDirectory.
-	aWorkSession descriptorStamp: aStamp.
-	workSessions add: aWorkSession.
-	aWorkSession migrateDescriptorIfNeeded
+	aWorkSession descriptorFile stamp: aStamp.
+	workSessions add: aWorkSession
+]
+
+{ #category : 'views' }
+GtLWorkSessionCatalog >> gtWorkSessionsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Work sessions';
+		priority: 5;
+		question: 'Which work sessions did the scan of the root''s sessions folder find, under which folder?';
+		items: [ self workSessions asArray ];
+		column: 'Work session' text: [ :each | each title ];
+		column: 'Folder' text: [ :each | each directory basename ]
+]
+
+{ #category : 'printing' }
+GtLWorkSessionCatalog >> printOn: aStream [
+	aStream
+		nextPutAll: 'catalog of ';
+		print: workSessions size;
+		nextPutAll: ' work sessions'
 ]
 
 { #category : 'private - scanning' }
@@ -56,7 +75,7 @@ GtLWorkSessionCatalog >> readRowAt: aDirectory [
 
 { #category : 'private' }
 GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
-	"A reader never half-applies: a descriptor that does not read or build leaves the row as it was, with the problem shown; a readable one is applied under the row's mutex, which rebuilds its conversations and their transcript readers. Only an operation of this image holds the row back (queue current): the descriptor another image's operation writes is applied while it runs there."
+	"A reader never half-applies: a descriptor that does not read or build leaves the row as it was, with the problem shown; a readable one is applied under the row's mutex, which rebuilds its conversations and their transcript readers. Only an operation of this image holds the row back (submissions current): the descriptor another image's operation writes is applied while it runs there."
 
 	| aRead |
 	aRead := [ GtLWorkSession
@@ -66,11 +85,12 @@ GtLWorkSessionCatalog >> reapply: aDirectory to: aWorkSession stamp: aStamp [
 			do: [ :anError | 
 				^ aWorkSession
 					descriptorTurnedUnreadable: 'session.json cannot be read: ' , anError messageText ].
-	aWorkSession forgetDescriptorReadProblem.
+	aWorkSession problems forgetDescriptorReadProblem
+		ifTrue: [ aWorkSession announceAspect: #status ].
 	aWorkSession
-		critical: [ aWorkSession queue current
-				ifNil: [ aWorkSession applyDescriptor: aRead descriptor.
-					aWorkSession descriptorStamp: aStamp ] ]
+		critical: [ aWorkSession submissions current
+				ifNil: [ aWorkSession applyDescriptor: aRead descriptorFile descriptor.
+					aWorkSession descriptorFile stamp: aStamp ] ]
 		ifLocked: [  ]
 ]
 
@@ -92,7 +112,8 @@ GtLWorkSessionCatalog >> removeRowsWithout: theDirectories [
 GtLWorkSessionCatalog >> rescan: anExisting at: aDirectory stamp: aStamp [
 	"A known row is re-applied only when its session.json changed since it was last read or written."
 
-	(aStamp notNil and: [ anExisting descriptorStamp = aStamp ]) ifTrue: [ ^ self ].
+	(aStamp notNil and: [ anExisting descriptorFile stamp = aStamp ])
+		ifTrue: [ ^ self ].
 	self
 		reapply: aDirectory
 		to: anExisting
@@ -122,7 +143,7 @@ GtLWorkSessionCatalog >> scanDirectory: aDirectory [
 	"Rows are keyed by their folder: a copied or renamed folder is its own row, never merged into the row of the folder it came from."
 
 	| aStamp |
-	aStamp := GtLWorkSession descriptorStampIn: aDirectory.
+	aStamp := GtLWorkSessionDescriptorFile stampIn: aDirectory.
 	(self rowAt: aDirectory)
 		ifNotNil: [ :anExisting | 
 			^ self

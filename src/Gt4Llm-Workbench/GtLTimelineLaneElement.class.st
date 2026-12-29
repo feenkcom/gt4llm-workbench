@@ -3,7 +3,7 @@ I am one lane of a timeline ({{gtClass:GtLTimelineElement}}).
 
 I show its label, indented by its depth, and its track ({{gtClass:GtLTimelineTrackElement}}), which draws the lane's bars on the timeline's axis.
 
-A click on my label opens what the lane stands for (a conversation, a run, its turns or tool calls, a sub-agent call); hovering and clicking the track tell and open the bars under the pointer. My class side gives the widths of the label and of the track that the axis of {{gtClass:GtLTimelineElement}} lines up with.
+A click on my label opens what the lane stands for (a conversation, a run, its turns or tool calls, a subagent call); hovering and clicking the track tell and open the bars under the pointer. My class side gives the widths of the label and of the track that the axis of {{gtClass:GtLTimelineElement}} lines up with.
 "
 Class {
 	#name : 'GtLTimelineLaneElement',

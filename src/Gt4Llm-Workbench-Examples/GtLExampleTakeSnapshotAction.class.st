@@ -18,7 +18,7 @@ GtLExampleTakeSnapshotAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleTakeSnapshotAction class >> parameters [
-	^ {GtLParameter named: #snapshotName kind: #string}
+	^ {GtLActionParameter named: #snapshotName kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -40,7 +40,7 @@ GtLExampleTakeSnapshotAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleTakeSnapshotAction >> performIn: aStep [
-	aStep
+GtLExampleTakeSnapshotAction >> performIn: aContext [
+	aContext
 		message: 'snapshot ' , (self at: #snapshotName) , ' named; an example hook takes none'
 ]

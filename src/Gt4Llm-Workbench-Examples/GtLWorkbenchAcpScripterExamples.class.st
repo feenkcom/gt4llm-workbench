@@ -6,7 +6,7 @@ Through ACP the agent runs in the agent image, over the Agent Client Protocol; h
 My work sessions come from {{gtMethod:GtLWorkbenchAcpExamples>>#acpWaitingForYou}}: an ACP agent that ended its turn and waits for the user. I cover:
 - the agent's properties in the header ({{gtClass:GtLAgentSessionPropertiesExpander}}): building the header asks the agent image nothing, and shows the settings the run started with, then the live options the image reports ({{gtMethod:GtLWorkbenchAcpScripterExamples>>#headerChangesTheLiveAcpSessionSettings}})
 - a change in the header goes to the running session and is kept for the next conversation
-- a reading that fails or answers nothing yet is asked again only after a while, and an image that cannot report its live settings shows those of the next run and says why
+- a reading that fails or answers nothing yet is asked again only after a while
 - the context used, exactly as the ACP session reports it ({{gtMethod:GtLWorkbenchAcpScripterExamples>>#headerShowsTheExactContextUsedOfAnAcpRun}})
 - the Chat composer, whose prompt goes to the live ACP session within the same run ({{gtMethod:GtLWorkbenchAcpScripterExamples>>#chatComposerContinuesTheAcpConversationWhileTheAgentRuns}})
 - the agent choice of the New session form, filled by the profile, editable, and deciding the steps Create runs ({{gtMethod:GtLWorkbenchAcpScripterExamples>>#requestFormAgentChoiceIsFilledByTheProfileAndEditable}})
@@ -31,7 +31,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderAsksAStartingSessionAgainOnlyAfterAW
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcp acpWaitingForYou.
 	aLaunch := (anAcp acpImageOf: aWorkSession workbench)
-			launchAt: aWorkSession currentRun launchId.
+			launchAt: aWorkSession agent currentRun launchId.
 	aLaunch at: 'state' put: 'starting'.
 	aScripter := self scripters toolOn: aWorkSession.
 	anExpander := (self scripters headerIn: aScripter) agentProperties.
@@ -50,7 +50,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderAsksAStartingSessionAgainOnlyAfterAW
 	self
 		assert: (anAcp evaluationsOf: aWorkSession including: 'configOptionsOf:') size
 		equals: 1.
-	aWorkSession environment clock advance: 5 seconds.
+	aWorkSession system clock advance: 5 seconds.
 	aWorkSession announceAspect: #status.
 	aScripter pulseUntilReady.
 	self
@@ -71,11 +71,11 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderBuildsWithoutAskingTheImage [
 	aWorkSession := anAcp acpWaitingForYou.
 	self
 		assert: (aWorkSession
-				changeClaudeSettings: (aWorkSession spec agentKind settings copy
+				changeAgentSettings: (aWorkSession spec agentKind settings copy
 						effort: 'max';
 						yourself)) isNil.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkSession environment scheduler: aScheduler.
+	aWorkSession system scheduler: aScheduler.
 	aScripter := self scripters toolOn: aWorkSession.
 	anExpander := (self scripters headerIn: aScripter) agentProperties.
 	self
@@ -86,9 +86,10 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderBuildsWithoutAskingTheImage [
 		equals: 'default'.
 	aRefresh := anExpander sessionProperties lastRefresh.
 	self assert: aRefresh isPending.
-	self assert: (aScheduler pending includes: aRefresh).
+	self assert: aScheduler pending size equals: 1.
 	aScheduler runNext.
 	aScripter pulseUntilReady.
+	self assert: aRefresh isPending not.
 	self
 		assert: (anAcp evaluationsOf: aWorkSession including: 'configOptionsOf:') size
 		equals: 1.
@@ -109,7 +110,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderReadsAgainAfterAFailedReading [
 	aWorkSession := anAcp acpWaitingForYou.
 	anAcpImage := anAcp acpImageOf: aWorkSession workbench.
 	aCount := 0.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			aCount := aCount + 1.
 			aCount = 1 ifTrue: [ self error: 'timed out' ].
@@ -126,7 +127,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderReadsAgainAfterAFailedReading [
 	self
 		assert: (anExpander query // #'header-agent-tag') anyOne text asString
 		equals: 'live'.
-	aWorkSession environment clock advance: 5 seconds.
+	aWorkSession system clock advance: 5 seconds.
 	aWorkSession announceAspect: #status.
 	aScripter pulseUntilReady.
 	self assert: aCount equals: 2.
@@ -147,7 +148,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderReadsTheLiveSettingsOnceTheSessionIs
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcp acpWaitingForYou.
 	aLaunch := (anAcp acpImageOf: aWorkSession workbench)
-			launchAt: aWorkSession currentRun launchId.
+			launchAt: aWorkSession agent currentRun launchId.
 	aLaunch at: 'state' put: 'starting'.
 	aScripter := self scripters toolOn: aWorkSession.
 	anExpander := (self scripters headerIn: aScripter) agentProperties.
@@ -156,7 +157,7 @@ GtLWorkbenchAcpScripterExamples >> acpHeaderReadsTheLiveSettingsOnceTheSessionIs
 		assert: (anExpander query // #'header-agent-effort') anyOne text asString
 		equals: 'default'.
 	aLaunch at: 'state' put: 'ready'.
-	aWorkSession environment clock advance: 5 seconds.
+	aWorkSession system clock advance: 5 seconds.
 	aWorkSession announceAspect: #status.
 	aScripter pulseUntilReady.
 	self assert: anExpander sessionProperties hasLiveOptions.
@@ -184,13 +185,13 @@ GtLWorkbenchAcpScripterExamples >> chatComposerContinuesTheAcpConversationWhileT
 	| anAcp aWorkSession aFirstRun aScripter aComposer theStarts |
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcp acpWaitingForYou.
-	aFirstRun := aWorkSession currentRun.
+	aFirstRun := aWorkSession agent currentRun.
 	aWorkSession workbench monitor probeAll.
 	aScripter := self scripters
 			scripterOn: aWorkSession gtDefaultInspectorTool
 			model: aWorkSession.
 	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
-	self assert: aComposer sendChoice id equals: #resumeAgent.
+	self assert: aComposer sendChoice id equals: #continueConversation.
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
@@ -207,9 +208,9 @@ GtLWorkbenchAcpScripterExamples >> chatComposerContinuesTheAcpConversationWhileT
 				label: 'Continue the conversation';
 				id: #'chat-send' ].
 	aScripter pulseUntilReady.
-	self assert: aWorkSession currentRun == aFirstRun.
+	self assert: aWorkSession agent currentRun == aFirstRun.
 	self assert: aFirstRun hasEnded not.
-	self assert: aWorkSession conversations size equals: 1.
+	self assert: aWorkSession agent conversations size equals: 1.
 	self assert: (anAcp acpImageOf: aWorkSession workbench) prompts size equals: 1.
 	self
 		assert: ((anAcp acpImageOf: aWorkSession workbench) prompts first
@@ -246,13 +247,16 @@ GtLWorkbenchAcpScripterExamples >> headerChangesTheLiveAcpSessionSettings [
 	self
 		assert: ((anExpander query // #'header-agent-note') anyOne text asString
 				includesSubstring: 'a change goes to the running session').
-	self scripters accept: 'high' for: 'effort' in: anExpander.
+	self scripters
+		accept: 'high'
+		for: 'effort'
+		in: anExpander.
 	aScripter pulseUntilReady.
 	self assert: anAcpImage configChanges asArray equals: {'effort' -> 'high'}.
 	self assert: anExpander sessionProperties failureText isNil.
 	self assert: aWorkSession spec agentKind settings effort equals: 'high'.
 	self
-		assert: aWorkSession descriptorOnDisk spec agentKind settings effort
+		assert: aWorkSession descriptorFile onDisk spec agentKind settings effort
 		equals: 'high'.
 	anExpander collapse.
 	aScripter pulseUntilReady.
@@ -301,38 +305,9 @@ GtLWorkbenchAcpScripterExamples >> headerShowsTheExactContextUsedOfAnAcpRun [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAcpScripterExamples >> olderAcpImageShowsTheNextRunSettings [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-6.7 an agent image whose agent-image package cannot report the live settings shows the settings of the next run in the header, and says why'>
-	| anAcp aWorkSession aScripter anExpander |
-	anAcp := GtLWorkbenchAcpExamples new.
-	aWorkSession := anAcp acpWaitingForYou.
-	(anAcp acpImageOf: aWorkSession workbench) beOlderDriver.
-	aScripter := self scripters toolOn: aWorkSession.
-	anExpander := (self scripters headerIn: aScripter) agentProperties.
-	self assert: anExpander sessionProperties isLive not.
-	self
-		assert: (anExpander query // #'header-agent-tag') anyOne text asString
-		equals: 'next run'.
-	self
-		assert: (anExpander sessionProperties note
-				includesSubstring: 'this agent image cannot report its live settings').
-	aScripter
-		clickStep: [ :aStep | 
-			aStep
-				label: 'Expand the agent properties';
-				id: #'header-agent-properties' ].
-	self
-		assert: ((anExpander query // #'header-agent-note') anyOne text asString
-				includesSubstring: 'cannot report its live settings').
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'examples' }
 GtLWorkbenchAcpScripterExamples >> requestFormAgentChoiceIsFilledByTheProfileAndEditable [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-3.8 agent-workbench/request-1.7 the agent (Claude in Terminal / Claude through ACP / No agent) is an editable setting the profile fills; Create runs the steps of the chosen launch mode'>
+	<gtLRequirement: 'agent-workbench/request-3.8 agent-workbench/request-1.7 the agent (Claude in Terminal / Claude through ACP / No agent) is an editable setting the profile fills; Create runs the steps of the chosen run mode'>
 	| aWorkbench aScripter aForm |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkbench addProfile: GtLWorkbenchAcpExamples new acpProfile.
@@ -371,7 +346,7 @@ GtLWorkbenchAcpScripterExamples >> requestFormAgentChoiceIsFilledByTheProfileAnd
 				label: 'Choose Claude through ACP again';
 				id: #'run-mode-acp' ].
 	self assert: aForm request runModeChoice equals: #acp.
-	self assert: aForm request spec launchMode formChoice equals: #acp.
+	self assert: aForm request spec runMode formChoice equals: #acp.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]

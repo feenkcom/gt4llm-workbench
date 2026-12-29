@@ -1,7 +1,7 @@
 "
-I am the undo of a move to the trash: I move the folder back to where it was.
+I am the undo of a move to the trash: I move the folder back to where it was, in one rename that never copies ({{gtClass:GtLMoveToTrashAction}}).
 
-The move is one rename, never a copy, as the move to the trash was ({{gtClass:GtLMoveToTrashAction}}). A folder in its place is never moved over. A trashed folder that is gone while the folder is not back (the trash was swept), or whose delete from the trash started ({{gtClass:GtLDeleteFromTrashAction}}: its marker says deleting), can never be moved back: my check is impossible, so an Undo is refused with that reason and only a Plan again finishes the delete.
+I never move over a folder that is in its place, so my check is impossible then. My check is also impossible when the trashed folder can never come back: it is gone from the trash while the folder is not back (the trash was swept), or its delete from the trash started ({{gtClass:GtLDeleteFromTrashAction}}: its marker says deleting). An Undo is then refused with that reason, and a delete that started is finished by Plan again.
 "
 Class {
 	#name : 'GtLMoveBackFromTrashAction',
@@ -30,21 +30,22 @@ GtLMoveBackFromTrashAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLMoveBackFromTrashAction class >> parameters [
-	^ {GtLParameter named: #folder kind: #location.
-		GtLParameter named: #trashed kind: #location}
+	^ {GtLActionParameter named: #folder kind: #location.
+		GtLActionParameter named: #trashed kind: #location}
 ]
 
 { #category : 'running' }
-GtLMoveBackFromTrashAction >> checkIn: aStep [
-	(self neverPossibleReasonIn: aStep)
-		ifNotNil: [ :aReason | ^ GtLCheck impossible: aReason ].
-	(aStep host exists: (aStep fileAt: (self at: #trashed)))
-		ifFalse: [ ^ GtLCheck satisfied: (self at: #folder) printString , ' is back in place' ].
-	(aStep host exists: (aStep fileAt: (self at: #folder)))
-		ifTrue: [ ^ GtLCheck
+GtLMoveBackFromTrashAction >> checkIn: aContext [
+	(self neverPossibleReasonIn: aContext)
+		ifNotNil: [ :aReason | ^ GtLCheckResult impossible: aReason ].
+	(aContext host exists: (aContext fileAt: (self at: #trashed)))
+		ifFalse: [ ^ GtLCheckResult
+				satisfied: (self at: #folder) printString , ' is back in place' ].
+	(aContext host exists: (aContext fileAt: (self at: #folder)))
+		ifTrue: [ ^ GtLCheckResult
 				impossible: (self at: #folder) printString
 						, ' exists: the trashed folder is not moved over it' ].
-	^ GtLCheck needed: (self at: #trashed) printString , ' is in the trash'
+	^ GtLCheckResult needed: (self at: #trashed) printString , ' is in the trash'
 ]
 
 { #category : 'accessing' }
@@ -53,16 +54,16 @@ GtLMoveBackFromTrashAction >> label [
 ]
 
 { #category : 'running' }
-GtLMoveBackFromTrashAction >> neverPossibleReasonIn: aStep [
+GtLMoveBackFromTrashAction >> neverPossibleReasonIn: aContext [
 	"A trashed folder that is gone while the folder is not back (the trash was swept), or whose delete from the trash started, can never be moved back."
 
 	| aTrashed |
-	aTrashed := aStep fileAt: (self at: #trashed).
-	(aStep host exists: aTrashed)
-		ifFalse: [ ^ (aStep host exists: (aStep fileAt: (self at: #folder)))
+	aTrashed := aContext fileAt: (self at: #trashed).
+	(aContext host exists: aTrashed)
+		ifFalse: [ ^ (aContext host exists: (aContext fileAt: (self at: #folder)))
 				ifTrue: [ nil ]
 				ifFalse: [ (self at: #trashed) printString , ' is no longer in the trash' ] ].
-	^ ((GtLFolderMarker in: aTrashed on: aStep host)
+	^ ((GtLFolderMarker in: aTrashed on: aContext host)
 		ifNil: [ false ]
 		ifNotNil: [ :aMarker | aMarker isDeleting ])
 		ifTrue: [ (self at: #trashed) printString
@@ -71,20 +72,20 @@ GtLMoveBackFromTrashAction >> neverPossibleReasonIn: aStep [
 ]
 
 { #category : 'running' }
-GtLMoveBackFromTrashAction >> performIn: aStep [
+GtLMoveBackFromTrashAction >> performIn: aContext [
 	"One rename (GtLHost>>#rename:to:), which never copies: the system refuses it to another volume."
 
-	[ aStep host
-		rename: (aStep fileAt: (self at: #trashed))
-		to: (aStep fileAt: (self at: #folder)) ]
+	[ aContext host
+		rename: (aContext fileAt: (self at: #trashed))
+		to: (aContext fileAt: (self at: #folder)) ]
 		on: Error
 		do: [ :anError | 
-			^ aStep
+			^ aContext
 				failWith: (self at: #trashed) printString , ' was not moved back to '
 						, (self at: #folder) printString , ': ' , anError messageText asString ].
-	((aStep host exists: (aStep fileAt: (self at: #trashed)))
-		or: [ (aStep host exists: (aStep fileAt: (self at: #folder))) not ])
-		ifTrue: [ ^ aStep
+	((aContext host exists: (aContext fileAt: (self at: #trashed)))
+		or: [ (aContext host exists: (aContext fileAt: (self at: #folder))) not ])
+		ifTrue: [ ^ aContext
 				failWith: (self at: #trashed) printString , ' was not moved back to '
 						, (self at: #folder) printString ]
 ]

@@ -1,22 +1,21 @@
 "
 I am the full chat of a work session's Chat tab: the conversation as prompts and answers, one {{gtClass:GtLAgentTurnElement}} per turn, the latest last.
 
-I show a chat model ({{gtClass:GtLConversationChat}}), given with {{gtMethod:GtLFullChatElement>>#chat:}}: a work session's current conversation, or a transcript file alone. The agent writes its transcript while it works and the monitor reads it often, so I follow the chat ({{gtClass:TGtLUpdatesOnAnnouncements}}) but rebuild the turns only when what they show changed (my Updates view shows the last signature). I scroll to the end only when the user saw the last turn: a user who scrolled up keeps reading while the agent writes. Before the first turn, or while the transcript is still being read, a grey notice says so.
+I show a chat model ({{gtClass:GtLConversationChat}}), given with {{gtMethod:GtLFullChatElement>>#chat:}}: a work session's current conversation, or a transcript file alone. The agent writes its transcript while it works and the monitor reads it often, so I follow the chat ({{gtClass:GtLAnnouncementUpdater}}) but rebuild the turns only when what they show changed (my Updates view shows the last signature). I scroll to the end only when the user saw the last turn: a user who scrolled up keeps reading while the agent writes. Before the first turn, or while the transcript is still being read, a grey notice says so.
 
 I keep, per turn, which sections the user expanded or collapsed, and the styled Markdown of each text ({{gtClass:GtLAnswerStyler}}), so the turns of the list can be rebuilt cheaply. {{gtClass:GtLWorkSessionChatElement}} shows me or the condensed chat ({{gtClass:GtLCondensedChatElement}}).
 "
 Class {
 	#name : 'GtLFullChatElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'chat',
 		'list',
 		'emptyLabel',
 		'markdownCache',
 		'shownSignature',
-		'expansions'
+		'expansions',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -31,7 +30,7 @@ GtLFullChatElement >> chat [
 { #category : 'accessing' }
 GtLFullChatElement >> chat: aChat [
 	chat := aChat.
-	self follow: aChat announcer on: GtLConversationChatChanged.
+	updater follow: aChat announcer on: GtLConversationChatChanged.
 	self updateTurns
 ]
 
@@ -64,15 +63,20 @@ GtLFullChatElement >> gtUpdatesFor: aView [
 		send: [ :each | each value ]
 ]
 
+{ #category : 'accessing' }
+GtLFullChatElement >> hasPendingUpdate [
+	^ updater isUpdateRequested
+]
+
 { #category : 'initialization' }
 GtLFullChatElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateTurns.
 	self matchParent.
 	markdownCache := Dictionary new.
 	expansions := Dictionary new.
 	emptyLabel := BrEditor new
-			aptitude: (BrGlamorousRegularEditorAptitude new foreground: Color gray);
+			aptitude: GtLTextStyles greyEditorAptitude;
 			beReadOnlyWithoutSelection;
 			hMatchParent;
 			vFitContent;
@@ -178,11 +182,6 @@ GtLFullChatElement >> turnElements [
 { #category : 'accessing' }
 GtLFullChatElement >> turns [
 	^ chat turns
-]
-
-{ #category : 'updating' }
-GtLFullChatElement >> updateFor: theAspects [
-	self updateTurns
 ]
 
 { #category : 'updating' }

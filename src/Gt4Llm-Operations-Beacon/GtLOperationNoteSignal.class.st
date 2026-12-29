@@ -5,7 +5,7 @@ Such events are the check of a step, a recorded undo, progress, a commit, a canc
 "
 Class {
 	#name : 'GtLOperationNoteSignal',
-	#superclass : 'GtLSignal',
+	#superclass : 'GtLBeaconSignal',
 	#category : 'Gt4Llm-Operations-Beacon-Signals',
 	#package : 'Gt4Llm-Operations-Beacon',
 	#tag : 'Signals'

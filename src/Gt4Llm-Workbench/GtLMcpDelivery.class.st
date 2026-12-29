@@ -1,7 +1,7 @@
 "
 I am how the MCP servers of a run reach the agent.
 
-The choice matters because a strict delivery keeps the user's own servers out of a work session, while some setups need them: the servers a sub-agent lists inline, or a folder whose .mcp.json is also used by Claude Code started by hand. A coding agent kind holds me ({{gtMethod:GtLCodingAgentKind>>#mcpDelivery}}) and offers the deliveries made for it ({{gtMethod:GtLMcpDelivery class>>#agentKindClass}}) in the MCP servers section of the New session form:
+The choice matters because a strict delivery keeps the user's own servers out of a work session, while some setups need them: the servers a subagent lists inline, or a folder whose .mcp.json is also used by Claude Code started by hand. A coding agent kind holds me ({{gtMethod:GtLCodingAgentKind>>#mcpDelivery}}) and offers the deliveries made for it ({{gtMethod:GtLMcpDelivery class>>#agentKindClass}}) in the MCP servers section of the New session form:
 - for Claude Code, {{gtClass:GtLStrictRunMcpDelivery}}, the default, gives only the run's servers in a file of the run; {{gtClass:GtLRunMcpDelivery}} gives that file and lets the folder's and the user's servers load too; {{gtClass:GtLFolderMcpDelivery}} writes the run's servers into the agent folder's .mcp.json before each launch, where Claude Code started by hand finds them too;
 - for Codex, {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}}, the default, gives only the run's servers; {{gtClass:GtLCodexMcpDelivery}} keeps Codex's own servers too.
 
@@ -98,7 +98,7 @@ GtLMcpDelivery >> label [
 
 { #category : 'launching' }
 GtLMcpDelivery >> loadsInlineSubAgentServers [
-	"Whether Claude Code loads the servers a sub-agent's frontmatter lists inline."
+	"Whether Claude Code loads the servers a subagent's frontmatter lists inline."
 
 	^ true
 ]
@@ -118,10 +118,10 @@ GtLMcpDelivery >> prepareAgentFolderFor: aRun in: aWorkSession [
 ]
 
 { #category : 'validating' }
-GtLMcpDelivery >> problemsOfMcpServers: theServers in: aLaunchMode [
-	"Why I cannot carry some of theServers to the agent in aLaunchMode: through ACP the request carries them when I send them so, and a server that needs more than an ACP server entry is refused; in a terminal what I write carries any."
+GtLMcpDelivery >> problemsOfMcpServers: theServers in: aRunMode [
+	"Why I cannot carry some of theServers to the agent in aRunMode: through ACP the request carries them when I send them so, and a server that needs more than an ACP server entry is refused; in a terminal what I write carries any."
 
-	(aLaunchMode drivesTheAgentThroughAcp and: [ self sendsServersThroughAcp ])
+	(aRunMode drivesTheAgentThroughAcp and: [ self sendsServersThroughAcp ])
 		ifFalse: [ ^ #() ].
 	^ (theServers collect: [ :each | each acpRefusalReasonFor: self ])
 		reject: [ :each | each isNil ]

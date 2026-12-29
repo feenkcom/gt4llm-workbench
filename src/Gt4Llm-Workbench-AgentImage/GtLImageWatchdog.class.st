@@ -3,9 +3,9 @@ I watch an agent image from inside, so that a busy or stuck image can be told fr
 
 One sampler process per watched priority ({{gtMethod:GtLImageWatchdog class>>#watchedPriorities}}: the MCP requests' and the UI's) notes when it last ran, and one writer just below the timer's priority writes pulse.json ({{gtClass:GtLImagePulse}}) with those times every {{gtMethod:GtLImageWatchdog class>>#period}}. A fresh pulse with an old level means a process keeps that level from running, and the pulse names it; no fresh pulse means the image runs no Smalltalk at all. A write that fails does not end the pulse: the next pulse says what failed.
 
-The workbench image asks for an interrupt through a file ({{gtMethod:GtLImageWatchdog class>>#requestInterruptIn:vmSessionId:}}), which my writer reads at its priority, where a busy process cannot keep it from running. I then suspend the busy process, report it in interrupt-report.json ({{gtClass:GtLInterruptedProcess}}), and resume or terminate it on request ({{gtMethod:GtLImageWatchdog>>#resumeInterrupted}}, {{gtMethod:GtLImageWatchdog>>#terminateInterrupted}}). A request of an earlier VM session suspends nothing.
+The workbench image asks for an interrupt through a file ({{gtMethod:GtLImageWatchdog class>>#requestInterruptIn:vmSessionId:}}), which my writer reads at its priority, where a busy process cannot keep it from running. I then suspend the busy process, report it in interrupt-report.json ({{gtClass:GtLInterruptedProcess}}), and resume or terminate it on request ({{gtMethod:GtLImageWatchdog>>#resumeInterrupted}}, {{gtMethod:GtLImageWatchdog>>#terminateInterrupted}}). A request of an earlier VM session suspends nothing, and one of a newer format ({{gtMethod:GtLImageWatchdog class>>#interruptRequestFormat}}) is deleted unanswered.
 
-{{gtClass:GtLStartupRun}} starts and stops me. My processes belong to their VM session: a snapshot brings them back in the next one, where they end at once.
+{{gtClass:GtLAgentImageStartup}} starts and stops me. My processes belong to their VM session: a snapshot brings them back in the next one, where they end at once.
 "
 Class {
 	#name : 'GtLImageWatchdog',
@@ -50,6 +50,14 @@ GtLImageWatchdog class >> interruptRequestFileName [
 ]
 
 { #category : 'accessing' }
+GtLImageWatchdog class >> interruptRequestFormat [
+	"Written by the workbench image, read and deleted by the watchdog; a request of a newer format is not answered."
+
+	<gtLJsonFormat: #record>
+	^ GtLFileFormat named: self interruptRequestFileName version: 1
+]
+
+{ #category : 'accessing' }
 GtLImageWatchdog class >> period [
 	^ 2 seconds
 ]
@@ -58,10 +66,11 @@ GtLImageWatchdog class >> period [
 GtLImageWatchdog class >> requestInterruptIn: aSessionDirectory vmSessionId: anId [
 	"The workbench image asks through a file: the watchdog's writer reads it from the timer's priority, where a busy process cannot keep it from running, while a channel request would wait behind that process."
 
-	(GtLAtomicFile on: aSessionDirectory / self interruptRequestFileName)
-		writeJson: (OrderedDictionary new
+	self interruptRequestFormat
+		write: (OrderedDictionary new
 				at: 'vmSessionId' put: anId;
 				yourself)
+		toFile: aSessionDirectory / self interruptRequestFileName
 ]
 
 { #category : 'instance creation' }
@@ -85,14 +94,21 @@ GtLImageWatchdog class >> writerPriority [
 
 { #category : 'interrupting' }
 GtLImageWatchdog >> answerInterruptRequest [
-	"Only a request of this VM session counts: one left by an earlier VM session must not suspend anything at the next start."
+	"Only a request of this VM session counts: one left by an earlier VM session must not suspend anything at the next start. A request of a newer format is deleted unanswered, and so is one that cannot be read (a torn write): the next pulse says so (failure), and the workbench image can ask again."
 
-	| aFile aRequest |
+	| aFile aReading |
 	aFile := sessionDirectory / self class interruptRequestFileName.
 	aFile exists ifFalse: [ ^ self ].
-	aRequest := (GtLAtomicFile on: aFile) readJson.
+	aReading := [ self class interruptRequestFormat readFile: aFile ]
+			on: Error
+			do: [ :anError | 
+				aFile ensureDelete.
+				failure := 'interrupt: the request could not be read and was deleted: '
+						, anError messageText asString.
+				^ self ].
 	aFile ensureDelete.
-	(aRequest at: 'vmSessionId' ifAbsent: [ nil ]) = vmSessionId
+	aReading isNewer ifTrue: [ ^ self ].
+	(aReading dictionary at: 'vmSessionId' ifAbsent: [ nil ]) = vmSessionId
 		ifTrue: [ self interruptBusyProcess ]
 ]
 
@@ -148,6 +164,19 @@ GtLImageWatchdog >> forkWriter [
 		do: [ :anError | failure := 'pulse loop: ' , anError messageText asString ] ]
 		forkAt: self class writerPriority
 		named: 'GtL watchdog pulse'
+]
+
+{ #category : 'views' }
+GtLImageWatchdog >> gtWatchdogFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Watchdog';
+		priority: 10;
+		items: [ self summaryRows ];
+		column: 'Name'
+			text: [ :each | each key ]
+			width: 160;
+		column: 'Value' text: [ :each | each value ]
 ]
 
 { #category : 'interrupting' }
@@ -252,13 +281,47 @@ GtLImageWatchdog >> start [
 
 { #category : 'running' }
 GtLImageWatchdog >> stop [
-	processes do: [ :each | GtLOperation terminateProcess: each ].
+	processes do: [ :each | GtLProcessTerminator terminate: each ].
 	processes removeAll
+]
+
+{ #category : 'views' }
+GtLImageWatchdog >> summaryRows [
+	"What a person asks of the watchdog: does it run, when each watched level last ran, which process it holds suspended, what failed."
+
+	| theRows aNow |
+	aNow := DateAndTime now.
+	theRows := OrderedCollection new.
+	theRows
+		add: 'Running'
+				-> ((processes notEmpty
+						and: [ processes allSatisfy: [ :each | each isTerminated not ] ])
+						ifTrue: [ 'yes, ' , processes size printString , ' processes' ]
+						ifFalse: [ 'no' ]);
+		add: 'VM session'
+				-> (self isInItsVmSession
+						ifTrue: [ 'this one' ]
+						ifFalse: [ 'an earlier one: its processes end at once' ]).
+	self levels
+		keysAndValuesDo: [ :aPriority :aTime | 
+			theRows
+				add: ('Priority ' , aPriority printString , ' last ran')
+						-> ((aNow - aTime) humanReadablePrintString , ' ago') ].
+	theRows
+		add: 'Suspended'
+				-> (interrupted
+						ifNil: [ 'none' ]
+						ifNotNil: [ :aProcess | aProcess name asString , ' at priority ' , aProcess priority printString ]);
+		add: 'Failure' -> (failure ifNil: [ 'none' ]);
+		add: 'Session folder' -> sessionDirectory fullName.
+	^ theRows
 ]
 
 { #category : 'interrupting' }
 GtLImageWatchdog >> terminateInterrupted [
-	^ self endInterruptedBy: [ :aProcess | GtLOperation terminateProcess: aProcess ] named: 'terminated'
+	^ self
+		endInterruptedBy: [ :aProcess | GtLProcessTerminator terminate: aProcess ]
+		named: 'terminated'
 ]
 
 { #category : 'running' }

@@ -11,7 +11,7 @@ My examples cover:
 - the activity built from gt4llm's Codex entries: the prompts without the instructions Codex injects, each answer once, commands and MCP calls, the tokens and the context window ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#readerGivesTheActivityOfARollout}})
 - continuing a conversation of the Codex home: the list and the Spotter of the store, the titles, refusing a conversation that a live run holds, and resuming by id ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#spotterSearchesTheCodexConversations}})
 - what the store could not read of a Codex session, a compressed rollout or an invalid time, as read problems of the conversations ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#codexConversationsReportACompressedRolloutAndAnInvalidTime}})
-- the glance of a Codex work session, which has no Sub-agents tile ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#codexGlanceHasNoSubAgentsTile}})
+- the glance of a Codex work session, which has no Subagents tile ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#codexGlanceHasNoSubAgentsTile}})
 
 {{gtExample:GtLWorkbenchCodexSessionExamples>>#readerGivesTheActivityOfARollout|codeExpanded=false|previewExpanded=true|previewHeight=250}}
 
@@ -26,13 +26,60 @@ Class {
 }
 
 { #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> aCodexTranscriptAskedBeforeItsFirstReadKeepsNoStoredSession [
+	"A work session read back at a restart has its rollout but no read of it yet; a view that asks for the stored session then gets Claude Code's, the entry reader before a read. The first read, by the Codex agent kind, has none, as a Codex transcript read at once."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the stored session of a transcript comes from the agent kind it is read with: Codex has none, also when a view asked for it before the first read'>
+	| aWorkSession aWorkbench aReread aTranscript |
+	aWorkSession := self idComesFromTheRolloutWithoutHooks.
+	aWorkbench := aWorkSession workbench.
+	aWorkbench monitor
+		tick;
+		probeAll.
+	aWorkbench lease release.
+	aReread := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
+	aReread catalog scan.
+	aTranscript := (aReread workSessionNamed: aWorkSession name) agent
+			currentConversation transcript.
+	self assert: aTranscript storedSession notNil.
+	self assert: aReread lease acquire.
+	aReread monitor
+		tick;
+		probeAll.
+	self
+		assert: (aReread workSessionNamed: aWorkSession name) agent currentConversation
+				transcript == aTranscript.
+	self assert: aTranscript activity turns notEmpty.
+	self assert: aTranscript storedSession isNil.
+	aReread lease release.
+	^ aTranscript
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexSessionExamples >> aCodexTranscriptHasNoStoredSession [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the stored session of a transcript comes from the agent kind it is read with: Codex has none, so the views that need the whole file and its subagents'' files show nothing for a rollout'>
+	| aWorkSession aTranscript |
+	aWorkSession := self idComesFromTheRolloutWithoutHooks.
+	aWorkSession workbench monitor
+		tick;
+		probeAll.
+	aTranscript := aWorkSession agent currentConversation transcript.
+	self assert: aTranscript activity turns notEmpty.
+	self assert: aTranscript storedSession isNil.
+	self assert: (GtLTranscript on: aTranscript file) storedSession notNil.
+	^ aTranscript
+]
+
+{ #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> abortedRolloutTurnHasNoAnswer [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.5 a Codex turn the user interrupted (turn_aborted in the rollout) has no answer, also when a later prompt follows it: its interim message is not the last answer'>
 	| aWorkSession aMonitor aRollout aTurn |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
-	aRollout := aWorkSession currentConversation transcriptFile.
+	aRollout := aWorkSession agent currentConversation transcriptFile.
 	self
 		write: {self
 					record: 'event_msg'
@@ -58,7 +105,7 @@ GtLWorkbenchCodexSessionExamples >> abortedRolloutTurnHasNoAnswer [
 		assert: aWorkSession activity turns last prompt
 		equals: 'Only count the files.'.
 	self assert: aTurn isInterrupted.
-	self assert: (aWorkSession currentConversation hasEnded: aTurn) not.
+	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
 		assert: (aWorkSession chat stateOf: aTurn) textOrNil
@@ -72,19 +119,19 @@ GtLWorkbenchCodexSessionExamples >> codexConversationOfALiveRunIsRefusedWithTheR
 	<gtLRequirement: 'agent-workbench/request-12.1 continuing a Codex conversation whose work session of this workbench has a live run is refused with the reason: Codex refuses to continue a conversation another process holds (already has an active writer); once that run ended, the problem no longer speaks of a live run'>
 	| aWorkSession aRequest |
 	aWorkSession := self continuingACodexConversationResumesItById.
-	self assert: aWorkSession isAgentRunAlive.
+	self assert: aWorkSession agent isRunAlive.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkSession workbench.
 	aRequest useCodexInTerminal.
 	aRequest
 		continueConversation: (aRequest continuableConversations
-				conversationWithId: aWorkSession currentConversation conversationId).
+				conversationWithId: aWorkSession agent currentConversation conversationId).
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: {'the work session ' , aWorkSession name
 					, ' has this conversation, and its agent run is alive (Codex refuses to continue a conversation another process holds): continue it in '
 					, aWorkSession name}.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: aWorkSession isAgentRunAlive not.
+	self assert: aWorkSession agent isRunAlive not.
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: {'the work session ' , aWorkSession name
@@ -164,7 +211,7 @@ GtLWorkbenchCodexSessionExamples >> codexConversationsReportACompressedRolloutAn
 { #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> codexGlanceHasNoSubAgentsTile [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-7.6 the glance of a Codex work session shows no Sub-agents tile and its overview no Sub-agents row, as the workbench offers no sub-agents for Codex; a Claude Code work session keeps it'>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-7.6 the glance of a Codex work session shows no Subagents tile and its overview no Subagents row, as the workbench offers no subagents for Codex; a Claude Code work session keeps it'>
 	| aWorkSession aMonitor theTitles |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
@@ -175,7 +222,7 @@ GtLWorkbenchCodexSessionExamples >> codexGlanceHasNoSubAgentsTile [
 	theTitles := (GtLWorkSessionCard cardsFor: aWorkSession)
 			collect: [ :each | each title ].
 	self assert: (theTitles includes: 'Tool calls').
-	self assert: (theTitles includes: 'Sub-agents') not.
+	self assert: (theTitles includes: 'Subagents') not.
 	self
 		assert: (aWorkSession activityOverviewRows collect: [ :each | each label ]) asArray
 		equals: #('Now' 'Context size' 'Tokens' 'Tool calls').
@@ -263,32 +310,32 @@ GtLWorkbenchCodexSessionExamples >> continuingACodexConversationResumesItById [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: aConversation conversationId.
 	self
-		assert: aWorkSession currentConversation transcriptFile
+		assert: aWorkSession agent currentConversation transcriptFile
 		equals: (aWorkSession workbench layout fileAt: aConversation transcript).
 	self
 		assert: (aWorkSession agentFolder directory allChildren
 				noneSatisfy: [ :each | each basename endsWith: '.jsonl' ]).
-	aWrapper := (aWorkSession launchMode
-			wrapperFileOf: aWorkSession currentRun
+	aWrapper := (aWorkSession runMode
+			wrapperFileOf: aWorkSession agent currentRun
 			in: aWorkSession) contents.
 	self
 		assert: (aWrapper
 				includesSubstring: '''codex'' resume ''cccc3333-0000-4000-8000-000000000003''').
 	self
-		assert: aWorkSession resumeLine
+		assert: aWorkSession agent resumeLine
 		equals: 'cd ''' , aWorkSession agentFolder directory fullName
 				, ''' && env CODEX_HOME=''/home/.codex'' ''codex'' resume ''cccc3333-0000-4000-8000-000000000003'' -C '''
 				, aWorkSession agentFolder directory fullName
 				, ''' -a on-request -s workspace-write'.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession workbench environment.
+			system: aWorkSession workbench system.
 	aSecond refresh.
-	anOrigin := (aSecond workSessionNamed: aWorkSession name) currentConversation
-			origin.
+	anOrigin := (aSecond workSessionNamed: aWorkSession name) agent
+			currentConversation origin.
 	self assert: anOrigin jsonType equals: 'codexHomeConversation'.
 	self assert: anOrigin codexHome equals: '/home/.codex'.
 	self assert: anOrigin transfer equals: #inPlace.
@@ -350,10 +397,12 @@ GtLWorkbenchCodexSessionExamples >> idAndStateComeFromTheHookRecords [
 		tick;
 		probeAll.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
-	self assert: aWorkSession currentConversation transcriptFile equals: aRollout.
-	self assert: aWorkSession currentRun latestEvent isPrompted.
+	self
+		assert: aWorkSession agent currentConversation transcriptFile
+		equals: aRollout.
+	self assert: aWorkSession agent currentRun latestEvent isPrompted.
 	self assert: aWorkSession status agentState equals: #working.
 	anExamples
 		writeHookRecord: 'permissionrequest'
@@ -377,7 +426,7 @@ GtLWorkbenchCodexSessionExamples >> idAndStateComeFromTheHookRecords [
 	self assert: aWorkSession activity isWorking.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
 	self
-		assert: aWorkSession currentRun eventAnswer
+		assert: aWorkSession agent currentRun eventAnswer
 		equals: 'There is AGENTS.md; 3 + 4 is 7.'.
 	anExamples
 		writeHookRecord: 'sessionend'
@@ -385,11 +434,12 @@ GtLWorkbenchCodexSessionExamples >> idAndStateComeFromTheHookRecords [
 		data: (Dictionary new
 				at: 'reason' put: 'exit';
 				yourself).
-	aWorkSession environment host processes crash: aWorkSession currentRun identity.
+	aWorkSession system host processes
+		crash: aWorkSession agent currentRun identity.
 	aMonitor
 		tick;
 		probeAll.
-	self assert: aWorkSession currentRun endReason equals: 'exit'.
+	self assert: aWorkSession agent currentRun endReason equals: 'exit'.
 	self assert: aWorkSession status agentState equals: #ended.
 	^ aWorkSession
 ]
@@ -410,7 +460,7 @@ GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutInAnotherTimeZone [
 	aWorkSession := self idComesFromTheRolloutWithoutHooks ]
 		ensure: [ DateAndTime localTimeZone: anOriginal ].
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
 	^ aWorkSession
 ]
@@ -443,26 +493,27 @@ GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutWithoutHooks [
 				startingAt: -30
 				id: '0000bbbb-0000-4000-8000-0000000000bb').
 	aMonitor tick.
-	self assert: aWorkSession awaitsCapturedIdentity.
-	self assert: aWorkSession currentConversation conversationId isNil.
+	self assert: aWorkSession agent awaitsCapturedIdentity.
+	self assert: aWorkSession agent currentConversation conversationId isNil.
 	self
 		write: (self runningTurnIn: aFolder)
 		to: (self rolloutIn: aWorkSession startingAt: 5).
 	aMonitor tick.
-	self assert: aWorkSession awaitsCapturedIdentity not.
+	self assert: aWorkSession agent awaitsCapturedIdentity not.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
 	self
-		assert: aWorkSession currentConversation transcriptFile
+		assert: aWorkSession agent currentConversation transcriptFile
 		equals: (self rolloutIn: aWorkSession startingAt: 5).
-	self assert: aWorkSession currentRun latestEvent isNil.
+	self assert: aWorkSession agent currentRun latestEvent isNil.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession workbench environment.
+			system: aWorkSession workbench system.
 	aSecond refresh.
 	self
-		assert: (aSecond workSessionNamed: aWorkSession name) currentConversation conversationId
+		assert: (aSecond workSessionNamed: aWorkSession name) agent currentConversation
+				conversationId
 		equals: self conversationId.
 	^ aWorkSession
 ]
@@ -681,7 +732,7 @@ GtLWorkbenchCodexSessionExamples >> rolloutTurnWithoutTaskCompleteHasNoAnswer [
 	| aWorkSession aMonitor aRollout aTurn |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
-	aRollout := aWorkSession currentConversation transcriptFile.
+	aRollout := aWorkSession agent currentConversation transcriptFile.
 	self
 		write: {self
 					record: 'event_msg'
@@ -695,12 +746,13 @@ GtLWorkbenchCodexSessionExamples >> rolloutTurnWithoutTaskCompleteHasNoAnswer [
 	aTurn := aWorkSession activity turns last.
 	self assert: aTurn answer equals: 'Looking at the folder first.'.
 	self assert: aWorkSession status agentState equals: #working.
-	aWorkSession environment host processes crash: aWorkSession currentRun identity.
+	aWorkSession system host processes
+		crash: aWorkSession agent currentRun identity.
 	aMonitor
 		tick;
 		probeAll.
 	self assert: aWorkSession status agentState equals: #ended.
-	self assert: (aWorkSession currentConversation hasEnded: aTurn) not.
+	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
 		assert: (aWorkSession chat stateOf: aTurn) textOrNil
@@ -715,24 +767,28 @@ GtLWorkbenchCodexSessionExamples >> runThatEndedBeforeItsRolloutIsScannedOnceMor
 	| aWorkSession aLaterSession aFolder |
 	aWorkSession := GtLWorkbenchCodexExamples new codexWorkSession.
 	aFolder := aWorkSession agentFolder directory fullName.
-	aWorkSession currentRun endBecause: 'the agent ended' at: aWorkSession now.
-	self assert: aWorkSession awaitsCapturedIdentity not.
+	aWorkSession agent currentRun
+		endBecause: 'the agent ended'
+		at: aWorkSession now.
+	self assert: aWorkSession agent awaitsCapturedIdentity not.
 	self
 		write: (self runningTurnIn: aFolder)
 		to: (self rolloutIn: aWorkSession startingAt: 5).
 	aWorkSession workbench monitor tick.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
 	aLaterSession := GtLWorkbenchCodexExamples new codexWorkSession.
-	aLaterSession currentRun endBecause: 'the agent ended' at: aLaterSession now.
+	aLaterSession agent currentRun
+		endBecause: 'the agent ended'
+		at: aLaterSession now.
 	aLaterSession workbench monitor tick.
-	self assert: aLaterSession currentConversation conversationId isNil.
+	self assert: aLaterSession agent currentConversation conversationId isNil.
 	self
 		write: (self runningTurnIn: aLaterSession agentFolder directory fullName)
 		to: (self rolloutIn: aLaterSession startingAt: 5).
 	aLaterSession workbench monitor tick.
-	self assert: aLaterSession currentConversation conversationId isNil.
+	self assert: aLaterSession agent currentConversation conversationId isNil.
 	^ aWorkSession
 ]
 
@@ -956,26 +1012,27 @@ GtLWorkbenchCodexSessionExamples >> stateFollowsTheRolloutWithoutHooks [
 	| aWorkSession aMonitor aRollout |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
-	aRollout := aWorkSession currentConversation transcriptFile.
+	aRollout := aWorkSession agent currentConversation transcriptFile.
 	aMonitor
 		tick;
 		probeAll.
 	self assert: aWorkSession activity isWorking.
 	self assert: aWorkSession status agentState equals: #working.
-	self assert: aWorkSession glanceStatus key equals: #working.
+	self assert: aWorkSession statusBadge key equals: #working.
 	self write: self completedTurn to: aRollout.
 	aMonitor
 		tick;
 		probeAll.
 	self assert: aWorkSession activity isWorking not.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession glanceStatus key equals: #readyForInput.
-	self assert: aWorkSession contextUsage labelText equals: '2%'.
-	self assert: aWorkSession contextUsage isEstimate not.
+	self assert: aWorkSession statusBadge key equals: #readyForInput.
+	self assert: aWorkSession agent contextUsage labelText equals: '2%'.
+	self assert: aWorkSession agent contextUsage isEstimate not.
 	self
 		assert: aWorkSession lastAnswer text
 		equals: 'There is AGENTS.md; 3 + 4 is 7.'.
-	aWorkSession environment host processes crash: aWorkSession currentRun identity.
+	aWorkSession system host processes
+		crash: aWorkSession agent currentRun identity.
 	aMonitor
 		tick;
 		probeAll.
@@ -996,7 +1053,7 @@ GtLWorkbenchCodexSessionExamples >> summaryLastAnswerIsTheAnswerTheWorkSessionSh
 	self assert: (GtLWorkSessionSummary of: aWorkSession) lastAnswer isNil.
 	self
 		write: self completedTurn
-		to: aWorkSession currentConversation transcriptFile.
+		to: aWorkSession agent currentConversation transcriptFile.
 	aMonitor
 		tick;
 		probeAll.
@@ -1095,12 +1152,12 @@ GtLWorkbenchCodexSessionExamples >> twoRunsInOneFolderNeverTakeEachOthersId [
 		to: (self rolloutIn: aWorkSession startingAt: 5).
 	aWorkSession workbench monitor tick.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: self conversationId.
 	self
 		assert: ((GtLCodexHome on: (aWorkSession spec agentKind codexHomeIn: aWorkSession))
 				sessionStartedIn: aWorkSession agentFolder directory
-				since: aWorkSession currentRun startedAt + 20 seconds
+				since: aWorkSession agent currentRun startedAt + 20 seconds
 				until: aWorkSession now
 				excluding: [ :anId | aWorkSession hasConversationWithId: anId ]) sessionId
 		equals: aLaterId.

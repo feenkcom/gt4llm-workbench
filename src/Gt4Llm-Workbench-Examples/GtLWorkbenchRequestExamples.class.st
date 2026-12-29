@@ -3,7 +3,7 @@ I test a work session request without its form: a profile and a request give a s
 
 The examples cover:
 - every built-in profile describes what a work session made from it gets, and a Claude in Terminal profile starts its image with a GT window ({{gtMethod:GtLWorkbenchRequestExamples>>#everyBuiltInProfileShowsItsDescription}})
-- the form's choices come from the registered image sources and launch modes, and choosing one sets that strategy ({{gtMethod:GtLWorkbenchRequestExamples>>#formChoicesComeFromTheRegisteredStrategies}})
+- the form's choices come from the registered image sources and run modes, and choosing one sets that strategy ({{gtMethod:GtLWorkbenchRequestExamples>>#formChoicesComeFromTheRegisteredStrategies}})
 - validation never probes a port: it reads the reservations and the ports the monitor saw, and Create probes a typed port in its first step, leaving no row when it fails there ({{gtMethod:GtLWorkbenchRequestExamples>>#requestValidationNeverProbesAPort}})
 - a taken port is a problem once the monitor saw it listening, and a probe asked for while one is in flight runs again after it ({{gtMethod:GtLWorkbenchRequestExamples>>#requestWithTakenPort}})
 - the preview equals the steps Create runs ({{gtMethod:GtLWorkbenchRequestExamples>>#previewEqualsCreateSteps}})
@@ -27,7 +27,7 @@ GtLWorkbenchRequestExamples >> aProbeAskedForWhileOneIsInFlightRunsAfterIt [
 	| aWorkSession aScheduler theProbes |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScheduler := GtLDeferringScheduler new.
-	aWorkSession environment scheduler: aScheduler.
+	aWorkSession system scheduler: aScheduler.
 	aWorkSession workbench monitor probeInBackground: aWorkSession.
 	aWorkSession workbench monitor probeInBackground: aWorkSession.
 	self assert: aScheduler pendingBlocks size equals: 1.
@@ -86,14 +86,14 @@ GtLWorkbenchRequestExamples >> everyBuiltInProfileShowsItsDescription [
 { #category : 'examples' }
 GtLWorkbenchRequestExamples >> formChoicesComeFromTheRegisteredStrategies [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-5 the image and agent choices of the New session form are the ones the image sources and launch modes declare, and choosing one sets that strategy'>
+	<gtLRequirement: 'agent-workbench/rule-5 the image and agent choices of the New session form are the ones the image sources and run modes declare, and choosing one sets that strategy'>
 	| aRequest anElement theChoices |
 	aRequest := GtLWorkbenchExamples new request.
 	self
 		assert: (GtLImageSource formChoices collect: [ :each | each key ]) asArray
 		equals: #(#localBuild #release #copyOfInstallation #existingInstallation #profile).
 	self
-		assert: (GtLAgentLaunchMode formChoices collect: [ :each | each key ]) asArray
+		assert: (GtLAgentRunMode formChoices collect: [ :each | each key ]) asArray
 		equals: #(#terminal #acp #noAgent).
 	#(#localBuild #release #copyOfInstallation #existingInstallation)
 		do: [ :aChoice | 
@@ -112,7 +112,7 @@ GtLWorkbenchRequestExamples >> formChoicesComeFromTheRegisteredStrategies [
 				assert: ((anElement query // each key) result
 						collect: [ :aToggle | aToggle label asString ]) asArray
 				equals: {each value} ].
-	(GtLAgentLaunchMode formChoices reject: [ :each | each key = #noAgent ])
+	(GtLAgentRunMode formChoices reject: [ :each | each key = #noAgent ])
 		do: [ :each | 
 			self
 				assert: ((anElement query // ('run-mode-' , each key) asSymbol) result
@@ -133,8 +133,7 @@ GtLWorkbenchRequestExamples >> previewEqualsCreateSteps [
 		assert: (anOperation steps collect: [ :each | each label ])
 		equals: thePreviewLabels.
 	self assert: thePreviewLabels first equals: 'Check the requested ports'.
-	self assert: (thePreviewLabels at: 2) equals: 'Choose the session name'.
-	self assert: (thePreviewLabels at: 3) equals: 'Create session folder'.
+	self assert: (thePreviewLabels at: 2) equals: 'Create session folder'.
 	^ anOperation
 ]
 
@@ -145,7 +144,7 @@ GtLWorkbenchRequestExamples >> requestValidationNeverProbesAPort [
 	| aRequest aWorkbench anOperation aSessions |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	aWorkbench environment host processes holdPortByForeignProcess: 8301.
+	aWorkbench system host processes holdPortByForeignProcess: 8301.
 	aRequest port: 8301 forService: 'mcp'.
 	self assert: aRequest validate isEmpty.
 	anOperation := aWorkbench create: aRequest.
@@ -169,7 +168,7 @@ GtLWorkbenchRequestExamples >> requestWithTakenPort [
 	<gtLRequirement: 'agent-workbench/rule-11 explicit port conflict is a validation problem once the monitor saw the port listening (: validation never probes)'>
 	| aRequest theProblems anOperation |
 	aRequest := GtLWorkbenchExamples new request.
-	aRequest workbench environment host processes holdPortByForeignProcess: 8301.
+	aRequest workbench system host processes holdPortByForeignProcess: 8301.
 	aRequest workbench monitor probeAllInBackground.
 	aRequest port: 8301 forService: 'mcp'.
 	theProblems := aRequest validate.

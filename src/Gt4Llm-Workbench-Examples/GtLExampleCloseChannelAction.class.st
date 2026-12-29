@@ -22,7 +22,7 @@ GtLExampleCloseChannelAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleCloseChannelAction >> performIn: aStep [
-	(self workSessionIn: aStep) controlChannel close.
-	aStep message: 'closed'
+GtLExampleCloseChannelAction >> performIn: aContext [
+	(self workSessionIn: aContext) imageController controlChannel close.
+	aContext message: 'closed'
 ]

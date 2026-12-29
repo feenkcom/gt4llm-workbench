@@ -1,17 +1,14 @@
 "
-I am the MCP servers field of the New session form: which MCP servers the agent of the work session gets, and how it gets them.
+I am the MCP servers section of the New session form: which MCP servers the agent of the work session gets, and how it gets them.
 
 I list the servers the request can give the agent ({{gtMethod:GtLWorkSessionRequest>>#availableMcpServers}}) in three groups: those of the agent image, with their port (empty: one is taken from the workbench's range); those known to the workbench; and the others, added in this form. Each row has a checkbox for whether the agent gets it, its kind, where it runs, an inspect button, and a remove button for a server added here or an extra server of the image. Add MCP server adds another server of the image, or opens a small editor for a server of a registered kind ({{gtClass:GtLMcpServerConfiguration}}) that shows its problems and refuses a name already used. Under the servers I say how the agent gets them for its run mode ({{gtClass:GtLMcpDelivery}}), a choice when the agent kind offers more than one way.
 
-Every change edits the request, then the form rebuilds me.
+Every change edits the request, then the form refreshes its fields, me among them ({{gtMethod:GtLRequestFieldElement>>#refreshForm}}).
 "
 Class {
 	#name : 'GtLMcpServersFieldElement',
-	#superclass : 'BrVerticalPane',
+	#superclass : 'GtLRequestFieldElement',
 	#instVars : [
-		'request',
-		'onRebuild',
-		'onEdit',
 		'draft'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
@@ -19,29 +16,25 @@ Class {
 	#tag : 'UI'
 }
 
-{ #category : 'instance creation' }
-GtLMcpServersFieldElement class >> onRebuild: aRebuildBlock onEdit: anEditBlock [
-	^ self new setOnRebuild: aRebuildBlock onEdit: anEditBlock
-]
-
 { #category : 'private' }
 GtLMcpServersFieldElement >> addDeliveryOf: anAgentKind [
-	"The ways of the kind for the launch mode: a choice when there are several, else its one line; then what the launch mode adds for that kind."
+	"The ways of the kind for the run mode: a choice when there are several, else its one line; then what the run mode adds for that kind."
 
-	| aLaunchMode theChoices |
-	aLaunchMode := request spec launchMode.
+	| aRunMode theChoices |
+	aRunMode := request spec runMode.
 	theChoices := anAgentKind
-			offeredMcpDeliveryChoicesFor: aLaunchMode
+			offeredMcpDeliveryChoicesFor: aRunMode
 			in: request workbench.
 	theChoices ifEmpty: [ ^ self ].
-	self addChild: (self newCaption: 'How ' , anAgentKind label , ' gets them').
+	self
+		addChild: (self newGroupCaption: 'How ' , anAgentKind label , ' gets them').
 	theChoices size > 1
 		ifTrue: [ self addChild: (self newDeliveryChoicesFrom: theChoices of: anAgentKind) ]
 		ifFalse: [ self
 				addChild: ((self newGreyLabel: theChoices first value)
 						id: #'mcp-delivery-line';
 						yourself) ].
-	(anAgentKind mcpDeliveryNoteIn: aLaunchMode)
+	(anAgentKind mcpDeliveryNoteIn: aRunMode)
 		ifNotNil: [ :aNote | 
 			self
 				addChild: ((self newGreyLabel: aNote)
@@ -56,13 +49,13 @@ GtLMcpServersFieldElement >> addDraft [
 		ifNotNil: [ :aReason | ^ (self query // #'mcp-editor-problems') anyOne text: aReason ].
 	request addMcpServerConfiguration: draft.
 	draft := nil.
-	onRebuild value
+	self refreshForm
 ]
 
 { #category : 'private' }
 GtLMcpServersFieldElement >> addGroup: aCaption with: theServers [
 	theServers ifEmpty: [ ^ self ].
-	self addChild: (self newCaption: aCaption).
+	self addChild: (self newGroupCaption: aCaption).
 	theServers do: [ :each | self addChild: (self newRowFor: each) ]
 ]
 
@@ -79,6 +72,12 @@ GtLMcpServersFieldElement >> editNew: aChoice [
 { #category : 'private' }
 GtLMcpServersFieldElement >> idFor: aPrefix of: aServer [
 	^ (aPrefix , '-' , aServer key) asSymbol
+]
+
+{ #category : 'initialization' }
+GtLMcpServersFieldElement >> initialize [
+	super initialize.
+	self id: #'mcp-servers'
 ]
 
 { #category : 'private' }
@@ -115,7 +114,7 @@ GtLMcpServersFieldElement >> newAddItem: aKey label: aString action: aBlock [
 		action: [ :aButton | 
 			aButton fireEvent: BrDropdownHideWish new.
 			aBlock value.
-			onRebuild value ]
+			self refreshForm ]
 ]
 
 { #category : 'private' }
@@ -141,42 +140,32 @@ GtLMcpServersFieldElement >> newAddMenu [
 ]
 
 { #category : 'private' }
-GtLMcpServersFieldElement >> newCaption: aString [
-	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new
-				fontSize: 12;
-				foreground: Color gray);
-		margin: (BlInsets top: 4);
-		text: aString
-]
-
-{ #category : 'private' }
 GtLMcpServersFieldElement >> newCheckboxFor: aServer [
 	^ BrCheckbox new
 		aptitude: BrGlamorousCheckboxAptitude;
 		id: (self idFor: 'mcp-enable' of: aServer);
 		checked: (aServer isEnabledIn: request draftSpec);
 		whenCheckedDo: [ request enableMcpServer: aServer key.
-			onRebuild value ];
+			self refreshForm ];
 		whenUncheckedDo: [ request disableMcpServer: aServer key.
-			onRebuild value ]
+			self refreshForm ]
 ]
 
 { #category : 'initialization' }
 GtLMcpServersFieldElement >> newDeliveryChoicesFrom: theChoices of: anAgentKind [
-	"One toggle per delivery the launch mode tells apart, the kind's active."
+	"One toggle per delivery the run mode tells apart, the kind's active."
 
-	| aLaunchMode aGroup |
-	aLaunchMode := request spec launchMode.
+	| aRunMode aGroup |
+	aRunMode := request spec runMode.
 	aGroup := GtLFormChoices
 			toggleGroupOf: theChoices
 			id: #'mcp-delivery'
 			onSelect: [ :aKey | 
-				aKey = (anAgentKind mcpDeliveryChoiceIn: aLaunchMode)
+				aKey = (anAgentKind mcpDeliveryChoiceIn: aRunMode)
 					ifFalse: [ request useMcpDeliveryChoice: aKey.
-						onRebuild value ] ].
+						self refreshForm ] ].
 	GtLFormChoices
-		select: (anAgentKind mcpDeliveryChoiceIn: aLaunchMode)
+		select: (anAgentKind mcpDeliveryChoiceIn: aRunMode)
 		in: aGroup.
 	^ aGroup
 ]
@@ -203,7 +192,7 @@ GtLMcpServersFieldElement >> newEditorPane [
 		cellSpacing: 4;
 		padding: (BlInsets all: 6);
 		border: (BlBorder paint: Color veryLightGray width: 1);
-		addChildren: {self newCaption: 'New ' , draft kindLabel , ' MCP server'}
+		addChildren: {self newGroupCaption: 'New ' , draft kindLabel , ' MCP server'}
 				, (draft formFields collect: [ :each | self newFieldEditorFor: each ])
 				, {aProblemsLabel.
 						BrHorizontalPane new
@@ -215,7 +204,7 @@ GtLMcpServersFieldElement >> newEditorPane [
 										label: 'Cancel';
 										id: #'mcp-editor-cancel';
 										action: [ draft := nil.
-											onRebuild value ]}}
+											self refreshForm ]}}
 ]
 
 { #category : 'private' }
@@ -237,16 +226,22 @@ GtLMcpServersFieldElement >> newFieldEditorFor: aField [
 	^ BrVerticalPane new
 		hMatchParent;
 		vFitContent;
-		addChildren: {self newCaption: aField value.
+		addChildren: {self newGroupCaption: aField value.
 				anEditor}
 ]
 
 { #category : 'private' }
 GtLMcpServersFieldElement >> newGreyLabel: aString [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new
-				fontSize: 11;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 11);
+		text: aString
+]
+
+{ #category : 'initialization' }
+GtLMcpServersFieldElement >> newGroupCaption: aString [
+	^ BrLabel new
+		aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 12);
+		margin: (BlInsets top: 4);
 		text: aString
 ]
 
@@ -299,7 +294,7 @@ GtLMcpServersFieldElement >> newRemoveButtonFor: aServer [
 		action: [ aServer isServedByTheAgentImage
 				ifTrue: [ request removeServiceNamed: aServer key ]
 				ifFalse: [ request removeMcpServerNamed: aServer key ].
-			onRebuild value ]
+			self refreshForm ]
 ]
 
 { #category : 'private' }
@@ -359,18 +354,16 @@ GtLMcpServersFieldElement >> port: aString of: aServer [
 	aString asInteger
 		ifNil: [ request allocatePortForService: aServer key ]
 		ifNotNil: [ :aPort | request port: aPort forService: aServer key ].
-	onEdit value
+	self validateForm
 ]
 
 { #category : 'updating' }
-GtLMcpServersFieldElement >> refreshFor: aRequest [
-	"The servers in three groups, the Add button, and how the agent gets them, as its kind says for the launch mode."
+GtLMcpServersFieldElement >> refreshFields [
+	"The servers in three groups, the Add button, and how the agent gets them, as its kind says for the run mode."
 
 	| theServers theKnownKeys |
-	request := aRequest.
-	theServers := aRequest availableMcpServers.
-	theKnownKeys := aRequest workbench knownMcpServers
-			collect: [ :each | each key ].
+	theServers := request availableMcpServers.
+	theKnownKeys := request workbench knownMcpServers collect: [ :each | each key ].
 	self removeChildren.
 	self
 		addGroup: 'Of the agent image'
@@ -384,18 +377,25 @@ GtLMcpServersFieldElement >> refreshFor: aRequest [
 				reject: [ :each | each isServedByTheAgentImage or: [ theKnownKeys includes: each key ] ]).
 	self addChild: self newAddButton.
 	draft ifNotNil: [ self addChild: self newEditorPane ].
-	aRequest agentKind ifNotNil: [ :aKind | self addDeliveryOf: aKind ]
+	request agentKind ifNotNil: [ :aKind | self addDeliveryOf: aKind ]
 ]
 
-{ #category : 'initialization' }
-GtLMcpServersFieldElement >> setOnRebuild: aRebuildBlock onEdit: anEditBlock [
-	onRebuild := aRebuildBlock.
-	onEdit := anEditBlock.
-	self
-		id: #'mcp-servers';
-		hMatchParent;
-		vFitContent;
-		cellSpacing: 4
+{ #category : 'accessing' }
+GtLMcpServersFieldElement >> summaryIn: aRequest [
+	"The servers the agents get: those of the image by name, the others with their kind; then how the agent gets them, unless the default way."
+
+	| aText |
+	aText := aRequest mcpServers
+			ifEmpty: [ 'no MCP server' ]
+			ifNotEmpty: [ :theServers | 
+				', '
+					join: (theServers
+							collect: [ :each | each isServedByTheAgentImage ifTrue: [ each name ] ifFalse: [ each summaryText ] ]) ].
+	aRequest mcpDelivery
+		ifNotNil: [ :aDelivery | 
+			aDelivery isDefault
+				ifFalse: [ aText := aText , ' · ' , aRequest mcpDeliveryLabel ] ].
+	^ aText
 ]
 
 { #category : 'editing' }

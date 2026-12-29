@@ -3,7 +3,7 @@ I am None, the default Claude settings type: the workbench writes no Claude sett
 
 The provider and the model are then those of the Claude folder's and the agent folder's own settings. I write no key, set no variable but CLAUDE_CONFIG_DIR for a chosen Claude folder, and remove none, so variables the agent inherits, such as CLAUDE_CODE_USE_BEDROCK, still reach Claude Code. I refuse nothing; my notes name the provider keys the agent folder's settings set ({{gtMethod:GtLNoSettingsClaudeSetup>>#notesIn:folder:}}). When I am the only type offered, the form shows the Claude folder alone. I offer the login into my Claude folder ({{gtClass:GtLClaudeLogin}}).
 
-My name in the form and in the setting claudeSignInTypes is none; my record type in a spec is agentFolder.
+My name in the form and in the setting claudeSetupTypes and as a record type is none.
 "
 Class {
 	#name : 'GtLNoSettingsClaudeSetup',
@@ -21,7 +21,7 @@ GtLNoSettingsClaudeSetup class >> formLabel [
 
 { #category : 'persistence' }
 GtLNoSettingsClaudeSetup class >> jsonType [
-	^ 'agentFolder'
+	^ 'none'
 ]
 
 { #category : 'settings files' }

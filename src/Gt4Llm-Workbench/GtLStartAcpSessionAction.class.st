@@ -1,7 +1,7 @@
 "
 I am the commit point of an ACP launch ({{gtMethod:GtLPlanStep>>#beCommitPoint}}): I ask the agent image to start the run's ACP session.
 
-From here on, stopping the launch means stopping the agent. {{gtMethod:GtLAcpLaunchMode>>#start:in:}} sends the request Prepare launch wrote, with the environment, which is never written to a file nor kept in the trace. When the agent image cannot pass Claude Code options, they are left out and the run is marked not strict; when its gt4llm cannot resume a Codex session, the conversation is continued by loading it. My message says both.
+From here on, stopping the launch means stopping the agent. {{gtMethod:GtLAcpRunMode>>#start:in:}} sends the request Prepare launch wrote, with the environment, which is never written to a file nor kept in the trace. When the agent image cannot pass Claude Code options, they are left out and the run is marked not strict; when its gt4llm cannot resume a Codex session, the conversation is continued by loading it. My message says both.
 "
 Class {
 	#name : 'GtLStartAcpSessionAction',
@@ -32,9 +32,9 @@ GtLStartAcpSessionAction >> label [
 ]
 
 { #category : 'running' }
-GtLStartAcpSessionAction >> performIn: aStep [
-	aStep
-		message: ((self launchModeIn: aStep)
-				start: (self runIn: aStep)
-				in: (self workSessionIn: aStep))
+GtLStartAcpSessionAction >> performIn: aContext [
+	aContext
+		message: ((self runModeIn: aContext)
+				start: (self runIn: aContext)
+				in: (self workSessionIn: aContext))
 ]

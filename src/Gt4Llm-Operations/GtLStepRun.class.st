@@ -1,7 +1,7 @@
 "
 I am one step of an operation as its events tell it, live or read back from the journal.
 
-An operation answers me for each of its plan steps ({{gtMethod:GtLOperation>>#stepRuns}}): my state (pending, checking, running, skipped, done, failed, cancelled, notRun or interrupted), my check, my message, my outputs, my trace ({{gtMethod:GtLStepRun>>#record}}) and what became of my undo. While my step runs in this image I also answer its live {{gtClass:GtLOperationStep}} ({{gtMethod:GtLStepRun>>#step}}). {{gtMethod:GtLStepRun>>#checkNow}} asks my action's check again on the read-only host, to tell whether the step would act now; it writes nothing. Keeping these queries here keeps the operation small.
+An operation answers me for each of its plan steps ({{gtMethod:GtLOperation>>#stepRuns}}): my state (pending, checking, running, skipped, done, failed, cancelled, notRun or interrupted), my check, my message, my outputs, my trace ({{gtMethod:GtLStepRun>>#stepTrace}}) and what became of my undo. While my step runs in this image I also answer its live {{gtClass:GtLStepContext}} ({{gtMethod:GtLStepRun>>#stepContext}}). {{gtMethod:GtLStepRun>>#checkNow}} asks my action's check again on the read-only host, to tell whether the step would act now; it writes nothing. Keeping these queries here keeps the operation small.
 "
 Class {
 	#name : 'GtLStepRun',
@@ -31,20 +31,15 @@ GtLStepRun >> = anObject [
 
 { #category : 'accessing' }
 GtLStepRun >> check [
-	^ (self lastEventNamed: #stepChecked) ifNotNil: [ :anEvent | GtLCheck fromRecord: anEvent data ]
+	^ (self lastEventNamed: #stepChecked) ifNotNil: [ :anEvent | GtLCheckResult fromRecord: anEvent data ]
 ]
 
 { #category : 'checking' }
 GtLStepRun >> checkNow [
 	"My action's check asked again now, on the read-only host of my operation's environment: whether my step would act if it ran now. It writes nothing and appends no event."
 
-	operation environment ifNil: [ ^ GtLCheck impossible: 'no environment to check on' ].
-	^ operation checkOf: planStep in: (GtLOperationStep operation: operation planStep: planStep)
-]
-
-{ #category : 'accessing' }
-GtLStepRun >> compensationStates [
-	^ (self eventsNamed: #compensated) collect: [ :each | (each data at: 'state') asSymbol ]
+	operation environment ifNil: [ ^ GtLCheckResult impossible: 'no environment to check on' ].
+	^ operation checkOf: planStep in: (GtLStepContext operation: operation planStep: planStep)
 ]
 
 { #category : 'accessing' }
@@ -54,7 +49,7 @@ GtLStepRun >> durationText [
 	| aStart anEnd |
 	aStart := (self lastEventNamed: #stepStarted) ifNil: [ ^ '' ].
 	anEnd := (self lastEventNamed: #stepEnded) ifNil: [ ^ '' ].
-	^ GtLStepRecord textOfDuration: anEnd time - aStart time
+	^ GtLStepTrace textOfDuration: anEnd time - aStart time
 ]
 
 { #category : 'accessing' }
@@ -73,14 +68,16 @@ GtLStepRun >> events [
 
 { #category : 'private' }
 GtLStepRun >> eventsNamed: aName [
-	^ (operation events select: [ :each | each name = aName and: [ each step = planStep index ] ]) asArray
+	^ (operation events
+		select: [ :each | each name = aName and: [ each step = planStep index ] ])
+		asArray
 ]
 
 { #category : 'accessing' }
 GtLStepRun >> fraction [
 	"How far my step got while it runs here, between 0 and 1, or nil."
 
-	^ self step ifNotNil: [ :aStep | aStep fraction ]
+	^ self stepContext ifNotNil: [ :aStep | aStep progress fraction ]
 ]
 
 { #category : 'gt-extensions' }
@@ -95,8 +92,10 @@ GtLStepRun >> gtCheckNowFor: aView [
 			{'Now' -> aCheck state.
 				'Reason' -> aCheck reason.
 				'When it ran' -> self check} ];
-		column: 'Property' text: [ :each | each key ] width: 120;
-		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
 		send: [ :each | each value ];
 		actionUpdateButton
 ]
@@ -109,9 +108,13 @@ GtLStepRun >> gtEventsFor: aView [
 		priority: 20;
 		question: 'Which events did this step append, in which order, and with which data?';
 		items: [ self events ];
-		column: '#' text: [ :each | each sequence ] width: 40;
-		column: 'Event' text: [ :each | each name ] width: 160;
-		column: 'Data' text: [ :each | GtLOperation displayTextOf: each data ];
+		column: '#'
+			text: [ :each | each sequence ]
+			width: 40;
+		column: 'Event'
+			text: [ :each | each name ]
+			width: 160;
+		column: 'Data' text: [ :each | GtLViewText of: each data ];
 		send: [ :each | each ];
 		updateWhen: GtLOperationChanged in: [ operation announcer ]
 ]
@@ -139,12 +142,15 @@ GtLStepRun >> gtSummaryFor: aView [
 				'State' -> self state.
 				'Check' -> self check.
 				'Why' -> self why.
-				'Outputs' -> (self outputs associations collect: [ :each | each key , ': ' , (GtLOperation displayTextOf: each value) ]).
-				'Secret outputs' -> self secretOutputNames.
+				'Outputs'
+					-> (self outputs associations
+							collect: [ :each | each key , ': ' , (GtLViewText of: each value) ]).
 				'Undo' -> self undoText.
 				'Loses' -> planStep losesWork} ];
-		column: 'Property' text: [ :each | each key ] width: 120;
-		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
 		send: [ :each | each value ];
 		updateWhen: GtLOperationChanged in: [ operation announcer ]
 ]
@@ -152,7 +158,7 @@ GtLStepRun >> gtSummaryFor: aView [
 { #category : 'views' }
 GtLStepRun >> gtTraceFor: aView [
 	<gtView>
-	^ (self record gtEntriesFor: aView)
+	^ (self stepTrace gtEntriesFor: aView)
 		question: 'What did this step do, in order and when: notes, decisions, commands, files, waits, remote calls?'
 ]
 
@@ -248,7 +254,7 @@ GtLStepRun >> markerText [
 GtLStepRun >> message [
 	"What my step says while it runs here, or said last (also after its end, an abandon's report); else what my stepEnded line says, read back."
 
-	self step
+	self stepContext
 		ifNotNil: [ :aStep | aStep message ifNotNil: [ :aMessage | ^ aMessage ] ].
 	^ (self lastEventNamed: #stepEnded)
 		ifNotNil: [ :anEvent | anEvent data at: 'message' ifAbsent: [ nil ] ]
@@ -272,22 +278,6 @@ GtLStepRun >> planStep [
 ]
 
 { #category : 'printing' }
-GtLStepRun >> planText [
-	^ String
-		streamContents: [ :aStream |
-			aStream nextPutAll: self label.
-			self marker
-				ifNotNil: [ aStream
-						nextPutAll: ' — ';
-						nextPutAll: self markerText ].
-			self intent
-				ifNotNil: [ :anIntent |
-					aStream
-						nextPutAll: ': ';
-						nextPutAll: anIntent ] ]
-]
-
-{ #category : 'printing' }
 GtLStepRun >> printOn: aStream [
 	aStream print: self index; nextPutAll: '. '; nextPutAll: self label; space; print: self state
 ]
@@ -299,31 +289,10 @@ GtLStepRun >> progressText [
 	| aText |
 	aText := planStep action progressTextOf: self.
 	aText ifNotEmpty: [ ^ aText ].
-	self step ifNotNil: [ :aStep | ^ aStep progressText ].
+	self stepContext ifNotNil: [ :aStep | ^ aStep progress text ].
 	^ (self lastEventNamed: #stepEnded)
 		ifNil: [ '' ]
 		ifNotNil: [ :anEvent | (anEvent data at: 'progress' ifAbsent: [ nil ]) ifNil: [ '' ] ]
-]
-
-{ #category : 'accessing' }
-GtLStepRun >> record [
-	"My trace (GtLStepRecord): the live one of my step, else the one my stepEnded line kept, else my start alone when I started and never ended, else an empty one."
-
-	self step ifNotNil: [ :aStep | ^ aStep record ].
-	(self lastEventNamed: #stepEnded)
-		ifNotNil: [ :anEvent | ^ GtLStepRecord fromDictionary: ((anEvent data at: 'record' ifAbsent: [ nil ]) ifNil: [ Dictionary new ]) ].
-	(self lastEventNamed: #stepStarted)
-		ifNotNil: [ :anEvent | ^ GtLStepRecord fromDictionary: (Dictionary new
-					at: 'startedAt' put: anEvent time printString;
-					yourself) ].
-	^ GtLStepRecord fromDictionary: Dictionary new
-]
-
-{ #category : 'accessing' }
-GtLStepRun >> secretOutputNames [
-	^ (self lastEventNamed: #stepEnded)
-		ifNil: [ #() ]
-		ifNotNil: [ :anEvent | anEvent data at: 'secretOutputs' ifAbsent: [ #() ] ]
 ]
 
 { #category : 'initialization' }
@@ -368,15 +337,33 @@ GtLStepRun >> stateText [
 ]
 
 { #category : 'accessing' }
-GtLStepRun >> step [
-	"The step that runs or ran me in this image (GtLOperationStep), with its live trace and progress; nil when my operation was read back or I did not start here."
+GtLStepRun >> stepContext [
+	"The step that runs or ran me in this image (GtLStepContext), with its live trace and progress; nil when my operation was read back or I did not start here."
 
-	^ operation liveStepAt: planStep index
+	^ operation stepContextAt: planStep index
+]
+
+{ #category : 'accessing' }
+GtLStepRun >> stepTrace [
+	"My trace (GtLStepTrace): the live one of my step, else the one my stepEnded line kept, else my start alone when I started and never ended, else an empty one."
+
+	self stepContext ifNotNil: [ :aStep | ^ aStep stepTrace ].
+	(self lastEventNamed: #stepEnded)
+		ifNotNil: [ :anEvent | 
+			^ GtLStepTrace
+				fromDictionary: ((anEvent data at: 'trace' ifAbsent: [ nil ]) ifNil: [ Dictionary new ]) ].
+	(self lastEventNamed: #stepStarted)
+		ifNotNil: [ :anEvent | 
+			^ GtLStepTrace
+				fromDictionary: (Dictionary new
+						at: 'startedAt' put: anEvent time printString;
+						yourself) ].
+	^ GtLStepTrace fromDictionary: Dictionary new
 ]
 
 { #category : 'trace' }
 GtLStepRun >> traceChildren [
-	^ self record entries
+	^ self stepTrace entries
 ]
 
 { #category : 'trace' }
@@ -386,7 +373,7 @@ GtLStepRun >> traceDetailText [
 
 { #category : 'trace' }
 GtLStepRun >> traceDurationText [
-	^ self record durationText
+	^ self stepTrace durationText
 ]
 
 { #category : 'trace' }
@@ -396,19 +383,24 @@ GtLStepRun >> traceLabel [
 
 { #category : 'trace' }
 GtLStepRun >> traceTimeText [
-	^ self record startedText
+	^ self stepTrace startedText
+]
+
+{ #category : 'accessing' }
+GtLStepRun >> undoStates [
+	^ (self eventsNamed: #undoEnded) collect: [ :each | (each data at: 'state') asSymbol ]
 ]
 
 { #category : 'accessing' }
 GtLStepRun >> undoText [
 	| theRecorded |
-	theRecorded := self eventsNamed: #compensationRecorded.
+	theRecorded := self eventsNamed: #undoRecorded.
 	theRecorded ifEmpty: [ ^ '' ].
 	^ ', '
 		join: (theRecorded
 				collect: [ :each | 
 					(each data at: 'label')
-						, ((operation events detect: [ :e | e name = #compensated and: [ (e data at: 'of') = each sequence ] ] ifNone: [ nil ])
+						, ((operation events detect: [ :e | e name = #undoEnded and: [ (e data at: 'of') = each sequence ] ] ifNone: [ nil ])
 								ifNil: [ '' ]
 								ifNotNil: [ :e | ' (' , (e data at: 'state') , ')' ]) ])
 ]

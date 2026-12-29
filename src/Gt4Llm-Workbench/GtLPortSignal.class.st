@@ -5,7 +5,7 @@ I am a change of the ports the workbench reserved for a work session, in its Bea
 "
 Class {
 	#name : 'GtLPortSignal',
-	#superclass : 'GtLSignal',
+	#superclass : 'GtLBeaconSignal',
 	#category : 'Gt4Llm-Workbench-Beacon',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Beacon'

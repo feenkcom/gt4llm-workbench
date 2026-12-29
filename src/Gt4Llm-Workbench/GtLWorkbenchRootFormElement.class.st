@@ -1,9 +1,7 @@
 "
-I am the Workbench folder… form, which chooses the folder of the image's workbench.
+I am the Workbench folder… form, a dropdown of the Coder of {{gtClass:GtLWorkbenchActivation}} ({{gtMethod:GtLWorkbenchActivation class>>#gtWorkbenchFolderFor:}}), which chooses the folder of this image's workbench.
 
-It opens from the Coder of {{gtClass:GtLWorkbenchActivation}} ({{gtMethod:GtLWorkbenchActivation class>>#gtWorkbenchFolderFor:}}).
-
-I show the folder in use and what decided it ({{gtClass:GtLWorkbenchRootChoice}}), a field for another folder (the one in use at first), what the typed folder holds (a workbench and its number of work sessions, or a new folder that will be made) or, in red, why it is refused. My button is Enable while the workbench is disabled and Switch while it is enabled; a switch disables the workbench on the current folder and enables it on the new one, moves no files, and is refused while work sessions or operations of the current folder run. While the environment variable GTL_WORKBENCH_ROOT names the folder, the button is disabled and the note says to start the image without it. The plain enable toggle never asks for a folder.
+I show the folder in use and what decided it ({{gtClass:GtLWorkbenchRootChoice}}), a field for another folder (the one in use at first), and what the typed folder holds (a workbench and its number of work sessions, or a new folder that will be made) or, in red, why it is refused. My button is Enable while the workbench is disabled and Switch while it is enabled ({{gtMethod:GtLWorkbenchEnablement>>#enableIn:}}): the folder becomes this image's choice, saved with the image; a switch disables the workbench on the current folder and enables it on the new one, moves no files, and is refused while work sessions or operations of the current folder run. While the environment variable GTL_WORKBENCH_ROOT names the folder, the button is disabled and the note says to start the image without it. The Workbench enabled toggle of the same Coder enables on the folder in use and never asks for one.
 "
 Class {
 	#name : 'GtLWorkbenchRootFormElement',
@@ -61,7 +59,7 @@ GtLWorkbenchRootFormElement >> enableOrSwitch [
 
 { #category : 'updating' }
 GtLWorkbenchRootFormElement >> gray: aString [
-	^ aString asRopedText foreground: Color gray
+	^ GtLTextStyles hintText: aString
 ]
 
 { #category : 'initialization' }
@@ -84,9 +82,7 @@ GtLWorkbenchRootFormElement >> initialize [
 		do: [ :anEvent | self updateForTypedFolder ].
 	contentsLabel := self newGrayText: #'root-form-contents'.
 	noteEditor := BrEditor new
-			aptitude: (BrGlamorousRegularEditorAptitude new
-					glamorousRegularSmallSize;
-					foreground: Color gray);
+			aptitude: GtLTextStyles stateNoteAptitude;
 			id: #'root-form-note';
 			beReadOnlyWithSelection;
 			hMatchParent;

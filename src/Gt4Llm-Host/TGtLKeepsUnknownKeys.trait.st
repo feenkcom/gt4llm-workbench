@@ -1,7 +1,7 @@
 "
 I keep the keys of a persisted record that its writer does not write, so that they survive a read and a write.
 
-Such a key comes from a newer program or from a consumer. A class that uses me implements {{gtMethod:TGtLKeepsUnknownKeys>>#writtenDictionary}}, the record as its own writer writes it. Its reader ends with {{gtMethod:TGtLKeepsUnknownKeys>>#keepUnknownKeysOf:}}, and its writer answers withUnknownKeys: of its written dictionary, which adds the kept keys after its own ({{gtClass:GtLPersistedKeys}}). Keys the reader takes and the writer never writes are named in keysReadButNotWritten, so they are not kept as unknown. {{gtClass:GtLProcessIdentity}} is such a record.
+Such a key comes from a newer program or from a client. A class that uses me implements {{gtMethod:TGtLKeepsUnknownKeys>>#writtenDictionary}}, the record as its own writer writes it. Its reader ends with {{gtMethod:TGtLKeepsUnknownKeys>>#keepUnknownKeysOf:}}, and its writer answers withUnknownKeys: of its written dictionary, which adds the kept keys after its own ({{gtClass:GtLUnknownKeys}}). Keys the reader takes and the writer never writes are named in keysReadButNotWritten, so they are not kept as unknown. {{gtClass:GtLProcessIdentity}} is such a record.
 "
 Trait {
 	#name : 'TGtLKeepsUnknownKeys',
@@ -15,7 +15,7 @@ Trait {
 
 { #category : 'converting' }
 TGtLKeepsUnknownKeys >> keepUnknownKeysOf: aDictionary [
-	unknownKeys := GtLPersistedKeys
+	unknownKeys := GtLUnknownKeys
 			unknownIn: aDictionary
 			besides: self writtenDictionary
 			except: self keysReadButNotWritten
@@ -37,7 +37,7 @@ TGtLKeepsUnknownKeys >> unknownKeys [
 
 { #category : 'converting' }
 TGtLKeepsUnknownKeys >> withUnknownKeys: aDictionary [
-	^ GtLPersistedKeys add: self unknownKeys to: aDictionary
+	^ GtLUnknownKeys add: self unknownKeys to: aDictionary
 ]
 
 { #category : 'converting' }

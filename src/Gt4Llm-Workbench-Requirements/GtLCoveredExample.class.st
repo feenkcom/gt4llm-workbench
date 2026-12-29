@@ -47,6 +47,33 @@ GtLCoveredExample >> coverageTitleIn: aCoverage [
 	^ sentence
 ]
 
+{ #category : 'views' }
+GtLCoveredExample >> gtExampleFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Example';
+		priority: 5;
+		question: 'Which example is this, which requirements does it name, and what does it say it shows?';
+		items: [ {'Method' -> method.
+				'Requirements' -> requirementIds.
+				'Shows' -> sentence} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value'
+			text: [ :each | 
+				each value
+					ifNil: [ '' ]
+					ifNotNil: [ :aValue | 
+						aValue isString
+							ifTrue: [ aValue ]
+							ifFalse: [ ', '
+									join: (aValue isCollection
+											ifTrue: [ aValue collect: [ :x | x asString ] ]
+											ifFalse: [ {aValue printString} ]) ] ] ];
+		send: [ :each | each value ]
+]
+
 { #category : 'accessing' }
 GtLCoveredExample >> isLive [
 	"Live examples download GT and start real images and agents: they run one by one, on purpose, never in a batch."

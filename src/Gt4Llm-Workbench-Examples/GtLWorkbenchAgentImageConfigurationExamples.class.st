@@ -40,7 +40,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> aFailedRewriteInTheAgentImageSign
 		nil ] on: Error do: [ :anError | anError return: anError messageText ].
 	self assert: aReason notNil.
 	aLabel := 'Write the agent configuration (the built-in configuration)'.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aRow := aStatus steps detect: [ :each | (each at: 'label') = aLabel ].
 	self assert: (aRow at: 'state') equals: 'failed'.
 	self assert: aStatus isReady.
@@ -110,11 +110,34 @@ GtLWorkbenchAgentImageConfigurationExamples >> agentImageWritesTheWorkbenchConfi
 	^ aFolder
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchAgentImageConfigurationExamples >> anExportWhoseRenameFailsIsAnError [
+	"An export is written into a temporary folder and renamed to its digest's name. A rename that fails while no export of that digest is there is an error, and the temporary folder goes; nothing is answered as exported."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-7 the workbench code an agent image loads is an immutable export named by its digest'>
+	| aHost anExport aMessage theExports |
+	aHost := GtLFakeHost on: GtLHost macOS.
+	aHost failRenamesWith: 'the volume is full'.
+	theExports := FileSystem memory / 'exports'.
+	anExport := GtLBootstrapExport
+			packageNames: #('Gt4Llm-Workbench-AgentImage')
+			exportsDirectory: theExports
+			exporter: GtLFakePackageExporter new
+			host: aHost.
+	aMessage := [ anExport ensureExported.
+		nil ] on: Error do: [ :anError | anError messageText ].
+	self assert: aMessage equals: 'the volume is full'.
+	self assert: anExport directory exists not.
+	self assert: theExports children isEmpty.
+	^ anExport
+]
+
 { #category : 'fixtures' }
 GtLWorkbenchAgentImageConfigurationExamples >> answerRefreshesOf: aWorkSession by: aRun [
-	"The image's control channel answers Refresh configuration as the startup run of the agent image does, with the cause the workbench step sends."
+	"The image's control channel answers Refresh configuration as the startup of the agent image does, with the cause the workbench step sends."
 
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			aRun
 				rewriteAgentConfigurationDryRun: (aSource includesSubstring: 'DryRun: true')
@@ -158,9 +181,10 @@ GtLWorkbenchAgentImageConfigurationExamples >> bootstrapExportIsReusedWhileTheCo
 	anExport ensureExported.
 	self assert: anExport digest equals: aFirst second.
 	self
-		assert: (anExport directory / 'Gt4Llm-Workbench-AgentImage' / 'GtLStartupRun.class.st')
-				contents
-		equals: (aFirst first at: 'Gt4Llm-Workbench-AgentImage/GtLStartupRun.class.st').
+		assert: (anExport directory / 'Gt4Llm-Workbench-AgentImage'
+				/ 'GtLAgentImageStartup.class.st') contents
+		equals: (aFirst first
+				at: 'Gt4Llm-Workbench-AgentImage/GtLAgentImageStartup.class.st').
 	aSubscription := SystemAnnouncer uniqueInstance subscriptions subscriptions
 			detect: [ :each | each subscriber == GtLPackageExporter ].
 	self assert: (aSubscription handlesAnnouncement: MethodAdded new).
@@ -168,7 +192,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> bootstrapExportIsReusedWhileTheCo
 	self
 		assert: (GtLPackageExporter isExported: #('Gt4Llm-Workbench-AgentImage')) not.
 	self
-		assert: GtLWorkbenchExamples new memoryWorkbench environment packageExporter class
+		assert: GtLWorkbenchExamples new memoryWorkbench system packageExporter class
 		equals: GtLFakePackageExporter.
 	anExport ] ensure: [ GtLPackageExporter classVarNamed: #Exports put: aSaved ]
 ]
@@ -195,7 +219,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> deleteOfAScriptAgentSessionLeaves
 			usersFolderIn: aWorkbench
 			files: {'.claude/settings.json' -> theUsers} asOrderedDictionary.
 	aRequest := anExamples requestIn: aWorkbench.
-	aRequest draftSpec agentKind: GtLScriptAgentKind new.
+	aRequest draftSpec agent kind: GtLScriptAgentKind new.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	aWorkSession := self create: aRequest.
 	self assert: (aFolder / 'AGENTS.md') exists.
@@ -216,7 +240,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> deleteOfAScriptAgentSessionLeaves
 				asArray
 		equals: #('.claude/settings.json').
 	self
-		assert: (GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson
+		assert: (GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json')
 		equals: theUsers.
 	^ aDelete
 ]
@@ -249,7 +273,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> deleteRemovesImageOwnedFilesFromA
 	self assert: (aFolder / '.mcp.json') exists not.
 	self assert: (aFolder / GtLImageAgentFolderRecord fileName) exists not.
 	self assert: (aFolder / GtLAgentFolder manifestFileName) exists not.
-	aSettings := (GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson.
+	aSettings := GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json'.
 	self
 		assert: aSettings
 		equals: {'permissions' -> {'allow' -> #('Bash(git status)')} asOrderedDictionary}
@@ -379,10 +403,11 @@ GtLWorkbenchAgentImageConfigurationExamples >> failedWriteKeepsItsErrorWhenTheRe
 			for: (aFolder imageRecordFor: 'session-1' writer: 'example')
 			editedFiles: #keep.
 	aPlan rows.
-	(GtLAtomicFile on: aFolder directory / GtLImageAgentFolderRecord fileName)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'records' put: OrderedDictionary new;
-				yourself).
+				yourself)
+		toFile: aFolder directory / GtLImageAgentFolderRecord fileName.
 	anError := [ aPlan applyAs: 'Example' vmSession: 'vm-1'.
 		nil ] on: Error do: [ :each | each ].
 	self assert: anError notNil.
@@ -439,7 +464,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> failingBuiltInWriterDoesNotStopTh
 		on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
 		write: '{ "hooks": { , }'.
 	aRun := (GtLAgentImagePackageExamples new
-			startupRunOn: aWorkSession directory
+			agentImageStartupOn: aWorkSession directory
 			environment: (GtLFakeAgentImageEnvironment failingOn: #()))
 			vmSessionId: 'vm-session-2';
 			yourself.
@@ -493,7 +518,8 @@ GtLWorkbenchAgentImageConfigurationExamples >> folderDeliveryKeepsTheServersTheI
 				at: 'enabledMcpjsonServers') asArray
 		equals: #('gtoolkit').
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession launchAgent: 'Next task') isDone.
+	self
+		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Next task')) isDone.
 	self
 		assert: ((GtLWorkbenchExamples new prepareLaunchMessageOf: aWorkSession)
 				endsWith: 'gtoolkit (the agent image''s)').
@@ -520,7 +546,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> folderOfKind: anAgentKindOrNil [
 	| aWorkbench aRequest |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
-	anAgentKindOrNil ifNotNil: [ :aKind | aRequest draftSpec agentKind: aKind ].
+	anAgentKindOrNil ifNotNil: [ :aKind | aRequest draftSpec agent kind: aKind ].
 	aRequest draftSpec configurationParts
 		add: (GtLSettingsPart
 				settings: (OrderedDictionary new
@@ -576,7 +602,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> freshImageBootstrapsTheWriterPack
 					-> {'type' -> 'example.renderedFolder'.
 							'scopes' -> #('parser' 'ui')} asOrderedDictionary} asOrderedDictionary.
 	aReadBack := GtLWorkSessionSpec
-			fromDictionary: (GtLAtomicFile jsonFromString: aSpec jsonString).
+			fromDictionary: (GtLCanonicalJson read: aSpec jsonString).
 	self
 		assert: (aReadBack startupSteps detect: [ :each | each isAgentConfigurationStep ])
 				writer scopes asArray
@@ -608,13 +634,14 @@ GtLWorkbenchAgentImageConfigurationExamples >> hooksTheImageWritesReachTheWorkbe
 			referenceTo: (self
 					recordFileOf: 'stop'
 					named: aCommand
-					for: aWorkSession currentRun).
+					for: aWorkSession agent currentRun).
 	self assert: aFile parent equals: aWorkbench layout registryDirectory.
 	aFile parent ensureCreateDirectory.
-	(GtLAtomicFile on: aFile)
-		writeJson: (Dictionary new
+	GtLCanonicalJson
+		write: (Dictionary new
 				at: 'last_assistant_message' put: 'READY';
-				yourself).
+				yourself)
+		toFile: aFile.
 	aWorkbench monitor tick.
 	self assert: aWorkSession lastAnswer text equals: 'READY'.
 	^ aWorkSession lastAnswer
@@ -653,10 +680,10 @@ GtLWorkbenchAgentImageConfigurationExamples >> identicalEntriesOfTwoAgentImagesA
 		equals: 'kept: ' , theSessions second name , ' uses the folder'.
 	self assert: (aFolder / 'CLAUDE.md') exists.
 	self
-		assert: (((GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json') readJson
+		assert: (((GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.local.json')
 				at: 'env') includesKey: 'AWS_REGION').
 	self
-		assert: (((GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson at: 'hooks')
+		assert: (((GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json') at: 'hooks')
 				includesKey: 'Stop').
 	self
 		assert: ((GtLAgentFolder directory: aFolder) imageRecords
@@ -760,8 +787,8 @@ GtLWorkbenchAgentImageConfigurationExamples >> imageWritesTheClientConfiguration
 	self
 		assert: (aFolder records collect: [ :each | each writtenByText ]) asArray
 		equals: {'the workbench image'.
-				'the agent image (' , aWorkSession name , ', workbench)'.
-				'the agent image (' , aWorkSession name , ', example.renderedFolder)'}.
+				'the agent image (' , aWorkSession name , ', example.renderedFolder)'.
+				'the agent image (' , aWorkSession name , ', workbench)'}.
 	self
 		assert: (aRecord otherRecords collect: [ :each | each name ]) asArray
 		equals: {'configuration'.
@@ -796,8 +823,11 @@ GtLWorkbenchAgentImageConfigurationExamples >> imageWritesTheServiceTheLaunchUse
 		assert: (anEntry at: 'url')
 		equals: 'http://127.0.0.1:' , (aRun status boundPorts at: 'mcp') printString , '/'.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession launchAgent: 'Next task') isDone.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
+	self
+		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Next task')) isDone.
+	self
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
+		equals: #('mcp').
 	self
 		assert: (((self jsonOf: aWorkSession at: '.mcp.json') at: 'mcpServers') at: 'gtoolkit')
 		equals: anEntry.
@@ -806,16 +836,15 @@ GtLWorkbenchAgentImageConfigurationExamples >> imageWritesTheServiceTheLaunchUse
 
 { #category : 'fixtures' }
 GtLWorkbenchAgentImageConfigurationExamples >> jsonOf: aWorkSession at: aRelativePath [
-	^ (GtLAtomicFile
-		on: (aWorkSession agentFolder directory resolveString: aRelativePath))
-		readJson
+	^ GtLCanonicalJson
+		readFile: (aWorkSession agentFolder directory resolveString: aRelativePath)
 ]
 
 { #category : 'examples' }
 GtLWorkbenchAgentImageConfigurationExamples >> launchOnAnotherServiceIsRefusedWhenTheImageWritesTheFolder [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.18 agent-workbench/request-9.3 when the agent image writes the agent folder and the folder''s .mcp.json delivers the servers, the image''s entry is for the MCP service the agents get by default: a launch on another service (Launch on, the send-prompt tool''s mcpServiceName, a resume of a run on it) is refused with the reason and the suggestion to deliver through the run''s own file, before any run is recorded; the default service launches'>
-	| aWorkbench aRequest aWorkSession aRun anOperation theRuns aToolLaunch |
+	| aWorkbench aRequest aWorkSession aRun anOperation theRuns aToolCall |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := self agentImageRequestIn: aWorkbench.
 	self assert: (aRequest useMcpDeliveryChoice: #agentFolder) lastRefusal isNil.
@@ -826,27 +855,35 @@ GtLWorkbenchAgentImageConfigurationExamples >> launchOnAnotherServiceIsRefusedWh
 			failingOn: #()
 			vmSession: 'vm-session-2'.
 	self assert: aWorkSession stopAgent isDone.
-	theRuns := aWorkSession currentConversation runs size.
-	anOperation := aWorkSession launchAgent: 'Next task' onMcpServiceNamed: 'mcp-2'.
+	theRuns := aWorkSession agent currentConversation runs size.
+	anOperation := aWorkSession
+			launch: ((GtLAgentLaunch newConversationWith: 'Next task') onMcpServiceNamed: 'mcp-2').
 	self assert: anOperation isDone not.
 	self
 		assert: (anOperation summary
 				includesSubstring: 'the agent image writes the agent folder''s .mcp.json with its service mcp only').
 	self assert: (anOperation summary includesSubstring: 'the run''s own file').
-	self assert: aWorkSession currentConversation runs size equals: theRuns.
-	aToolLaunch := GtLSendPromptTool new
-			launchFrom: {'prompt' -> 'Next task'.
+	self assert: aWorkSession agent currentConversation runs size equals: theRuns.
+	aToolCall := GtLWorkbenchMcpToolsExamples new
+			call: (GtLSendPromptTool new workbench: aWorkbench)
+			with: {'workSessionId' -> aWorkSession id.
+					'prompt' -> 'Next task'.
 					'newConversation' -> true.
 					'mcpServiceName' -> 'mcp-2'} asDictionary.
+	self assert: aToolCall result isGtLlmErrorResult.
 	self
-		assert: ([ aToolLaunch mcpServiceNamesIn: aWorkSession.
-			nil ] on: Error do: [ :anError | anError messageText ])
-		equals: (aWorkSession spec agentKind mcpDelivery
-				refusalOfImageServices: #('mcp-2')
-				in: aWorkSession).
+		assert: (aToolCall result targetObject errorMessage
+				includesSubstring: (aWorkSession spec agentKind mcpDelivery
+						refusalOfImageServices: #('mcp-2')
+						in: aWorkSession)).
+	self assert: aWorkSession agent currentConversation runs size equals: theRuns.
 	self
-		assert: (aWorkSession launchAgent: 'Next task' onMcpServiceNamed: 'mcp') isDone.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
+		assert: (aWorkSession
+				launch: ((GtLAgentLaunch newConversationWith: 'Next task') onMcpServiceNamed: 'mcp'))
+				isDone.
+	self
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
+		equals: #('mcp').
 	^ anOperation
 ]
 
@@ -859,7 +896,9 @@ GtLWorkbenchAgentImageConfigurationExamples >> nextStartWritesWhatTheWriterGives
 	aFile := aWorkSession agentFolder directory / '.claude' / 'rules'
 			/ 'session.md'.
 	self assert: (aFile contents endsWith: 'Fix the debugger').
-	self assert: (aWorkSession rename: 'Fix the debugger, part two') isNil.
+	self
+		assert: ((aWorkSession rename: 'Fix the debugger, part two') waitWithin: 10 seconds)
+				isDone.
 	aRun := self restartImageOf: aWorkSession.
 	self
 		assert: (self rowOf: '.claude/rules/session.md' in: aRun) decision
@@ -945,15 +984,15 @@ GtLWorkbenchAgentImageConfigurationExamples >> refreshConfigurationAskedAgainAft
 			startImageOf: aWorkSession
 			failingOn: #()
 			vmSession: 'vm-session-2'.
-	theRows := GtLAtomicFile
-			jsonFromString: (aFirst rewriteAgentConfigurationDryRun: false causedBy: 'workbench-vm-7-4#3').
+	theRows := GtLCanonicalJson
+			read: (aFirst rewriteAgentConfigurationDryRun: false causedBy: 'workbench-vm-7-4#3').
 	self assert: theRows notEmpty.
 	aSecond := self
 			startImageOf: aWorkSession
 			failingOn: #()
 			vmSession: 'vm-session-3'.
-	theRowsAgain := GtLAtomicFile
-			jsonFromString: (aSecond rewriteAgentConfigurationDryRun: false causedBy: 'workbench-vm-7-4#3').
+	theRowsAgain := GtLCanonicalJson
+			read: (aSecond rewriteAgentConfigurationDryRun: false causedBy: 'workbench-vm-7-4#3').
 	self assert: theRowsAgain equals: theRows.
 	self
 		assert: ((aSecond target operations
@@ -992,22 +1031,22 @@ GtLWorkbenchAgentImageConfigurationExamples >> refreshConfigurationAsksTheRunnin
 				includesSubstring: 'write .claude/rules/scope-ui.md: removed since the agent image wrote it').
 	self assert: aFile contents equals: '# Scope ui'.
 	self
-		assert: ((aWorkSession controlChannel evaluations
+		assert: ((aWorkSession imageController controlChannel evaluations
 				select: [ :each | each includesSubstring: 'rewriteAgentConfigurationDryRun:' ])
 				collect: [ :each | 
-					{GtLStartupRun
-							sourceToRewriteAgentConfigurationDryRun: true
+					{GtLAgentImageStartup
+							rewriteAgentConfigurationDryRunSource: true
 							causedBy: aPlan id , '#2'.
-						GtLStartupRun
-							sourceToRewriteAgentConfigurationDryRun: false
+						GtLAgentImageStartup
+							rewriteAgentConfigurationDryRunSource: false
 							causedBy: aPlan id , '#3'}
 						detect: [ :aSource | each includesSubstring: aSource ]
 						ifNone: [ each ] ]) asArray
-		equals: {GtLStartupRun
-					sourceToRewriteAgentConfigurationDryRun: true
+		equals: {GtLAgentImageStartup
+					rewriteAgentConfigurationDryRunSource: true
 					causedBy: aPlan id , '#2'.
-				GtLStartupRun
-					sourceToRewriteAgentConfigurationDryRun: false
+				GtLAgentImageStartup
+					rewriteAgentConfigurationDryRunSource: false
 					causedBy: aPlan id , '#3'}.
 	^ aPlan
 ]
@@ -1025,7 +1064,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> refreshConfigurationKeepsTheWrite
 			failingOn: #()
 			vmSession: 'vm-session-2'.
 	aLabel := 'Write the agent configuration (the built-in configuration)'.
-	aRowOf := [ ((GtLImageStatus readFromDirectory: aWorkSession directory) steps
+	aRowOf := [ ((GtLStartupStatus readFromDirectory: aWorkSession directory) steps
 			detect: [ :each | (each at: 'label') = aLabel ]) copy ].
 	theRows := OrderedCollection with: aRowOf value.
 	aRun rewriteAgentConfigurationDryRun: false causedBy: 'workbench-vm-7-4#3'.
@@ -1088,9 +1127,9 @@ GtLWorkbenchAgentImageConfigurationExamples >> refreshThroughTheImageRestoresARe
 	self assert: hasStop value.
 	aJson := self jsonOf: aWorkSession at: '.claude/settings.json'.
 	(aJson at: 'hooks') removeKey: 'Stop'.
-	(GtLAtomicFile
-		on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-		writeJson: aJson.
+	GtLCanonicalJson
+		write: aJson
+		toFile: aWorkSession agentFolder directory / '.claude' / 'settings.json'.
 	aRun := self
 			startImageOf: aWorkSession
 			failingOn: #()
@@ -1117,9 +1156,9 @@ GtLWorkbenchAgentImageConfigurationExamples >> removeTheStopHookOf: aWorkSession
 	| aJson |
 	aJson := self jsonOf: aWorkSession at: '.claude/settings.json'.
 	(aJson at: 'hooks') removeKey: 'Stop'.
-	(GtLAtomicFile
-		on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-		writeJson: aJson
+	GtLCanonicalJson
+		write: aJson
+		toFile: aWorkSession agentFolder directory / '.claude' / 'settings.json'
 ]
 
 { #category : 'fixtures' }
@@ -1217,7 +1256,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> startImageOf: aWorkSession enviro
 
 	| aRun |
 	aRun := (GtLAgentImagePackageExamples new
-			startupRunOn: aWorkSession directory
+			agentImageStartupOn: aWorkSession directory
 			environment: anEnvironment)
 			vmSessionId: anId;
 			yourself.
@@ -1267,7 +1306,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> startWithAFailingBuiltInWriterIsD
 		write: '{ "hooks": { , }'.
 	anOperation := aWorkSession startImage.
 	self assert: anOperation isDone description: [ anOperation summary ].
-	aStatus := aWorkSession imageController readImageStatus.
+	aStatus := aWorkSession imageController readStartupStatus.
 	self assert: aStatus isReady.
 	anEntry := aStatus steps
 			detect: [ :each | (each at: 'label') beginsWith: 'Write the agent configuration' ].
@@ -1296,7 +1335,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> startedClientSession [
 { #category : 'examples' }
 GtLWorkbenchAgentImageConfigurationExamples >> startupScriptLoadsThePackagesWithOneLoader [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.1 the startup script loads all bootstrap packages, the agent-image packages without Gt4Llm-Workbench, with one Monticello loader that knows definitions moving between them, so an image with an older workbench package never ends with a moved class half-moved, and then drops the pragmas of the classes the load made obsolete; the script still parses'>
+	<gtLRequirement: 'agent-workbench/request-9.1 the startup script loads all bootstrap packages, the agent-image packages without Gt4Llm-Workbench, with one Monticello loader that knows definitions moving between them, so an image with other workbench code never ends with a moved class half-moved, and then drops the pragmas of the classes the load made obsolete; the script still parses'>
 	| aWorkSession aScript aContents |
 	aWorkSession := self
 			create: (self agentImageRequestIn: GtLWorkbenchExamples new memoryWorkbench).
@@ -1310,8 +1349,6 @@ GtLWorkbenchAgentImageConfigurationExamples >> startupScriptLoadsThePackagesWith
 	self
 		assert: (aContents
 				includesSubstring: '#(''Gt4Llm-Host'' ''Gt4Llm-Operations'' ''Gt4Llm-Operations-Beacon'' ''Gt4Llm-Workbench-AgentImage'') ]').
-	self
-		assert: (aContents includesSubstring: '#(''Gt4Llm-Workbench-Session'') do: [ :aName |').
 	self
 		assert: (aContents
 				includesSubstring: '(thePragmas select: [ :each | each methodClass instanceSide isObsolete ])').
@@ -1327,7 +1364,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> stepWithoutWriterGivesAReason [
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
 	aReadBack := GtLWorkSessionSpec
-			fromDictionary: (GtLAtomicFile jsonFromString: aRequest spec jsonString).
+			fromDictionary: (GtLCanonicalJson read: aRequest spec jsonString).
 	aStep := GtLStartupAction
 			fromSpecDictionary: {'type' -> 'writeAgentConfiguration'} asOrderedDictionary.
 	self assert: aStep writer isNil.
@@ -1463,9 +1500,9 @@ GtLWorkbenchAgentImageConfigurationExamples >> usersElementEqualToAContributedOn
 	self assert: aWorkSession stopImage isDone.
 	self assert: aWorkSession delete isDone.
 	self
-		assert: (GtLAtomicFile
-				jsonStringOf: (GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson)
-		equals: (GtLAtomicFile jsonStringOf: theUsers).
+		assert: (GtLCanonicalJson
+				textOf: (GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json'))
+		equals: (GtLCanonicalJson textOf: theUsers).
 	^ aFolder
 ]
 
@@ -1528,7 +1565,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> writerStepSaysWhetherItsFailureSt
 		write: '{ "hooks": { , }'.
 	anOperation := aWorkSession startImage.
 	self assert: anOperation isDone not.
-	aStatus := aWorkSession imageController readImageStatus.
+	aStatus := aWorkSession imageController readStartupStatus.
 	anEntry := aStatus steps
 			detect: [ :each | (each at: 'label') beginsWith: 'Write the agent configuration' ].
 	self assert: (anEntry at: 'state') asSymbol equals: #failed.

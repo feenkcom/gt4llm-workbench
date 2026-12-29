@@ -5,7 +5,7 @@ The agent image writes it, not the workbench image, because only the image knows
 
 With the built-in writer ({{gtClass:GtLWorkbenchConfigurationWriter}}, which writes what the workbench image rendered) my failure is not fatal: the image becomes ready and the workbench image shows the failed step as a problem of the work session. With a client's writer it is fatal, unless the record says otherwise ({{gtMethod:GtLWriteAgentConfigurationAction>>#isFatal}}).
 
-Refresh configuration runs me again in a running image as a single-step run ({{gtMethod:GtLStartupRun>>#rewriteAgentConfigurationDryRun:causedBy:}}); then I also write again the keys and list elements the user removed, and my output rows are the rows applied.
+Refresh configuration runs me again in a running image as a single-step run ({{gtMethod:GtLAgentImageStartup>>#rewriteAgentConfigurationDryRun:causedBy:}}); then I also write again the keys and list elements the user removed, and my output rows are the rows applied.
 "
 Class {
 	#name : 'GtLWriteAgentConfigurationAction',
@@ -91,10 +91,10 @@ GtLWriteAgentConfigurationAction >> isFatal [
 ]
 
 { #category : 'running' }
-GtLWriteAgentConfigurationAction >> isRefreshIn: aStep [
+GtLWriteAgentConfigurationAction >> isRefreshIn: aContext [
 	"A single-step run of this step is Refresh configuration of the workbench image."
 
-	^ aStep operation plan request includesKey: 'single'
+	^ aContext operation plan request includesKey: 'single'
 ]
 
 { #category : 'accessing' }
@@ -105,28 +105,28 @@ GtLWriteAgentConfigurationAction >> label [
 ]
 
 { #category : 'running' }
-GtLWriteAgentConfigurationAction >> performIn: aStep [
+GtLWriteAgentConfigurationAction >> performIn: aContext [
 	"At a start the plan's rows go into my trace; in a single-step run, which is Refresh configuration, I also write again what the user removed, and my row says so. My output rows are the rows applied, as the workbench image reads them."
 
 	| aRun aPlan theRows |
-	aRun := aStep target startupRun.
+	aRun := aContext target agentImageStartup.
 	aPlan := self planIn: aRun.
-	(self isRefreshIn: aStep) ifTrue: [ aPlan beRestoringRemoved ].
+	(self isRefreshIn: aContext) ifTrue: [ aPlan beRestoringRemoved ].
 	aRun keep: aPlan as: self label.
-	(self isRefreshIn: aStep)
+	(self isRefreshIn: aContext)
 		ifTrue: [ aRun log: 'Refresh configuration: ' , self label ].
 	theRows := self apply: aPlan vmSession: aRun vmSessionId.
 	theRows do: [ :each | aRun log: each text ].
-	aStep
+	aContext
 		output: 'rows'
 		put: (theRows collect: [ :each | each asDictionary ]) asArray.
-	(self isRefreshIn: aStep)
-		ifTrue: [ aStep message: 'written again by Refresh configuration' ]
+	(self isRefreshIn: aContext)
+		ifTrue: [ aContext message: 'written again by Refresh configuration' ]
 ]
 
 { #category : 'running' }
-GtLWriteAgentConfigurationAction >> planIn: aStartupRun [
-	^ self planWith: (GtLAgentConfigurationContext run: aStartupRun)
+GtLWriteAgentConfigurationAction >> planIn: anAgentImageStartup [
+	^ self planWith: (GtLAgentConfigurationContext run: anAgentImageStartup)
 ]
 
 { #category : 'running' }
@@ -168,14 +168,14 @@ GtLWriteAgentConfigurationAction >> recordIn: aContext [
 ]
 
 { #category : 'running' }
-GtLWriteAgentConfigurationAction >> runIn: aStartupRun [
+GtLWriteAgentConfigurationAction >> runIn: anAgentImageStartup [
 	"The plan's rows go into my trace; the last plan stays inspectable in the run, also when applying it fails."
 
 	| aPlan |
-	aPlan := self planIn: aStartupRun.
-	aStartupRun keep: aPlan as: self label.
-	(self apply: aPlan vmSession: aStartupRun vmSessionId)
-		do: [ :each | aStartupRun log: each text ]
+	aPlan := self planIn: anAgentImageStartup.
+	anAgentImageStartup keep: aPlan as: self label.
+	(self apply: aPlan vmSession: anAgentImageStartup vmSessionId)
+		do: [ :each | anAgentImageStartup log: each text ]
 ]
 
 { #category : 'accessing' }

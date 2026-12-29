@@ -11,9 +11,20 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'form' }
+GtLNewAgentFolderPolicy class >> formLabel [
+	<gtLWorkbenchFormChoice: 10>
+	^ 'New folder'
+]
+
 { #category : 'persistence' }
 GtLNewAgentFolderPolicy class >> jsonType [
 	^ 'new'
+]
+
+{ #category : 'form' }
+GtLNewAgentFolderPolicy class >> useFormText: aString in: aRequest [
+	aRequest useNewAgentFolder
 ]
 
 { #category : 'resolving' }
@@ -47,4 +58,9 @@ GtLNewAgentFolderPolicy >> problemsFor: aRequestOrNil [
 		ifNotNil: [ :aFolder | 
 			{'an agent folder agents/' , aFolder basename
 					, ' exists: choose Existing folder to use it, or another name'} ]
+]
+
+{ #category : 'form' }
+GtLNewAgentFolderPolicy >> summaryText [
+	^ 'new folder'
 ]

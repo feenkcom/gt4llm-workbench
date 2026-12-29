@@ -1,30 +1,19 @@
 "
-I am the sendPrompt tool: I give the agent of a running work session a prompt, continuing its current conversation or, with newConversation, starting a new one.
+I am the sendPrompt tool: I give the agent of a work session a prompt, continuing its current conversation or, with newConversation, starting a new one.
 
-The prompt is a {{gtClass:GtLAgentLaunch}} submitted to the work session ({{gtMethod:GtLWorkSession>>#launch:}}), whose gate decides: it is refused while the agent works, and an agent in a terminal that still runs must be stopped first (stopAgent), while an agent through ACP that waits for the user is continued directly. An empty prompt is refused before that: it would only continue the conversation, and lastAnswer would still be the answer of the previous turn.
+Without newConversation the prompt means what {{gtMethod:GtLWorkSession>>#sendPrompt:}} and the Chat's Send mean: the current conversation continues, and a stopped work session is started first (Start and continue). With newConversation the prompt is a {{gtClass:GtLAgentLaunch}} submitted to the work session ({{gtMethod:GtLWorkSession>>#launch:}}), which needs a running image. Either way the work session's gate decides, and a refusal is an error with the reason. An empty prompt is refused before that: it would only continue the conversation, and lastAnswer would still be the previous turn's. {{gtMethod:GtLSendPromptTool>>#description}} tells the calling agent every case.
 "
 Class {
 	#name : 'GtLSendPromptTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'accessing' }
 GtLSendPromptTool >> description [
-	^ 'Sends a prompt to the agent of a running work session: by default it continues the current conversation (a new run, on the MCP server of that conversation); with newConversation true it starts a new conversation, on the MCP service named by mcpServiceName or the first one. The prompt must not be empty. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. An agent in Terminal that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); an agent through ACP that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (an empty prompt, not running, busy, the agent is working, an agent run is alive, no conversation to continue, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
-]
-
-{ #category : 'executing' }
-GtLSendPromptTool >> launchFrom: theArguments [
-	| aPrompt |
-	aPrompt := theArguments at: 'prompt'.
-	(theArguments at: 'newConversation' ifAbsent: [ false ]) = true
-		ifFalse: [ ^ GtLAgentLaunch continueConversationWith: aPrompt ].
-	^ (GtLAgentLaunch newConversationWith: aPrompt)
-		onMcpServiceNamed: (theArguments at: 'mcpServiceName' ifAbsent: [ nil ]);
-		yourself
+	^ 'Sends a prompt to the agent of a work session. By default it means what the Chat''s Send means: it continues the current conversation (a new run, on the MCP server of that conversation), and a stopped work session is started first (Start and continue). When there is no conversation to continue it starts a new one if the image runs; a stopped work session is not started for it, and the prompt is refused as Continue the conversation refused (it needs Running). With newConversation true the image must be running: a stopped work session is refused; the new conversation runs on the MCP service named by mcpServiceName or the first one. The prompt must not be empty. Continue is refused while the agent works: wait until it waits for you (waitUntilWorkSession agentState waitingForYou), or stop it with stopAgent. An agent in Terminal that still runs (also one waiting for you in its terminal) must be stopped first with stopAgent (wait for agentState ended); an agent through ACP that waits for you is continued directly. Answers the summary with the outcome, or an error with the reason when it is refused (an empty prompt, no agent, busy, the agent is working, an agent run is alive, the image is stopped, ...). Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer.'
 ]
 
 { #category : 'magritte' }
@@ -52,16 +41,24 @@ GtLSendPromptTool >> newConversationDescription [
 
 { #category : 'executing' }
 GtLSendPromptTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
-	"An empty prompt is refused: it would only continue the conversation without a message, and lastAnswer would still answer the previous turn."
+	"An empty prompt is refused: it would only continue the conversation without a message, and lastAnswer would still answer the previous turn. Without newConversation the prompt means what GtLWorkSession>>#sendPrompt: means."
 
 	^ self
 		workSessionIn: aToolCall
 		ifFound: [ :aWorkSession | 
-			((aToolCall arguments at: 'prompt' ifAbsent: [ '' ]) ifNil: [ '' ]) trimBoth
-				ifEmpty: [ ^ GtLWorkbenchToolProblem
+			| aPrompt |
+			aPrompt := (aToolCall arguments at: 'prompt' ifAbsent: [ '' ]) ifNil: [ '' ].
+			aPrompt trimBoth
+				ifEmpty: [ ^ GtLWorkbenchMcpToolProblem
 						workSession: aWorkSession
 						reason: 'sendPrompt refused: the prompt is empty; give the message to the agent' ].
-			self outcomeOf: (aWorkSession launch: (self launchFrom: aToolCall arguments)) ]
+			self
+				outcomeOf: ((aToolCall arguments at: 'newConversation' ifAbsent: [ false ]) = true
+						ifTrue: [ aWorkSession
+								launch: ((GtLAgentLaunch newConversationWith: aPrompt)
+										onMcpServiceNamed: (aToolCall arguments at: 'mcpServiceName' ifAbsent: [ nil ]);
+										yourself) ]
+						ifFalse: [ aWorkSession sendPrompt: aPrompt ]) ]
 ]
 
 { #category : 'magritte' }

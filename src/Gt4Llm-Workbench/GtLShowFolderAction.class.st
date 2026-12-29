@@ -17,10 +17,11 @@ GtLShowFolderAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLShowFolderAction >> checkIn: aStep [
-	(self workSessionIn: aStep) directory exists
-		ifFalse: [ ^ GtLCheck impossible: 'the session folder is gone' ].
-	^ GtLCheck needed: 'shows ' , (self workSessionIn: aStep) directory fullName
+GtLShowFolderAction >> checkIn: aContext [
+	(self workSessionIn: aContext) directory exists
+		ifFalse: [ ^ GtLCheckResult impossible: 'the session folder is gone' ].
+	^ GtLCheckResult
+		needed: 'shows ' , (self workSessionIn: aContext) directory fullName
 ]
 
 { #category : 'accessing' }
@@ -34,6 +35,6 @@ GtLShowFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLShowFolderAction >> performIn: aStep [
-	aStep decided: 'shown: ' , (self workSessionIn: aStep) directory fullName
+GtLShowFolderAction >> performIn: aContext [
+	aContext decided: 'shown: ' , (self workSessionIn: aContext) directory fullName
 ]

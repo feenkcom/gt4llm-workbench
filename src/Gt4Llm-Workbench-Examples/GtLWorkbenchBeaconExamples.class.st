@@ -32,7 +32,7 @@ GtLWorkbenchBeaconExamples >> aDeleteKeepsTheBeaconFileTheAgentImageWrote [
 	| aWorkSession aWorkbench aProcessService aStart aFile aDelete aKept |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService agentImagesWriteBeaconLogs.
 	[ aStart := aWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
@@ -41,7 +41,7 @@ GtLWorkbenchBeaconExamples >> aDeleteKeepsTheBeaconFileTheAgentImageWrote [
 	self assert: aFile exists.
 	self assert: (aFile contents includesSubstring: 'startup').
 	self assert: aWorkSession stopImage isDone ]
-		ensure: [ aProcessService startupRuns do: [ :each | each stopBeaconLog ] ].
+		ensure: [ aProcessService agentImageStartups do: [ :each | each stopBeaconLog ] ].
 	aDelete := aWorkSession delete.
 	self assert: aDelete isDone description: [ aDelete summary ].
 	aWorkbench sweepTrash.
@@ -88,7 +88,7 @@ GtLWorkbenchBeaconExamples >> aFailingLoggerChangesNoCallOfTheWorkbench [
 	"A logger that fails on every signal: the lease, a stop with its host calls, a port reservation, an MCP tool call and a monitor cycle answer as without it."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is an observer problem'>
+	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is a subscriber problem'>
 	| aRun theWithout theWith aLogger |
 	aRun := [ | aWorkSession aWorkbench aStop aCall |
 		aWorkSession := GtLWorkbenchExamples new createdWorkSession.
@@ -108,7 +108,7 @@ GtLWorkbenchBeaconExamples >> aFailingLoggerChangesNoCallOfTheWorkbench [
 			aWorkbench monitor lastProbe notNil} ].
 	theWithout := aRun value.
 	aLogger := GtLFailingLogger new.
-	aLogger startFor: GtLSignal.
+	aLogger startFor: GtLBeaconSignal.
 	[ theWith := aRun value ] ensure: [ aLogger stop ].
 	self assert: theWith equals: theWithout.
 	^ theWith
@@ -116,7 +116,7 @@ GtLWorkbenchBeaconExamples >> aFailingLoggerChangesNoCallOfTheWorkbench [
 
 { #category : 'examples' }
 GtLWorkbenchBeaconExamples >> aLaunchOfAnAgentIsALaunchSignal [
-	"The workbench's observer gives the launches of agents (launchAgent, resumeAgent) launch signals; other operations keep operation signals."
+	"The workbench's emitter gives the launches of agents (newConversation, continueConversation, startAndContinue) launch signals; other operations keep operation signals."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 launches are Beacon signals of their own'>
@@ -125,10 +125,11 @@ GtLWorkbenchBeaconExamples >> aLaunchOfAnAgentIsALaunchSignal [
 	aWorkbench := aWorkSession workbench.
 	aWorkbench lease acquire.
 	aStop := aWorkSession stopAgent.
-	aContinue := aWorkSession continueConversationWith: 'Go on'.
+	aContinue := aWorkSession
+			launch: (GtLAgentLaunch continueConversationWith: 'Go on').
 	self assert: aContinue isDone description: [ aContinue summary ].
-	self assert: aContinue plan kindKey asString equals: 'resumeAgent'.
-	theSignals := self signalsIn: aWorkbench beaconLogFile.
+	self assert: aContinue plan kindKey asString equals: 'continueConversation'.
+	theSignals := self signalsIn: aWorkbench beaconLog file.
 	self
 		assert: ((theSignals
 				select: [ :each | 
@@ -158,13 +159,13 @@ GtLWorkbenchBeaconExamples >> aLeaseLostAtAdmissionStopsTheBeaconFileAtOnce [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	self assert: aWorkbench lease acquire.
-	aFile := aWorkbench beaconLogFile.
+	aFile := aWorkbench beaconLog file.
 	aBefore := (self signalsIn: aFile) size.
 	anOther := OrderedDictionary new
 			at: 'holderId' put: 'another-image';
 			at: 'vmSessionId' put: 'vm-another';
 			at: 'imageDirectory' put: 'elsewhere';
-			at: 'heartbeat' put: aWorkbench environment now printString;
+			at: 'heartbeat' put: aWorkbench system now printString;
 			yourself.
 	aWorkbench lease file
 		writeStreamDo: [ :aStream | 
@@ -173,7 +174,7 @@ GtLWorkbenchBeaconExamples >> aLeaseLostAtAdmissionStopsTheBeaconFileAtOnce [
 	aStop := aWorkSession stopAgent.
 	self assert: aStop isRefused description: [ aStop summary ].
 	self assert: aWorkbench lease state equals: #heldByAnother.
-	self assert: aWorkbench beaconObserver isWriting not.
+	self assert: aWorkbench beaconLog emitter isWriting not.
 	self call: GtLListWorkSessionsTool new on: aWorkbench.
 	aWorkbench lease renew.
 	self assert: (self signalsIn: aFile) size equals: aBefore.
@@ -189,11 +190,11 @@ GtLWorkbenchBeaconExamples >> aRefusedStartupStopsItsBeaconLog [
 	| aDirectory aRun |
 	aDirectory := GtLAgentImagePackageExamples new descriptorDirectory.
 	(aDirectory / 'logs' / 'agent-image-journal.jsonl') ensureCreateDirectory.
-	aRun := self beaconStartupRunOn: aDirectory.
+	aRun := self beaconAgentImageStartupOn: aDirectory.
 	[ aRun runOnce.
 	self assert: aRun operation isRefused.
-	self assert: aRun beaconObserver notNil.
-	self assert: aRun beaconObserver isWriting not ] ensure: [ aRun stopBeaconLog ].
+	self assert: aRun beaconEmitter notNil.
+	self assert: aRun beaconEmitter isWriting not ] ensure: [ aRun stopBeaconLog ].
 	^ aRun
 ]
 
@@ -206,18 +207,18 @@ GtLWorkbenchBeaconExamples >> aStartupStopsTheBeaconLogOfThePreviousRun [
 	| aDirectory aScope aFirst aSecond |
 	aDirectory := GtLAgentImagePackageExamples new descriptorDirectory.
 	aScope := GtLStartupScope new.
-	aFirst := (self beaconStartupRunOn: aDirectory)
+	aFirst := (self beaconAgentImageStartupOn: aDirectory)
 			scope: aScope;
 			yourself.
-	aSecond := (self beaconStartupRunOn: aDirectory)
+	aSecond := (self beaconAgentImageStartupOn: aDirectory)
 			scope: aScope;
 			vmSessionId: 'vm-session-2';
 			yourself.
 	[ aFirst runOnce.
-	self assert: aFirst beaconObserver isWriting.
+	self assert: aFirst beaconEmitter isWriting.
 	aSecond runOnce.
-	self assert: aFirst beaconObserver isWriting not.
-	self assert: aSecond beaconObserver isWriting ]
+	self assert: aFirst beaconEmitter isWriting not.
+	self assert: aSecond beaconEmitter isWriting ]
 		ensure: [ aFirst stopBeaconLog.
 			aSecond stopBeaconLog ].
 	^ aSecond
@@ -239,15 +240,16 @@ GtLWorkbenchBeaconExamples >> aWorkbenchThatHoldsItsLeaseWritesItsBeaconLogUnder
 	self call: GtLListWorkSessionsTool new on: aWorkbench.
 	self probeCycleOf: aWorkbench.
 	self
-		assert: aWorkbench beaconLogFile
+		assert: aWorkbench beaconLog file
 		equals: aWorkbench layout root / 'logs'
 				/ ('beacon-workbench-' , aWorkbench operationVmSession , '-'
 						, aWorkbench operationEnvironment ids instance , '.jsonl').
 	self
 		assert: ((GtLWorkbenchSettings all detect: [ :each | each key = #writesBeaconLogs ])
-				description includesSubstring: 'logs/beacon-workbench-<VM session>-<instance>.jsonl').
-	self assert: aWorkbench beaconObserver isWriting.
-	theSignals := self signalsIn: aWorkbench beaconLogFile.
+				description
+				includesSubstring: 'logs/beacon-workbench-<VM session>-<instance>.jsonl').
+	self assert: aWorkbench beaconLog emitter isWriting.
+	theSignals := self signalsIn: aWorkbench beaconLog file.
 	theClasses := (theSignals collect: [ :each | each class ]) asSet.
 	self
 		assert: ({GtLLeaseSignal.
@@ -262,13 +264,13 @@ GtLWorkbenchBeaconExamples >> aWorkbenchThatHoldsItsLeaseWritesItsBeaconLogUnder
 	self
 		assert: (theSignals select: [ :each | each correlationKey = aCreate id ]) size
 		equals: aCreate events size.
-	aView := aWorkbench gtBeaconLogFor: GtPhlowEmptyView new.
+	aView := aWorkbench beaconLog gtLogFor: GtPhlowEmptyView new.
 	theEntries := (aView itemsProviderComputation value
 			collect: [ :each | each logChildren first logChildren ]) first.
 	self
 		assert: (theEntries detect: [ :each | each logKeyText = aCreate id ]) subEvents size
 		equals: (aCreate events count: [ :each | each name = #stepStarted ]).
-	self assert: aWorkbench beaconObserver problems isEmpty.
+	self assert: aWorkbench beaconLog emitter problems isEmpty.
 	^ aWorkbench
 ]
 
@@ -281,14 +283,14 @@ GtLWorkbenchBeaconExamples >> aWorkbenchWithoutItsLeaseWritesNoBeaconFile [
 	| aWorkSession aWorkbench theSignals |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
-	self assert: aWorkbench beaconObserver isNil.
+	self assert: aWorkbench beaconLog emitter isNil.
 	self assert: aWorkbench layout logsDirectory exists not.
 	aWorkbench lease acquire.
 	aWorkbench lease release.
-	self assert: aWorkbench beaconObserver isWriting not.
+	self assert: aWorkbench beaconLog emitter isWriting not.
 	self assert: aWorkSession stopAgent isDone.
 	self call: GtLListWorkSessionsTool new on: aWorkbench.
-	theSignals := self signalsIn: aWorkbench beaconLogFile.
+	theSignals := self signalsIn: aWorkbench beaconLog file.
 	self
 		assert: (theSignals collect: [ :each | each eventName ]) asArray
 		equals: #('taken' 'released').
@@ -306,7 +308,7 @@ GtLWorkbenchBeaconExamples >> anImageWithoutBeaconSkipsOperationsBeaconAtStart [
 	theNames := aWorkSession spec bootstrapPackages asArray.
 	self assert: (theNames includes: 'Gt4Llm-Operations-Beacon').
 	self
-		assert: (aWorkSession environment host processes loadedPackageNames
+		assert: (aWorkSession system host processes loadedPackageNames
 				includes: 'Gt4Llm-Operations-Beacon').
 	aPackage := self packageOrganizer packageNamed: 'Gt4Llm-Operations-Beacon'.
 	theNeeded := Set new.
@@ -347,11 +349,11 @@ GtLWorkbenchBeaconExamples >> anImageWithoutBeaconSkipsOperationsBeaconAtStart [
 ]
 
 { #category : 'fixtures' }
-GtLWorkbenchBeaconExamples >> beaconStartupRunOn: aDirectory [
+GtLWorkbenchBeaconExamples >> beaconAgentImageStartupOn: aDirectory [
 	^ GtLAgentImagePackageExamples new
-		startupRunOn: aDirectory
+		agentImageStartupOn: aDirectory
 		environment: (GtLFakeAgentImageEnvironment new
-				beaconObserverClass: GtLBeaconObserver;
+				beaconEmitterClass: GtLBeaconEmitter;
 				yourself)
 ]
 
@@ -400,14 +402,36 @@ GtLWorkbenchBeaconExamples >> mcpToolCallsAndMonitorCyclesAreSignalsToo [
 GtLWorkbenchBeaconExamples >> probeCycleOf: aWorkbench [
 	"One monitor tick that probes, as the running monitor makes one each monitor period."
 
-	aWorkbench environment clock
-		advance: aWorkbench settings monitorPeriod + 1 second.
+	aWorkbench system clock advance: aWorkbench settings monitorPeriod + 1 second.
 	aWorkbench monitor tick
 ]
 
 { #category : 'fixtures' }
 GtLWorkbenchBeaconExamples >> signalsIn: aFile [
 	^ (GtLBeaconLogReader file: aFile) signals
+]
+
+{ #category : 'examples' }
+GtLWorkbenchBeaconExamples >> startAndContinueIsALaunchSignal [
+	"Start and continue starts the image, then launches the agent on the last conversation: its start and end are launch signals, as those of Continue the conversation are."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.5 launches are Beacon signals of their own'>
+	| aWorkSession aWorkbench anOperation |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aWorkbench := aWorkSession workbench.
+	aWorkbench lease acquire.
+	anOperation := aWorkSession submitOperation: #startAndContinue.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self
+		assert: (((self signalsIn: aWorkbench beaconLog file)
+				select: [ :each | 
+					each correlationKey = anOperation id
+						and: [ each isOneShot not and: [ (each isKindOf: GtLStepSignal) not ] ] ])
+				collect: [ :each | each class ]) asArray
+		equals: {GtLLaunchSignal.
+				GtLLaunchSignal}.
+	^ anOperation
 ]
 
 { #category : 'examples' }
@@ -420,11 +444,11 @@ GtLWorkbenchBeaconExamples >> theBeaconLogSettingTurnsTheFileOffAndOnAgain [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	aWorkbench lease acquire.
-	aFile := aWorkbench beaconLogFile.
+	aFile := aWorkbench beaconLog file.
 	aCountOn := (self signalsIn: aFile) size.
 	self assert: (aWorkbench changeSettingAt: #writesBeaconLogs to: 'false') isNil.
-	self assert: aWorkbench beaconObserver isWriting not.
-	self assert: aWorkbench beaconObserver isEmittingEnabled not.
+	self assert: aWorkbench beaconLog emitter isWriting not.
+	self assert: aWorkbench beaconLog emitter isEmittingEnabled not.
 	theChange := (self signalsIn: aFile) allButFirst: aCountOn.
 	self
 		assert: (theChange collect: [ :each | each correlationKey ]) asSet size
@@ -438,12 +462,12 @@ GtLWorkbenchBeaconExamples >> theBeaconLogSettingTurnsTheFileOffAndOnAgain [
 	self probeCycleOf: aWorkbench.
 	aCountOff := (self signalsIn: aFile) size.
 	self assert: aCountOff equals: aCountOn + theChange size.
-	self assert: (aWorkbench setting: #writesBeaconLogs to: true) isNil.
+	self assert: (aWorkbench changeSettingAt: #writesBeaconLogs to: 'true') isNil.
 	self
 		assert: (aWorkbench operationEnvironment workbenchTarget operations
 				count: [ :each | each plan kindKey = #changeSetting ])
 		equals: 2.
-	self assert: aWorkbench beaconObserver isWriting.
+	self assert: aWorkbench beaconLog emitter isWriting.
 	self assert: (self signalsIn: aFile) size equals: aCountOff.
 	self probeCycleOf: aWorkbench.
 	theSignals := self signalsIn: aFile.
@@ -461,7 +485,7 @@ GtLWorkbenchBeaconExamples >> theLogViewReadsAFileOnlyWhenItsRowIsExpanded [
 	| aWorkbench aView theRows aRow aContents theAgain |
 	aWorkbench := GtLWorkbenchExamples new request workbench.
 	self assert: aWorkbench lease acquire.
-	aView := aWorkbench gtBeaconLogFor: GtPhlowEmptyView new.
+	aView := aWorkbench beaconLog gtLogFor: GtPhlowEmptyView new.
 	theRows := aView itemsProviderComputation value.
 	self assert: theRows size equals: 1.
 	aRow := theRows first.
@@ -494,13 +518,13 @@ GtLWorkbenchBeaconExamples >> theReleaseIsSignalledWhileTheLockIsStillHeld [
 			block: [ :aSignal | 
 				(aSignal isKindOf: GtLLeaseSignal)
 					ifTrue: [ theSeen add: aSignal eventName -> aWorkbench lease file exists ] ].
-	aLogger startFor: GtLSignal.
+	aLogger startFor: GtLBeaconSignal.
 	[ aWorkbench lease release ] ensure: [ aLogger stop ].
 	self assert: theSeen asArray equals: {'released' -> true}.
 	self assert: aWorkbench lease file exists not.
-	self assert: aWorkbench beaconObserver isWriting not.
+	self assert: aWorkbench beaconLog emitter isWriting not.
 	self
-		assert: (self signalsIn: aWorkbench beaconLogFile) last eventName
+		assert: (self signalsIn: aWorkbench beaconLog file) last eventName
 		equals: 'released'.
 	^ aWorkbench
 ]
@@ -588,10 +612,10 @@ GtLWorkbenchBeaconExamples >> theWorkbenchDeletesNoBeaconFile [
 	aWorkbench sweepTrash.
 	aWorkbench sweepAgentEnvironmentFiles.
 	self probeCycleOf: aWorkbench.
-	theMoved := aWorkbench keepBeaconFilesOf: aWorkSession.
+	theMoved := aWorkbench beaconLog keepFilesOf: aWorkSession.
 	aWorkbench lease withdrawBecause: 'an example'.
 	self assert: (theEarlier allSatisfy: [ :each | each exists ]).
-	self assert: aWorkbench beaconLogFile exists.
+	self assert: aWorkbench beaconLog file exists.
 	self assert: aSessionFile exists not.
 	self
 		assert: theMoved asArray
@@ -599,11 +623,11 @@ GtLWorkbenchBeaconExamples >> theWorkbenchDeletesNoBeaconFile [
 					/ 'beacon-agent-vm-1.jsonl'}.
 	self assert: theMoved first exists.
 	self
-		assert: (aWorkbench beaconLogFiles collect: [ :each | each basename ]) asSet
+		assert: (aWorkbench beaconLog files collect: [ :each | each basename ]) asSet
 		equals: #('beacon-workbench-vm-earlier.jsonl' 'beacon-agent-vm-0.jsonl' 'beacon-agent-vm-1.jsonl')
-				asSet , {aWorkbench beaconLogFile basename}.
+				asSet , {aWorkbench beaconLog file basename}.
 	self
-		assert: ((self signalsIn: aWorkbench beaconLogFile) collect: [ :each | each eventName ])
+		assert: ((self signalsIn: aWorkbench beaconLog file) collect: [ :each | each eventName ])
 				asArray last
 		equals: 'withdrawn'.
 	^ aWorkbench
@@ -611,7 +635,7 @@ GtLWorkbenchBeaconExamples >> theWorkbenchDeletesNoBeaconFile [
 
 { #category : 'examples' }
 GtLWorkbenchBeaconExamples >> twoWorkbenchObjectsOfOneVmSessionWriteTheirOwnBeaconFiles [
-	"A workbench object's Beacon file is named by the instance part of its ids as well as its VM session: the second object that took the stale lease over writes its own file, which starts with its taken line, while the first one's observer still writes to its file. Every line of both files reads back as a signal, once."
+	"A workbench object's Beacon file is named by the instance part of its ids as well as its VM session: the second object that took the stale lease over writes its own file, which starts with its taken line, while the first one's emitter still writes to its file. Every line of both files reads back as a signal, once."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 two workbench objects of one VM session on one root write one Beacon file each, and no line is lost, corrupt or written twice'>
@@ -622,19 +646,21 @@ GtLWorkbenchBeaconExamples >> twoWorkbenchObjectsOfOneVmSessionWriteTheirOwnBeac
 	aSecond := theWorkbenches second.
 	self call: GtLListWorkSessionsTool new on: aFirst.
 	self call: GtLListWorkSessionsTool new on: aSecond.
-	self assert: aFirst beaconLogFile ~= aSecond beaconLogFile.
-	theSecondSignals := self signalsIn: aSecond beaconLogFile.
+	self assert: aFirst beaconLog file ~= aSecond beaconLog file.
+	theSecondSignals := self signalsIn: aSecond beaconLog file.
 	self
 		assert: (theSecondSignals collect: [ :each | each eventName ]) asArray
 		equals: #('taken' 'toolCall' 'toolCallEnded').
 	self
 		assert: ((theSecondSignals first data at: 'previous') at: 'holderId')
 		equals: aFirst lease holderId.
-	theFirstLines := aFirst beaconLogFile contents lines.
-	self assert: (self signalsIn: aFirst beaconLogFile) size equals: theFirstLines size.
+	theFirstLines := aFirst beaconLog file contents lines.
+	self
+		assert: (self signalsIn: aFirst beaconLog file) size
+		equals: theFirstLines size.
 	self assert: theFirstLines asSet size equals: theFirstLines size.
 	self
-		assert: ((self signalsIn: aFirst beaconLogFile) last eventName)
+		assert: (self signalsIn: aFirst beaconLog file) last eventName
 		equals: 'toolCallEnded'.
 	^ theWorkbenches
 ]

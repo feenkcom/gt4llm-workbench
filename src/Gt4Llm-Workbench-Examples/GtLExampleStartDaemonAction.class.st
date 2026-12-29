@@ -18,7 +18,7 @@ GtLExampleStartDaemonAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleStartDaemonAction class >> parameters [
-	^ {GtLParameter named: #service kind: #string}
+	^ {GtLActionParameter named: #service kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -40,9 +40,9 @@ GtLExampleStartDaemonAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleStartDaemonAction >> performIn: aStep [
+GtLExampleStartDaemonAction >> performIn: aContext [
 	| aWorkSession aService aReserved aBound |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aService := aWorkSession
 			ensureService: (GtLServiceSpec new
 					name: (self at: #service);
@@ -52,7 +52,7 @@ GtLExampleStartDaemonAction >> performIn: aStep [
 	aBound := (self starterIn: aWorkSession) value: aReserved.
 	aWorkSession adoptBoundPorts: (Dictionary with: aService name -> aBound).
 	aWorkSession writeDescriptor.
-	aStep
+	aContext
 		message: 'daemon bound port ' , aBound printString , ' (reserved '
 				, aReserved printString , ')'
 ]

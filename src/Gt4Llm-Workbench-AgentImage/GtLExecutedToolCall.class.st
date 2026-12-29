@@ -126,11 +126,12 @@ GtLExecutedToolCall >> setToolMessage: aToolMessage port: aPort errorRecord: anE
 
 { #category : 'accessing' }
 GtLExecutedToolCall >> stackLines [
-	"Kept only while the exception's contexts are."
+	"Kept only while the exception's contexts are; an exception that was never signalled has none."
 
 	| aContext |
 	aContext := errorRecord
-			ifNotNil: [ errorRecord exception ifNotNil: [ :anException | anException signalerContext ] ].
+			ifNotNil: [ errorRecord exception
+					ifNotNil: [ :anException | anException signalContext ifNotNil: [ anException signalerContext ] ] ].
 	^ aContext
 		ifNil: [ #() ]
 		ifNotNil: [ (aContext stackOfSize: 30) collect: [ :each | each printString ] ]

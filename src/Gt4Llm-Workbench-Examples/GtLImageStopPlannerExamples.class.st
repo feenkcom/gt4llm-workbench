@@ -38,7 +38,7 @@ GtLImageStopPlannerExamples >> aChannelLostAfterAdmissionFailsTheSaveAndLeavesTh
 		assert: (aStop summary
 				includesSubstring: 'the image cannot save itself now: its control channel is not verified').
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	^ aStop
 ]
@@ -64,7 +64,7 @@ GtLImageStopPlannerExamples >> aHookActionThatFailsBeforeStopWithoutSavingIsReco
 		assert: (aStop steps allButFirst collect: [ :each | each state ]) asArray
 		equals: #(#done #done #done).
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	self assert: aWorkSession failedHookActions size equals: 1.
+	self assert: aWorkSession problems failedHookActions size equals: 1.
 	^ aStop
 ]
 
@@ -82,9 +82,9 @@ GtLImageStopPlannerExamples >> aStopCancelledBeforeItsHookActionsKeepsTheFailedO
 					failingActionPoint: #beforeStop;
 					yourself}.
 	self assert: aWorkSession stopImage isDone.
-	self assert: aWorkSession failedHookActions size equals: 1.
+	self assert: aWorkSession problems failedHookActions size equals: 1.
 	self assert: aWorkSession startImage isDone.
-	self assert: aWorkSession failedHookActions size equals: 1.
+	self assert: aWorkSession problems failedHookActions size equals: 1.
 	aPlan := (aWorkSession newOperation: #stopImage with: nil)
 			buildSteps;
 			yourself.
@@ -92,7 +92,7 @@ GtLImageStopPlannerExamples >> aStopCancelledBeforeItsHookActionsKeepsTheFailedO
 	aCancelled := aWorkSession submit: aPlan.
 	self assert: aCancelled isCancelled description: [ aCancelled summary ].
 	self assert: aCancelled stepRuns first state equals: #cancelled.
-	self assert: aWorkSession failedHookActions size equals: 1.
+	self assert: aWorkSession problems failedHookActions size equals: 1.
 	^ aCancelled
 ]
 
@@ -143,7 +143,7 @@ GtLImageStopPlannerExamples >> theStopFamilyIsPlannedByTypedPlanners [
 	| aWorkSession aRegistry thePlanners thePlans |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aRegistry := aWorkSession workbench registry.
-	thePlanners := #(#stopImage #stopImageWithoutSaving #killImage #interruptImage #suspendRestoredProcesses)
+	thePlanners := #(#stopImage #stopWithoutSaving #killImage #interruptImage #suspendRestoredProcesses)
 			collect: [ :aKey | (aRegistry kindAt: aKey) plannerClass ].
 	self
 		assert: thePlanners
@@ -153,13 +153,13 @@ GtLImageStopPlannerExamples >> theStopFamilyIsPlannedByTypedPlanners [
 				GtLInterruptImagePlanner.
 				GtLSuspendRestoredProcessesPlanner}.
 	thePlans := OrderedDictionary new.
-	#(#stopImage #stopImageWithoutSaving #killImage #interruptImage #suspendRestoredProcesses #shutdown)
+	#(#stopImage #stopWithoutSaving #killImage #interruptImage #suspendRestoredProcesses #shutdown)
 		do: [ :aKey | thePlans at: aKey put: (self planOf: aKey in: aWorkSession) ].
 	self
 		assert: (self typesOf: (thePlans at: #stopImage))
 		equals: #('image.saveAndQuit' 'image.waitForExit').
 	self
-		assert: (self typesOf: (thePlans at: #stopImageWithoutSaving))
+		assert: (self typesOf: (thePlans at: #stopWithoutSaving))
 		equals: #('image.quit' 'image.waitForExit' 'session.keepUnsavedWork').
 	self
 		assert: (self typesOf: (thePlans at: #killImage))
@@ -169,13 +169,13 @@ GtLImageStopPlannerExamples >> theStopFamilyIsPlannedByTypedPlanners [
 		equals: #('image.requestInterrupt' 'image.waitForInterruptReport').
 	self
 		assert: (self typesOf: (thePlans at: #suspendRestoredProcesses))
-		equals: #('image.evaluate' 'session.readImageStatus').
+		equals: #('image.evaluate' 'session.readStartupStatus').
 	self
 		assert: (self typesOf: (thePlans at: #shutdown)) allButFirst
 		equals: #('image.findLive' 'image.saveAndQuit' 'image.waitForExit').
 	self
 		assert: (thePlans at: #stopImage) plan basis keys asSortedCollection asArray
-		equals: #('imageIdentity' 'lifecycleHooks' 'saveRefusal').
+		equals: #('agentRunAlive' 'imageIdentity' 'lifecycleHooks' 'saveRefusal').
 	self
 		assert: (thePlans at: #killImage) plan basis keys asSortedCollection asArray
 		equals: #('imageIdentity' 'unsavedWorkReadable').
@@ -201,7 +201,7 @@ GtLImageStopPlannerExamples >> theUnsavedWorkIsKeptByAStepThatNamesItsFile [
 		vmSessionId: 'vm-3'
 		head: 'Pharo-vm3:''1'''
 		at: aWorkSession now) writeIn: aWorkSession directory.
-	aPlan := self planOf: #stopImageWithoutSaving in: aWorkSession.
+	aPlan := self planOf: #stopWithoutSaving in: aWorkSession.
 	aKeep := aPlan steps last planStep action.
 	self assert: (aKeep isKindOf: GtLKeepUnsavedWorkAction).
 	self assert: (aKeep at: #file) equals: 'unsaved-1.ombu'.

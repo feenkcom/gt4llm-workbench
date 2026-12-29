@@ -1,9 +1,9 @@
 "
 I am the link from a tool call in the agent's transcript to the call that the agent image's MCP server ran for it.
 
-The transcript says only what the agent sent and what it got back. The agent image knows how its MCP server ran the call: the port, the outcome, the error, and the tool message it kept (a {{gtClass:GtLToolMessage}}). A tool call gives me ({{gtMethod:GtLAgentToolCall>>#imageToolCall}}). I ask the image in the background, through its control channel ({{gtMethod:GtLImageToolCall>>#refresh}}), for the call with the same tool use id, or else the call with the same tool, arguments and time.
+The transcript says only what the agent sent and what it got back. The agent image knows how its MCP server ran the call: the port, the outcome, the error, and the tool message it kept (a {{gtClass:GtLToolMessage}}). {{gtMethod:GtLAgentToolCall>>#imageToolCall}} makes me for a tool call of the transcript. I ask the image in the background, through its control channel ({{gtMethod:GtLImageToolCall>>#refresh}}), for the call with the same tool use id, or else the call with the same tool, arguments and time.
 
-My In the image view shows what the image recorded. If the call cannot be found, it says why: a tool the image does not serve, an image that is not running or does not respond, a call of an earlier run of the image, or a call the image did not keep. An agent image with an older agent-image package is searched with gt4llm alone, by the tool use id only.
+My In the image view shows what the image recorded. If the call cannot be found, it says why: a tool the image does not serve, an image that is not running or does not respond, a call of an earlier run of the image, or a call the image did not keep.
 
 The remote (PharoLink) tool message is fetched only when it is inspected, and kept only while that image process runs ({{gtMethod:GtLImageToolCall>>#remoteObjectThen:}}). For a call of an ACP run, I also open the ACP tool call of the agent image's driver ({{gtMethod:GtLImageToolCall>>#acpToolCallThen:}}).
 "
@@ -35,32 +35,30 @@ GtLImageToolCall >> acpProblem [
 
 { #category : 'accessing' }
 GtLImageToolCall >> acpToolCallSource [
-	^ workSession launchMode acpToolCallSourceFor: self lookupId in: workSession
+	^ workSession runMode acpToolCallSourceFor: self lookupId in: workSession
 ]
 
 { #category : 'looking up' }
 GtLImageToolCall >> acpToolCallThen: aBlock [
-	"aBlock gets the ACP tool call of the agent image's driver as a remote object, or myself, whose acpProblem then says why there is none."
+	"aBlock gets the ACP tool call of the agent image's driver as a remote object, or myself, whose acpProblem then says why there is none: what failed in the look-up, or that the session has no such call."
 
 	acpProblem := nil.
-	(GtLImageEvaluation
-		workSession: workSession
-		source: self acpToolCallSource
-		whenDone: [ :anEvaluation | 
+	(GtLImageEvaluation workSession: workSession source: self acpToolCallSource)
+		start
+		then: [ :anEvaluation | 
 			anEvaluation result isSuccess
-				ifFalse: [ acpProblem := 'this agent image cannot look up ACP tool calls: '
+				ifFalse: [ acpProblem := 'the look-up of the ACP tool call failed: '
 							, anEvaluation result errorText asString ]
 				ifTrue: [ anEvaluation result value
 						ifNil: [ acpProblem := 'the ACP session of the current run has no tool call with this id' ] ].
 			workSession announceAspect: #imageToolCall.
 			aBlock
-				value: (acpProblem ifNil: [ anEvaluation result value ] ifNotNil: [ self ]) ])
-		start
+				value: (acpProblem ifNil: [ anEvaluation result value ] ifNotNil: [ self ]) ]
 ]
 
 { #category : 'private' }
 GtLImageToolCall >> currentVmSessionId [
-	^ workSession controlChannel
+	^ workSession imageController controlChannel
 		ifNotNil: [ :aChannel | aChannel isConnected ifTrue: [ aChannel remoteVmSessionId ] ]
 ]
 
@@ -215,32 +213,17 @@ GtLImageToolCall >> lookupId [
 
 { #category : 'private' }
 GtLImageToolCall >> lookupSourceAnswering: aSummaryBoolean [
-	"One expression that also works in an image whose agent-image package has no GtLExecutedToolCalls: a missing class would fail at compile time, so it is looked up, and such an image is searched with gt4llm alone. It answers the summary of the call, or else the tool message the MCP server keeps for it."
+	"One expression for the agent image. It answers the summary of the call, or else the tool message the MCP server keeps for it. Every agent image runs workbench code of code version 7 or later, since no code policy keeps older code (GtLCodePolicyExamples>>#codeOfTheVersionsBeforeSevenIsNeverKept), so its agent-image package has GtLExecutedToolCalls."
 
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: '(Smalltalk at: #GtLExecutedToolCalls ifAbsent: [ nil ])';
-				cr;
-				tab;
-				nextPutAll: 'ifNil: [ ';
-				nextPutAll: (self olderLookupSourceAnswering: aSummaryBoolean);
-				nextPutAll: ' ]';
-				cr;
-				tab;
-				nextPutAll: 'ifNotNil: [ :aClass | (aClass inImage detectId: ';
-				print: self lookupId;
-				nextPutAll: ' name: ';
-				print: toolCall toolName;
-				nextPutAll: ' arguments: ';
-				print: (STONJSON toString: toolCall input);
-				nextPutAll: ' from: ';
-				nextPutAll: (self timeSourceOf: toolCall startedAt);
-				nextPutAll: ' to: ';
-				nextPutAll: (self timeSourceOf: toolCall endedAt);
-				nextPutAll: ') ifNotNil: [ :aCall | aCall ';
-				nextPutAll: (aSummaryBoolean ifTrue: [ 'summaryString' ] ifFalse: [ 'toolMessage' ]);
-				nextPutAll: ' ] ]' ]
+	^ GtLExecutedToolCalls
+		detectIdSource: self lookupId
+		name: toolCall toolName
+		arguments: (GtLCanonicalJson lineOf: toolCall input)
+		from: toolCall startedAt
+		to: toolCall endedAt
+		answering: (aSummaryBoolean
+				ifTrue: [ #summaryString ]
+				ifFalse: [ #toolMessage ])
 ]
 
 { #category : 'accessing' }
@@ -261,8 +244,8 @@ GtLImageToolCall >> notFoundReason [
 	self ranBeforeTheImageStarted
 		ifTrue: [ ^ 'the call ran in an earlier run of the image: an MCP server keeps only the calls of its own run' ].
 	^ self lookupId
-		ifNil: [ 'the transcript has no tool use id for the call, and the MCP servers of the agent image have no call of the same tool with the same arguments at that time (an older agent-image package cannot look it up)' ]
-		ifNotNil: [ 'the MCP servers of the agent image have no call with this tool use id, nor one of the same tool with the same arguments at that time (an older agent-image package looks only for the id, on its current MCP server)' ]
+		ifNil: [ 'the transcript has no tool use id for the call, and the MCP servers of the agent image have no call of the same tool with the same arguments at that time' ]
+		ifNotNil: [ 'the MCP servers of the agent image have no call with this tool use id, nor one of the same tool with the same arguments at that time' ]
 ]
 
 { #category : 'private' }
@@ -274,22 +257,6 @@ GtLImageToolCall >> notServedReason [
 		ifNotNil: [ :aServer | 
 			toolCall name , ' is a tool of ' , aServer summaryText
 				, ', which the agent image does not serve' ]
-]
-
-{ #category : 'private' }
-GtLImageToolCall >> olderLookupSourceAnswering: aSummaryBoolean [
-	"An older agent-image package: the image's current MCP server, by the tool use id only; it answers the summary, or else the tool message itself."
-
-	self lookupId ifNil: [ ^ 'nil' ].
-	^ String
-		streamContents: [ :aStream | 
-			aStream
-				nextPutAll: '(GtLMcpServer current ifNotNil: [ :aServer | aServer historySnapshot detect: [ :each | each toolCall id = ';
-				print: self lookupId;
-				nextPutAll: ' ] ifNone: [ nil ] ])'.
-			aSummaryBoolean
-				ifTrue: [ aStream
-						nextPutAll: ' ifNotNil: [ :aMessage | STON toString: (Dictionary new at: ''tool'' put: aMessage toolCall name; at: ''id'' put: aMessage toolCall id; at: ''created'' put: aMessage createdAt printString; at: ''matchedBy'' put: ''toolUseId''; at: ''olderAgentImagePackage'' put: true; yourself) ]' ] ]
 ]
 
 { #category : 'printing' }
@@ -338,11 +305,11 @@ GtLImageToolCall >> refresh [
 	self isServedByTheAgentImage ifFalse: [ ^ self ].
 	evaluation := GtLImageEvaluation
 			workSession: workSession
-			source: (self lookupSourceAnswering: true)
-			whenDone: [ :anEvaluation | 
-				vmSessionId := self currentVmSessionId.
-				workSession announceAspect: #imageToolCall ].
+			source: (self lookupSourceAnswering: true).
 	evaluation start
+		then: [ :anEvaluation | 
+			vmSessionId := self currentVmSessionId.
+			workSession announceAspect: #imageToolCall ]
 ]
 
 { #category : 'accessing' }
@@ -360,12 +327,12 @@ GtLImageToolCall >> remoteObjectThen: aBlock [
 	remoteObject := nil.
 	(GtLImageEvaluation
 		workSession: workSession
-		source: (self lookupSourceAnswering: false)
-		whenDone: [ :anEvaluation | 
+		source: (self lookupSourceAnswering: false)) start
+		then: [ :anEvaluation | 
 			(anEvaluation result isSuccess and: [ anEvaluation result value notNil ])
 				ifTrue: [ remoteObject := anEvaluation result value.
 					vmSessionId := self currentVmSessionId ].
-			aBlock value: (remoteObject ifNil: [ anEvaluation ]) ]) start
+			aBlock value: (remoteObject ifNil: [ anEvaluation ]) ]
 ]
 
 { #category : 'views' }
@@ -412,7 +379,7 @@ GtLImageToolCall >> rows [
 			aStream
 				nextPut: {'Image process'.
 						vmSessionId ifNil: [ '' ] ifNotNil: [ :anId | 'VM session ' , anId ].
-						workSession controlChannel}.
+						workSession imageController controlChannel}.
 			acpProblem
 				ifNotNil: [ :aText | 
 					aStream
@@ -446,13 +413,6 @@ GtLImageToolCall >> summaryText [
 	^ String cr
 		join: (theFacts keys asSortedCollection
 				collect: [ :aKey | aKey , ': ' , (theFacts at: aKey) asString ])
-]
-
-{ #category : 'private' }
-GtLImageToolCall >> timeSourceOf: aDateAndTime [
-	^ aDateAndTime
-		ifNil: [ 'nil' ]
-		ifNotNil: [ '(DateAndTime fromString: ' , aDateAndTime printString printString , ')' ]
 ]
 
 { #category : 'accessing' }

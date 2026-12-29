@@ -1,7 +1,7 @@
 "
 I am one event of an operation, as one line of its journal holds it.
 
-The events are those of {{gtMethod:GtLJournal class>>#knownEvents}}: started, refused, stepChecked, compensationRecorded, stepStarted, progress, stepEnded, committed, cancelRequested, compensationStarted, compensated and ended. I keep the operation's id, my sequence number, my time, my step and my data. An operation's state, each step's state, its pending undo and its outcome are computed from its events, so a live operation and one read back from the journal show the same.
+The events are those of {{gtMethod:GtLJournal class>>#knownEvents}}: started, refused, stepChecked, undoRecorded, stepStarted, stepEnded, committed, cancelRequested, undoStarted, undoEnded and ended. I keep the operation's id, my sequence number, my time, my step and my data. An operation's state, each step's state, its pending undo and its outcome are computed from its events, so a live operation and one read back from the journal show the same.
 "
 Class {
 	#name : 'GtLOperationEvent',
@@ -58,9 +58,12 @@ GtLOperationEvent >> gtEventFor: aView [
 				'#' -> sequence.
 				'Event' -> name.
 				'Step' -> step.
-				'Time' -> time} , (data associations collect: [ :each | ('data ' , each key) -> each value ]) ];
-		column: 'Property' text: [ :each | each key ] width: 120;
-		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ]
+				'Time' -> time}
+				, (data associations collect: [ :each | ('data ' , each key) -> each value ]) ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ]
 ]
 
 { #category : 'testing' }

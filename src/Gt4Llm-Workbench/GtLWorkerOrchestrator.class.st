@@ -4,7 +4,7 @@ I am a worker orchestrator: I launch a number of workers from one profile and te
 A worker is usually an image without an agent, from a worker profile, that the controlling agent uses through the worker's MCP server.
 
 A script makes me with {{gtMethod:GtLWorkerOrchestrator class>>#workbench:profile:count:}}, then:
-- {{gtMethod:GtLWorkerOrchestrator>>#launch}} submits one Create per worker; each is checked against the workbench's capacity (maxRunningImages) when it is submitted, so the ones over it are refused, not queued.
+- {{gtMethod:GtLWorkerOrchestrator>>#launch}} submits one Create per worker; each is checked against the workbench's running limit (maxRunningImages) when it is submitted, so the ones over it are refused, not queued.
 - {{gtMethod:GtLWorkerOrchestrator>>#waitUntilReady}} waits, at most the image start timeout, until every Create ended. {{gtMethod:GtLWorkerOrchestrator>>#readyWorkers}} are the running ones, {{gtMethod:GtLWorkerOrchestrator>>#leftOutWorkers}} the refused or failed ones, each with why in its summary: no worker is dropped silently.
 - {{gtMethod:GtLWorkerOrchestrator>>#writeExport}} tells the controlling agent about the ready workers through my export ({{gtClass:GtLWorkerExport}}): `agent-<port>.json` files by default, or the export given with export:. An export the controlling agent could not use refuses the launch, before any image starts, and the export.
 
@@ -20,9 +20,9 @@ Class {
 		'operations',
 		'export'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -90,7 +90,7 @@ GtLWorkerOrchestrator >> gtWorkersFor: aView [
 
 { #category : 'actions' }
 GtLWorkerOrchestrator >> launch [
-	"Each create is validated against the capacity (maxRunningImages) when it is submitted: the ones over it are refused, not queued. An export the controlling agent could not use refuses before any image starts."
+	"Each create is validated against the running limit (maxRunningImages) when it is submitted: the ones over it are refused, not queued. An export the controlling agent could not use refuses before any image starts."
 
 	self refuseAnExportWithProblems.
 	operations := (1 to: count)
@@ -104,7 +104,7 @@ GtLWorkerOrchestrator >> launch [
 
 { #category : 'accessing' }
 GtLWorkerOrchestrator >> leftOutWorkers [
-	"The creates that were refused (over the capacity, say) or failed, with why in their summaries: launch never drops a worker silently."
+	"The creates that were refused (over the running limit, say) or failed, with why in their summaries: launch never drops a worker silently."
 
 	^ operations select: [ :each | each isEnded and: [ each isDone not ] ]
 ]
@@ -153,9 +153,9 @@ GtLWorkerOrchestrator >> setWorkbench: aWorkbench profile: aProfile count: anInt
 
 { #category : 'actions' }
 GtLWorkerOrchestrator >> waitUntilReady [
-	^ workbench environment waiter
-		waitUntil: [ operations allSatisfy: [ :each | each isEnded ] ]
-		timeout: workbench settings imageStartTimeout
+	^ workbench operationEnvironment
+		waitForTheEndsOf: operations
+		within: workbench settings imageStartTimeout
 ]
 
 { #category : 'actions' }

@@ -1,7 +1,7 @@
 "
-I am the properties of the live ACP session of a run that has not ended: the values the ACP adapter reports now.
+I am the properties of the live ACP session of a run that has not ended: the values the ACP adapter reports for it now.
 
-I read them from the agent image's {{gtClass:GtLAcpSessionDriver}} through the control channel, in the background ({{gtMethod:GtLAcpSessionProperties>>#refreshThen:}}); building me asks the image nothing, and until the first reading answers I show the settings the run started with. A reading that fails, or finds no session yet because it is still starting, is asked again a few seconds later. An agent image whose driver is too old to report its options gives {{gtClass:GtLNextRunProperties}} instead, with a note that says so.
+I read them from the agent image's {{gtClass:GtLAcpSessionDriver}} through the control channel, in the background ({{gtMethod:GtLAcpSessionProperties>>#refreshThen:}}); building me asks the image nothing, and until a reading answers I show the settings the run started with. A reading that fails, or finds no session yet because it is still starting, keeps those settings, with a note that says why; the header reads again at its next update, at most every 5 seconds ({{gtMethod:GtLAcpSessionProperties>>#needsReading}}).
 
 A change ({{gtMethod:GtLAcpSessionProperties>>#setConfigOption:value:}}) shows at once and goes to the running session; when it is one of the agent kind's settings it is also kept in the work session's settings, so the next conversation starts with it. A change the work session refuses now (an operation runs, the workbench is read-only) is not sent, so the live session and the settings keep agreeing.
 "
@@ -143,13 +143,6 @@ GtLAcpSessionProperties >> isLive [
 	^ true
 ]
 
-{ #category : 'private' }
-GtLAcpSessionProperties >> isOlderDriverFailure: aResult [
-	"An older agent-image package: the image answers that its driver does not understand the selector, whatever the wording of its GT version."
-
-	^ aResult errorText asString includesSubstring: '#configOptionsOf:'
-]
-
 { #category : 'accessing' }
 GtLAcpSessionProperties >> lastRefresh [
 	"The last reading of the live options, an image evaluation; nil before the first."
@@ -161,7 +154,9 @@ GtLAcpSessionProperties >> lastRefresh [
 GtLAcpSessionProperties >> launchId [
 	"Empty once the run is gone: the agent image then answers that it has no session for it."
 
-	^ workSession currentRun ifNil: [ '' ] ifNotNil: [ :aRun | aRun launchId ]
+	^ workSession agent currentRun
+		ifNil: [ '' ]
+		ifNotNil: [ :aRun | aRun launchId ]
 ]
 
 { #category : 'private' }
@@ -200,8 +195,7 @@ GtLAcpSessionProperties >> needsReading [
 
 	^ liveOptions isNil
 		and: [ (refresh isNil or: [ refresh isPending not ])
-				and: [ readAt isNil
-						or: [ workSession environment now - readAt >= self readAgainDelay ] ] ]
+				and: [ readAt isNil or: [ workSession system now - readAt >= self readAgainDelay ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -216,16 +210,11 @@ GtLAcpSessionProperties >> note [
 
 { #category : 'private' }
 GtLAcpSessionProperties >> propertiesAfter: anEvaluation [
-	"An empty answer means the agent image has no session for the launch yet: the options stay unread, so the settings the run started with show and a later update of the header reads again. So does a failed reading, unless the driver is too old to report its options."
+	"An empty answer means the agent image has no session for the launch yet: the options stay unread, so the settings the run started with show and a later update of the header reads again. So does a failed reading, whose reason the note gives."
 
-	readAt := workSession environment now.
+	readAt := workSession system now.
 	anEvaluation result isSuccess
-		ifFalse: [ (self isOlderDriverFailure: anEvaluation result)
-				ifTrue: [ ^ (GtLNextRunProperties workSession: workSession)
-						extraNote: 'this agent image cannot report its live settings ('
-								, anEvaluation result errorText asString , ')';
-						yourself ].
-			readFailure := anEvaluation result errorText asString.
+		ifFalse: [ readFailure := anEvaluation result errorText asString.
 			^ self ].
 	readFailure := nil.
 	liveOptions := (STON fromString: anEvaluation result value) ifEmpty: [ nil ].
@@ -249,14 +238,13 @@ GtLAcpSessionProperties >> readOnlyRows [
 
 { #category : 'refreshing' }
 GtLAcpSessionProperties >> refreshThen: aBlock [
-	"Through the workbench's scheduler, never in the caller's process. An agent image whose driver cannot report its options (an older agent-image package) answers a failure: aBlock then gets the next-run properties, which say so."
+	"Through the workbench's scheduler, never in the caller's process."
 
 	refresh := GtLImageEvaluation
 			workSession: workSession
-			source: 'GtLAcpSessionDriver current configOptionsOf: '
-					, self launchId printString
-			whenDone: [ :anEvaluation | aBlock value: (self propertiesAfter: anEvaluation) ].
+			source: (GtLAcpSessionDriver configOptionsOfSource: self launchId).
 	refresh start
+		then: [ :anEvaluation | aBlock value: (self propertiesAfter: anEvaluation) ]
 ]
 
 { #category : 'changing' }
@@ -272,13 +260,15 @@ GtLAcpSessionProperties >> setConfigOption: anId value: aValue [
 	failureText := nil.
 	(GtLImageEvaluation
 		workSession: workSession
-		source: 'GtLAcpSessionDriver current setConfigOption: ' , anId printString
-				, ' value: ' , aValue printString , ' of: ' , self launchId printString
-		whenDone: [ :anEvaluation | 
+		source: (GtLAcpSessionDriver
+				setConfigOptionSource: anId
+				value: aValue
+				of: self launchId)) start
+		then: [ :anEvaluation | 
 			self
 				applied: anId
 				value: aValue
-				after: anEvaluation ]) start
+				after: anEvaluation ]
 ]
 
 { #category : 'accessing' }

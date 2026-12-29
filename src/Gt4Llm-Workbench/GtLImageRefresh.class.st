@@ -2,7 +2,7 @@
 I am what the steps of Refresh image and Update image do to the image folder of a stopped work session: I replace it by a new installation without removing anything before the new one exists.
 
 Each step makes me for its work session and step ({{gtMethod:GtLImageRefresh class>>#workSession:step:}}):
-- {{gtMethod:GtLImageRefresh>>#checkGuardsIn:}}, the guard on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}): the installation is the session's own, no image runs from it, no other work session links into it, the agent folder is not inside it, the image source can provide a new one, and no git repository that is not kept has work that exists nowhere else;
+- {{gtMethod:GtLImageRefresh>>#checkGuardsIn:}}, the guard on fresh state (read when the step runs, not the monitor's latest probe; see {{gtClass:GtLWorkSession}}): the installation is the session's own, no image runs from it, no other work session links into it, the agent folder is not inside it, the image source can provide a new one, and no git repository that is not kept has work that exists nowhere else;
 - {{gtMethod:GtLImageRefresh>>#beginProvisioningIn:}} clears `image.new`, where the image source's plan fragment then provisions the new installation;
 - {{gtMethod:GtLImageRefresh>>#swapIn:}}, the commit point, swaps by renames only: the old image goes to the trash, the kept parts ({{gtMethod:GtLImageSource>>#keptOnRefresh}}, the git repositories and Epicea sessions by default) move into the new image, which takes the old name.
 
@@ -28,30 +28,30 @@ GtLImageRefresh class >> workSession: aWorkSession [
 ]
 
 { #category : 'instance creation' }
-GtLImageRefresh class >> workSession: aWorkSession step: aStep [
-	^ self new setWorkSession: aWorkSession step: aStep
+GtLImageRefresh class >> workSession: aWorkSession step: aContext [
+	^ self new setWorkSession: aWorkSession step: aContext
 ]
 
 { #category : 'steps' }
-GtLImageRefresh >> beginProvisioningIn: aStep [
+GtLImageRefresh >> beginProvisioningIn: aContext [
 	"image.new is cleared and the new installation is provisioned there for the steps of this operation only; the work session and the descriptor still name the old one until the swap. However the operation ends, unless the new image was swapped in, image.new is removed (discardUnlessSwapped)."
 
 	| aDirectory |
 	aDirectory := workSession directory / 'image.new'.
-	aStep host deleteTree: aDirectory.
+	aContext host deleteTree: aDirectory.
 	newInstallation := (workSession spec imageSource installationFor: workSession)
 			directory: aDirectory;
 			yourself.
 	newInstallation beginProvisioning.
-	workSession beginReplacingInstallationBy: newInstallation in: aStep.
-	aStep addEndAction: [ :anEndedOperation | self discardUnlessSwapped ].
-	aStep
+	workSession beginReplacingInstallationBy: newInstallation in: aContext.
+	aContext addEndAction: [ :anEndedOperation | self discardUnlessSwapped ].
+	aContext
 		message: 'provisioning ' , aDirectory fullName , '; '
 				, oldInstallation directory basename , ' stays until the swap'
 ]
 
 { #category : 'steps' }
-GtLImageRefresh >> checkGuardsIn: aStep [
+GtLImageRefresh >> checkGuardsIn: aContext [
 	"Fresh state before anything is removed: the installation is the session's own, no VM runs from it, no other work session links into it, the image source can provide a new one now, and no repository that Refresh does not keep has uncommitted or unpushed work."
 
 	| anInstallation theClaims theProblems |
@@ -70,7 +70,7 @@ GtLImageRefresh >> checkGuardsIn: aStep [
 				error: 'the image process ' , theClaims first value pid printString
 						, ' is alive: stop the image first' ].
 	(workSession workSessionsLinkingInto: anInstallation directory)
-		ifNotEmpty: [ :theOthers |
+		ifNotEmpty: [ :theOthers | 
 			self
 				error: theOthers first name , ' links into this image: refresh would break its links' ].
 	(workSession agentFolder notNil
@@ -83,7 +83,7 @@ GtLImageRefresh >> checkGuardsIn: aStep [
 		ifNotEmpty: [ self
 				error: 'the image source cannot provide a new image: ' , theProblems first ].
 	self checkRepositoriesNotKeptIn: anInstallation directory.
-	aStep
+	aContext
 		message: 'stopped; ' , anInstallation directory fullName , ' will be replaced, keeping '
 				, (', ' join: self keptPaths)
 ]
@@ -107,19 +107,19 @@ GtLImageRefresh >> commitSwapInto: anImage [
 ]
 
 { #category : 'private - swap' }
-GtLImageRefresh >> deleteOldImageIn: aTrash keeping: theMoved step: aStep [
+GtLImageRefresh >> deleteOldImageIn: aTrash keeping: theMoved step: aContext [
 	| anEntry aDeletion |
-	anEntry := GtLTrashEntry on: aTrash host: aStep host.
+	anEntry := GtLTrashEntry on: aTrash host: aContext host.
 	anEntry markCommitted.
-	aDeletion := [ aStep host deleteTree: aTrash ]
+	aDeletion := [ aContext host deleteTree: aTrash ]
 			on: Error
 			do: [ :anError | 
 				anEntry markInterrupted.
-				^ aStep
+				^ aContext
 					message: 'kept ' , (', ' join: theMoved)
 							, '; the old image stays in trash for the sweep: '
 							, anError messageText asString ].
-	aStep message: (self swapMessageKeeping: theMoved deletion: aDeletion)
+	aContext message: (self swapMessageKeeping: theMoved deletion: aDeletion)
 ]
 
 { #category : 'steps' }
@@ -147,7 +147,7 @@ GtLImageRefresh >> dropKeptPartsOfTheNewImage [
 GtLImageRefresh >> host [
 	"The workbench's host, which makes every file change of the refresh (GtLHost)."
 
-	^ workSession environment host
+	^ workSession system host
 ]
 
 { #category : 'testing' }
@@ -224,7 +224,7 @@ GtLImageRefresh >> moveOldImageTo: aTrash [
 GtLImageRefresh >> processes [
 	"The processes service of the host (GtLProcessService)."
 
-	^ workSession environment host processes
+	^ workSession system host processes
 ]
 
 { #category : 'steps' }
@@ -252,17 +252,17 @@ GtLImageRefresh >> repositoryWork [
 ]
 
 { #category : 'initialization' }
-GtLImageRefresh >> setWorkSession: aWorkSession step: aStep [
-	"The installation the work session holds, and the new one the operation of aStep provisions in image.new (GtLWorkSession>>#installationIn:): the same before the provisioning began."
+GtLImageRefresh >> setWorkSession: aWorkSession step: aContext [
+	"The installation the work session holds, and the new one the operation of aContext provisions in image.new (GtLWorkSession>>#installationIn:): the same before the provisioning began."
 
 	workSession := aWorkSession.
-	step := aStep.
+	step := aContext.
 	oldInstallation := aWorkSession installation.
-	newInstallation := aWorkSession installationIn: aStep
+	newInstallation := aWorkSession installationIn: aContext
 ]
 
 { #category : 'steps' }
-GtLImageRefresh >> swapIn: aStep [
+GtLImageRefresh >> swapIn: aContext [
 	"Renames only. The new image's own copies of the kept parts go first, inside image.new, while the old image is still in place. Then the old image goes to trash with a marker that records the phase, the kept parts move from it into the new image, and the new image takes the old name. The descriptor write that names the new image is the commit point: before it the sweep rolls back, after it the sweep rolls forward."
 
 	| anImage aTrash theMoved |
@@ -276,7 +276,7 @@ GtLImageRefresh >> swapIn: aStep [
 	self
 		deleteOldImageIn: aTrash
 		keeping: theMoved
-		step: aStep
+		step: aContext
 ]
 
 { #category : 'private - swap' }

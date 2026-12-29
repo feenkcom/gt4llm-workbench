@@ -30,28 +30,35 @@ GtLOperationRepairExamples >> aCancelledPlanAgainWhoseProcessIgnoresTermGetsKill
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aGate := self gate.
 	anOperation := anEnvironment runner
-			submit: (self plan: {'spawnWhenOpen' -> {aGate. 'installer'. nil}. 'failUntilOpen' -> aGate} on: aTarget).
-	self waitUntilToldEnded: anOperation.
+			submit: (self
+					plan: {'spawnWhenOpen'
+								-> {aGate.
+										'installer'.
+										nil}.
+							'failUntilOpen' -> aGate}
+					on: aTarget).
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #failed.
 	GtLExampleGateAction open: aGate.
 	aPlanAgain := anEnvironment runner submit: (anOperation planAgainOn: aTarget).
-	self waitUntil: [ aPlanAgain ownedProcesses notEmpty ].
-	aProcess := aPlanAgain ownedProcesses first.
+	self waitUntil: [ aPlanAgain ownedProcesses processes notEmpty ].
+	aProcess := aPlanAgain ownedProcesses processes first.
 	aPlanAgain cancel.
 	self assert: aProcess gotTerm.
-	self waitUntilToldEnded: aPlanAgain.
+	self waitForTheEndOf: aPlanAgain.
 	self assert: aPlanAgain isRepair.
 	self assert: aPlanAgain state equals: #cancelled.
 	self assert: (aProcess signals includes: 'KILL').
 	self
-		assert: ((aPlanAgain events detect: [ :each | each name = #compensated ]) data at: 'message')
+		assert: ((aPlanAgain events detect: [ :each | each name = #undoEnded ]) data
+				at: 'message')
 		equals: 'KILLed pid ' , aProcess pid printString , ' after the timeout'.
 	^ aPlanAgain
 ]
 
 { #category : 'examples' }
 GtLOperationRepairExamples >> aFailedPlanAgainUndoesItsOwnSteps [
-	"A repair compensates its own uncommitted steps like any operation. The Create-like operation failed and undid s; its Plan again sets s and fails too, so it undoes s itself and nothing is left pending."
+	"A repair undoes its own uncommitted steps like any operation. The Create-like operation failed and undid s; its Plan again sets s and fails too, so it undoes s itself and nothing is left pending."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 a failed plan again undoes its own steps'>
@@ -60,17 +67,22 @@ GtLOperationRepairExamples >> aFailedPlanAgainUndoesItsOwnSteps [
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aRunner := anEnvironment runner.
 	aGate := self gate.
-	anOperation := aRunner submit: (self plan: {'settings' -> #(#('s' 'v0' 'v1')). 'failUntilOpen' -> aGate} on: aTarget).
+	anOperation := aRunner
+			submit: (self
+					plan: {'settings' -> #(#('s' 'v0' 'v1')).
+							'failUntilOpen' -> aGate}
+					on: aTarget).
 	self assert: anOperation state equals: #failed.
 	self assert: (self value: 's' on: anEnvironment host) equals: 'v0'.
 	aPlanAgain := aRunner submit: (anOperation planAgainOn: aTarget).
 	self assert: aPlanAgain state equals: #failed.
 	self assert: aPlanAgain isRepair.
 	self
-		assert: ((aPlanAgain events select: [ :each | each name = #compensated ]) collect: [ :each | each data at: 'state' ]) asArray
+		assert: ((aPlanAgain events select: [ :each | each name = #undoEnded ])
+				collect: [ :each | each data at: 'state' ]) asArray
 		equals: #(#done).
 	self assert: (self value: 's' on: anEnvironment host) equals: 'v0'.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	^ aPlanAgain
 ]
 
@@ -85,21 +97,43 @@ GtLOperationRepairExamples >> aFailedUndoRecordsNoUndoOfItsOwn [
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aRunner := anEnvironment runner.
 	aHost := anEnvironment host.
-	self block: 'a' to: 'v0' on: aHost.
-	self block: 'b' to: 'v0' on: aHost.
+	self
+		block: 'a'
+		to: 'v0'
+		on: aHost.
+	self
+		block: 'b'
+		to: 'v0'
+		on: aHost.
 	anOperation := aRunner
-			submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1') #('b' 'v0' 'v1')). 'fail' -> 'the image did not start'} on: aTarget).
+			submit: (self
+					plan: {'settings' -> #(#('a' 'v0' 'v1') #('b' 'v0' 'v1')).
+							'fail' -> 'the image did not start'}
+					on: aTarget).
 	self assert: anOperation state equals: #failed.
-	self assert: (self labelsOf: anOperation pendingCompensations) equals: #('Set a to v0' 'Set b to v0').
-	self unblock: 'a' to: 'v0' on: aHost.
-	aFirstUndo := aRunner submit: (anOperation undoPlanOn: aTarget).
+	self
+		assert: (self labelsOf: anOperation pendingUndo actions)
+		equals: #('Set a to v0' 'Set b to v0').
+	self
+		unblock: 'a'
+		to: 'v0'
+		on: aHost.
+	aFirstUndo := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: aFirstUndo state equals: #failed.
-	self assert: (aFirstUndo events noneSatisfy: [ :each | each name = #compensationRecorded ]).
-	self assert: (self labelsOf: anOperation pendingCompensations) equals: #('Set b to v0').
-	self unblock: 'b' to: 'v0' on: aHost.
-	aSecondUndo := aRunner submit: (anOperation undoPlanOn: aTarget).
+	self
+		assert: (aFirstUndo events noneSatisfy: [ :each | each name = #undoRecorded ]).
+	self
+		assert: (self labelsOf: anOperation pendingUndo actions)
+		equals: #('Set b to v0').
+	self
+		unblock: 'b'
+		to: 'v0'
+		on: aHost.
+	aSecondUndo := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: aSecondUndo isDone.
-	self assert: (aSecondUndo stepRuns collect: [ :each | each label ]) asArray equals: #('Undo: Set b to v0').
+	self
+		assert: (aSecondUndo stepRuns collect: [ :each | each label ]) asArray
+		equals: #('Undo: Set b to v0').
 	self assert: (self value: 'a' on: aHost) equals: 'v0'.
 	self assert: (self value: 'b' on: aHost) equals: 'v0'.
 	self assert: anOperation repairedBy equals: aSecondUndo.
@@ -108,13 +142,13 @@ GtLOperationRepairExamples >> aFailedUndoRecordsNoUndoOfItsOwn [
 
 { #category : 'examples' }
 GtLOperationRepairExamples >> aLongCommandThatEndedAfterACutIsNoUndo [
-	"The image is cut while the long command runs: its VM is gone, so nothing signals the command (keepOwnedProcesses) and no line says it ended. It is cut once the undo that stops the command is in the journal (GtLOperation>>#own:from: owns the process first, then journals its undo). Read back, the stop of the command is pending; once the command ended by itself, an Undo would only skip that stop."
+	"The image is cut while the long command runs: its VM is gone, so nothing signals the command (keepOwnedProcesses) and no line says it ended. It is cut once the undo that stops the command is in the journal (GtLOperation>>#own:from:leaving: owns the process first, then journals its undo). Read back, the stop of the command is pending; once the command ended by itself, an Undo would only skip that stop."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 an operation cut while its long command ran (an unpack), whose command then ended by itself, offers no Undo: read back, its only pending undo stops a process that is gone, so its Undo is refused because nothing is left to undo, instead of reporting done for a stop that is skipped'>
 	| aFirst aGate aTarget anExit anOperation aSecond aRestarted aReadBack aStop anUndo aLiveUndo |
 	aFirst := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	aTarget := self installation: 'gt-1' in: aFirst.
@@ -130,27 +164,29 @@ GtLOperationRepairExamples >> aLongCommandThatEndedAfterACutIsNoUndo [
 												executable: '/usr/bin/ditto'
 												arguments: #('-x' '-k' 'gt.zip' 'gt-1'))
 										exitCodeFile: anExit
+										processFile: nil
+										leaving: #()
 										timeout: 5 seconds
 										progress: [ aGate wait ] ]}).
 	self
 		waitUntil: [ aTarget journal events
-				anySatisfy: [ :each | each operationId = anOperation id and: [ each name = #compensationRecorded ] ] ].
+				anySatisfy: [ :each | each operationId = anOperation id and: [ each name = #undoRecorded ] ] ].
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation keepOwnedProcesses.
 	anOperation terminate.
-	self waitUntil: [ anOperation isEnded ].
+	self waitForTheEndOf: anOperation.
 	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
 	aRestarted := self installation: 'gt-1' in: aSecond.
 	aReadBack := aRestarted journal operationAt: anOperation id.
-	aStop := aReadBack pendingCompensations first value.
+	aStop := aReadBack pendingUndo actions first value.
 	self
-		assert: (aReadBack pendingCompensations collect: [ :each | each value stopsProcessTree ])
+		assert: (aReadBack pendingUndo actions collect: [ :each | each value stopsProcessTree ])
 				asArray
 		equals: #(true).
-	self assert: (aLiveUndo := aReadBack undoPlanOn: aRestarted) refusal isNil.
+	self assert: (aLiveUndo := aReadBack planUndoOn: aRestarted) refusal isNil.
 	aFirst host processes basicSignal: 'KILL' pid: aStop pid.
-	anUndo := aReadBack undoPlanOn: aRestarted.
+	anUndo := aReadBack planUndoOn: aRestarted.
 	self
 		assert: anUndo refusal
 		equals: 'nothing of ' , aReadBack label
@@ -164,7 +200,7 @@ GtLOperationRepairExamples >> aLongCommandThatEndedIsNoUndoAfterACut [
 	<gtLRequirement: 'agent-workbench/request-17.2 a long command that ended by itself (an unpack) is no undo of its operation: read back after the image was cut in a later step, the operation has nothing pending, and its Undo is refused because nothing is left to undo, instead of reporting done for a stop of a process that is gone'>
 	| aFirst aGate aTarget anExit anOperation aSecond aRestarted aReadBack anUndo |
 	aFirst := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	aTarget := self installation: 'gt-1' in: aFirst.
@@ -180,6 +216,8 @@ GtLOperationRepairExamples >> aLongCommandThatEndedIsNoUndoAfterACut [
 												executable: '/usr/bin/ditto'
 												arguments: #('-x' '-k' 'gt.zip' 'gt-1'))
 										exitCodeFile: anExit
+										processFile: nil
+										leaving: #()
 										timeout: 5 seconds
 										progress: [ (aStep host fileAt: anExit)
 												writeStreamDo: [ :aStream | aStream nextPutAll: '0' ] ] ].
@@ -189,13 +227,13 @@ GtLOperationRepairExamples >> aLongCommandThatEndedIsNoUndoAfterACut [
 				anySatisfy: [ :each | each name = #stepStarted and: [ each step = 2 ] ] ].
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation terminate.
-	self waitUntil: [ anOperation isEnded ].
+	self waitForTheEndOf: anOperation.
 	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
 	aRestarted := self installation: 'gt-1' in: aSecond.
 	aReadBack := aRestarted journal operationAt: anOperation id.
-	self assert: aReadBack pendingCompensations isEmpty.
-	anUndo := aReadBack undoPlanOn: aRestarted.
+	self assert: aReadBack pendingUndo actions isEmpty.
+	anUndo := aReadBack planUndoOn: aRestarted.
 	self assert: anUndo refusal notNil.
 	self assert: (anUndo refusal beginsWith: 'nothing of ').
 	^ aReadBack
@@ -229,16 +267,16 @@ GtLOperationRepairExamples >> aRepairNamesAnOperationThatIsNotARepair [
 	aTarget := self installation.
 	aRunner := aTarget environment runner.
 	anOperation := self failedChangeOf: #('settings') on: aTarget.
-	anUndo := aRunner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo state equals: #failed.
 	aTarget environment host deleteTree: (self blocker: 'settings').
 	self
 		assert: (anUndo planAgainOn: aTarget) refusal
 		equals: anUndo label , ' is a repair: repair ' , anOperation label , ' instead'.
 	self
-		assert: (anUndo acceptAsIsPlanOn: aTarget) refusal
+		assert: (anUndo planAcceptAsIsOn: aTarget) refusal
 		equals: anUndo label , ' is a repair: repair ' , anOperation label , ' instead'.
-	aRepair := aRunner submit: (anOperation undoPlanOn: aTarget).
+	aRepair := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: aRepair isDone.
 	self assert: aRepair plan repairs equals: anOperation id.
 	self assert: anOperation repairedBy id equals: aRepair id.
@@ -262,12 +300,13 @@ GtLOperationRepairExamples >> aRepairPlannedOnAnotherTargetIsRefused [
 	aTarget := self installation.
 	anOther := self installation: 'gt-2' in: aTarget environment.
 	anOperation := self failedChangeOf: #('settings') on: aTarget.
-	anUndo := anOperation undoPlanOn: anOther.
+	anUndo := anOperation planUndoOn: anOther.
 	self
 		assert: anUndo refusal
-		equals: anOperation label , ' ran on installation:gt-1, not on installation:gt-2: repair it there'.
+		equals: anOperation label
+				, ' ran on installation:gt-1, not on installation:gt-2: repair it there'.
 	self assert: (aTarget environment runner submit: anUndo) isRefused.
-	self assert: anOperation pendingCompensations size equals: 1.
+	self assert: anOperation pendingUndo actions size equals: 1.
 	^ anUndo
 ]
 
@@ -281,21 +320,27 @@ GtLOperationRepairExamples >> aRetryRepairsAnInterruptedCreate [
 	aFirst := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: aFirst.
 	aGate := self gate.
-	anOperation := aFirst runner submit: (GtLExamplePlanner new planFor: (Dictionary new at: 'gate' put: aGate; yourself) on: aTarget).
+	anOperation := aFirst runner
+			submit: (GtLExamplePlanner new
+					planFor: (Dictionary new
+							at: 'gate' put: aGate;
+							yourself)
+					on: aTarget).
 	self waitUntil: [ anOperation stepRuns first state = #running ].
 	aSecond := self secondImageOn: aFirst.
 	aSecond noteLeaseHolder: 'vm2'.
 	aRestarted := self installation: 'gt-1' in: aSecond.
 	aFirst noteLeaseHolder: 'vm2'.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	aReadBack := aRestarted journal operationAt: anOperation id.
 	self assert: aReadBack state equals: #interrupted.
 	GtLExampleGateAction open: aGate.
-	aRetry := aSecond runner submit: (aRestarted retryPlanOf: aReadBack plan request kind: 'example').
+	aRetry := aSecond runner
+			submit: (self planRetryOf: aReadBack plan request on: aRestarted).
 	self assert: aRetry isDone description: [ aRetry summary ].
 	self assert: aRetry plan repairs equals: anOperation id.
 	self
-		assert: (aSecond runner submit: (aReadBack undoPlanOn: aRestarted)) reason
+		assert: (aSecond runner submit: (aReadBack planUndoOn: aRestarted)) reason
 		equals: aReadBack label , ' was repaired by ' , aRetry label , ' (' , aRetry id , ')'.
 	^ aRetry
 ]
@@ -309,15 +354,22 @@ GtLOperationRepairExamples >> aRetryRepairsTheCreateWhileItCan [
 	| aTarget aRunner anOperation aRetry |
 	aTarget := self installation.
 	aRunner := aTarget environment runner.
-	anOperation := aRunner submit: ((GtLExamplePlanner new planFor: (Dictionary new at: 'failUntilOpen' put: 'n6-' , UUID new asString; yourself) on: aTarget)).
+	anOperation := aRunner
+			submit: (GtLExamplePlanner new
+					planFor: (Dictionary new
+							at: 'failUntilOpen' put: 'n6-' , UUID new asString;
+							yourself)
+					on: aTarget).
 	self assert: anOperation state equals: #failed.
 	GtLExampleGateAction open: (anOperation plan request at: 'failUntilOpen').
-	aRetry := aRunner submit: (aTarget retryPlanOf: anOperation plan request kind: 'example').
+	aRetry := aRunner
+			submit: (self planRetryOf: anOperation plan request on: aTarget).
 	self assert: aRetry isDone.
 	self assert: aRetry plan repairs equals: anOperation id.
 	self assert: anOperation repairedBy id equals: aRetry id.
-	self assert: (aRunner submit: (anOperation undoPlanOn: aTarget)) isRefused.
-	self assert: (aTarget retryPlanOf: anOperation plan request kind: 'example') repairs isNil.
+	self assert: (aRunner submit: (anOperation planUndoOn: aTarget)) isRefused.
+	self
+		assert: (self planRetryOf: anOperation plan request on: aTarget) repairs isNil.
 	^ aRetry
 ]
 
@@ -330,10 +382,12 @@ GtLOperationRepairExamples >> anUndoOfACreateJournalsInTheParentAndRepairsIt [
 	| anEnvironment aWorkbench aTarget aPlan aCreate anUndo aReadBack |
 	anEnvironment := self environment.
 	aWorkbench := self workbenchTargetIn: anEnvironment.
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'workSession:new-1'
 			environment: anEnvironment
-			journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'sessions' path: 'new-1/logs/operations.jsonl')))
+			journal: (GtLJournal
+					file: (anEnvironment host
+							fileAt: (GtLLocation root: 'sessions' path: 'new-1/logs/operations.jsonl')))
 			factSource: GtLBlockFactSource new.
 	aTarget parentJournal: aWorkbench journal.
 	anEnvironment host writeJson: Dictionary new to: (self blocker: 'folder').
@@ -344,16 +398,17 @@ GtLOperationRepairExamples >> anUndoOfACreateJournalsInTheParentAndRepairsIt [
 	aPlan journalsInParent: true.
 	aCreate := anEnvironment runner submit: aPlan.
 	self assert: aCreate state equals: #failed.
-	self assert: aCreate pendingCompensations size equals: 1.
+	self assert: aCreate pendingUndo actions size equals: 1.
 	anEnvironment host deleteTree: (self blocker: 'folder').
-	anUndo := anEnvironment runner submit: (aCreate undoPlanOn: aTarget).
+	anUndo := anEnvironment runner submit: (aCreate planUndoOn: aTarget).
 	self assert: anUndo isDone.
 	self assert: anUndo plan journalsInParent.
 	self deny: aTarget journal file exists.
 	aReadBack := aTarget operations detect: [ :each | each id = aCreate id ].
 	self assert: aReadBack repairedBy id equals: anUndo id.
-	self assert: aReadBack pendingCompensations isEmpty.
-	self assert: (anEnvironment runner submit: (aCreate undoPlanOn: aTarget)) isRefused.
+	self assert: aReadBack pendingUndo actions isEmpty.
+	self
+		assert: (anEnvironment runner submit: (aCreate planUndoOn: aTarget)) isRefused.
 	^ aReadBack
 ]
 
@@ -368,19 +423,20 @@ GtLOperationRepairExamples >> anUndoRunsEveryUndoAndAcceptAsIsEndsWhatIsLeft [
 	aRunner := aTarget environment runner.
 	anOperation := self failedChangeOf: #('settings' 'cache') on: aTarget.
 	aTarget environment host deleteTree: (self blocker: 'settings').
-	anUndo := aRunner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo states equals: #(#failed #done).
 	self assert: anUndo state equals: #failed.
 	self assert: anUndo reason equals: 'Undo: Restore cache failed: the rest ran'.
 	self assert: anOperation repairedBy isNil.
-	anAccept := aRunner submit: (anOperation acceptAsIsPlanOn: aTarget).
+	anAccept := aRunner submit: (anOperation planAcceptAsIsOn: aTarget).
 	self assert: anAccept isDone.
 	self assert: anAccept plan repairs equals: anOperation id.
 	self assert: anOperation repairedBy id equals: anAccept id.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	self
-		assert: (aRunner submit: (anOperation undoPlanOn: aTarget)) reason
-		equals: anOperation label , ' was repaired by ' , anAccept label , ' (' , anAccept id , ')'.
+		assert: (aRunner submit: (anOperation planUndoOn: aTarget)) reason
+		equals: anOperation label , ' was repaired by ' , anAccept label , ' (' , anAccept id
+				, ')'.
 	^ anAccept
 ]
 
@@ -395,13 +451,17 @@ GtLOperationRepairExamples >> anUndoThatRanDoneIsNoLongerPending [
 	aRunner := aTarget environment runner.
 	anOperation := self failedChangeOf: #('settings' 'cache') on: aTarget.
 	aTarget environment host deleteTree: (self blocker: 'settings').
-	anUndo := aRunner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo states equals: #(#failed #done).
-	self assert: (self labelsOf: anOperation pendingCompensations) equals: #('Restore cache').
+	self
+		assert: (self labelsOf: anOperation pendingUndo actions)
+		equals: #('Restore cache').
 	aTarget environment host deleteTree: (self blocker: 'cache').
-	aSecond := aRunner submit: (anOperation undoPlanOn: aTarget).
+	aSecond := aRunner submit: (anOperation planUndoOn: aTarget).
 	self assert: aSecond isDone.
-	self assert: (aSecond stepRuns collect: [ :each | each label ]) asArray equals: #('Undo: Restore cache').
+	self
+		assert: (aSecond stepRuns collect: [ :each | each label ]) asArray
+		equals: #('Undo: Restore cache').
 	self assert: anOperation repairedBy equals: aSecond.
 	^ aSecond
 ]

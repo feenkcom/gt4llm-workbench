@@ -3,10 +3,10 @@ I test the ports of work sessions: where each port comes from, which ports a wor
 
 Everything runs on memory workbenches with the fake processes and port probe; the port allocator ({{gtClass:GtLPortAllocator}}) is the only source of ports. The examples cover:
 - each service takes its port from the range of its kind, and the monitor probes every range ({{gtMethod:GtLWorkbenchPortExamples>>#servicePortsComeFromTheRangeOfTheirKind}})
-- the workbench tools' port is never given to a work session ({{gtMethod:GtLWorkbenchPortExamples>>#workbenchToolsPortIsNeverGivenToASession}})
+- the workbench MCP tools' port is never given to a work session ({{gtMethod:GtLWorkbenchPortExamples>>#workbenchMcpToolsPortIsNeverGivenToASession}})
 - a new work session skips the ports a stopped one recorded, the stopped one keeps them at Start, and Delete frees them ({{gtMethod:GtLWorkbenchPortExamples>>#deletedWorkSessionFreesItsPorts}})
 - a typed control port stays where it is typed
-- validation refuses a typed port a stopped work session recorded, two services with the same port and an MCP range whose only port is the workbench tools' port
+- validation refuses a typed port a stopped work session recorded, two services with the same port and an MCP range whose only port is the workbench MCP tools' port
 - validation refuses a request when no port is free and names the remedy, and a Create whose last free port was taken after validation leaves no folder ({{gtMethod:GtLWorkbenchPortExamples>>#noFreePortIsAValidationProblemThatNamesTheRemedy}})
 - Reserve ports writes the port plan of the current settings into `session.json`: the ranges and the claimed ports that the image's bind fallback avoids ({{gtMethod:GtLWorkbenchPortExamples>>#reservePortsWritesThePortPlanOfTheCurrentSettings}})
 - after a restart of the workbench image, a running image keeps its ports reserved and a stopped session sharing ports with a running one is no Conflict ({{gtMethod:GtLWorkbenchPortExamples>>#runningImageKeepsItsPortsReservedAfterARestart}})
@@ -39,8 +39,8 @@ GtLWorkbenchPortExamples >> createThatFindsNoFreePortLeavesNoFolder [
 	<gtLRequirement: 'agent-workbench/request-9.12 a Create whose last free port was taken after validation (a process holds it) fails without leaving anything: no session folder, no reservation, no row'>
 	| aWorkbench aCreate |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings mcpPortRange: #(8300 8301).
-	aWorkbench environment host processes holdPortByForeignProcess: 8300.
+	aWorkbench settings at: #mcpPortRange put: #(8300 8301).
+	aWorkbench system host processes holdPortByForeignProcess: 8300.
 	aCreate := aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench).
 	self assert: aCreate isFailed.
 	self
@@ -90,22 +90,23 @@ GtLWorkbenchPortExamples >> explicitPortRecordedByAStoppedWorkSessionIsRefused [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchPortExamples >> mcpRangeOfOnlyTheWorkbenchToolsPortIsRefused [
+GtLWorkbenchPortExamples >> mcpRangeOfOnlyTheWorkbenchMcpToolsPortIsRefused [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.12 an MCP range whose only port is the workbench tools'' port leaves none for the work sessions: Settings refuse it with the reason, and a range a script sets makes validation say so; with the workbench tools'' port outside it, one port is enough'>
+	<gtLRequirement: 'agent-workbench/request-9.12 an MCP range whose only port is the workbench MCP tools'' port leaves none for the work sessions: Settings refuse it with the reason, and a range a script sets makes validation say so; with the workbench MCP tools'' port outside it, one port is enough'>
 	| aWorkbench aRequest |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	self
 		assert: (aWorkbench changeSettingAt: #mcpPortRange to: '8632-8632')
-		equals: 'MCP ports of the sessions: 8632-8632 leaves no port for the work sessions: its only port is the workbench tools'' port; give the range two ports at least, or set the workbench tools'' port outside it'.
+		equals: 'MCP ports of the work sessions: 8632-8632 leaves no port for the work sessions: its only port is the workbench MCP tools'' port; give the range two ports at least, or set the workbench MCP tools'' port outside it'.
 	self assert: aWorkbench settings mcpPortRange equals: #(8300 8349).
-	aWorkbench settings mcpPortRange: #(8632 8632).
+	aWorkbench settings at: #mcpPortRange put: #(8632 8632).
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
-		equals: #('no free mcp port in 8632-8632: its only port is the workbench tools'' port; widen the range in Settings to two ports at least').
-	aWorkbench settings mcpPortRange: #(8300 8349).
-	self assert: (aWorkbench changeSettingAt: #workbenchToolsPort to: '8700') isNil.
+		equals: #('no free mcp port in 8632-8632: its only port is the workbench MCP tools'' port; widen the range in Settings to two ports at least').
+	aWorkbench settings at: #mcpPortRange put: #(8300 8349).
+	self
+		assert: (aWorkbench changeSettingAt: #workbenchMcpToolsPort to: '8700') isNil.
 	self assert: (aWorkbench changeSettingAt: #mcpPortRange to: '8632-8632') isNil.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
@@ -121,7 +122,7 @@ GtLWorkbenchPortExamples >> monitorProbesEveryPortRange [
 	| aWorkSession aProbe |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	GtLWorkbenchExamples new record: #(8300 8401) in: aWorkSession.
-	aProbe := aWorkSession environment portProbe.
+	aProbe := aWorkSession system portProbe.
 	aProbe connections removeAll.
 	aWorkSession workbench monitor probePortRange.
 	self
@@ -152,7 +153,7 @@ GtLWorkbenchPortExamples >> noFreePortIsAValidationProblemThatNamesTheRemedy [
 	<gtLRequirement: 'agent-workbench/request-9.12 when every port of a kind is claimed, also by stopped work sessions, validation says so and names the remedy: delete work sessions or widen the range in Settings'>
 	| aWorkbench aRequest |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings mcpPortRange: #(8300 8302).
+	aWorkbench settings at: #mcpPortRange put: #(8300 8302).
 	self stop: (self createIn: aWorkbench title: 'One').
 	self stop: (self createIn: aWorkbench title: 'Two').
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -174,11 +175,11 @@ GtLWorkbenchPortExamples >> portsOf: aWorkSession [
 { #category : 'examples' }
 GtLWorkbenchPortExamples >> reservePortsWritesThePortPlanOfTheCurrentSettings [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.12 Reserve ports writes the descriptor''s portPlan from the current settings: the range of each kind and the ports in them that other work sessions or the workbench tools claim, which the image''s bind fallback avoids; a settings change counts from the next start'>
+	<gtLRequirement: 'agent-workbench/request-9.12 Reserve ports writes the descriptor''s portPlan from the current settings: the range of each kind and the ports in them that other work sessions or the workbench MCP tools claim, which the image''s bind fallback avoids; a settings change counts from the next start'>
 	| aSecond aFirst aPlan |
 	aSecond := self newWorkSessionSkipsThePortsOfAStoppedOne.
 	aFirst := aSecond workbench workSessions detect: [ :each | each ~~ aSecond ].
-	aFirst workbench settings otherPortRange: #(9500 9549).
+	aFirst workbench settings at: #otherPortRange put: #(9500 9549).
 	self startImageOf: aFirst.
 	aPlan := (GtLWorkSessionDescriptor readFromDirectory: aFirst directory)
 			portPlan.
@@ -189,7 +190,9 @@ GtLWorkbenchPortExamples >> reservePortsWritesThePortPlanOfTheCurrentSettings [
 	self
 		assert: ((aPlan candidatePortsForKind: #mcp) first: 2)
 		equals: #(8300 8302).
-	self assert: aFirst descriptor portPlan avoid equals: #(8301 8349 9301).
+	self
+		assert: aFirst descriptorFile descriptor portPlan avoid
+		equals: #(8301 8349 9301).
 	^ aPlan
 ]
 
@@ -205,7 +208,7 @@ GtLWorkbenchPortExamples >> restartedWorkbenchImageOfARunningAndAStoppedSessionS
 	self assert: (self portsOf: aFirst) equals: #(8300 9300).
 	aWorkbench := GtLWorkbench
 			root: aFirst workbench layout root
-			environment: aFirst environment.
+			system: aFirst system.
 	aWorkbench lepiterDatabase: LeDatabase new.
 	aWorkbench catalog scan.
 	self assert: aWorkbench workSessions size equals: 2.
@@ -218,9 +221,11 @@ GtLWorkbenchPortExamples >> runningImageKeepsItsPortsReservedAfterARestart [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.12 after a workbench image restart, a work session whose own image the monitor finds alive gets its ports reserved again, so Start and the Ports view treat it as live; its Stop frees them, also from a probe that saw the image alive just before'>
 	| aWorkbench aFirst anAllocator |
-	aWorkbench := self restartedWorkbenchImageOfARunningAndAStoppedSessionSharingPorts.
+	aWorkbench := self
+			restartedWorkbenchImageOfARunningAndAStoppedSessionSharingPorts.
 	anAllocator := aWorkbench portAllocator.
-	aFirst := aWorkbench workSessions detect: [ :each | each imageProcess notNil ].
+	aFirst := aWorkbench workSessions
+			detect: [ :each | each imageController imageProcess notNil ].
 	aWorkbench monitor probe: aFirst.
 	self
 		assert: (anAllocator reservations associations
@@ -309,11 +314,12 @@ GtLWorkbenchPortExamples >> stoppedSessionSharingPortsWithARunningOneIsNoConflic
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.12 after a workbench image restart, a stopped work session whose recorded ports are held while another work session claims them is Stopped, not Conflict: Conflict means a process outside the workbench holds a port. Its Start moves the held ports'>
 	| aWorkbench aSecond |
-	aWorkbench := self restartedWorkbenchImageOfARunningAndAStoppedSessionSharingPorts.
+	aWorkbench := self
+			restartedWorkbenchImageOfARunningAndAStoppedSessionSharingPorts.
 	aSecond := self workSessionTitled: 'Second' in: aWorkbench.
 	aWorkbench monitor probe: aSecond.
-	self assert: aSecond facts listeningPorts asArray equals: #(8300 9300).
-	self assert: aSecond facts foreignPorts isEmpty.
+	self assert: aSecond latestProbe listeningPorts asArray equals: #(8300 9300).
+	self assert: aSecond latestProbe foreignPorts isEmpty.
 	self assert: aSecond status state equals: GtLWorkSessionState stopped.
 	self startImageOf: aSecond.
 	self assert: (self portsOf: aSecond) equals: #(8301 9301).
@@ -376,17 +382,17 @@ GtLWorkbenchPortExamples >> workSessionTitled: aTitle in: aWorkbench [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchPortExamples >> workbenchToolsPortIsNeverGivenToASession [
+GtLWorkbenchPortExamples >> workbenchMcpToolsPortIsNeverGivenToASession [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.12 the port of the workbench tools (workbenchToolsPort, else the last port of the MCP range) is never given to a work session, and the port plan avoids it; the plan avoids no port outside its ranges'>
+	<gtLRequirement: 'agent-workbench/request-9.12 the port of the workbench MCP tools (workbenchMcpToolsPort, else the last port of the MCP range) is never given to a work session, and the port plan avoids it; the plan avoids no port outside its ranges'>
 	| aWorkbench aFirst aSecond |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkbench settings
-		mcpPortRange: #(8300 8302);
-		workbenchToolsPort: 8300.
+		at: #mcpPortRange put: #(8300 8302);
+		at: #workbenchMcpToolsPort put: 8300.
 	aFirst := self createIn: aWorkbench title: 'One'.
 	self assert: (self portsOf: aFirst) equals: #(8301 9300).
-	aWorkbench settings workbenchToolsPort: nil.
+	aWorkbench settings at: #workbenchMcpToolsPort put: nil.
 	aWorkbench portAllocator reserve: 8399 for: 'a client daemon'.
 	aSecond := self createIn: aWorkbench title: 'Two'.
 	self assert: (self portsOf: aSecond) equals: #(8300 9301).

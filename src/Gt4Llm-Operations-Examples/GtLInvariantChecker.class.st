@@ -7,7 +7,7 @@ The sequence runs against two images (two environments and runners, vm1 and vm2)
 
 After each action every live operation must settle within 3 s, and at the end every operation must end. Then I check the invariants, numbered I1 to I11 in my violations: no lost update of a setting, an undo never re-applies, every admitted operation ends and reads back, only the lease holder writes, the epoch never goes back, no wait outlasts its timeout, repairs are exclusive, write-ahead undo, an operation undoes its own steps, an Undo is complete, and every started line carries its plan's epoch plus one ({{gtMethod:GtLInvariantChecker>>#check}}). A write of an image that has just lost the lease, allowed under its own lease, is the accepted window: counted apart, not a violation.
 
-{{gtMethod:GtLInvariantChecker class>>#seed:}} makes me, {{gtMethod:GtLInvariantChecker>>#run}} answers the violations (empty when every invariant held), and {{gtMethod:GtLInvariantChecker>>#actions}} tells what the sequence did. {{gtMethod:GtLInvariantChecker class>>#violationsOfSeeds:}} runs many seeds. {{gtClass:GtLInvariantCheckerExamples}} runs me; the examples of a consumer use me too.
+{{gtMethod:GtLInvariantChecker class>>#seed:}} makes me, {{gtMethod:GtLInvariantChecker>>#run}} answers the violations (empty when every invariant held), and {{gtMethod:GtLInvariantChecker>>#actions}} tells what the sequence did. {{gtMethod:GtLInvariantChecker class>>#violationsOfSeeds:}} runs many seeds. {{gtClass:GtLInvariantCheckerExamples}} runs me; the examples of a client use me too.
 "
 Class {
 	#name : 'GtLInvariantChecker',
@@ -38,7 +38,7 @@ Class {
 		'leaseLog',
 		'isChaotic',
 		'restarts',
-		'capacityLimit',
+		'imageLimit',
 		'shownPlans'
 	],
 	#category : 'Gt4Llm-Operations-Examples-Support',
@@ -69,7 +69,7 @@ GtLInvariantChecker class >> violationsOfSeeds: anInterval [
 
 { #category : 'actions' }
 GtLInvariantChecker >> acceptAsIs [
-	self repairWith: [ :anOperation :aTarget | anOperation acceptAsIsPlanOn: aTarget ] named: 'accept as is'
+	self repairWith: [ :anOperation :aTarget | anOperation planAcceptAsIsOn: aTarget ] named: 'accept as is'
 ]
 
 { #category : 'accessing' }
@@ -97,7 +97,7 @@ GtLInvariantChecker >> cancelOrTerminate [
 
 { #category : 'actions' }
 GtLInvariantChecker >> chaos [
-	"Chaos: a plan that sets two keys and fails at the end (so it compensates), and a process that, 0 to 7 ms after the submit, moves the lease, cancels the operation or terminates its process, wherever it got to (in a step, an append, the compensation or the end)."
+	"Chaos: a plan that sets two keys and fails at the end (so it undoes), and a process that, 0 to 7 ms after the submit, moves the lease, cancels the operation or terminates its process, wherever it got to (in a step, an append, the undo or the end)."
 
 	| aTarget anOperation aKind aDelay aProcess |
 	aTarget := self holderTarget.
@@ -193,7 +193,7 @@ GtLInvariantChecker >> checkFrom: anAction possible: thePossible by: aName key: 
 
 { #category : 'checking' }
 GtLInvariantChecker >> checkOwnUndo [
-	"I9: an operation that ended failed or cancelled has run every undo of its started, uncommitted steps (a compensated line for each, whatever its state)."
+	"I9: an operation that ended failed or cancelled has run every undo of its started, uncommitted steps (a undoEnded line for each, whatever its state)."
 
 	| theInfos theExcluded |
 	theInfos := Dictionary new.
@@ -207,7 +207,7 @@ GtLInvariantChecker >> checkOwnUndo [
 					((#('failed' 'cancelled') includes: aState) and: [ (theExcluded includes: (aLine at: 'operation')) not ])
 						ifTrue: [ | theLeft |
 							theLeft := ((anInfo at: #recorded)
-									select: [ :each | ((anInfo at: #started) includes: each value) and: [ ((anInfo at: #compensated) includes: each key) not ] ])
+									select: [ :each | ((anInfo at: #started) includes: each value) and: [ ((anInfo at: #undoEnded) includes: each key) not ] ])
 									collect: [ :each | each key ].
 							theLeft
 								ifNotEmpty: [ self
@@ -224,13 +224,13 @@ GtLInvariantChecker >> checkReadBack [
 	aReader := (self environmentOn: host vmSession: 'vm3').
 	aReader noteLeaseHolder: 'vm3'.
 	aReader register: GtLExamplePlanner new.
-	aWorkbench := GtLTarget
+	aWorkbench := GtLOperationTarget
 			id: 'workbench'
 			environment: aReader
 			journal: (GtLJournal file: (self journalFileNamed: 'workbench'))
 			factSource: GtLBlockFactSource new.
 	aRoot := GtLJournal file: (self journalFileNamed: 'root').
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: aReader
 			journal: (GtLJournal file: (self journalFileNamed: 'gt-1'))
@@ -310,11 +310,11 @@ GtLInvariantChecker >> checkReplayWith: thePlans [
 			aData := aLine at: 'data' ifAbsent: [ Dictionary new ].
 			aStep := aLine at: 'step' ifAbsent: [ nil ].
 			anId
-				ifNotNil: [ anEvent = 'compensationRecorded'
+				ifNotNil: [ anEvent = 'undoRecorded'
 						ifTrue: [ ((thePlans at: anId ifAbsent: [ Dictionary new ]) at: 'kind' ifAbsent: [ nil ]) = 'undo'
 								ifTrue: [ self violate: 'I2 the Undo ' , anId , ' recorded an undo' key: nil operation: anId ].
 							theRecorded at: anId , '#' , (aLine at: 'seq') printString put: (aData at: 'action') ].
-					(anEvent = 'compensationRecorded' and: [ aStep notNil ]) ifTrue: [ theUndoable add: anId , '#' , aStep printString ].
+					(anEvent = 'undoRecorded' and: [ aStep notNil ]) ifTrue: [ theUndoable add: anId , '#' , aStep printString ].
 					(anEvent = 'stepStarted' and: [ aStep notNil ])
 						ifTrue: [ theStarted add: anId , '#' , aStep printString.
 							((theUndoable includes: anId , '#' , aStep printString) not
@@ -344,7 +344,7 @@ GtLInvariantChecker >> checkReplayWith: thePlans [
 															(aPlanStep at: 'undoes' ifAbsent: [ nil ]) ifNotNil: [ :anUndone | theApplied add: anUndone ] ].
 													aState = 'failed'
 														ifTrue: [ thePossible at: aKey put: (theBefore at: aBeforeKey ifAbsent: [ thePossible at: aKey ]) ] ] ] ] ].
-					anEvent = 'compensationStarted'
+					anEvent = 'undoStarted'
 						ifTrue: [ | anUndoKey |
 							anUndoKey := anId , '#' , (aData at: 'of') printString.
 							(theStarted includes: anId , '#' , aStep printString)
@@ -358,7 +358,7 @@ GtLInvariantChecker >> checkReplayWith: thePlans [
 										ifTrue: [ self checkFrom: anAction possible: thePossible by: anUndoKey key: anId.
 											theBefore at: anUndoKey put: (thePossible at: (anAction at: 'key')) copy.
 											(thePossible at: (anAction at: 'key')) add: (anAction at: 'to') ] ] ].
-					anEvent = 'compensated'
+					anEvent = 'undoEnded'
 						ifTrue: [ | anUndoKey aState |
 							anUndoKey := anId , '#' , (aData at: 'of') printString.
 							aState := aData at: 'state' ifAbsent: [ nil ].
@@ -447,22 +447,29 @@ GtLInvariantChecker >> concurrentSubmits [
 	theProcesses := (1 to: aCount)
 			collect: [ :anIndex | 
 				| aPlan |
-				aPlan := self planOf: (Dictionary new at: 'settings' put: {self newSettingOf: self randomKey}; yourself) on: aTarget.
-				(anIndex = 1 and: [ aHold notNil ]) ifTrue: [ aPlan request at: 'holdGateUntil' put: aHold ].
+				aPlan := self
+						planOf: (Dictionary new
+								at: 'settings' put: {self newSettingOf: self randomKey};
+								yourself)
+						on: aTarget.
+				(anIndex = 1 and: [ aHold notNil ])
+					ifTrue: [ aPlan request at: 'holdGateUntil' put: aHold ].
 				[ [ operations add: (aTarget environment runner submit: aPlan) -> aTarget ]
 					on: Error
 					do: [ :anError | 
 						self violate: 'error in a submit: ' , anError messageText.
 						anError return: nil ].
 				theDone := theDone + 1 ] forkAt: 21 named: 'checker submit' ].
-	actions add: 'concurrent submits ' , aCount printString , (aHold ifNil: [ '' ] ifNotNil: [ ', one held' ]).
+	actions
+		add: 'concurrent submits ' , aCount printString
+				, (aHold ifNil: [ '' ] ifNotNil: [ ', one held' ]).
 	aHold
 		ifNotNil: [ self waitUpTo: 1000 until: [ GtLExamplePlanner isHeld: aHold ].
 			aTarget forgetRestore.
 			GtLExampleGateAction open: aHold ].
 	(self waitUpTo: 3000 until: [ theDone = aCount ])
 		ifFalse: [ self violate: 'I6 a submit did not return within 3 s'.
-			theProcesses do: [ :each | GtLOperation terminateProcess: each ] ]
+			theProcesses do: [ :each | GtLProcessTerminator terminate: each ] ]
 ]
 
 { #category : 'accessing' }
@@ -497,7 +504,7 @@ GtLInvariantChecker >> diskFull [
 	"The file system refuses a chosen line of the holder's journal (not the lease)."
 
 	| anEvent aSkip |
-	anEvent := #('started' 'stepChecked' 'compensationRecorded' 'stepStarted' 'stepEnded' 'compensationStarted' 'compensated' 'ended')
+	anEvent := #('started' 'stepChecked' 'undoRecorded' 'stepStarted' 'stepEnded' 'undoStarted' 'undoEnded' 'ended')
 			at: (random nextInteger: 8).
 	aSkip := (random nextInteger: 3) - 1.
 	actions add: 'disk full on ' , holder , '''s ' , (aSkip + 1) printString , '. next ' , anEvent , ' line'.
@@ -509,7 +516,7 @@ GtLInvariantChecker >> environmentOn: aHost vmSession: aString [
 	"Waits poll every 2 ms, so a sequence does not wait for the production poll."
 
 	^ (GtLOperationEnvironment role: 'launcher' vmSession: aString host: aHost)
-		waiter: (GtLWaiter new pollInterval: 2 milliSeconds);
+		poller: (GtLConditionPoller new pollInterval: 2 milliSeconds);
 		yourself
 ]
 
@@ -526,16 +533,22 @@ GtLInvariantChecker >> factsChange [
 
 	| aTarget aPlan aProcess |
 	aTarget := self holderTarget.
-	aPlan := self planOf: (Dictionary new at: 'settings' put: {self newSettingOf: self randomKey}; yourself) on: aTarget.
+	aPlan := self
+			planOf: (Dictionary new
+					at: 'settings' put: {self newSettingOf: self randomKey};
+					yourself)
+			on: aTarget.
 	actions add: 'the facts of gt-1 change while ' , aPlan id , ' is judged'.
-	aProcess := [ [ operations add: (aTarget environment runner submit: aPlan) -> aTarget ]
+	aProcess := [ [ operations
+			add: (aTarget environment runner submit: aPlan) -> aTarget ]
 			on: Error
 			do: [ :anError | 
 				self violate: 'error in a submit: ' , anError messageText.
 				anError return: nil ] ] forkAt: 21 named: 'checker submit'.
 	(Delay forMilliseconds: (random nextInteger: 3) - 1) wait.
-	aTarget noteFactsChanged.
-	(self waitUpTo: 3000 until: [ aProcess isTerminated ]) ifFalse: [ self violate: 'I6 a submit did not return within 3 s' ]
+	aTarget noteFactsChanged: nil.
+	(self waitUpTo: 3000 until: [ aProcess isTerminated ])
+		ifFalse: [ self violate: 'I6 a submit did not return within 3 s' ]
 ]
 
 { #category : 'checking' }
@@ -546,16 +559,35 @@ GtLInvariantChecker >> filesOf: aName about: anId [
 	aJournal := GtLJournal file: (self journalFileNamed: aName).
 	^ String
 		streamContents: [ :aStream | 
-			{aJournal rotatedFile. aJournal newRotatedFile. aJournal file}
+			{aJournal rotation rotatedFile.
+				aJournal rotation newRotatedFile.
+				aJournal file}
 				do: [ :aFile | 
-					aStream nextPutAll: aFile basename; nextPutAll: ': '.
+					aStream
+						nextPutAll: aFile basename;
+						nextPutAll: ': '.
 					aFile exists
-						ifTrue: [ (aJournal decodedLinesOf: aFile)
-								do: [ :each | each value isDictionary ifTrue: [ aStream nextPutAll: ((each value at: 'operation' ifAbsent: [ nil ]) ifNil: [ '-' ] ifNotNil: [ :anOp | anOp copyReplaceAll: 'launcher-' with: '' ]); nextPut: $:; nextPutAll: (each value at: 'event' ifAbsent: [ '?' ]) asString; space ] ] ]
+						ifTrue: [ (aJournal rotation decodedLinesOf: aFile)
+								do: [ :each | 
+									each value isDictionary
+										ifTrue: [ aStream
+												nextPutAll: ((each value at: 'operation' ifAbsent: [ nil ])
+														ifNil: [ '-' ]
+														ifNotNil: [ :anOp | anOp copyReplaceAll: 'launcher-' with: '' ]);
+												nextPut: $:;
+												nextPutAll: (each value at: 'event' ifAbsent: [ '?' ]) asString;
+												space ] ] ]
 						ifFalse: [ aStream nextPutAll: 'none' ].
 					aStream nextPutAll: '; ' ].
 			aStream nextPutAll: 'shadow: '.
-			shadow do: [ :each | ((each at: #line) at: 'operation' ifAbsent: [ nil ]) = anId ifTrue: [ aStream nextPutAll: ((each at: #line) at: 'event' ifAbsent: [ '?' ]) asString; nextPut: $@; nextPutAll: (each at: #journal) asString; space ] ] ]
+			shadow
+				do: [ :each | 
+					((each at: #line) at: 'operation' ifAbsent: [ nil ]) = anId
+						ifTrue: [ aStream
+								nextPutAll: ((each at: #line) at: 'event' ifAbsent: [ '?' ]) asString;
+								nextPut: $@;
+								nextPutAll: (each at: #journal) asString;
+								space ] ] ]
 ]
 
 { #category : 'running' }
@@ -579,7 +611,7 @@ GtLInvariantChecker >> forgetRestore [
 
 { #category : 'checking' }
 GtLInvariantChecker >> handleError: anError [
-	"An error at the bottom of an operation process (Process>>errorHandler:): in a headless image it would quit the image. The process ends here, unless it is terminating already: a process is never terminated twice (GtLOperation class>>#terminateProcess:), so its unwinding goes on."
+	"An error at the bottom of an operation process (Process>>errorHandler:): in a headless image it would quit the image. The process ends here, unless it is terminating already: a process is never terminated twice (GtLProcessTerminator class>>#terminate:), so its unwinding goes on."
 
 	self
 		violate: 'an operation process ended with an unhandled error: ' , anError messageText
@@ -710,7 +742,7 @@ GtLInvariantChecker >> noteEpochs [
 GtLInvariantChecker >> noteHolderIn: anImage [
 	lateNotes remove: anImage ifAbsent: [  ].
 	actions add: anImage ids vmSession , ' notes the lease of ' , holder.
-	anImage noteLease: (GtLLeaseFact holder: holder stale: random next < 0.5)
+	anImage noteLease: (GtLLeaseReading holder: holder stale: random next < 0.5)
 ]
 
 { #category : 'actions' }
@@ -727,10 +759,10 @@ GtLInvariantChecker >> noteUndo: aLine in: theInfos [
 	aData := (aLine at: 'data' ifAbsent: [ nil ]) ifNil: [ Dictionary new ].
 	anInfo := self undoInfoOf: anId in: theInfos.
 	anEvent = 'committed' ifTrue: [ (anInfo at: #recorded) removeAll ].
-	anEvent = 'compensationRecorded' ifTrue: [ (anInfo at: #recorded) add: anId , '#' , (aLine at: 'seq') printString -> (aLine at: 'step') ].
+	anEvent = 'undoRecorded' ifTrue: [ (anInfo at: #recorded) add: anId , '#' , (aLine at: 'seq') printString -> (aLine at: 'step') ].
 	anEvent = 'stepStarted' ifTrue: [ (anInfo at: #started) add: (aLine at: 'step') ].
-	anEvent = 'compensated'
-		ifTrue: [ (anInfo at: #compensated) add: anId , '#' , (aData at: 'of') printString.
+	anEvent = 'undoEnded'
+		ifTrue: [ (anInfo at: #undoEnded) add: anId , '#' , (aData at: 'of') printString.
 			(#('done' 'skipped') includes: (aData at: 'state' ifAbsent: [ nil ])) ifTrue: [ (anInfo at: #undone) add: anId , '#' , (aData at: 'of') printString ] ].
 	^ anInfo
 ]
@@ -755,9 +787,12 @@ GtLInvariantChecker >> openGate [
 
 { #category : 'checking' }
 GtLInvariantChecker >> ownPendingIn: anInfo [
-	"The keys id#seq of an operation's own undo after its last commit, of started steps, not compensated done or skipped."
+	"The keys id#seq of an operation's own undo after its last commit, of started steps, whose undo did not end done or skipped."
 
-	^ ((anInfo at: #recorded) select: [ :each | ((anInfo at: #started) includes: each value) and: [ ((anInfo at: #undone) includes: each key) not ] ])
+	^ ((anInfo at: #recorded)
+		select: [ :each | 
+			((anInfo at: #started) includes: each value)
+				and: [ ((anInfo at: #undone) includes: each key) not ] ])
 		collect: [ :each | each key ]
 ]
 
@@ -790,11 +825,14 @@ GtLInvariantChecker >> plans [
 { #category : 'private' }
 GtLInvariantChecker >> prepare: anEnvironment [
 	anEnvironment
-		beForking;
-		priority: 20;
+		scheduler: (GtLErrorRecordingScheduler new
+				errorRecorder: self;
+				yourself);
 		register: GtLExamplePlanner new;
-		addCapacity: (GtLCapacity named: 'slots' limit: [ capacityLimit ] running: [ #() ]);
-		processErrorHandler: self
+		addRunningLimit: (GtLRunningLimit
+				named: 'slots'
+				limit: [ imageLimit ]
+				running: [ #() ])
 ]
 
 { #category : 'private' }
@@ -870,9 +908,12 @@ GtLInvariantChecker >> retry [
 	| aTarget |
 	aTarget := self holderTarget.
 	(aTarget lastOperationOfKind: 'example')
-		ifNotNil: [ :aCreate |
+		ifNotNil: [ :aCreate | 
 			actions add: 'retry ' , aCreate id.
-			operations add: (aTarget environment runner submit: (aTarget retryPlanOf: aCreate plan request kind: 'example')) -> aTarget ]
+			operations
+				add: (aTarget environment runner
+						submit: (GtLOperationExampleFixtures new planRetryOf: aCreate plan request on: aTarget))
+						-> aTarget ]
 ]
 
 { #category : 'running' }
@@ -903,13 +944,22 @@ GtLInvariantChecker >> runChild [
 	| aWorkbench theActions |
 	aWorkbench := workbenches at: self holderIndex.
 	theActions := OrderedCollection
-			with: (GtLRunChildAction
+			with: (GtLExampleRunChildAction
 					kind: 'example'
 					target: 'installation:gt-1'
-					request: (Dictionary new at: 'settings' put: {self newSettingOf: self randomKey}; yourself)).
-	random next < 0.5 ifTrue: [ theActions add: (GtLExampleFailAction reason: 'the parent fails after its child') ].
-	actions add: 'a parent runs a child' , (theActions size > 1 ifTrue: [ ' and fails' ] ifFalse: [ '' ]).
-	operations add: (aWorkbench environment runner submit: (GtLOperationExampleFixtures new planOn: aWorkbench with: theActions asArray)) -> aWorkbench
+					request: (Dictionary new
+							at: 'settings' put: {self newSettingOf: self randomKey};
+							yourself)).
+	random next < 0.5
+		ifTrue: [ theActions
+				add: (GtLExampleFailAction reason: 'the parent fails after its child') ].
+	actions
+		add: 'a parent runs a child'
+				, (theActions size > 1 ifTrue: [ ' and fails' ] ifFalse: [ '' ]).
+	operations
+		add: (aWorkbench environment runner
+				submit: (GtLOperationExampleFixtures new planOn: aWorkbench with: theActions asArray))
+				-> aWorkbench
 ]
 
 { #category : 'accessing' }
@@ -945,23 +995,35 @@ GtLInvariantChecker >> setUp [
 	lock := Mutex new.
 	aFirst := GtLOperationExampleFixtures new environment.
 	host := aFirst host.
-	aSecond := (self environmentOn: host vmSession: 'vm2').
-	images := {aFirst. aSecond}.
+	aSecond := self environmentOn: host vmSession: 'vm2'.
+	images := {aFirst.
+			aSecond}.
 	holder := 'vm1'.
 	leaseLog := OrderedCollection with: holder.
 	leaseCount := 1.
-	capacityLimit := random nextInteger: 2.
+	imageLimit := random nextInteger: 2.
 	images do: [ :each | self prepare: each ].
 	aSecond noteLeaseHolder: 'vm1'.
-	self keys do: [ :each | host writeJson: (Dictionary new at: 'value' put: 'v0'; yourself) to: (GtLExampleSettingAction locationIn: 'gt-1' key: each) ].
+	self keys
+		do: [ :each | 
+			host
+				writeJson: (Dictionary new
+						at: 'value' put: 'v0';
+						yourself)
+				to: (GtLExampleSettingAction locationIn: 'gt-1' key: each) ].
 	targets := images collect: [ :each | self targetIn: each ].
 	workbenches := images collect: [ :each | self workbenchIn: each ].
-	GtLExampleSettingAction writeHook: [ :aStep :anAction :aWrite | self worldWrite: aStep action: anAction do: aWrite ].
+	GtLExampleSettingAction
+		writeHook: [ :aStep :anAction :aWrite | 
+			self
+				worldWrite: aStep
+				action: anAction
+				do: aWrite ].
 	random next < 0.33
 		ifTrue: [ | aSize |
 			aSize := 1500 + (random nextInteger: 4000).
 			actions add: 'rotate at ' , aSize printString.
-			targets do: [ :each | each journal rotateBytes: aSize ] ]
+			targets do: [ :each | each journal rotation rotateBytes: aSize ] ]
 ]
 
 { #category : 'running' }
@@ -1022,28 +1084,44 @@ GtLInvariantChecker >> step [
 GtLInvariantChecker >> submit [
 	| aTarget aRequest aMode theSettings aPlan |
 	aTarget := self holderTarget.
-	theSettings := (1 to: (random nextInteger: 2)) collect: [ :each | self newSettingOf: self randomKey ].
+	theSettings := (1 to: (random nextInteger: 2))
+			collect: [ :each | self newSettingOf: self randomKey ].
 	aRequest := Dictionary new
 			at: 'settings' put: theSettings asArray;
 			yourself.
 	aMode := random nextInteger: 16.
-	(aMode between: 5 and: 6) ifTrue: [ aRequest at: 'fail' put: 'it fails at the end' ].
-	(aMode between: 7 and: 8) ifTrue: [ aRequest at: 'gateAfter' put: self newGate ].
+	(aMode between: 5 and: 6)
+		ifTrue: [ aRequest at: 'fail' put: 'it fails at the end' ].
+	(aMode between: 7 and: 8)
+		ifTrue: [ aRequest at: 'gateAfter' put: self newGate ].
 	aMode = 9
-		ifTrue: [ host writeJson: Dictionary new to: (GtLExampleSettingAction blockerIn: 'gt-1' key: theSettings last first value: theSettings last last) ].
+		ifTrue: [ host
+				writeJson: Dictionary new
+				to: (GtLExampleSettingAction
+						blockerIn: 'gt-1'
+						key: theSettings last first
+						value: theSettings last last) ].
 	aMode = 10
 		ifTrue: [ aRequest at: 'gateAfter' put: self newGate.
 			aRequest at: 'fail' put: 'it fails after its gate' ].
-	aMode = 11 ifTrue: [ aRequest at: 'fail' put: 'it fails after its commit point' ].
-	aMode = 12 ifTrue: [ aRequest at: 'spawn' put: {'build'. random nextInteger: 3} ].
-	aMode = 13 ifTrue: [ aRequest at: 'fail' put: 'it fails in the parent''s journal' ].
+	aMode = 11
+		ifTrue: [ aRequest at: 'fail' put: 'it fails after its commit point' ].
+	aMode = 12
+		ifTrue: [ aRequest
+				at: 'spawn'
+				put: {'build'.
+						random nextInteger: 3} ].
+	aMode = 13
+		ifTrue: [ aRequest at: 'fail' put: 'it fails in the parent''s journal' ].
 	aPlan := self planOf: aRequest on: aTarget.
 	aMode = 11 ifTrue: [ aPlan steps first beCommitPoint ].
 	aMode = 13 ifTrue: [ aPlan journalsInParent: true ].
-	aMode = 14 ifTrue: [ aPlan counts: 'slots' ].
+	aMode = 14 ifTrue: [ aPlan runningLimitName: 'slots' ].
 	actions
 		add: 'submit ' , aRequest printString
-				, (#('' ' with a commit point' '' ' in the parent''s journal' ' counted') at: ((aMode - 9) max: 1) ifAbsent: [ '' ]).
+				, (#('' ' with a commit point' '' ' in the parent''s journal' ' counted')
+						at: (aMode - 9 max: 1)
+						ifAbsent: [ '' ]).
 	operations add: (aTarget environment runner submit: aPlan) -> aTarget
 ]
 
@@ -1062,12 +1140,11 @@ GtLInvariantChecker >> submitFromTheOtherImage [
 { #category : 'private' }
 GtLInvariantChecker >> targetIn: anEnvironment [
 	| aTarget |
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: anEnvironment
 			journal: (self journalNamed: 'gt-1' in: anEnvironment)
 			factSource: (GtLOperationExampleFixtures new factSourceIn: anEnvironment).
-	aTarget resources: {host canonicalKeyOf: (GtLLocation root: 'images' path: 'gt-1')}.
 	aTarget parentJournal: (self journalNamed: 'root' in: anEnvironment).
 	^ aTarget
 ]
@@ -1078,9 +1155,15 @@ GtLInvariantChecker >> terminateSubmitter [
 
 	| aTarget aPlan aDelay aSubmitter |
 	aTarget := self holderTarget.
-	aPlan := self planOf: (Dictionary new at: 'settings' put: {self newSettingOf: self randomKey}; yourself) on: aTarget.
+	aPlan := self
+			planOf: (Dictionary new
+					at: 'settings' put: {self newSettingOf: self randomKey};
+					yourself)
+			on: aTarget.
 	aDelay := (random nextInteger: 4) - 1.
-	actions add: 'terminate the submitter of ' , aPlan id , ' after ' , aDelay printString , ' ms'.
+	actions
+		add: 'terminate the submitter of ' , aPlan id , ' after ' , aDelay printString
+				, ' ms'.
 	aSubmitter := [ aTarget environment runner submit: aPlan ] newProcess.
 	aSubmitter
 		priority: 30;
@@ -1088,9 +1171,11 @@ GtLInvariantChecker >> terminateSubmitter [
 		errorHandler: self.
 	aSubmitter resume.
 	(Delay forMilliseconds: aDelay) wait.
-	GtLOperation terminateProcess: aSubmitter.
-	(self waitUpTo: 3000 until: [ aSubmitter isTerminated ]) ifFalse: [ self violate: 'I6 the submitter did not end' ].
-	(aTarget environment runner operationAt: aPlan id) ifNotNil: [ :anOperation | operations add: anOperation -> aTarget ]
+	GtLProcessTerminator terminate: aSubmitter.
+	(self waitUpTo: 3000 until: [ aSubmitter isTerminated ])
+		ifFalse: [ self violate: 'I6 the submitter did not end' ].
+	(aTarget environment runner operationAt: aPlan id)
+		ifNotNil: [ :anOperation | operations add: anOperation -> aTarget ]
 ]
 
 { #category : 'actions' }
@@ -1114,12 +1199,17 @@ GtLInvariantChecker >> undo [
 
 	| aTarget theOperations anOperation |
 	aTarget := self holderTarget.
-	theOperations := (aTarget operations select: [ :each | each plan notNil ]) select: [ :each | each pendingCompensations notEmpty ].
+	theOperations := (aTarget operations select: [ :each | each plan notNil ])
+			select: [ :each | each pendingUndo actions notEmpty ].
 	(theOperations isEmpty or: [ random next < 0.2 ])
-		ifTrue: [ ^ self repairWith: [ :each :aRepairedTarget | each undoPlanOn: aRepairedTarget ] named: 'undo' ].
+		ifTrue: [ ^ self
+				repairWith: [ :each :aRepairedTarget | each planUndoOn: aRepairedTarget ]
+				named: 'undo' ].
 	anOperation := theOperations at: (random nextInteger: theOperations size).
 	actions add: 'undo (pending) of ' , anOperation id.
-	operations add: (aTarget environment runner submit: (anOperation undoPlanOn: aTarget)) -> aTarget
+	operations
+		add: (aTarget environment runner submit: (anOperation planUndoOn: aTarget))
+				-> aTarget
 ]
 
 { #category : 'checking' }
@@ -1130,7 +1220,7 @@ GtLInvariantChecker >> undoInfoOf: anId in: theInfos [
 				at: #recorded put: OrderedCollection new;
 				at: #started put: Set new;
 				at: #undone put: Set new;
-				at: #compensated put: Set new;
+				at: #undoEnded put: Set new;
 				yourself ]
 ]
 
@@ -1141,7 +1231,7 @@ GtLInvariantChecker >> unknownLease [
 	| anImage |
 	anImage := images at: (random nextInteger: 2).
 	actions add: anImage ids vmSession , ' notes an unknown lease'.
-	anImage noteLease: GtLLeaseFact unknown.
+	anImage noteLease: GtLLeaseReading unknown.
 	lateNotes add: anImage
 ]
 
@@ -1178,11 +1268,15 @@ GtLInvariantChecker >> waits: anOperation [
 
 	| aRun anAction |
 	anOperation isEnded ifTrue: [ ^ true ].
-	aRun := anOperation stepRuns detect: [ :each | each eventState = #running ] ifNone: [ ^ false ].
+	aRun := anOperation stepRuns
+			detect: [ :each | each eventState = #running ]
+			ifNone: [ ^ false ].
 	anAction := aRun planStep action.
-	(anAction isKindOf: GtLExampleGateAction) ifTrue: [ ^ (GtLExampleGateAction isOpen: (anAction at: #gate)) not ].
-	(anAction isKindOf: GtLExampleSpawnAction) ifTrue: [ ^ anOperation isCancelRequested not ].
-	(anAction isKindOf: GtLRunChildAction)
+	(anAction isKindOf: GtLExampleGateAction)
+		ifTrue: [ ^ (GtLExampleGateAction isOpen: (anAction at: #gate)) not ].
+	(anAction isKindOf: GtLExampleSpawnAction)
+		ifTrue: [ ^ anOperation isCancelRequested not ].
+	(anAction isKindOf: GtLExampleRunChildAction)
 		ifTrue: [ ^ anOperation childOperations notEmpty
 				and: [ (anOperation childOperations anySatisfy: [ :each | each isEnded not ])
 						and: [ anOperation childOperations allSatisfy: [ :each | self waits: each ] ] ] ].
@@ -1211,12 +1305,11 @@ GtLInvariantChecker >> windowViolations [
 { #category : 'private' }
 GtLInvariantChecker >> workbenchIn: anEnvironment [
 	| aTarget |
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'workbench'
 			environment: anEnvironment
 			journal: (self journalNamed: 'workbench' in: anEnvironment)
 			factSource: GtLBlockFactSource new.
-	aTarget resources: {host canonicalKeyOf: (GtLLocation root: 'images' path: 'workbench')}.
 	^ aTarget
 ]
 
@@ -1236,7 +1329,7 @@ GtLInvariantChecker >> worldWrite: aStep action: anAction do: aWrite [
 								| aLine |
 								aLine := each at: #line.
 								(aLine at: 'operation' ifAbsent: [ nil ]) = anId
-									and: [ (#('stepStarted' 'compensationStarted') includes: (aLine at: 'event' ifAbsent: [ nil ]))
+									and: [ (#('stepStarted' 'undoStarted') includes: (aLine at: 'event' ifAbsent: [ nil ]))
 											and: [ (aLine at: 'step' ifAbsent: [ nil ]) = anIndex ] ] ]
 							ifNone: [ nil ].
 					(aStart notNil and: [ (aStart at: #allowedHolder) = aWriter ])

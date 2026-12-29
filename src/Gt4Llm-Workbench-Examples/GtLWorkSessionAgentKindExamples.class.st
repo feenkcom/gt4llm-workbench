@@ -2,11 +2,11 @@
 I test that the agent kind and the run mode are two separate choices of a work session request.
 
 They cover:
-- the request edits ({{gtMethod:GtLWorkSessionRequest>>#useAgentKind:}}, useLaunchMode: and their choice variants): another agent keeps the run mode and what no agent owns, and switching back keeps each agent's edits
+- the request edits ({{gtMethod:GtLWorkSessionRequest>>#useAgentKind:}}, useRunMode: and their choice variants): another agent keeps the run mode and what no agent owns, and switching back keeps each agent's edits
 - the defaults and refusals: No agent and then an agent gives that agent's defaults, and a run mode the agent cannot run in is refused with its reason
 - the built-in profiles store no setup type, so the request takes the agent's default, and an older Claude Code record reads unchanged
 - the configuration parts write where the agent kind reads them ({{gtMethod:GtLAgentKind>>#rulesFolder}} and its siblings)
-- the agent's operations are plans of typed actions: Launch agent and Continue in every run mode, Stop agent, and Answer permission to the run that asked
+- the agent's operations are plans of typed actions: Launch agent and Continue in every run mode, Stop agent, and Answer the agent to the run that asked
 
 They run on the memory workbench of {{gtClass:GtLWorkbenchExamples}} with its fake processes.
 
@@ -47,7 +47,7 @@ GtLWorkSessionAgentKindExamples >> agentKindAndRunModeAreTwoChoices [
 	aRequest useAgentKindChoice: #claudeCode.
 	self assert: aRequest agentKind == aKind.
 	self assert: aRequest runModeChoice equals: #acp.
-	aRequest useLaunchMode: GtLTerminalLaunchMode new.
+	aRequest useRunMode: GtLTerminalRunMode new.
 	self assert: aRequest runModeChoice equals: #terminal.
 	self assert: aRequest agentKind == aKind.
 	self assert: aRequest lastRefusal isNil.
@@ -62,7 +62,8 @@ GtLWorkSessionAgentKindExamples >> agentLaunchesArePlansOfTypedActionsThatHoldTh
 	| aWorkSession anOperation aPrepare |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession launchAgent: 'Next task'.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Next task').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (self typesAndRolesOf: anOperation)
@@ -74,7 +75,8 @@ GtLWorkSessionAgentKindExamples >> agentLaunchesArePlansOfTypedActionsThatHoldTh
 	self assert: (aPrepare at: 'prompt') equals: 'Next task'.
 	aWorkSession := GtLWorkbenchAcpExamples new acpWorkSessionStartedWithoutAPrompt.
 	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession launchAgent: 'Explain BlElement'.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Explain BlElement').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (self typesAndRolesOf: anOperation)
@@ -83,7 +85,9 @@ GtLWorkSessionAgentKindExamples >> agentLaunchesArePlansOfTypedActionsThatHoldTh
 				'agent.acp.checkImage' -> #guard.
 				'agent.acp.startSession' -> #commitPoint.
 				'agent.acp.waitForSession' -> #change}.
-	self assert: (anOperation plan steps first action at: 'prompt') equals: 'Explain BlElement'.
+	self
+		assert: (anOperation plan steps first action at: 'prompt')
+		equals: 'Explain BlElement'.
 	aWorkSession := GtLWorkbenchAcpExamples new acpWorkSessionStartedWithoutAPrompt.
 	anOperation := aWorkSession
 			launch: (GtLAgentLaunch continueConversationWith: 'Explain BlElement').
@@ -96,7 +100,7 @@ GtLWorkSessionAgentKindExamples >> agentLaunchesArePlansOfTypedActionsThatHoldTh
 		equals: 'Explain BlElement'.
 	self
 		assert: (anOperation plan steps first action at: 'launchId')
-		equals: aWorkSession currentRun launchId.
+		equals: aWorkSession agent currentRun launchId.
 	^ anOperation
 ]
 
@@ -127,7 +131,7 @@ GtLWorkSessionAgentKindExamples >> anotherAgentKeepsTheRunModeAndThePartsNoAgent
 	self assert: aRequest draftSpec agentFolderPolicy == aPolicy.
 	self assert: aRequest claudeAgentKind isNil.
 	self assert: (aRequest offeredChoicesOf: #claudeSetup) isEmpty.
-	aRequest useLaunchMode: GtLAcpLaunchMode new.
+	aRequest useRunMode: GtLAcpRunMode new.
 	self
 		assert: aRequest lastRefusal text
 		equals: 'Script agent (example) cannot run through ACP: it has no ACP adapter'.
@@ -136,18 +140,18 @@ GtLWorkSessionAgentKindExamples >> anotherAgentKeepsTheRunModeAndThePartsNoAgent
 ]
 
 { #category : 'examples - typed plans' }
-GtLWorkSessionAgentKindExamples >> answerPermissionIsATypedActionOfTheRunThatAsked [
+GtLWorkSessionAgentKindExamples >> answerAgentIsATypedActionOfTheRunThatAsked [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-6 agent-workbench/request-9.8 Answer permission is one typed action that names the run that asked and the answer, so its plan and trace say which request of which run it answered'>
+	<gtLRequirement: 'agent-workbench/rule-6 agent-workbench/request-9.8 Answer the agent is one typed action that names the run that asked and the answer, so its plan and trace say which request of which run it answered'>
 	| anAcp aWorkSession anAcpImage aPage anOperation anAction |
 	anAcp := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcp acpLaunchCapturesTheIdentity.
 	anAcpImage := anAcp acpImageOf: aWorkSession workbench.
 	anAcpImage
 		ask: (anAcpImage permissionRequestOf: nil)
-		in: aWorkSession currentRun launchId.
+		in: aWorkSession agent currentRun launchId.
 	aWorkSession workbench monitor probeAll.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
+	aPage := GtLPendingAgentRequests workSession: aWorkSession.
 	aPage refresh.
 	anOperation := aPage answer: aPage requests first with: 'allow'.
 	self assert: anOperation isDone description: [ anOperation summary ].
@@ -155,7 +159,9 @@ GtLWorkSessionAgentKindExamples >> answerPermissionIsATypedActionOfTheRunThatAsk
 		assert: (anOperation plan steps collect: [ :each | each action jsonType ]) asArray
 		equals: #('agent.answer').
 	anAction := anOperation plan steps first action.
-	self assert: (anAction at: 'launchId') equals: aWorkSession currentRun launchId.
+	self
+		assert: (anAction at: 'launchId')
+		equals: aWorkSession agent currentRun launchId.
 	self assert: (anAction at: 'answer') notNil.
 	^ anOperation
 ]
@@ -163,13 +169,13 @@ GtLWorkSessionAgentKindExamples >> answerPermissionIsATypedActionOfTheRunThatAsk
 { #category : 'examples' }
 GtLWorkSessionAgentKindExamples >> builtInProfilesLeaveTheSetupTypeToTheRequest [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:launchMode:to: for any agent and run mode, local build and release have Claude Code in a Terminal and through ACP, and a built-in template stores no setup type: the request takes the agent''s default'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:runMode:to: for any agent and run mode, local build and release have Claude Code in a Terminal and through ACP, and a built-in template stores no setup type: the request takes the agent''s default'>
 	| aWorkbench aProfile aRequest |
 	aProfile := GtLWorkbenchProfile localBuildWithClaudeThroughAcp.
 	self
 		assert: aProfile template imageSource class
 		equals: GtLLocalBuildImageSource.
-	self assert: aProfile template launchMode class equals: GtLAcpLaunchMode.
+	self assert: aProfile template runMode class equals: GtLAcpRunMode.
 	self
 		assert: (aProfile template agentKind asSpecDictionary includesKey: 'setup') not.
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
@@ -204,7 +210,7 @@ GtLWorkSessionAgentKindExamples >> claudeEditsGiveTheSpecOfTheClaudeProfiles [
 	self
 		assert: aRequest spec agentKind asSpecDictionary
 		equals: anAcpRequest spec agentKind asSpecDictionary.
-	self assert: aRequest draftSpec launchMode class equals: GtLAcpLaunchMode.
+	self assert: aRequest draftSpec runMode class equals: GtLAcpRunMode.
 	self assert: aRequest draftSpec terminalApplication isNil.
 	aRequest
 		useAgentKind: GtLScriptAgentKind new;
@@ -265,7 +271,7 @@ GtLWorkSessionAgentKindExamples >> olderClaudeRecordReadsUnchanged [
 { #category : 'examples' }
 GtLWorkSessionAgentKindExamples >> partsWriteIntoTheFoldersTheAgentKindNames [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-1.16 the rules, skills and sub-agents parts ask the agent kind where they write: Claude Code reads .claude/rules, .claude/skills and .claude/agents; a kind that reads none gets nothing, and the part''s note says so'>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-1.16 the rules, skills and subagents parts ask the agent kind where they write: Claude Code reads .claude/rules, .claude/skills and .claude/agents; a kind that reads none gets nothing, and the part''s note says so'>
 	| aFileSystem aSource theParts aClaudeFolder aScriptFolder aRequest |
 	aFileSystem := FileSystem memory.
 	aSource := aFileSystem / 'sources'.
@@ -274,7 +280,7 @@ GtLWorkSessionAgentKindExamples >> partsWriteIntoTheFoldersTheAgentKindNames [
 	(aSource / 'skill') ensureCreateDirectory / 'SKILL.md'
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'A skill.' ].
 	aSource / 'helper.md'
-		writeStreamDo: [ :aStream | aStream nextPutAll: 'A sub-agent.' ].
+		writeStreamDo: [ :aStream | aStream nextPutAll: 'A subagent.' ].
 	theParts := {GtLRulesPart sources: {(aSource / 'rule.md') fullName}.
 			GtLSkillsPart sources: {(aSource / 'skill') fullName}.
 			GtLSubAgentsPart sources: {(aSource / 'helper.md') fullName}}.

@@ -1,9 +1,9 @@
 "
 I am one entry of a work session's Lifecycle or Actions menu: one operation kind offered to a person, with why it is refused now when it is.
 
-{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the admission gate: the lease, the state and conditions, the capacity). An allowed one is a submenu with its plan ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}: the operation it would submit, planned and not submitted), and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or loses work, the way GT previews a refactoring.
+{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the gate: the lease, a read-only workbench, the state and conditions, the running limit). An allowed one is a submenu with its plan ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}: the operation it would submit, planned and not submitted), and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or a plan that loses work, the way GT previews a refactoring.
 
-Confirming submits the operation that was shown, not a new one, so what runs is what the person saw. The work session's Menu items view lists my instances with what each does or why it is refused.
+Confirming submits the operation that was shown, not a new one, with the digest of its plan ({{gtMethod:GtLWorkSessionMenuItem>>#confirm:}}), so what runs is what the person saw; a click that runs at once confirms nothing. The work session's Menu items view lists my instances with what each does or why it is refused.
 "
 Class {
 	#name : 'GtLWorkSessionMenuItem',
@@ -40,15 +40,15 @@ GtLWorkSessionMenuItem class >> menuGroups [
 	"The groups of the Lifecycle and Actions menus in their order, with the kinds of each: the Lifecycle kinds first, then the Actions menu's. A group without kinds holds only actions of the work session itself (menuGroupNamed:)."
 
 	^ {#Image
-			-> #(#startImage #startWithWindow #stopImage #stopImageWithoutSaving #killImage #shutdown).
+			-> #(#startImage #startWithAGtWindow #stopImage #stopWithoutSaving #killImage #shutdown).
 		#Processes -> #(#interruptImage #suspendRestoredProcesses).
 		#Installation
 			-> #(#refreshImage #updateImage #changeCodePolicy #reallocatePorts #startMcpServer).
 		#Removal -> #(#delete #deleteWithAgentFolder).
 		#Operation -> #().
 		#Agent
-			-> #(#launchAgent #resumeAgent #continueFromStopped #retry #stopAgent #answerPermission #resumeAfterSelfUpdate #refreshConfiguration).
-		#Worlds -> #(#openWorld #closeWorlds).
+			-> #(#newConversation #continueConversation #startAndContinue #retry #stopAgent #answerAgent #resumeAfterSelfUpdate #refreshConfiguration).
+		#Worlds -> #(#openAGtWindow #closeWorlds).
 		#Problems -> #(#debugStartup #openFolder)}
 ]
 
@@ -101,9 +101,11 @@ GtLWorkSessionMenuItem >> asPhlowActionRequestedBy: aRequesterName [
 
 { #category : 'actions' }
 GtLWorkSessionMenuItem >> confirm: aPlannedOperation [
-	"Submits the operation that was shown, not a new one."
+	"Submits the operation that was shown, not a new one, with the digest of its plan: the person who pressed Run confirmed it."
 
-	^ workSession submit: aPlannedOperation
+	^ workSession submissions
+		submit: aPlannedOperation
+		confirmed: aPlannedOperation plan digest
 ]
 
 { #category : 'converting' }
@@ -211,26 +213,26 @@ GtLWorkSessionMenuItem >> menuPriority [
 
 { #category : 'testing' }
 GtLWorkSessionMenuItem >> needsConfirmation [
-	"The plan decides: an allowed operation whose plan deletes or loses work is shown and confirmed first."
+	"The plan decides (GtLPlan>>#needsConfirmation): an allowed operation whose plan is destructive or loses work is shown and confirmed first."
 
-	^ self isAllowed and: [ self plan needsConfirmation ]
+	^ self isAllowed and: [ self plan plan needsConfirmation ]
 ]
 
 { #category : 'actions' }
 GtLWorkSessionMenuItem >> performFrom: anElement requestedBy: aRequesterName [
-	"An operation whose plan deletes or loses work opens that plan, with Run, in the next pane, as GT shows a refactoring's changes before they are applied; any other runs the kind's own user action, or submits the plan it was decided on."
+	"An operation whose plan is destructive or loses work opens that plan, with Run, in the next pane, as GT shows a refactoring's changes before they are applied; any other runs the kind's own user action, or submits the plan it was decided on."
 
 	^ GtLOperationRequester
 		value: aRequesterName
 		during: [ | aPlan |
 			aPlan := self plan.
-			aPlan needsConfirmation
+			aPlan plan needsConfirmation
 				ifTrue: [ anElement phlow spawnObject: aPlan.
 					aPlan ]
 				ifFalse: [ self submitPlan: aPlan from: anElement ] ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'planning' }
 GtLWorkSessionMenuItem >> plan [
 	"The operation the action would submit, with its steps planned and not submitted."
 
@@ -242,7 +244,10 @@ GtLWorkSessionMenuItem >> plan [
 		on: Error
 		do: [ :anError | 
 			anOperation
-				refuseUnsubmitted: 'the steps cannot be built: ' , anError messageText ].
+				endRefused: 'the steps cannot be built: ' , anError messageText
+				by: (anOperation
+						admissionRuleNamed: GtLOperationAdmission planRefusalRuleName)
+				journaled: false ].
 	^ anOperation
 ]
 
@@ -255,7 +260,7 @@ GtLWorkSessionMenuItem >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLWorkSessionMenuItem >> refusalReason [
-	"Nil when the queue would admit the kind now. The admission gate in its order: lease (its state as last checked; the queue reads the file again), state and conditions, capacity (without reserving a place)."
+	"Nil when the submissions would admit the kind now. The admission gate in its order: lease (its state as last checked; the submissions read the file again), state and conditions, running limit (without reserving a place)."
 
 	| aWorkbench |
 	aWorkbench := workSession workbench.
@@ -263,7 +268,7 @@ GtLWorkSessionMenuItem >> refusalReason [
 	(workSession status refusalReasonFor: kind key)
 		ifNotNil: [ :aReason | ^ aReason ].
 	(aWorkbench registry startsImage: kind key) ifFalse: [ ^ nil ].
-	^ aWorkbench capacity refusalFor: nil
+	^ aWorkbench imageRunningLimit refusalFor: nil
 ]
 
 { #category : 'menu' }

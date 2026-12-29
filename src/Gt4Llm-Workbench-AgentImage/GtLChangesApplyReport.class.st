@@ -56,10 +56,7 @@ GtLChangesApplyReport class >> fromFile: aFileReference [
 { #category : 'accessing' }
 GtLChangesApplyReport class >> jsonFormat [
 	<gtLJsonFormat: #record>
-	^ GtLFileFormat
-		named: 'apply report'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'apply report' version: 1
 ]
 
 { #category : 'adding' }

@@ -57,6 +57,11 @@ GtLAbstractBedrockClaudeSetup >> missingAwsValueText [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'form' }
+GtLAbstractBedrockClaudeSetup >> newFormElementOn: aForm [
+	^ GtLBedrockSettingsElement on: aForm
+]
+
 { #category : 'converting' }
 GtLAbstractBedrockClaudeSetup >> readSpecParameters: aDictionary [
 	super readSpecParameters: aDictionary.

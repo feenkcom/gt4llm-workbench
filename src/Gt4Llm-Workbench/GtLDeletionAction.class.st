@@ -24,9 +24,9 @@ GtLDeletionAction class >> isAbstract [
 ]
 
 { #category : 'running' }
-GtLDeletionAction >> deletionIn: aStep [
+GtLDeletionAction >> deletionIn: aContext [
 	^ GtLWorkSessionDeletion
-		workSession: (self workSessionIn: aStep)
+		workSession: (self workSessionIn: aContext)
 		withAgentFolder: self withAgentFolder
 ]
 

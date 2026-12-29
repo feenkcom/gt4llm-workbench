@@ -29,34 +29,47 @@ GtLBeaconExamples >> aBeaconLogIsReadBackByGtsReaderAndGroupedPerOperation [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 every operation event is also a Beacon signal, written to the log file of the image'>
-	| anEnvironment anObserver aFile aFirst aSecond isOpen theSignals aGrouper |
+	| anEnvironment anEmitter aFile aFirst aSecond isOpen theSignals aGrouper |
 	anEnvironment := self forkingEnvironment.
-	anObserver := GtLBeaconObserver origin: anEnvironment.
-	anEnvironment addObserver: anObserver.
+	anEmitter := GtLBeaconEmitter origin: anEnvironment.
+	anEnvironment subscribe: anEmitter.
 	aFile := FileSystem memory root / 'logs' / 'beacon-launcher-vm1.jsonl'.
 	isOpen := false.
-	anObserver writeTo: aFile.
+	anEmitter writeTo: aFile.
 	[ aFirst := anEnvironment runner
 			submit: (self
 					planOn: (self target: 'a' in: anEnvironment)
 					with: {GtLBlockAction label: 'Prepare' do: [ :aStep | aStep decided: 'prepared' ].
 							GtLBlockAction
 								label: 'Wait for the other operation'
-								do: [ :aStep | aStep waitFor: 'the gate' until: [ isOpen ] timeout: 3 seconds ]}).
+								do: [ :aStep | 
+									aStep
+										waitFor: 'the gate'
+										until: [ isOpen ]
+										timeout: 3 seconds ]}).
 	self waitUntil: [ aFirst stepRuns second state = #running ].
 	aSecond := anEnvironment runner
-			submit: (self planOn: (self target: 'b' in: anEnvironment) with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}).
-	self waitUntil: [ aSecond isEnded ].
+			submit: (self
+					planOn: (self target: 'b' in: anEnvironment)
+					with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}).
+	self waitForTheEndOf: aSecond.
 	isOpen := true.
-	self waitUntil: [ aFirst isEnded ] ] ensure: [ anObserver stopWriting ].
+	self waitForTheEndOf: aFirst ] ensure: [ anEmitter stopWriting ].
 	theSignals := (GtBeaconJsonLogReader new
 			filename: aFile;
-			load) select: [ :each | (each isKindOf: GtLSignal) and: [ {aFirst id. aSecond id} includes: each correlationKey ] ].
+			load)
+			select: [ :each | 
+				(each isKindOf: GtLBeaconSignal)
+					and: [ {aFirst id.
+							aSecond id} includes: each correlationKey ] ].
 	self assert: theSignals size equals: aFirst events size + aSecond events size.
 	self assert: (theSignals first dataAt: 'planDigest') equals: aFirst plan digest.
-	self assert: ((theSignals detect: [ :each | each eventName = 'stepEnded' ]) dataAt: 'step') equals: 1.
 	self
-		assert: ((theSignals select: [ :each | each correlationKey = aFirst id ]) collect: [ :each | each timestamp ]) asArray
+		assert: ((theSignals detect: [ :each | each eventName = 'stepEnded' ]) dataAt: 'step')
+		equals: 1.
+	self
+		assert: ((theSignals select: [ :each | each correlationKey = aFirst id ])
+				collect: [ :each | each timestamp ]) asArray
 		equals: (aFirst events collect: [ :each | each time ]) asArray.
 	aGrouper := GtLEventsGrouper new.
 	aGrouper processAll: theSignals.
@@ -111,9 +124,9 @@ GtLBeaconExamples >> aChangeTheReadOnlyHostRefusesIsNoHostCall [
 	aHost := (GtLFakeHost on: GtLHost macOS) asReadOnly.
 	theSignals := OrderedCollection new.
 	aLogger := GtLBlockLogger new block: [ :aSignal | theSignals add: aSignal ].
-	aLogger startFor: GtLSignal.
+	aLogger startFor: GtLBeaconSignal.
 	[ aResult := [ aHost processes change: #runCommand do: [ 42 ] ]
-			on: GtLSideEffectWhilePlanning
+			on: GtLReadOnlyHostRefusal
 			do: [ :anError | anError return: #refused ] ] ensure: [ aLogger stop ].
 	self assert: aResult equals: #refused.
 	self assert: theSignals isEmpty.
@@ -123,45 +136,62 @@ GtLBeaconExamples >> aChangeTheReadOnlyHostRefusesIsNoHostCall [
 { #category : 'examples' }
 GtLBeaconExamples >> aFailingLoggerDoesNotFailTheOperation [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is an observer problem'>
-	| anEnvironment anObserver aLogger anOperation aSignal |
+	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is a subscriber problem'>
+	| anEnvironment anEmitter aLogger anOperation aSignal |
 	anEnvironment := self environment.
-	anObserver := GtLBeaconObserver origin: anEnvironment.
-	anEnvironment addObserver: anObserver.
+	anEmitter := GtLBeaconEmitter origin: anEnvironment.
+	anEnvironment subscribe: anEmitter.
 	aLogger := GtLFailingLogger new.
-	aLogger startFor: GtLSignal.
+	aLogger startFor: GtLBeaconSignal.
 	[ anOperation := anEnvironment runner
-			submit: (self planOn: (self target: 'a' in: anEnvironment) with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}).
-	aSignal := anObserver emit: (GtLExampleNormalSignal key: 'monitor' event: 'cycle' data: Dictionary new) ]
-		ensure: [ aLogger stop ].
+			submit: (self
+					planOn: (self target: 'a' in: anEnvironment)
+					with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}).
+	aSignal := anEmitter
+			emit: (GtLExampleNormalSignal
+					key: 'monitor'
+					event: 'cycle'
+					data: Dictionary new) ] ensure: [ aLogger stop ].
 	self assert: anOperation isDone.
-	self assert: anEnvironment observerProblems size equals: anOperation events size.
-	self assert: anEnvironment observerProblems first equals: 'GtLBeaconObserver: the logger fails'.
+	self
+		assert: anEnvironment subscriberProblems size
+		equals: anOperation events size.
+	self
+		assert: anEnvironment subscriberProblems first
+		equals: 'GtLBeaconEmitter: the logger fails'.
 	self assert: aSignal origin == anEnvironment.
-	self assert: anObserver problems asArray equals: #('Error: the logger fails').
+	self assert: anEmitter problems asArray equals: #('Error: the logger fails').
 	^ anOperation
 ]
 
 { #category : 'examples' }
 GtLBeaconExamples >> aKindWithItsOwnSignalClassStartsAndEndsWithIt [
-	"A client tells its observer a signal class for some kinds; their operations start and end with it, their steps as any other."
+	"A client tells its emitter a signal class for some kinds; their operations start and end with it, their steps as any other."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 the operations of some kinds are Beacon signals of their own'>
-	| anEnvironment anObserver aRecorder anOperation |
+	| anEnvironment anEmitter aRecorder anOperation |
 	anEnvironment := self environment.
-	anObserver := GtLBeaconObserver origin: anEnvironment.
-	anObserver signalClass: GtLExampleOperationSignal forKinds: #(#example).
-	anEnvironment addObserver: anObserver.
+	anEmitter := GtLBeaconEmitter origin: anEnvironment.
+	anEmitter signalClass: GtLExampleOperationSignal forKinds: #(#example).
+	anEnvironment subscribe: anEmitter.
 	aRecorder := GtLEventsGrouper new.
 	anOperation := self
 			recordSignalsInto: aRecorder
 			during: [ anEnvironment runner
-					submit: (self planOn: (self target: 'a' in: anEnvironment) with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}) ].
+					submit: (self
+							planOn: (self target: 'a' in: anEnvironment)
+							with: {GtLBlockAction label: 'Only step' do: [ :aStep |  ]}) ].
 	self assert: anOperation isDone.
-	self assert: ((aRecorder eventOf: anOperation id) eventStartedSignal isKindOf: GtLExampleOperationSignal).
-	self assert: ((aRecorder eventOf: anOperation id) endSignal isKindOf: GtLExampleOperationSignal).
-	self assert: ((aRecorder eventOf: anOperation id) subEvents asArray first eventStartedSignal isKindOf: GtLStepSignal).
+	self
+		assert: ((aRecorder eventOf: anOperation id) eventStartedSignal
+				isKindOf: GtLExampleOperationSignal).
+	self
+		assert: ((aRecorder eventOf: anOperation id) endSignal
+				isKindOf: GtLExampleOperationSignal).
+	self
+		assert: ((aRecorder eventOf: anOperation id) subEvents asArray first eventStartedSignal
+				isKindOf: GtLStepSignal).
 	^ aRecorder
 ]
 
@@ -192,15 +222,27 @@ GtLBeaconExamples >> aLastLineTornInsideACharacterIsAProblemOfThatLineOnly [
 ]
 
 { #category : 'examples' }
+GtLBeaconExamples >> aLogEventOfAShortCallShowsItsViews [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.5 every view of an event of the Beacon log renders, also for a call shorter than a millisecond'>
+	| anEvent |
+	anEvent := self aCallSignalPairsItsStartAndEndAroundItsBlock rootEvents first.
+	(anEvent class allSelectors
+		select: [ :each | (anEvent class lookupSelector: each) hasPragmaNamed: #gtView ])
+		do: [ :each | GtLHostExamples new assertView: each of: anEvent ].
+	^ anEvent
+]
+
+{ #category : 'examples' }
 GtLBeaconExamples >> aLogFileTakesOnlyTheSignalsOfItsOrigins [
-	"Two observers in one image, as a client and an example's client: each file takes the signals of its own origin and of the hosts it accepts, never the other's."
+	"Two emitters in one image, as a client and an example's client: each file takes the signals of its own origin and of the hosts it accepts, never the other's."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 one log file per image start, with the signals of that image''s workbench'>
 	| aMine anOther aHost aFileSystem theMine theOther |
 	aFileSystem := FileSystem memory.
-	aMine := GtLBeaconObserver origin: #mine.
-	anOther := GtLBeaconObserver origin: #other.
+	aMine := GtLBeaconEmitter origin: #mine.
+	anOther := GtLBeaconEmitter origin: #other.
 	aHost := GtLFakeHost on: GtLHost macOS.
 	aMine accept: aHost.
 	aMine writeTo: aFileSystem / 'logs' / 'mine.jsonl'.
@@ -228,24 +270,24 @@ GtLBeaconExamples >> aLogFileThatCannotBeOpenedIsOpenedAgainByTheNextStart [
 	"A folder stands where the file goes: the start fails and the file is not running, so the next start, once the folder is gone, writes."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is an observer problem'>
-	| aFile anObserver theFirst |
+	<gtLRequirement: 'agent-workbench/request-17.5 a failing logger is a subscriber problem'>
+	| aFile anEmitter theFirst |
 	aFile := FileSystem memory root / 'logs' / 'beacon-workbench-vm1.jsonl'.
 	aFile ensureCreateDirectory.
-	anObserver := GtLBeaconObserver origin: #mine.
-	theFirst := [ anObserver writeTo: aFile.
+	anEmitter := GtLBeaconEmitter origin: #mine.
+	theFirst := [ anEmitter writeTo: aFile.
 		#opened ] on: Error do: [ :anError | anError return: #failed ].
 	self assert: theFirst equals: #failed.
-	self assert: anObserver isWriting not.
+	self assert: anEmitter isWriting not.
 	aFile ensureDeleteAll.
-	anObserver writeTo: aFile.
-	self assert: anObserver isWriting.
-	anObserver
+	anEmitter writeTo: aFile.
+	self assert: anEmitter isWriting.
+	anEmitter
 		emit: (GtLExampleSignal
 				key: 'lease'
 				event: 'taken'
 				data: Dictionary new).
-	anObserver stopWriting.
+	anEmitter stopWriting.
 	self
 		assert: ((GtLBeaconLogReader file: aFile) signals collect: [ :each | each eventName ])
 				asArray
@@ -259,15 +301,15 @@ GtLBeaconExamples >> aStartedLogFileAppends [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 the workbench deletes no Beacon file'>
-	| anObserver aFile |
+	| anEmitter aFile |
 	aFile := FileSystem memory root / 'logs' / 'beacon-workbench-vm1.jsonl'.
-	anObserver := GtLBeaconObserver origin: #mine.
-	anObserver writeTo: aFile.
-	anObserver emit: (GtLExampleSignal key: 'lease' event: 'taken' data: Dictionary new).
-	anObserver stopWriting.
-	anObserver writeTo: aFile.
-	anObserver emit: (GtLExampleSignal key: 'lease' event: 'released' data: Dictionary new).
-	anObserver stopWriting.
+	anEmitter := GtLBeaconEmitter origin: #mine.
+	anEmitter writeTo: aFile.
+	anEmitter emit: (GtLExampleSignal key: 'lease' event: 'taken' data: Dictionary new).
+	anEmitter stopWriting.
+	anEmitter writeTo: aFile.
+	anEmitter emit: (GtLExampleSignal key: 'lease' event: 'released' data: Dictionary new).
+	anEmitter stopWriting.
 	self
 		assert: ((GtLBeaconLogReader file: aFile) signals collect: [ :each | each eventName ]) asArray
 		equals: #('taken' 'released').
@@ -279,14 +321,16 @@ GtLBeaconExamples >> beaconOnOffOrAbsentGivesTheSameOperation [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.5 with Beacon on, off or absent, an operation runs the same way and its journal is the same'>
 	| theRuns |
-	theRuns := {true. false. nil}
+	theRuns := {true.
+			false.
+			nil}
 			collect: [ :aSetting | 
-				| anEnvironment anObserver anOperation aTarget |
+				| anEnvironment anEmitter anOperation aTarget |
 				anEnvironment := self environment.
 				aSetting
-					ifNotNil: [ anObserver := GtLBeaconObserver origin: anEnvironment.
-						aSetting ifFalse: [ anObserver disableEmitting ].
-						anEnvironment addObserver: anObserver ].
+					ifNotNil: [ anEmitter := GtLBeaconEmitter origin: anEnvironment.
+						aSetting ifFalse: [ anEmitter disableEmitting ].
+						anEnvironment subscribe: anEmitter ].
 				aTarget := self target: 'a' in: anEnvironment.
 				anOperation := anEnvironment runner
 						submit: (self
@@ -306,14 +350,14 @@ GtLBeaconExamples >> recordSignalsInto: aGrouper during: aBlock [
 
 	| aLogger aValue |
 	aLogger := GtLBlockLogger new block: [ :aSignal | aGrouper process: aSignal ].
-	aLogger startFor: GtLSignal.
+	aLogger startFor: GtLBeaconSignal.
 	[ aValue := aBlock value ] ensure: [ aLogger stop ].
 	^ aValue
 ]
 
 { #category : 'fixtures' }
 GtLBeaconExamples >> target: aName in: anEnvironment [
-	^ GtLTarget
+	^ GtLOperationTarget
 		id: aName
 		environment: anEnvironment
 		journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')))

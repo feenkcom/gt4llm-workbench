@@ -1,16 +1,16 @@
 "
 I test that a launcher can be written on the operation core alone, with the actions this package ships.
 
-The launcher writes only its own planner, endpoint, record action and fact source; it installs GT images into folders of a fake host and starts and stops them ({{gtClass:GtLExampleLauncherPlanner}}, {{gtClass:GtLExampleLauncherEndpoint}}, {{gtClass:GtLExampleRecordInstallationAction}}). The examples cover:
-- the install: it installs an image, an install again downloads and unpacks nothing, and no file is left beside the user's folders ({{gtMethod:GtLLauncherExamples>>#launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource}})
+The launcher writes only its own planner, image controller, record action and fact source; it installs GT images into folders of a fake host and starts and stops them ({{gtClass:GtLExampleLauncherPlanner}}, {{gtClass:GtLExampleLauncherImageController}}, {{gtClass:GtLExampleRecordInstallationAction}}). The examples cover:
+- the install: it installs an image, an install again downloads and unpacks nothing, and no file is left beside the user's folders ({{gtMethod:GtLLauncherExamples>>#launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource}})
 - the install's limits: the room check looks at the volume of the images root, and the generic actions ask the host only generic intents
-- the start with the generic process endpoint ({{gtClass:GtLProcessImageEndpoint}}): it takes the installation lock, refuses a second image of the installation, and fails when its process ends at once, also without an installation lock ({{gtMethod:GtLLauncherExamples>>#launcherStartsAndQuitsItsImageWithTheGenericEndpoint}})
+- the start with the generic image controller ({{gtClass:GtLImageController}}): it takes the installation lock, refuses a second image of the installation, and fails when its process ends at once, also without an installation lock ({{gtMethod:GtLLauncherExamples>>#launcherStartsAndQuitsItsImageWithTheGenericController}})
 - the stop: a quit sends TERM, and a kill goes only to a confirmed image
 - the copy: it holds its own marker, puts each entry at its relative path and shows the bytes it copied while its command runs
 - undo: a copy and a move to the trash are undone when a later step fails, and the move back is one rename ({{gtMethod:GtLLauncherExamples>>#copyAndTrashAreUndoneWhenALaterStepFails}})
 - long commands: a failed liveness read is read again, a command that ends without its exit code fails at once, and a killed wrapper's process group is stopped before the step fails
 
-{{gtExample:GtLLauncherExamples>>#launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=250}}
+{{gtExample:GtLLauncherExamples>>#launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=250}}
 
 {{gtExample:GtLLauncherExamples>>#copyAndTrashAreUndoneWhenALaterStepFails|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=250}}
 "
@@ -107,7 +107,7 @@ GtLLauncherExamples >> aCopyShowsTheBytesItCopiedWhileItsCommandRuns [
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aSource := GtLLocation root: 'images' path: 'gt-1'.
 	aCopy := GtLLocation root: 'images' path: 'gt-1-copy'.
@@ -123,27 +123,27 @@ GtLLauncherExamples >> aCopyShowsTheBytesItCopiedWhileItsCommandRuns [
 			submit: (self planOn: aTarget with: {GtLCopyTreeAction source: aSource target: aCopy}).
 	aStep := anOperation stepRuns first.
 	[ self
-			waitUntil: [ anEnvironment host processes commands
-					anySatisfy: [ :each | each executable = '/bin/cp' ] ].
-		aCopiedImage := anEnvironment host fileAt: aCopy / 'GlamorousToolkit.image'.
-		aCopiedImage writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 250 withAll: $i) ].
-		self waitUntil: [ aStep fraction = 0.25 ].
-		self deny: anOperation isEnded.
-		aCopiedImage
-			ensureDelete;
-			writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 600 withAll: $i) ].
-		self waitUntil: [ aStep fraction = 0.6 ].
-		(anEnvironment host fileAt: aCopy / 'GlamorousToolkit.changes')
-			writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 400 withAll: $c) ].
-		(anEnvironment host
-			fileAt: (GtLLocation root: 'images' path: 'gt-1-copy.copyTree-exit'))
-			writeStreamDo: [ :aStream | aStream print: 0 ] ]
+		waitUntil: [ anEnvironment host processes commands
+				anySatisfy: [ :each | each executable = '/bin/cp' ] ].
+	aCopiedImage := anEnvironment host fileAt: aCopy / 'GlamorousToolkit.image'.
+	aCopiedImage
+		writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 250 withAll: $i) ].
+	self waitUntil: [ aStep fraction = 0.25 ].
+	self deny: anOperation isEnded.
+	aCopiedImage
+		ensureDelete;
+		writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 600 withAll: $i) ].
+	self waitUntil: [ aStep fraction = 0.6 ].
+	(anEnvironment host fileAt: aCopy / 'GlamorousToolkit.changes')
+		writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 400 withAll: $c) ].
+	(anEnvironment host
+		fileAt: (GtLLocation root: 'images' path: 'gt-1-copy.copyTree-exit'))
+		writeStreamDo: [ :aStream | aStream print: 0 ] ]
 		ifCurtailed: [ anOperation cancel ].
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aStep fraction equals: 1.0.
 	^ anOperation
-
 ]
 
 { #category : 'examples' }
@@ -157,7 +157,7 @@ GtLLauncherExamples >> aLivenessReadThatFailsIsReadAgain [
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aSource := GtLLocation root: 'images' path: 'gt-1'.
 	aCopy := GtLLocation root: 'images' path: 'gt-1-copy'.
@@ -175,7 +175,7 @@ GtLLauncherExamples >> aLivenessReadThatFailsIsReadAgain [
 		waitUntil: [ aWrapper livenessReads >= (aReads + 2) or: [ anOperation isEnded ] ].
 	(anEnvironment host fileAt: anAction exitFileLocation)
 		writeStreamDo: [ :aStream | aStream print: 0 ].
-	self waitUntilToldEnded: anOperation ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	self assert: anOperation isDone description: [ anOperation summary ].
 	^ anOperation
 ]
@@ -191,7 +191,7 @@ GtLLauncherExamples >> aLongCommandThatEndsWithoutItsExitCodeFailsAtOnce [
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aSource := GtLLocation root: 'images' path: 'gt-1'.
 	aCopy := GtLLocation root: 'images' path: 'gt-1-copy'.
@@ -202,7 +202,7 @@ GtLLauncherExamples >> aLongCommandThatEndsWithoutItsExitCodeFailsAtOnce [
 			submit: (self planOn: aTarget with: {GtLCopyTreeAction source: aSource target: aCopy}).
 	[ self waitUntil: [ anEnvironment host processes runningProcesses notEmpty ].
 	anEnvironment host processes runningProcesses do: [ :each | each kill ].
-	self waitUntilToldEnded: anOperation ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	self assert: anOperation state equals: #failed.
 	self
 		assert: (anOperation reason
@@ -223,7 +223,7 @@ GtLLauncherExamples >> aLongCommandWhoseWrapperAloneWasKilledStopsItsGroupBefore
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aSource := GtLLocation root: 'images' path: 'gt-1'.
 	aCopy := GtLLocation root: 'images' path: 'gt-1-copy'.
@@ -238,7 +238,7 @@ GtLLauncherExamples >> aLongCommandWhoseWrapperAloneWasKilledStopsItsGroupBefore
 			processGroup: aWrapper pid;
 			yourself.
 	aWrapper kill.
-	self waitUntilToldEnded: anOperation ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	self assert: anOperation state equals: #failed.
 	self
 		assert: (anOperation reason
@@ -256,51 +256,51 @@ GtLLauncherExamples >> aStartFailsWhenItsImageProcessEndsAtOnce [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-16 the generic Start fails when the image process it spawned is gone at once, and releases the installation lock'>
-	| aTarget anEnvironment anEndpoint aVm aStart |
+	| aTarget anEnvironment aController aVm aStart |
 	aTarget := self installedImage.
 	anEnvironment := aTarget environment.
-	anEndpoint := aTarget imageEndpoint.
-	aVm := (anEndpoint imageCommandIn: nil) executable.
+	aController := aTarget imageController.
+	aVm := (aController imageCommandIn: nil) executable.
 	self
 		assert: (aVm endsWith: 'gt-1/GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli').
 	self
-		assert: ((anEndpoint imageCommandIn: nil) arguments collect: [ :each | (each substrings: '/') last ])
+		assert: ((aController imageCommandIn: nil) arguments collect: [ :each | (each substrings: '/') last ])
 		equals: #('GlamorousToolkit.image' '--' '--no-quit').
 	anEnvironment host withoutProgram: aVm.
 	aStart := anEnvironment runner
-			submit: (self planOn: aTarget with: {GtLImageStartAction new}).
+			submit: (self planOn: aTarget with: {GtLStartImageAction new}).
 	self assert: aStart state equals: #failed.
 	self
 		assert: (aStart reason includesSubstring: 'ended right after its start')
 		description: [ aStart reason ].
-	self assert: anEndpoint installationLock contents isNil.
-	self deny: anEndpoint isImageAlive.
+	self assert: aController installationLock contents isNil.
+	self deny: aController isImageAlive.
 	^ aStart
 ]
 
 { #category : 'examples' }
 GtLLauncherExamples >> aStartWithoutAnInstallationLockFailsWhenItsImageProcessEndsAtOnce [
-	"An endpoint that keeps no installation lock, as a work session's image without an installation of its own: a VM that cannot run fails the generic Start with the reason, as with a lock."
+	"An image controller that keeps no installation lock, as a work session's image without an installation of its own: a VM that cannot run fails the generic Start with the reason, as with a lock."
 
 	<gtExample>
 	<return: #GtLOperation>
-	<gtLRequirement: 'agent-workbench/rule-16 the generic Start of an endpoint that keeps no installation lock fails with the reason when the image process it spawned is gone at once'>
-	| aTarget anEnvironment anEndpoint aStart |
+	<gtLRequirement: 'agent-workbench/rule-16 the generic Start of an image controller that keeps no installation lock fails with the reason when the image process it spawned is gone at once'>
+	| aTarget anEnvironment aController aStart |
 	aTarget := self installedImage.
 	anEnvironment := aTarget environment.
-	anEndpoint := GtLExampleUnlockedLauncherEndpoint
+	aController := GtLExampleUnlockedLauncherImageController
 			folder: (GtLLocation root: 'images' path: 'gt-1')
 			environment: anEnvironment.
-	aTarget imageEndpoint: anEndpoint.
-	self assert: anEndpoint installationLock isNil.
-	anEnvironment host withoutProgram: (anEndpoint imageCommandIn: nil) executable.
+	aTarget imageController: aController.
+	self assert: aController installationLock isNil.
+	anEnvironment host withoutProgram: (aController imageCommandIn: nil) executable.
 	aStart := anEnvironment runner
-			submit: (self planOn: aTarget with: {GtLImageStartAction new}).
+			submit: (self planOn: aTarget with: {GtLStartImageAction new}).
 	self assert: aStart state equals: #failed.
 	self
 		assert: (aStart reason includesSubstring: 'ended right after its start')
 		description: [ aStart reason ].
-	self deny: anEndpoint isImageAlive.
+	self deny: aController isImageAlive.
 	^ aStart
 ]
 
@@ -338,7 +338,7 @@ GtLLauncherExamples >> anInstallLeavesNoFileBesideTheFoldersOfTheUser [
 	<gtLRequirement: 'agent-workbench/rule-16 an install leaves no exit file or part file beside the folders it made'>
 	| anOperation aHost |
 	anOperation := self
-			launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource.
+			launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource.
 	aHost := anOperation environment host.
 	self
 		assert: (aHost childNamesOf: (GtLLocation root: 'images' path: ''))
@@ -347,6 +347,35 @@ GtLLauncherExamples >> anInstallLeavesNoFileBesideTheFoldersOfTheUser [
 		assert: (aHost childNamesOf: (GtLLocation root: 'downloads' path: ''))
 		equals: #('v1.1.84.zip').
 	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLLauncherExamples >> anInstallationLockSaysWhichVmHoldsIt [
+	"The Summary of an installation lock says whether it is held, by which VM and who spawned it; once released, that it is not held."
+
+	<gtExample>
+	| aController aLock anIdentity theRows |
+	aController := self installedImage imageController.
+	aLock := aController installationLock.
+	anIdentity := GtLProcessIdentity
+			pid: 4242
+			startTime: 'Tue Dec 29 10:00:02 2026'.
+	self
+		assert: (aLock
+				acquireFor: anIdentity
+				owner: aController lockOwner
+				ifStale: [ :anOwner | false ]).
+	theRows := Dictionary newFrom: aLock summaryRows.
+	self assert: (theRows at: 'Held') equals: 'yes'.
+	self
+		assert: (theRows at: 'VM')
+		equals: 'pid 4242 (started Tue Dec 29 10:00:02 2026)'.
+	self assert: (theRows at: 'Spawned by') equals: aController lockOwner fullName.
+	self assertView: #gtSummaryFor: of: aLock.
+	self assert: (aLock releaseFor: anIdentity).
+	theRows := Dictionary newFrom: aLock summaryRows.
+	self assert: (theRows at: 'Held') equals: 'no'.
+	^ aLock
 ]
 
 { #category : 'examples' }
@@ -386,7 +415,7 @@ GtLLauncherExamples >> launcherInstallsAgainWithoutDownloadingOrUnpacking [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-6 an install run again checks first: the download with the expected sha256 and the folder with the complete marker of the same unpack are satisfied and skipped'>
 	| aFirst anOperation |
-	aFirst := self launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource.
+	aFirst := self launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource.
 	anOperation := aFirst target environment runner
 			submit: (GtLExampleLauncherPlanner new planFor: (self installRequest: 'gt-1') on: aFirst target).
 	self assert: anOperation isDone description: [ anOperation summary ].
@@ -397,10 +426,10 @@ GtLLauncherExamples >> launcherInstallsAgainWithoutDownloadingOrUnpacking [
 ]
 
 { #category : 'examples' }
-GtLLauncherExamples >> launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource [
+GtLLauncherExamples >> launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource [
 	<gtExample>
 	<return: #GtLOperation>
-	<gtLRequirement: 'agent-workbench/rule-16 a launcher writes only its planner, its endpoint and its fact source: Install image runs the room check, the download, the live image check, the unpack under a marker and the record of the installation with the actions of the framework'>
+	<gtLRequirement: 'agent-workbench/rule-16 a launcher writes only its planner, its image controller and its fact source: Install image runs the room check, the download, the live image check, the unpack under a marker and the record of the installation with the actions of the framework'>
 	| anEnvironment aTarget anOperation aMarker |
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
@@ -437,50 +466,50 @@ GtLLauncherExamples >> launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSo
 { #category : 'examples - images' }
 GtLLauncherExamples >> launcherKillsOnlyAConfirmedImage [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-16 a launcher kills its image only by a confirmed identity, with the generic process endpoint'>
-	| aTarget anEnvironment anEndpoint anIdentity aKill aProcess |
+	<gtLRequirement: 'agent-workbench/rule-16 a launcher kills its image only by a confirmed identity, with the generic image controller'>
+	| aTarget anEnvironment aController anIdentity aKill aProcess |
 	aTarget := self installedImage.
 	anEnvironment := aTarget environment.
-	anEndpoint := aTarget imageEndpoint.
+	aController := aTarget imageController.
 	self
 		assert: (anEnvironment runner
-				submit: (self planOn: aTarget with: {GtLImageStartAction new})) isDone.
-	anIdentity := anEndpoint identity.
+				submit: (self planOn: aTarget with: {GtLStartImageAction new})) isDone.
+	anIdentity := aController identity.
 	aProcess := anEnvironment host processWithPid: anIdentity pid.
 	aKill := anEnvironment runner
 			submit: (self
 					planOn: aTarget
-					with: {GtLImageKillAction identity: anIdentity.
-							GtLImageWaitForExitAction identity: anIdentity}).
+					with: {GtLKillImageAction identity: anIdentity.
+							GtLWaitForImageExitAction identity: anIdentity}).
 	self assert: aKill isDone description: [ aKill summary ].
 	self assert: (aProcess signals includes: 'KILL').
-	self assert: anEndpoint identity isNil.
+	self assert: aController identity isNil.
 	self
-		assert: ([ anEndpoint kill: nil.
+		assert: ([ aController kill: nil.
 			nil ] on: Error do: [ :anError | anError messageText ])
 		equals: 'the image identity is not confirmed alive'.
 	^ aKill
 ]
 
 { #category : 'examples - images' }
-GtLLauncherExamples >> launcherStartsAndQuitsItsImageWithTheGenericEndpoint [
-	"The launcher's endpoint writes only where its image runs from and how it holds the identity: the start (with the installation lock), the refusal of a second image of the installation, the quit by TERM and the wait for the exit (which releases the lock) are the generic endpoint's."
+GtLLauncherExamples >> launcherStartsAndQuitsItsImageWithTheGenericController [
+	"The launcher's image controller writes only where its image runs from and how it holds the identity: the start (with the installation lock), the refusal of a second image of the installation, the quit by TERM and the wait for the exit (which releases the lock) are the generic image controller's."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-16 a launcher starts, refuses a second image of an installation, quits and waits for the exit of its image with the generic process endpoint of Gt4Llm-Operations-Images'>
-	| aTarget anEnvironment anEndpoint aStart anIdentity aRefusal aStop |
+	<gtLRequirement: 'agent-workbench/rule-16 a launcher starts, refuses a second image of an installation, quits and waits for the exit of its image with the generic image controller of Gt4Llm-Operations-Images'>
+	| aTarget anEnvironment aController aStart anIdentity aRefusal aStop |
 	aTarget := self installedImage.
 	anEnvironment := aTarget environment.
-	anEndpoint := aTarget imageEndpoint.
+	aController := aTarget imageController.
 	aStart := anEnvironment runner
-			submit: (self planOn: aTarget with: {GtLImageStartAction new}).
+			submit: (self planOn: aTarget with: {GtLStartImageAction new}).
 	self assert: aStart isDone description: [ aStart summary ].
-	anIdentity := anEndpoint identity.
-	self assert: anEndpoint isImageAlive.
-	self assert: (anEndpoint installationLock identity isSameProcessAs: anIdentity).
+	anIdentity := aController identity.
+	self assert: aController isImageAlive.
+	self assert: (aController installationLock identity isSameProcessAs: anIdentity).
 	self
-		assert: (anEndpoint installationLock namesOwner: anEndpoint installationFolder).
-	aRefusal := [ (GtLExampleLauncherEndpoint
+		assert: (aController installationLock namesOwner: aController installationFolder).
+	aRefusal := [ (GtLExampleLauncherImageController
 			folder: (GtLLocation root: 'images' path: 'gt-1')
 			environment: anEnvironment) checkNoLiveImage.
 		nil ] on: Error do: [ :anError | anError messageText ].
@@ -491,15 +520,15 @@ GtLLauncherExamples >> launcherStartsAndQuitsItsImageWithTheGenericEndpoint [
 	aStop := anEnvironment runner
 			submit: (self
 					planOn: aTarget
-					with: {GtLImageQuitAction identity: anIdentity reason: nil.
-							GtLImageWaitForExitAction identity: anIdentity}).
+					with: {GtLQuitImageAction identity: anIdentity reason: nil.
+							GtLWaitForImageExitAction identity: anIdentity}).
 	self assert: aStop isDone description: [ aStop summary ].
 	self
 		assert: aStop stepRuns first message
 		equals: 'sent TERM to ' , anIdentity printString.
 	self deny: (anIdentity isAliveIn: anEnvironment host processes).
-	self assert: anEndpoint identity isNil.
-	self assert: anEndpoint installationLock contents isNil.
+	self assert: aController identity isNil.
+	self assert: aController installationLock contents isNil.
 	^ aStop
 ]
 
@@ -563,7 +592,7 @@ GtLLauncherExamples >> theRoomCheckMeasuresTheVolumeOfTheImagesRoot [
 	<gtLRequirement: 'agent-workbench/rule-16 a location with an empty path is the folder of its root: the room check of an install measures the volume of the images root'>
 	| anOperation aHost theFolders |
 	anOperation := self
-			launcherInstallsAnImageWithItsOwnPlannerEndpointAndFactSource.
+			launcherInstallsAnImageWithItsOwnPlannerControllerAndFactSource.
 	aHost := anOperation environment host.
 	theFolders := (aHost calls
 			select: [ :each | (each at: 'intent') = 'freeSpace' ])

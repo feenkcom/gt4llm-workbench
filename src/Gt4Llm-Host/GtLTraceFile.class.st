@@ -1,7 +1,7 @@
 "
 I am a file or a folder that a step changed: its path and the kind of change (written, created, deleted, moved to a trash folder).
 
-{{gtClass:GtLAtomicFile}} and {{gtClass:GtLSafeDeletion}} add me to the record of the step that runs ({{gtClass:GtLCurrentStepRecord}}), and a consumer may add me for its own changes ({{gtMethod:GtLStepRecord>>#changedFile:by:}}).
+{{gtClass:GtLAtomicFile}} and {{gtClass:GtLSafeDeletion}} add me to the record of the step that runs ({{gtClass:GtLCurrentStepTrace}}), and a client may add me for its own changes ({{gtMethod:GtLStepTrace>>#changedFile:by:}}).
 "
 Class {
 	#name : 'GtLTraceFile',

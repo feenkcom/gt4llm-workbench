@@ -42,12 +42,9 @@ GtLImagePlayground >> evaluate: aString [
 GtLImagePlayground >> evaluate: aString thenDo: aBlock [
 	| anEvaluation |
 	source := aString.
-	anEvaluation := GtLImageEvaluation
-			workSession: workSession
-			source: aString
-			whenDone: aBlock.
+	anEvaluation := GtLImageEvaluation workSession: workSession source: aString.
 	results addFirst: anEvaluation.
-	anEvaluation start.
+	anEvaluation start then: aBlock.
 	^ anEvaluation
 ]
 
@@ -92,7 +89,7 @@ GtLImagePlayground >> printOn: aStream [
 	aStream
 		nextPutAll: 'Playground on ';
 		nextPutAll: workSession name;
-		nextPutAll: (workSession controlChannel
+		nextPutAll: (workSession imageController controlChannel
 				ifNil: [ ' (no control channel)' ]
 				ifNotNil: [ :aChannel | ' (control channel ' , aChannel port printString , ')' ])
 ]

@@ -29,6 +29,6 @@ GtLPrepareAgentFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLPrepareAgentFolderAction >> performIn: aStep [
-	^ (self workSessionIn: aStep) prepareAgentFolder: aStep
+GtLPrepareAgentFolderAction >> performIn: aContext [
+	^ (self workSessionIn: aContext) prepareAgentFolder: aContext
 ]

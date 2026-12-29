@@ -69,23 +69,23 @@ GtLWorkbenchAgentImageSourceExamples >> buildStepOf: anOperation [
 GtLWorkbenchAgentImageSourceExamples >> cancelledLocalBuildStopsTheInstallerAndItsChildren [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 the step shows the installer stage; cancel stops the installer and its children (the build VM) and ends as cancelled, even though the stopped wrapper writes exit code 143, and leaves no exit file; the half-built folder (seed image and VM already there) is Incomplete, not Stopped'>
-	| aWorkbench aProcessService aWaiter anOperation aBuildStep anInstallation anExitFile |
+	| aWorkbench aProcessService aPoller anOperation aBuildStep anInstallation anExitFile |
 	aWorkbench := self memoryWorkbenchWithInstaller: #hangs.
-	aProcessService := aWorkbench environment host processes.
-	aWaiter := GtLWaiter new
+	aProcessService := aWorkbench system host processes.
+	aPoller := GtLConditionPoller new
 			pollInterval: 20 milliSeconds;
 			yourself.
-	aWorkbench environment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: aWaiter.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: aPoller.
 	anOperation := aWorkbench create: (self localBuildRequestIn: aWorkbench).
 	self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ anOperation steps anySatisfy: [ :each | each label beginsWith: 'Build image' ] ]
 				timeout: self conditionTimeout).
 	aBuildStep := self buildStepOf: anOperation.
 	[ self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ aBuildStep message notNil
 						and: [ (aBuildStep message includesSubstring: 'Building Glamorous Toolkit')
 								and: [ (aProcessService processesOfKind: #buildVm) size = 1
@@ -95,11 +95,11 @@ GtLWorkbenchAgentImageSourceExamples >> cancelledLocalBuildStopsTheInstallerAndI
 		ensure: [ anOperation workSession cancel ].
 	anExitFile := anOperation workSession directory / 'logs' / 'local-build.exit'.
 	self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ anOperation isEnded
 						and: [ (aProcessService processesOfKind: #long) isEmpty
 								and: [ (aProcessService processesOfKind: #buildVm) isEmpty
-										and: [ anExitFile exists not and: [ anOperation workSession facts notNil ] ] ] ] ]
+										and: [ anExitFile exists not and: [ anOperation workSession latestProbe notNil ] ] ] ] ]
 				timeout: self conditionTimeout).
 	self assert: anOperation isCancelled description: [ anOperation summary ].
 	anInstallation := anOperation workSession installation.
@@ -136,7 +136,7 @@ GtLWorkbenchAgentImageSourceExamples >> copiedWorkSession [
 		equals: 'copied from this source into '
 				, anOperation workSession installation directory fullName.
 	self
-		assert: (aWorkbench environment host processes commands
+		assert: (aWorkbench system host processes commands
 				select: [ :each | each executable = '/bin/cp' and: [ each arguments first = '-c' ] ])
 				size
 		equals: 1.
@@ -222,7 +222,8 @@ GtLWorkbenchAgentImageSourceExamples >> copyOfTheWorkbenchImageCopiesItsSavedFil
 		assert: (theTexts
 				noneSatisfy: [ :each | each includesSubstring: 'running workbench image' ]).
 	self
-		assert: (aRequest draftSpec imageSource formCaption includesSubstring: 'last saved files').
+		assert: (aRequest draftSpec imageSource formCaption
+				includesSubstring: 'last saved files').
 	aSource := GtLCopyInstallationImageSource new.
 	self
 		assert: {aSource isWorkbenchImageFolder: aFolder fullName , '/.'.
@@ -231,7 +232,7 @@ GtLWorkbenchAgentImageSourceExamples >> copyOfTheWorkbenchImageCopiesItsSavedFil
 		equals: {true.
 				true.
 				false}.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aDirectory := GtLFakeWorkbenchProcesses
 			createInstallationIn: (aWorkbench layout root / 'gt-current') ensureCreateDirectory.
 	theProblems := OrderedCollection new.
@@ -324,13 +325,13 @@ GtLWorkbenchAgentImageSourceExamples >> diskWorkbenchIn: aDirectory [
 	| aWorkbench |
 	aWorkbench := GtLWorkbench
 			root: aDirectory / 'workbench'
-			environment: (GtLWorkbenchExamples new
+			system: (GtLWorkbenchExamples new
 					fakeEnvironmentWithHome: (aDirectory / 'home') ensureCreateDirectory).
 	aWorkbench settings
-		agentLaunchTimeout: 1 second;
-		imageStartTimeout: 2 seconds;
-		channelTimeout: 300 milliSeconds;
-		bedrockAwsRegion: 'eu-central-1'.
+		at: #agentLaunchTimeout put: 1 second;
+		at: #imageStartTimeout put: 2 seconds;
+		at: #channelTimeout put: 300 milliSeconds;
+		at: #bedrockAwsRegion put: 'eu-central-1'.
 	^ aWorkbench
 ]
 
@@ -377,7 +378,7 @@ GtLWorkbenchAgentImageSourceExamples >> failedLocalBuildNamesTheInstallerStage [
 		assert: anOperation workSession status state
 		equals: GtLWorkSessionState incomplete.
 	self
-		assert: (aWorkbench environment host processes processesOfKind: #buildVm) isEmpty.
+		assert: (aWorkbench system host processes processesOfKind: #buildVm) isEmpty.
 	^ anOperation
 ]
 
@@ -415,7 +416,7 @@ GtLWorkbenchAgentImageSourceExamples >> localBuildProblemsBeforeCreate [
 	<gtLRequirement: 'agent-workbench/rule-5 agent-workbench/request-1.11 disk space, a missing installer and an unknown version are problems before Create; Create is refused and makes no folder'>
 	| aWorkbench aRequest theTexts anOperation |
 	aWorkbench := self memoryWorkbenchWithInstaller: #builds.
-	aWorkbench environment host freeBytes: 1024 * 1024 * 1024.
+	aWorkbench system host freeBytes: 1024 * 1024 * 1024.
 	aRequest := self localBuildRequestIn: aWorkbench.
 	aRequest draftSpec imageSource
 		buildVersion: 'v1.2';
@@ -452,9 +453,9 @@ GtLWorkbenchAgentImageSourceExamples >> localBuiltWorkSession [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	self
-		assert: aWorkbench environment host processes downloadProgram urls asArray
+		assert: aWorkbench system host processes downloadProgram urls asArray
 		equals: #('https://github.com/feenkcom/gtoolkit-maestro-rs/releases/download/v0.214.0/gt-installer-aarch64-apple-darwin.sha256' 'https://github.com/feenkcom/gtoolkit-maestro-rs/releases/download/v0.214.0/gt-installer-aarch64-apple-darwin').
-	anInstallerCommand := aWorkbench environment host processes commands
+	anInstallerCommand := aWorkbench system host processes commands
 			detect: [ :each | each arguments includes: 'local-build' ].
 	self
 		assert: anInstallerCommand arguments
@@ -503,7 +504,7 @@ GtLWorkbenchAgentImageSourceExamples >> memoryCopyRequestIn: aWorkbench [
 GtLWorkbenchAgentImageSourceExamples >> memoryWorkbenchWithInstaller: aBehavior [
 	| aWorkbench |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		addProgram: (GtLFakeInstallerProgram behavior: aBehavior).
 	^ aWorkbench
 ]
@@ -578,8 +579,8 @@ GtLWorkbenchAgentImageSourceExamples >> refreshedCopyKeepsAgentFolderAndDescript
 	| aWorkbench aWorkSession anId theConversationCount anAgentDirectory anOperation |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := self stoppedCopyIn: aWorkbench.
-	anId := aWorkSession descriptor id.
-	theConversationCount := aWorkSession conversations size.
+	anId := aWorkSession descriptorFile descriptor id.
+	theConversationCount := aWorkSession agent conversations size.
 	anAgentDirectory := aWorkSession agentFolder directory.
 	anOperation := aWorkSession refreshImage.
 	self assert: anOperation isDone description: [ anOperation summary ].
@@ -597,7 +598,7 @@ GtLWorkbenchAgentImageSourceExamples >> refreshedCopyKeepsAgentFolderAndDescript
 	self assert: aWorkbench layout trashDirectory children isEmpty.
 	self assert: anAgentDirectory exists.
 	self assert: aWorkSession agentFolder directory equals: anAgentDirectory.
-	self assert: aWorkSession conversations size equals: theConversationCount.
+	self assert: aWorkSession agent conversations size equals: theConversationCount.
 	self assert: theConversationCount equals: 1.
 	self
 		assert: (GtLWorkSessionDescriptor readFromDirectory: aWorkSession directory) id
@@ -620,7 +621,7 @@ GtLWorkbenchAgentImageSourceExamples >> releaseDownloadedOnce [
 							title: aTitle;
 							yourself) ].
 	self assert: (theOperations allSatisfy: [ :each | each isDone ]).
-	aDownloader := aWorkbench environment host processes downloadProgram.
+	aDownloader := aWorkbench system host processes downloadProgram.
 	self
 		assert: aDownloader urls asArray
 		equals: {((GtLReleaseImageSource tag: 'v1.1.721') assetUrlIn: aWorkbench) , '.sha256'.
@@ -722,21 +723,23 @@ GtLWorkbenchAgentImageSourceExamples >> terminatedLongCommandLeavesNoGrandchildr
 					executable: '/bin/sh'
 					arguments: #('-c' '/bin/sleep 61 & /bin/sleep 62'))
 			exitCodeFile: aDirectory / 'tree.exit'.
-	(GtLWaiter new
+	(GtLConditionPoller new
 		pollInterval: 20 milliSeconds;
-		waitUntil: [ (aProcessService descendantsOf: anIdentity pid) size >= 3 ]
+		waitUntil: [ (aProcessService
+					descendantsOf: anIdentity pid
+					in: aProcessService processListing) size >= 3 ]
 			timeout: 3 seconds)
 		ifFalse: [ self error: 'the shells did not start their sleeps' ].
 	theTree := aProcessService treeOf: anIdentity.
 	self assert: theTree size >= 4.
 	aProcessService
 		terminate: anIdentity
-		waiter: (GtLWaiter new
+		poller: (GtLConditionPoller new
 				pollInterval: 20 milliSeconds;
 				yourself)
 		timeout: 2 seconds.
 	self
-		assert: (GtLWaiter new
+		assert: (GtLConditionPoller new
 				pollInterval: 20 milliSeconds;
 				waitUntil: [ theTree noneSatisfy: [ :each | each isAliveIn: aProcessService ] ]
 					timeout: 2 seconds) ]
@@ -769,13 +772,12 @@ GtLWorkbenchAgentImageSourceExamples >> timedOutLocalBuildStopsTheInstaller [
 	<gtLRequirement: 'agent-workbench/rule-7 a step that fails stops the children it still owns (a hanging installer and its build VM), not only cancel'>
 	| aWorkbench aRequest anOperation aProcessService |
 	aWorkbench := self memoryWorkbenchWithInstaller: #hangs.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aRequest := self localBuildRequestIn: aWorkbench.
 	aRequest draftSpec imageSource timeout: 1 minute.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isFailed.
-	self
-		assert: (anOperation reason includesSubstring: 'did not end within').
+	self assert: (anOperation reason includesSubstring: 'did not end within').
 	self assert: (aProcessService processesOfKind: #long) isEmpty.
 	self assert: (aProcessService processesOfKind: #buildVm) isEmpty.
 	^ anOperation

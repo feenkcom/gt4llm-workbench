@@ -88,7 +88,7 @@ GtLWorkSessionActionPlanElement >> newStepRow: aStep at: anIndex [
 		ifNotNil: [ :anIntent | 
 			aText
 				append: String cr asRopedText;
-				append: (anIntent asRopedText foreground: Color gray) ].
+				append: (anIntent asRopedText foreground: GtLTextStyles hintColor) ].
 	^ self newText: aText
 ]
 

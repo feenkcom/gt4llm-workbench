@@ -88,7 +88,7 @@ GtLAgentToolCallElement >> newStatus [
 				ifNotNil: [ :aDuration | toolCall statusText , ' · ' , aDuration totalSeconds rounded printString , ' s' ])
 		foreground: (toolCall isFailed
 				ifTrue: [ Color red darker ]
-				ifFalse: [ Color gray ])) id: #toolStatus
+				ifFalse: [ GtLTextStyles hintColor ])) id: #toolStatus
 ]
 
 { #category : 'accessing' }
@@ -114,6 +114,6 @@ GtLAgentToolCallElement >> toolCall: aToolCall [
 	aToolCall isServedByTheAgentImage
 		ifTrue: [ self addChild: self newInTheImageButton ].
 	self
-		addChildren: {self newLabel: aToolCall summary foreground: Color darkGray.
+		addChildren: {self newLabel: aToolCall summary foreground: GtLTextStyles detailColor.
 				self newStatus}
 ]

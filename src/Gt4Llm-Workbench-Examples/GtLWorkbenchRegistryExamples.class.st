@@ -1,5 +1,5 @@
 "
-I test the operation registry: the one list of operation kinds that the status, the gates, the menus, the toolbar and the queue all read.
+I test the operation registry: the one list of operation kinds that the status, the gates, the menus, the toolbar and the submissions all read.
 
 Kinds are class-side methods of {{gtClass:GtLOperationKind}} with the pragma {{gtPragma:gtLWorkbenchOperationKind:}}, collected by {{gtClass:GtLOperationRegistry}}; each kind owns its states, its conditions, its typed planner and its default arguments. The examples run on a created work session of a memory workbench and cover:
 - the kinds are declared by the pragma ({{gtMethod:GtLWorkbenchRegistryExamples>>#registryKindsAreDeclaredByPragma}})
@@ -127,13 +127,13 @@ GtLWorkbenchRegistryExamples >> aConditionRefusesWithItsReason [
 	| aWorkSession aStatus aKind |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aStatus := aWorkSession status.
-	aKind := aWorkSession workbench registry kindAt: #launchAgent.
+	aKind := aWorkSession workbench registry kindAt: #newConversation.
 	self
 		assert: (aKind conditions collect: [ :each | each label ]) asArray
 		equals: #('the work session has an agent' 'no agent run is alive').
 	self assert: (aKind refusalReasonIn: aStatus) equals: 'an agent run is alive'.
 	self
-		assert: (aStatus refusalReasonFor: #launchAgent)
+		assert: (aStatus refusalReasonFor: #newConversation)
 		equals: 'an agent run is alive'.
 	self assert: (aStatus refusalReasonFor: #stopAgent) isNil.
 	self
@@ -210,7 +210,7 @@ GtLWorkbenchRegistryExamples >> gatesOnlyForImplementedOperations [
 				includes: #refreshImage).
 	self
 		assert: ((GtLWorkSessionState running allowedOperationsIn: aRegistry)
-				includesAll: #(#openWorld #closeWorlds)).
+				includesAll: #(#openAGtWindow #closeWorlds)).
 	self
 		assert: (aRegistry gatedKinds allSatisfy: [ :each | each plannerClass notNil ]).
 	^ aRegistry
@@ -227,18 +227,18 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 			collect: [ :each | each key ].
 	self
 		assert: theKeys asArray
-		equals: #(#launchAgent #resumeAgent #continueFromStopped #answerPermission #changeCodePolicy).
+		equals: #(#newConversation #continueConversation #startAndContinue #answerAgent #changeCodePolicy).
 	self
-		assert: ((aRegistry kindAt: #launchAgent) defaultArgumentsFor: aWorkSession)
+		assert: ((aRegistry kindAt: #newConversation) defaultArgumentsFor: aWorkSession)
 				isContinuation not.
 	self
-		assert: ((aRegistry kindAt: #resumeAgent) defaultArgumentsFor: aWorkSession)
+		assert: ((aRegistry kindAt: #continueConversation) defaultArgumentsFor: aWorkSession)
 				isContinuation.
 	self
-		assert: ((aRegistry kindAt: #continueFromStopped) defaultArgumentsFor: aWorkSession)
+		assert: ((aRegistry kindAt: #startAndContinue) defaultArgumentsFor: aWorkSession)
 				isContinuation.
 	self
-		assert: ((aRegistry kindAt: #answerPermission) defaultArgumentsFor: aWorkSession) isNil.
+		assert: ((aRegistry kindAt: #answerAgent) defaultArgumentsFor: aWorkSession) isNil.
 	^ aRegistry
 ]
 

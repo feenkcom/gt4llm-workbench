@@ -1,7 +1,7 @@
 "
-I am the port plan of session.json: the port range of each kind of service, and the ports in them that other work sessions or the workbench tools claim.
+I am the port plan of session.json: the port range of each kind of service, and the ports in them that other work sessions or the workbench MCP tools claim.
 
-The workbench image writes me at each Reserve ports. When a service's requested port is taken, the agent image falls back to the ports of the service's range that I do not avoid ({{gtMethod:GtLPortPlan>>#candidatePortsForKind:}}, as {{gtMethod:GtLStartupRun>>#fallbackPortsFor:}} asks); a kind I do not name takes the range other. A descriptor without me has no fallback. I keep the keys a newer workbench writes.
+The workbench image writes me at each Reserve ports. When a service's requested port is taken, the agent image falls back to the ports of the service's range that I do not avoid ({{gtMethod:GtLPortPlan>>#candidatePortsForKind:}}, as {{gtMethod:GtLAgentImageStartup>>#fallbackPortsFor:}} asks); a kind I do not name takes the range other. A descriptor without me has no fallback. I keep the keys a newer workbench writes.
 "
 Class {
 	#name : 'GtLPortPlan',
@@ -61,7 +61,7 @@ GtLPortPlan >> gtPlanFor: aView [
 		column: 'Range'
 			text: [ :each | each value first printString , '-' , each value last printString ]
 			width: 100;
-		column: 'Avoided: other work sessions or the workbench tools claim them'
+		column: 'Avoided: other work sessions or the workbench MCP tools claim them'
 			text: [ :each | 
 				' '
 					join: ((avoid

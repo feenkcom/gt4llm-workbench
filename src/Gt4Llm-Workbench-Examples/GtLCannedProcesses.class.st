@@ -17,7 +17,7 @@ Class {
 { #category : 'running' }
 GtLCannedProcesses >> basicRun: aCommand [
 	self commands add: aCommand.
-	^ GtLProcessResult
+	^ GtLCommandResult
 		exitCode: 0
 		output: (self cannedOutputOf: aCommand)
 		errorOutput: ''

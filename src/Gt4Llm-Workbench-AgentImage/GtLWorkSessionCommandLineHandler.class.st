@@ -1,7 +1,7 @@
 "
 I start an agent image whose workbench code is already in the image from the command line.
 
-The command is `GlamorousToolkit-cli <image> gtWorkSession --descriptor=<session.json> [--<service>Port=<port>]`. I run its startup as the startup script does, but with the default heartbeat period ({{gtMethod:GtLStartupRun class>>#runFromDescriptorFile:portOverrides:}}) and with the ports the options give for the services. An error is appended to logs/bootstrap-error.log of the session folder.
+The command is `GlamorousToolkit-cli <image> gtWorkSession --descriptor=<session.json> [--<service>Port=<port>]`. I run its startup as the startup script does, but with the default heartbeat period ({{gtMethod:GtLAgentImageStartup class>>#runFromDescriptorFile:portOverrides:}}) and with the ports the options give for the services. An error is appended to logs/bootstrap-error.log of the session folder.
 "
 Class {
 	#name : 'GtLWorkSessionCommandLineHandler',
@@ -25,7 +25,7 @@ GtLWorkSessionCommandLineHandler class >> description [
 GtLWorkSessionCommandLineHandler >> activate [
 	| aFile |
 	aFile := (self optionAt: 'descriptor') asFileReference.
-	[ GtLStartupRun runFromDescriptorFile: aFile portOverrides: self portOverrides ]
+	[ GtLAgentImageStartup runFromDescriptorFile: aFile portOverrides: self portOverrides ]
 		on: Error
 		do: [ :anError | 
 			(aFile parent / 'logs' / 'bootstrap-error.log') ensureCreateFile

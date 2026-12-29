@@ -46,7 +46,7 @@ GtLWorkbenchExamples >> brokenDescriptorIsAProblemRow [
 { #category : 'profiles' }
 GtLWorkbenchExamples >> builtInProfiles [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 built-in profiles by pragma; New session starts from the local build, quick start from the release'>
+	<gtLRequirement: 'agent-workbench/request-1.11 built-in profiles by pragma; the first is the local build; New session and launchWorkSession start from the quick-start profile, a release'>
 	| theProfiles aWorkbench |
 	theProfiles := GtLWorkbenchProfile builtIns.
 	self
@@ -64,10 +64,10 @@ GtLWorkbenchExamples >> builtInProfiles [
 								includes: each template imageSource formChoice ] ]).
 	aWorkbench := GtLWorkbench
 			root: FileSystem memory / 'workbench'
-			environment: (self fakeEnvironmentWithHome: FileSystem memory / 'home').
+			system: (self fakeEnvironmentWithHome: FileSystem memory / 'home').
 	self
 		assert: aWorkbench newRequest profile name
-		equals: 'GT local build + Claude in Terminal'.
+		equals: 'GT release + Claude in Terminal'.
 	self
 		assert: aWorkbench quickStartProfile name
 		equals: 'GT release + Claude in Terminal'.
@@ -78,16 +78,16 @@ GtLWorkbenchExamples >> builtInProfiles [
 GtLWorkbenchExamples >> cancelStopsTheChildProcess [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 agent-workbench/client-3.8 cancel stops the child processes of the running step'>
-	| aWorkbench anOperation aProcessService aWaiter |
+	| aWorkbench anOperation aProcessService aPoller |
 	aWorkbench := self memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService longBehavior: #hangs.
-	aWaiter := GtLWaiter new
+	aPoller := GtLConditionPoller new
 			pollInterval: 20 milliSeconds;
 			yourself.
-	aWorkbench environment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: aWaiter.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: aPoller.
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
@@ -95,10 +95,13 @@ GtLWorkbenchExamples >> cancelStopsTheChildProcess [
 					title: 'Cancel me';
 					yourself).
 	[ self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ (aProcessService processesOfKind: #long) notEmpty ]
 				timeout: 3 seconds) ] ensure: [ anOperation workSession cancel ].
-	self assert: (aWaiter waitUntil: [ anOperation isEnded and: [ anOperation isEndTold ] ] timeout: 3 seconds).
+	self
+		assert: (aPoller
+				waitUntil: [ anOperation isEnded and: [ anOperation isEndSettled ] ]
+				timeout: 3 seconds).
 	self assert: anOperation isCancelled.
 	self assert: (aProcessService processesOfKind: #long) isEmpty.
 	self assert: anOperation workSession isBusy not.
@@ -109,8 +112,18 @@ GtLWorkbenchExamples >> cancelStopsTheChildProcess [
 GtLWorkbenchExamples >> commandLineOf: aWorkSession [
 	"The line of the current run's wrapper script that starts the agent."
 
-	^ (aWorkSession fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh')
+	^ (aWorkSession
+		fileNamed: 'launch-' , aWorkSession agent currentRun launchId , '.sh')
 		contents lines detect: [ :each | each beginsWith: 'exec ' ]
+]
+
+{ #category : 'work sessions' }
+GtLWorkbenchExamples >> confirmedRunOf: aKindKey in: aWorkSession [
+	"Submits the plan of aWorkSession's menu item of aKindKey with the digest of that plan, as the Run of a plan shown does (GtLWorkSessionMenuItem>>#confirm:): the confirmation of a destructive kind such as Kill. Answers the operation."
+
+	| anItem |
+	anItem := aWorkSession menuItems detect: [ :each | each key = aKindKey ].
+	^ anItem confirm: anItem plan
 ]
 
 { #category : 'status' }
@@ -119,7 +132,7 @@ GtLWorkbenchExamples >> crashedImageWithLiveAgent [
 	<gtLRequirement: 'agent-workbench/client-7.1 state table: image down, agent alive'>
 	| aWorkSession |
 	aWorkSession := self createdWorkSession.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	self
 		assert: aWorkSession status state
@@ -142,12 +155,14 @@ GtLWorkbenchExamples >> createdWorkSession [
 	aWorkSession := anOperation workSession.
 	self assert: aWorkSession name equals: 'session-0001'.
 	self assert: (aWorkSession fileNamed: 'session.json') exists.
-	self assert: aWorkSession controlChannel isVerified.
-	self assert: aWorkSession currentRun outcome kind equals: #started.
+	self assert: aWorkSession imageController controlChannel isVerified.
+	self assert: aWorkSession agent currentRun outcome kind equals: #started.
 	self assert: (aWorkSession agentFolder directory / 'CLAUDE.md') exists.
 	self
-		assert: (aWorkSession mcpConfigurationFileOf: aWorkSession currentRun) exists.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
+		assert: (aWorkSession mcpConfigurationFileOf: aWorkSession agent currentRun) exists.
+	self
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
+		equals: #('mcp').
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self assert: aWorkSession status agentState equals: #working.
 	^ aWorkSession
@@ -185,20 +200,20 @@ GtLWorkbenchExamples >> failedLaunch [
 	<gtLRequirement: 'agent-workbench/rule-9 failed launch: no pid file is a failure with an explanation, not a running agent; a failed launch keeps its outcome on its run but never becomes the current run'>
 	| aRequest anOperation aWorkSession |
 	aRequest := self request.
-	aRequest workbench environment host processes agentBehavior: #noPidFile.
+	aRequest workbench system host processes agentBehavior: #noPidFile.
 	anOperation := aRequest workbench create: aRequest.
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Wait for the agent process'.
 	self assert: (anOperation summary includesSubstring: 'Automation').
 	aWorkSession := anOperation workSession.
-	self assert: aWorkSession currentRun isNil.
-	self assert: aWorkSession latestRun outcome kind equals: #timedOut.
+	self assert: aWorkSession agent currentRun isNil.
+	self assert: aWorkSession agent latestRun outcome kind equals: #timedOut.
 	self
-		assert: aWorkSession latestRun failedStep
+		assert: aWorkSession agent latestRun failedStep
 		equals: 'Wait for the agent process'.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self assert: aWorkSession status agentState equals: #launchFailed.
-	self assert: (aWorkSession status allows: #resumeAgent) not.
+	self assert: (aWorkSession status allows: #continueConversation) not.
 	^ anOperation
 ]
 
@@ -217,13 +232,13 @@ GtLWorkbenchExamples >> fakeEnvironmentWithHome: aHomeDirectory host: aHost [
 	theProcesses := aHost processes.
 	theProcesses fileSystem: aHomeDirectory fileSystem.
 	aClock := GtLFakeClock new.
-	^ GtLWorkbenchEnvironment new
+	^ GtLWorkbenchSystem new
 		portProbe: (GtLFakePortProbe processes: theProcesses);
 		channelConnector: (GtLFakeChannelConnector processes: theProcesses);
 		clock: aClock;
-		waiter: (GtLFakeWaiter clock: aClock);
+		poller: (GtLFakeConditionPoller clock: aClock);
 		idGenerator: GtLSequentialIdGenerator new;
-		scheduler: GtLSynchronousScheduler new;
+		scheduler: GtLInlineScheduler new;
 		packageExporter: GtLFakePackageExporter new;
 		workbenchImageGtBase: GtLWorkbenchImageGtBase unknown;
 		host: aHost;
@@ -348,14 +363,14 @@ GtLWorkbenchExamples >> memoryWorkbenchAt: aRootName environment: anEnvironment 
 	| aWorkbench |
 	aWorkbench := GtLWorkbench
 			root: anEnvironment agentHome fileSystem / aRootName
-			environment: anEnvironment.
+			system: anEnvironment.
 	aWorkbench lepiterDatabase: LeDatabase new.
 	aWorkbench settings
-		agentLaunchTimeout: 1 second;
-		imageStartTimeout: 2 seconds;
-		channelTimeout: 300 milliSeconds;
-		bedrockAwsRegion: 'eu-central-1';
-		setupTypesOf: GtLClaudeCodeAgentKind put: #(#bedrock #none).
+		at: #agentLaunchTimeout put: 1 second;
+		at: #imageStartTimeout put: 2 seconds;
+		at: #channelTimeout put: 300 milliSeconds;
+		at: #bedrockAwsRegion put: 'eu-central-1';
+		at: GtLClaudeCodeAgentKind setupTypesSettingKey put: #(#bedrock #none).
 	aWorkbench addProfile: self fakeProfile.
 	^ aWorkbench
 ]
@@ -367,10 +382,10 @@ GtLWorkbenchExamples >> memoryWorkbenchWithSettings: aDictionary [
 	| aFileSystem aRoot |
 	aFileSystem := FileSystem memory.
 	aRoot := (aFileSystem / 'workbench') ensureCreateDirectory.
-	(GtLAtomicFile on: aRoot / 'settings.json') writeJson: aDictionary.
+	GtLCanonicalJson write: aDictionary toFile: aRoot / 'settings.json'.
 	^ GtLWorkbench
 		root: aRoot
-		environment: (self fakeEnvironmentWithHome: (aFileSystem / 'home') ensureCreateDirectory)
+		system: (self fakeEnvironmentWithHome: (aFileSystem / 'home') ensureCreateDirectory)
 ]
 
 { #category : 'fixtures' }
@@ -454,7 +469,7 @@ GtLWorkbenchExamples >> secondWorkbenchImageOn: aWorkbench [
 
 	^ GtLWorkbench
 		root: aWorkbench layout root
-		environment: (aWorkbench environment copy
+		system: (aWorkbench system copy
 				vmSessionId: 'vm-second';
 				yourself)
 ]
@@ -467,9 +482,7 @@ GtLWorkbenchExamples >> secondWorkbenchImageOnTheSameRootIsReadOnly [
 	aWorkSession := self createdWorkSession.
 	aFirst := aWorkSession workbench.
 	self assert: aFirst lease acquire.
-	aSecond := GtLWorkbench
-			root: aFirst layout root
-			environment: aFirst environment.
+	aSecond := GtLWorkbench root: aFirst layout root system: aFirst system.
 	self assert: aSecond lease acquire not.
 	self assert: aSecond isReadOnly.
 	aSecond refresh.
@@ -477,8 +490,8 @@ GtLWorkbenchExamples >> secondWorkbenchImageOnTheSameRootIsReadOnly [
 	self assert: aScanned toolbarMenuItems isEmpty.
 	self assert: aScanned stopImage isRefused.
 	self
-		assert: (aScanned queue lastOperation refusalReason
-				includesSubstring: 'another GT image manages these sessions').
+		assert: (aScanned submissions lastOperation refusalReason
+				includesSubstring: 'another GT image manages these work sessions').
 	aCreate := aSecond
 			create: ((GtLWorkSessionRequest
 					workbench: aSecond
@@ -498,7 +511,7 @@ GtLWorkbenchExamples >> startedSecondMcpServer [
 	<gtLRequirement: 'agent-workbench/request-1.8 another MCP server in a running image; it is in the spec, so a restart starts it again'>
 	| aWorkSession anOperation aService aDescriptor |
 	aWorkSession := self createdWorkSession.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: 8302
 		toEvaluationsIncluding: 'startAddedServiceNamed: ''mcp-2'''.
 	anOperation := aWorkSession startMcpServer.
@@ -523,8 +536,8 @@ GtLWorkbenchExamples >> stoppedWorkSession [
 	<gtLRequirement: 'agent-workbench/client-6.6 agent-workbench/client-5.1 stop agent, then stop image through the control channel'>
 	| aWorkSession aProcessService aChannel |
 	aWorkSession := self createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	aChannel := aWorkSession controlChannel.
+	aProcessService := aWorkSession system host processes.
+	aChannel := aWorkSession imageController controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	self assert: (aProcessService processesOfKind: #agent) isEmpty.
 	self assert: aWorkSession stopImage isDone.
@@ -556,8 +569,8 @@ GtLWorkbenchExamples >> unresponsiveImage [
 	| aWorkSession |
 	aWorkSession := self stoppedWorkSession.
 	self assert: (aWorkSession submitOperation: #startImage) isDone.
-	(aWorkSession environment host processes processes
-		detect: [ :each | each identity isSameProcessAs: aWorkSession imageIdentity ])
+	(aWorkSession system host processes processes
+		detect: [ :each | each identity isSameProcessAs: aWorkSession imageController identity ])
 		beHanging.
 	aWorkSession imageController replaceChannelWith: nil.
 	aWorkSession workbench monitor probeAll.
@@ -578,7 +591,7 @@ GtLWorkbenchExamples >> usersFolderIn: aWorkbench files: aDictionary [
 			| aFile |
 			aFile := aFolder resolveString: aPath.
 			aFile parent ensureCreateDirectory.
-			(GtLAtomicFile on: aFile) writeJson: aJson ].
+			GtLCanonicalJson write: aJson toFile: aFile ].
 	^ aFolder
 ]
 
@@ -600,7 +613,7 @@ GtLWorkbenchExamples >> workSessionWithConversation [
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	aWorkSession workbench monitor tick.
@@ -614,8 +627,8 @@ GtLWorkbenchExamples >> writeHookRecord: anEventName of: aWorkSession data: aDic
 
 	| aFile |
 	aFile := aWorkSession workbench layout registryDirectory ensureCreateDirectory
-			/ (aWorkSession currentRun launchId , '.' , anEventName , '.'
+			/ (aWorkSession agent currentRun launchId , '.' , anEventName , '.'
 					, aWorkSession now asUnixTime printString , '-42.json').
-	(GtLAtomicFile on: aFile) writeJson: aDictionary.
+	GtLCanonicalJson write: aDictionary toFile: aFile.
 	^ aFile
 ]

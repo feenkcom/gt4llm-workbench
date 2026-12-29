@@ -1,14 +1,14 @@
 "
-I am the operating system the image runs on, seen as a set of services.
+I am the operating system the image runs on, seen as a set of services: the workbench's OS layer.
 
-Code that starts processes, runs commands or changes files asks me for an intent (start a detached process, unpack an archive, replace a file) and never builds a native command itself, so the same code runs on every system and a plan can show what a step will do. My services render each intent for my system: {{gtMethod:GtLHost>>#processes}} ({{gtClass:GtLProcessService}}), {{gtMethod:GtLHost>>#files}} ({{gtClass:GtLFileService}}), {{gtMethod:GtLHost>>#shell}} ({{gtClass:GtLShellDialect}}), terminals, layout ({{gtClass:GtLInstallationLayout}}), account ({{gtClass:GtLAccountService}}), ports ({{gtClass:GtLPortProbe}}) and agents ({{gtClass:GtLAgentConventions}}). Simple file changes I make myself, on a file or on a location, a named root and a path ({{gtMethod:GtLHost>>#fileAt:}}, {{gtMethod:GtLHost>>#write:to:}}, {{gtMethod:GtLHost>>#rename:to:}}, {{gtMethod:GtLHost>>#deleteTree:}}).
+Code that starts processes, runs commands or changes files asks me for an intent (start a detached process, unpack an archive, replace a file) and never builds a native command itself, so the same code runs on every system, a plan can show a step before it runs, and an example puts a fake system in my place. My services render the intents for my system: {{gtMethod:GtLHost>>#processes}}, {{gtMethod:GtLHost>>#files}}, {{gtMethod:GtLHost>>#shell}}, {{gtMethod:GtLHost>>#layout}}, {{gtMethod:GtLHost>>#account}} and {{gtMethod:GtLHost>>#ports}}; simple file changes I make myself ({{gtMethod:GtLHost>>#write:to:}}, {{gtMethod:GtLHost>>#rename:to:}}, {{gtMethod:GtLHost>>#deleteTree:}}).
 
 The rules a caller relies on:
-- One rule refuses what my system has not built ({{gtMethod:GtLHost>>#refusalFor:}}): each intent needs a capability, and without it the text names the intent, my system and the capability, such as ""Starting an image is not built for Windows yet: it needs process identity, detaching and tree termination"". A consumer adds its own intents and capabilities in class-side methods of mine marked `<gtlHostIntents>` and `<gtlHostCapabilities>`.
-- Every change goes through one gate, {{gtMethod:GtLHost>>#change:do:}}: my read-only copy ({{gtMethod:GtLHost>>#asReadOnly}}, for planning, checks and previews) refuses it with {{gtClass:GtLSideEffectWhilePlanning}}, and an intent my system has not built is refused with {{gtClass:GtLHostRefusal}}.
-- {{gtMethod:GtLHost>>#canonicalKeyOf:}} gives two spellings of one folder one key, its real path, case-folded where the file system is not case sensitive, also before the folder exists.
+- every change goes through one gate, {{gtMethod:GtLHost>>#change:do:}}; my read-only copy ({{gtMethod:GtLHost>>#asReadOnly}}) refuses it with {{gtClass:GtLReadOnlyHostRefusal}}. {{gtClass:GtLAtomicFile}} and {{gtClass:GtLLockFile}} work below the gate, so code that uses them directly is not refused;
+- an intent my system has not built is refused by one rule ({{gtMethod:GtLHost>>#refusalFor:}}, {{gtClass:GtLHostRefusal}}) that names the intent, my system and the missing capability; a client adds intents and capabilities in class-side methods marked `<gtlHostIntents>` and `<gtlHostCapabilities>`;
+- {{gtMethod:GtLHost>>#canonicalKeyOf:}} gives two spellings of one folder one key, also before the folder exists.
 
-{{gtMethod:GtLHost class>>#current}} is the host of this VM, detected once per image start; a consumer may set another one ({{gtMethod:GtLHost class>>#current:}}). So I am a seam: a place where an example or a consumer puts a fake system, such as a host whose effects are faked in memory, in place of the real one. Each system is a subclass: {{gtClass:GtLMacHost}} and {{gtClass:GtLLinuxHost}} under {{gtClass:GtLPosixHost}}, {{gtClass:GtLWindowsHost}} and {{gtClass:GtLUnknownHost}} under {{gtClass:GtLUnbuiltHost}}. A system I do not know never falls back to POSIX ({{gtMethod:GtLHost class>>#forOSPlatform:}}).
+{{gtMethod:GtLHost class>>#current}} is the host of this VM, detected once per image start, unless a client set another ({{gtMethod:GtLHost class>>#current:}}). Each system is a subclass under {{gtClass:GtLPosixHost}} or {{gtClass:GtLUnbuiltHost}}; a system I do not know is a {{gtClass:GtLUnknownHost}}, never POSIX ({{gtMethod:GtLHost class>>#forOSPlatform:}}).
 "
 Class {
 	#name : 'GtLHost',
@@ -16,8 +16,7 @@ Class {
 	#instVars : [
 		'architecture',
 		'readOnly',
-		'services',
-		'roots'
+		'services'
 	],
 	#classVars : [
 		'Current',
@@ -60,7 +59,7 @@ GtLHost class >> current [
 
 { #category : 'accessing' }
 GtLHost class >> current: aHostOrNil [
-	"A client's host for this image: the workbench image's environment and the startup run of an agent image take it; nil goes back to the host of the VM."
+	"A client's host for this image: the workbench image's environment and the startup of an agent image take it; nil goes back to the host of the VM."
 
 	Current := aHostOrNil
 ]
@@ -189,11 +188,6 @@ GtLHost >> account [
 ]
 
 { #category : 'accessing' }
-GtLHost >> agents [
-	^ self service: #agents ifAbsent: [ GtLAgentConventions new ]
-]
-
-{ #category : 'accessing' }
 GtLHost >> architecture [
 	"aarch64 or x86_64, as the VM names the processor, unless pinned (architecture:)."
 
@@ -210,7 +204,7 @@ GtLHost >> architecture: aString [
 
 { #category : 'read only' }
 GtLHost >> asReadOnly [
-	"A copy with services of its own (they hold it as their host) that reads as I read and refuses every change with GtLSideEffectWhilePlanning."
+	"A copy with services of its own (they hold it as their host) that reads as I read and refuses every change with GtLReadOnlyHostRefusal."
 
 	^ self copy beReadOnly
 ]
@@ -259,7 +253,7 @@ GtLHost >> change: anIntent do: aBlock [
 	"The one gate of every change: refused on a read-only copy and when my system cannot do anIntent."
 
 	self isReadOnly
-		ifTrue: [ ^ GtLSideEffectWhilePlanning signal: anIntent , ' asked of a read-only host' ].
+		ifTrue: [ ^ GtLReadOnlyHostRefusal signal: anIntent , ' asked of a read-only host' ].
 	self refuseUnless: anIntent.
 	^ aBlock value
 ]
@@ -296,13 +290,6 @@ GtLHost >> copyFile: aLocation to: anotherLocation [
 			aFile ]
 ]
 
-{ #category : 'processes' }
-GtLHost >> currentProcessIdentity [
-	"This image's own process, as a dictionary of pid and start time (GtLProcessIdentity>>asDictionary), as the operation core records it; the processes service answers the identity itself (ownIdentity)."
-
-	^ self processes ownIdentity asDictionary
-]
-
 { #category : 'locations' }
 GtLHost >> deleteTree: aLocation [
 	"Deletes a file, or a folder with everything in it, never following a link: a link is removed as a link (GtLSafeDeletion). Answers the deletion, which counts what it removed."
@@ -326,14 +313,12 @@ GtLHost >> exists: aLocation [
 
 { #category : 'locations' }
 GtLHost >> fileAt: aFileOrLocation [
-	"A file reference as it is, or a location (root and path) through my named roots (resolve:in:)."
+	"A file reference as it is. I resolve no location (a root and a path): its operation environment does (GtLOperationEnvironment>>#fileAt:)."
 
 	(aFileOrLocation respondsTo: #root) ifFalse: [ ^ aFileOrLocation ].
 	^ self
-		resolve: aFileOrLocation
-		in: (self roots
-				at: aFileOrLocation root
-				ifAbsent: [ self error: 'no root named ' , aFileOrLocation root asString ])
+		error: 'no root named ' , aFileOrLocation root asString
+				, ': a host resolves no location, its operation environment does'
 ]
 
 { #category : 'services' }
@@ -350,12 +335,12 @@ GtLHost >> freeBytesAt: aFileOrLocation [
 
 { #category : 'processes' }
 GtLHost >> freezeTreesOf: theProcesses [
-	"STOP for each of theProcesses and its tree, in rounds until a round finds no new member (GtLProcessService>>#frozenTreeOf:, the one such loop): a stopped process starts no child, so the answer is every live process of the trees, none of which can run on, theProcesses first. The members are confirmed identities (pid and start time), so a pid the OS gave to another process is never taken for one."
+	"STOP for each of theProcesses and its tree, in rounds until a round finds no new member (GtLProcessService>>#frozenTreeOf:): a stopped process starts no child. Answers every live process of the trees as confirmed identities, theProcesses first."
 
-	^ ((self processes frozenTreeOf: (theProcesses collect: [ :each | each asProcessIdentity ]))
+	^ ((self processes
+		frozenTreeOf: (theProcesses collect: [ :each | each asProcessIdentity ]))
 		collect: [ :each | self processWithPid: each pid startTime: each startTime ])
 		reject: [ :each | each isNil ]
-
 ]
 
 { #category : 'views' }
@@ -390,13 +375,11 @@ GtLHost >> gtSummaryFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Summary';
-		question: 'Which system is this host, may it change anything, and which folders do its named roots stand for?';
+		question: 'Which system is this host, and may it change anything?';
 		priority: 20;
 		items: [ {'System' -> self systemName.
 				'Architecture' -> self architecture.
-				'Read only' -> (self isReadOnly ifTrue: [ 'yes' ] ifFalse: [ 'no' ])}
-				, ((self roots associations asSortedCollection: [ :a :b | a key < b key ])
-						collect: [ :each | ('Root ' , each key) -> each value ]) asArray ];
+				'Read only' -> (self isReadOnly ifTrue: [ 'yes' ] ifFalse: [ 'no' ])} ];
 		column: 'Property'
 			text: [ :each | each key ]
 			width: 140;
@@ -417,6 +400,13 @@ GtLHost >> hasProgram: aPath [
 	^ (FileSystem disk referenceTo: aPath) exists
 ]
 
+{ #category : 'paths' }
+GtLHost >> isAbsolutePath: aString [
+	"Whether my system reads aString as a path from the root of a file system, so that it names the same file whatever folder a process starts in: a slash first, as macOS and Linux read it."
+
+	^ aString beginsWith: '/'
+]
+
 { #category : 'testing' }
 GtLHost >> isAlive: aProcess [
 	^ self processes isAlive: aProcess asProcessIdentity
@@ -425,6 +415,13 @@ GtLHost >> isAlive: aProcess [
 { #category : 'testing' }
 GtLHost >> isCaseSensitive [
 	^ self subclassResponsibility
+]
+
+{ #category : 'locations' }
+GtLHost >> isFile: aLocation [
+	"Whether a regular file is there (not a folder)."
+
+	^ (self fileAt: aLocation) isFile
 ]
 
 { #category : 'locations' }
@@ -483,11 +480,6 @@ GtLHost >> newShell [
 	^ self subclassResponsibility
 ]
 
-{ #category : 'services' }
-GtLHost >> newTerminals [
-	^ GtLTerminalService new
-]
-
 { #category : 'locations' }
 GtLHost >> overwriteJson: aDictionary in: aLocation [
 	"Not atomic: writes over the file in place, padded with spaces to the size it had, so a volume too full for a temporary file still takes it; a missing file is made. A text longer than the file grows it, which a full volume takes only within the file's last block. Only for a small record written where a stop half way is told by its readers (GtLFolderMarker>>#deleteFolder:on:)."
@@ -496,7 +488,7 @@ GtLHost >> overwriteJson: aDictionary in: aLocation [
 		change: #replaceFile
 		do: [ | aFile aString |
 			aFile := self fileAt: aLocation.
-			aString := GtLAtomicFile jsonStringOf: aDictionary.
+			aString := GtLCanonicalJson textOf: aDictionary.
 			aString := aString
 					, (String
 							new: ((aFile exists ifTrue: [ aFile size ] ifFalse: [ 0 ]) - aString utf8Encoded size
@@ -528,7 +520,7 @@ GtLHost >> printOn: aStream [
 
 { #category : 'processes' }
 GtLHost >> processGroupLeftBy: aProcess [
-	"The live members of the process group aProcess leads, but aProcess, from one listing (GtLProcessService>>#groupMembersOf:): a member outlives its root when the root alone was killed, as the cp or curl of a long command whose wrapper died. Each member is a confirmed identity (pid and start time). Only for the step that started aProcess and saw it alive at its last look (GtLOperationStep>>#stopTheGroupLeftBy:): while a member of its group lives, that group id is not given to another process. A stored identity (a GtLProcessIdentity read back from a record) is refused: once its process is gone, a group of that id may be another program's."
+	"The live members of the process group aProcess leads, but aProcess, as confirmed identities (GtLProcessService>>#groupMembersOf:). Only for the step that started aProcess and saw it alive at its last look (GtLStepContext>>#stopTheGroupLeftBy:); a stored identity is refused, since a group of a gone process's id may be another program's."
 
 	(aProcess isKindOf: GtLProcessIdentity)
 		ifTrue: [ ^ self
@@ -573,7 +565,7 @@ GtLHost >> readJson: aLocation [
 	| aFile |
 	aFile := self fileAt: aLocation.
 	aFile exists ifFalse: [ ^ nil ].
-	^ STONJSON fromString: aFile contents
+	^ GtLCanonicalJson readFile: aFile
 ]
 
 { #category : 'capabilities' }
@@ -612,21 +604,9 @@ GtLHost >> resolve: aLocation in: aFolder [
 		ifFalse: [ aFolder resolveString: aLocation path ]
 ]
 
-{ #category : 'locations' }
-GtLHost >> root: aName is: aFileReference [
-	"Locations name a root and a path; I resolve the root."
-
-	self roots at: aName put: aFileReference
-]
-
-{ #category : 'locations' }
-GtLHost >> roots [
-	^ roots ifNil: [ roots := Dictionary new ]
-]
-
 { #category : 'processes' }
 GtLHost >> run: aCommand [
-	"A short command, answering its result (GtLProcessResult)."
+	"A short command, answering its result (GtLCommandResult)."
 
 	^ self processes runShort: aCommand
 ]
@@ -667,35 +647,27 @@ GtLHost >> signal: aSignalName treeOf: aProcess [
 GtLHost >> spawn: aCommand [
 	"A detached process (GtLHostProcess)."
 
-	^ GtLHostProcess
-		identity: (self processes spawnDetached: aCommand)
+	^ self processes
+		hostProcessOf: (self processes spawnDetached: aCommand)
 		name: aCommand commandString
-		host: self
+		on: self
 ]
 
 { #category : 'processes' }
 GtLHost >> startLong: aCommand exitCodeFile: aLocation [
-	"A detached command (GtLHostProcess) that writes its exit code into the file at aLocation when it ends; the file's folder is made first."
+	"A detached command (GtLHostProcess) that writes its exit code into the file at aLocation when it ends."
 
-	^ self
-		change: #spawnDetached
-		do: [ (self fileAt: aLocation) parent ensureCreateDirectory.
-			GtLHostProcess
-				identity: (self processes
-						startLong: aCommand
-						exitCodeFile: (self fileAt: aLocation))
-				name: aCommand commandString
-				host: self ]
+	^ self processes
+		hostProcessOf: (self processes
+				startLong: aCommand
+				exitCodeFile: (self fileAt: aLocation))
+		name: aCommand commandString
+		on: self
 ]
 
 { #category : 'accessing' }
 GtLHost >> systemName [
 	^ self class systemName ifNil: [ self subclassResponsibility ]
-]
-
-{ #category : 'services' }
-GtLHost >> terminals [
-	^ self service: #terminals ifAbsent: [ self newTerminals ]
 ]
 
 { #category : 'locations' }
@@ -713,12 +685,12 @@ GtLHost >> write: aString to: aLocation [
 
 { #category : 'locations' }
 GtLHost >> writeJson: aDictionary to: aLocation [
-	"Atomic: GtLAtomicFile writes a temporary file and renames it over the target."
+	"Atomic and canonical (GtLCanonicalJson class>>#write:toFile:)."
 
 	^ self
 		change: #replaceFile
 		do: [ | aFile |
 			aFile := self fileAt: aLocation.
 			aFile parent ensureCreateDirectory.
-			(GtLAtomicFile on: aFile) writeJson: aDictionary ]
+			GtLCanonicalJson write: aDictionary toFile: aFile ]
 ]

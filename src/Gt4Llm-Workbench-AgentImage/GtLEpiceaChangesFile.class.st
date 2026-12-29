@@ -33,8 +33,9 @@ GtLEpiceaChangesFile >> applyWith: anEpiceaLogAccess vmSession: aVmSessionId [
 		vmSessionId: aVmSessionId;
 		loggedAfter: aBefore upTo: (self headOf: anEpiceaLogAccess).
 	(self reportFileIn: aVmSessionId) parent ensureCreateDirectory.
-	(GtLAtomicFile on: (self reportFileIn: aVmSessionId))
-		writeJson: aReport asDictionary.
+	GtLCanonicalJson
+		write: aReport asDictionary
+		toFile: (self reportFileIn: aVmSessionId).
 	^ aReport
 ]
 

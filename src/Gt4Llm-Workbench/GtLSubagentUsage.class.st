@@ -1,7 +1,7 @@
 "
-I am what Claude Code reports about one sub-agent call: the sub-agent's tool uses, its tokens and its duration.
+I am what Claude Code reports about one subagent call: the subagent's tool uses, its tokens and its duration.
 
-The call's Agent result (for a call in the foreground) or its task notification (for a call in the background) gives me ({{gtClass:GtLAgentActivityBuilder}}). My tokens are the sub-agent's final context (its last request), not the tokens it used, so they are never added up. The tokens that sub-agents used are counted from their own files ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). A part that is not a number is unknown. I print as Claude Code's line, each number rounded before its unit is chosen: 5 tool uses · 1.2k tokens · 1.0 s.
+The call's Agent result (for a call in the foreground) or its task notification (for a call in the background) gives me ({{gtClass:GtLAgentActivityBuilder}}). My tokens are the subagent's final context (its last request), not the tokens it used, so they are never added up. The tokens that subagents used are counted from their own files ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). A part that is not a number is unknown. I print as Claude Code's line, each number rounded before its unit is chosen: 5 tool uses · 1.2k tokens · 1.0 s.
 "
 Class {
 	#name : 'GtLSubagentUsage',
@@ -80,7 +80,7 @@ GtLSubagentUsage >> setToolUses: aCount tokens: aTokenCount durationMs: aDuratio
 
 { #category : 'accessing' }
 GtLSubagentUsage >> tokens [
-	"The sub-agent's final context: the tokens of its last request, input, output and cache together."
+	"The subagent's final context: the tokens of its last request, input, output and cache together."
 
 	^ tokens
 ]

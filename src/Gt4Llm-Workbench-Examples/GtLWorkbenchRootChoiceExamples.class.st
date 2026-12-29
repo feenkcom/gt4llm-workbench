@@ -174,14 +174,14 @@ GtLWorkbenchRootChoiceExamples >> aSwitchIsRefusedWhileOperationsRun [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	anEnablement := self enablementOn: aWorkbench.
-	aScheduler := aWorkbench environment scheduler.
+	aScheduler := aWorkbench system scheduler.
 	^ self
 		release: anEnablement
 		after: [ :theWorkbenches | 
 			[ anEnablement enable.
-			aWorkbench environment scheduler: GtLSteppedScheduler new.
+			aWorkbench system scheduler: GtLSteppedScheduler new.
 			aWorkSession stopAgent.
-			anOperation := aWorkSession queue current.
+			anOperation := aWorkSession submissions current.
 			aRefusal := self refusalOf: [ anEnablement enableIn: '/other' ].
 			self
 				assert: (aRefusal beginsWith: 'operations run (' , anOperation label , ')').
@@ -189,9 +189,9 @@ GtLWorkbenchRootChoiceExamples >> aSwitchIsRefusedWhileOperationsRun [
 			self assert: anEnablement chosenRoot isNil.
 			self assert: (aWorkbench layout root fileSystem / 'other') exists not.
 			anOperation cancel.
-			aWorkbench environment scheduler runNext.
+			aWorkbench system scheduler runNext.
 			self assert: anOperation isCancelled ]
-				ensure: [ aWorkbench environment scheduler: aScheduler ].
+				ensure: [ aWorkbench system scheduler: aScheduler ].
 			aRefusal ]
 ]
 
@@ -202,9 +202,7 @@ GtLWorkbenchRootChoiceExamples >> aSwitchReadsTheWorkSessionsOfAnExistingWorkben
 	| aWorkSession aFileSystem aFresh anEnablement |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aFileSystem := aWorkSession workbench layout root fileSystem.
-	aFresh := GtLWorkbench
-			root: aFileSystem / 'fresh'
-			environment: aWorkSession environment.
+	aFresh := GtLWorkbench root: aFileSystem / 'fresh' system: aWorkSession system.
 	anEnablement := self enablementOn: aFresh.
 	^ self
 		release: anEnablement
@@ -239,7 +237,7 @@ GtLWorkbenchRootChoiceExamples >> aSwitchThatFailsAfterTheDisablingGoesBack [
 	anEnablement := self enablementOn: aWorkbench.
 	anOther := GtLWorkbench
 			root: aWorkbench layout root fileSystem / 'taken'
-			environment: aWorkbench environment.
+			system: aWorkbench system.
 	^ [ self
 		release: anEnablement
 		after: [ :theWorkbenches | 
@@ -345,7 +343,7 @@ GtLWorkbenchRootChoiceExamples >> anImageStartReadsTheMachineAgain [
 	| aWorkbench anEnablement anEnvironment |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anEnablement := self enablementOn: aWorkbench.
-	anEnvironment := aWorkbench environment.
+	anEnvironment := aWorkbench system.
 	^ self
 		release: anEnablement
 		after: [ :theWorkbenches | 
@@ -365,20 +363,21 @@ GtLWorkbenchRootChoiceExamples >> anImageStartReadsTheMachineAgain [
 { #category : 'examples' }
 GtLWorkbenchRootChoiceExamples >> anotherLiveWorkbenchImageOfTheNewFolderRefusesTheSwitch [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-16.3 a switch to a folder whose lease another live workbench image holds is refused with the usual reason (another GT image manages these sessions), and nothing changes: the workbench stays enabled and active on its folder'>
+	<gtLRequirement: 'agent-workbench/request-16.3 a switch to a folder whose lease another live workbench image holds is refused with the usual reason (another GT image manages these work sessions), and nothing changes: the workbench stays enabled and active on its folder'>
 	| aWorkbench anEnablement anOther aRefusal |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anEnablement := self enablementOn: aWorkbench.
 	anOther := GtLWorkbench
 			root: aWorkbench layout root fileSystem / 'taken'
-			environment: aWorkbench environment.
+			system: aWorkbench system.
 	^ [ self
 		release: anEnablement
 		after: [ :theWorkbenches | 
 			anEnablement enable.
 			self assert: anOther lease acquire.
 			aRefusal := self refusalOf: [ anEnablement enableIn: '/taken' ].
-			self assert: (aRefusal beginsWith: GtLWorkbenchLease anotherWorkbenchImageText).
+			self
+				assert: (aRefusal beginsWith: GtLWorkbenchLease anotherWorkbenchImageText).
 			self assert: anEnablement isEnabled.
 			self assert: anEnablement activation workbench == aWorkbench.
 			self assert: aWorkbench monitor isRunning.
@@ -408,7 +407,7 @@ GtLWorkbenchRootChoiceExamples >> eachRootHasItsOwnWorkbenchAgentFolder [
 	aFileSystem := aFirst layout root fileSystem.
 	aSecond := GtLWorkbench
 			layout: (aFirst layout withRoot: aFileSystem / 'second')
-			environment: aFirst environment.
+			system: aFirst system.
 	aFirst workbenchAgent prepareFolderForMcpPort: 8301.
 	aSecond workbenchAgent prepareFolderForMcpPort: 8302.
 	self
@@ -422,8 +421,12 @@ GtLWorkbenchRootChoiceExamples >> eachRootHasItsOwnWorkbenchAgentFolder [
 				assert: ((((STON fromString: (each key workbenchAgentFolder / '.mcp.json') contents)
 						at: 'mcpServers') at: 'workbench') at: 'url')
 				equals: 'http://127.0.0.1:' , each value printString , '/' ].
-	aSecond workbenchAgentFolder: aFileSystem / 'own-workbench-image'.
-	self assert: aSecond workbenchAgentFolder equals: aFileSystem / 'own-workbench-image'.
+	aSecond
+		changeSettingAt: #workbenchAgentFolder
+		to: (aFileSystem / 'own-workbench-image') fullName.
+	self
+		assert: aSecond workbenchAgentFolder
+		equals: aFileSystem / 'own-workbench-image'.
 	^ aSecond
 ]
 
@@ -625,6 +628,29 @@ GtLWorkbenchRootChoiceExamples >> theFolderFormOffersTheFolderAndSaysWhatItHolds
 			self assert: aForm button isEnabled.
 			GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 			aScripter ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchRootChoiceExamples >> theLayoutShowsThePartsUnderItsRootAndTheWorkbenchTheAgentFolderItUses [
+	"The layout's Folders view lists only what is under its root; the workbench agent folder is outside it and decided by the workbench (a setting, or a default on the root's file system), so the workbench's Layout view names it."
+
+	<gtExample>
+	<return: #GtLWorkbench>
+	| aWorkbench theFolders theLayout |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	theFolders := (aWorkbench layout gtFoldersFor: GtPhlowEmptyView new)
+			itemsProviderComputation value.
+	self
+		assert: (theFolders
+				allSatisfy: [ :each | 
+					each value = aWorkbench layout root
+						or: [ aWorkbench layout root contains: each value ] ]).
+	theLayout := (aWorkbench gtLayoutFor: GtPhlowEmptyView new)
+			itemsProviderComputation value.
+	self
+		assert: (theLayout detect: [ :each | each key = 'Workbench agent folder' ]) value
+		equals: aWorkbench workbenchAgentFolder.
+	^ aWorkbench
 ]
 
 { #category : 'examples' }

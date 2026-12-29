@@ -5,7 +5,7 @@ My examples are marked `<noTest>` and never run on CI or in an example run; a de
 - {{gtMethod:GtLWorkbenchLiveExamples>>#liveWorkbench}}: a workbench with the real environment, in the background, under the live root, with a profile that launches Claude Code (through Bedrock) in Terminal
 - {{gtMethod:GtLWorkbenchLiveExamples>>#scriptAgentEndToEnd}}: the whole agent path with /bin/sh as the agent (its wrapper, pid file, hook records in `registry/`, the monitor, the transcript's activity, the run's end), while the images stay fake; its files are deleted at the end
 
-For trying more by hand I give a real Claude launch ({{gtMethod:GtLWorkbenchLiveExamples>>#createClaudeSessionIn:}}), a worker ({{gtMethod:GtLWorkbenchLiveExamples>>#createWorkerIn:}}) and calls of the workbench tools over JSON-RPC ({{gtMethod:GtLWorkbenchLiveExamples>>#startWorkbenchToolsServerFor:}}, {{gtMethod:GtLWorkbenchLiveExamples>>#callTool:arguments:}}); each operation runs in a background process and answers at once.
+For trying more by hand I give a real Claude launch ({{gtMethod:GtLWorkbenchLiveExamples>>#createClaudeSessionIn:}}), a worker ({{gtMethod:GtLWorkbenchLiveExamples>>#createWorkerIn:}}) and calls of the workbench MCP tools over JSON-RPC ({{gtMethod:GtLWorkbenchLiveExamples>>#startWorkbenchMcpToolsServerFor:}}, {{gtMethod:GtLWorkbenchLiveExamples>>#callTool:arguments:}}); each operation runs in a background process and answers at once.
 
 My class side holds the settings of all live check classes: {{gtMethod:GtLWorkbenchLiveExamples class>>#root}}, the folder under which they make their roots (by default gtl-live in the temporary folder; set it with root:), and {{gtMethod:GtLWorkbenchLiveExamples class>>#claudeExecutable}}, the claude they start. No live check names a developer's folder ({{gtMethod:GtLWorkbenchExamples>>#liveChecksPutTheirRootsUnderOneFolderADeveloperSets}}).
 "
@@ -50,7 +50,7 @@ GtLWorkbenchLiveExamples class >> root: aDirectoryOrNil [
 GtLWorkbenchLiveExamples >> bedrockAgentEnvironment [
 	"The literal values of the exercise: Terminal.app does not inherit the image's environment."
 
-	^ GtLAgentEnvironment new
+	^ GtLAgentEnvironmentVariables new
 		at: 'HOME' literal: FileLocator home fullName;
 		at: 'CLAUDE_CODE_USE_BEDROCK' literal: '1';
 		at: 'AWS_PROFILE' literal: 'claude';
@@ -59,7 +59,7 @@ GtLWorkbenchLiveExamples >> bedrockAgentEnvironment [
 		yourself
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchLiveExamples >> callTool: aName arguments: aDictionary [
 	^ self
 		rpc: 'tools/call'
@@ -98,7 +98,7 @@ GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
 GtLWorkbenchLiveExamples >> liveClaudeProfile [
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeInTerminal template snapshot.
-	aSpec agentEnvironment: self bedrockAgentEnvironment.
+	aSpec agent environment: self bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	aSpec agentKind executable: self class claudeExecutable.
 	^ GtLWorkbenchProfile
@@ -117,18 +117,14 @@ GtLWorkbenchLiveExamples >> liveWorkbench [
 	<gtExample>
 	<noTest>
 	| aWorkbench |
-	aWorkbench := GtLWorkbench
-			root: self liveRoot
-			environment: GtLWorkbenchEnvironment new.
+	aWorkbench := GtLWorkbench root: self liveRoot system: GtLWorkbenchSystem new.
 	aWorkbench addProfile: self liveClaudeProfile.
 	aWorkbench refresh.
-	self
-		assert: aWorkbench environment scheduler class
-		equals: GtLBackgroundScheduler.
+	self assert: aWorkbench system scheduler class equals: GtLForkingScheduler.
 	^ aWorkbench
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchLiveExamples >> primitiveRpc: aMethod params: aDictionary [
 	| aBody aClient |
 	aBody := NeoJSONWriter
@@ -139,7 +135,7 @@ GtLWorkbenchLiveExamples >> primitiveRpc: aMethod params: aDictionary [
 					at: 'params' put: aDictionary;
 					yourself).
 	aClient := ZnClient new
-			url: (GtLHost loopbackUrlOfPort: self workbenchToolsServerPort);
+			url: (GtLHost loopbackUrlOfPort: self workbenchMcpToolsServerPort);
 			headerAt: 'Accept' put: 'application/json, text/event-stream';
 			entity: (ZnEntity with: aBody type: ZnMimeType applicationJson);
 			timeout: 20;
@@ -147,9 +143,9 @@ GtLWorkbenchLiveExamples >> primitiveRpc: aMethod params: aDictionary [
 	^ [ aClient post ] ensure: [ aClient close ]
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchLiveExamples >> rpc: aMethod params: aDictionary [
-	"A JSON-RPC call to the workbench tools server, in a background process with a timeout, as every remote call."
+	"A JSON-RPC call to the workbench MCP tools server, in a background process with a timeout, as every remote call."
 
 	| aResult aSemaphore aProcess |
 	aSemaphore := Semaphore new.
@@ -158,9 +154,9 @@ GtLWorkbenchLiveExamples >> rpc: aMethod params: aDictionary [
 			do: [ :anError | aResult := anError ].
 		aSemaphore signal ]
 			forkAt: Processor userBackgroundPriority
-			named: 'GtL live workbench tools call'.
+			named: 'GtL live workbench MCP tools call'.
 	(aSemaphore waitTimeoutSeconds: 30)
-		ifTrue: [ GtLOperation terminateProcess: aProcess.
+		ifTrue: [ GtLProcessTerminator terminate: aProcess.
 			^ 'timed out' ].
 	^ aResult
 ]
@@ -172,29 +168,29 @@ GtLWorkbenchLiveExamples >> scriptAgentEndToEnd [
 	<gtExample>
 	<noTest>
 	<gtLRequirement: 'agent-workbench/request-1.16 the script agent kind end to end'>
-	| aRoot aWorkbench aProfile anOperation aWorkSession aRegistry aWaiter |
+	| aRoot aWorkbench aProfile anOperation aWorkSession aRegistry aPoller |
 	aRoot := (self liveRoot / 'scratch'
 			/ ('script-agent-' , UUID new asString36 asLowercase)) ensureCreateDirectory.
-	aWaiter := GtLWaiter new
+	aPoller := GtLConditionPoller new
 			pollInterval: 100 milliSeconds;
 			yourself.
 	[ aWorkbench := GtLWorkbench
 			root: aRoot / 'workbench'
-			environment: ((GtLWorkbenchExamples new
+			system: ((GtLWorkbenchExamples new
 					fakeEnvironmentWithHome: (aRoot / 'home') ensureCreateDirectory)
-					waiter: aWaiter;
+					poller: aPoller;
 					yourself).
 	aWorkbench settings
-		agentLaunchTimeout: 10 seconds;
-		imageStartTimeout: 5 seconds;
-		channelTimeout: 1 second.
-	aWorkbench environment host processes agentBehavior: #real.
+		at: #agentLaunchTimeout put: 10 seconds;
+		at: #imageStartTimeout put: 5 seconds;
+		at: #channelTimeout put: 1 second.
+	aWorkbench system host processes agentBehavior: #real.
 	aProfile := GtLWorkbenchExamples new fakeProfile.
-	aProfile template
-		agentKind: (GtLScriptAgentKind new
+	aProfile template agent
+		kind: (GtLScriptAgentKind new
 				executable: '/bin/sh';
 				yourself);
-		launchMode: GtLDetachedLaunchMode new.
+		runMode: GtLDetachedRunMode new.
 	aWorkbench addProfile: aProfile.
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
@@ -205,7 +201,7 @@ GtLWorkbenchLiveExamples >> scriptAgentEndToEnd [
 	aWorkSession := anOperation workSession.
 	aRegistry := aWorkbench layout registryDirectory.
 	self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ aRegistry exists
 						and: [ aRegistry files
 								anySatisfy: [ :each | each basename includesSubstring: '.stop.' ] ] ]
@@ -217,38 +213,38 @@ GtLWorkbenchLiveExamples >> scriptAgentEndToEnd [
 	self assert: aWorkSession activity contextSize equals: 115.
 	self assert: aWorkSession activity firstPrompt equals: 'Say READY'.
 	self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ aRegistry files
 						anySatisfy: [ :each | each basename includesSubstring: '.sessionend.' ] ]
 				timeout: 10 seconds).
 	self
-		assert: (aWaiter
-				waitUntil: [ (aWorkSession spec launchMode
-						isRunning: aWorkSession currentRun
+		assert: (aPoller
+				waitUntil: [ (aWorkSession spec runMode
+						isRunning: aWorkSession agent currentRun
 						in: aWorkSession) not ]
 				timeout: 10 seconds).
 	aWorkbench monitor
 		consumeRegistry;
 		probeAll.
-	self assert: aWorkSession currentRun endReason equals: 'exit'.
+	self assert: aWorkSession agent currentRun endReason equals: 'exit'.
 	self assert: aWorkSession status agentState equals: #ended ]
 		ensure: [ GtLSafeDeletion new delete: aRoot ].
 	^ aWorkSession
 ]
 
-{ #category : 'workbench tools' }
-GtLWorkbenchLiveExamples >> startWorkbenchToolsServerFor: aWorkbench [
-	"A workbench tools server with only the workbench tools, on a port of the exercise's range; stop it with #stop."
+{ #category : 'workbench MCP tools' }
+GtLWorkbenchLiveExamples >> startWorkbenchMcpToolsServerFor: aWorkbench [
+	"A workbench MCP tools server with only the workbench MCP tools, on a port of the exercise's range; stop it with #stop."
 
 	| aServer |
 	aServer := GtLMcpServer new.
-	aServer port: self workbenchToolsServerPort.
-	aWorkbench addWorkbenchToolsTo: aServer.
+	aServer port: self workbenchMcpToolsServerPort.
+	aWorkbench addWorkbenchMcpToolsTo: aServer.
 	aServer start.
 	^ aServer
 ]
 
-{ #category : 'workbench tools' }
-GtLWorkbenchLiveExamples >> workbenchToolsServerPort [
+{ #category : 'workbench MCP tools' }
+GtLWorkbenchLiveExamples >> workbenchMcpToolsServerPort [
 	^ 8310
 ]

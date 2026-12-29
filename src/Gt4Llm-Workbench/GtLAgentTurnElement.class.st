@@ -122,9 +122,7 @@ GtLAgentTurnElement >> initialize [
 	answerPreview := self newPreview id: #'answer-preview'.
 	answerText := self newMarkdownEditor id: #answer.
 	workSummary := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new
-					fontSize: 11;
-					foreground: Color gray);
+			aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 11);
 			id: #work;
 			text: ''.
 	openWorkButton := BrButton new
@@ -193,9 +191,7 @@ GtLAgentTurnElement >> maxToolCalls [
 { #category : 'initialization' }
 GtLAgentTurnElement >> newCaption [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new
-				fontSize: 11;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 11);
 		text: ''
 ]
 
@@ -261,11 +257,14 @@ GtLAgentTurnElement >> newMarkdownEditor [
 { #category : 'initialization' }
 GtLAgentTurnElement >> newPreview [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new foreground: Color darkGray);
+		aptitude: (BrGlamorousLabelAptitude new foreground: GtLTextStyles detailColor);
 		hMatchParent;
-		padding: (BlInsets top: 2 left: 4 bottom: 2 right: 4);
+		padding: (BlInsets
+				top: 2
+				left: 4
+				bottom: 2
+				right: 4);
 		text: ''
-
 ]
 
 { #category : 'initialization' }
@@ -273,9 +272,7 @@ GtLAgentTurnElement >> newWrappingCaption [
 	"A caption that wraps when it is wider than its message, as the agent's caption with a long state."
 
 	^ BrEditor new
-		aptitude: (BrGlamorousRegularEditorAptitude new
-				fontSize: 11;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyTextAptitudeOfSize: 11);
 		beReadOnlyWithoutSelection;
 		hMatchParent;
 		vFitContent;
@@ -376,17 +373,17 @@ GtLAgentTurnElement >> turn: aTurn at: anIndex state: aTurnState [
 	promptLabel text: 'You' , (self timeTextOf: aTurn promptTime).
 	promptText
 		text: (aTurn prompt
-				ifNil: [ aTurn promptTitle asRopedText foreground: Color gray ]
+				ifNil: [ aTurn promptTitle asRopedText foreground: GtLTextStyles hintColor ]
 				ifNotNil: [ :aPrompt | self markdownTextOf: aPrompt ]).
 	promptPreview text: (self previewOf: aTurn prompt limit: 100).
 	answerLabel text: (self answerCaptionOf: aTurn state: aTurnState).
 	answerText
 		text: (aTurn answer
-				ifEmpty: [ aTurnState text asRopedText foreground: Color gray ]
+				ifEmpty: [ aTurnState text asRopedText foreground: GtLTextStyles hintColor ]
 				ifNotEmpty: [ :anAnswer | 
 					aTurnState isAnswer
 						ifTrue: [ self markdownTextOf: anAnswer ]
-						ifFalse: [ (self markdownTextOf: anAnswer) copy foreground: Color gray ] ]).
+						ifFalse: [ (self markdownTextOf: anAnswer) copy foreground: GtLTextStyles hintColor ] ]).
 	answerPreview
 		text: (self previewOf: (aTurn answer ifEmpty: [ aTurnState text ]) limit: 180).
 	workSummary text: aTurn toolCallsSummary.

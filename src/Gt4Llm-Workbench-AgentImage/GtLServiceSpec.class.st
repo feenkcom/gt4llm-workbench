@@ -3,7 +3,7 @@ I am one service an agent image starts for its work session, such as its MCP ser
 
 I have a name (mcp, control, ...), a kind (mcp, control or other), the requested port (nil until the workbench image allocates one) and options; for an MCP server the option serverName is the name the agent's MCP configuration gives it ({{gtMethod:GtLServiceSpec>>#serverNameFor:}}). {{gtMethod:GtLServiceSpec class>>#mcp}} and {{gtMethod:GtLServiceSpec class>>#control}} make the two usual ones.
 
-The agent image starts every service I describe; a process the workbench image starts beside the image, such as a client's daemon, is a lifecycle hook, not a service.
+I only describe the service: it runs when a startup step names it ({{gtClass:GtLStartMcpServerAction}}, {{gtClass:GtLStartPharoLinkAction}}), which binds my port or a free port of my kind's range ({{gtClass:GtLPortPlan}}). A process the workbench image starts beside the image, such as a client's daemon, is a lifecycle hook, not a service.
 "
 Class {
 	#name : 'GtLServiceSpec',

@@ -30,9 +30,9 @@ GtLStartPharoLinkAction >> label [
 ]
 
 { #category : 'running' }
-GtLStartPharoLinkAction >> performIn: aStep [
-	super performIn: aStep.
-	self noteBoundPortIn: aStep
+GtLStartPharoLinkAction >> performIn: aContext [
+	super performIn: aContext.
+	self noteBoundPortIn: aContext
 ]
 
 { #category : 'converting' }
@@ -41,10 +41,10 @@ GtLStartPharoLinkAction >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'running' }
-GtLStartPharoLinkAction >> runIn: aStartupRun [
-	aStartupRun
+GtLStartPharoLinkAction >> runIn: anAgentImageStartup [
+	anAgentImageStartup
 		bindService: self serviceName
-		with: [ :aPort | aStartupRun imageEnvironment startPharoLinkOn: aPort for: aStartupRun ]
+		with: [ :aPort | anAgentImageStartup imageEnvironment startPharoLinkOn: aPort for: anAgentImageStartup ]
 ]
 
 { #category : 'accessing' }
@@ -59,7 +59,7 @@ GtLStartPharoLinkAction >> serviceName: aName [
 
 { #category : 'testing' }
 GtLStartPharoLinkAction >> startsService: aName [
-	^ serviceName = aName
+	^ self serviceName = aName
 ]
 
 { #category : 'converting' }

@@ -1,9 +1,9 @@
 "
 I am one kind of operation a work session or the workbench can be asked for, such as Stop image or Delete: an entry of the workbench's registry.
 
-A kind says what can be asked and when; it does not run anything. I hold my key and label, my gate (the states of a work session that allow me and the conditions I need besides them, {{gtClass:GtLOperationCondition}}), and the typed planner that plans my operations from their facts ({{gtMethod:GtLOperationKind>>#planner:}}). My flags say how the UI and the rules treat me: a toolbar or a lifecycle action, starts or replaces the image, destructive, shows its plan before it runs, offered by no menu (Rename and the held processes have views of their own), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
+A kind says what can be asked and when; it does not run anything. I hold my key and label, my gate (the states of a work session that allow me and the conditions I need besides them, {{gtClass:GtLOperationCondition}}), and the typed planner that plans my operations from their facts ({{gtMethod:GtLOperationKind>>#planner:}}). My flags say how the UI and the rules treat me: a toolbar or a lifecycle action, starts or replaces the image, destructive, shows its plan before it runs, offered by no menu ({{gtMethod:GtLOperationKind>>#beWithoutMenuItem}}: Rename, which only a script asks for, and the held processes, which the Processes view offers with its buttons), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
 
-Each built-in kind is a class-side method marked with the pragma {{gtPragma:gtLWorkbenchOperationKind:}}, as {{gtMethod:GtLOperationKind class>>#stopImage}}; a client package adds a kind the same way, as an extension method with a planner of its own, and {{gtClass:GtLOperationRegistry}} finds it. {{gtMethod:GtLOperationKind>>#refusalReasonIn:}} answers why a work session's status refuses me now, or nil; the menus, the Gates view and the queue all ask it.
+Each built-in kind is a class-side method marked with the pragma {{gtPragma:gtLWorkbenchOperationKind:}}, as {{gtMethod:GtLOperationKind class>>#stopImage}}; a client package adds a kind the same way, as an extension method with a planner of its own, and {{gtClass:GtLOperationRegistry}} finds it. {{gtMethod:GtLOperationKind>>#refusalReasonIn:}} answers why a work session's status refuses me now, or nil; the menus, the Gates view and the submissions all ask it.
 "
 Class {
 	#name : 'GtLOperationKind',
@@ -32,19 +32,19 @@ Class {
 }
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> answerPermission [
-	"In the Actions menu: its own action lists the pending requests with their options (GtLPermissionsPage); the operation takes the chosen answer."
+GtLOperationKind class >> answerAgent [
+	"In the Actions menu: its own action lists the pending requests with their options (GtLPendingAgentRequests); the operation takes the chosen answer."
 
 	<gtLWorkbenchOperationKind: 91>
 	^ (self
-		key: #answerPermission
-		label: 'Answer permission'
+		key: #answerAgent
+		label: 'Answer the agent'
 		states: #(#running #adopted))
 		needs: GtLOperationCondition needsAgent;
-		needs: GtLOperationCondition needsPendingPermission;
+		needs: GtLOperationCondition needsPendingRequest;
 		defaultArguments: [ :aWorkSession | nil ];
-		planner: GtLAnswerPermissionPlanner;
-		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLPermissionsPage workSession: aWorkSession) ];
+		planner: GtLAnswerAgentPlanner;
+		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLPendingAgentRequests workSession: aWorkSession) ];
 		yourself
 ]
 
@@ -92,18 +92,16 @@ GtLOperationKind class >> closeWorlds [
 ]
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> continueFromStopped [
-	<gtLWorkbenchOperationKind: 85>
+GtLOperationKind class >> continueConversation [
+	<gtLWorkbenchOperationKind: 80>
 	^ (self
-		key: #continueFromStopped
-		label: 'Start and continue'
-		states: #(#stopped))
+		key: #continueConversation
+		label: 'Continue the conversation'
+		states: #(#running #adopted))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
-		planner: GtLStartAndContinuePlanner;
-		beToolbarAction;
-		beImageStart;
+		planner: GtLContinueConversationPlanner;
 		yourself
 ]
 
@@ -125,7 +123,7 @@ GtLOperationKind class >> debugStartup [
 	<gtLWorkbenchOperationKind: 135>
 	^ (self
 		key: #debugStartup
-		label: 'Debug'
+		label: 'Debug startup'
 		states: #(#startupFailed))
 		planner: GtLDebugStartupPlanner;
 		userAction: [ :aWorkSession :anElement | 
@@ -220,16 +218,31 @@ GtLOperationKind class >> killImage [
 ]
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> launchAgent [
+GtLOperationKind class >> newConversation [
 	<gtLWorkbenchOperationKind: 70>
 	^ (self
-		key: #launchAgent
+		key: #newConversation
 		label: 'New conversation'
 		states: #(#running #adopted))
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsNoLiveAgentRun;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch newConversationWith: '' ];
 		planner: GtLNewConversationPlanner;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> openAGtWindow [
+	"In the Actions menu, not the toolbar: a running image's toolbar is full. The run mode adds what shows in the new world (the ACP tab)."
+
+	<gtLWorkbenchOperationKind: 95>
+	^ (self
+		key: #openAGtWindow
+		label: 'Open a GT window'
+		states: #(#running #adopted))
+		needs: (GtLOperationCondition
+				needsWindowedVmHinting: 'stop it and use Start with a GT window');
+		planner: GtLOpenAGtWindowPlanner;
 		yourself
 ]
 
@@ -247,21 +260,6 @@ GtLOperationKind class >> openFolder [
 			anElement phlow spawnObject: aWorkSession directory.
 			anOperation ];
 		beToolbarAction;
-		yourself
-]
-
-{ #category : 'built-in kinds' }
-GtLOperationKind class >> openWorld [
-	"In the Actions menu, not the toolbar: a running image's toolbar is full. The launch mode adds what shows in the new world (the ACP tab)."
-
-	<gtLWorkbenchOperationKind: 95>
-	^ (self
-		key: #openWorld
-		label: 'Open a GT window'
-		states: #(#running #adopted))
-		needs: (GtLOperationCondition
-				needsWindowedVmHinting: 'stop it and use Start with a GT window');
-		planner: GtLOpenAGtWindowPlanner;
 		yourself
 ]
 
@@ -317,13 +315,14 @@ GtLOperationKind class >> registeredPragmas [
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> rename [
-	"Not in a menu: the work session's title field renames it (GtLWorkSession>>#rename:), in any state."
+	"Not offered by the UI: a script renames a work session (GtLWorkSession>>#rename:), in any state, unless its session.json is read-only, where the new title could not be written."
 
 	<gtLWorkbenchOperationKind: 175>
 	^ (self
 		key: #rename
 		label: 'Rename'
 		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		needs: GtLOperationCondition needsWritableDescriptor;
 		planner: GtLRenameWorkSessionPlanner;
 		beWithoutMenuItem;
 		yourself
@@ -339,20 +338,6 @@ GtLOperationKind class >> resumeAfterSelfUpdate [
 		label: 'Resume after a self-update'
 		states: #(#adopted))
 		planner: GtLResumeAfterSelfUpdatePlanner;
-		yourself
-]
-
-{ #category : 'built-in kinds' }
-GtLOperationKind class >> resumeAgent [
-	<gtLWorkbenchOperationKind: 80>
-	^ (self
-		key: #resumeAgent
-		label: 'Continue the conversation'
-		states: #(#running #adopted))
-		needs: GtLOperationCondition needsAgent;
-		needs: GtLOperationCondition needsContinuableConversation;
-		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
-		planner: GtLContinueConversationPlanner;
 		yourself
 ]
 
@@ -399,6 +384,22 @@ GtLOperationKind class >> shutdown [
 ]
 
 { #category : 'built-in kinds' }
+GtLOperationKind class >> startAndContinue [
+	<gtLWorkbenchOperationKind: 85>
+	^ (self
+		key: #startAndContinue
+		label: 'Start and continue'
+		states: #(#stopped))
+		needs: GtLOperationCondition needsAgent;
+		needs: GtLOperationCondition needsContinuableConversation;
+		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
+		planner: GtLStartAndContinuePlanner;
+		beToolbarAction;
+		beImageStart;
+		yourself
+]
+
+{ #category : 'built-in kinds' }
 GtLOperationKind class >> startImage [
 	<gtLWorkbenchOperationKind: 30>
 	^ (self
@@ -427,12 +428,12 @@ GtLOperationKind class >> startMcpServer [
 ]
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> startWithWindow [
+GtLOperationKind class >> startWithAGtWindow [
 	"A headless image cannot show a window later: it starts again with one, in the states of Start image."
 
 	<gtLWorkbenchOperationKind: 31>
 	^ (self
-		key: #startWithWindow
+		key: #startWithAGtWindow
 		label: 'Start with a GT window'
 		states: #(#stopped #imageDownAgentAlive))
 		needs: GtLOperationCondition needsHeadlessVm;
@@ -487,10 +488,10 @@ GtLOperationKind class >> stopImage [
 ]
 
 { #category : 'built-in kinds' }
-GtLOperationKind class >> stopImageWithoutSaving [
+GtLOperationKind class >> stopWithoutSaving [
 	<gtLWorkbenchOperationKind: 41>
 	^ (self
-		key: #stopImageWithoutSaving
+		key: #stopWithoutSaving
 		label: 'Stop without saving'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
 		needs: GtLOperationCondition needsLiveImage;
@@ -593,7 +594,7 @@ GtLOperationKind >> beToolbarAction [
 
 { #category : 'initialization' }
 GtLOperationKind >> beWithoutMenuItem [
-	"A kind a view of its own offers (the title field, the buttons of the held processes), not the Actions or the Lifecycle menu."
+	"A kind neither the Actions nor the Lifecycle menu offers: a view of its own does (the buttons of the held processes), or only a script (Rename)."
 
 	hasMenuItem := false
 ]
@@ -624,6 +625,34 @@ GtLOperationKind >> gateText [
 				ifNotEmpty: [ aStream
 						nextPutAll: '; needs ';
 						nextPutAll: (', ' join: (conditions collect: [ :each | each label ])) ] ]
+]
+
+{ #category : 'views' }
+GtLOperationKind >> gtKindFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Kind';
+		priority: 5;
+		question: 'Which states and conditions allow this kind, which planner plans it, and how is it offered and run?';
+		items: [ {'Key' -> key.
+				'Label' -> label.
+				'Allowed in' -> self statesText.
+				'Needs' -> conditions.
+				'Planner' -> plannerClass.
+				'Destructive (a person confirms its plan)' -> self isDestructive.
+				'Starts the image' -> self startsImage.
+				'Replaces the image' -> self replacesTheImage.
+				'On the workbench, not a work session' -> self isOnTheWorkbench.
+				'Journals in the parent journal' -> self journalsInParent.
+				'Lifecycle menu (else Actions)' -> self isLifecycleAction.
+				'Has a menu item' -> self hasMenuItem.
+				'Toolbar action' -> self isToolbarAction.
+				'Shows its plan' -> self showsItsPlan} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 240;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'testing' }

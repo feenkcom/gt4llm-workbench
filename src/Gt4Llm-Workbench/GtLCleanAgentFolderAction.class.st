@@ -28,6 +28,6 @@ GtLCleanAgentFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLCleanAgentFolderAction >> performIn: aStep [
-	^ (self deletionIn: aStep) cleanAgentFolder: aStep
+GtLCleanAgentFolderAction >> performIn: aContext [
+	^ (self deletionIn: aContext) cleanAgentFolder: aContext
 ]

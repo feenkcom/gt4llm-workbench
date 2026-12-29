@@ -33,16 +33,11 @@ GtLBlockAction class >> typeProblem [
 GtLBlockAction >> asRecord [
 	"My label, never my block."
 
-	^ GtLJson
+	^ GtLCanonicalJson
 		canonical: (Dictionary new
 				at: 'type' put: 'block';
 				at: 'label' put: label;
 				yourself)
-]
-
-{ #category : 'testing' }
-GtLBlockAction >> isSerialisable [
-	^ false
 ]
 
 { #category : 'accessing' }
@@ -51,8 +46,8 @@ GtLBlockAction >> label [
 ]
 
 { #category : 'running' }
-GtLBlockAction >> performIn: aStep [
-	^ block value: aStep
+GtLBlockAction >> performIn: aContext [
+	^ block value: aContext
 ]
 
 { #category : 'initialization' }

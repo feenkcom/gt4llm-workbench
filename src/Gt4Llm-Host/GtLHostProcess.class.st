@@ -1,7 +1,7 @@
 "
 I am a process that a host started or found, with its identity and a name.
 
-I answer my pid and start time ({{gtClass:GtLProcessIdentity}}); whether I am alive, and my kill, go to my host. A host answers me for {{gtMethod:GtLHost>>#spawn:}}, {{gtMethod:GtLHost>>#startLong:exitCodeFile:}} and {{gtMethod:GtLHost>>#processWithPid:}}.
+I answer my pid and start time ({{gtClass:GtLProcessIdentity}}) and whether I am alive, which my host's processes service tells ({{gtMethod:GtLHostProcess>>#isAlive}}). A host answers me for {{gtMethod:GtLHost>>#spawn:}}, {{gtMethod:GtLHost>>#startLong:exitCodeFile:}} and {{gtMethod:GtLHost>>#processWithPid:}}, and kills me by my identity ({{gtMethod:GtLHost>>#kill:}}).
 "
 Class {
 	#name : 'GtLHostProcess',
@@ -29,11 +29,6 @@ GtLHostProcess >> asProcessIdentity [
 { #category : 'testing' }
 GtLHostProcess >> isAlive [
 	^ host processes isAlive: identity
-]
-
-{ #category : 'signalling' }
-GtLHostProcess >> kill [
-	^ host kill: self
 ]
 
 { #category : 'accessing' }

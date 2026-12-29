@@ -48,7 +48,7 @@ GtLWorkbenchCodexAcpExamples >> codexAcpFolderHasNoCodexFiles [
 	<gtLRequirement: 'agent-workbench/request-12.1 Codex through ACP gets its MCP servers with session/new and no trust entry, so Codex never reads the folder''s .codex: the workbench writes neither .codex/config.toml nor .codex/hooks.json there, also when the workbench writes hooks for Terminal runs'>
 	| aWorkbench aRequest aWorkSession |
 	aWorkbench := self acpWorkbench.
-	aWorkbench settings codexWritesHooks: true.
+	aWorkbench settings at: #codexWritesHooks put: true.
 	aRequest := self codexAcpRequestIn: aWorkbench.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self assert: aWorkSession spec agentKind settings writesHooks.
@@ -92,7 +92,7 @@ GtLWorkbenchCodexAcpExamples >> codexAcpSettingsNameNoCodexFile [
 		assert: (anAcpSession gtAgentSettingsFor: GtPhlowEmptyView new) title
 		equals: 'Agent settings'.
 	aTerminalSession := GtLWorkbenchCodexExamples new
-			codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ].
+			codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ].
 	theRows := aTerminalSession spec agentKind settings
 			settingRowsFor: aTerminalSession spec.
 	self
@@ -107,7 +107,7 @@ GtLWorkbenchCodexAcpExamples >> codexAcpWorkbenchListing: aListingString [
 
 	| aWorkbench |
 	aWorkbench := self acpWorkbench.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		answer: aListingString
 		toShortCommandsIncluding: 'mcp list --json'.
 	^ aWorkbench
@@ -157,8 +157,8 @@ GtLWorkbenchCodexAcpExamples >> codexContinueThroughAcpResumesOnlyWhereTheImageC
 	self assert: (theStarts last includesSubstring: 'codexContinuesBy').
 	self
 		assert: ((anAcp startStepOf: aWorkSession) message
-				endsWith: '; ' , GtLAcpLaunchMode new continuedByLoadNote).
-	aWorkSession workbench environment host processes
+				endsWith: '; ' , GtLAcpRunMode new continuedByLoadNote).
+	aWorkSession workbench system host processes
 		answer: 'true'
 		toEvaluationsIncluding: 'resumesSessions'.
 	(anAcp acpImageOf: aWorkSession workbench) restart.
@@ -170,7 +170,7 @@ GtLWorkbenchCodexAcpExamples >> codexContinueThroughAcpResumesOnlyWhereTheImageC
 	self assert: (theStarts last includesSubstring: 'codexContinuesBy') not.
 	self
 		assert: ((anAcp startStepOf: aWorkSession) message
-				includesSubstring: GtLAcpLaunchMode new continuedByLoadNote) not.
+				includesSubstring: GtLAcpRunMode new continuedByLoadNote) not.
 	^ aWorkSession
 ]
 
@@ -184,15 +184,15 @@ GtLWorkbenchCodexAcpExamples >> codexHomeServersAreTurnedOffThroughAcp [
 	anOperation := aWorkbench create: (self codexAcpRequestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	self
-		assert: ((anOperation steps collect: [ :each | each label ]) asArray copyFrom: 15 to: 17)
+		assert: ((anOperation steps collect: [ :each | each label ]) asArray copyFrom: 14 to: 16)
 		equals: #('Read the agent''s own MCP servers' 'Prepare launch' 'Provision the ACP adapter').
 	self
-		assert: (aRun ownMcpServers servers collect: [ :each | each name ]) asArray
+		assert: (aRun mcpServers ownServers servers collect: [ :each | each name ]) asArray
 		equals: #('docs' 'files' 'old').
 	theOff := STONJSON
-			fromString: ((aWorkSession spec launchMode environmentFor: aRun in: aWorkSession)
+			fromString: ((aWorkSession spec runMode environmentFor: aRun in: aWorkSession)
 					at: 'CODEX_CONFIG').
 	self
 		assert: (theOff at: 'mcp_servers') keys asSortedCollection asArray
@@ -214,7 +214,7 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 	aWorkbench := self acpWorkbench.
 	aWorkSession := (aWorkbench create: (self codexAcpRequestIn: aWorkbench))
 			workSession.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	self assert: aConversation identityMode equals: #captured.
 	self
 		assert: aConversation conversationId
@@ -233,7 +233,7 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 		to: aRollout.
 	aWorkbench monitor tick.
 	self assert: aConversation transcriptFile equals: aRollout.
-	aFirstRun := aWorkSession currentRun.
+	aFirstRun := aWorkSession agent currentRun.
 	(self acpExamples acpImageOf: aWorkbench) restart.
 	aWorkbench monitor probeAll.
 	self assert: aFirstRun hasEnded.
@@ -243,7 +243,7 @@ GtLWorkbenchCodexAcpExamples >> codexIdentityIsTheAcpSessionIdAndItsRolloutComes
 	aJson := self requestJsonOf: aWorkSession.
 	self assert: (aJson at: 'resume') equals: aConversation conversationId.
 	self assert: (aJson at: 'client') equals: 'GtLACPCodexClient'.
-	self assert: aWorkSession conversations size equals: 1.
+	self assert: aWorkSession agent conversations size equals: 1.
 	^ aWorkSession
 ]
 
@@ -259,7 +259,7 @@ GtLWorkbenchCodexAcpExamples >> codexListingRunsTheCodexTheLaunchRuns [
 	aCommand := (self listingCommandsOf: aWorkbench) last.
 	self
 		assert: aCommand executable
-		equals: (aWorkSession environment host
+		equals: (aWorkSession system host
 				nativePathOf: (GtLAcpAdapter codexAcp executableIn: aWorkSession) parent / 'codex').
 	self
 		assert: aCommand workingDirectory
@@ -270,7 +270,7 @@ GtLWorkbenchCodexAcpExamples >> codexListingRunsTheCodexTheLaunchRuns [
 	aWorkbench := self codexAcpWorkbenchListing: '[]'.
 	aCodex := aWorkbench layout fileAt: '/opt/codex/bin/codex'.
 	aCodex ensureCreateFile.
-	aWorkbench environment inheritedEnvironment
+	aWorkbench system inheritedEnvironment
 		at: 'PATH'
 		put: '/usr/bin:/opt/codex/bin'.
 	aRequest := self codexAcpRequestIn: aWorkbench.
@@ -296,7 +296,7 @@ GtLWorkbenchCodexAcpExamples >> codexOwnedProjectFileIsRemovedBeforeAnAcpLaunch 
 	aWorkSession := anOperation workSession.
 	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
 	self assert: (aFile contents includesSubstring: '[mcp_servers.gtoolkit]').
-	aWorkSession spec launchMode: GtLAcpLaunchMode new.
+	aWorkSession spec agent runMode: GtLAcpRunMode new.
 	aWorkSession spec agentKind prepareListingFor: nil in: aWorkSession.
 	self assert: aFile exists not.
 	self
@@ -320,13 +320,13 @@ GtLWorkbenchCodexAcpExamples >> codexProfilesThroughAcp [
 				aSpec := (GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
 						spec.
 				self assert: aSpec agentKind class equals: GtLCodexAgentKind.
-				self assert: aSpec launchMode class equals: GtLAcpLaunchMode.
+				self assert: aSpec runMode class equals: GtLAcpRunMode.
 				self assert: aSpec agentKind setup class equals: GtLPlainCodexSetup.
 				self assert: aSpec initialWorlds equals: #oneMarkedWorld.
 				self
-					assert: (aSpec launchMode adapterFor: aSpec agentKind) installName
+					assert: (aSpec runMode adapterFor: aSpec agentKind) installName
 					equals: '@agentclientprotocol/codex-acp@2.14.1'.
-				aReadBack := aSpec launchMode specCopy.
+				aReadBack := aSpec runMode specCopy.
 				self
 					assert: (aReadBack adapterFor: aSpec agentKind) installName
 					equals: '@agentclientprotocol/codex-acp@2.14.1'.
@@ -348,7 +348,7 @@ GtLWorkbenchCodexAcpExamples >> codexRequestNamesItsClientAndCarriesItsSettings 
 	anOperation := aWorkbench create: (self codexAcpRequestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	aJson := self requestJsonOf: aWorkSession.
 	self assert: (aJson at: 'client') equals: 'GtLACPCodexClient'.
 	self
@@ -359,7 +359,7 @@ GtLWorkbenchCodexAcpExamples >> codexRequestNamesItsClientAndCarriesItsSettings 
 		equals: (GtLAcpAdapter codexAcp executableIn: aWorkSession) fullName.
 	self assert: aRun agentVersion equals: 'codex-acp 2.14.1'.
 	self
-		assert: aWorkSession descriptorOnDisk spec launchMode adapter installName
+		assert: aWorkSession descriptorFile onDisk spec runMode adapter installName
 		equals: '@agentclientprotocol/codex-acp@2.14.1'.
 	self assert: (aJson at: 'model') equals: 'gpt-5.5'.
 	self
@@ -373,7 +373,7 @@ GtLWorkbenchCodexAcpExamples >> codexRequestNamesItsClientAndCarriesItsSettings 
 	self
 		assert: (#('effort' 'ultracode' 'language')
 				anySatisfy: [ :each | aJson includesKey: each ]) not.
-	anEnvironment := aWorkSession spec launchMode
+	anEnvironment := aWorkSession spec runMode
 			environmentFor: aRun
 			in: aWorkSession.
 	self
@@ -393,7 +393,7 @@ GtLWorkbenchCodexAcpExamples >> codexRolloutAwaitedIsLookedForOnlySinceTheRunSta
 	aWorkbench := self acpWorkbench.
 	aWorkSession := (aWorkbench create: (self codexAcpRequestIn: aWorkbench))
 			workSession.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	self assert: aConversation transcriptFile isNil.
 	aSessionExamples := GtLWorkbenchCodexSessionExamples new.
 	aSessionExamples
@@ -503,7 +503,7 @@ GtLWorkbenchCodexAcpExamples >> codexThroughAcpRefusesAHeadersHelperInItsOwnWord
 	self
 		assert: (aRequest mcpDelivery
 				problemsOfMcpServers: {aServer}
-				in: GtLTerminalLaunchMode new) asArray
+				in: GtLTerminalRunMode new) asArray
 		equals: {aServer codexRefusalReason}.
 	^ aRequest
 ]
@@ -537,16 +537,17 @@ GtLWorkbenchCodexAcpExamples >> inheritedCodexConfigIsMergedNotReplaced [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.3 the CODEX_CONFIG that turns Codex''s own servers off is merged over the one the adapter would otherwise get, here the one the workbench image inherited: its other settings and servers stay, and a server it also names is turned off'>
 	| aWorkbench anOperation aWorkSession aConfig |
-	aWorkbench := self codexAcpWorkbenchListing: GtLWorkbenchCodexExamples new codexListing.
-	aWorkbench environment inheritedEnvironment
+	aWorkbench := self
+			codexAcpWorkbenchListing: GtLWorkbenchCodexExamples new codexListing.
+	aWorkbench system inheritedEnvironment
 		at: 'CODEX_CONFIG'
 		put: '{"model_verbosity":"low","mcp_servers":{"keep":{"url":"http://127.0.0.1:5000/"},"docs":{"url":"http://127.0.0.1:7777/mcp"}}}'.
 	anOperation := aWorkbench create: (self codexAcpRequestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	aConfig := STONJSON
-			fromString: ((aWorkSession spec launchMode
-					environmentFor: aWorkSession currentRun
+			fromString: ((aWorkSession spec runMode
+					environmentFor: aWorkSession agent currentRun
 					in: aWorkSession) at: 'CODEX_CONFIG').
 	self assert: (aConfig at: 'model_verbosity') equals: 'low'.
 	self
@@ -561,44 +562,15 @@ GtLWorkbenchCodexAcpExamples >> inheritedCodexConfigIsMergedNotReplaced [
 
 { #category : 'support' }
 GtLWorkbenchCodexAcpExamples >> listingCommandsOf: aWorkbench [
-	^ aWorkbench environment host processes commands
+	^ aWorkbench system host processes commands
 		select: [ :each | (' ' join: each arguments) includesSubstring: 'mcp list --json' ]
-]
-
-{ #category : 'examples' }
-GtLWorkbenchCodexAcpExamples >> olderDriverIsRefusedBeforeACodexLaunch [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 an agent image that keeps older workbench code, whose ACP driver reads no client and starts Claude Code for every request, is refused before a Codex launch with the reason; a Claude Code request names its client too, which such a driver ignores'>
-	| aWorkbench anOperation aJson aClaudeOperation |
-	aWorkbench := self acpWorkbench.
-	(self acpExamples acpImageOf: aWorkbench) beOlderDriver.
-	anOperation := aWorkbench create: (self codexAcpRequestIn: aWorkbench).
-	self assert: anOperation isFailed.
-	self
-		assert: anOperation failedStep label
-		equals: 'Check that the agent image can drive ACP'.
-	self
-		assert: (anOperation summary
-				includesSubstring: 'keeps older workbench code, whose ACP driver starts only Claude Code').
-	self
-		assert: (self acpExamples
-				evaluationsOf: anOperation workSession
-				including: 'startFromSton:') isEmpty.
-	aClaudeOperation := aWorkbench
-			create: (self acpExamples acpRequestIn: aWorkbench).
-	self assert: aClaudeOperation isDone description: [ aClaudeOperation summary ].
-	aJson := self requestJsonOf: aClaudeOperation workSession.
-	self assert: (aJson at: 'client') equals: 'GtLACPClaudeCodeClient'.
-	self
-		assert: (aJson at: 'formatVersion')
-		equals: GtLAcpSessionDriver requestFormat version.
-	^ anOperation
 ]
 
 { #category : 'support' }
 GtLWorkbenchCodexAcpExamples >> requestJsonOf: aWorkSession [
 	^ STONJSON
-		fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+		fromString: (aWorkSession
+				fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 				contents
 ]
 
@@ -616,17 +588,17 @@ GtLWorkbenchCodexAcpExamples >> theMcpServersViewReadsNothingAndReadAgainChanges
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
-	aWorkSession spec launchMode: GtLAcpLaunchMode new.
-	aWorkSession currentRun ownMcpServers: nil.
+	aWorkSession spec agent runMode: GtLAcpRunMode new.
+	aWorkSession agent currentRun mcpServers ownServers: nil.
 	theBefore := (self listingCommandsOf: aWorkbench) size.
 	aView := aWorkSession gtMcpServersFor: GtPhlowEmptyView new.
 	aView itemsProviderComputation value.
 	self assert: (self listingCommandsOf: aWorkbench) size equals: theBefore.
 	self assert: aFile exists.
-	theServers := aWorkSession readOwnMcpServersAgain.
+	theServers := aWorkSession agent readOwnMcpServersAgain.
 	self assert: (self listingCommandsOf: aWorkbench) size equals: theBefore + 1.
 	self assert: aFile exists.
-	self assert: aWorkSession shownOwnMcpServers == theServers.
-	self assert: aWorkSession currentRun ownMcpServers isNil.
+	self assert: aWorkSession agent shownOwnMcpServers == theServers.
+	self assert: aWorkSession agent currentRun mcpServers ownServers isNil.
 	^ aWorkSession
 ]

@@ -27,26 +27,21 @@ GtLRenameWorkSessionAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLRenameWorkSessionAction class >> parameters [
-	^ {GtLParameter named: #from kind: #json.
-		GtLParameter named: #to kind: #json}
+	^ {GtLActionParameter named: #from kind: #json.
+		GtLActionParameter named: #to kind: #json}
 ]
 
 { #category : 'running' }
-GtLRenameWorkSessionAction >> checkIn: aStep [
+GtLRenameWorkSessionAction >> checkIn: aContext [
 	| aTitle |
-	aTitle := (self workSessionIn: aStep) userTitle.
+	aTitle := (self workSessionIn: aContext) userTitle.
 	aTitle = (self at: #to)
-		ifTrue: [ ^ GtLCheck satisfied: 'the title is ' , aTitle printString , ' already' ].
+		ifTrue: [ ^ GtLCheckResult satisfied: 'the title is ' , aTitle printString , ' already' ].
 	aTitle = (self at: #from)
-		ifTrue: [ ^ GtLCheck needed: 'the title is ' , aTitle printString ].
-	^ GtLCheck
+		ifTrue: [ ^ GtLCheckResult needed: 'the title is ' , aTitle printString ].
+	^ GtLCheckResult
 		impossible: 'the title is ' , aTitle printString , ', not ' , (self at: #from) printString
 				, ': another rename came between'
-]
-
-{ #category : 'running' }
-GtLRenameWorkSessionAction >> compensationIn: aStep [
-	^ self class from: (self at: #to) to: (self at: #from)
 ]
 
 { #category : 'accessing' }
@@ -62,6 +57,11 @@ GtLRenameWorkSessionAction >> label [
 ]
 
 { #category : 'running' }
-GtLRenameWorkSessionAction >> performIn: aStep [
-	(self workSessionIn: aStep) writeTitle: (self at: #to)
+GtLRenameWorkSessionAction >> performIn: aContext [
+	(self workSessionIn: aContext) writeTitle: (self at: #to)
+]
+
+{ #category : 'running' }
+GtLRenameWorkSessionAction >> undoActionIn: aContext [
+	^ self class from: (self at: #to) to: (self at: #from)
 ]

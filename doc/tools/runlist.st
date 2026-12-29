@@ -1,4 +1,4 @@
-"Runs the examples listed in '{{LIST}}' (one Class>selector per line) and writes '{{OUT}}': one line per example with ok or the failure and the GtL frames, then a last line with the wall time. Poll the file. OUT must be an absolute path in an existing folder and LIST an existing file; both are checked, and LIST read, before the fork; a failure of the run itself goes to the Transcript, never to OUT. Refuses to start while another run (runall or runlist) is in progress: the marker file example-run.marker next to the image, stale after 90 minutes."
+"Runs the examples listed in '{{LIST}}' (one Class>>selector or Class>>#selector, or Class class>>selector, per line) and writes '{{OUT}}': one line per example, the line of the list then ok, ERROR with the error (also for a class or method that is not there) or the failure and the GtL frames, then a last line with the wall time. Poll the file. OUT must be an absolute path in an existing folder and LIST an existing file; both are checked, and LIST read, before the fork; a failure of the run itself goes to the Transcript, never to OUT. Refuses to start while another run (runall or runlist) is in progress: the marker file example-run.marker next to the image, stale after 90 minutes."
 | out marker list theLines |
 ((FileSystem disk pathFromString: '{{OUT}}') isAbsolute and: [ '{{OUT}}' asFileReference parent exists ])
 	ifFalse: [ ^ 'refused: OUT must be an absolute path in an existing folder: {{OUT}}' ].
@@ -14,11 +14,14 @@ out ensureDelete.
 [ [ [ | lines started |
   started := DateAndTime now.
   lines := OrderedCollection new.
-  theLines do: [ :l | | parts m r |
+  theLines do: [ :l | | parts className r |
 	parts := l substrings: '>'.
-	m := (Smalltalk at: parts first asSymbol) >> parts last asSymbol.
-	r := [ m gtExample run ] on: Error do: [ :x | x ].
-	lines add: m selector , ': ' , ([ (r isKindOf: Exception)
+	className := parts first trimBoth.
+	r := [ | aClass |
+		aClass := Smalltalk at: (className copyReplaceAll: ' class' with: '') asSymbol.
+		(className endsWith: ' class') ifTrue: [ aClass := aClass class ].
+		(aClass >> (parts last trimBoth copyReplaceAll: '#' with: '') asSymbol) gtExample run ] on: Error do: [ :x | x ].
+	lines add: l , ': ' , ([ (r isKindOf: Exception)
 		ifTrue: [ 'ERROR ' , r printString ]
 		ifFalse: [ r isSuccess ifTrue: [ 'ok' ] ifFalse: [ | x | x := r returnValueOrExampleException. x printString , ' | ' , ([ ((x signalerContext stack first: 8) select: [ :c | c printString includesSubstring: 'GtL' ]) printString ] on: Error do: [ :e | '' ]) ] ] ] on: Error do: [ :e | 'diag failed ' , e printString ]) ].
   lines add: 'wall ' , (DateAndTime now - started) asSeconds printString , ' s, started ' , started printString.

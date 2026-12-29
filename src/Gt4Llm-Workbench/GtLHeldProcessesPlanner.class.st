@@ -1,7 +1,7 @@
 "
 I am the planner of Resume and Terminate of the processes an agent image holds for the user: the process its watchdog interrupted and the restored processes it suspended.
 
-For each kind of held process there is one step, an evaluation in the image ({{gtClass:GtLImageEvaluateAction}}) that asks its startup run or its watchdog to resume or terminate it, then the image status is read again ({{gtClass:GtLReadImageStatusAction}}). I refuse while the image holds no process. What it holds is read as the fact heldProcesses, so a plan shown before that changed is stale.
+For each kind of held process there is one step, an evaluation in the image ({{gtClass:GtLEvaluateInImageAction}}) that asks its startup or its watchdog to resume or terminate it, then the startup status is read again ({{gtClass:GtLReadStartupStatusAction}}). I refuse while the image holds no process. What it holds is read as the fact heldProcesses, so a plan shown before that changed is stale.
 
 A subclass answers its verb, resume or terminate. The work session's Processes view offers both kinds with its buttons ({{gtMethod:GtLWorkSession>>#gtInterruptedProcessFor:}}), not a menu.
 "
@@ -20,24 +20,29 @@ GtLHeldProcessesPlanner class >> isAbstract [
 
 { #category : 'planning' }
 GtLHeldProcessesPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
-	"The image's startup run and its watchdog do it, through image.evaluate; the startup run rewrites the image status, which is read again."
+	"The image's startup and its watchdog do it, through image.evaluate; the startup rewrites the startup status, which is read again."
 
 	| theHeld aVerb |
 	theHeld := aFacts at: 'heldProcesses'.
 	aVerb := self verb.
 	(theHeld at: 'interrupted')
 		ifTrue: [ aPlan
-				add: (GtLImageEvaluateAction
+				add: (GtLEvaluateInImageAction
 						label: aVerb capitalized , ' the interrupted process'
-						source: 'GtLStartupRun current watchdog ' , aVerb , 'Interrupted') ].
+						source: self interruptedSource) ].
 	(theHeld at: 'suspendedRestored')
 		ifNotEmpty: [ :theNames | 
 			aPlan
-				add: (GtLImageEvaluateAction
+				add: (GtLEvaluateInImageAction
 						label: aVerb capitalized , ' the suspended restored processes ' , (', ' join: theNames)
-						source: 'GtLStartupRun current ' , aVerb , 'RestoredProcesses') ].
-	aPlan add: GtLReadImageStatusAction new.
+						source: self restoredProcessesSource) ].
+	aPlan add: GtLReadStartupStatusAction new.
 	^ aPlan
+]
+
+{ #category : 'accessing' }
+GtLHeldProcessesPlanner >> interruptedSource [
+	^ self subclassResponsibility
 ]
 
 { #category : 'planning' }
@@ -52,8 +57,11 @@ GtLHeldProcessesPlanner >> refusalOf: aRequest from: aFacts [
 ]
 
 { #category : 'accessing' }
-GtLHeldProcessesPlanner >> verb [
-	"What happens to the held processes, as the watchdog's and the startup run's selectors name it: resume or terminate."
+GtLHeldProcessesPlanner >> restoredProcessesSource [
+	^ self subclassResponsibility
+]
 
+{ #category : 'accessing' }
+GtLHeldProcessesPlanner >> verb [
 	^ self subclassResponsibility
 ]

@@ -98,6 +98,29 @@ GtLImageInstallation >> endProvisioningAt: aDateAndTime [
 	provisionedAt := aDateAndTime
 ]
 
+{ #category : 'views' }
+GtLImageInstallation >> gtInstallationFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Installation';
+		priority: 5;
+		question: 'Where is this GT installation, how was it made, which version is it, and is its provisioning done?';
+		items: [ {'Folder' -> directory.
+				'Image file' -> self imageFile.
+				'Made by' -> buildKind.
+				'Origin' -> origin.
+				'Version' -> version.
+				'Commit' -> commit.
+				'Owned by the work session' -> self isOwnedByWorkSession.
+				'Provisioned' -> self isProvisioned.
+				'Provisioned at' -> provisionedAt} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
+]
+
 { #category : 'accessing' }
 GtLImageInstallation >> imageFile [
 	"The .image of my folder, or nil while there is none (also while my folder is not made yet: a Create cancelled before its unpack)."
@@ -115,7 +138,7 @@ GtLImageInstallation >> installationLock [
 
 { #category : 'testing' }
 GtLImageInstallation >> isCompleteOn: aHost [
-	"Provisioned, with its image and its VM where aHost, the host of the workbench's environment, lays it out."
+	"Provisioned, with its image and its VM where aHost, the host of the workbench system, lays it out."
 
 	^ self isProvisioned
 		and: [ directory exists
@@ -175,11 +198,6 @@ GtLImageInstallation >> printOn: aStream [
 		nextPutAll: ' at ';
 		nextPutAll: directory fullName.
 	self isProvisioned ifFalse: [ aStream nextPutAll: ' (being provisioned)' ]
-]
-
-{ #category : 'provisioning' }
-GtLImageInstallation >> provisionedAt [
-	^ provisionedAt
 ]
 
 { #category : 'initialization' }

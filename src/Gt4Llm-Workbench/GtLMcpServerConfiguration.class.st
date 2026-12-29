@@ -6,7 +6,7 @@ I give three entries, which my Configuration view shows:
 - the ACP adapter's entry of the session/new request ({{gtMethod:GtLMcpServerConfiguration>>#acpEntryIn:}});
 - Codex's table of .codex/config.toml ({{gtMethod:GtLMcpServerConfiguration>>#codexEntryIn:}}).
 
-I also say why ACP or Codex cannot carry me ({{gtMethod:GtLMcpServerConfiguration>>#acpRefusalReasonFor:}}, codexRefusalReason); the MCP delivery asks it for each server ({{gtMethod:GtLMcpDelivery>>#problemsOfMcpServers:in:}}). The agent names my tools `mcp__<name>__<tool>`.
+I also say why ACP or Codex cannot carry me ({{gtMethod:GtLMcpServerConfiguration>>#acpRefusalReasonFor:}}, {{gtMethod:GtLMcpServerConfiguration>>#codexRefusalReason}}); the MCP delivery asks it for each server ({{gtMethod:GtLMcpDelivery>>#problemsOfMcpServers:in:}}). The agent names my tools `mcp__<name>__<tool>`.
 
 Values of secrets are never stored: a value refers to a variable of the agent environment as ${NAME}, a literal value under a name that looks like a secret's is a problem, and the variables I refer to are passed on to the agent ({{gtMethod:GtLWorkbench>>#agentEnvironmentEntriesFor:}}).
 
@@ -213,13 +213,13 @@ GtLMcpServerConfiguration >> configurationTextFor: aMcpDelivery [
 				nextPutAll: self name;
 				nextPutAll: ':';
 				cr;
-				nextPutAll: (STONJSON toStringPretty: (self claudeEntryIn: nil));
+				nextPutAll: (GtLCanonicalJson textOf: (self claudeEntryIn: nil));
 				cr;
 				cr;
 				nextPutAll: 'ACP adapter (session/new), one of mcpServers:';
 				cr;
 				nextPutAll: ((self acpRefusalReasonFor: aMcpDelivery)
-						ifNil: [ STONJSON toStringPretty: (self acpEntryIn: nil) ]);
+						ifNil: [ GtLCanonicalJson textOf: (self acpEntryIn: nil) ]);
 				cr;
 				cr;
 				nextPutAll: 'Codex in Terminal (.codex/config.toml):';
@@ -386,7 +386,7 @@ GtLMcpServerConfiguration >> toolNamesText [
 	aRawName := self toolPrefix , '__<tool>'.
 	^ (GtLAgentToolCall displayNameOf: aRawName) asRopedText
 		, (('  ' , aRawName) asRopedText
-				foreground: Color gray;
+				foreground: GtLTextStyles hintColor;
 				yourself)
 ]
 

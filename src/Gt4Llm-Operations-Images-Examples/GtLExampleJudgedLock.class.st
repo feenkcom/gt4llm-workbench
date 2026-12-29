@@ -1,11 +1,11 @@
 "
 I am a lock that lets an example judge me right after I was created, before my creator goes on.
 
-This is the moment another flight of this image may judge a lock when the creator is preempted there. {{gtMethod:GtLInstallReleaseRepairExamples>>#aFlightsOwnNewLockIsNeverJudgedStaleInThisImage}} uses me to show that a flight's own new lock is never taken for stale ({{gtClass:GtLSingleFlight}}). Otherwise I am a {{gtClass:GtLOwnedLock}}.
+This is the moment another flight of this image may judge a lock when the creator is preempted there. {{gtMethod:GtLInstallReleaseRepairExamples>>#aFlightsOwnNewLockIsNeverJudgedStaleInThisImage}} uses me to show that a flight's own new lock is never taken for stale ({{gtClass:GtLMakeOnce}}). Otherwise I am a {{gtClass:GtLLockFile}}.
 "
 Class {
 	#name : 'GtLExampleJudgedLock',
-	#superclass : 'GtLOwnedLock',
+	#superclass : 'GtLLockFile',
 	#instVars : [
 		'judge'
 	],

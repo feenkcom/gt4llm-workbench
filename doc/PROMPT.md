@@ -1,7 +1,6 @@
 # Agent Workbench: the prompt
 
-A high-level prompt, drawn from the user's instructions across the development, that would recreate a similar
-application. It gives the direction, the main decisions and the qualities the user insisted on. The details are in
+A high-level prompt, drawn from the user's instructions, that would recreate a similar application. It gives the direction, the main decisions and the qualities the user insisted on. The details are in
 `PLAN.md`, the reasons in `DECISIONS.md`, and how to work on the workbench in `HOW-TO-WORK.md`.
 
 ---
@@ -35,8 +34,8 @@ user gets a task, starts a session for it, and stays in control of every session
   folders are gone but which the agent's own store still keeps. The form says where it searches: for Claude Code the
   one Claude folder the session runs with, no other. Recover from crashed, stuck or unresponsive images.
 - **No code moves between images.** Each image has its own repositories, and commits and pushes from them. The
-  workbench keeps each image's own changes across its stops and updates. Sending the workbench image's changes to agent images
-  and gathering theirs back is not needed for now; its design is archived outside this repository.
+  workbench keeps each image's own changes across its stops and updates. It does not send the workbench image's
+  changes to agent images, nor gather theirs back.
 - **Configure each agent explicitly, with its own interface.** Each agent has its own settings object, sharing little
   with the other: for Claude Code model, context size, effort, ultracode, permission mode and language (English by
   default); for Codex model, reasoning effort, approvals, sandbox and web search. How an agent runs is a strategy.
@@ -78,11 +77,10 @@ user gets a task, starts a session for it, and stays in control of every session
 - Name session folders by time (`session-<date>-<time>-<4 chars>`), not by title, with an option to give the folder name.
 - Give MCP and control ports separate ranges. A session keeps its ports until it is deleted, and a new session avoids
   every port another session holds.
-- Persisted JSON never names a class. Every file has its own format version and migration steps, and keeps keys it
-  does not know. Until the first release the workbench reads only the files it writes: an older `session.json` is
-  refused, the settings migrate one step.
+- Persisted JSON never names a class. Every file has its own format version, and keeps keys it does not know. Until
+  the first release every format is version 1, changed in place, and nothing older is read (DEC-81).
 - How the workbench code reaches an agent image is a choice, Agent image code: Take the workbench image's code, Take it
-  if newer, or Keep its own code (code version 5 or above). The workbench image renders the agent configuration and
+  if newer, or Keep its own code (code version 7 or above). The workbench image renders the agent configuration and
   the agent image writes the agent folder from it at every start. Take it if newer never downgrades an agent image.
 - Session instructions come from a Lepiter page that the user edits and links from.
 - Every change is a plan of typed actions that one runner per image admits and runs, with the undo journaled before
@@ -90,7 +88,7 @@ user gets a task, starts a session for it, and stays in control of every session
   target, and only the image that holds the root's lease writes it.
 - Stored sessions are read by gt4llm's session reading layer (`Gt4Llm-AgentSessions`); the workbench requires the GT
   release that ships it, and its activation refuses on an older one.
-- Do not hard-code the agent. The agent kind and the launch mode are seams: Claude Code and Codex are built on them,
+- Do not hard-code the agent. The agent kind and the run mode are seams: Claude Code and Codex are built on them,
   and another agent is one more kind. Develop a new agent with the agent you work with, and use the new agent only for
   the few live checks that prove what fakes cannot.
 - Support a client's own setup through generic extension points: its own image sources, Claude settings written for
@@ -101,7 +99,7 @@ user gets a task, starts a session for it, and stays in control of every session
 ## The user interface
 
 - A card in GT's Start section, beside the Chat card: the sessions and New session, with no prompt field.
-- A workbench tool with a narrow Sessions list, where several sessions can be opened side by side. Sessions are grouped
+- A Workbench tool with a narrow Sessions list, where several sessions can be opened side by side. Sessions are grouped
   into categories that can be dragged into, added and collapsed.
 - A work session tool with a header like GT's coders: a colour bar, the title, a status badge in reserved colours, the
   context in percent, a Lifecycle menu and an Actions menu. Actions that cannot run now are disabled with a very short
@@ -131,31 +129,32 @@ user gets a task, starts a session for it, and stays in control of every session
 
 ## Scope of the first release
 
-macOS, Terminal.app, Claude Code (Terminal and ACP), GT releases from GitHub and local builds. Linux through the host
-seam, checked on fakes (a profile names its terminal there). Windows and other agents come later: keep the seams (host,
-agent kind) in place; Windows refuses through the host until it has run on a real machine. Codex (Terminal and ACP) came later, on the agent kind.
-The workbench then moved to a public repository of its own, gt4llm-workbench (code, documents
-and Lepiter pages), apart from gt4llm, where it started: it may depend on gt4llm's ACP, never the other way round, and
-what is more generic than the workbench moves to gt4llm later. Still to come: a list of Claude folders to search or
-choose from (the workbench reads one folder), and Codex aligned with Claude Code's explicit folder.
+macOS, Terminal.app, Claude Code and Codex (each in Terminal and through ACP), GT releases from GitHub and local
+builds. Linux through the host seam, checked on fakes (a profile names its terminal there). Windows and other agents
+come later: keep the seams (host, agent kind) in place; Windows refuses through the host until it has run on a real
+machine. The workbench is a public repository of its own, gt4llm-workbench (code, documents and Lepiter pages), apart
+from gt4llm: it depends on gt4llm, never the other way round, and what is more generic than the workbench moves to
+gt4llm. Not yet built: a list of Claude folders to search or choose from (the workbench reads one folder), and Codex
+aligned with Claude Code's explicit folder.
 
-Also deliver: a plan of the current application, a decisions file, a how-to-work file, documentation pages in Lepiter
-(architecture, scripting, the detailed parts) in a database of their own (`lepiter/` of the repository),
+Also deliver: a short plan of the current application (its concepts, architecture, the rules that span classes, its
+extension points and limits, linking class comments and pages for the details), a decisions file, a how-to-work file,
+documentation pages in Lepiter (architecture, scripting, the detailed parts, the operations core on its own) in a
+database of their own (`lepiter/` of the repository),
 and a skill page that teaches an agent in the workbench image to use the workbench, only when the user explicitly asks.
 Class comments are short and say the intent, not only what the code does.
 
-## How we worked
+## How to work
 
-- **Plan refinement by implementations.** At the start, the plan was implemented independently twice in image copies,
-  each implementation reviewed, the plans compared and refined, implemented again and reviewed, before the user got
-  the final plan and its open decisions.
-- **Chunks with independent reviews.** Each larger change was split into chunks. Each chunk had one implementer, then
-  two independent deep reviews (correctness; design, clean code and examples), a fix pass and a re-review, the full
-  example run and an export. Every larger change ended with deep reviews of all its work and an update of the plan.
-  Changes of what the user sees got deep planning and deep reviews of the code and of the documentation alike, and
-  then went into the code and the Lepiter pages the user's own image uses.
-- **Handoffs for a client.** What a client adds on its own extension points (such as its own way of running sessions) is
-  prepared as a handoff for an agent in the client's image. That agent first checks every hypothesis against both
+- **Refine the plan by implementations.** Implement the plan independently twice in image copies, review each
+  implementation, compare and refine the plans, implement again and review, before the user gets the final plan and
+  its open decisions.
+- **Chunks with independent reviews.** Split each larger change into chunks. Each chunk has one implementer, then two
+  independent deep reviews (correctness; design, clean code and examples), a fix pass and a re-review, the full example
+  run and an export. End every larger change with deep reviews of all its work and an update of the plan. Changes of
+  what the user sees get deep planning and deep reviews of the code and of the documentation alike.
+- **Handoffs for a client.** Prepare what a client adds on its own extension points (such as its own way of running
+  sessions) as a handoff for an agent in the client's image. That agent first checks every hypothesis against both
   images, since both change in the meantime.
-- **Live checks.** Tiny real runs (one session, a one-word answer from the agent) on throw-away roots confirmed what
-  fakes cannot. The user then tried each result in a newly built workbench image and reported what failed.
+- **Live checks.** Tiny real runs (one session, a one-word answer from the agent) on throw-away roots confirm what fakes
+  cannot. The user then tries each result in a newly built workbench image and reports what fails.

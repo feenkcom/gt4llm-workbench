@@ -2,7 +2,7 @@
 I test how the agent folder of a work session is written, and how Refresh configuration writes it again.
 
 They cover:
-- a new agent folder gets skills, sub-agents, rules, settings and a client's part, which the agent image writes at its start and records in its manifest
+- a new agent folder gets skills, subagents, rules, settings and a client's part, which the agent image writes at its start and records in its manifest
 - an existing folder keeps the user's files and gets its settings merged
 - trusting a folder in Claude's .claude.json ({{gtClass:GtLClaudeTrustFile}}) changes only its trust entry, keeping the other keys and their order
 - Refresh configuration renders again and rewrites only the workbench's stale files: it keeps a file the user edited, never calls a merged file edited, and changes nothing when nothing changed
@@ -32,8 +32,9 @@ GtLWorkSessionAgentFolderExamples >> memoryWorkbenchKeepsItsWorkbenchAgentFolder
 	self assert: aFolder fileSystem == aWorkbench layout root fileSystem.
 	self
 		assert: aFolder path
-		equals: (aWorkbench environment agentHome / 'gt' / 'Claude-workbench') path.
-	self assert: aWorkbench workbenchAgent folder fileSystem == aWorkbench layout root fileSystem.
+		equals: (aWorkbench system agentHome / 'gt' / 'Claude-workbench') path.
+	self
+		assert: aWorkbench workbenchAgent folder fileSystem == aWorkbench layout root fileSystem.
 	^ aFolder
 ]
 
@@ -41,7 +42,7 @@ GtLWorkSessionAgentFolderExamples >> memoryWorkbenchKeepsItsWorkbenchAgentFolder
 GtLWorkSessionAgentFolderExamples >> newAgentFolderGetsSkillsSubAgentsRulesSettingsAndAClientPart [
 	<gtExample>
 	<return: #GtLAgentFolder>
-	<gtLRequirement: 'agent-workbench/client-6.1 agent-workbench/request-7.2 a new agent folder gets skills, sub-agents, rules and settings from explicit sources, and a client part, written by the agent image at its start; every written file is in the manifest of the agent image''s record of the work session'>
+	<gtLRequirement: 'agent-workbench/client-6.1 agent-workbench/request-7.2 a new agent folder gets skills, subagents, rules and settings from explicit sources, and a client part, written by the agent image at its start; every written file is in the manifest of the agent image''s record of the work session'>
 	| aWorkbench aSources aRequest aWorkSession aDirectory aManifest aSettings |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aSources := (aWorkbench layout root fileSystem / 'sources')
@@ -145,9 +146,9 @@ GtLWorkSessionAgentFolderExamples >> refreshConfigurationCallsAMergedFileMerged 
 		assert: ((aWorkSession settingsRecordOf: anEntry) stateOfSettingsEntry: anEntry)
 		equals: 'as the agent image wrote it'.
 	self
-		assert: ((GtLAtomicFile
-				on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-				readJson includesKey: 'hooks').
+		assert: ((GtLCanonicalJson
+				readFile: aWorkSession agentFolder directory / '.claude' / 'settings.json')
+				includesKey: 'hooks').
 	anAction := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
 	aPlan := anAction plan.
 	anAction confirm: aPlan.
@@ -249,8 +250,7 @@ GtLWorkSessionAgentFolderExamples >> sharedAgentFolderMerged [
 	self assert: aRequest validate isEmpty.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self assert: (aFolder / 'CLAUDE.md') contents equals: 'My own instructions'.
-	theSettings := (GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-			readJson.
+	theSettings := GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json'.
 	self assert: (theSettings at: 'permissions') notNil.
 	self assert: ((theSettings at: 'hooks') keys includes: 'Stop').
 	self assert: aWorkSession agentFolder isCreatedByWorkbench not.
@@ -283,13 +283,13 @@ GtLWorkSessionAgentFolderExamples >> trustKeepsOtherKeys [
 	aTrustFile := GtLClaudeTrustFile on: aFile.
 	self assert: (aTrustFile trust: aFolder) equals: 'trusted'.
 	self assert: (aTrustFile trust: aFolder) equals: 'already trusted'.
-	theKeys := (GtLAtomicFile on: aFile) readJson keys asArray.
+	theKeys := (GtLCanonicalJson readFile: aFile) keys asArray.
 	self assert: theKeys equals: #('numStartups' 'projects' 'zLast').
 	self assert: (aTrustFile isTrusted: aFolder).
 	self assert: (aTrustFile untrust: aFolder) equals: 'trust removed'.
 	self assert: aTrustFile projects keys asArray equals: #('/other').
 	self
-		assert: ((GtLAtomicFile on: aFile) readJson at: 'zLast')
+		assert: ((GtLCanonicalJson readFile: aFile) at: 'zLast')
 		equals: (OrderedDictionary new
 				at: 'a' put: 1.5;
 				yourself).

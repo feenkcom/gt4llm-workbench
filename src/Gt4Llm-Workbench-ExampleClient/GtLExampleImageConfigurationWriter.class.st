@@ -96,7 +96,7 @@ GtLExampleImageConfigurationWriter >> write: aString to: aFile [
 { #category : 'private' }
 GtLExampleImageConfigurationWriter >> writeJson: aDictionary to: aFile [
 	aFile parent ensureCreateDirectory.
-	(GtLAtomicFile on: aFile) writeJson: aDictionary
+	GtLCanonicalJson write: aDictionary toFile: aFile
 ]
 
 { #category : 'converting' }

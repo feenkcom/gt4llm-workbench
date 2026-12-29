@@ -270,7 +270,7 @@ GtLAgentConversation >> gtTurnsFor: aView [
 			text: [ :each | 
 				(transcript critical: [ self endReasonOf: each ])
 					ifNil: [ (each isInterrupted ifTrue: [ 'no: interrupted' ] ifFalse: [ 'not yet' ])
-							asRopedText foreground: Color gray ] ];
+							asRopedText foreground: GtLTextStyles hintColor ] ];
 		send: [ :each | each ]
 ]
 
@@ -358,8 +358,8 @@ GtLAgentConversation >> lastAnswer [
 { #category : 'accessing' }
 GtLAgentConversation >> lastMcpServiceNames [
 	^ self latestStartedRun
-		ifNil: [ runs ifEmpty: [ #() ] ifNotEmpty: [ runs last mcpServiceNames ] ]
-		ifNotNil: [ :aRun | aRun mcpServiceNames ]
+		ifNil: [ runs ifEmpty: [ #() ] ifNotEmpty: [ runs last mcpServers serviceNames ] ]
+		ifNotNil: [ :aRun | aRun mcpServers serviceNames ]
 ]
 
 { #category : 'accessing' }

@@ -1,7 +1,7 @@
 "
 I am an element that stands in for the GT world in examples: a space a child shows is recorded in {{gtMethod:GtLShownSpacesElement>>#shownSpaces}} instead of opened.
 
-The GT world opens a space a tool shows as a new tab; an example puts the element under test in me, clicks it with a scripter, and checks which spaces it asked to show ({{gtMethod:GtLShownSpacesElement>>#showSpace:}}). Used by {{gtMethod:GtLWorkbenchScripterExamples>>#homeCardOpensToolsInTabs}} and {{gtMethod:GtLWorkbenchScripterExamples>>#homeCardShowsWhyTheWorkbenchCouldNotBeActivated}}.
+The GT world opens a space a tool shows as a new tab; an example puts the element under test in me, clicks it with a scripter, and checks which spaces it asked to show ({{gtMethod:GtLShownSpacesElement>>#showSpace:}}). Used by {{gtMethod:GtLWorkbenchScripterExamples>>#startCardOpensToolsInTabs}} and {{gtMethod:GtLWorkbenchScripterExamples>>#startCardShowsWhyTheWorkbenchCouldNotBeActivated}}.
 "
 Class {
 	#name : 'GtLShownSpacesElement',

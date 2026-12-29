@@ -40,7 +40,7 @@ GtLWorkSessionCardElement >> card: aCard [
 		addChildren: {(self
 					newLabel: aCard title
 					size: 11
-					color: Color gray) id: #cardTitle.
+					color: GtLTextStyles hintColor) id: #cardTitle.
 				(self
 					newLabel: aCard figure
 					size: aCard figureFontSize
@@ -73,9 +73,7 @@ GtLWorkSessionCardElement >> initialize [
 { #category : 'initialization' }
 GtLWorkSessionCardElement >> newDetail: aString [
 	^ BrEditor new
-		aptitude: (BrGlamorousRegularEditorAptitude new
-				fontSize: 10;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyTextAptitudeOfSize: 10);
 		beReadOnlyWithoutSelection;
 		hMatchParent;
 		vExact: 40;

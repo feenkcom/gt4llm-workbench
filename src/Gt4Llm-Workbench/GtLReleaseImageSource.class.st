@@ -102,7 +102,7 @@ GtLReleaseImageSource >> agentImageCodeIn: aWorkbench [
 	tag
 		ifNil: [ ^ GtLAgentImageCode unknown: 'the release tag is not resolved yet' ].
 	aFirst := aWorkbench settings firstReleaseWithWorkbench
-			ifNil: [ ^ aWorkbench environment workbenchImageGtBase agentImageCodeOfRelease: tag ].
+			ifNil: [ ^ aWorkbench system workbenchImageGtBase agentImageCodeOfRelease: tag ].
 	^ (self class tag: tag isAtLeast: aFirst)
 		ifNil: [ GtLAgentImageCode
 				unknown: 'the tags ' , tag , ' and ' , aFirst
@@ -186,8 +186,7 @@ GtLReleaseImageSource >> releasePlatform: aStringOrNil [
 
 { #category : 'accessing' }
 GtLReleaseImageSource >> releasePlatformIn: aWorkbench [
-	^ releasePlatform
-		ifNil: [ aWorkbench environment host layout releasePlatformName ]
+	^ releasePlatform ifNil: [ aWorkbench system host layout releasePlatformName ]
 ]
 
 { #category : 'accessing' }

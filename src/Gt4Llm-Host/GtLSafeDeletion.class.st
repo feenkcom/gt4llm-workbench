@@ -1,7 +1,7 @@
 "
-I delete a file or a folder tree without following links.
+I delete a file or a folder tree without following links: a symbolic link is removed as a link, never its target, also when it is the root of the tree or names nothing.
 
-A symbolic link is removed as a link, never its target, where Pharo's own delete and directory test follow a link. {{gtMethod:GtLSafeDeletion>>#deleteTree:}} answers how many entries it removed and notes the delete in the record of the step that runs. A delete the system refuses fails with the reason it can have, a file that is locked, a folder that is not writable, or a folder a process still writes into, instead of Pharo's general text. Through a host, {{gtMethod:GtLHost>>#deleteTree:}} uses me behind its gate.
+{{gtMethod:GtLSafeDeletion>>#deleteTree:}} answers how many entries it removed and notes the delete in the record of the step that runs ({{gtClass:GtLCurrentStepTrace}}). A delete the system refuses fails with its likely reason (a locked file, a folder that is not writable, a folder a process still writes into) instead of Pharo's general text. Through a host, {{gtMethod:GtLHost>>#deleteTree:}} uses me behind its gate; used directly I am below it.
 "
 Class {
 	#name : 'GtLSafeDeletion',
@@ -38,7 +38,7 @@ GtLSafeDeletion >> deleteTree: aDirectory [
 
 	(aDirectory exists or: [ self isLink: aDirectory ])
 		ifTrue: [ self delete: aDirectory.
-			GtLCurrentStepRecord value
+			GtLCurrentStepTrace value
 				ifNotNil: [ :aRecord | aRecord changedFile: aDirectory by: #deleted ] ].
 	^ self count
 ]

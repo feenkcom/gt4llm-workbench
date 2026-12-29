@@ -1,5 +1,5 @@
 "
-I test which setup types a workbench offers for each agent kind, through the settings claudeSignInTypes and codexSignInTypes ({{gtClass:GtLSetupTypesSetting}}).
+I test which setup types a workbench offers for each agent kind, through the settings claudeSetupTypes and codexSetupTypes ({{gtClass:GtLSetupTypesSetting}}).
 
 By default Claude Code is offered only None, so the New session form names no Bedrock anywhere. My examples run on in-memory workbenches and drive the form and the Settings view with a scripter. They cover:
 - the default offer, a workbench that offers Bedrock again from the Settings view, and a Bedrock-only one, which has no Log in ({{gtMethod:GtLWorkbenchSetupTypesExamples>>#defaultWorkbenchOffersNoBedrockAnywhereInTheForm}})
@@ -20,11 +20,11 @@ Class {
 { #category : 'examples' }
 GtLWorkbenchSetupTypesExamples >> bedrockOnlyWorkbenchHasNoLogin [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.5 a Bedrock-only workbench (claudeSignInTypes bedrock): a new request is Bedrock, the form shows, under the Claude folder, its line without a toggle and the Bedrock box at once and no Log in, and None is refused with the reason'>
+	<gtLRequirement: 'agent-workbench/request-12.5 a Bedrock-only workbench (claudeSetupTypes bedrock): a new request is Bedrock, the form shows, under the Claude folder, its line without a toggle and the Bedrock box at once and no Log in, and None is refused with the reason'>
 	| aWorkbench aRequest aScripter |
 	aWorkbench := self defaultWorkbench.
 	self
-		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: 'bedrock') isNil.
+		assert: (aWorkbench changeSettingAt: #claudeSetupTypes to: 'bedrock') isNil.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self assert: aRequest agentKind setup class equals: GtLBedrockClaudeSetup.
 	self assert: aRequest agentKind setup awsRegion equals: 'eu-central-1'.
@@ -35,7 +35,7 @@ GtLWorkbenchSetupTypesExamples >> bedrockOnlyWorkbenchHasNoLogin [
 	self
 		assert: (aRequest useClaudeSetupChoice: #none) lastRefusal text
 		equals: 'the Claude settings type ' , GtLNoSettingsClaudeSetup formLabel
-				, ' (none) is not offered by this workbench (the setting claudeSignInTypes): choose one of bedrock, or set it from a script with useClaudeSetup:'.
+				, ' (none) is not offered by this workbench (the setting claudeSetupTypes): choose one of bedrock, or set it from a script with useClaudeSetup:'.
 	self assert: aRequest agentKind setup class equals: GtLBedrockClaudeSetup.
 	aScripter := self formScripterOn: aRequest.
 	self assert: (self isShown: #'claude-setup' in: aScripter) not.
@@ -63,7 +63,7 @@ GtLWorkbenchSetupTypesExamples >> bedrockRequestInAWorkbenchWithoutBedrockStillC
 	self assert: aRequest validate isEmpty.
 	self
 		assert: (aRequest notes
-				includes: 'the Claude settings type Bedrock is not offered by this workbench (the setting claudeSignInTypes): Create still uses it').
+				includes: 'the Claude settings type Bedrock is not offered by this workbench (the setting claudeSetupTypes): Create still uses it').
 	aScripter := self formScripterOn: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
 	self
@@ -101,14 +101,14 @@ GtLWorkbenchSetupTypesExamples >> defaultWorkbench [
 
 	| aWorkbench |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind put: nil.
+	aWorkbench settings at: GtLClaudeCodeAgentKind setupTypesSettingKey put: nil.
 	^ aWorkbench
 ]
 
 { #category : 'examples' }
 GtLWorkbenchSetupTypesExamples >> defaultWorkbenchOffersNoBedrockAnywhereInTheForm [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.5 a workbench offers the Claude settings types of its setting claudeSignInTypes, by default only None (none: no Claude settings written) in every root: its New session form names no Bedrock anywhere (no toggle, no box, no text), a new request is None on Claude''s default folder, and the Settings view has no Bedrock row'>
+	<gtLRequirement: 'agent-workbench/request-12.5 a workbench offers the Claude settings types of its setting claudeSetupTypes, by default only None (none: no Claude settings written) in every root: its New session form names no Bedrock anywhere (no toggle, no box, no text), a new request is None on Claude''s default folder, and the Settings view has no Bedrock row'>
 	| aWorkbench aRequest aScripter aForm theTexts |
 	aWorkbench := self defaultWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -145,13 +145,12 @@ GtLWorkbenchSetupTypesExamples >> enablingBedrockInTheSettingsOffersItAgain [
 	self
 		assert: (aScripter element query // #'setting-bedrockAwsRegion') all isEmpty.
 	self
-		assert: (aScripter element query // #'setting-claudeSignInTypes-bedrock') anyOne
+		assert: (aScripter element query // #'setting-claudeSetupTypes-bedrock') anyOne
 				isChecked not.
 	self
-		assert: (aScripter element query // #'setting-claudeSignInTypes-none') anyOne
-				isChecked.
+		assert: (aScripter element query // #'setting-claudeSetupTypes-none') anyOne isChecked.
 	GtLWorkbenchScripterExamples new
-		click: #'setting-claudeSignInTypes-bedrock'
+		click: #'setting-claudeSetupTypes-bedrock'
 		in: aScripter.
 	self
 		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
@@ -231,23 +230,22 @@ GtLWorkbenchSetupTypesExamples >> setupTypesSettingKeepsAtLeastOneType [
 	| aWorkbench aScripter |
 	aWorkbench := self defaultWorkbench.
 	self
-		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: ' ')
+		assert: (aWorkbench changeSettingAt: #claudeSetupTypes to: ' ')
 		equals: 'Claude Code: Claude settings types offered: at least one Claude settings type of Claude Code: none, bedrock'.
 	self
 		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none).
 	aScripter := self settingsScripterOn: aWorkbench.
 	GtLWorkbenchScripterExamples new
-		click: #'setting-claudeSignInTypes-none'
+		click: #'setting-claudeSetupTypes-none'
 		in: aScripter.
 	self
 		assert: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none).
 	self
-		assert: (aScripter element query // #'setting-claudeSignInTypes-none') anyOne
-				isChecked.
+		assert: (aScripter element query // #'setting-claudeSetupTypes-none') anyOne isChecked.
 	self
-		assert: ((aScripter element query // #'refusal-claudeSignInTypes') anyOne text asString
+		assert: ((aScripter element query // #'refusal-claudeSetupTypes') anyOne text asString
 				includesSubstring: 'at least one Claude settings type').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -256,24 +254,22 @@ GtLWorkbenchSetupTypesExamples >> setupTypesSettingKeepsAtLeastOneType [
 { #category : 'examples' }
 GtLWorkbenchSetupTypesExamples >> setupTypesSettingRoundTripsThroughSettingsJson [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.5 claudeSignInTypes is a list of names in settings.json, in the order of the offer: it survives the write and the read, a name from settings.json this workbench does not know is kept but ignored, the first known type is the default of a new request, a root without the key offers only None, and a value that is not a list of known types is refused with the default kept'>
+	<gtLRequirement: 'agent-workbench/request-12.5 claudeSetupTypes is a list of names in settings.json, in the order of the offer: it survives the write and the read, a name from settings.json this workbench does not know is kept but ignored, the first known type is the default of a new request, a root without the key offers only None, and a value that is not a list of known types is refused with the default kept'>
 	| aWorkbench aRead aNewer anEmpty aWrong aMissing |
 	aWorkbench := self defaultWorkbench.
 	self
-		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock') isNil.
+		assert: (aWorkbench changeSettingAt: #claudeSetupTypes to: 'none, bedrock') isNil.
 	self
-		assert: ((GtLAtomicFile on: aWorkbench layout settingsFile) readJson
-				at: 'claudeSignInTypes')
+		assert: ((GtLCanonicalJson readFile: aWorkbench layout settingsFile)
+				at: 'claudeSetupTypes')
 		equals: #('none' 'bedrock').
-	aRead := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aRead := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	self
 		assert: (aRead settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none #bedrock).
 	aNewer := GtLWorkbenchExamples new
 			memoryWorkbenchWithSettings: (Dictionary new
-					at: 'claudeSignInTypes' put: #('none' 'bedrock' 'future');
+					at: 'claudeSetupTypes' put: #('none' 'bedrock' 'future');
 					yourself).
 	self
 		assert: (aNewer settings setupTypesOf: GtLClaudeCodeAgentKind)
@@ -294,20 +290,20 @@ GtLWorkbenchSetupTypesExamples >> setupTypesSettingRoundTripsThroughSettingsJson
 		equals: {GtLNoSettingsClaudeSetup}.
 	anEmpty := GtLWorkbenchExamples new
 			memoryWorkbenchWithSettings: (Dictionary new
-					at: 'claudeSignInTypes' put: #();
+					at: 'claudeSetupTypes' put: #();
 					yourself).
 	self
 		assert: (anEmpty settings setupTypesOf: GtLClaudeCodeAgentKind)
 		equals: #(#none).
 	self
-		assert: ((anEmpty settings refusedValueOf: #claudeSignInTypes)
+		assert: ((anEmpty settingsFile refusedValueOf: #claudeSetupTypes)
 				includesSubstring: 'at least one Claude settings type').
 	aWrong := GtLWorkbenchExamples new
 			memoryWorkbenchWithSettings: (Dictionary new
-					at: 'claudeSignInTypes' put: 'bedrock';
+					at: 'claudeSetupTypes' put: 'bedrock';
 					yourself).
 	self
-		assert: ((aWrong settings refusedValueOf: #claudeSignInTypes)
+		assert: ((aWrong settingsFile refusedValueOf: #claudeSetupTypes)
 				includesSubstring: 'not a list of Claude settings types').
 	^ aNewer
 ]

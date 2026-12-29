@@ -1,7 +1,7 @@
 "
 I plan Open a GT window: the running agent image opens one GT world marked with the work session's title and colour.
 
-My kind is {{gtMethod:GtLOperationKind class>>#openWorld}}. One step, the commit point ({{gtClass:GtLMarkWorldsAction}}): the image opens the world, or only marks the one it shows already; the marking is read as the fact worldMarking. Then the launch mode adds what it shows in that world, such as the ACP tab ({{gtMethod:GtLAgentLaunchMode>>#addOpenGtWindowActionsTo:host:}}).
+My kind is {{gtMethod:GtLOperationKind class>>#openAGtWindow}}. One step, the commit point ({{gtClass:GtLMarkWorldsAction}}): the image opens the world, or only marks the one it shows already; the marking is read as the fact worldMarking. Then the run mode adds what it shows in that world, such as the ACP tab ({{gtMethod:GtLAgentRunMode>>#addOpenGtWindowActionsTo:host:}}).
 "
 Class {
 	#name : 'GtLOpenAGtWindowPlanner',
@@ -13,7 +13,7 @@ Class {
 
 { #category : 'planning' }
 GtLOpenAGtWindowPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
-	"The world is marked with the title and colour of the fact worldMarking; the launch mode then adds what it shows there."
+	"The world is marked with the title and colour of the fact worldMarking; the run mode then adds what it shows there."
 
 	| aWorkSession |
 	aWorkSession := aFacts target workSession.
@@ -21,11 +21,10 @@ GtLOpenAGtWindowPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 		add: (GtLMarkWorldsAction
 				label: 'Open one marked world'
 				worlds: #openOneWorld
-				marking: (aFacts at: 'worldMarking')
-				of: aWorkSession imageController))
+				marking: (aFacts at: 'worldMarking')))
 		beCommitPoint;
 		intent: 'the agent image opens one GT world with the session''s title and colour; if a world is open already, it only marks it'.
-	aWorkSession launchMode
+	aWorkSession runMode
 		addOpenGtWindowActionsTo: aPlan
 		host: aFacts target environment host.
 	^ aPlan
@@ -33,5 +32,5 @@ GtLOpenAGtWindowPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 
 { #category : 'accessing' }
 GtLOpenAGtWindowPlanner >> kindKey [
-	^ #openWorld
+	^ #openAGtWindow
 ]

@@ -1,5 +1,5 @@
 "
-I am a pre-copy hook given as the source of a block [ :aSourceDirectory :aStep | ... ], for examples and quick experiments of a client.
+I am a pre-copy hook given as the source of a block [ :aSourceDirectory :aContext | ... ], for examples and quick experiments of a client.
 
 My record keeps my label and the block's source. Before a copy I answer one action ({{gtMethod:GtLBlockPreCopyHook>>#actionsAt:for:}}, a {{gtClass:GtLBlockPreCopyAction}}) that values the block with the installation to copy and the step. A hook without a block source is a problem of the request ({{gtMethod:GtLBlockPreCopyHook>>#problemsFor:}}). My persisted type is block.
 "

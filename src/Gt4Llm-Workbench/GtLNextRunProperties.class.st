@@ -1,14 +1,11 @@
 "
 I am the properties of a work session's agent that apply at its next run: what the current run started with, and what the next one gets where it differs.
 
-An agent in a Terminal cannot be changed while it runs, so a change goes into the work session's spec ({{gtMethod:GtLWorkSession>>#changeAgentSettings:}}) and applies at the next Continue or New conversation. An ACP work session shows me too when no run is live, or when its agent image cannot report the live session's options. My note names the model the transcript reports, which says what a default model resolved to.
+An agent in a Terminal cannot be changed while it runs, so a change goes into the work session's spec ({{gtMethod:GtLWorkSession>>#changeAgentSettings:}}) and applies at the next Continue or New conversation. An ACP work session shows me too when no run is live. My note names the model the transcript reports, which says what a default model resolved to.
 "
 Class {
 	#name : 'GtLNextRunProperties',
 	#superclass : 'GtLAgentSessionProperties',
-	#instVars : [
-		'extraNote'
-	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
@@ -29,11 +26,6 @@ GtLNextRunProperties >> configOptions [
 ]
 
 { #category : 'accessing' }
-GtLNextRunProperties >> extraNote: aString [
-	extraNote := aString
-]
-
-{ #category : 'accessing' }
 GtLNextRunProperties >> isLive [
 	^ false
 ]
@@ -44,10 +36,6 @@ GtLNextRunProperties >> note [
 
 	^ String
 		streamContents: [ :aStream | 
-			extraNote
-				ifNotNil: [ aStream
-						nextPutAll: extraNote;
-						nextPutAll: '; ' ].
 			aStream
 				nextPutAll: 'changes apply to the next run (Continue or New conversation)'.
 			self reportedModel

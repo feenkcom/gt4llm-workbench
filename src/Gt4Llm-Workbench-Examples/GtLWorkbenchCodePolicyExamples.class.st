@@ -9,7 +9,7 @@ The three policies are Take the workbench image's code ({{gtClass:GtLWorkbenchIm
 - the workbench image knows the GT it runs on ({{gtClass:GtLWorkbenchImageGtBase}}), whether GT's own baselines ship the workbench, and compares release tags by their numbers
 - the startup script asks the policy which packages to load and still parses with an apostrophe in a path, and kept code loads only the client packages the image lacks ({{gtMethod:GtLWorkbenchCodePolicyExamples>>#startupScriptAsksTheCodePolicy}})
 - Change agent image code changes the policy of a stopped work session, and its page ({{gtClass:GtLCodePolicyPage}}) says what each choice does and shows a refused change ({{gtMethod:GtLWorkbenchCodePolicyExamples>>#changeCodePolicyOfAStoppedWorkSession}})
-- a newer agent image works with this workbench image: its status, hook records and agent folder manifest are read leniently, and a compatible newer descriptor stays writable ({{gtMethod:GtLWorkbenchCodePolicyExamples>>#newerAgentImageWorksWithThisWorkbenchImage}})
+- a newer agent image works with this workbench image: its status, hook records and agent folder manifest are read leniently ({{gtMethod:GtLWorkbenchCodePolicyExamples>>#newerAgentImageWorksWithThisWorkbenchImage}})
 
 {{gtExample:GtLWorkbenchCodePolicyExamples>>#aRefusedChangeOfCodePolicyShowsItsReason|codeExpanded=false|previewExpanded=true|previewHeight=250}}
 "
@@ -82,11 +82,11 @@ GtLWorkbenchCodePolicyExamples >> aLoadedWorkbenchBaselineAloneDoesNotMakeGtShip
 { #category : 'examples' }
 GtLWorkbenchCodePolicyExamples >> aRefusedChangeOfCodePolicyShowsItsReason [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 a change of the workbench code that the queue refuses (another operation runs) shows the refusal on the Code policy page instead of staying at changing'>
+	<gtLRequirement: 'agent-workbench/request-10.7 a change of the workbench code that the submissions refuse (another operation runs) shows the refusal on the Code policy page instead of staying at changing'>
 	| aWorkSession aPage anOperation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aPage := GtLCodePolicyPage workSession: aWorkSession.
-	aWorkSession environment scheduler: GtLSteppedScheduler new.
+	aWorkSession system scheduler: GtLSteppedScheduler new.
 	self assert: aWorkSession startImage isPending.
 	anOperation := aPage choose: GtLWorkbenchImageCodePolicy new.
 	self assert: anOperation isRefused.
@@ -115,16 +115,18 @@ GtLWorkbenchCodePolicyExamples >> agentImageCodeIsAChoiceOfTheForm [
 		assert: (aCaption includesSubstring: 'only when the image''s code is older').
 	self assert: (aCaption includesSubstring: 'v1.2.3 is not older than v1.2.0').
 	self
-		assert: (aForm imageSummary includesSubstring: 'the workbench image''s code') not.
+		assert: ((aForm summaryOf: #image) includesSubstring: 'the workbench image''s code') not.
 	GtLWorkbenchRequestFormExamples new click: #'code-policy-own' in: aScripter.
 	self assert: aRequest codePolicy class equals: GtLOwnCodePolicy.
 	self assert: (aScripter element query // #'code-policy-own') anyOne isActivated.
-	self assert: (aForm imageSummary includesSubstring: 'keeps its own code').
+	self
+		assert: ((aForm summaryOf: #image) includesSubstring: 'keeps its own code').
 	GtLWorkbenchRequestFormExamples new
 		click: #'code-policy-workbenchImage'
 		in: aScripter.
 	self
-		assert: (aForm imageSummary includesSubstring: 'takes the workbench image''s code').
+		assert: ((aForm summaryOf: #image)
+				includesSubstring: 'takes the workbench image''s code').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -142,18 +144,19 @@ GtLWorkbenchCodePolicyExamples >> changeCodePolicyOfAStoppedWorkSession [
 			with: GtLNewerCodePolicy new.
 	self assert: aChange isDone description: [ aChange summary ].
 	self
-		assert: ((((GtLAtomicFile on: (aFailed fileNamed: GtLWorkSessionDescriptor fileName))
-				readJson at: 'spec') at: 'image') at: 'codePolicy')
+		assert: ((((GtLCanonicalJson
+				readFile: (aFailed fileNamed: GtLWorkSessionDescriptor fileName)) at: 'spec')
+				at: 'image') at: 'codePolicy')
 		equals: (OrderedDictionary with: 'type' -> 'newer').
 	self assert: aFailed startImage isDone.
 	self
-		assert: (aFailed workbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString).
+		assert: (aFailed workbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString).
 	self
-		assert: aFailed imageController readImageStatus codeVersion
-		equals: GtLStartupRun codeVersion.
+		assert: aFailed imageController readStartupStatus codeVersion
+		equals: GtLAgentImageStartup codeVersion.
 	aWorkbench := self workbenchWithFirstRelease: 'v1.2.0'.
-	aWorkbench environment host processes imageBehavior: #failsLoadingTheCode.
+	aWorkbench system host processes imageBehavior: #failsLoadingTheCode.
 	aRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.1.721';
 			yourself.
@@ -238,7 +241,7 @@ GtLWorkbenchCodePolicyExamples >> chosenCodePolicyWinsOverTheImageSourcesDefault
 				includesSubstring: 'newer').
 	aWorkbench := self workbenchWithFirstRelease: 'v1.2.0'.
 	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
-		codePolicy: GtLWorkbenchImageCodePolicy new.
+		image codePolicy: GtLWorkbenchImageCodePolicy new.
 	aTemplated := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.2.3';
 			yourself.
@@ -257,7 +260,7 @@ GtLWorkbenchCodePolicyExamples >> copyOfThisWorkbenchImageTakesItsCode [
 		useCopyOfInstallation: FileLocator imageDirectory asFileReference fullName.
 	self
 		assert: aRequest agentImageCode codeVersion
-		equals: GtLStartupRun codeVersion.
+		equals: GtLAgentImageStartup codeVersion.
 	self assert: aRequest codePolicy class equals: GtLWorkbenchImageCodePolicy.
 	self
 		assert: (aRequest spec startupSteps
@@ -269,7 +272,7 @@ GtLWorkbenchCodePolicyExamples >> copyOfThisWorkbenchImageTakesItsCode [
 GtLWorkbenchCodePolicyExamples >> createWith: aCodePolicyChoice imageCode: aFakeRunClassOrNil [
 	| aWorkbench aRequest |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes imageRunClass: aFakeRunClassOrNil.
+	aWorkbench system host processes imageRunClass: aFakeRunClassOrNil.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useCodePolicyChoice: aCodePolicyChoice.
 	^ aWorkbench create: aRequest
@@ -296,16 +299,16 @@ GtLWorkbenchCodePolicyExamples >> defaultCodePolicyNeverDowngradesANewerImage [
 	self assert: aRequest agentImageCode isUnknown.
 	aRequest useCodePolicyChoice: #own.
 	self assert: (self problemTextsOf: aRequest from: 'Agent image code') isEmpty.
-	aWorkbench environment host processes
-		imageRunClass: (GtLFakeVersionedImageRunClass version: GtLStartupRun codeVersion + 1).
+	aWorkbench system host processes
+		imageRunClass: (GtLFakeVersionedImageRunClass version: GtLAgentImageStartup codeVersion + 1).
 	anOperation := aWorkbench
 			create: (GtLWorkbenchExamples new requestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
-		assert: (aWorkbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString) not.
-	aStatus := anOperation workSession imageController readImageStatus.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion + 1.
+		assert: (aWorkbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString) not.
+	aStatus := anOperation workSession imageController readStartupStatus.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion + 1.
 	self assert: aStatus codeDigest isNil.
 	^ anOperation workSession
 ]
@@ -320,7 +323,7 @@ GtLWorkbenchCodePolicyExamples >> formExplainsTheCodeVersionInATooltip [
 	self
 		assert: ((aScripter element query // #codePolicyCaption) anyOne text asString
 				includesSubstring: 'the workbench image''s code at code version '
-						, GtLStartupRun codeVersion printString).
+						, GtLAgentImageStartup codeVersion printString).
 	theTexts := [ (aScripter space root query // BrEditor) all
 			collect: [ :each | each text asString ] ].
 	self
@@ -496,13 +499,13 @@ GtLWorkbenchCodePolicyExamples >> keptCodeOfTheOldestOwnVersionLoadsOnlyTheClien
 	<gtLRequirement: 'agent-workbench/request-9.17 agent-workbench/request-1.13 kept code is checked only by its code version, not for workbench packages: an image at the oldest code version it may keep, without the export''s workbench packages, starts under Keep its own code, and the startup script loads only the client package it lacks'>
 	| aWorkbench aProcessService aRequest anOperation |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService
 		imageRunClass: (GtLFakeVersionedImageRunClass version: GtLOwnCodePolicy oldestOwnCodeVersion);
 		imagePackageNames: #().
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useCodePolicyChoice: #own.
-	aRequest draftSpec clientPackages: #('Client-Startup').
+	aRequest draftSpec image clientPackages: #('Client-Startup').
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aProcessService loadedPackageNames equals: #('Client-Startup').
@@ -515,19 +518,19 @@ GtLWorkbenchCodePolicyExamples >> keptWorkbenchCodeStillLoadsAClientPackageTheIm
 	<gtLRequirement: 'agent-workbench/request-9.17 keeping the image''s code is per package: on a release that carries the workbench of the workbench image''s version, the image keeps its workbench packages and the startup script loads only a client step''s package the image lacks'>
 	| aWorkbench aRequest anOperation aProcessService aStatus |
 	aWorkbench := self workbenchWithFirstRelease: 'v1.2.0'.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService
-		imageRunClass: (GtLFakeVersionedImageRunClass version: GtLStartupRun codeVersion).
+		imageRunClass: (GtLFakeVersionedImageRunClass version: GtLAgentImageStartup codeVersion).
 	aRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.2.3';
 			yourself.
-	aRequest draftSpec clientPackages: #('Client-Startup').
+	aRequest draftSpec image clientPackages: #('Client-Startup').
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aProcessService loadedPackageNames equals: #('Client-Startup').
-	aStatus := anOperation workSession imageController readImageStatus.
+	aStatus := anOperation workSession imageController readStartupStatus.
 	self assert: aStatus codeDigest isNil.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion.
 	^ anOperation workSession
 ]
 
@@ -537,7 +540,7 @@ GtLWorkbenchCodePolicyExamples >> newerAgentImageWorkSession [
 	<gtLRequirement: 'agent-workbench/request-9.10 a work session whose agent image is a fake newer GT release, with newer workbench code of its own that it keeps, writes the agent folder and newer files for the workbench image: this workbench image runs it'>
 	| aWorkbench aRequest anOperation |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes beNewerAgentImage.
+	aWorkbench system host processes beNewerAgentImage.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useCodePolicyChoice: #newer.
 	anOperation := aWorkbench create: aRequest.
@@ -551,15 +554,15 @@ GtLWorkbenchCodePolicyExamples >> newerAgentImageWorkSession [
 { #category : 'examples' }
 GtLWorkbenchCodePolicyExamples >> newerAgentImageWorksWithThisWorkbenchImage [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a fake newer agent image keeps its newer code, writes a newer status and a newer agent folder manifest with additive keys only; this workbench image runs it: the status is read leniently, the contract says what is newer with one version per part, and the manifest, compatible, is written back by Delete with its version and newer keys'>
-	| aWorkSession aStatus aCode aManifestFile aManifest theTouched |
+	<gtLRequirement: 'agent-workbench/request-9.10 a fake newer agent image keeps its newer code, writes a newer status and a newer agent folder manifest with additive keys only; this workbench image runs it: the status is read leniently, the contract says what is newer with one version per part, and the manifest is read-only for this workbench image'>
+	| aWorkSession aStatus aCode |
 	aWorkSession := self newerAgentImageWorkSession.
-	aStatus := aWorkSession imageController readImageStatus.
+	aStatus := aWorkSession imageController readStartupStatus.
 	self assert: aStatus isReady.
 	self assert: (aStatus problems first includesSubstring: 'read leniently').
 	self assert: (aStatus asDictionary at: 'newerImageNote') equals: 'kept'.
 	aCode := aWorkSession agentImageCode.
-	self assert: aCode codeVersion equals: GtLStartupRun codeVersion + 1.
+	self assert: aCode codeVersion equals: GtLAgentImageStartup codeVersion + 1.
 	self assert: (aCode contract versionOf: 'code') equals: aCode codeVersion.
 	self
 		assert: ((aCode contract
@@ -570,79 +573,18 @@ GtLWorkbenchCodePolicyExamples >> newerAgentImageWorksWithThisWorkbenchImage [
 				verdictOf: (GtLImageContract partNamed: 'telemetry')
 				against: GtLImageContract current)
 		equals: 'ignored by this workbench image'.
-	aManifestFile := aWorkSession agentFolder directory
-			/ GtLImageAgentFolderRecord fileName.
-	aManifest := (GtLAtomicFile on: aManifestFile) readJson.
-	(aManifest at: 'records')
-		at: 'another-session/claude'
-		put: (OrderedDictionary
-				with: 'files' -> (OrderedDictionary with: 'notes.md' -> 'a-digest')
-				with: 'newerRecordKey' -> 'kept').
-	(GtLAtomicFile on: aManifestFile) writeJson: aManifest.
-	self
-		assert: aWorkSession agentFolder imageManifest jsonFile read isCompatibleNewer.
-	theTouched := aWorkSession agentFolder releaseImageRecordsOf: aWorkSession name.
-	self assert: (theTouched includes: 'CLAUDE.md').
-	aManifest := (GtLAtomicFile on: aManifestFile) readJson.
-	self
-		assert: (aManifest at: 'formatVersion')
-		equals: GtLImageAgentFolderRecord jsonFormat version + 1.
-	self assert: (aManifest at: 'newerImageNote') equals: 'kept'.
-	self
-		assert: (aManifest at: 'records') keys asArray
-		equals: #('another-session/claude').
-	self
-		assert: (((aManifest at: 'records') at: 'another-session/claude') at: 'newerRecordKey')
-		equals: 'kept'.
+	self assert: aWorkSession agentFolder imageManifest jsonFile read isReadOnly.
 	^ aWorkSession
 ]
 
 { #category : 'examples' }
-GtLWorkbenchCodePolicyExamples >> newerCompatibleDescriptorStaysWritable [
+GtLWorkbenchCodePolicyExamples >> newerManifestKeepsWhatTheImageWrote [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a session.json of a newer format that says it is compatible with this format is no read-only work session: it reads without a problem, and the work session writes it back with its version and its newer keys, at the top and in the spec'>
-	| aWorkSession aFile aDictionary aRow aWritten |
-	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aFile := aWorkSession fileNamed: GtLWorkSessionDescriptor fileName.
-	aDictionary := (GtLAtomicFile on: aFile) readJson.
-	aDictionary
-		at: 'formatVersion' put: GtLWorkSessionDescriptor currentFormatVersion + 1;
-		at: 'compatibleFormat' put: GtLWorkSessionDescriptor currentFormatVersion;
-		at: 'newerTopKey' put: 'kept'.
-	((aDictionary at: 'spec') at: 'image') at: 'newerImageKey' put: 'kept'.
-	(GtLAtomicFile on: aFile) writeJson: aDictionary.
-	aWorkSession workbench refresh.
-	aRow := aWorkSession workbench workSessionNamed: aWorkSession name.
-	self assert: aRow problems isEmpty description: [ aRow problems printString ].
-	self assert: aRow descriptor isReadOnly not.
-	self assert: (aRow rename: 'Fix the parser again') isNil.
-	aWritten := (GtLAtomicFile
-			on: (aRow fileNamed: GtLWorkSessionDescriptor fileName)) readJson.
-	self
-		assert: (aWritten at: 'formatVersion')
-		equals: GtLWorkSessionDescriptor currentFormatVersion + 1.
-	self
-		assert: (aWritten at: 'compatibleFormat')
-		equals: GtLWorkSessionDescriptor currentFormatVersion.
-	self assert: (aWritten at: 'title') equals: 'Fix the parser again'.
-	self assert: (aWritten at: 'newerTopKey') equals: 'kept'.
-	self
-		assert: (((aWritten at: 'spec') at: 'image') at: 'newerImageKey')
-		equals: 'kept'.
-	^ aWritten
-]
-
-{ #category : 'examples' }
-GtLWorkbenchCodePolicyExamples >> newerManifestThatIsNotCompatibleKeepsWhatTheImageWrote [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 an agent folder manifest of a newer format that does not say it is compatible is another writer''s: Delete touches nothing the newer image wrote, neither its files nor the manifest, and says why'>
-	| aWorkSession aFolder aManifestFile aManifest anError |
+	<gtLRequirement: 'agent-workbench/request-9.10 an agent folder manifest of a newer format is another writer''s: Delete touches nothing the newer image wrote, neither its files nor the manifest, and says why'>
+	| aWorkSession aFolder aManifestFile anError |
 	aWorkSession := self newerAgentImageWorkSession.
 	aFolder := aWorkSession agentFolder.
 	aManifestFile := aFolder directory / GtLImageAgentFolderRecord fileName.
-	aManifest := (GtLAtomicFile on: aManifestFile) readJson.
-	aManifest removeKey: 'compatibleFormat'.
-	(GtLAtomicFile on: aManifestFile) writeJson: aManifest.
 	anError := [ aFolder releaseImageRecordsOf: aWorkSession name.
 		nil ] on: Error do: [ :each | each ].
 	self
@@ -664,19 +606,19 @@ GtLWorkbenchCodePolicyExamples >> newerPolicyKeepsTheCodeOfANewerImage [
 	| anOperation aStatus aWorkSession |
 	anOperation := self
 			createWith: #newer
-			imageCode: (GtLFakeVersionedImageRunClass version: GtLStartupRun codeVersion + 1).
+			imageCode: (GtLFakeVersionedImageRunClass version: GtLAgentImageStartup codeVersion + 1).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	self
-		assert: (aWorkSession workbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString) not.
-	aStatus := aWorkSession imageController readImageStatus.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion + 1.
+		assert: (aWorkSession workbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString) not.
+	aStatus := aWorkSession imageController readStartupStatus.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion + 1.
 	self assert: aStatus codeDigest isNil.
 	self
 		assert: (aWorkSession agentImageCodeText
-				includesSubstring: 'workbench code at code version ' , (GtLStartupRun codeVersion + 1) printString
-						, ' (').
+				includesSubstring: 'workbench code at code version '
+						, (GtLAgentImageStartup codeVersion + 1) printString , ' (').
 	self
 		assert: (aWorkSession agentImageCodeText includesSubstring: 'loaded from') not.
 	^ aWorkSession
@@ -687,42 +629,38 @@ GtLWorkbenchCodePolicyExamples >> newerPolicyLoadsIntoAnOlderImage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.17 take it if newer loads the workbench image''s code into an image with older workbench code, and its status then says the workbench image''s version and digest'>
 	| anOperation aStatus |
-	anOperation := self
-			createWith: #newer
-			imageCode: GtLFakeImageRunClass ownCode.
+	anOperation := self createWith: #newer imageCode: GtLFakeImageRunClass ownCode.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
-		assert: (anOperation workSession workbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString).
-	aStatus := anOperation workSession imageController readImageStatus.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion.
+		assert: (anOperation workSession workbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString).
+	aStatus := anOperation workSession imageController readStartupStatus.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion.
 	self assert: aStatus codeDigest notNil.
 	^ aStatus
 ]
 
 { #category : 'examples' }
-GtLWorkbenchCodePolicyExamples >> ownCodeBelowVersionFiveIsRefusedWithItsVersion [
+GtLWorkbenchCodePolicyExamples >> ownCodeBelowTheOldestOwnVersionIsRefusedWithItsVersion [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 Keep its own code refuses workbench code below code version 5, also code an earlier workbench image loaded, and the code of version 4, whose identities read in local time: the start fails with a text that names the image''s code version and the two other choices, and the workbench image says the same text before the start when it knows that version'>
-	| theRows |
+	<gtLRequirement: 'agent-workbench/request-9.17 Keep its own code refuses workbench code below the oldest own code version, also code an earlier workbench image loaded: the start fails with a text that names the image''s code version and the two other choices, and the workbench image says the same text before the start when it knows that version'>
+	| theRows anOlder |
+	anOlder := GtLOwnCodePolicy oldestOwnCodeVersion - 1.
 	theRows := {GtLFakeImageRunClass ownCode
 				-> ((GtLAgentImageCode version: 0 origin: 'its status')
-						-> '0, from before code versions').
-			(GtLFakeVersionedImageRunClass version: 3)
-				-> ((GtLAgentImageCode version: 3 origin: 'its status') -> '3').
+						-> '0 (its code names none)').
 			(GtLFakeVersionedImageRunClass
-				version: 3
+				version: anOlder
 				loadedWithDigest: 'an-earlier-workbench-images-digest')
-				-> (((GtLAgentImageCode version: 3 origin: 'its status')
+				-> (((GtLAgentImageCode version: anOlder origin: 'its status')
 						codeDigest: 'an-earlier-workbench-images-digest';
-						yourself) -> '3').
-			(GtLFakeVersionedImageRunClass version: 4)
-				-> ((GtLAgentImageCode version: 4 origin: 'its status') -> '4')}.
+						yourself) -> anOlder printString)}.
 	^ theRows
 		collect: [ :aRow | 
 			| anOperation aText |
-			aText := 'Keep its own code needs code version 5 or above, and the agent image has code version '
-					, aRow value value
+			aText := 'Keep its own code needs code version '
+					, GtLOwnCodePolicy oldestOwnCodeVersion printString
+					, ' or above, and the agent image has code version ' , aRow value value
 					, ': choose Take the workbench image''s code or Take it if newer'.
 			anOperation := self createWith: #own imageCode: aRow key.
 			self assert: anOperation isFailed.
@@ -832,7 +770,7 @@ GtLWorkbenchCodePolicyExamples >> startupScriptAsksTheCodePolicy [
 	<gtLRequirement: 'agent-workbench/request-9.17 the startup script asks the code policy which bootstrap packages to load, through one block the fake processes service evaluates from the written script, and it stays one statement'>
 	| aWorkSession aScript |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession spec codePolicy: GtLOwnCodePolicy new.
+	aWorkSession spec image codePolicy: GtLOwnCodePolicy new.
 	aScript := (GtLStartupScript workSession: aWorkSession) write contents.
 	self
 		assert: (aScript
@@ -867,7 +805,7 @@ GtLWorkbenchCodePolicyExamples >> startupScriptParsesWithAnApostropheInThePath [
 		assert: (thePaths
 				includes: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName) fullName).
 	self
-		assert: (thePaths includes: (aWorkSession fileNamed: GtLImageStatus fileName) fullName).
+		assert: (thePaths includes: (aWorkSession fileNamed: GtLStartupStatus fileName) fullName).
 	self assert: thePaths size equals: 3.
 	self
 		assert: (thePaths
@@ -886,7 +824,7 @@ GtLWorkbenchCodePolicyExamples >> unknownCodePolicyTypeIsAProblemWithItsReason [
 			role: #codePolicy.
 	self assert: anUnknown isResolved not.
 	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
-		codePolicy: anUnknown.
+		image codePolicy: anUnknown.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
 		assert: (aRequest validate collect: [ :each | each text ])
@@ -898,7 +836,7 @@ GtLWorkbenchCodePolicyExamples >> unknownCodePolicyTypeIsAProblemWithItsReason [
 		assert: aRequest codePolicySummaryText
 		equals: 'Unknown codePolicy type ''future'''.
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession spec codePolicy: anUnknown.
+	aWorkSession spec image codePolicy: anUnknown.
 	anOperation := aWorkSession startImage.
 	self assert: anOperation isFailed.
 	self
@@ -914,22 +852,24 @@ GtLWorkbenchCodePolicyExamples >> workbenchImageCodeReplacesNewerCode [
 	| anOperation aWorkSession aStatus |
 	anOperation := self
 			createWith: #workbenchImage
-			imageCode: (GtLFakeVersionedImageRunClass version: GtLStartupRun codeVersion + 1).
+			imageCode: (GtLFakeVersionedImageRunClass version: GtLAgentImageStartup codeVersion + 1).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	self
-		assert: (aWorkSession workbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString).
-	aStatus := aWorkSession imageController readImageStatus.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion.
+		assert: (aWorkSession workbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString).
+	aStatus := aWorkSession imageController readStartupStatus.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion.
 	self assert: aStatus codeDigest notNil.
 	self
 		assert: (GtLWorkbenchImageCodePolicy new
-				outcomeFor: (GtLAgentImageCode version: GtLStartupRun codeVersion + 1 origin: 'its status'))
+				outcomeFor: (GtLAgentImageCode
+						version: GtLAgentImageStartup codeVersion + 1
+						origin: 'its status'))
 		equals: 'replaces the image''s newer code with the workbench image''s code at code version '
-				, GtLStartupRun codeVersion printString
+				, GtLAgentImageStartup codeVersion printString
 				, ', a downgrade; the image has workbench code at code version '
-				, (GtLStartupRun codeVersion + 1) printString , ' (its status)'.
+				, (GtLAgentImageStartup codeVersion + 1) printString , ' (its status)'.
 	^ aWorkSession
 ]
 
@@ -957,7 +897,7 @@ GtLWorkbenchCodePolicyExamples >> workbenchImagesGtTellsWhichReleasesCarryNoWork
 	<gtLRequirement: 'agent-workbench/request-9.17 with the setting First GT release with the workbench empty, a release that is not newer than the GT the workbench image runs on, whose baselines do not load the workbench (it was loaded on top), is known to carry no workbench code, and take it if newer loads the workbench image''s code into it; a newer release, or any release when that GT ships the workbench, may carry code of its own, so the workbench image does not know'>
 	| aWorkbench aRequest aWorkSession aDescriptor aNewer aShipping |
 	aWorkbench := self workbenchWithFirstRelease: nil.
-	aWorkbench environment
+	aWorkbench system
 		workbenchImageGtBase: (GtLWorkbenchImageGtBase version: 'v1.1.733' shipsTheWorkbench: false).
 	aRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.1.721';
@@ -968,19 +908,19 @@ GtLWorkbenchCodePolicyExamples >> workbenchImagesGtTellsWhichReleasesCarryNoWork
 				includesSubstring: 'v1.1.721 is not newer than v1.1.733').
 	self assert: aRequest codePolicy class equals: GtLNewerCodePolicy.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
-	aDescriptor := (GtLAtomicFile
-			on: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName)) readJson.
+	aDescriptor := GtLCanonicalJson
+			readFile: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName).
 	self
 		assert: (((aDescriptor at: 'spec') at: 'image') at: 'codePolicy')
 		equals: (OrderedDictionary with: 'type' -> 'newer').
 	self
-		assert: (aWorkbench environment host processes loadedPackageNames
-				includes: GtLStartupRun package name asString).
+		assert: (aWorkbench system host processes loadedPackageNames
+				includes: GtLAgentImageStartup package name asString).
 	aNewer := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.2.0';
 			yourself.
 	self assert: aNewer agentImageCode isUnknown.
-	aWorkbench environment
+	aWorkbench system
 		workbenchImageGtBase: (GtLWorkbenchImageGtBase version: 'v1.2.5' shipsTheWorkbench: true).
 	aShipping := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.1.721';
@@ -993,6 +933,6 @@ GtLWorkbenchCodePolicyExamples >> workbenchImagesGtTellsWhichReleasesCarryNoWork
 GtLWorkbenchCodePolicyExamples >> workbenchWithFirstRelease: aTagOrNil [
 	| aWorkbench |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings firstReleaseWithWorkbench: aTagOrNil.
+	aWorkbench settings at: #firstReleaseWithWorkbench put: aTagOrNil.
 	^ aWorkbench
 ]

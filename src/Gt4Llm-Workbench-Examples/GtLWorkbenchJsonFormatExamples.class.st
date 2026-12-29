@@ -1,16 +1,15 @@
 "
 I test how the workbench's JSON files and records stay readable across versions: typed records, format versions and keys this workbench does not know.
 
-My inputs are literal files and records, of this format or of an older or newer one, read on memory file systems. The examples cover:
+My inputs are literal files and records, of this format or of a newer one, read on memory file systems. The examples cover:
 - every typed record class ({{gtClass:GtLTypedRecord}}) declares a type of its own in its role, and the registry ({{gtClass:GtLRecordTypes}}) names every declaration that would make a record ambiguous
-- a renamed type reads through its alias, and a client's older record is migrated by its class
 - a record of an unknown type, of a newer type version or with a type version that is no integer stays unresolved, is a problem of the spec and is written back as it is
 - a client subclass without a type of its own is never written as its superclass's type
 - every versioned file declares its format ({{gtClass:GtLFileFormat}}), and a fresh root holds every file in the current version ({{gtMethod:GtLWorkbenchJsonFormatExamples>>#everyVersionedFileDeclaresItsFormat}})
-- older settings files are migrated, and a newer settings or categories file is read and never written over
+- a newer settings or categories file is read and never written over
 - unknown keys survive a read and a write in every record of `session.json`, in `categories.json` and in `settings.json` ({{gtMethod:GtLWorkbenchJsonFormatExamples>>#unknownKeysSurviveARoundTripInEveryRecord}})
 - a `settings.json` that cannot be read is a problem that says what is wrong with it, and the workbench runs on the defaults without writing over it ({{gtMethod:GtLWorkbenchJsonFormatExamples>>#anUnreadableSettingsFileSaysWhatIsWrongWithIt}})
-- an agent folder manifest of a newer format is a problem of the request, and a step record with a value of the wrong kind is kept with its reason
+- an agent folder manifest of a newer format is a problem of the request, and a step trace with a value of the wrong kind is kept with its reason
 - an image whose code reads an older `session.json` format refuses a service added to the file, saying to restart the image first
 
 {{gtExample:GtLWorkbenchJsonFormatExamples>>#everyTypedRecordHasAUniqueTypeInItsRole|codeExpanded=false|previewExpanded=true|previewHeight=250}}
@@ -59,11 +58,11 @@ GtLWorkbenchJsonFormatExamples >> aClientSubclassWithoutATypeOfItsOwnKeepsItsCla
 			self assert: (GtLRecordTypes new problems includes: theProblems first).
 			aWorkSession := self createdWorkSessionWith: aClass new.
 			self assert: aWorkSession status state equals: GtLWorkSessionState running.
-			self assert: aWorkSession problems isEmpty.
+			self assert: aWorkSession problems blocking isEmpty.
 			self assert: aWorkSession spec lifecycleHooks first class equals: aClass.
 			self
-				assert: ((((GtLAtomicFile
-						on: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName)) readJson
+				assert: ((((GtLCanonicalJson
+						readFile: (aWorkSession fileNamed: GtLWorkSessionDescriptor fileName))
 						at: 'spec') at: 'lifecycleHooks') first at: 'class')
 				equals: 'GtLExampleUntypedSnapshotHook' ].
 	self
@@ -98,23 +97,6 @@ GtLWorkbenchJsonFormatExamples >> aRecordWithoutTypeReadsAsItsSingleClassRole [
 	self assert: anUnresolved label equals: 'imageSource record without a type'.
 	self assert: anUnresolved asSpecDictionary equals: aRecord.
 	^ aService
-]
-
-{ #category : 'examples - types' }
-GtLWorkbenchJsonFormatExamples >> aRenamedTypeReadsThroughItsAlias [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a type renamed keeps its old name as an alias: a record of the old name reads as the class and is written with the new name'>
-	| aHook |
-	aHook := GtLLifecycleHook
-			fromSpecDictionary: (OrderedDictionary new
-					at: 'type' put: 'example.oldSnapshot';
-					at: 'typeVersion' put: 2;
-					at: 'snapshotName' put: 'nightly';
-					yourself).
-	self assert: aHook class equals: GtLExampleSnapshotHook.
-	self assert: aHook snapshotName equals: 'nightly'.
-	self assert: (aHook asSpecDictionary at: 'type') equals: 'example.snapshot'.
-	^ aHook
 ]
 
 { #category : 'examples - types' }
@@ -155,10 +137,10 @@ GtLWorkbenchJsonFormatExamples >> addingAServiceToAnImageWithOlderCodeIsRefused 
 	| aWorkSession aStatusFile aStatus anOperation theServices |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession runsOlderWorkbenchCode not.
-	aStatusFile := aWorkSession fileNamed: GtLImageStatus fileName.
-	aStatus := (GtLAtomicFile on: aStatusFile) readJson.
+	aStatusFile := aWorkSession fileNamed: GtLStartupStatus fileName.
+	aStatus := GtLCanonicalJson readFile: aStatusFile.
 	aStatus removeKey: 'descriptorFormat'.
-	(GtLAtomicFile on: aStatusFile) writeJson: aStatus.
+	GtLCanonicalJson write: aStatus toFile: aStatusFile.
 	self assert: aWorkSession runsOlderWorkbenchCode.
 	theServices := aWorkSession services collect: [ :each | each name ].
 	anOperation := aWorkSession startMcpServer.
@@ -196,12 +178,13 @@ GtLWorkbenchJsonFormatExamples >> agentFolderOwnerOfAnotherSchemeIsAnotherConfig
 				at: 'digest' put: aDigest;
 				yourself}
 			collect: [ :anOwner | 
-				(GtLAtomicFile on: aFolder / GtLAgentFolder manifestFileName)
-					writeJson: (OrderedDictionary new
+				GtLCanonicalJson
+					write: (OrderedDictionary new
 							at: 'formatVersion' put: 1;
 							at: 'files' put: OrderedDictionary new;
 							at: 'configurationOwner' put: anOwner;
-							yourself).
+							yourself)
+					toFile: aFolder / GtLAgentFolder manifestFileName.
 				(GtLAgentFolder directory: aFolder) isConfiguredLike: aRequest spec ].
 	self assert: theMatches asArray equals: #(true false).
 	aRequest useExistingAgentFolder: aFolder fullName.
@@ -223,18 +206,20 @@ GtLWorkbenchJsonFormatExamples >> agentFolderWhoseManifestCannotBeWrittenIsARequ
 	aRequest := anExamples requestIn: aWorkbench.
 	aFolder := anExamples usersFolderIn: aWorkbench files: OrderedDictionary new.
 	aManifestFile := aFolder / GtLAgentFolder manifestFileName.
-	(GtLAtomicFile on: aManifestFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'formatVersion' put: GtLAgentFolder jsonFormat version + 1;
 				at: 'files' put: OrderedDictionary new;
-				yourself).
+				yourself)
+		toFile: aManifestFile.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	self
 		assert: (aRequest validate collect: [ :each | each source , ': ' , each text ]) asArray
 		equals: {'Agent folder: .gtl-workbench.json format '
-					, (GtLAgentFolder jsonFormat version + 1) printString , ' is newer than '
+					, (GtLAgentFolder jsonFormat version + 1) printString
+					, ' was written by a newer or an unreleased workbench (this one reads format '
 					, GtLAgentFolder jsonFormat version printString
-					, ': read-only: choose a new folder'}.
+					, '): read-only: choose a new folder'}.
 	aCreate := aWorkbench create: aRequest.
 	self assert: aCreate isRefused.
 	self assert: aWorkbench workSessions isEmpty.
@@ -262,12 +247,12 @@ GtLWorkbenchJsonFormatExamples >> anUnreadableSettingsFileIsAProblemAndNeverWrit
 	(aRoot / 'settings.json')
 		ensureDelete;
 		writeStreamDo: [ :aStream | aStream nextPutAll: '{"maxRunningImages": 3,' ].
-	aWorkbench := GtLWorkbench root: aRoot environment: aWorkbench environment.
+	aWorkbench := GtLWorkbench root: aRoot system: aWorkbench system.
 	self assert: aWorkbench lease acquire.
 	self
 		assert: aWorkbench settings maxRunningImages
 		equals: GtLWorkbenchSettings new maxRunningImages.
-	aProblem := aWorkbench settings readProblem.
+	aProblem := aWorkbench settingsFile readProblem.
 	self assert: (aProblem beginsWith: 'settings.json is not JSON (').
 	self
 		assert: (aProblem
@@ -275,7 +260,11 @@ GtLWorkbenchJsonFormatExamples >> anUnreadableSettingsFileIsAProblemAndNeverWrit
 						, (aRoot / 'settings.json') fullName
 						, ', then disable and enable the workbench').
 	self assert: aWorkbench saveSettings equals: aProblem.
-	self assert: (aWorkbench setting: #maxRunningImages to: 4) equals: aProblem.
+	self
+		assert: (aWorkbench
+				change: (GtLWorkbenchSettings named: #maxRunningImages ifNone: [ nil ])
+				to: '4') reason
+		equals: aProblem.
 	self
 		assert: (aRoot / 'settings.json') contents
 		equals: '{"maxRunningImages": 3,'.
@@ -312,13 +301,13 @@ GtLWorkbenchJsonFormatExamples >> anUnreadableSettingsFileSaysWhatIsWrongWithIt 
 				aCase value value: aRoot / 'settings.json'.
 				aWorkbench := GtLWorkbench
 						root: aRoot
-						environment: (GtLWorkbenchExamples new
+						system: (GtLWorkbenchExamples new
 								fakeEnvironmentWithHome: (aFileSystem / 'home') ensureCreateDirectory).
 				aCase key
-					-> (aWorkbench settings readProblem
+					-> (aWorkbench settingsFile readProblem
 							copyFrom: 1
-							to: (aWorkbench settings readProblem indexOfSubCollection: ': the workbench uses')
-									- 1) ].
+							to: (aWorkbench settingsFile readProblem
+									indexOfSubCollection: ': the workbench uses') - 1) ].
 	self
 		assert: (theProblems collect: [ :each | each value ]) asArray
 		equals: #('settings.json is a folder, not a file' 'settings.json is empty' 'settings.json is not UTF-8 text' 'settings.json is not JSON (incomplete map)' 'settings.json is not a JSON object' 'settings.json is not a JSON object' 'settings.json is not a JSON object').
@@ -342,16 +331,17 @@ GtLWorkbenchJsonFormatExamples >> categoriesKeepAKeyOfANewerWorkbench [
 	<gtLRequirement: 'agent-workbench/request-9.10 categories.json has format version 1 and keeps a key a newer workbench added, and the collapsed categories, when this one changes the categories; a categories.json of a newer format is read and never written over'>
 	| aFile aCategories aWritten |
 	aFile := FileSystem memory root / 'categories.json'.
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'categories' put: #('test');
 				at: 'assignments' put: OrderedDictionary new;
 				at: 'collapsed' put: #('test');
 				at: 'sortOrder' put: 'byTitle';
-				yourself).
+				yourself)
+		toFile: aFile.
 	aCategories := GtLWorkSessionCategories onFile: aFile.
 	aCategories add: 'experiment'.
-	aWritten := (GtLAtomicFile on: aFile) readJson.
+	aWritten := GtLCanonicalJson readFile: aFile.
 	self assert: (aWritten at: 'formatVersion') equals: 1.
 	self assert: (aWritten at: 'categories') equals: #('test' 'experiment').
 	self assert: (aWritten at: 'sortOrder') equals: 'byTitle'.
@@ -361,12 +351,12 @@ GtLWorkbenchJsonFormatExamples >> categoriesKeepAKeyOfANewerWorkbench [
 	self assert: aCategories names asArray equals: #('test' 'experiment').
 	self
 		assert: aCategories readProblem
-		equals: 'categories.json format 2 is newer than 1: read-only'.
+		equals: 'categories.json format 2 was written by a newer or an unreleased workbench (this one reads format 1): read-only'.
 	self
 		assert: ([ aCategories add: 'third'.
 			false ] on: Error do: [ :anError | true ]).
 	self
-		assert: ((GtLAtomicFile on: aFile) readJson at: 'categories')
+		assert: ((GtLCanonicalJson readFile: aFile) at: 'categories')
 		equals: #('test' 'experiment').
 	^ aCategories
 ]
@@ -411,24 +401,40 @@ GtLWorkbenchJsonFormatExamples >> everyTypedRecordHasAUniqueTypeInItsRole [
 	<gtLRequirement: 'agent-workbench/request-9.10 every typed record class declares its own type in its role, workbench, example and client-shaped classes alike: no type or alias names two classes of a role, no concrete class goes without one, client types have a namespace; the same name can mean other classes in other roles'>
 	| theTypes |
 	theTypes := GtLRecordTypes new
-			builtInPackageNames: GtLWorkbenchPackages workbenchPackageNames;
+			builtInPackageNames: GtLWorkbenchPackages packageNames;
 			yourself.
 	self
 		assert: theTypes problems isEmpty
 		description: [ theTypes problems printString ].
 	self
-		assert: (theTypes classOfType: 'release' in: #imageSource)
+		assert: (theTypes
+				classFor: {'type' -> 'release'} asDictionary
+				role: #imageSource
+				ifNone: [ :aReason | nil ])
 		equals: GtLReleaseImageSource.
 	self
-		assert: (theTypes classOfType: 'block' in: #imageSource)
+		assert: (theTypes
+				classFor: {'type' -> 'block'} asDictionary
+				role: #imageSource
+				ifNone: [ :aReason | nil ])
 		equals: GtLBlockImageSource.
 	self
-		assert: (theTypes classOfType: 'block' in: #startupStep)
+		assert: (theTypes
+				classFor: {'type' -> 'block'} asDictionary
+				role: #startupStep
+				ifNone: [ :aReason | nil ])
 		equals: GtLBlockStartupAction.
 	self
-		assert: (theTypes classOfType: 'detached' in: #launchMode)
-		equals: GtLDetachedLaunchMode.
-	self assert: (theTypes classOfType: 'release' in: #startupStep) isNil.
+		assert: (theTypes
+				classFor: {'type' -> 'detached'} asDictionary
+				role: #runMode
+				ifNone: [ :aReason | nil ])
+		equals: GtLDetachedRunMode.
+	self
+		assert: (theTypes
+				classFor: {'type' -> 'release'} asDictionary
+				role: #startupStep
+				ifNone: [ :aReason | nil ]) isNil.
 	self assert: (theTypes untypedClassIn: #service) equals: GtLServiceSpec.
 	self assert: (theTypes untypedClassIn: #imageSource) isNil.
 	^ theTypes
@@ -437,7 +443,7 @@ GtLWorkbenchJsonFormatExamples >> everyTypedRecordHasAUniqueTypeInItsRole [
 { #category : 'examples - other files' }
 GtLWorkbenchJsonFormatExamples >> everyVersionedFileDeclaresItsFormat [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 every versioned file of the workbench declares its format on its class (<gtLJsonFormat:>): every method of the workbench that writes a formatVersion takes it from a declared format, and the workbench''s Formats view lists each file with its kind, its version, the steps from older versions and what happens to a file a newer workbench wrote; a durable file is read and written through its format (GtLJsonFile)'>
+	<gtLRequirement: 'agent-workbench/request-9.10 every versioned file of the workbench declares its format on its class (<gtLJsonFormat:>): every method of the workbench that writes a formatVersion takes it from a declared format, and the workbench''s Formats view lists each file with its kind, its version and what happens to a file a newer workbench wrote; a durable file is read and written through its format (GtLJsonFile)'>
 	| theFormats theWriters theUndeclared aDescriptor |
 	theFormats := GtLFileFormat declaredFormats.
 	theWriters := self methodsThatWriteAFormatVersion.
@@ -454,14 +460,8 @@ GtLWorkbenchJsonFormatExamples >> everyVersionedFileDeclaresItsFormat [
 		assert: (theFormats
 				allSatisfy: [ :each | #(#durable #record #lenient) includes: each kind ]).
 	aDescriptor := theFormats detect: [ :each | each name = 'session.json' ].
-	self
-		assert: ((theFormats reject: [ :each | each name = 'settings.json' ])
-				allSatisfy: [ :each | each stepsDescription isEmpty ]).
-	self
-		assert: (theFormats detect: [ :each | each name = 'settings.json' ]) stepsDescription notEmpty.
-	self
-		assert: aDescriptor newerFilePolicy
-		equals: 'read, not written over unless it says it is compatible'.
+	self assert: (theFormats allSatisfy: [ :each | each version = 1 ]).
+	self assert: aDescriptor newerFilePolicy equals: 'read, not written over'.
 	self
 		assert: (theFormats detect: [ :each | each name = 'baseline' ]) newerFilePolicy
 		equals: 'left out by its readers, with a problem'.
@@ -489,7 +489,7 @@ GtLWorkbenchJsonFormatExamples >> extraKeyPaths [
 		#('spec' 'agent' 'kind' 'clientKind') -> 'kept'.
 		#('spec' 'agent' 'kind' 'settings' 'fastMode') -> 'on'.
 		#('spec' 'agent' 'kind' 'setup' 'clientSetup') -> 'kept'.
-		#('spec' 'agent' 'launchMode' 'clientLaunch') -> 'kept'.
+		#('spec' 'agent' 'runMode' 'clientLaunch') -> 'kept'.
 		#('spec' 'agent' 'configurationParts' 1 'clientPart') -> 'kept'.
 		#('spec' 'agent' 'environment' 'clientEnvironment') -> 'kept'.
 		#('spec' 'agent' 'folderPolicy' 'clientPolicy') -> 'kept'.
@@ -500,6 +500,7 @@ GtLWorkbenchJsonFormatExamples >> extraKeyPaths [
 		#('conversations' 1 'clientOrigin') -> 'kept'.
 		#('conversations' 1 'origin') -> 'profile'.
 		#('conversations' 1 'runs' 1 'clientRun') -> 'kept'.
+		#('conversations' 1 'runs' 1 'mcpServers' 'clientServers') -> 'kept'.
 		#('appearance' 'agentColorSource') -> 'transcript'.
 		#('portPlan' 'clientPlan') -> 'kept'.
 		#('lastOutcome' 'clientOutcome') -> 'kept'}
@@ -513,7 +514,7 @@ GtLWorkbenchJsonFormatExamples >> freshRootWritesEveryFileInTheCurrentVersionOfI
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
 	self assert: aWorkSession startImage isDone.
-	self assert: (aWorkbench setting: #maxRunningImages to: 4) isNil.
+	self assert: (aWorkbench changeSettingAt: #maxRunningImages to: '4') isNil.
 	aWorkbench categories
 		add: 'Parser';
 		put: aWorkSession into: 'Parser';
@@ -530,7 +531,7 @@ GtLWorkbenchJsonFormatExamples >> freshRootWritesEveryFileInTheCurrentVersionOfI
 	theVersions := theFiles
 			collect: [ :aFile | 
 				| aDictionary aFormat |
-				aDictionary := (GtLAtomicFile on: aFile) readJson.
+				aDictionary := GtLCanonicalJson readFile: aFile.
 				aFormat := (aFile path segments includes: '.claude')
 						ifFalse: [ theFormats
 								detect: [ :each | 
@@ -578,9 +579,8 @@ GtLWorkbenchJsonFormatExamples >> methodsThatWriteAFormatVersion [
 			| aClass |
 			aClass := each methodClass instanceSide.
 			(aClass name endsWith: 'Examples') not
-				and: [ (aClass inheritsFrom: GtLFormatMigration) not
-						and: [ aClass ~= GtLFileFormat
-								and: [ each sourceCode includesSubstring: '''formatVersion''' ] ] ] ]
+				and: [ aClass ~= GtLFileFormat
+						and: [ each sourceCode includesSubstring: '''formatVersion''' ] ] ]
 ]
 
 { #category : 'examples - types' }
@@ -629,28 +629,6 @@ GtLWorkbenchJsonFormatExamples >> noStrategyWritesAReservedKey [
 	^ theProbed
 ]
 
-{ #category : 'examples - types' }
-GtLWorkbenchJsonFormatExamples >> olderRecordOfAClientTypeIsMigratedByItsClass [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a client changes its own record without a workbench file version: its class declares a type version and the steps from older ones; an older record is migrated when read and written in the new version'>
-	| aHook aRecord |
-	aRecord := OrderedDictionary new
-			at: 'type' put: 'example.snapshot';
-			at: 'snapshot' put: 'nightly';
-			yourself.
-	aHook := GtLLifecycleHook fromSpecDictionary: aRecord.
-	self assert: aHook snapshotName equals: 'nightly'.
-	self
-		assert: aHook asSpecDictionary
-		equals: (OrderedDictionary new
-				at: 'type' put: 'example.snapshot';
-				at: 'typeVersion' put: 2;
-				at: 'snapshotName' put: 'nightly';
-				yourself).
-	self assert: (aRecord includesKey: 'snapshot').
-	^ aHook
-]
-
 { #category : 'private' }
 GtLWorkbenchJsonFormatExamples >> parametersOf: aStrategy [
 	| theParameters |
@@ -667,9 +645,9 @@ GtLWorkbenchJsonFormatExamples >> recordsAndRequestsNameTheirFormat [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	anEntry := GtLTrashEntry
 			on: (aWorkSession workbench layout root / 'trash' / 'entry-1') ensureCreateDirectory
-			host: aWorkSession environment host.
+			host: aWorkSession system host.
 	anEntry markFor: aWorkSession workbench withAgentFolder: false.
-	aMarker := (GtLAtomicFile on: anEntry marker) readJson.
+	aMarker := GtLCanonicalJson readFile: anEntry marker.
 	self assert: (aMarker at: 'formatVersion') equals: 1.
 	self assert: (aMarker at: 'kind') equals: 'delete'.
 	self assert: anEntry isRefresh not.
@@ -686,7 +664,7 @@ GtLWorkbenchJsonFormatExamples >> recordsAndRequestsNameTheirFormat [
 { #category : 'examples - types' }
 GtLWorkbenchJsonFormatExamples >> registryProblemsNameEachBrokenDeclaration [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 the registry of strategy types names each declaration that would make a record ambiguous or fragile: a role declared by two roots, a name (type or alias) of two classes of a role, whose records are refused (kept unresolved) rather than read as either class, a client type without a vendor.name namespace; a registry built on given classes shows them without touching the workbench''s own'>
+	<gtLRequirement: 'agent-workbench/request-9.10 the registry of strategy types names each declaration that would make a record ambiguous or fragile: a role declared by two roots, a type of two classes of a role, whose records are refused (kept unresolved) rather than read as either class, a client type without a vendor.name namespace; a registry built on given classes shows them without touching the workbench''s own'>
 	| aRoot anotherRoot aFirst aSecond aClient theTypes theProblems aRefused |
 	aRoot := self
 			anonymousStrategyUnder: GtLTypedRecord
@@ -699,7 +677,7 @@ GtLWorkbenchJsonFormatExamples >> registryProblemsNameEachBrokenDeclaration [
 			declaring: #('jsonType ^ ''example.first''' 'isAbstract ^ false').
 	aSecond := self
 			anonymousStrategyUnder: aRoot
-			declaring: #('jsonType ^ ''example.second''' 'jsonTypeAliases ^ #(''example.first'')' 'isAbstract ^ false').
+			declaring: #('jsonType ^ ''example.first''' 'isAbstract ^ false').
 	aClient := self
 			anonymousStrategyUnder: aRoot
 			declaring: #('jsonType ^ ''plain''' 'isAbstract ^ false').
@@ -719,7 +697,11 @@ GtLWorkbenchJsonFormatExamples >> registryProblemsNameEachBrokenDeclaration [
 	self
 		assert: (theProblems third
 				endsWith: 'is a client class: its type ''plain'' needs a vendor.name namespace').
-	self assert: (theTypes classOfType: 'example.first' in: #exampleProbe) isNil.
+	self
+		assert: (theTypes
+				classFor: {'type' -> 'example.first'} asDictionary
+				role: #exampleProbe
+				ifNone: [ :aReason | nil ]) isNil.
 	aRefused := theTypes
 			recordFrom: (Dictionary new
 					at: 'type' put: 'example.first';
@@ -730,13 +712,10 @@ GtLWorkbenchJsonFormatExamples >> registryProblemsNameEachBrokenDeclaration [
 	self
 		assert: aRefused label
 		equals: 'exampleProbe type ''example.first'' is named by more than one class'.
-	self
-		assert: (theTypes classOfType: 'example.second' in: #exampleProbe)
-		equals: aSecond.
 	self assert: (GtLRecordTypes new roles includes: #exampleProbe) not.
 	self
 		assert: (GtLRecordTypes new
-				builtInPackageNames: GtLWorkbenchPackages workbenchPackageNames;
+				builtInPackageNames: GtLWorkbenchPackages packageNames;
 				problems) isEmpty.
 	^ theTypes
 ]
@@ -744,7 +723,7 @@ GtLWorkbenchJsonFormatExamples >> registryProblemsNameEachBrokenDeclaration [
 { #category : 'examples - other files' }
 GtLWorkbenchJsonFormatExamples >> settingsCarryTheirFormatVersionAndANewerFileIsNotWrittenOver [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 settings.json has its format version and keeps the keys this workbench does not know; a settings.json of a newer format is read and never written over: a change of a setting answers why instead of raising, and the quit policy goes on without saving'>
+	<gtLRequirement: 'agent-workbench/request-9.10 settings.json has its format version and keeps the keys this workbench does not know; a settings.json of a newer format is read and never written over: a change of a setting answers why (the problem of the root) instead of raising, and the quit policy goes on without saving'>
 	| aRoot aWorkbench aWritten aProblem aVersion |
 	aWorkbench := GtLWorkbenchExamples new
 			memoryWorkbenchWithSettings: (OrderedDictionary new
@@ -755,88 +734,42 @@ GtLWorkbenchJsonFormatExamples >> settingsCarryTheirFormatVersionAndANewerFileIs
 	aVersion := GtLWorkbenchSettings jsonFormat version.
 	self assert: aWorkbench lease acquire.
 	self assert: aWorkbench settings maxRunningImages equals: 3.
-	self assert: aWorkbench settings readProblem isNil.
+	self assert: aWorkbench settingsFile readProblem isNil.
 	self assert: aWorkbench saveSettings isNil.
-	aWritten := (GtLAtomicFile on: aRoot / 'settings.json') readJson.
-	self assert: aWritten keys first equals: 'formatVersion'.
+	aWritten := GtLCanonicalJson readFile: aRoot / 'settings.json'.
 	self assert: (aWritten at: 'formatVersion') equals: aVersion.
 	self assert: (aWritten at: 'mcpPortRange') equals: #(8300 8349).
 	aWritten at: 'formatVersion' put: aVersion + 1.
-	(GtLAtomicFile on: aRoot / 'settings.json') writeJson: aWritten.
+	GtLCanonicalJson write: aWritten toFile: aRoot / 'settings.json'.
 	aWorkbench lease release.
-	aWorkbench := GtLWorkbench root: aRoot environment: aWorkbench environment.
+	aWorkbench := GtLWorkbench root: aRoot system: aWorkbench system.
 	self assert: aWorkbench lease acquire.
 	self assert: aWorkbench settings maxRunningImages equals: 3.
-	aProblem := aWorkbench settings readProblem.
+	aProblem := aWorkbench settingsFile readProblem.
 	self
 		assert: aProblem
-		equals: 'settings.json format ' , (aVersion + 1) printString , ' is newer than '
-				, aVersion printString , ': read-only'.
+		equals: 'settings.json format ' , (aVersion + 1) printString
+				, ' was written by a newer or an unreleased workbench (this one reads format '
+				, aVersion printString , '): read-only'.
 	self assert: aWorkbench saveSettings equals: aProblem.
+	self assert: aWorkbench rootProblem notNil.
 	self
 		assert: (aWorkbench
 				change: (GtLWorkbenchSettings named: #maxRunningImages ifNone: [ nil ])
-				to: '4')
-		equals: aProblem.
-	self assert: (aWorkbench setting: #stopAllAtNextQuit to: true) equals: aProblem.
+				to: '4') reason
+		equals: aWorkbench rootProblem.
+	self
+		assert: (aWorkbench
+				change: (GtLWorkbenchSettings named: #stopAllAtNextQuit ifNone: [ nil ])
+				to: 'true') reason
+		equals: aWorkbench rootProblem.
 	self
 		assert: (GtLWorkbenchActivation workbench: aWorkbench imageDirectory: aRoot)
 				applyQuitPolicy isEmpty.
 	self
-		assert: (GtLAtomicFile on: aRoot / 'settings.json') readJson
+		assert: (GtLCanonicalJson readFile: aRoot / 'settings.json')
 		equals: aWritten.
 	aWorkbench lease release.
-	^ aWorkbench
-]
-
-{ #category : 'examples - other files' }
-GtLWorkbenchJsonFormatExamples >> settingsOfFormatOneGetTheKeysOfTheRename [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a settings.json of format 1, written before the workbench image rename, is read with its four renamed keys: one migration step renames them'>
-	| aFormat aSettings |
-	aFormat := GtLWorkbenchSettings jsonFormat.
-	aSettings := GtLWorkbenchSettings
-			fromDictionary: (Dictionary new
-					at: aFormat versionKey put: 1;
-					at: 'managerMcpPort' put: 8123;
-					at: 'stopSessionsOnQuit' put: true;
-					yourself).
-	self assert: aSettings workbenchToolsPort equals: 8123.
-	self assert: aSettings stopWorkSessionsOnQuit.
-	self
-		assert: (aSettings asDictionary keys
-				includesAny: #('managerMcpPort' 'managerAgentFolder' 'managerAgentSkillPages' 'stopSessionsOnQuit')) not.
-	self assert: (aSettings asDictionary at: aFormat versionKey) equals: 3.
-	^ aSettings
-]
-
-{ #category : 'examples - other files' }
-GtLWorkbenchJsonFormatExamples >> settingsOfFormatTwoNameTheOfferedSetupTypesByTheirChoice [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a settings.json of format 2 is read with the offered setup types named by their form choice: one migration step makes plain and agentFolder of claudeSignInTypes none and agentFolder of codexSignInTypes codexHome, and the next write keeps those names'>
-	<gtLRequirement: 'agent-workbench/request-14.3 a settings.json of format 2 whose claudeSignInTypes names plain, agentFolder and bedrock offers None and Bedrock, each once; a Codex name that becomes a type already offered counts once too'>
-	| aFormat aWorkbench aJson |
-	aFormat := GtLWorkbenchSettings jsonFormat.
-	aWorkbench := GtLWorkbenchExamples new
-			memoryWorkbenchWithSettings: (Dictionary new
-					at: aFormat versionKey put: 2;
-					at: 'claudeSignInTypes' put: #('plain' 'agentFolder' 'bedrock');
-					at: 'codexSignInTypes' put: #('agentFolder' 'codexHome');
-					yourself).
-	self
-		assert: ((aWorkbench offeredSetupTypeChoicesOf: GtLClaudeCodeAgentKind)
-				collect: [ :each | each key ]) asArray
-		equals: #(#none #bedrock).
-	self
-		assert: (aWorkbench settings setupTypesOf: GtLCodexAgentKind)
-		equals: #(#codexHome).
-	self assert: (aWorkbench changeSettingAt: #maxRunningImages to: '3') isNil.
-	aJson := (GtLAtomicFile on: aWorkbench layout settingsFile) readJson.
-	self assert: (aJson at: aFormat versionKey) equals: 3.
-	self
-		assert: (aJson at: 'claudeSignInTypes') asArray
-		equals: #('none' 'bedrock').
-	self assert: (aJson at: 'codexSignInTypes') asArray equals: #('codexHome').
 	^ aWorkbench
 ]
 
@@ -849,14 +782,14 @@ GtLWorkbenchJsonFormatExamples >> startupFailureStatusCarriesItsProtocolVersion 
 	aScript := (aWorkSession fileNamed: 'startup.st') contents.
 	self
 		assert: (aScript
-				includesSubstring: 'at: ''protocolVersion'' put: ' , GtLImageStatus protocolVersion printString
+				includesSubstring: 'at: ''protocolVersion'' put: ' , GtLStartupStatus protocolVersion printString
 						, ';').
 	self assert: (aScript includesSubstring: '{protocolVersion}') not.
 	^ aScript
 ]
 
 { #category : 'examples' }
-GtLWorkbenchJsonFormatExamples >> stepRecordWithAValueOfTheWrongKindIsKeptWithItsReason [
+GtLWorkbenchJsonFormatExamples >> stepTraceWithAValueOfTheWrongKindIsKeptWithItsReason [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a strategy record its class cannot read, such as a startup step with a value of the wrong kind, is kept verbatim with the reason and fails as a step; reading it never raises'>
 	| aStep |
@@ -888,14 +821,14 @@ GtLWorkbenchJsonFormatExamples >> takesItsVersionFromAFormat: aMethod [
 		anySatisfy: [ :each | (theDeclaring includes: each) or: [ #(#version) includes: each ] ]
 ]
 
-{ #category : 'examples - unknown keys' }
+{ #category : 'examples' }
 GtLWorkbenchJsonFormatExamples >> unknownKeysSurviveARoundTripInEveryRecord [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a key that a newer workbench or a client wrote into session.json survives when this workbench image reads the file and writes it again, in every record it reads into an object: the top, the spec and its image and agent groups, the image source, a service, a startup step, the agent kind with its settings and its setup, the launch mode, a configuration part, the agent environment, the agent folder policy, a lifecycle hook, the installation, the image process and its identity, a conversation, a run and its latest event, the appearance, the port plan and the last outcome'>
+	<gtLRequirement: 'agent-workbench/request-9.10 a key that a newer workbench or a client wrote into session.json survives when this workbench image reads the file and writes it again, in every record it reads into an object: the top, the spec and its image and agent groups, the image source, a service, a startup step, the agent kind with its settings and its setup, the run mode, a configuration part, the agent environment, the agent folder policy, a lifecycle hook, the installation, the image process and its identity, a conversation, a run with its MCP servers and its latest event, the appearance, the port plan and the last outcome'>
 	| aWorkSession aFile aDictionary aWritten |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aFile := aWorkSession fileNamed: GtLWorkSessionDescriptor fileName.
-	aDictionary := (GtLAtomicFile on: aFile) readJson.
+	aDictionary := GtLCanonicalJson readFile: aFile.
 	(aDictionary at: 'spec')
 		at: 'lifecycleHooks'
 		put: {GtLExampleSnapshotHook new asSpecDictionary}.
@@ -906,11 +839,12 @@ GtLWorkbenchJsonFormatExamples >> unknownKeysSurviveARoundTripInEveryRecord [
 				in: aDictionary
 				at: each key
 				put: each value ].
-	(GtLAtomicFile on: aFile) writeJson: aDictionary.
+	GtLCanonicalJson write: aDictionary toFile: aFile.
 	aWorkSession workbench refresh.
-	self assert: (aWorkSession descriptor unknownKeys includesKey: 'clientVersion').
+	self
+		assert: (aWorkSession descriptorFile descriptor unknownKeys includesKey: 'clientVersion').
 	aWorkSession writeDescriptor.
-	aWritten := (GtLAtomicFile on: aFile) readJson.
+	aWritten := GtLCanonicalJson readFile: aFile.
 	self extraKeyPaths
 		do: [ :each | 
 			self

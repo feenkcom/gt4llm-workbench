@@ -181,7 +181,7 @@
 					"__type" : "uid",
 					"uidString" : "lg0Ql+TiQmqr/Y5+27UnNg=="
 				},
-				"code" : "GtLWorkbenchActivation isEnabled."
+				"code" : "\"Reads only\"GtLWorkbenchActivation isEnabled."
 			},
 			{
 				"__type" : "textSnippet",
@@ -968,7 +968,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "A block that fails is noted on the operation and in the monitor's errors; it never changes how the operation ended.\n\n# Repair an operation that did not end done\n\nExamples: {{gtMethod:GtLWorkbenchBridgeExamples>>#aCutStopOffersItsRepairsWithTheirPlans}}, {{gtMethod:GtLWorkbenchBridgeExamples>>#planAgainOfACutStartImageOwnsTheImageItStarts}}.\n\nAn operation that failed, was cancelled, or was cut by a crash or a restart (it reads back interrupted) keeps its pending undo and waits for a person. `aWorkSession undoOf: anOperation`, `planAgainOf:` and `acceptAsIsOf:` answer its repair as an operation of the work session that is not submitted yet: Undo runs the pending undo in reverse, Plan again plans the kind again from fresh facts, and Accept as is keeps what it did and drops its undo. Inspect the repair's plan (a refused one says why in its Outcome view), then `aWorkSession submit: aRepair` runs it through the queue, as any operation. An operation that still owns a process that runs, such as an image it started before its commit point, is repaired only by its Undo; the agent image that its work session holds (the image of a cut Start that still runs, which the monitor adopts) is handed over, so Accept as is is admitted too, and its Undo says that it stops the agent image without saving and needs a confirmation. A repair is labelled after what it repairs (Undo Stop image, Plan again Stop image, Accept as is Stop image). In GT the operation's actions and its row's menu (on a row that did not end done) in the Operations views of the work session and of the workbench offer the same, and the rows say which repaired which (\"repaired by …\", \"repairs …\"); the workbench tools offer no repair."
+				"string" : "A block that fails is noted on the operation and in the monitor's errors; it never changes how the operation ended.\n\n# Repair an operation that did not end done\n\nExamples: {{gtMethod:GtLWorkbenchBridgeExamples>>#aCutStopOffersItsRepairsWithTheirPlans}}, {{gtMethod:GtLWorkbenchBridgeExamples>>#planAgainOfACutStartImageOwnsTheImageItStarts}}.\n\nAn operation that failed, was cancelled, or was cut by a crash or a restart (it reads back interrupted) keeps its pending undo and waits for a person. `aWorkSession newUndoOf: anOperation`, `newPlanAgainOf:` and `newAcceptAsIsOf:` answer its repair as an operation of the work session that is not submitted yet: Undo runs the pending undo in reverse, Plan again plans the kind again from fresh facts, and Accept as is keeps what it did and drops its undo. Inspect the repair's plan (a refused one says why in its Outcome view), then `aWorkSession submit: aRepair` runs it through the submissions, as any operation. An operation that still owns a process that runs, such as an image it started before its commit point, is repaired only by its Undo; the agent image that its work session holds (the image of a cut Start that still runs, which the monitor adopts) is handed over, so Accept as is is admitted too, and its Undo says that it stops the agent image without saving and needs a confirmation. A repair is labelled after what it repairs (Undo Stop image, Plan again Stop image, Accept as is Stop image). In GT the operation's actions and its row's menu (on a row that did not end done) in the Operations views of the work session and of the workbench offer the same, and the rows say which repaired which (\"repaired by …\", \"repairs …\"); the workbench MCP tools offer no repair."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1005,7 +1005,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Send a prompt and wait for the answer\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#sendAPromptAndContinue}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForTheAnswerOfAPrompt}}.\n\n`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation. It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation.\n\nA wait blocks its process. Waits refuse the UI process, so a script that waits forks and handles `Error`. A timeout signals {{gtClass:GtLWaitTimedOut}}, and a target that can no longer come signals {{gtClass:GtLWaitFailed}}; both have `lastSeen`. A wait across a disable of the workbench fails at once, with the reason of the deactivation. Once the agent waits for you again, `lastAnswer` is its new answer."
+				"string" : "# Send a prompt and wait for the answer\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#sendAPromptAndContinue}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForTheAnswerOfAPrompt}}.\n\n`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation, which needs the image running (with nothing to continue, a stopped image is not started: the prompt is refused as \"Continue the conversation refused\", which needs Running). It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation.\n\nA wait blocks its process. Waits refuse the UI process, so a script that waits forks and handles `Error`. A timeout signals {{gtClass:GtLWaitTimedOut}}, and a target that can no longer come signals {{gtClass:GtLWaitFailed}}; both have `lastSeen`. A wait across a disable of the workbench fails at once, with the reason of the deactivation. Once the agent waits for you again, `lastAnswer` is its new answer."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1076,7 +1076,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "The waits of a work session, `waitUntilState:within:`, `waitUntilAgentState:within:` and `waitUntilState:agentState:within:`, answer its status. They first wait for the operation in flight to end and be probed, so they never answer from the state before it. `waitWithin:` waits for one operation and answers its outcome (see *Stop, shut down and delete*).\n\nThe alternatives to `sendPrompt:` are `launchAgent:`, which always starts a new conversation, and `continueConversationWith:`, which always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive."
+				"string" : "The waits of a work session, `waitUntilState:within:`, `waitUntilAgentState:within:` and `waitUntilState:agentState:within:`, answer its status. They first wait for the operation in flight to end and be probed, so they never answer from the state before it. `waitWithin:` waits for one operation and answers its outcome (see *Stop, shut down and delete*).\n\nThe alternatives to `sendPrompt:` go through `launch:` with a `GtLAgentLaunch`: `launch: (GtLAgentLaunch newConversationWith: 'Next task')` always starts a new conversation (`onMcpServiceNamed:` chooses its MCP service), and `launch: (GtLAgentLaunch continueConversationWith: 'Go on')` always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1147,7 +1147,7 @@
 					"__type" : "uid",
 					"uidString" : "zsb79w1ZSaaiWCaXsaIhpQ=="
 				},
-				"code" : "\"Needs aWorkSession whose agent, through ACP, asks for a permission\"\raWorkSession pendingRequestsThen: [ :theRequests :aRefusal |\r\ttheRequests ifNotEmpty: [\r\t\taWorkSession answerPermission: (theRequests first answerWith: 'allow') ] ]."
+				"code" : "\"Needs aWorkSession whose agent, through ACP, asks for a permission\"\raWorkSession pendingRequestsThen: [ :theRequests :aRefusal |\r\ttheRequests ifNotEmpty: [\r\t\taWorkSession answerAgent: (theRequests first answerWith: 'allow') ] ]."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1576,7 +1576,7 @@
 					"__type" : "uid",
 					"uidString" : "kJVQi3R3TXewEYcqkb4aQg=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings claudeFolder.\naWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the workbench agent start\"\naFolderRequest := aWorkbench newRequest.\naFolderRequest claudeFolderText.                        \"'~/.claude-bedrock'\"\naFolderRequest claudeFolder: '~/.claude'.      \"Claude's default for this request\"\naFolderRequest claudeAgentKind setup claudeFolder.      \"nil: no CLAUDE_CONFIG_DIR\"\naFolderRequest continuableConversations.                \"the conversations of the Claude folder ~/.claude\"\naWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]).   \"the previous default back\"\naFolderRequest"
+				"code" : "\"Needs aWorkbench. The changes wait for their ends in a process of their own: the UI process, where a snippet runs, never waits\"\n[ [ | aPrevious aFolderRequest |\n  aPrevious := aWorkbench settings claudeFolder.\n  [ aWorkbench changeSettingAt: #claudeFolder to: '~/.claude-bedrock'.   \"where new requests and the workbench agent start\"\n    aFolderRequest := aWorkbench newRequest.\n    Transcript show: aFolderRequest claudeFolderText; cr.          \"'~/.claude-bedrock'\"\n    aFolderRequest claudeFolder: '~/.claude'.      \"Claude's default for this request\"\n    Transcript show: aFolderRequest claudeAgentKind setup claudeFolder printString; cr.   \"nil: no CLAUDE_CONFIG_DIR\"\n    Transcript show: aFolderRequest continuableConversations conversations size printString; cr ]   \"the conversations of the Claude folder ~/.claude\"\n\tensure: [ aWorkbench changeSettingAt: #claudeFolder to: (aPrevious ifNil: [ '' ]) ] ]   \"the previous default back, also when a line fails\"\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1613,7 +1613,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSetupTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#setupTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameOfTheOfferAndOfSettingsJson}}, {{gtMethod:GtLWorkbenchJsonFormatExamples>>#settingsOfFormatTwoNameTheOfferedSetupTypesByTheirChoice}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSignInTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps the same names, and a typed name that is no choice is refused. For Codex, `codexSignInTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, none`: Bedrock, then None.)"
+				"string" : "# What a workbench offers: Claude settings types and Codex sign-in types\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#chooseTheSetupTypesAWorkbenchOffers}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#enablingBedrockInTheSettingsOffersItAgain}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#bedrockOnlyWorkbenchHasNoLogin}}, {{gtMethod:GtLWorkbenchSetupTypesExamples>>#setupTypesSettingRoundTripsThroughSettingsJson}}, {{gtMethod:GtLWorkbenchClaudeFolderExamples>>#noneIsTheChoiceNameOfTheOfferAndOfSettingsJson}}.\n\nEach agent has a setting with the choices the workbench offers, in order. For Claude Code, `claudeSetupTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings the workbench can write for a session: `none` (None: it writes nothing, the Claude folder's and the project's own settings decide) and `bedrock` (the Bedrock settings, written into the agent folder's `.claude/settings.local.json`). By default it is `none` alone, and the New session form then shows only the Claude folder. `settings.json` keeps the same names, and a typed name that is no choice is refused. For Codex, `codexSetupTypes` lists its sign-in types (by default `plain, codexHome`). The first offered choice is the choice of a new request. Bedrock is offered only when the setting lists it; Codex has no Bedrock type. (The examples' memory workbench offers `bedrock, none`: Bedrock, then None.)"
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1647,7 +1647,7 @@
 					"__type" : "uid",
 					"uidString" : "GPv/kwInTTyu3hKccLXx1g=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n[ aWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock'.   \"offers Bedrock after None\"\n  aWorkbench newRequest offeredChoicesOf: #claudeSetup ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious ]   \"the previous offer back, also when a line fails\"\n"
+				"code" : "\"Needs aWorkbench. The changes wait for their ends in a process of their own: the UI process, where a snippet runs, never waits\"\n[ [ | aPrevious |\n  aPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n  [ aWorkbench changeSettingAt: #claudeSetupTypes to: 'none, bedrock'.   \"offers Bedrock after None\"\n    Transcript show: (aWorkbench newRequest offeredChoicesOf: #claudeSetup) printString; cr ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSetupTypes to: aPrevious ] ]   \"the previous offer back, also when a line fails\"\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1718,7 +1718,7 @@
 					"__type" : "uid",
 					"uidString" : "2jSU+0jDQoaBwWdngYUNYg=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n[ aWorkbench changeSettingAt: #claudeSignInTypes to: 'bedrock'.\n  aWorkbench newRequest agentKind setup.                  \"a GtLBedrockClaudeSetup\"\n  (aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSignInTypes to: aPrevious ]\n\"the Claude settings type None: the Claude folder's and the project's own settings (none) is not offered by this workbench (the setting claudeSignInTypes): choose one of bedrock, or set it from a script with useClaudeSetup:\"\n"
+				"code" : "\"Needs aWorkbench. The changes wait for their ends in a process of their own: the UI process, where a snippet runs, never waits\"\n[ [ | aPrevious |\n  aPrevious := ', ' join: (aWorkbench settings setupTypesOf: GtLClaudeCodeAgentKind).\n  [ aWorkbench changeSettingAt: #claudeSetupTypes to: 'bedrock'.\n    Transcript show: aWorkbench newRequest agentKind setup printString; cr.   \"a GtLBedrockClaudeSetup\"\n    Transcript show: (aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text; cr ]\n\tensure: [ aWorkbench changeSettingAt: #claudeSetupTypes to: aPrevious ] ]\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork.\n\"the refusal: the Claude settings type None: the Claude folder's and the project's own settings (none) is not offered by this workbench (the setting claudeSetupTypes): choose one of bedrock, or set it from a script with useClaudeSetup:\""
 			},
 			{
 				"__type" : "textSnippet",
@@ -1789,7 +1789,7 @@
 					"__type" : "uid",
 					"uidString" : "z9QFIEmGQvyBlO89Apznow=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPreviousOffer := ', ' join: (aWorkbench settings setupTypesOf: GtLCodexAgentKind).\naPreviousHooks := aWorkbench settings codexWritesHooks printString.\n[ aWorkbench changeSettingAt: #codexSignInTypes to: 'plain'.\n  aWorkbench changeSettingAt: #codexWritesHooks to: 'true'.\n  aWorkbench newRequest useCodexInTerminal ]\n\tensure: [ aWorkbench changeSettingAt: #codexSignInTypes to: aPreviousOffer.   \"the previous values back\"\n\t\taWorkbench changeSettingAt: #codexWritesHooks to: aPreviousHooks ]\n"
+				"code" : "\"Needs aWorkbench. The changes wait for their ends in a process of their own: the UI process, where a snippet runs, never waits\"\n[ [ | aPreviousOffer aPreviousHooks |\n  aPreviousOffer := ', ' join: (aWorkbench settings setupTypesOf: GtLCodexAgentKind).\n  aPreviousHooks := aWorkbench settings codexWritesHooks printString.\n  [ aWorkbench changeSettingAt: #codexSetupTypes to: 'plain'.\n    aWorkbench changeSettingAt: #codexWritesHooks to: 'true'.\n    Transcript show: aWorkbench newRequest useCodexInTerminal printString; cr ]\n\tensure: [ aWorkbench changeSettingAt: #codexSetupTypes to: aPreviousOffer.   \"the previous values back\"\n\t\taWorkbench changeSettingAt: #codexWritesHooks to: aPreviousHooks ] ]\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1860,7 +1860,7 @@
 					"__type" : "uid",
 					"uidString" : "5tcAr+xyQwm6x+3xI5NmbA=="
 				},
-				"code" : "\"Needs aWorkbench\"\raWorkbench workSessions.\raWorkbench workSessionNamed: 'parser-fix'.\raWorkbench workSessionWithId: 'the id of a work session' ifNone: [ nil ].\raWorkbench workSessions detect: [ :each | each title = 'Parser fix' ] ifNone: [ nil ].\raWorkbench workSessions select: [ :each | each status isInState: #running ].\raWorkbench workSessions select: [ :each | each status isInAgentState: #waitingForYou ]."
+				"code" : "\"Needs aWorkbench; reads only\"\raWorkbench workSessions.\raWorkbench workSessionNamed: 'parser-fix'.\raWorkbench workSessionWithId: 'the id of a work session' ifNone: [ nil ].\raWorkbench workSessions detect: [ :each | each title = 'Parser fix' ] ifNone: [ nil ].\raWorkbench workSessions select: [ :each | each status isInState: #running ].\raWorkbench workSessions select: [ :each | each status isInAgentState: #waitingForYou ]."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1897,7 +1897,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Change a setting\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#changeASettingOfTheWorkbench}}.\n\nBy key, with the text the Settings view takes. A bad value is refused with the reason. On the image's workbench this writes its `settings.json`."
+				"string" : "# Change a setting\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#changeASettingOfTheWorkbench}}.\n\nBy key, with the text the Settings view takes. A bad value is refused with the reason. On the image's workbench this writes its `settings.json`.\n\n`aWorkbench changeSettingAt: aKey to: aText` answers the outcome of the change, for a script: nil when it is done, else why it was refused or failed. It waits for the change's end in a process of its own (at most the Stop all timeout). In the UI process, where a Lepiter snippet runs, it does not wait: it answers at once which change runs and where its end shows, so the snippets below fork a process that waits. `aWorkbench change: (GtLWorkbenchSettings named: aKey ifNone: [ nil ]) to: aText` answers the operation at once, as the Settings view uses it: follow its end with `whenEnded:`."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1931,7 +1931,7 @@
 					"__type" : "uid",
 					"uidString" : "7ZAnTD8HQ+ul8m6fbU/oEQ=="
 				},
-				"code" : "\"Needs aWorkbench\"\naPrevious := aWorkbench settings maxRunningImages printString.\n[ aWorkbench changeSettingAt: #maxRunningImages to: '4'.\n  aWorkbench settings maxRunningImages ]                        \"4\"\n\tensure: [ aWorkbench changeSettingAt: #maxRunningImages to: aPrevious ]   \"the previous value back\"\n"
+				"code" : "\"Needs aWorkbench. The changes wait for their ends in a process of their own: the UI process, where a snippet runs, never waits\"\n[ [ | aPrevious |\n  aPrevious := aWorkbench settings maxRunningImages printString.\n  [ Transcript show: (aWorkbench changeSettingAt: #maxRunningImages to: '4') printString; cr.   \"nil: the change is done\"\n    Transcript show: aWorkbench settings maxRunningImages printString; cr ]                        \"4\"\n\tensure: [ aWorkbench changeSettingAt: #maxRunningImages to: aPrevious ] ]   \"the previous value back\"\n\ton: Error\n\tdo: [ :anError | Transcript show: anError description; cr ] ] fork."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -1965,7 +1965,7 @@
 					"__type" : "uid",
 					"uidString" : "JrM3M6KbRMS/wHF9ukyZhA=="
 				},
-				"code" : "GtLWorkbenchSettings all collect: [ :each | each key ]."
+				"code" : "\"Reads only\"GtLWorkbenchSettings all collect: [ :each | each key ]."
 			},
 			{
 				"__type" : "textSnippet",
@@ -1992,7 +1992,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-23T11:39:36.363847+02:00"
+						"dateAndTimeString" : "2026-12-29T13:36:13.221179+02:00"
 					}
 				},
 				"uid" : {
@@ -2002,7 +2002,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Stop, shut down and delete\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#stopAndDelete}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForAnOperation}}.\n\nThe queue runs one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) is never deleted: only the files the workbench wrote into it go, when the last work session that uses it is deleted. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` runs the plan it builds, as the script is the person who confirms; `deleteUnlessItLosesWork` refuses it and says what it would lose (the text its plan's move to trash gives; inspect the plan first with `(aWorkSession menuItems detect: [ :each | each key = #delete ]) plan`). Delete keeps the work session's Beacon files, under `logs/sessions/<name>/` of the root (its step Keep the Beacon files), and the step Close the journal closes its journal before the move to trash. Once deleted, the work session refuses every operation and every wait. `aWorkbench deleteUnusedSince: aDateAndTime` answers one operation of the workbench, Delete unused; its Deletes are `aWorkbench childOperationsOf: anOperation`, and a work session used since its plan was made is kept."
+				"string" : "# Stop, shut down and delete\n\nExamples: {{gtMethod:GtLWorkbenchScriptingExamples>>#stopAndDelete}}, {{gtMethod:GtLWorkbenchScriptingExamples>>#waitForAnOperation}}.\n\nThe submissions run one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) is never deleted: only the files the workbench wrote into it go, when the last work session that uses it is deleted. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` is refused and says what it would lose (the text its plan's move to trash gives), since a script confirms nothing; a script that means it inspects the plan first, `aPlan := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan`, and submits that very plan with its digest, `aWorkSession submit: aPlan confirmed: aPlan plan digest`. Delete keeps the work session's Beacon files, under `logs/sessions/<name>/` of the root (its step Keep the Beacon files). Once deleted, the work session is in the state Deleted: it refuses every operation and every wait. `aWorkbench deleteUnusedSince: aDateAndTime` answers one operation of the workbench, Delete unused; its Deletes are `aWorkbench childOperationsOf: anOperation`, and a work session used since its plan was made is kept."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -2286,7 +2286,7 @@
 					"__type" : "uid",
 					"uidString" : "OOXWvvk1Tb6OhBHYQf9CZA=="
 				},
-				"code" : "\"Only in the image meant to be the workbench image; not part of running the page. Takes the lease of that root\"\ranotherWorkbench := GtLWorkbench\r\troot: '/path/to/other-workbench' asFileReference\r\tenvironment: GtLWorkbenchEnvironment new.\r[ GtLWorkbenchActivation activate: anotherWorkbench.\r\"... create and drive work sessions ...\" ]\r\tensure: [ GtLWorkbenchActivation deactivate: anotherWorkbench ]."
+				"code" : "\"Only in the image meant to be the workbench image; not part of running the page. Takes the lease of that root\"\ranotherWorkbench := GtLWorkbench\r\troot: '/path/to/other-workbench' asFileReference\r\tsystem: GtLWorkbenchSystem new.\r[ GtLWorkbenchActivation activate: anotherWorkbench.\r\"... create and drive work sessions ...\" ]\r\tensure: [ GtLWorkbenchActivation deactivate: anotherWorkbench ]."
 			}
 		]
 	},

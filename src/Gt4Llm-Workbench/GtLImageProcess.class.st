@@ -1,7 +1,7 @@
 "
 I am the running VM of a work session's image, as `session.json` records it.
 
-I hold the process identity (pid and start time, and the VM session id once the image reported it), the ports the image bound, who started it (this workbench image, or someone outside it, in which case the work session adopted it) and when. I am starting from the spawn until the image's status file reports ready or failed ({{gtMethod:GtLImageProcess>>#beReportedBy:}}). {{gtClass:GtLImageController}} keeps me as the work session's image record.
+I hold the process identity (pid and start time, and the VM session id once the image reported it), the ports the image bound, who started it (this workbench image, or someone outside it, in which case the work session adopted it) and when. I am starting from the spawn until the image's status file reports ready or failed ({{gtMethod:GtLImageProcess>>#beReportedBy:}}). {{gtClass:GtLWorkSessionImageController}} keeps me as the work session's image record.
 "
 Class {
 	#name : 'GtLImageProcess',
@@ -36,13 +36,13 @@ GtLImageProcess class >> fromDictionary: aDictionary [
 ]
 
 { #category : 'instance creation' }
-GtLImageProcess class >> fromStatus: anImageStatus startedBy: aSymbol [
+GtLImageProcess class >> fromStatus: aStartupStatus startedBy: aSymbol [
 	^ self new
-		setIdentity: anImageStatus identity
-			boundPorts: anImageStatus boundPorts
+		setIdentity: aStartupStatus identity
+			boundPorts: aStartupStatus boundPorts
 			startedBy: aSymbol
-			startedAt: anImageStatus heartbeat;
-		state: anImageStatus state;
+			startedAt: aStartupStatus heartbeat;
+		state: aStartupStatus state;
 		yourself
 ]
 
@@ -63,17 +63,35 @@ GtLImageProcess >> asDictionary [
 ]
 
 { #category : 'updating' }
-GtLImageProcess >> beReportedBy: anImageStatus [
+GtLImageProcess >> beReportedBy: aStartupStatus [
 	"The status file of this VM: its identity carries the VM session id, its ports are the bound ones."
 
-	identity := anImageStatus identity.
-	boundPorts := anImageStatus boundPorts.
-	self state: anImageStatus state
+	identity := aStartupStatus identity.
+	boundPorts := aStartupStatus boundPorts.
+	self state: aStartupStatus state
 ]
 
 { #category : 'accessing' }
 GtLImageProcess >> boundPorts [
 	^ boundPorts
+]
+
+{ #category : 'views' }
+GtLImageProcess >> gtProcessFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Process';
+		priority: 5;
+		question: 'Which OS process runs the work session''s image, who started it and when, and which ports did it bind?';
+		items: [ {'Identity' -> identity.
+				'State' -> state.
+				'Started by' -> startedBy.
+				'Started at' -> startedAt} , (boundPorts ifNil: [ #() ]) associations ];
+		column: 'Fact'
+			text: [ :each | each key asString ]
+			width: 140;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'accessing' }
@@ -108,7 +126,7 @@ GtLImageProcess >> setIdentity: anIdentity boundPorts: aDictionary startedBy: aS
 
 { #category : 'accessing' }
 GtLImageProcess >> startedAt [
-	"When the workbench image spawned or adopted me, by its clock; nil for a record of an older format."
+	"When the workbench image spawned or adopted me, by its clock; nil for a record without it."
 
 	^ startedAt
 ]

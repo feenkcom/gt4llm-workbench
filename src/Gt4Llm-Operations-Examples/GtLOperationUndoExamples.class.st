@@ -3,8 +3,7 @@ I test the undo of a step: it is decided before the step performs, journaled bef
 
 They cover:
 - write-ahead: a step whose undo line or start line cannot be journaled does not perform, and the steps before it are undone ({{gtMethod:GtLOperationUndoExamples>>#aStepWhoseUndoCannotBeJournaledDoesNotPerform}})
-- an undo's start is journaled before it runs, and an action is repeatable only with a check of its own
-- after a restart an undo that may have run runs again only when its check can tell what it did ({{gtMethod:GtLOperationUndoExamples>>#anUndoThatMayHaveRunAndCannotCheckIsNotRunAgain}})
+- an undo's start is journaled before it runs, so after a restart an undo that may have run runs again only when its check says it is needed; every undo of the production code has a check of its own ({{gtMethod:GtLWorkbenchOperationExamples>>#everyProductionUndoIsOfAListedClassWithACheckOfItsOwn}}, in the workbench's examples, where every production package is loaded)
 - the undo of a write keeps a later write of another operation ({{gtMethod:GtLOperationUndoExamples>>#theUndoOfAWriteKeepsALaterWrite}})
 - owned processes: the undo of an owned process names it by its identity, and after a restart never signals a reused pid
 
@@ -27,9 +26,9 @@ GtLOperationUndoExamples >> aStepWhoseStartCannotBeJournaledDoesNotPerform [
 	| anEnvironment aTarget anOperation |
 	anEnvironment := self environment.
 	aTarget := self faultyTarget: 'gt-1' in: anEnvironment.
-	GtLExampleHookAction hook: 'd7s-do' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'd7s-undo1' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'd7s-undo2' do: [ :aStep | ].
+	GtLExampleHookAction hook: 'd7s-do' do: [ :aStep |  ].
+	GtLExampleHookAction hook: 'd7s-undo1' do: [ :aStep |  ].
+	GtLExampleHookAction hook: 'd7s-undo2' do: [ :aStep |  ].
 	aTarget journal fail: 'stepStarted' after: 1.
 	anOperation := anEnvironment runner
 			submit: (self
@@ -37,50 +36,41 @@ GtLOperationUndoExamples >> aStepWhoseStartCannotBeJournaledDoesNotPerform [
 					with: {self hook: 'd7s-do' undo: 'd7s-undo1'.
 							self hook: 'd7s-do' undo: 'd7s-undo2'}).
 	self assert: anOperation state equals: #failed.
-	self assert: (anOperation reason includesSubstring: 'its start could not be journaled: the file system refused: disk full').
+	self
+		assert: (anOperation reason
+				includesSubstring: 'its start could not be journaled: the file system refused: disk full').
 	self assert: (self countOf: 'd7s-do') equals: 1.
 	self assert: (self countOf: 'd7s-undo2') equals: 0.
 	self assert: (self countOf: 'd7s-undo1') equals: 1.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	^ anOperation
 ]
 
 { #category : 'examples - undo' }
 GtLOperationUndoExamples >> aStepWhoseUndoCannotBeJournaledDoesNotPerform [
-	"The compensationRecorded line of the second step cannot be written (disk full, not the lease), so that step fails before its perform and the operation undoes the first one. No step performs unless its undo line is in the journal."
+	"The undoRecorded line of the second step cannot be written (disk full, not the lease), so that step fails before its perform and the operation undoes the first one. No step performs unless its undo line is in the journal."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-13 a step whose undo cannot be journaled does not perform'>
 	| anEnvironment aTarget anOperation |
 	anEnvironment := self environment.
 	aTarget := self faultyTarget: 'gt-1' in: anEnvironment.
-	GtLExampleHookAction hook: 'd7-do' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'd7-undo1' do: [ :aStep | ].
-	aTarget journal fail: 'compensationRecorded' after: 1.
+	GtLExampleHookAction hook: 'd7-do' do: [ :aStep |  ].
+	GtLExampleHookAction hook: 'd7-undo1' do: [ :aStep |  ].
+	aTarget journal fail: 'undoRecorded' after: 1.
 	anOperation := anEnvironment runner
 			submit: (self
 					planOn: aTarget
 					with: {self hook: 'd7-do' undo: 'd7-undo1'.
 							self hook: 'd7-do' undo: 'd7-undo2'}).
 	self assert: anOperation state equals: #failed.
-	self assert: (anOperation reason includesSubstring: 'its undo could not be journaled: the file system refused: disk full').
+	self
+		assert: (anOperation reason
+				includesSubstring: 'its undo could not be journaled: the file system refused: disk full').
 	self assert: (self countOf: 'd7-do') equals: 1.
 	self assert: (self countOf: 'd7-undo1') equals: 1.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	^ anOperation
-]
-
-{ #category : 'examples - undo' }
-GtLOperationUndoExamples >> anActionIsRepeatableOnlyWithACheckOfItsOwn [
-	"An undo may run again only if its check can tell that it ran. The default check answers needed, so an action is repeatable only with a check of its own."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.2 an action is repeatable only with a check of its own'>
-	self deny: (GtLExampleHookAction hook: 'x' undo: nil) isRepeatable.
-	self deny: (GtLExampleChangeAction name: 'x' blocker: nil) isRepeatable.
-	self assert: (GtLExampleSettingAction new) isRepeatable.
-	self assert: GtLExampleSatisfiedAction new isRepeatable.
-	^ GtLExampleHookAction hook: 'x' undo: nil
 ]
 
 { #category : 'examples - repair' }
@@ -91,7 +81,7 @@ GtLOperationUndoExamples >> anUndoAfterARestartNeverSignalsAReusedPid [
 	<gtLRequirement: 'agent-workbench/rule-10 an undo after a restart never signals a reused pid'>
 	| aFirst aTarget aFile anOperation aProcess aSecond aRestarted aReadBack anUndo aStranger |
 	aFirst := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aTarget := self installation: 'gt-1' in: aFirst.
 	aFile := GtLLocation root: 'images' path: 'gt-1.json'.
@@ -101,11 +91,11 @@ GtLOperationUndoExamples >> anUndoAfterARestartNeverSignalsAReusedPid [
 					with: {GtLExampleWriteJsonAction file: aFile contents: Dictionary new.
 							GtLExampleSpawnAction name: 'local build' pollsAfterTerm: nil}).
 	self
-		waitUntil: [ (anOperation events count: [ :each | each name = #compensationRecorded ]) = 2 ].
-	aProcess := anOperation ownedProcesses first.
+		waitUntil: [ (anOperation events count: [ :each | each name = #undoRecorded ]) = 2 ].
+	aProcess := anOperation ownedProcesses processes first.
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation terminate.
-	self waitUntil: [ anOperation isEndTold ].
+	self waitForTheEndOf: anOperation.
 	aFirst host kill: aProcess.
 	aStranger := aFirst host reusePid: aProcess pid name: 'an editor of the user'.
 	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
@@ -114,7 +104,7 @@ GtLOperationUndoExamples >> anUndoAfterARestartNeverSignalsAReusedPid [
 	aRestarted := self installation: 'gt-1' in: aSecond.
 	aReadBack := aRestarted journal operationAt: anOperation id.
 	self assert: aReadBack state equals: #interrupted.
-	anUndo := aSecond runner submit: (aReadBack undoPlanOn: aRestarted).
+	anUndo := aSecond runner submit: (aReadBack planUndoOn: aRestarted).
 	self assert: anUndo isDone.
 	self assert: anUndo states equals: #(#skipped #done).
 	self
@@ -128,61 +118,38 @@ GtLOperationUndoExamples >> anUndoAfterARestartNeverSignalsAReusedPid [
 
 { #category : 'examples - undo' }
 GtLOperationUndoExamples >> anUndoStartIsJournaledAndARepeatedUndoChangesNothing [
-	"An undo's start is journaled before its perform (compensationStarted). X's undo of a ran, and its compensated line was lost (disk full). A restart reads that undo as maybe run, and its check decides: Y set a since, so vm2's Undo of X leaves a as Y set it."
+	"An undo's start is journaled before its perform (undoStarted). X's undo of a ran, and its undoEnded line was lost (disk full). A restart reads that undo as maybe run, and its check decides: Y set a since, so vm2's Undo of X leaves a as Y set it."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-13 an undo start is journaled and a repeated undo changes nothing'>
 	| anEnvironment aTarget anOperation aLater aSecond aReadBack anUndo theNames |
 	anEnvironment := self environment.
 	aTarget := self faultyTarget: 'gt-1' in: anEnvironment.
-	aTarget journal fail: 'compensated' after: 0.
-	anOperation := anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1')). 'fail' -> 'it fails at the end'} on: aTarget).
+	aTarget journal fail: 'undoEnded' after: 0.
+	anOperation := anEnvironment runner
+			submit: (self
+					plan: {'settings' -> #(#('a' 'v0' 'v1')).
+							'fail' -> 'it fails at the end'}
+					on: aTarget).
 	self assert: anOperation state equals: #failed.
 	self assert: (self value: 'a' on: anEnvironment host) equals: 'v0'.
-	theNames := ((GtLJournal file: aTarget journal file) operationAt: anOperation id) events collect: [ :each | each name ].
-	self assert: (theNames includes: #compensationStarted).
-	self deny: (theNames includes: #compensated).
-	aLater := anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v7'))} on: aTarget).
+	theNames := ((GtLJournal file: aTarget journal file)
+			operationAt: anOperation id) events collect: [ :each | each name ].
+	self assert: (theNames includes: #undoStarted).
+	self deny: (theNames includes: #undoEnded).
+	aLater := anEnvironment runner
+			submit: (self plan: {'settings' -> #(#('a' 'v0' 'v7'))} on: aTarget).
 	self assert: aLater isDone.
 	aSecond := self secondLeaseHolderOn: anEnvironment.
 	anEnvironment noteLeaseHolder: 'vm2'.
 	aReadBack := self readBackOf: anOperation in: aSecond.
-	self assert: (self labelsOf: aReadBack pendingCompensations) equals: #('Set a to v0').
-	anUndo := aSecond runner submit: (aReadBack undoPlanOn: (aSecond targetAt: 'installation:gt-1')).
+	self
+		assert: (self labelsOf: aReadBack pendingUndo actions)
+		equals: #('Set a to v0').
+	anUndo := aSecond runner
+			submit: (aReadBack planUndoOn: (aSecond targetAt: 'installation:gt-1')).
 	self assert: (self value: 'a' on: anEnvironment host) equals: 'v7'.
 	self deny: anUndo isDone.
-	^ anUndo
-]
-
-{ #category : 'examples - undo' }
-GtLOperationUndoExamples >> anUndoThatMayHaveRunAndCannotCheckIsNotRunAgain [
-	"An undo without a check of its own started (its compensationStarted line) and its end was never written. A restarted image's Undo plans it as impossible, so it does not run a second time, and leaves it to Accept as is."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.2 an undo that may have run and cannot check is not run again'>
-	| anEnvironment aTarget anOperation aSecond aReadBack aPlan anUndo |
-	anEnvironment := self environment.
-	aTarget := self faultyTarget: 'gt-1' in: anEnvironment.
-	GtLExampleHookAction hook: 'r8c-do' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'r8c-undo' do: [ :aStep | ].
-	aTarget journal fail: 'compensated' after: 0.
-	anOperation := anEnvironment runner
-			submit: (self
-					planOn: aTarget
-					with: {self hook: 'r8c-do' undo: 'r8c-undo'.
-							GtLExampleFailAction reason: 'it fails at the end'}).
-	self assert: anOperation state equals: #failed.
-	self assert: (self countOf: 'r8c-undo') equals: 1.
-	aSecond := self secondLeaseHolderOn: anEnvironment.
-	aReadBack := self readBackOf: anOperation in: aSecond.
-	self assert: (self labelsOf: aReadBack pendingCompensations) equals: #('Hook r8c-undo').
-	self assert: (aReadBack undoMayHaveRun: aReadBack pendingCompensations first).
-	aPlan := aReadBack undoPlanOn: (aSecond targetAt: 'installation:gt-1').
-	self assert: (aPlan steps first action isKindOf: GtLMayHaveRunAction).
-	anUndo := aSecond runner submit: aPlan.
-	self assert: anUndo state equals: #failed.
-	self assert: (self countOf: 'r8c-undo') equals: 1.
-	self assert: (anUndo stepRuns first message includesSubstring: 'it may have run').
 	^ anUndo
 ]
 
@@ -205,7 +172,7 @@ GtLOperationUndoExamples >> theUndoOfAWriteKeepsALaterWrite [
 								do: [ :aStep | aStep host writeJson: (Dictionary new at: 'v' put: 2; yourself) to: aFile ].
 							GtLExampleFailAction reason: 'Start image failed'}).
 	self assert: anOperation state equals: #failed.
-	self assert: anOperation stepRuns first compensationStates equals: #(#skipped).
+	self assert: anOperation stepRuns first undoStates equals: #(#skipped).
 	self assert: ((anEnvironment host readJson: aFile) at: 'v') equals: 2.
 	^ anOperation
 ]

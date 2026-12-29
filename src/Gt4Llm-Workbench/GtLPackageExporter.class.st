@@ -1,7 +1,7 @@
 "
 I export packages as the Tonel files an agent image loads, and keep each export in memory while the code of the image is unchanged.
 
-{{gtMethod:GtLPackageExporter>>#exportOf:}} answers the files of a set of packages and their digest, which names the export's folder ({{gtClass:GtLBootstrapExport}}). The files are written once per set of packages; any change of code in the image (a method, class, protocol, package or tag) forgets every export, so the next start of an agent image exports the code it would load. The workbench's environment holds the exporter ({{gtMethod:GtLWorkbenchEnvironment>>#packageExporter}}), and examples may give a fake one where the export is not their subject.
+{{gtMethod:GtLPackageExporter>>#exportOf:}} answers the files of a set of packages and their digest, which names the export's folder ({{gtClass:GtLBootstrapExport}}). The files are written once per set of packages; any change of code in the image (a method, class, protocol, package or tag) forgets every export, so the next start of an agent image exports the code it would load. The workbench system holds the exporter ({{gtMethod:GtLWorkbenchSystem>>#packageExporter}}), and examples may give a fake one where the export is not their subject.
 "
 Class {
 	#name : 'GtLPackageExporter',
@@ -49,8 +49,8 @@ GtLPackageExporter class >> subscribeToCodeChanges [
 GtLPackageExporter >> digestOfFiles: theFiles [
 	"The digest of the paths and contents, in the order of the paths: the name of the export's folder."
 
-	^ GtLAtomicFile
-		digestOf: (String
+	^ GtLCanonicalJson
+		digestOfText: (String
 				streamContents: [ :aStream | 
 					theFiles
 						keysAndValuesDo: [ :aPath :aContents | 

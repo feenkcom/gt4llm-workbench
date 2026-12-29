@@ -1,7 +1,7 @@
 "
 I am macOS as a host.
 
-My file system is case-insensitive by default, so resource keys are folded ({{gtMethod:GtLHost>>#canonicalKeyOf:}}). My services: {{gtClass:GtLPosixProcesses}} (ps and lsof), {{gtClass:GtLPosixFiles}} (ditto, clones with cp -c on APFS, shasum), {{gtClass:GtLMacLayout}} (GT inside GlamorousToolkit.app), the account's home read at the macOS place in the user database, and Terminal.app as the default terminal.
+My file system is case-insensitive by default, so resource keys are folded ({{gtMethod:GtLHost>>#canonicalKeyOf:}}). My services: {{gtClass:GtLPosixProcesses}} (ps and lsof), {{gtClass:GtLPosixFiles}} (ditto, clones with cp -c on APFS, curl), {{gtClass:GtLMacLayout}} (GT inside GlamorousToolkit.app) and the account's home read at the macOS place in the user database.
 "
 Class {
 	#name : 'GtLMacHost',
@@ -44,9 +44,4 @@ GtLMacHost >> newLayout [
 { #category : 'services' }
 GtLMacHost >> newProcesses [
 	^ GtLPosixProcesses new
-]
-
-{ #category : 'services' }
-GtLMacHost >> newTerminals [
-	^ GtLTerminalService new defaultTerminalType: 'macTerminal'
 ]

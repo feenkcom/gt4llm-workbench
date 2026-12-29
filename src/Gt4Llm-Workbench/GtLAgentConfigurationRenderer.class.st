@@ -8,7 +8,7 @@ The work is split because the workbench image knows the Lepiter pages, the setti
 - the files of the configuration parts, written into a scratch folder in memory with the instructions and skill pages read again ({{gtMethod:GtLAgentConfigurationRenderer>>#partContributionsIn:}}), so a render writes nothing on disk and two renders never share a folder;
 - for the delivery of the MCP servers by the agent folder's .mcp.json only, the agent image's MCP server with placeholders for the name and URL of the port it binds ({{gtMethod:GtLMcpDelivery>>#imageContributionsIn:}}).
 
-Use me as `(GtLAgentConfigurationRenderer workSession: aWorkSession) render`; for a work session without an agent there is nothing to render, and render signals an error.
+Use me as `(GtLAgentConfigurationRenderer workSession: aWorkSession) render`; for a work session without an agent there is nothing to render, and {{gtMethod:GtLAgentConfigurationRenderer>>#render}} signals an error.
 "
 Class {
 	#name : 'GtLAgentConfigurationRenderer',
@@ -85,7 +85,7 @@ GtLAgentConfigurationRenderer >> renderedBy [
 	"The code version of the workbench code that rendered the configuration. No code digest: the workbench image's own code has none (only an agent image that loaded an export knows its digest)."
 
 	^ OrderedDictionary new
-		at: 'codeVersion' put: GtLStartupRun codeVersion;
+		at: 'codeVersion' put: GtLAgentImageStartup codeVersion;
 		yourself
 ]
 

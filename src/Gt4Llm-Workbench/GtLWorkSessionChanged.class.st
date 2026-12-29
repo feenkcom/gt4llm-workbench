@@ -1,9 +1,7 @@
 "
-I am announced when something of a work session changed.
+I am announced when something of a work session changed, with the aspect that changed.
 
-The aspects are its status, an operation, its agent, the activity of its transcript, its title, its settings, its MCP servers, a tool call of its image and the properties of its agent session.
-
-My aspect names what changed. A work session announces me on its own announcer and on its workbench's ({{gtMethod:GtLWorkbench>>#announcer}}), so a view of one work session and a list of all of them both update on me. The monitor announces me only when a probe or a record it applied changed something, and only after the change is persisted.
+A work session announces me on its own announcer and on its workbench's ({{gtMethod:GtLWorkSession>>#announceAspect:}}, {{gtMethod:GtLWorkbench>>#announcer}}), so a view of one work session and a list of all of them both update on me. My aspect is one of #status, #operation, #agent, #activity (of its transcript), #title, #settings, #mcpServers, #imageToolCall (a tool call of its image) and #agentSessionProperties (of its live agent session); a subscriber that follows only some of them tests the aspect. {{gtClass:GtLPendingAgentRequests}} and {{gtClass:GtLCodePolicyPage}} announce me on announcers of their own, with #pendingRequests and #codePolicy. The monitor announces me only when a probe or a record it applied changed something, and only after the change is persisted.
 "
 Class {
 	#name : 'GtLWorkSessionChanged',

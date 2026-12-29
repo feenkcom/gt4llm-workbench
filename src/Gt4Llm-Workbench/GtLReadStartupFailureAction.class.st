@@ -17,10 +17,10 @@ GtLReadStartupFailureAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLReadStartupFailureAction >> checkIn: aStep [
-	((self workSessionIn: aStep) directory / GtLImageStatus fileName) exists
-		ifFalse: [ ^ GtLCheck impossible: 'the image wrote no ' , GtLImageStatus fileName ].
-	^ GtLCheck needed: 'reads ' , GtLImageStatus fileName
+GtLReadStartupFailureAction >> checkIn: aContext [
+	((self workSessionIn: aContext) directory / GtLStartupStatus fileName) exists
+		ifFalse: [ ^ GtLCheckResult impossible: 'the image wrote no ' , GtLStartupStatus fileName ].
+	^ GtLCheckResult needed: 'reads ' , GtLStartupStatus fileName
 ]
 
 { #category : 'accessing' }
@@ -34,6 +34,6 @@ GtLReadStartupFailureAction >> label [
 ]
 
 { #category : 'running' }
-GtLReadStartupFailureAction >> performIn: aStep [
-	aStep decided: (self workSessionIn: aStep) startupFailure printString
+GtLReadStartupFailureAction >> performIn: aContext [
+	aContext decided: (self workSessionIn: aContext) startupFailure printString
 ]

@@ -1,7 +1,7 @@
 "
 I plan Start with a GT window: a start of the agent image, which shows a GT window from this start on.
 
-My kind is {{gtMethod:GtLOperationKind class>>#startWithWindow}}, for a work session whose image starts headless: a headless image cannot open a window later. My steps are those of {{gtClass:GtLStartImagePlanner}}, with {{gtClass:GtLUseAGtWindowAction}} right after the guard, which makes the work session start its image with a window.
+My kind is {{gtMethod:GtLOperationKind class>>#startWithAGtWindow}}, for a work session whose image starts headless: a headless image cannot open a window later. My steps are those of {{gtClass:GtLStartImagePlanner}}, with {{gtClass:GtLUseAGtWindowAction}} right after the guard, which makes the work session start its image with a window.
 "
 Class {
 	#name : 'GtLStartWithAGtWindowPlanner',
@@ -24,5 +24,5 @@ GtLStartWithAGtWindowPlanner >> addStartStepsTo: aPlan from: aFacts [
 
 { #category : 'accessing' }
 GtLStartWithAGtWindowPlanner >> kindKey [
-	^ #startWithWindow
+	^ #startWithAGtWindow
 ]

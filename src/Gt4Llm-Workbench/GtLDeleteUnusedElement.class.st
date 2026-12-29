@@ -88,7 +88,7 @@ GtLDeleteUnusedElement >> preview [
 
 	previewed := OrderedCollection new.
 	kept := OrderedCollection new.
-	since := workbench environment now - workbench unusedAge.
+	since := workbench system now - workbench unusedAge.
 	GtLOperationRequester
 		value: 'actions menu'
 		during: [ (workbench unusedSince: since)
@@ -98,7 +98,7 @@ GtLDeleteUnusedElement >> preview [
 						ifNotNil: [ :aPlan | 
 							aPlan isRefused
 								ifTrue: [ kept add: each -> aPlan summary ]
-								ifFalse: [ aPlan losesWork
+								ifFalse: [ aPlan plan losesWork
 										ifTrue: [ kept add: each -> (self lossOf: aPlan) ]
 										ifFalse: [ previewed add: each -> aPlan ] ] ] ] ]
 ]

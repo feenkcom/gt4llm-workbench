@@ -3,7 +3,7 @@ I am the error handler of a process that an example terminates: I record an erro
 
 Without me such an error goes to the image's handler, which quits a headless image, so an example that terminates a process in the middle of its work (an operation's process, a submitter) sets me as its error handler and asserts on {{gtMethod:GtLExampleErrorRecorder>>#errors}}. A process that is terminating already goes on with its unwinding: I never terminate it a second time ({{gtMethod:GtLExampleErrorRecorder>>#handleError:}}).
 
-{{gtClass:GtLOperationCancelExamples}} and the examples of a consumer use me.
+{{gtClass:GtLOperationCancelExamples}} and the examples of a client use me.
 "
 Class {
 	#name : 'GtLExampleErrorRecorder',
@@ -23,9 +23,10 @@ GtLExampleErrorRecorder >> errors [
 
 { #category : 'handling' }
 GtLExampleErrorRecorder >> handleError: anError [
-	"A process that is terminating already goes on with its unwinding: it is never terminated twice (GtLOperation class>>#terminateProcess:)."
+	"A process that is terminating already goes on with its unwinding: it is never terminated twice (GtLProcessTerminator class>>#terminate:)."
 
-	self errors add: anError messageText , ' (' , Processor activeProcess name asString , ')'.
+	self errors
+		add: anError messageText , ' (' , Processor activeProcess name asString , ')'.
 	Processor activeProcess isTerminating ifTrue: [ ^ nil ].
 	Processor activeProcess terminate
 ]

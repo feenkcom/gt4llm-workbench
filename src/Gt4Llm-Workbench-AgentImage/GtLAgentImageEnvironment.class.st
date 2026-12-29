@@ -1,11 +1,11 @@
 "
-I am what a startup run touches of its agent image: its servers, its worlds, its Epicea log and the processes its snapshot brought back.
+I am what a startup touches of its agent image: its servers, its worlds, its Epicea log and the processes its snapshot brought back.
 
-{{gtClass:GtLStartupRun}} and its steps reach the image only through me ({{gtMethod:GtLStartupRun>>#imageEnvironment}}), so that an example can give the run a fake environment that opens no socket and no window. I:
+{{gtClass:GtLAgentImageStartup}} and its steps reach the image only through me ({{gtMethod:GtLAgentImageStartup>>#imageEnvironment}}), so that an example can give the run a fake environment that opens no socket and no window. I:
 - start the MCP server and the PharoLink server on a port the run gives ({{gtMethod:GtLAgentImageEnvironment>>#startMcpServerOn:for:}}, {{gtMethod:GtLAgentImageEnvironment>>#startPharoLinkOn:for:}}), binding in the run's process so that a taken port fails the call and the run tries the next one; and stop the MCP servers the image inherited ({{gtMethod:GtLAgentImageEnvironment>>#stopInheritedServersFor:}})
 - mark the image's worlds with the work session, or close them, as the spec's initial worlds say ({{gtMethod:GtLAgentImageEnvironment>>#markWorldsFor:}})
 - raise the VM's external semaphore table before the services open their sockets ({{gtMethod:GtLAgentImageEnvironment>>#guardSocketsFor:}}): each socket takes three entries, and a full table quits the image
-- give the run the image's Epicea log ({{gtClass:GtLEpiceaLogAccess}}), the changes files it holds ({{gtClass:GtLHeldChanges}}), the processes that were running evaluated code when the image was saved ({{gtMethod:GtLAgentImageEnvironment>>#restoredProcessesFor:}}), and the class of the Beacon observer when Gt4Llm-Operations-Beacon is loaded (looked up by name, since this package does not depend on it)
+- give the run the image's Epicea log ({{gtClass:GtLEpiceaLogAccess}}), the changes files it holds ({{gtClass:GtLHeldChanges}}), the processes that were running evaluated code when the image was saved ({{gtMethod:GtLAgentImageEnvironment>>#restoredProcessesFor:}}), and the class of the Beacon emitter when Gt4Llm-Operations-Beacon is loaded (looked up by name, since this package does not depend on it)
 "
 Class {
 	#name : 'GtLAgentImageEnvironment',
@@ -21,18 +21,18 @@ GtLAgentImageEnvironment class >> externalSemaphoreLimit [
 ]
 
 { #category : 'beacon' }
-GtLAgentImageEnvironment >> beaconObserverClass [
-	"The class of the Beacon observer when the image has it (Gt4Llm-Operations-Beacon is loaded only in an image with Beacon), else nil: named through Smalltalk globals, since this package depends on neither."
+GtLAgentImageEnvironment >> beaconEmitterClass [
+	"The class of the Beacon emitter when the image has it (Gt4Llm-Operations-Beacon is loaded only in an image with Beacon), else nil: named through Smalltalk globals, since this package depends on neither."
 
-	^ Smalltalk globals at: #GtLBeaconObserver ifAbsent: [ nil ]
+	^ Smalltalk globals at: #GtLBeaconEmitter ifAbsent: [ nil ]
 ]
 
 { #category : 'worlds' }
-GtLAgentImageEnvironment >> closeWorldsFor: aStartupRun [
+GtLAgentImageEnvironment >> closeWorldsFor: anAgentImageStartup [
 	| theSpaces |
 	theSpaces := self openSpaces.
 	theSpaces do: [ :each | each close ].
-	aStartupRun log: 'closed ' , theSpaces size printString , ' worlds'
+	anAgentImageStartup log: 'closed ' , theSpaces size printString , ' worlds'
 ]
 
 { #category : 'epicea' }
@@ -41,7 +41,7 @@ GtLAgentImageEnvironment >> epiceaLogAccess [
 ]
 
 { #category : 'starting' }
-GtLAgentImageEnvironment >> guardSocketsFor: aStartupRun [
+GtLAgentImageEnvironment >> guardSocketsFor: anAgentImageStartup [
 	"Each socket takes 3 entries of the VM's external semaphore table; when it is full the image quits. The table can grow safely only now, before the services open their sockets."
 
 	| aLimit |
@@ -49,7 +49,7 @@ GtLAgentImageEnvironment >> guardSocketsFor: aStartupRun [
 	(Smalltalk vm maxExternalSemaphores ifNil: [ aLimit ]) < aLimit
 		ifFalse: [ ^ self ].
 	Smalltalk vm maxExternalSemaphoresSilently: aLimit.
-	aStartupRun
+	anAgentImageStartup
 		log: 'external semaphore table raised to '
 				, Smalltalk vm maxExternalSemaphores printString
 ]
@@ -83,28 +83,28 @@ GtLAgentImageEnvironment >> isRestoredEvaluation: aProcess [
 ]
 
 { #category : 'worlds' }
-GtLAgentImageEnvironment >> markWorldsFor: aStartupRun [
-	aStartupRun spec initialWorlds = #oneMarkedWorld
-		ifFalse: [ ^ self closeWorldsFor: aStartupRun ].
-	[ [ self markWorldsWithRetriesFor: aStartupRun ]
+GtLAgentImageEnvironment >> markWorldsFor: anAgentImageStartup [
+	anAgentImageStartup spec initialWorlds = #oneMarkedWorld
+		ifFalse: [ ^ self closeWorldsFor: anAgentImageStartup ].
+	[ [ self markWorldsWithRetriesFor: anAgentImageStartup ]
 		on: Error
-		do: [ :anError | aStartupRun log: 'world marking failed: ' , anError messageText ] ]
+		do: [ :anError | anAgentImageStartup log: 'world marking failed: ' , anError messageText ] ]
 		forkAt: Processor userBackgroundPriority
 		named: 'GtL mark session worlds'
 ]
 
 { #category : 'worlds' }
-GtLAgentImageEnvironment >> markWorldsWithRetriesFor: aStartupRun [
+GtLAgentImageEnvironment >> markWorldsWithRetriesFor: anAgentImageStartup [
 	| aMarking anAppearance |
-	anAppearance := aStartupRun descriptor appearance.
+	anAppearance := anAgentImageStartup descriptor appearance.
 	aMarking := GtLWorldMarking current.
-	aMarking info: (GtLAgentImageInfo startupRun: aStartupRun).
+	aMarking info: (GtLAgentImageInfo agentImageStartup: anAgentImageStartup).
 	aMarking
-		title: (aStartupRun descriptor title ifNil: [ aStartupRun descriptor name ])
+		title: (anAgentImageStartup descriptor title ifNil: [ anAgentImageStartup descriptor name ])
 		tint: (anAppearance ifNotNil: [ :anObject | anObject tint ]).
 	aMarking markAll.
 	aMarking startWatching.
-	aStartupRun
+	anAgentImageStartup
 		log: 'marked ' , self openSpaces size printString , ' worlds as ' , aMarking title
 				, '; later worlds are marked too'
 ]
@@ -115,14 +115,14 @@ GtLAgentImageEnvironment >> openSpaces [
 ]
 
 { #category : 'startup' }
-GtLAgentImageEnvironment >> restoredProcessesFor: aStartupRun [
+GtLAgentImageEnvironment >> restoredProcessesFor: anAgentImageStartup [
 	^ (Process allSubInstances select: [ :each | self isRestoredEvaluation: each ])
 		asArray
 ]
 
 { #category : 'servers' }
-GtLAgentImageEnvironment >> startMcpServerOn: aPort for: aStartupRun [
-	"The server binds its port here, in the startup run's process, so a taken port fails this call and the run tries the next port of the range."
+GtLAgentImageEnvironment >> startMcpServerOn: aPort for: anAgentImageStartup [
+	"The server binds its port here, in the startup's process, so a taken port fails this call and the run tries the next port of the range."
 
 	| aServer |
 	aServer := GtLWorkSessionMcpServer new
@@ -131,12 +131,12 @@ GtLAgentImageEnvironment >> startMcpServerOn: aPort for: aStartupRun [
 			yourself.
 	aServer start.
 	GtLMcpServer current: aServer.
-	^ aStartupRun keep: aServer as: 'mcp:' , aPort printString
+	^ anAgentImageStartup keep: aServer as: 'mcp:' , aPort printString
 ]
 
 { #category : 'servers' }
-GtLAgentImageEnvironment >> startPharoLinkOn: aPort for: aStartupRun [
-	^ aStartupRun
+GtLAgentImageEnvironment >> startPharoLinkOn: aPort for: anAgentImageStartup [
+	^ anAgentImageStartup
 		keep: (GtLLoopbackPharoLinkServer new
 				listenPort: aPort;
 				start;
@@ -145,16 +145,16 @@ GtLAgentImageEnvironment >> startPharoLinkOn: aPort for: aStartupRun [
 ]
 
 { #category : 'servers' }
-GtLAgentImageEnvironment >> stopInheritedServersFor: aStartupRun [
+GtLAgentImageEnvironment >> stopInheritedServersFor: anAgentImageStartup [
 	GtLOnDemandMcpServer hasUniqueInstance
 		ifTrue: [ GtLOnDemandMcpServer uniqueInstance stop.
 			GtLOnDemandMcpServer cleanUniqueInstance.
-			aStartupRun log: 'stopped the inherited MCP server' ].
+			anAgentImageStartup log: 'stopped the inherited MCP server' ].
 	GtLMcpServer current
 		ifNotNil: [ :aServer | 
 			aServer isRunning
 				ifTrue: [ aServer stop.
-					aStartupRun
+					anAgentImageStartup
 						log: 'stopped the inherited MCP server on ' , aServer port printString ].
 			GtLMcpServer current: nil ]
 ]

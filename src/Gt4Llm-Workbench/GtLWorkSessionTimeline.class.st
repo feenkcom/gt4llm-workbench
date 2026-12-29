@@ -1,5 +1,5 @@
 "
-I am what happened in a work session over time, as rows of bars: each conversation, its runs, its turns and tool calls, and its sub-agents.
+I am what happened in a work session over time, as rows of bars: each conversation, its runs, its turns and tool calls, and its subagents.
 
 {{gtMethod:GtLWorkSessionTimeline class>>#of:}} builds me once from the work session's conversations, their runs and their activity, including the turn the agent is working on before its transcript shows it. I do not follow later changes. The work session's Timeline view ({{gtClass:GtLTimelineElement}}) builds me again when what my rows show changes.
 
@@ -58,7 +58,7 @@ GtLWorkSessionTimeline class >> tickSteps [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number: anInteger [
-	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:). The tool calls lane is there only when a turn called a tool other than a sub-agent."
+	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:). The tool calls lane is there only when a turn called a tool other than a subagent."
 
 	| aLabel aTurnsLane aToolsLane theToolCalls |
 	aLabel := 'Conversation ' , anInteger printString
@@ -130,7 +130,7 @@ GtLWorkSessionTimeline >> addRun: aRun [
 { #category : 'building' }
 GtLWorkSessionTimeline >> addSubagent: aToolCall [
 	| aLabel |
-	aLabel := 'sub-agent: ' , aToolCall summary.
+	aLabel := 'subagent: ' , aToolCall summary.
 	(self
 		addLane: aLabel
 		depth: 2
@@ -245,7 +245,7 @@ GtLWorkSessionTimeline >> gtTimelineFor: aView [
 	^ aView explicit
 		title: 'Timeline';
 		priority: 10;
-		question: 'How many conversations were there, who worked when, and how long did each turn, tool call and sub-agent take?';
+		question: 'How many conversations were there, who worked when, and how long did each turn, tool call and subagent take?';
 		stencil: [ GtLTimelineElement new timeline: self ]
 ]
 
@@ -272,7 +272,7 @@ GtLWorkSessionTimeline >> setWorkSession: aWorkSession [
 
 	lanes := OrderedCollection new.
 	workingTurn := aWorkSession chat workingTurn.
-	aWorkSession conversations
+	aWorkSession agent conversations
 		withIndexDo: [ :each :anIndex | 
 			each transcript
 				critical: [ self

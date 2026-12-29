@@ -6,12 +6,11 @@ Each prompt and each answer of the conversation is a bar whose length grows with
 Class {
 	#name : 'GtLCondensedChatElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'chat',
 		'list',
-		'shownSignature'
+		'shownSignature',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -26,14 +25,19 @@ GtLCondensedChatElement >> chat [
 { #category : 'accessing' }
 GtLCondensedChatElement >> chat: aChat [
 	chat := aChat.
-	self follow: aChat announcer on: GtLConversationChatChanged.
+	updater follow: aChat announcer on: GtLConversationChatChanged.
 	self updateMessages
+]
+
+{ #category : 'accessing' }
+GtLCondensedChatElement >> hasPendingUpdate [
+	^ updater isUpdateRequested
 ]
 
 { #category : 'initialization' }
 GtLCondensedChatElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateMessages.
 	self
 		matchParent;
 		padding: (BlInsets all: 6).
@@ -50,7 +54,7 @@ GtLCondensedChatElement >> initialize [
 	self
 		addChildren: {BrLabel new
 					id: #condensedEmpty;
-					aptitude: (BrGlamorousLabelAptitude new foreground: Color gray);
+					aptitude: GtLTextStyles greyLabelAptitude;
 					margin: (BlInsets all: 6);
 					text: 'No messages yet: each prompt and answer becomes a bar when the agent writes its transcript.'.
 				list}
@@ -95,11 +99,6 @@ GtLCondensedChatElement >> signatureOf: theMessages [
 		aTurn lastTime.
 		chat stateOf: aTurn.
 		chat source chatNoAnswerText}
-]
-
-{ #category : 'updating' }
-GtLCondensedChatElement >> updateFor: theAspects [
-	self updateMessages
 ]
 
 { #category : 'updating' }

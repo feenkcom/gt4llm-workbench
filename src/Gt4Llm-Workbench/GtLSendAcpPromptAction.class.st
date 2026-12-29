@@ -1,7 +1,7 @@
 "
 I am the step of Continue the conversation that sends a prompt into the live ACP session of a run that waits for one.
 
-The planner takes me instead of a new launch when the run mode can prompt the live run ({{gtMethod:GtLAcpLaunchMode>>#canPromptTheLiveRun:in:}}); I name that run by its launch id myself, since no Prepare launch made it. {{gtMethod:GtLAcpLaunchMode>>#sendPrompt:to:in:}} gives the prompt to the session in the agent image and marks the run prompted; the run, its ACP tab and its adapter stay.
+The planner takes me instead of a new launch when the run mode can prompt the live run ({{gtMethod:GtLAcpRunMode>>#canPromptTheLiveRun:in:}}); I name that run by its launch id myself, since no Prepare launch made it. {{gtMethod:GtLAcpRunMode>>#sendPrompt:to:in:}} gives the prompt to the session in the agent image and marks the run prompted; the run, its ACP tab and its adapter stay.
 
 An empty prompt sends nothing: the session goes on waiting for one, from the workbench or in its chat.
 "
@@ -20,7 +20,7 @@ GtLSendAcpPromptAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLSendAcpPromptAction class >> parameters [
-	^ super parameters , {GtLParameter named: #launchId kind: #string}
+	^ super parameters , {GtLActionParameter named: #launchId kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -49,17 +49,17 @@ GtLSendAcpPromptAction >> label [
 ]
 
 { #category : 'running' }
-GtLSendAcpPromptAction >> performIn: aStep [
+GtLSendAcpPromptAction >> performIn: aContext [
 	| aWorkSession aRun aPrompt |
-	aWorkSession := self workSessionIn: aStep.
-	aRun := self runIn: aStep.
-	aPrompt := self promptIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
+	aRun := self runIn: aContext.
+	aPrompt := self promptIn: aContext.
 	aPrompt trimBoth
-		ifEmpty: [ ^ aStep
+		ifEmpty: [ ^ aContext
 				message: 'nothing sent: the ACP session of run ' , aRun launchId
 						, ' waits for a prompt here or in its chat' ].
-	aStep
-		message: ((self launchModeIn: aStep)
+	aContext
+		message: ((self runModeIn: aContext)
 				sendPrompt: aPrompt
 				to: aRun
 				in: aWorkSession)

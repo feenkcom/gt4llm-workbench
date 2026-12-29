@@ -1,7 +1,7 @@
 "
 I am the fake curl and wget of the workbench examples: a download writes a fake file, and its `.sha256` the checksum a release page publishes for it.
 
-I play the commands the host's files service builds for a download (`curl -o <file> <url>`, `wget -O <file> <url>`) on the example's file system. {{gtMethod:GtLFakeDownloadProgram>>#checksumBehavior:}} decides how the checksum answers: published (the default), wrong, missing (curl --fail's exit code 22), or a cancel while the checksum or the file is fetched; {{gtMethod:GtLFakeDownloadProgram>>#urls}} remembers what was fetched. I am one of the default programs of {{gtClass:GtLFakeWorkbenchProcesses}}; examples reach me with {{gtMethod:GtLFakeWorkbenchProcesses>>#downloadProgram}}, mostly {{gtClass:GtLWorkbenchDownloadExamples}}, and also GtLWorkbenchAgentImageSourceExamples and GtLWorkbenchDeleteExamples.
+I play the commands the host's files service builds for a download (`curl -o <file> <url>`, `wget -O <file> <url>`) on the example's file system. {{gtMethod:GtLFakeDownloadProgram>>#checksumBehavior:}} decides how the checksum answers: published (the default), wrong, missing (curl --fail's exit code 22), or a cancel while the checksum or the file is fetched; {{gtMethod:GtLFakeDownloadProgram>>#urls}} remembers what was fetched. I am one of the default programs of {{gtClass:GtLFakeWorkbenchProcesses}}; examples reach me with {{gtMethod:GtLFakeWorkbenchProcesses>>#downloadProgram}}, mostly {{gtClass:GtLWorkbenchDownloadExamples}}, and also {{gtClass:GtLWorkbenchAgentImageSourceExamples}} and {{gtClass:GtLWorkbenchDeleteExamples}}.
 "
 Class {
 	#name : 'GtLFakeDownloadProgram',

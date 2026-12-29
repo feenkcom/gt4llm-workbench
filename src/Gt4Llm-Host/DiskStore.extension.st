@@ -2,9 +2,9 @@ Extension { #name : 'DiskStore' }
 
 { #category : '*Gt4Llm-Host' }
 DiskStore >> gtlAppend: theBytes to: aFile [
-	"open(2) with O_APPEND, then one write(2) of all the bytes: the system moves to the end and writes in one step, so two writers never write at one offset. A short write goes on with the rest, again at the end. The file is opened inside the protected block and closed once it is open, so no error or terminate leaves its descriptor open (gtlOpenToAppend:)."
+	"open(2) with O_APPEND, then one write(2) of all the bytes: the system moves to the end and writes in one step, so two writers never write at one offset. A short write goes on with the rest, again at the end. The file is opened inside the protected block and closed once it is open, so no error or terminate leaves its descriptor open (gtlOpenToAppend:). Answers whether the bytes are in the file at the path of aFile once they are written: false when another writer renamed or removed the opened file meanwhile (a journal rotation sets the current file aside), so the caller can append them again (GtLAtomicFile>>#append:)."
 
-	| aDescriptor aRest aFailure |
+	| aDescriptor aRest aFailure isAtThePath |
 	[ aDescriptor := self gtlOpenToAppend: aFile.
 	aDescriptor < 0
 		ifTrue: [ aFailure := 'could not open ' , aFile fullName , ' to append to it' ]
@@ -17,10 +17,13 @@ DiskStore >> gtlAppend: theBytes to: aFile [
 					size: aRest size.
 			aWritten > 0
 				ifTrue: [ aRest := aRest allButFirst: aWritten ]
-				ifFalse: [ aFailure := 'could not append to ' , aFile fullName ] ] ]
+				ifFalse: [ aFailure := 'could not append to ' , aFile fullName ] ].
+	aFailure
+		ifNil: [ isAtThePath := self gtlIsDescriptor: aDescriptor theFileAt: aFile ] ]
 		ensure: [ (aDescriptor notNil and: [ aDescriptor >= 0 ])
 				ifTrue: [ self gtlClose: aDescriptor ] ].
-	aFailure ifNotNil: [ self error: aFailure ]
+	aFailure ifNotNil: [ self error: aFailure ].
+	^ isAtThePath
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -36,21 +39,6 @@ DiskStore >> gtlAppendFlags [
 { #category : '*Gt4Llm-Host' }
 DiskStore >> gtlClose: aDescriptor [
 	^ self ffiCall: #(int close #(int aDescriptor)) library: LibC
-]
-
-{ #category : '*Gt4Llm-Host' }
-DiskStore >> gtlCopyLink: aSourcePath to: aTargetPath [
-	(self
-		gtlSymlink: (self gtlLinkTargetOf: aSourcePath)
-		at: (self stringFromPath: aTargetPath)) = 0
-		ifFalse: [ self error: 'could not copy the link ' , (self stringFromPath: aSourcePath) ]
-]
-
-{ #category : '*Gt4Llm-Host' }
-DiskStore >> gtlCopyPermissionsFrom: aSourcePath to: aTargetPath [
-	self
-		file: aTargetPath
-		posixPermissions: (self permissions: aSourcePath) posixPermission
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -105,8 +93,17 @@ DiskStore >> gtlEnsurePrivateDirectory: aPath [
 ]
 
 { #category : '*Gt4Llm-Host' }
-DiskStore >> gtlIsRegularFile: aPath [
-	^ File modeIsRegular: (File modeOf: (self stringFromPath: aPath))
+DiskStore >> gtlIsDescriptor: aDescriptor theFileAt: aFile [
+	"Whether the open file of aDescriptor is the file at the path of aFile now: the same inode. The open file is read through /dev/fd (macOS and Linux), which reads it also once it was renamed or removed; there its device reads otherwise on macOS, its inode does not. While the descriptor is open its inode belongs to no other file. False when no file is at the path; true when /dev/fd cannot be read, since nothing tells otherwise."
+
+	| anOpenInode |
+	anOpenInode := [ File
+			fileAttribute: '/dev/fd/' , aDescriptor printString
+			number: 3 ] on: Error do: [ :anError | anError return: nil ].
+	anOpenInode ifNil: [ ^ true ].
+	^ [ (File fileAttribute: aFile fullName number: 3) = anOpenInode ]
+		on: Error
+		do: [ :anError | anError return: false ]
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -142,11 +139,6 @@ DiskStore >> gtlLinkTargetOf: aPath [
 	aSize < 0
 		ifTrue: [ ^ self error: 'could not read the link ' , (self stringFromPath: aPath) ].
 	^ (aBuffer first: aSize) utf8Decoded
-]
-
-{ #category : '*Gt4Llm-Host' }
-DiskStore >> gtlMakeExecutable: aPath [
-	self file: aPath posixPermissions: 8r755
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -217,13 +209,6 @@ DiskStore >> gtlReplace: aFile with: aTemporary [
 				on: Error
 				do: [ :anError | anError return: nil ].
 			self error: 'the system refused to replace ' , aFile fullName ]
-]
-
-{ #category : '*Gt4Llm-Host' }
-DiskStore >> gtlSymlink: aTargetString at: aLinkString [
-	^ self
-		ffiCall: #(int symlink #(String aTargetString #, String aLinkString))
-		library: LibC
 ]
 
 { #category : '*Gt4Llm-Host' }

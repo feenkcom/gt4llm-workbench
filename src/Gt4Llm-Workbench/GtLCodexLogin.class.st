@@ -1,7 +1,7 @@
 "
 I am the login of Codex into the Codex home of a sign-in type.
 
-{{gtMethod:GtLCodexLogin>>#open}} writes a script under the workbench's root (codex-logins) and runs it in a terminal of the workbench's terminal application: the agent kind's codex login with that CODEX_HOME. The home is shared by the work sessions that use it; I do not check whether the login worked. {{gtMethod:GtLCodexSetup>>#loginFor:in:}} gives me, and the form offers me only for {{gtClass:GtLPlainCodexSetup}}. My Script view shows what the terminal runs.
+{{gtMethod:GtLCodexLogin>>#open}} writes a script under the workbench's root (codex-logins), only where the workbench image may write there ({{gtMethod:GtLCodexLogin>>#refusal}}), and runs it in a terminal of the workbench's terminal application: the agent kind's codex login with that CODEX_HOME. The home is shared by the work sessions that use it; I do not check whether the login worked. {{gtMethod:GtLCodexSetup>>#loginFor:in:}} gives me, and the form offers me only for {{gtClass:GtLPlainCodexSetup}}. My Script view shows what the terminal runs.
 "
 Class {
 	#name : 'GtLCodexLogin',
@@ -49,12 +49,13 @@ GtLCodexLogin >> homeName [
 
 { #category : 'actions' }
 GtLCodexLogin >> open [
-	"No check of the login state: the user sees it in the terminal."
+	"Signals the refusal where this workbench image may not write the root, else writes the script and opens its terminal. No check of the login state: the user sees it in the terminal."
 
-	workbench environment host
+	self refusal ifNotNil: [ :aReason | ^ self error: aReason ].
+	workbench system host
 		ensureFolder: self directory;
 		write: self scriptText to: self scriptFile.
-	workbench environment host processes
+	workbench system host processes
 		spawnDetached: (workbench terminalApplication
 				commandToOpen: self scriptFile
 				titled: 'Codex login: ' , self homeName
@@ -71,6 +72,13 @@ GtLCodexLogin >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
+GtLCodexLogin >> refusal [
+	"Why open writes no script and opens no terminal, or nil: the script goes under the workbench's root, which only a workbench image that may write there writes (GtLWorkbench>>#mayWrite)."
+
+	^ workbench mayWrite ifTrue: [ nil ] ifFalse: [ workbench readOnlyRefusal ]
+]
+
+{ #category : 'accessing' }
 GtLCodexLogin >> scriptFile [
 	^ self directory
 		/ ('login-' , ((SHA256 hashMessage: self homeName) hex first: 12) , '.sh')
@@ -81,10 +89,11 @@ GtLCodexLogin >> scriptText [
 	"The login script in the host's shell (GtLShellDialect>>loginScriptSaying:running:)."
 
 	| aShell |
-	aShell := workbench environment host shell.
+	aShell := workbench system host shell.
 	^ aShell
 		loginScriptSaying: 'Logging Codex in to ' , self homeName
-		running: (agentKind shellPrefixIn: aShell) , (aShell quoted: agentKind executable) , ' login'
+		running: (agentKind shellPrefixIn: aShell) , (aShell quoted: agentKind executable)
+				, ' login'
 ]
 
 { #category : 'initialization' }

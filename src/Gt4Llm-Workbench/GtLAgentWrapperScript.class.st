@@ -77,7 +77,7 @@ GtLAgentWrapperScript >> gtContentsFor: aView [
 
 { #category : 'accessing' }
 GtLAgentWrapperScript >> lines [
-	"The lines a launch mode adds, run before the agent's command line."
+	"The lines a run mode adds, run before the agent's command line."
 
 	^ lines
 ]

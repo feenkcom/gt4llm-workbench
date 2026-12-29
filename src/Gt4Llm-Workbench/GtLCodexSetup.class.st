@@ -1,7 +1,7 @@
 "
 I am a sign-in type of Codex: how Codex reaches its model, with the Codex home (CODEX_HOME) it uses.
 
-The Codex home holds Codex's config.toml, its login (auth.json) and the rollouts its conversations are read from; it is shared by the work sessions that use it. Nil is Codex's default, ~/.codex of the agent's HOME, which {{gtMethod:GtLCodexSetup>>#completeIn:}} fills in as a full path. My subclasses are the types the workbench offers through its setting codexSignInTypes:
+The Codex home holds Codex's config.toml, its login (auth.json) and the rollouts its conversations are read from; it is shared by the work sessions that use it. Nil is Codex's default, ~/.codex of the agent's HOME, which {{gtMethod:GtLCodexSetup>>#completeIn:}} fills in as a full path. My subclasses are the types the workbench offers through its setting codexSetupTypes:
 - {{gtClass:GtLPlainCodexSetup}}: Codex's own login in the home; the workbench passes the model and the reasoning effort
 - {{gtClass:GtLCodexHomeConfigSetup}}: the home's config.toml decides the model, the effort and the provider ({{gtMethod:GtLCodexSetup>>#passesModelSettings}})
 

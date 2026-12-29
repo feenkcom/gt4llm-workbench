@@ -1,17 +1,17 @@
 "
 I am one run of one plan: I run its steps, keep the undo of each, journal every event, and end once.
 
-The runner makes and admits me for a submitted plan ({{gtMethod:GtLOperationRunner>>#submit:}}) and schedules my {{gtMethod:GtLOperation>>#run}}. My events ({{gtClass:GtLOperationEvent}}), appended to my target's journal as they happen, are my truth: my state, each step's run ({{gtMethod:GtLOperation>>#stepRuns}}), my pending undo ({{gtMethod:GtLOperation>>#pendingCompensations}}) and my outcome ({{gtMethod:GtLOperation>>#outcome}}) are computed from them, so after a restart I read back from the journal with the same views.
+The runner makes and admits me for a submitted plan ({{gtMethod:GtLOperationRunner>>#submit:}}, rules in {{gtClass:GtLOperationAdmission}}); until its scheduler runs me I am pending, and a refused one of me names the rule that refused it ({{gtMethod:GtLOperation>>#refusingRuleName}}). My events ({{gtClass:GtLOperationEvent}}), appended to my target's journal as they happen, are my truth: my state, step runs ({{gtMethod:GtLOperation>>#stepRuns}}), pending undo ({{gtClass:GtLPendingUndo}}) and outcome ({{gtMethod:GtLOperation>>#outcome}}) are read from them, so one of me read back after a restart shows the same.
 
-Each step runs its action's check, then its undo, decided on a read-only host and journaled first, then the change: a step whose undo or start cannot be journaled does not run. A commit point ({{gtMethod:GtLPlanStep>>#beCommitPoint}}) is the step past which I go forward rather than back: once it ends done, the undo recorded before it, its own included, is dropped, so a later failure undoes only the steps after it. On a failure or a cancel ({{gtMethod:GtLOperation>>#cancel}}) the pending undo runs, newest first, each checked first. My end runs in an ensure, so a terminated process still ends me (abandoned) and releases what I hold; what was not undone stays pending.
+Each step ({{gtMethod:GtLOperation>>#runStep:}}) runs its action's check, journals its undo, then makes the change; a step whose undo or start line cannot be journaled does not run. On a failure or a cancel ({{gtMethod:GtLOperation>>#cancel}}) my pending undo runs, newest first, back to the last commit point ({{gtMethod:GtLPlanStep>>#beCommitPoint}}). My end runs in an ensure, so a terminated process still ends me, abandoned.
 
-When I did not end done I offer my repairs, each a plan of its own: Undo ({{gtMethod:GtLOperation>>#undoPlanOn:}}), Plan again ({{gtMethod:GtLOperation>>#planAgainOn:}}) and Accept as is ({{gtMethod:GtLOperation>>#acceptAsIsPlanOn:}}). A fourth repair starts from the target, not from me: Retry ({{gtMethod:GtLTarget>>#retryPlanOf:kind:}}) plans a request of my kind again and repairs the last operation of that kind while the repair rule admits it. Once one repair repaired me, the others are refused.
+My end rules:
+- my end is one GT promise ({{gtMethod:GtLOperation>>#endPromise}}), settled once with my outcome after my end line, my end actions ({{gtMethod:GtLOperation>>#runEndActions}}), the runner's release and my target's end hook; a refusal settles it too;
+- {{gtMethod:GtLOperation>>#whenEnded:}} blocks run in the order given, in the process that settles my end, or at once when it is settled; a block that fails is one of my problems, never my failure;
+- {{gtMethod:GtLOperation>>#waitWithin:}} answers my outcome; it signals {{gtClass:GtLWaitTimedOut}}, or {{gtClass:GtLWaitFailed}} at once when the wait can never end or the process must not block;
+- an error that escapes my run ends me once, failed with its text ({{gtMethod:GtLOperation>>#endFailedBy:}}).
 
-Rules:
-- a process a step starts and owns ({{gtMethod:GtLOperationStep>>#own:}}) is mine until the commit point: a cancel stops it at once and my undo stops it;
-- a terminate of an operation's process goes once through {{gtMethod:GtLOperation class>>#terminateProcess:}}, since a second terminate of a terminating process can quit a headless image;
-- a caller waits for my end with {{gtMethod:GtLOperation>>#waitWithin:}} or reacts to it with {{gtMethod:GtLOperation>>#whenEnded:}};
-- a subscriber or a whenEnded: block that fails is a problem of mine ({{gtMethod:GtLOperation>>#problems}}), never my failure; an observer that fails is a problem of the environment ({{gtMethod:GtLOperationEnvironment>>#observerProblems}}); a journal line after the started one that cannot be written is kept in memory and flagged ({{gtMethod:GtLOperation>>#isJournalComplete}}).
+When I did not end done I offer three repairs, each a plan of its own: {{gtMethod:GtLOperation>>#planUndoOn:}}, {{gtMethod:GtLOperation>>#planAgainOn:}} and {{gtMethod:GtLOperation>>#planAcceptAsIsOn:}}; once one repaired me, the others are refused. The OS processes I own follow {{gtClass:GtLOwnedProcesses}}.
 "
 Class {
 	#name : 'GtLOperation',
@@ -28,82 +28,28 @@ Class {
 		'causeId',
 		'parentId',
 		'cancelRequested',
-		'compensating',
 		'ownedProcesses',
 		'childOperations',
 		'endActions',
 		'readBackJournal',
-		'alreadySubmitted',
 		'failureStack',
 		'liveSteps',
-		'outputs',
-		'secretOutputs',
-		'compensationActions',
-		'failureMessage',
 		'journalProblems',
 		'problems',
 		'announcer',
 		'process',
-		'endObservers',
-		'endTold',
-		'endMutex',
 		'leaseLost',
 		'startedLine',
 		'readProblem',
 		'inertEnded',
-		'leaseRefusal',
 		'lastProgressAt',
-		'keepsOwnedProcesses'
-	],
-	#classVars : [
-		'TerminateMutex',
-		'TerminatesSent'
+		'endPromise',
+		'pendingUndo'
 	],
 	#category : 'Gt4Llm-Operations-Running',
 	#package : 'Gt4Llm-Operations',
 	#tag : 'Running'
 }
-
-{ #category : 'terminating' }
-GtLOperation class >> claimTerminateOf: aProcess [
-	"An atomic test-and-set: answers true for the first caller only, so of two terminators, also one that preempts the other between its check and its terminate, only one sends terminate."
-
-	^ self terminateMutex
-		critical: [ (TerminatesSent includes: aProcess)
-				ifTrue: [ false ]
-				ifFalse: [ TerminatesSent add: aProcess.
-					true ] ]
-]
-
-{ #category : 'printing' }
-GtLOperation class >> displayTextOf: aValue [
-	"The text a view shows for a value: nothing for nil, yes or no, a time to the second, a list joined by commas, a dictionary as its key: value pairs that have a value, nested JSON as JSON."
-
-	aValue ifNil: [ ^ '' ].
-	aValue isString ifTrue: [ ^ aValue asString ].
-	aValue == true ifTrue: [ ^ 'yes' ].
-	aValue == false ifTrue: [ ^ 'no' ].
-	aValue isNumber ifTrue: [ ^ aValue printString ].
-	(aValue isKindOf: DateAndTime)
-		ifTrue: [ ^ (aValue printString first: 19) copyReplaceAll: 'T' with: ' ' ].
-	aValue isDictionary
-		ifTrue: [ ^ '; '
-				join: ((aValue associations reject: [ :each | each value isNil ])
-						collect: [ :each | 
-							each key asString , ': '
-								, ((each value isCollection and: [ each value isString not and: [ GtLJson isJson: each value ] ])
-										ifTrue: [ GtLJson write: each value ]
-										ifFalse: [ self displayTextOf: each value ]) ]) ].
-	aValue isCollection
-		ifTrue: [ ^ ', ' join: (aValue asArray collect: [ :each | self displayTextOf: each ]) ].
-	^ aValue printString
-]
-
-{ #category : 'class initialization' }
-GtLOperation class >> initialize [
-	TerminateMutex := Mutex new.
-	TerminatesSent := WeakIdentitySet new
-]
 
 { #category : 'instance creation' }
 GtLOperation class >> plan: aPlan target: aTarget environment: anEnvironment [
@@ -117,45 +63,9 @@ GtLOperation class >> readBack: theEvents id: anId [
 
 { #category : 'repairs' }
 GtLOperation class >> refusalOfOwnedProcess: aPid of: aLabel [
-	"The one text of the rule that an operation which still owns a process that runs is repaired only by its Undo (GtLOperation>>#ownedLiveProcessesOn:)."
+	"The one text of the rule that an operation which still owns a process that runs is repaired only by its Undo (GtLPendingUndo>>#liveProcessesOn:)."
 
 	^ aLabel , ' still owns process ' , aPid printString , ': undo it first'
-]
-
-{ #category : 'terminating' }
-GtLOperation class >> releaseTerminateClaimOf: aProcess [
-	"Undoes claimTerminateOf: when no terminate was sent, so that a later caller can still send it."
-
-	self terminateMutex critical: [ TerminatesSent remove: aProcess ifAbsent: [ nil ] ]
-]
-
-{ #category : 'terminating' }
-GtLOperation class >> terminateMutex [
-	TerminateMutex ifNil: [ self initialize ].
-	^ TerminateMutex
-]
-
-{ #category : 'terminating' }
-GtLOperation class >> terminateProcess: aProcess [
-	"Terminates aProcess once: never one that ended or is already terminating, also one that ends itself (ProcessorScheduler>>#terminateRealActive, then Process>>#doTerminationFromYourself). Answers whether it terminated it.
-	Invariant: a second terminate of a process that is terminating resumes it later in Process>>endProcess, whose return signals 'computation has been terminated' at the bottom of that process, which quits a headless image. The check and the terminate run above aProcess's priority (at it for a process at the highest priority, which then cannot preempt them either), so aProcess cannot start terminating in between, and only the first caller gets that far (claimTerminateOf:), so a second terminator never sends terminate either. A call that sends no terminate, also one that fails before it, gives up its claim (releaseTerminateClaimOf:).
-	The core has no ^ inside a critical:, ensure: or ifCurtailed: block: a terminate that lands while such a return unwinds can fail to stop the process."
-
-	| anActive aPriority isSent |
-	aProcess ifNil: [ ^ false ].
-	anActive := Processor activeProcess.
-	aProcess == anActive ifTrue: [ ^ false ].
-	(self claimTerminateOf: aProcess) ifFalse: [ ^ false ].
-	aPriority := anActive priority.
-	isSent := false.
-	[ anActive
-		priority: (aPriority max: (aProcess priority + 1 min: Processor highestPriority)).
-	(aProcess isTerminated or: [ aProcess isTerminating ])
-		ifFalse: [ isSent := true.
-			aProcess terminate ] ]
-		ensure: [ anActive priority: aPriority.
-			isSent ifFalse: [ self releaseTerminateClaimOf: aProcess ] ].
-	^ isSent
 ]
 
 { #category : 'running' }
@@ -163,19 +73,15 @@ GtLOperation >> abandonReason [
 	"Why finish ends me abandoned: my process was terminated, or my submitter was before my started line was known to be whole."
 
 	self isStartedLineInDoubt
-		ifFalse: [ ^ self ownPendingCompensations
+		ifFalse: [ ^ self pendingUndo ownActions
 				ifEmpty: [ 'the operation process was terminated' ]
 				ifNotEmpty: [ 'the operation process was terminated: its undo is pending' ] ].
 	^ 'its started line may not have been written: '
-		, ((problems detect: [ :each | each beginsWith: 'its started line may be torn: ' ] ifNone: [ nil ])
+		, ((problems
+				detect: [ :each | each beginsWith: 'its started line may be torn: ' ]
+				ifNone: [ nil ])
 				ifNil: [ 'the submitting process was terminated' ]
 				ifNotNil: [ :aProblem | aProblem allButFirst: 'its started line may be torn: ' size ])
-
-]
-
-{ #category : 'repairs' }
-GtLOperation >> acceptAsIsPlanOn: aTarget [
-	^ (aTarget environment plannerAt: 'acceptAsIs') planFor: (Dictionary new at: 'acceptOf' put: id; yourself) on: aTarget
 ]
 
 { #category : 'children' }
@@ -188,9 +94,88 @@ GtLOperation >> addChildOperation: anOperation [
 
 { #category : 'ending' }
 GtLOperation >> addEndAction: aBlock [
-	"The end bookkeeping of a step (rule 7: a typed action that must tidy up however its operation ends): aBlock gets me once I ended, however I ended, before the resources are released and the end observers are told. A failing block is a problem of mine, never a failure."
+	"aBlock gets me once I ended, however I ended, before my resources are released and my end is settled; a failing block is a problem of mine, never a failure."
 
 	endActions add: aBlock
+]
+
+{ #category : 'views' }
+GtLOperation >> admissionOutcomeOf: aRule from: thePhaseOutcomes [
+	"The outcome of aRule from those of the phases it is asked in, first before the mutex, then in it."
+
+	(aRule judges: self) ifFalse: [ ^ aRule notJudgedText ].
+	(thePhaseOutcomes size = 1
+		or: [ thePhaseOutcomes first = thePhaseOutcomes last ])
+		ifTrue: [ ^ thePhaseOutcomes first ].
+	thePhaseOutcomes first = 'passed'
+		ifTrue: [ ^ 'passed before the mutex, then in the mutex ' , thePhaseOutcomes last ].
+	^ thePhaseOutcomes first , ' (before the mutex)'
+]
+
+{ #category : 'views' }
+GtLOperation >> admissionRefusal [
+	"{rule name. phase. outcome text} of my refusal, or of the refusal my preview found while I am a plan shown; nil when there is none."
+
+	self isRefused
+		ifTrue: [ ^ {self refusingRuleName.
+				self refusingPhase.
+				(self refusingPhase = 'before submit'
+					ifTrue: [ 'refused before submit: ' ]
+					ifFalse: [ 'refused: ' ]) , (self reason ifNil: [ '' ])} ].
+	(self isPending and: [ self hasBegunStartedLine not ]) ifFalse: [ ^ nil ].
+	^ self previewAttempt
+		ifNotNil: [ :anAttempt | 
+			anAttempt isRefused
+				ifTrue: [ {anAttempt refusingRule name.
+						'unlocked'.
+						'would refuse: ' , (anAttempt refusal ifNil: [ '' ])} ] ]
+]
+
+{ #category : 'views' }
+GtLOperation >> admissionRows [
+	"One row per rule ({rule. when the runner asks it. outcome}), in the order it is first asked; a refusal made before my submit is the first row and its rule is not listed again, and a plan shown answers what its preview found."
+
+	| theOrder aRefusal anIndex theOutcomes theRows |
+	theOrder := environment runner admission askedOrder.
+	aRefusal := self admissionRefusal.
+	anIndex := aRefusal
+			ifNil: [ (self isPending and: [ self hasBegunStartedLine not ])
+					ifTrue: [ 0 ]
+					ifFalse: [ theOrder size + 1 ] ]
+			ifNotNil: [ theOrder
+					findFirst: [ :each | 
+						each key name = aRefusal first
+							and: [ each value asString = aRefusal second asString ] ] ].
+	theOutcomes := theOrder
+			withIndexCollect: [ :each :anIndexOfRule | 
+				anIndexOfRule < anIndex
+					ifTrue: [ 'passed' ]
+					ifFalse: [ anIndexOfRule = anIndex ifTrue: [ aRefusal third ] ifFalse: [ 'not asked' ] ] ].
+	theRows := OrderedCollection new.
+	(aRefusal notNil and: [ anIndex = 0 ])
+		ifTrue: [ theRows
+				add: {aRefusal first ifNil: [ 'no rule' ].
+						'before submit'.
+						aRefusal third} ].
+	(theOrder collect: [ :each | each key ]) asOrderedCollection removeDuplicates
+		do: [ :aRule | 
+			(theRows anySatisfy: [ :aRow | aRow first = aRule name ])
+				ifFalse: [ theRows
+						add: {aRule name.
+								aRule askedText.
+								self
+									admissionOutcomeOf: aRule
+									from: ((1 to: theOrder size)
+											select: [ :anIndexOfRule | (theOrder at: anIndexOfRule) key == aRule ]
+											thenCollect: [ :anIndexOfRule | theOutcomes at: anIndexOfRule ])} ] ].
+	^ theRows asArray
+]
+
+{ #category : 'accessing' }
+GtLOperation >> admissionRuleNamed: aName [
+	"The rule of my runner's admission named aName (a class-side name of GtLOperationAdmission, or of a client), which a refusal outside the admission names."
+
+	^ environment runner admission ruleNamed: aName
 ]
 
 { #category : 'live views' }
@@ -215,17 +200,19 @@ GtLOperation >> announceProgress [
 
 { #category : 'journal' }
 GtLOperation >> announceRefused [
-	"After the runner's mutex: observers and subscribers learn of my refusal."
+	"After the runner's mutex: the subscribers of my environment and of my announcer learn of my refusal."
 
-	(events detect: [ :each | each name = #refused ] ifNone: [ nil ]) ifNotNil: [ :anEvent | self tellAppended: anEvent ]
+	(events detect: [ :each | each name = #refused ] ifNone: [ nil ])
+		ifNotNil: [ :anEvent | self tellAppended: anEvent ]
 ]
 
 { #category : 'journal' }
 GtLOperation >> announceStarted [
-	"After the runner's mutex: observers and subscribers learn of my started line, and a cancel that came first is journaled right after it."
+	"After the runner's mutex: the subscribers of my environment and of my announcer learn of my started line, and a cancel that came first is journaled right after it."
 
 	self tellAppended: events first.
-	(cancelRequested and: [ (events anySatisfy: [ :each | each name = #cancelRequested ]) not ])
+	(cancelRequested
+		and: [ (events anySatisfy: [ :each | each name = #cancelRequested ]) not ])
 		ifTrue: [ self appendCancelRequested ]
 ]
 
@@ -247,22 +234,19 @@ GtLOperation >> appendCancelRequested [
 		append: #cancelRequested
 		step: nil
 		data: (Dictionary new
-				at: 'terminated' put: (ownedProcesses collect: [ :each | each printString ]) asArray;
+				at: 'terminated'
+					put: (ownedProcesses processes collect: [ :each | each printString ]) asArray;
 				yourself)
-]
-
-{ #category : 'repairs' }
-GtLOperation >> beAlreadySubmitted [
-	alreadySubmitted := true
 ]
 
 { #category : 'running' }
 GtLOperation >> cancel [
 	(readBack or: [ self isEnded or: [ cancelRequested ] ]) ifTrue: [ ^ self ].
 	cancelRequested := true.
-	self termOwnedProcesses.
+	ownedProcesses termAll.
 	childOperations copy do: [ :each | each cancel ].
-	(events anySatisfy: [ :each | each name = #started ]) ifTrue: [ self appendCancelRequested ]
+	(events anySatisfy: [ :each | each name = #started ])
+		ifTrue: [ self appendCancelRequested ]
 ]
 
 { #category : 'accessing' }
@@ -271,12 +255,13 @@ GtLOperation >> causeId [
 ]
 
 { #category : 'private' }
-GtLOperation >> checkOf: aPlanStep in: aStep [
-	^ [ aPlanStep action checkIn: aStep readOnly ]
+GtLOperation >> checkOf: aPlanStep in: aContext [
+	^ [ aPlanStep action checkIn: aContext readOnly ]
 		on: Error
 		do: [ :anError | 
 			(self isCancel: anError) ifTrue: [ anError pass ].
-			anError return: (GtLCheck impossible: 'its check failed: ' , anError messageText) ]
+			anError
+				return: (GtLCheckResult impossible: 'its check failed: ' , anError messageText) ]
 ]
 
 { #category : 'children' }
@@ -286,34 +271,21 @@ GtLOperation >> childOperations [
 
 { #category : 'running' }
 GtLOperation >> commitAt: anIndex [
-	self append: #committed step: anIndex data: Dictionary new.
-	ownedProcesses removeAll: ownedProcesses copy
+	"Past a commit point the processes I own are handed over (GtLOwnedProcesses>>#handOverAll)."
+
+	self
+		append: #committed
+		step: anIndex
+		data: Dictionary new.
+	ownedProcesses handOverAll
 ]
 
 { #category : 'running' }
-GtLOperation >> compensate [
-	"My own uncommitted steps, also when I am a repair: only an interrupted operation, or one whose undo failed, leaves undo pending. Never once this image lost the lease: the lease is asked before each undo, so no undo runs after the loss and the new holder finds them all pending in the journal."
+GtLOperation >> disown: aProcess [
+	"aProcess, which I owned, is no longer mine: it ended by itself (its long command wrote its exit code), or its step handed it over. The undo that would stop it is journaled as skipped (GtLPendingUndo>>#skipTheStopOf:)."
 
-	self isInert ifTrue: [ ^ self ].
-	compensating := true.
-	[ self runOwnPendingCompensations ] ensure: [ compensating := false ]
-]
-
-{ #category : 'journal' }
-GtLOperation >> dataNamingMyTarget: aDictionary for: anEventName [
-	"My target is known by another id than my plan's (a Create names its work session while it runs, GtLTarget>>#knownId): the first stepEnded line after that and my ended line give it as targetId, so a reader finds me under it, also when I never ended."
-
-	| anId |
-	(#(#stepEnded #ended) includes: anEventName) ifFalse: [ ^ aDictionary ].
-	(target isNil or: [ plan isNil ]) ifTrue: [ ^ aDictionary ].
-	anId := target knownId.
-	(anId isNil or: [ anId = plan targetId ]) ifTrue: [ ^ aDictionary ].
-	(anEventName = #stepEnded
-		and: [ events anySatisfy: [ :each | each data isDictionary and: [ (each data at: 'targetId' ifAbsent: [ nil ]) = anId ] ] ])
-		ifTrue: [ ^ aDictionary ].
-	^ aDictionary copy
-		at: 'targetId' put: anId;
-		yourself
+	ownedProcesses disown: aProcess.
+	pendingUndo skipTheStopOf: aProcess
 ]
 
 { #category : 'private' }
@@ -326,26 +298,92 @@ GtLOperation >> endData: aState message: aMessage step: aStepOrNil [
 	aStepOrNil
 		ifNotNil: [ aData
 				at: 'outputs' put: aStepOrNil outputs;
-				at: 'secretOutputs' put: aStepOrNil secretOutputNames asArray;
-				at: 'progress' put: aStepOrNil progressText;
-				at: 'record' put: aStepOrNil record asDictionary ].
+				at: 'progress' put: aStepOrNil progress text;
+				at: 'trace' put: aStepOrNil stepTrace asDictionary ].
 	^ aData
 ]
 
 { #category : 'running' }
 GtLOperation >> endFailedBy: anError [
-	"An error that escaped my run (a scheduler's handler): unless I ended already, I end failed with it and my end runs; after my end it is one of my problems."
+	"An error that escaped my run, in my process before run's ensure: finishes me (GtLForkingScheduler>>#schedule:): unless my end line is written, I end failed with it; after it, it is one of my problems. My environment notes it either way. Never signals."
 
+	| aText |
+	aText := self textOfError: anError.
+	[ environment noteError: 'its process failed: ' , aText of: self.
 	self hasEnded
-		ifTrue: [ ^ self noteProblem: 'its process failed after its end: ' , anError messageText ].
-	self noteFailure: anError.
-	self endWith: #failed reason: (self failureReasonOfError: anError).
-	self finish
+		ifTrue: [ problems add: 'its process failed after its end: ' , aText ]
+		ifFalse: [ self noteFailure: anError.
+			self endWith: #failed reason: aText ] ]
+		on: Error
+		do: [ :aSecond | 
+			problems
+				add: 'its process failed: ' , aText , '; ending it failed: '
+						, (self textOfError: aSecond).
+			aSecond return: nil ]
+]
+
+{ #category : 'submitting' }
+GtLOperation >> endFailedUnadmitted: aReason [
+	"My steps could not be planned before my admission (prepareToSubmit): I end failed at once with aReason, in memory only, since nothing ran and nothing is journaled; my subscribers are told and my end is settled."
+
+	| anEvent |
+	anEvent := self
+			newEvent: #ended
+			step: nil
+			data: (OrderedDictionary new
+					at: 'state' put: #failed;
+					at: 'reason' put: aReason;
+					yourself).
+	events add: anEvent.
+	self tellAppended: anEvent.
+	self settleEnd
+]
+
+{ #category : 'ending' }
+GtLOperation >> endPromise [
+	"The promise of my end, fulfilled once with my outcome (settleEnd), as the class comment's end rules say. One read back ended is settled when first asked."
+
+	(readBack and: [ endPromise isPending and: [ self isEnded ] ])
+		ifTrue: [ self settleEnd ].
+	^ endPromise
+]
+
+{ #category : 'refusing' }
+GtLOperation >> endRefusalJournaled: aBoolean [
+	"The one end of every refused operation, after its refused event: the refused line is journaled when aBoolean, the subscribers are told and my end is settled; never inside the runner's mutex."
+
+	aBoolean ifTrue: [ self journalRefusal ].
+	self announceRefused.
+	self settleEnd
+]
+
+{ #category : 'refusing' }
+GtLOperation >> endRefused: aReason by: aRuleOrNil journaled: aBoolean [
+	"A refusal made before my submit reached the admission, by the admission's rule it stands for (GtLOperation>>#admissionRuleNamed:), ended at once (endRefusalJournaled:)."
+
+	self
+		refuse: aReason
+		by: aRuleOrNil
+		asked: #beforeSubmit.
+	self endRefusalJournaled: aBoolean
+]
+
+{ #category : 'running' }
+GtLOperation >> endStep: aContext as: aState message: aMessage [
+	self
+		append: #stepEnded
+		step: aContext index
+		data: (self
+				endData: aState
+				message: aMessage
+				step: aContext)
 ]
 
 { #category : 'running' }
 GtLOperation >> endWith: aState reason: aReason [
-	self waitForChildOperations.
+	"My end line comes after the wait for my children; a wait that fails is one of my problems, not my end."
+
+	self waitForChildOperationsNotingAFailure.
 	self journalEnd: aState reason: aReason
 ]
 
@@ -372,48 +410,36 @@ GtLOperation >> failedStepLabels [
 ]
 
 { #category : 'running' }
-GtLOperation >> failureReasonOf: aPlanStep message: aMessage [
-	"The reason I end failed with when aPlanStep failed and is not best effort."
-
-	^ aPlanStep label , ': ' , aMessage
-]
-
-{ #category : 'running' }
-GtLOperation >> failureReasonOfError: anError [
-	"The reason I end failed with when anError came outside my steps."
-
-	^ 'the operation failed: ' , anError messageText
-]
-
-{ #category : 'running' }
 GtLOperation >> finish [
-	"In the ensure: of run, so also when the process was terminated or a debugger abandoned it. A process terminated from another one runs this while the terminating process waits, so then only the TERM and the end line are written here; the wait for the children, the end actions, the release and the tell run in a process of their own, and I hold my resources until they ran."
+	"In the ensure: of run, also when my process was terminated. Terminated from another process, I write only the TERM and my end line here; the wait for my children, the end actions, the release and the settling run in a process of their own, and I hold my resources until they ran. A wait that fails is one of my problems, and my end still settles."
 
 	self hasEnded ifTrue: [ ^ self finishEnded ].
-	self termOwnedProcesses.
+	ownedProcesses termAll.
 	childOperations copy do: [ :each | each cancel ].
 	[ self journalEnd: #abandoned reason: self abandonReason ]
-		ensure: [ environment
-				fork: [ [ self waitForChildOperations.
-					self finishEnded ]
+		ensure: [ (environment scheduler
+				newProcessFor: [ [ [ self waitForChildOperationsNotingAFailure ] ensure: [ self finishEnded ] ]
 						on: Error
-						do: [ :anError | anError return: (problems add: 'its end failed: ' , anError messageText) ] ]
-				at: environment priority
-				named: 'End of ' , id ]
+						do: [ :anError | 
+							anError
+								return: (self noteProblem: 'its end failed: ' , (self textOfError: anError)) ] ]
+				named: 'End of ' , id) resume ]
 ]
 
 { #category : 'running' }
 GtLOperation >> finishEnded [
 	"An operation that lost the lease is inert, so it runs no end action and no end hook and persists nothing; it releases its resources and tells, in memory only. Inertness is decided here too: an operation whose end line was written just before this image noted the loss is inert as well."
 
-	self isInertAtEnd ifTrue: [ ^ [ environment runner release: self ] ensure: [ self tellEndObservers ] ].
+	self isInertAtEnd
+		ifTrue: [ ^ [ environment runner release: self ] ensure: [ self settleEnd ] ].
 	[ self runEndActions ]
 		ensure: [ [ environment runner release: self ]
-				ensure: [ [ target operationEnded: self thenDo: [ self tellEndObservers ] ]
+				ensure: [ [ target operationEnded: self thenDo: [ self settleEnd ] ]
 						on: Error
 						do: [ :anError | 
-							self noteProblem: 'its end could not be told after a look: ' , anError messageText.
-							anError return: self tellEndObservers ] ] ]
+							self
+								noteProblem: 'its end could not be told after a look: ' , anError messageText.
+							anError return: self settleEnd ] ] ]
 ]
 
 { #category : 'journal' }
@@ -444,6 +470,24 @@ GtLOperation >> frameTextOf: aContext [
 ]
 
 { #category : 'views' }
+GtLOperation >> gtAdmissionFor: aView [
+	<gtView>
+	(environment isNil or: [ environment runner isNil ]) ifTrue: [ ^ aView empty ].
+	^ aView columnedList
+		title: 'Admission';
+		priority: 42;
+		question: 'Which rules did my submit pass, in the order they were asked, which one refused me, and which were not asked?';
+		items: [ self admissionRows ];
+		column: 'Rule'
+			text: [ :each | each first ]
+			width: 140;
+		column: 'Asked'
+			text: [ :each | each second ]
+			width: 150;
+		column: 'Outcome' text: [ :each | each third ]
+]
+
+{ #category : 'views' }
 GtLOperation >> gtChildrenFor: aView [
 	<gtView>
 	^ aView columnedList
@@ -466,10 +510,16 @@ GtLOperation >> gtEventsFor: aView [
 		question: 'Which events did this operation append, in which order, and with which data?';
 		priority: 30;
 		items: [ events copy ];
-		column: '#' text: [ :each | each sequence ] width: 40;
-		column: 'Event' text: [ :each | each name ] width: 160;
-		column: 'Step' text: [ :each | each step ifNil: [ '' ] ] width: 40;
-		column: 'Data' text: [ :each | GtLOperation displayTextOf: each data ];
+		column: '#'
+			text: [ :each | each sequence ]
+			width: 40;
+		column: 'Event'
+			text: [ :each | each name ]
+			width: 160;
+		column: 'Step'
+			text: [ :each | each step ifNil: [ '' ] ]
+			width: 40;
+		column: 'Data' text: [ :each | GtLViewText of: each data ];
 		send: [ :each | each ];
 		updateWhen: GtLOperationChanged in: [ self announcer ]
 ]
@@ -481,12 +531,19 @@ GtLOperation >> gtOutputsFor: aView [
 		title: 'Outputs';
 		question: 'Which outputs did each step leave for the later steps?';
 		priority: 45;
-		items: [ (self outputs associations
-				flatCollect: [ :aStep | aStep value associations collect: [ :each | {aStep key. each key. GtLOperation displayTextOf: each value} ] ])
-				, (self secretOutputs associations
-						flatCollect: [ :aStep | aStep value keys collect: [ :each | {aStep key. each. '(secret: kept in memory only)'} ] ]) ];
-		column: 'Step' text: [ :each | each first ] width: 40;
-		column: 'Output' text: [ :each | each second ] width: 160;
+		items: [ (events select: [ :each | each name = #stepEnded ])
+				flatCollect: [ :anEvent | 
+					(anEvent data at: 'outputs' ifAbsent: [ Dictionary new ]) associations
+						collect: [ :each | 
+							{anEvent step.
+								each key.
+								GtLViewText of: each value} ] ] ];
+		column: 'Step'
+			text: [ :each | each first ]
+			width: 40;
+		column: 'Output'
+			text: [ :each | each second ]
+			width: 160;
 		column: 'Value' text: [ :each | each third ];
 		updateWhen: GtLOperationChanged in: [ self announcer ]
 ]
@@ -496,9 +553,9 @@ GtLOperation >> gtOwnedProcessesFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Owned processes';
-		question: 'Which OS processes does this operation still own: a cancel TERMs them, its undo stops them?';
+		question: 'Which OS processes does this operation still own: a cancel TERMs them, its undo and its end stop them?';
 		priority: 41;
-		items: [ self ownedProcesses asArray ];
+		items: [ ownedProcesses processes asArray ];
 		column: 'Process' text: [ :each | each printString ];
 		updateWhen: GtLOperationChanged in: [ self announcer ]
 ]
@@ -545,36 +602,34 @@ GtLOperation >> gtSummaryFor: aView [
 		priority: 5;
 		items: [ {'Id' -> id.
 				'Operation' -> self label.
-				'Target' -> (plan ifNil: [ '?' ] ifNotNil: [ self journaledTargetIds last ]).
+				'Target' -> (plan ifNil: [ '?' ] ifNotNil: [ plan targetId ]).
 				'State' -> self state.
 				'Outcome' -> self summary.
 				'Cause' -> causeId.
 				'Parent' -> parentId.
 				'Requested by' -> requester.
 				'Started' -> (events ifEmpty: [ nil ] ifNotEmpty: [ events first time ]).
-				'Ended' -> ((events detect: [ :e | e isEnd ] ifNone: [ nil ]) ifNotNil: [ :e | e time ]).
-				'Pending undo' -> (self pendingCompensations collect: [ :each | each value label ]) asArray.
-				'Journal' -> (self isJournalComplete ifTrue: [ 'complete' ] ifFalse: [ journalProblems ifEmpty: [ leaseLost ] ifNotEmpty: [ journalProblems asArray ] ]).
+				'Ended'
+					-> ((events detect: [ :e | e isEnd ] ifNone: [ nil ]) ifNotNil: [ :e | e time ]).
+				'Pending undo'
+					-> (self pendingUndo actions collect: [ :each | each value label ]) asArray.
+				'Journal'
+					-> (self isJournalComplete
+							ifTrue: [ 'complete' ]
+							ifFalse: [ journalProblems ifEmpty: [ leaseLost ] ifNotEmpty: [ journalProblems asArray ] ]).
 				'Problems' -> problems asArray.
 				'Read back' -> readBack} ];
-		column: 'Property' text: [ :each | each key ] width: 120;
-		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ];
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
 		updateWhen: GtLOperationChanged in: [ self announcer ]
 ]
 
 { #category : 'views' }
 GtLOperation >> gtUndoFor: aView [
 	<gtView>
-	^ aView columnedList
-		title: 'Pending undo';
-		question: 'What would an Undo of this operation run, in which order, and which undo may have run already?';
-		priority: 20;
-		items: [ self pendingCompensations reversed ];
-		column: 'Of step' text: [ :each | each key step ] width: 60;
-		column: 'Undo' text: [ :each | each value label ];
-		column: 'Recorded' text: [ :each | (each key data at: 'refined') ifTrue: [ 'while it ran' ] ifFalse: [ 'before it ran' ] ];
-		column: 'Note' text: [ :each | (self undoMayHaveRun: each) ifTrue: [ 'may have run: Accept as is' ] ifFalse: [ '' ] ];
-		updateWhen: GtLOperationChanged in: [ self announcer ]
+	^ pendingUndo gtActionsFor: aView
 ]
 
 { #category : 'testing' }
@@ -601,11 +656,6 @@ GtLOperation >> imageRecord [
 	^ (events detect: [ :each | each name = #started ] ifNone: [ ^ nil ]) data at: 'image' ifAbsent: [ nil ]
 ]
 
-{ #category : 'testing' }
-GtLOperation >> isAlreadySubmitted [
-	^ alreadySubmitted = true
-]
-
 { #category : 'private' }
 GtLOperation >> isCancel: anError [
 	^ anError isKindOf: GtLOperationCancelled
@@ -616,34 +666,21 @@ GtLOperation >> isCancelRequested [
 	^ cancelRequested
 ]
 
-{ #category : 'undo' }
-GtLOperation >> isCompensated: aRecordedEvent [
-	^ events
-		anySatisfy: [ :each | 
-			each name = #compensated
-				and: [ (each data at: 'of' ifAbsent: [ nil ]) = aRecordedEvent sequence ] ]
-]
-
-{ #category : 'testing' }
-GtLOperation >> isCompensating [
-	^ compensating
-]
-
 { #category : 'testing' }
 GtLOperation >> isDone [
 	^ self state = #done
 ]
 
-{ #category : 'ending' }
-GtLOperation >> isEndTold [
-	"Whether my whenEnded: blocks ran: the runner released what I held before."
+{ #category : 'testing' }
+GtLOperation >> isEndSettled [
+	"Whether my end is settled (my end promise is fulfilled): the runner released what I held before, and my whenEnded: blocks ran."
 
-	^ endTold == true
+	^ self endPromise isSettled
 ]
 
 { #category : 'testing' }
 GtLOperation >> isEnded [
-	"Done, failed, cancelled, refused or abandoned: my end line is written, or this image ended me. An operation read back interrupted has not ended: no image runs it any more, it waits for a repair, a rotation keeps its lines, and a wait for it is refused (reasonNotToWait)."
+	"Done, failed, cancelled, refused or abandoned. One read back interrupted has not ended: it waits for a repair."
 
 	^ #(#done #failed #cancelled #refused #abandoned) includes: self state
 ]
@@ -669,7 +706,7 @@ GtLOperation >> isInertAtEnd [
 
 { #category : 'testing' }
 GtLOperation >> isInterrupted [
-	"Read back without an end, from an image that no longer runs me (GtLTarget>>#stateOfUnended:image:)."
+	"Read back without an end, from an image that no longer runs me (GtLOperationTarget>>#stateOfUnended:image:)."
 
 	^ self state = #interrupted
 ]
@@ -772,25 +809,41 @@ GtLOperation >> journalRefusal [
 		do: [ :anError | journalProblems add: 'refused: ' , anError messageText ]
 ]
 
-{ #category : 'journal' }
-GtLOperation >> journaledTargetIds [
-	"The ids my lines name my target by: my plan's, then the one a stepEnded or my ended line gives when my target took its id while I ran (dataNamingMyTarget:for:)."
+{ #category : 'running' }
+GtLOperation >> journalStartOf: aPlanStep in: aContext [
+	"Its undo line, when my plan records undo, then its stepStarted line; answers why the step cannot start, or nil."
 
-	| theIds |
-	theIds := OrderedCollection new.
-	plan ifNotNil: [ theIds add: plan targetId ].
-	events
-		do: [ :each | 
-			(each data isDictionary and: [ (each data at: 'targetId' ifAbsent: [ nil ]) isString ])
-				ifTrue: [ (theIds includes: (each data at: 'targetId')) ifFalse: [ theIds add: (each data at: 'targetId') ] ] ].
-	^ theIds
+	| anUndo |
+	anUndo := plan recordsUndo
+			ifTrue: [ [ aPlanStep action undoActionIn: aContext readOnly ]
+					on: Error
+					do: [ :anError | 
+						(self isCancel: anError) ifTrue: [ anError pass ].
+						^ 'its undo could not be decided: ' , anError messageText ] ].
+	anUndo
+		ifNotNil: [ (pendingUndo
+				record: anUndo
+				step: aPlanStep index
+				addedWhileRunning: false)
+				ifNotNil: [ :aReason | 
+					self signalIfInertBefore: aPlanStep.
+					^ 'its undo could not be journaled: ' , aReason ] ].
+	(self
+		record: #stepStarted
+		step: aPlanStep index
+		data: Dictionary new
+		keepUnwritten: false) value
+		ifNotNil: [ :aReason | 
+			self signalIfInertBefore: aPlanStep.
+			^ 'its start could not be journaled: ' , aReason ].
+	^ nil
 ]
 
 { #category : 'running' }
 GtLOperation >> keepOwnedProcesses [
 	"The processes I and my child operations own get no signal when I stop (an image start): marked on all of them before any of them stops."
 
-	keepsOwnedProcesses := true.
+	ownedProcesses keep.
 	childOperations do: [ :each | each keepOwnedProcesses ]
 ]
 
@@ -822,37 +875,17 @@ GtLOperation >> leaseLost [
 ]
 
 { #category : 'running' }
-GtLOperation >> leaseRefusal [
-	"Why the lease refused my started line, if it did: the runner then stops every operation of this image."
-
-	^ leaseRefusal
-]
-
-{ #category : 'running' }
-GtLOperation >> leaseRefusal: aString [
-	leaseRefusal := aString
-]
-
-{ #category : 'accessing' }
-GtLOperation >> liveStepAt: anIndex [
-	"The step that ran or runs the plan step at anIndex in this image, or nil (read back, or not started)."
-
-	liveSteps ifNil: [ ^ nil ].
-	^ liveSteps at: anIndex ifAbsent: [ nil ]
-]
-
-{ #category : 'running' }
 GtLOperation >> loseLeaseBecause: aReason [
 	"This image lost the lease: I stop without undo. My owned process trees get TERM, I write nothing more, and I end abandoned here only; the new holder reads me back interrupted with my undo pending, as the disk is."
 
 	(readBack or: [ leaseLost notNil ]) ifTrue: [ ^ self ].
 	self isEnded
-		ifTrue: [ "Ended but not finished: no end action, end hook or outcome."
-			endTold ifFalse: [ leaseLost := aReason ].
+		ifTrue: [  "Ended but not finished: no end action, end hook or outcome."self
+				isEndSettled ifFalse: [ leaseLost := aReason ].
 			^ self ].
 	leaseLost := aReason.
 	cancelRequested := true.
-	self termOwnedProcesses.
+	ownedProcesses termAll.
 	childOperations copy do: [ :each | each loseLeaseBecause: aReason ]
 ]
 
@@ -864,7 +897,7 @@ GtLOperation >> newEvent: aName step: anIndex data: aDictionary [
 		name: aName
 		time: environment now
 		step: anIndex
-		data: (GtLJson canonical: aDictionary)
+		data: (GtLCanonicalJson canonical: aDictionary)
 ]
 
 { #category : 'running' }
@@ -872,13 +905,6 @@ GtLOperation >> noteFailure: anError [
 	"A step's perform, or my run outside the steps, failed with anError: its first frames go into the step's end line."
 
 	failureStack := self stackOf: anError
-]
-
-{ #category : 'outputs' }
-GtLOperation >> noteOutput: aKey value: aValue step: anIndex secret: aBoolean [
-	((aBoolean ifTrue: [ secretOutputs ] ifFalse: [ outputs ]) at: anIndex ifAbsentPut: [ Dictionary new ])
-		at: aKey asString
-		put: aValue
 ]
 
 { #category : 'accessing' }
@@ -900,31 +926,37 @@ GtLOperation >> outcome [
 		step: (anEndStep ifNotNil: [ :aStepRun | aStepRun label ])
 ]
 
+{ #category : 'ending' }
+GtLOperation >> outcomeOr: aFailureBlock [
+	"My outcome; when it cannot be computed, aFailureBlock gets why, and an outcome with that reason is answered."
+
+	^ [ self outcome ]
+		on: Error
+		do: [ :anError | 
+			| aText |
+			aText := 'its outcome could not be computed: ' , anError description.
+			aFailureBlock value: aText.
+			anError
+				return: (GtLOperationOutcome
+						kind: ([ self state ]
+								on: Error
+								do: [ :aStateError | aStateError return: #failed ])
+						reason: aText
+						step: nil) ]
+]
+
 { #category : 'outputs' }
 GtLOperation >> outputOf: aReference [
-	"Secret outputs live only in memory: after a restart a step that needs one is impossible."
-
 	(self outputsOfStep: aReference stepIndex)
 		at: aReference key
 		ifPresent: [ :aValue | ^ aValue ].
-	(secretOutputs at: aReference stepIndex ifAbsent: [ nil ])
-		ifNotNil: [ :theOutputs | 
-			(theOutputs includesKey: aReference key)
-				ifTrue: [ ^ theOutputs at: aReference key ] ].
 	^ self
 		error: 'step ' , aReference stepIndex printString , ' has no output ' , aReference key
 ]
 
-{ #category : 'accessing' }
-GtLOperation >> outputs [
-	"The outputs of my steps by step index, in memory (secret ones apart)."
-
-	^ outputs
-]
-
 { #category : 'outputs' }
 GtLOperation >> outputsOfStep: anIndex [
-	"The outputs of my step anIndex (secret ones apart): those its stepEnded lines hold, so an operation read back from its journal has them too, and those in memory."
+	"The outputs of my step anIndex, as its stepEnded line keeps them: a later step and an operation read back from its journal read the same."
 
 	| theOutputs |
 	theOutputs := Dictionary new.
@@ -932,62 +964,22 @@ GtLOperation >> outputsOfStep: anIndex [
 		do: [ :each | 
 			(each name = #stepEnded and: [ each step = anIndex ])
 				ifTrue: [ theOutputs addAll: (each data at: 'outputs' ifAbsent: [ Dictionary new ]) ] ].
-	(outputs at: anIndex ifAbsent: [ nil ])
-		ifNotNil: [ :theMine | theOutputs addAll: theMine ].
 	^ theOutputs
 ]
 
 { #category : 'running' }
-GtLOperation >> own: aProcess [
-	ownedProcesses add: aProcess
-]
+GtLOperation >> own: aProcess from: aContext leaving: theLocations [
+	"Owned until the commit point (GtLOwnedProcesses): a cancel TERMs it at once, and its undo, journaled now, stops it and deletes theLocations, the files the step said it leaves (GtLStepContext>>#own:leaving:)."
 
-{ #category : 'running' }
-GtLOperation >> own: aProcess from: aStep [
-	"Owned until the commit point: a cancel TERMs it at once, and its undo, journaled now, stops it and deletes the files the step said it leaves (GtLOperationStep>>#own:leaving:)."
-
-	self own: aProcess.
-	aStep
-		addCompensation: (GtLStopProcessTreeAction
-				process: aProcess
-				leaving: (aStep leftoversOf: aProcess))
-]
-
-{ #category : 'undo' }
-GtLOperation >> ownPendingCompensations [
-	"My recorded undo after my last commit that I did not run done or skipped myself, each with its action (read back from its record after a restart). Only the undo of a step whose stepStarted line is in the journal: a step that never started never needs its undo."
-
-	| thePending theStarted |
-	thePending := OrderedCollection new.
-	theStarted := Set new.
-	events
-		do: [ :each | 
-			each name = #committed ifTrue: [ thePending removeAll: thePending copy ].
-			each name = #compensationRecorded ifTrue: [ thePending add: each ].
-			each name = #stepStarted ifTrue: [ theStarted add: each step ].
-			(each name = #compensated and: [ #('done' 'skipped') includes: (each data at: 'state') asString ])
-				ifTrue: [ thePending removeAllSuchThat: [ :aRecorded | aRecorded sequence = (each data at: 'of') ] ] ].
-	^ (thePending select: [ :each | theStarted includes: each step ])
-		collect: [ :each | 
-			each
-				-> (compensationActions
-						at: each sequence
-						ifAbsent: [ GtLAction fromRecord: (each data at: 'action') ]) ]
-]
-
-{ #category : 'undo' }
-GtLOperation >> ownedLiveProcessesOn: aHost [
-	"The undos still pending of mine that stop a process which runs on aHost (an installer, an image started before my commit point): I still own those processes, and only my Undo stops them. A process my target holds as its own (a work session's agent image, GtLTarget>>#nameOfHeldProcessStoppedBy:) is handed over: it is not mine."
-
-	^ (self pendingCompensations collect: [ :each | each value ])
-		select: [ :each | 
-			each stopsProcessTree
-				and: [ (target isNil or: [ (target nameOfHeldProcessStoppedBy: each) isNil ])
-						and: [ (aHost processWithPid: each pid startTime: each startTime) notNil ] ] ]
+	ownedProcesses own: aProcess.
+	aContext
+		addUndo: (GtLStopProcessTreeAction process: aProcess leaving: theLocations asArray)
 ]
 
 { #category : 'accessing' }
 GtLOperation >> ownedProcesses [
+	"The OS processes I own (GtLOwnedProcesses)."
+
 	^ ownedProcesses
 ]
 
@@ -997,35 +989,60 @@ GtLOperation >> parentId [
 ]
 
 { #category : 'undo' }
-GtLOperation >> pendingCompensations [
-	"Recorded and not yet run, after the last commit, in the order they were recorded; each with its action (read back from its record after a restart)."
+GtLOperation >> pendingUndo [
+	"What is left to undo of me (GtLPendingUndo)."
 
-	"Of an operation that is not a repair and is not repaired: its own pending undo and that of its repairs (a Plan again or Retry that was interrupted, or whose own undo failed; an Undo records none), less every undo that ran done or skipped in a step of an Undo of it (each step names the undo it runs)."
-
-	^ self pendingCompensationsWithRepairs: self repairs
+	^ pendingUndo
 ]
 
-{ #category : 'undo' }
-GtLOperation >> pendingCompensationsWithRepairs: theRepairs [
-	"The one pending rule, also of the rotation, which gives the repairs it read."
+{ #category : 'running' }
+GtLOperation >> performStep: aPlanStep in: aContext [
+	"Once its start is journaled: a failure fails the step, a cancel ends it cancelled, and a cancel asked while it ran undoes it unless it is a commit point."
 
-	| thePending theUndone |
-	(plan isNil or: [ self isRepair or: [ self state = #done or: [ theRepairs anySatisfy: [ :each | each isDone ] ] ] ]) ifTrue: [ ^ #() ].
-	theUndone := Set new.
-	theRepairs
-		do: [ :aRepair | 
-			aRepair stepRuns
-				do: [ :aRun | 
-					(aRun planStep undoes notNil and: [ #(#done #skipped) includes: aRun eventState ])
-						ifTrue: [ theUndone add: aRun planStep undoes ] ] ].
-	thePending := self ownPendingCompensations asOrderedCollection.
-	theRepairs do: [ :aRepair | thePending addAll: aRepair ownPendingCompensations ].
-	^ thePending reject: [ :each | theUndone includes: (self undoKeyOf: each key) ]
+	| aFailure |
+	self signalIfInertBefore: aPlanStep.
+	aContext stepTrace start.
+	([ aContext stepTrace during: [ aPlanStep action performIn: aContext ].
+	true ]
+		on: Error
+		do: [ :anError | 
+			aContext stepTrace end.
+			(self isCancel: anError)
+				ifTrue: [ self
+						endStep: aContext
+						as: #cancelled
+						message: anError messageText.
+					anError pass ].
+			aFailure := anError messageText.
+			self noteFailure: anError.
+			anError return: false ])
+		ifFalse: [ ^ self
+				step: aPlanStep
+				failed: aFailure
+				with: aContext ].
+	aContext stepTrace end.
+	(cancelRequested and: [ aPlanStep isCommitPoint not ])
+		ifTrue: [ self
+				endStep: aContext
+				as: #cancelled
+				message: 'cancelled while it ran: its undo runs'.
+			GtLOperationCancelled signal: 'cancelled while ' , aPlanStep label , ' ran' ].
+	self
+		endStep: aContext
+		as: #done
+		message: aContext message.
+	aPlanStep isCommitPoint ifTrue: [ self commitAt: aPlanStep index ].
+	^ nil
 ]
 
 { #category : 'accessing' }
 GtLOperation >> plan [
 	^ plan
+]
+
+{ #category : 'repairs' }
+GtLOperation >> planAcceptAsIsOn: aTarget [
+	^ (aTarget environment plannerAt: 'acceptAsIs') planFor: (Dictionary new at: 'acceptOf' put: id; yourself) on: aTarget
 ]
 
 { #category : 'repairs' }
@@ -1037,7 +1054,7 @@ GtLOperation >> planAgainLabel [
 
 { #category : 'repairs' }
 GtLOperation >> planAgainOn: aTarget [
-	"A repair: my kind planned again from fresh facts, labelled as the repair it is. The repair rule of the runner judges it first, so a Plan again of an operation that ended done or was repaired says so, as Undo and Accept as is do; it is refused while my pending undo still stops a process that runs (GtLOperationRunner>>#ownedProcessRefusalOf:on:). A kind that no planner of this image reads is a refused plan, as an Undo or Accept as is that cannot run is."
+	"A repair: my kind planned again from fresh facts, judged first by the repair rule, and refused while my pending undo still stops a process that runs (GtLOperationRunner>>#ownedProcessRefusalOf:on:) or when no planner of this image reads my kind."
 
 	| aPlan aPlanner aRunner aRefusal |
 	aRunner := aTarget environment runner.
@@ -1063,6 +1080,25 @@ GtLOperation >> planAgainOn: aTarget [
 		ifNil: [ (aRunner ownedProcessRefusalOf: id on: aTarget)
 				ifNotNil: [ :aRefusalOfOwned | aPlan refusal: aRefusalOfOwned ] ].
 	^ aPlan
+]
+
+{ #category : 'repairs' }
+GtLOperation >> planUndoOn: aTarget [
+	^ (aTarget environment plannerAt: 'undo') planFor: (Dictionary new at: 'undoOf' put: id; yourself) on: aTarget
+]
+
+{ #category : 'submitting' }
+GtLOperation >> prepareToSubmit [
+	"Before the admission asks its rules: answers why I cannot be submitted, or nil. With a reason, I end failed (endFailedUnadmitted:) unless an unlocked rule refuses me first (busy, the state of my work session), and either way nothing of me is journaled: my plan has no steps. A client's operation plans its steps here (GtLWorkSessionOperation>>#prepareToSubmit)."
+
+	^ nil
+]
+
+{ #category : 'accessing' }
+GtLOperation >> previewAttempt [
+	"What the admission found when my plan was shown before its submit (GtLOperationAdmission>>#previewOf:), or nil: the core shows no plan."
+
+	^ nil
 ]
 
 { #category : 'printing' }
@@ -1111,11 +1147,21 @@ GtLOperation >> reason [
 GtLOperation >> reasonNotToWait [
 	"Why a wait for my end can never end, or nil: I was read back from a journal and have not ended (another image or an earlier start runs me; one that ended answers its outcome), or the active process must not block (GtLOperationEnvironment>>#waitRefusal:, which a client gives)."
 
-	endTold ifTrue: [ ^ nil ].
+	self isEndSettled ifTrue: [ ^ nil ].
 	readBack
 		ifTrue: [ self isEnded ifTrue: [ ^ nil ].
-			^ self label , ' was read back from the journal and does not run in this image: it cannot be waited for here' ].
+			^ self label
+				, ' was read back from the journal and does not run in this image: it cannot be waited for here' ].
 	^ environment waitRefusalOfTheActiveProcess
+]
+
+{ #category : 'accessing' }
+GtLOperation >> reasonUnlessDone [
+	"What a caller shows of my end: nil when I ended done, my summary when I failed, which names the step, else why I was refused or what I am still doing."
+
+	self isDone ifTrue: [ ^ nil ].
+	self state = #failed ifTrue: [ ^ self summary ].
+	^ self reason ifNil: [ self summary ]
 ]
 
 { #category : 'journal' }
@@ -1131,7 +1177,7 @@ GtLOperation >> record: aName step: anIndex data: aDictionary keepUnwritten: aBo
 				ifNil: [ aNew := self
 							newEvent: aName
 							step: anIndex
-							data: (self dataNamingMyTarget: aDictionary for: aName).
+							data: aDictionary.
 					[ self journal append: aNew asDictionary beforeWrite: [ events add: aNew ] ]
 						on: GtLJournalUnavailable
 						do: [ :anError | 
@@ -1156,69 +1202,53 @@ GtLOperation >> record: aName step: anIndex data: aDictionary keepUnwritten: aBo
 		ifFalse: [ nil -> aFailure ]
 ]
 
-{ #category : 'running' }
-GtLOperation >> recordCompensation: anAction step: anIndex refined: aBoolean [
-	"Write-ahead: the undo is in the journal before the change it undoes is made. Answers why it is not (nil when it is): a step whose undo line is not in the journal does not perform. An undo refined while the step runs is kept in memory when its line fails, since the change may be made already."
+{ #category : 'refusing' }
+GtLOperation >> refuse: aReason by: aRuleOrNil asked: aPhase [
+	"My refused event, in memory: the rule that refused me, or none, and when it was asked (#unlocked, #locked or #beforeSubmit). endRefusalJournaled: ends me after it."
 
-	| aRecord |
-	aRecord := self
-			record: #compensationRecorded
-			step: anIndex
-			data: (OrderedDictionary new
-					at: 'action' put: anAction asRecord;
-					at: 'label' put: anAction label;
-					at: 'refined' put: aBoolean;
-					yourself)
-			keepUnwritten: aBoolean.
-	aRecord key ifNotNil: [ :anEvent | compensationActions at: anEvent sequence put: anAction ].
-	^ aRecord value
+	| aData |
+	aData := OrderedDictionary new
+			at: 'reason' put: aReason;
+			at: 'plan' put: plan asRecord;
+			at: 'cause' put: causeId;
+			at: 'parent' put: parentId;
+			at: 'requester' put: self requesterRecord;
+			yourself.
+	aRuleOrNil ifNotNil: [ aData at: 'rule' put: aRuleOrNil name ].
+	aData
+		at: 'asked'
+		put: (aPhase = #beforeSubmit ifTrue: [ 'before submit' ] ifFalse: [ aPhase asString ]).
+	events
+		add: (self
+				newEvent: #refused
+				step: nil
+				data: aData)
 ]
 
-{ #category : 'running' }
-GtLOperation >> refuse: aReason [
-	| anEvent |
-	anEvent := self
-			newEvent: #refused
-			step: nil
-			data: (OrderedDictionary new
-					at: 'reason' put: aReason;
-					at: 'plan' put: plan asRecord;
-					at: 'cause' put: causeId;
-					at: 'parent' put: parentId;
-					at: 'requester' put: self requesterRecord;
-					yourself).
-	events add: anEvent
+{ #category : 'refusing' }
+GtLOperation >> refuseIn: anAttempt [
+	"The refusal anAttempt got from the admission's rule that refused it."
+
+	^ self
+		refuse: anAttempt refusal
+		by: anAttempt refusingRule
+		asked: anAttempt refusingPhase
 ]
 
-{ #category : 'running' }
-GtLOperation >> release: aProcess [
-	"aProcess, which I owned, is no longer mine: it ended by itself (its long command wrote its exit code), or its step handed it over. The undo that would stop it is journaled as skipped, so neither my own undo nor an Undo of me read back after a cut offers to stop it."
+{ #category : 'accessing' }
+GtLOperation >> refusingPhase [
+	"When the rule that refused me was asked, as my refused event keeps it: 'unlocked', 'locked', or 'before submit' for a refusal made before my submit reached the admission; nil when I was not refused."
 
-	| anIdentity |
-	ownedProcesses remove: aProcess ifAbsent: [ nil ].
-	anIdentity := aProcess asProcessIdentity.
-	(events
-		select: [ :each | 
-			each name = #compensationRecorded
-				and: [ (self isCompensated: each) not
-						and: [ (compensationActions at: each sequence ifAbsent: [ nil ])
-								ifNil: [ false ]
-								ifNotNil: [ :anAction | 
-									anAction stopsProcessTree
-										and: [ anAction pid = anIdentity pid
-												and: [ anAction startTime = anIdentity startTime ] ] ] ] ] ])
-		do: [ :each | 
-			self
-				append: #compensated
-				step: each step
-				data: (OrderedDictionary new
-						at: 'of' put: each sequence;
-						at: 'label' put: (each data at: 'label' ifAbsent: [ nil ]);
-						at: 'state' put: #skipped;
-						at: 'message'
-							put: 'pid ' , anIdentity pid printString
-									, ' is no longer owned: it ended by itself, or its step handed it over';
-						yourself) ]
+	^ (events detect: [ :each | each name = #refused ] ifNone: [ nil ])
+		ifNotNil: [ :anEvent | anEvent data at: 'asked' ifAbsent: [ nil ] ]
+]
+
+{ #category : 'accessing' }
+GtLOperation >> refusingRuleName [
+	"The name of the admission's rule that refused me, as my refused event keeps it; nil when I was not refused by a rule."
+
+	^ (events detect: [ :each | each name = #refused ] ifNone: [ nil ])
+		ifNotNil: [ :anEvent | anEvent data at: 'rule' ifAbsent: [ nil ] ]
 ]
 
 { #category : 'children' }
@@ -1273,9 +1303,23 @@ GtLOperation >> requester: aRequester cause: aCauseId parent: aParentId [
 GtLOperation >> requesterRecord [
 	"Who asked, as data: a requester object is journaled by its print string, never as an object the JSON writer refuses."
 
-	^ (GtLJson isJson: requester)
+	^ (GtLCanonicalJson isJson: requester)
 		ifTrue: [ requester ]
 		ifFalse: [ requester printString ]
+]
+
+{ #category : 'refusing' }
+GtLOperation >> resubmissionRefusedBy: aReason asked: aPhase [
+	"A record of its own for a submit of me again, after I was admitted or judged: an operation of my plan, refused by the admission's rule already submitted, not ended yet (endRefusalJournaled:, never journaled)."
+
+	^ (target newOperationFor: plan)
+		requester: requester
+			cause: causeId
+			parent: parentId;
+		refuse: aReason
+			by: (self admissionRuleNamed: GtLOperationAdmission alreadySubmittedRuleName)
+			asked: aPhase;
+		yourself
 ]
 
 { #category : 'running' }
@@ -1287,195 +1331,66 @@ GtLOperation >> run [
 	[ self runSteps ] ensure: [ self finish ]
 ]
 
-{ #category : 'running' }
-GtLOperation >> runCompensation: anAction of: aRecordedEvent [
-	"An undo is checked before it runs (satisfied when the world already is as it leaves it), its start is journaled before its perform (compensationStarted), and the lease is asked before its check and before its perform. An undo whose start line cannot be written does not run."
+{ #category : 'ending' }
+GtLOperation >> runEndActions [
+	"Unless I ended done, the processes I still own are stopped first; then the end actions run. Each is guarded, so a failing one is a problem of mine and the others still run."
 
-	| aStep aCheck aState aMessage |
-	self isInert ifTrue: [ ^ self ].
-	aStep := GtLOperationStep
-			operation: self
-			planStep: ((GtLPlanStep index: aRecordedEvent step action: anAction) label: 'Undo: ' , anAction label).
-	aCheck := [ anAction checkIn: aStep readOnly ]
-			on: Error
-			do: [ :anError | anError return: (GtLCheck impossible: 'its check failed: ' , anError messageText) ].
-	aCheck isSatisfied
-		ifTrue: [ aState := #skipped.
-			aMessage := aCheck reason ].
-	aCheck isImpossible
-		ifTrue: [ aState := #impossible.
-			aMessage := aCheck reason.
-			problems add: 'the undo ' , anAction label , ' was not run: ' , aCheck reason ].
-	aCheck isNeeded
-		ifTrue: [ (self
-				record: #compensationStarted
-				step: aRecordedEvent step
-				data: (OrderedDictionary new
-						at: 'of' put: aRecordedEvent sequence;
-						at: 'label' put: anAction label;
-						yourself)
-				keepUnwritten: false) value
-				ifNotNil: [ :aFailure | 
-					self isInert ifTrue: [ ^ self ].
-					aState := #failed.
-					aMessage := 'its start could not be journaled: ' , aFailure.
-					problems add: 'the undo ' , anAction label , ' was not run: ' , aMessage ]
-				ifNil: [ self isInert ifTrue: [ ^ self ].
-					aStep record start.
-					[ aStep record during: [ anAction performIn: aStep ].
-					aState := #done.
-					aMessage := aStep message ]
-						on: Error
-						do: [ :anError | 
-							aState := #failed.
-							aMessage := anError messageText.
-							problems add: 'the undo ' , anAction label , ' failed: ' , anError messageText.
-							anError return: nil ].
-					aStep record end ] ].
-	self
-		append: #compensated
-		step: aRecordedEvent step
-		data: (OrderedDictionary new
-				at: 'of' put: aRecordedEvent sequence;
-				at: 'label' put: anAction label;
-				at: 'state' put: aState;
-				at: 'message' put: aMessage;
-				yourself)
+	self isDone
+		ifFalse: [ self runGuarded: [ self stopOwnedProcesses ] as: 'the stop of its processes' ].
+	endActions
+		do: [ :each | self runGuarded: [ each value: self ] as: 'an end action' ]
 ]
 
 { #category : 'ending' }
-GtLOperation >> runEndActions [
-	endActions
-		do: [ :each | 
-			[ each value: self ]
+GtLOperation >> runEndBlock: aBlock [
+	"A whenEnded: block that fails is one of my problems, and my environment notes it (GtLOperationEnvironment>>#noteError:of:); it never changes how I ended nor reaches the process that settles my end."
+
+	[ aBlock value: self ]
+		on: Error
+		do: [ :anError | 
+			| aText |
+			aText := 'a whenEnded: block failed: ' , anError description.
+			problems add: aText.
+			[ environment noteError: aText of: self ]
 				on: Error
-				do: [ :anError | 
-					problems add: 'an end action failed: ' , anError messageText.
-					anError return: nil ] ]
+				do: [ :aNoteError | aNoteError return: nil ].
+			anError return: nil ]
 ]
 
-{ #category : 'running' }
-GtLOperation >> runOwnPendingCompensations [
-	"The undo of compensate, last first, until I am inert. A method of its own, so that its return is not inside compensate's ensure: block."
-
-	self ownPendingCompensations
-		reverseDo: [ :each | 
-			self isInert ifTrue: [ ^ self ].
-			self runCompensation: each value of: each key ]
+{ #category : 'ending' }
+GtLOperation >> runGuarded: aBlock as: aName [
+	aBlock
+		on: Error
+		do: [ :anError | 
+			problems add: aName , ' failed: ' , (self textOfError: anError).
+			anError return: nil ]
 ]
 
 { #category : 'running' }
 GtLOperation >> runStep: aPlanStep [
-	"Answers whether the plan goes on. The lease is asked before the check and before the perform. Write-ahead: a step performs only once its undo line and its stepStarted line are in the journal; otherwise it fails before its perform."
+	"Answers nil when the plan goes on, else the reason I fail with. The lease is asked before the check and before the perform. Write-ahead: a step performs only once its undo line and its stepStarted line are in the journal; otherwise it fails before its perform."
 
-	| anIndex aStep aCheck aCompensation aFailure isOk |
-	anIndex := aPlanStep index.
+	| aStep aCheck |
 	self signalIfInertBefore: aPlanStep.
 	aStep := self stepFor: aPlanStep.
 	aCheck := self checkOf: aPlanStep in: aStep.
 	self
 		append: #stepChecked
-		step: anIndex
+		step: aPlanStep index
 		data: aCheck asRecord.
-	aCheck isSatisfied
-		ifTrue: [ aCheck outputs
-				keysAndValuesDo: [ :aKey :aValue | 
-					self
-						noteOutput: aKey
-						value: aValue
-						step: anIndex
-						secret: false ].
-			self
-				append: #stepEnded
-				step: anIndex
-				data: ((self
-						endData: #skipped
-						message: aCheck reason
-						step: nil)
-						at: 'outputs' put: aCheck outputs;
-						yourself).
-			aPlanStep isCommitPoint ifTrue: [ self commitAt: anIndex ].
-			^ true ].
+	aCheck isSatisfied ifTrue: [ ^ self skip: aPlanStep with: aCheck ].
 	aCheck isImpossible
 		ifTrue: [ ^ self
 				step: aPlanStep
 				failed: aCheck reason
 				with: nil ].
-	aCompensation := plan recordsUndo
-			ifFalse: [ nil ]
-			ifTrue: [ [ aPlanStep action compensationIn: aStep readOnly ]
-					on: Error
-					do: [ :anError | 
-						(self isCancel: anError) ifTrue: [ anError pass ].
-						^ self
-							step: aPlanStep
-							failed: 'its undo could not be decided: ' , anError messageText
-							with: nil ] ].
-	aCompensation
-		ifNotNil: [ (self
-				recordCompensation: aCompensation
-				step: anIndex
-				refined: false)
-				ifNotNil: [ :aReason | 
-					self signalIfInertBefore: aPlanStep.
-					^ self
-						step: aPlanStep
-						failed: 'its undo could not be journaled: ' , aReason
-						with: nil ] ].
-	(self
-		record: #stepStarted
-		step: anIndex
-		data: Dictionary new
-		keepUnwritten: false) value
+	(self journalStartOf: aPlanStep in: aStep)
 		ifNotNil: [ :aReason | 
-			self signalIfInertBefore: aPlanStep.
 			^ self
 				step: aPlanStep
-				failed: 'its start could not be journaled: ' , aReason
+				failed: aReason
 				with: nil ].
-	self signalIfInertBefore: aPlanStep.
-	aStep record start.
-	isOk := [ aStep record during: [ aPlanStep action performIn: aStep ].
-		true ]
-			on: Error
-			do: [ :anError | 
-				aStep record end.
-				(self isCancel: anError)
-					ifTrue: [ self
-							append: #stepEnded
-							step: anIndex
-							data: (self
-									endData: #cancelled
-									message: anError messageText
-									step: aStep).
-						anError pass ].
-				aFailure := anError messageText.
-				self noteFailure: anError.
-				anError return: false ].
-	isOk
-		ifFalse: [ ^ self
-				step: aPlanStep
-				failed: aFailure
-				with: aStep ].
-	aStep record end.
-	(cancelRequested and: [ aPlanStep isCommitPoint not ])
-		ifTrue: [ self
-				append: #stepEnded
-				step: anIndex
-				data: (self
-						endData: #cancelled
-						message: 'cancelled while it ran: its undo runs'
-						step: aStep).
-			GtLOperationCancelled signal: 'cancelled while ' , aPlanStep label , ' ran' ].
-	self
-		append: #stepEnded
-		step: anIndex
-		data: (self
-				endData: #done
-				message: aStep message
-				step: aStep).
-	aPlanStep isCommitPoint ifTrue: [ self commitAt: anIndex ].
-	^ true
+	^ self performStep: aPlanStep in: aStep
 ]
 
 { #category : 'running' }
@@ -1485,44 +1400,38 @@ GtLOperation >> runSteps [
 			cancelRequested
 				ifTrue: [ GtLOperationCancelled signal: 'cancelled before ' , each label ].
 			(self runStep: each)
-				ifFalse: [ self compensate.
-					^ self endWith: #failed reason: failureMessage ] ].
-	cancelRequested ifTrue: [ GtLOperationCancelled signal: 'cancelled before it ended' ].
+				ifNotNil: [ :aReason | 
+					pendingUndo run.
+					^ self endWith: #failed reason: aReason ] ].
+	cancelRequested
+		ifTrue: [ GtLOperationCancelled signal: 'cancelled before it ended' ].
 	(plan runsEveryStep and: [ self failedStepLabels notEmpty ])
-		ifTrue: [ ^ self endWith: #failed reason: ('; ' join: self failedStepLabels) , ' failed: the rest ran' ].
+		ifTrue: [ ^ self
+				endWith: #failed
+				reason: ('; ' join: self failedStepLabels) , ' failed: the rest ran' ].
 	self endWith: #done reason: nil ]
 		on: GtLOperationCancelled
 		do: [ :aCancel | 
-			self compensate.
+			pendingUndo run.
 			self endWith: #cancelled reason: aCancel messageText ] ]
 		on: Error
 		do: [ :anError | 
 			self noteFailure: anError.
-			self compensate.
-			self endWith: #failed reason: (self failureReasonOfError: anError) ]
-]
-
-{ #category : 'accessing' }
-GtLOperation >> secretOutputs [
-	^ secretOutputs
+			pendingUndo run.
+			self endWith: #failed reason: (self textOfError: anError) ]
 ]
 
 { #category : 'initialization' }
 GtLOperation >> setCollections [
 	eventMutex := Mutex new.
 	cancelRequested := false.
-	compensating := false.
-	ownedProcesses := OrderedCollection new.
+	ownedProcesses := GtLOwnedProcesses operation: self.
 	childOperations := OrderedCollection new.
 	endActions := OrderedCollection new.
-	outputs := Dictionary new.
-	secretOutputs := Dictionary new.
-	compensationActions := Dictionary new.
 	journalProblems := OrderedCollection new.
 	problems := OrderedCollection new.
-	endObservers := OrderedCollection new.
-	endTold := false.
-	endMutex := Mutex new
+	endPromise := AsyncManualPromise new.
+	pendingUndo := GtLPendingUndo operation: self
 ]
 
 { #category : 'initialization' }
@@ -1555,6 +1464,20 @@ GtLOperation >> setReadBack: theEvents id: anId [
 			parentId := aFirst data at: 'parent' ifAbsent: [ nil ] ]
 ]
 
+{ #category : 'ending' }
+GtLOperation >> settleEnd [
+	"Once: my end promise is fulfilled with my outcome, as the class comment's end rules say; an outcome that cannot be computed fulfils it with one whose reason says why, so every wait for my end ends."
+
+	| anOutcome |
+	endPromise isSettled ifTrue: [ ^ self ].
+	anOutcome := self outcomeOr: [ :aText | problems add: aText ].
+	[ endPromise fulfillWithValue: anOutcome ]
+		on: AssertionFailure
+		do: [ :anError | 
+			endPromise isSettled ifFalse: [ anError pass ].
+			anError return: nil ]
+]
+
 { #category : 'running' }
 GtLOperation >> signalIfInertBefore: aPlanStep [
 	"Once this image lost the lease, a step neither starts nor journals: the operation stops as cancelled before aPlanStep."
@@ -1562,6 +1485,23 @@ GtLOperation >> signalIfInertBefore: aPlanStep [
 	self isInert
 		ifTrue: [ GtLOperationCancelled
 				signal: 'this image lost the lease before ' , aPlanStep label ]
+]
+
+{ #category : 'running' }
+GtLOperation >> skip: aPlanStep with: aCheck [
+	"A satisfied check: the step does not run and leaves the outputs its check found."
+
+	self
+		append: #stepEnded
+		step: aPlanStep index
+		data: ((self
+				endData: #skipped
+				message: aCheck reason
+				step: nil)
+				at: 'outputs' put: aCheck outputs;
+				yourself).
+	aPlanStep isCommitPoint ifTrue: [ self commitAt: aPlanStep index ].
+	^ nil
 ]
 
 { #category : 'private' }
@@ -1586,6 +1526,8 @@ GtLOperation >> startedAt [
 
 { #category : 'accessing' }
 GtLOperation >> state [
+	"pending until my process runs me: not submitted yet, or admitted and not yet scheduled (my started line is written, no process runs me); running; done, failed, cancelled, refused, abandoned (my process was terminated); read back from a journal also interrupted, runningElsewhere or livenessUnknown."
+
 	| anEnd |
 	anEnd := events reverse detect: [ :each | each isEnd ] ifNone: [ nil ].
 	anEnd
@@ -1596,7 +1538,8 @@ GtLOperation >> state [
 	readBack
 		ifTrue: [ self journal ifNil: [ ^ #interrupted ].
 			^ self journal stateOfUnended: id image: self imageRecord ].
-	(events anySatisfy: [ :each | each name = #started ]) ifTrue: [ ^ #running ].
+	(process notNil and: [ events anySatisfy: [ :each | each name = #started ] ])
+		ifTrue: [ ^ #running ].
 	^ #pending
 ]
 
@@ -1614,6 +1557,8 @@ GtLOperation >> states [
 
 { #category : 'running' }
 GtLOperation >> step: aPlanStep failed: aMessage with: aStepOrNil [
+	"Its stepEnded line; answers nil when aPlanStep is best effort and the plan goes on, else aMessage, the reason I fail with: my outcome names the step."
+
 	| aData |
 	aData := self
 			endData: #failed
@@ -1626,19 +1571,25 @@ GtLOperation >> step: aPlanStep failed: aMessage with: aStepOrNil [
 		append: #stepEnded
 		step: aPlanStep index
 		data: aData.
-	aPlanStep isBestEffort ifTrue: [ ^ true ].
-	failureMessage := self failureReasonOf: aPlanStep message: aMessage.
-	^ false
+	^ aPlanStep isBestEffort ifFalse: [ aMessage ]
+]
+
+{ #category : 'accessing' }
+GtLOperation >> stepContextAt: anIndex [
+	"The step that ran or runs the plan step at anIndex in this image, or nil (read back, or not started)."
+
+	liveSteps ifNil: [ ^ nil ].
+	^ liveSteps at: anIndex ifAbsent: [ nil ]
 ]
 
 { #category : 'running' }
 GtLOperation >> stepFor: aPlanStep [
-	"What the action of aPlanStep gets while it runs: kept while I am in this image, so my step runs show its trace and progress live (GtLStepRun>>#step)."
+	"What the action of aPlanStep gets while it runs: kept while I am in this image, so my step runs show its trace and progress live (GtLStepRun>>#stepContext)."
 
 	liveSteps ifNil: [ liveSteps := Dictionary new ].
 	^ liveSteps
 		at: aPlanStep index
-		put: (GtLOperationStep operation: self planStep: aPlanStep)
+		put: (GtLStepContext operation: self planStep: aPlanStep)
 ]
 
 { #category : 'accessing' }
@@ -1649,10 +1600,17 @@ GtLOperation >> stepRuns [
 
 { #category : 'running' }
 GtLOperation >> stopAfterRestartBecause: aReason [
-	"At an image start: I am an operation of the previous VM session. I am inert, as one that lost the lease, but the processes I and my child operations own are left as they are: an interrupted operation waits for the user, and nothing is undone on its own."
+	"At an image start, as an operation of the previous VM session: I am inert, and the processes I and my children own are left as they are, for a repair to decide."
 
 	self keepOwnedProcesses.
 	self loseLeaseBecause: aReason
+]
+
+{ #category : 'ending' }
+GtLOperation >> stopOwnedProcesses [
+	"At my end when I did not end done: what I still own after my undo is stopped (GtLOwnedProcesses>>#stopRemaining)."
+
+	ownedProcesses stopRemaining
 ]
 
 { #category : 'accessing' }
@@ -1669,130 +1627,84 @@ GtLOperation >> target [
 	^ target
 ]
 
-{ #category : 'ending' }
-GtLOperation >> tell: aBlock [
-	[ aBlock value: self ]
-		on: Error
-		do: [ :anError | 
-			problems add: 'a whenEnded: block failed: ' , anError messageText.
-			anError return: nil ]
-]
-
 { #category : 'private' }
 GtLOperation >> tellAppended: anEvent [
-	"Outside my event mutex: observers and subscribers never run under a lock of mine (one lock order: the runner's mutex, then a journal's)."
+	"Outside my event mutex: subscribers never run under a lock of mine (one lock order: the runner's mutex, then a journal's)."
 
-	environment ifNotNil: [ environment notify: self appended: anEvent ].
+	environment ifNotNil: [ environment announceAppended: anEvent of: self ].
 	self announceChange
-]
-
-{ #category : 'ending' }
-GtLOperation >> tellEndObservers [
-	"Once, after my end and after my target looked at the world again."
-
-	| theBlocks |
-	theBlocks := endMutex
-			critical: [ endTold
-					ifTrue: [ #() ]
-					ifFalse: [ endTold := true.
-						endObservers asArray ] ].
-	theBlocks do: [ :each | self tell: each ]
-]
-
-{ #category : 'running' }
-GtLOperation >> termOwnedProcesses [
-	"Fire and forget: TERM now, the undo (or the abandon's pending undo) waits for the whole tree and KILLs what is left. The tree is noted first, since a child that outlives its root is no longer found below it. Not for an operation of an earlier VM session (stopAfterRestartBecause:)."
-
-	keepsOwnedProcesses == true ifTrue: [ ^ self ].
-	ownedProcesses copy
-		do: [ :each | 
-			[ environment noteProcessTree: (environment host processTreeOf: each) of: each.
-			environment host signal: 'TERM' treeOf: each ]
-				on: Error
-				do: [ :anError | 
-					problems add: 'could not signal ' , each printString , ': ' , anError messageText.
-					anError return: nil ] ]
 ]
 
 { #category : 'terminating' }
 GtLOperation >> terminate [
-	"The Terminate of a view or a caller: my process ends at once, my end runs in its unwind (abandoned, my undo pending). Answers whether it terminated my process: false when it ended or is terminating already (terminateProcess:)."
+	"My process ends at once and my end runs in its unwind (abandoned, my undo pending). Answers whether it was terminated (GtLProcessTerminator class>>#terminate:)."
 
-	^ self class terminateProcess: process
+	^ GtLProcessTerminator terminate: process
 ]
 
-{ #category : 'undo' }
-GtLOperation >> undoKeyOf: aRecordedEvent [
-	^ aRecordedEvent operationId , '#' , aRecordedEvent sequence printString
+{ #category : 'private' }
+GtLOperation >> textOfError: anError [
+	"The text of anError for a reason or a problem: its messageText, or its description when that is empty or fails itself."
+
+	^ [ anError messageText asString ifEmpty: [ anError description asString ] ]
+		on: Error
+		do: [ :aSecond | 
+			aSecond
+				return: ([ anError description asString ]
+						on: Error
+						do: [ :aThird | aThird return: anError class name asString ]) ]
 ]
 
-{ #category : 'undo' }
-GtLOperation >> undoMayHaveRun: aPending [
-	"aPending (recorded event -> action) is not repeatable and its undo started without an end: its compensationStarted line with no compensated line, or a step of an Undo of me that runs it started and did not end."
-
-	| aRecorded aKey anOwner |
-	aPending value isRepeatable ifTrue: [ ^ false ].
-	aRecorded := aPending key.
-	aKey := self undoKeyOf: aRecorded.
-	anOwner := aRecorded operationId = id
-			ifTrue: [ self ]
-			ifFalse: [ self repairs detect: [ :each | each id = aRecorded operationId ] ifNone: [ nil ] ].
-	(anOwner notNil
-		and: [ (anOwner events anySatisfy: [ :each | each name = #compensationStarted and: [ (each data at: 'of' ifAbsent: [ nil ]) = aRecorded sequence ] ])
-				and: [ (anOwner events anySatisfy: [ :each | each name = #compensated and: [ (each data at: 'of' ifAbsent: [ nil ]) = aRecorded sequence ] ]) not ] ])
-		ifTrue: [ ^ true ].
-	^ self repairs
-		anySatisfy: [ :aRepair | aRepair stepRuns anySatisfy: [ :aRun | aRun planStep undoes = aKey and: [ #(#running #interrupted) includes: aRun eventState ] ] ]
-]
-
-{ #category : 'repairs' }
-GtLOperation >> undoPlanOn: aTarget [
-	^ (aTarget environment plannerAt: 'undo') planFor: (Dictionary new at: 'undoOf' put: id; yourself) on: aTarget
-]
-
-{ #category : 'ending' }
+{ #category : 'waiting' }
 GtLOperation >> waitForChildOperations [
-	"A parent ends after its children: they were cancelled with it, their undo may wait."
+	"A parent ends after its children: they were cancelled with it, their undo may wait. At most ten seconds, through my environment's one timed wait for ends."
 
-	| aDeadline |
-	aDeadline := Time millisecondClockValue + 10000.
-	[ (childOperations allSatisfy: [ :each | each isEnded ]) or: [ Time millisecondClockValue > aDeadline ] ]
-		whileFalse: [ (Delay forMilliseconds: 2) wait ].
-	(childOperations reject: [ :each | each isEnded ])
-		ifNotEmpty: [ :theRunning | problems add: 'ended before its children: ' , (', ' join: (theRunning collect: [ :each | each id ])) ]
+	childOperations isEmpty ifTrue: [ ^ self ].
+	environment waitForTheEndsOf: childOperations copy within: 10 seconds.
+	(childOperations reject: [ :each | each isEndSettled ])
+		ifNotEmpty: [ :theRunning | 
+			problems
+				add: 'ended before its children: '
+						, (', ' join: (theRunning collect: [ :each | each id ])) ]
 ]
 
-{ #category : 'ending' }
-GtLOperation >> waitWithin: aDuration [
-	"Blocks the calling process until whenEnded: would run, and answers my outcome. Signals GtLWaitTimedOut when that did not happen within aDuration, and GtLWaitFailed at once when it never can (reasonNotToWait)."
+{ #category : 'running' }
+GtLOperation >> waitForChildOperationsNotingAFailure [
+	"A wait for my children that fails is one of my problems, with one text whichever way I end."
 
-	| aSemaphore |
-	self reasonNotToWait ifNotNil: [ :aReason | ^ GtLWaitFailed signal: aReason lastSeen: self ].
-	aSemaphore := Semaphore new.
-	self whenEnded: [ :anOperation | aSemaphore signal ].
-	(aSemaphore waitTimeoutMilliseconds: aDuration asMilliSeconds)
-		ifTrue: [ ^ GtLWaitTimedOut
-				signal: self label , ' did not end within ' , (GtLWaitFailed textOf: aDuration) , '; it is ' , self summary
+	[ self waitForChildOperations ]
+		on: Error
+		do: [ :anError | 
+			self
+				noteProblem: 'its wait for its children failed: ' , (self textOfError: anError).
+			anError return: nil ]
+]
+
+{ #category : 'waiting' }
+GtLOperation >> waitWithin: aDuration [
+	"Blocks the calling process until my end is settled, as the class comment's end rules say, and answers my outcome; signals GtLWaitTimedOut after aDuration, and GtLWaitFailed at once when the wait can never end or the process must not block (reasonNotToWait)."
+
+	self reasonNotToWait
+		ifNotNil: [ :aReason | ^ GtLWaitFailed signal: aReason lastSeen: self ].
+	(self isEndSettled
+		or: [ environment waitForTheEndsOf: {self} within: aDuration ])
+		ifFalse: [ ^ GtLWaitTimedOut
+				signal: self label , ' did not end within ' , (GtLWaitFailed textOf: aDuration)
+						, '; it is ' , self summary
 				lastSeen: self ].
-	^ self outcome
+	^ self outcomeOr: [ :aText | nil ]
 ]
 
 { #category : 'ending' }
 GtLOperation >> whenEnded: aBlock [
-	"aBlock gets me once, after my end and after my target looked at the world again (tellEndObservers), whichever process ends me; at once, in the caller's process, when that happened already or I was read back ended. A block that fails is one of my problems and never changes how I ended. Answers me."
+	"aBlock gets me once my end is settled, as the class comment's end rules say: at once in the caller when that happened already. Answers me."
 
-	| isToldAlready |
-	isToldAlready := endMutex
-			critical: [ endTold
-					or: [ (readBack and: [ self isEnded ])
-							or: [ endObservers add: aBlock.
-								false ] ] ].
-	isToldAlready ifTrue: [ self tell: aBlock ]
+	self endPromise then: [ :anOutcome | self runEndBlock: aBlock ]
 ]
 
 { #category : 'journal' }
 GtLOperation >> writeStarted [
-	"Asked by the runner in its mutex. A started line that cannot be written signals, and nothing of me is kept. Invariant: the begun mark and my started event are set by the journal right before the bytes, after its rotation, so a curtail after the mark always finds my started event and numbers my end 2. My observers and subscribers are told after the runner's mutex (announceStarted). A read-only plan's line carries no epoch."
+	"Asked by the runner in its mutex. A started line that cannot be written signals, and nothing of me is kept. Invariant: the begun mark and my started event are set by the journal right before the bytes, after its rotation, so a curtail after the mark always finds my started event and numbers my end 2. The subscribers are told after the runner's mutex (announceStarted). A read-only plan's line carries no epoch."
 
 	| aData anEvent |
 	aData := OrderedDictionary new
@@ -1801,7 +1713,7 @@ GtLOperation >> writeStarted [
 			at: 'parent' put: parentId;
 			at: 'requester' put: self requesterRecord;
 			at: 'image' put: environment imageRecord;
-			at: 'priority' put: environment priority;
+			at: 'priority' put: environment scheduler priority;
 			yourself.
 	self isReadOnly ifFalse: [ aData at: 'epoch' put: target nextEpoch ].
 	anEvent := self

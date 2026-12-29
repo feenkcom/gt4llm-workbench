@@ -1,11 +1,11 @@
 "
 I test which workbench code an agent image runs under each {{gtClass:GtLCodePolicy}}, and that the workbench image predicts the same before a start.
 
-The decisions are evaluated as the startup script evaluates them, with fake GtLStartupRun classes of an image's code ({{gtClass:GtLFakeImageRunClass}}, {{gtClass:GtLFakeVersionedImageRunClass}}) or nil for an image without workbench code. They cover:
+The decisions are evaluated as the startup script evaluates them, with fake {{gtClass:GtLAgentImageStartup}} classes of an image's code ({{gtClass:GtLFakeImageRunClass}}, {{gtClass:GtLFakeVersionedImageRunClass}}) or nil for an image without workbench code. They cover:
 - Take the workbench image's code: loads whenever the digest differs, newer code included ({{gtMethod:GtLCodePolicyExamples>>#workbenchImageCodeLoadsWheneverTheDigestDiffers}}); a spec without a code policy falls back to it
 - Take it if newer: it loads into older or missing code, or code of the same version loaded with another digest, and never over the image's own code of the same or a newer version ({{gtMethod:GtLCodePolicyExamples>>#newerPolicyNeverDowngradesTheImagesOwnCode}})
-- old own code: Take it if newer loads over the image's own code of versions 3 and 4, which read an older session.json format with start times in local time
-- Keep its own code: keeps code of version 5 or above and refuses the rest with a text that names the image's version ({{gtMethod:GtLCodePolicyExamples>>#ownKeepsCodeOfVersionFiveOrAboveAndRefusesTheRest}})
+- code below {{gtMethod:GtLOwnCodePolicy class>>#oldestOwnCodeVersion}}, which reads none of the files this workbench image writes, is never kept: Take the workbench image's code and Take it if newer load over it, and Keep its own code refuses it ({{gtMethod:GtLCodePolicyExamples>>#codeOfTheVersionsBeforeSevenIsNeverKept}})
+- Keep its own code: keeps code of the oldest own code version or above and refuses the rest with a text that names the image's version ({{gtMethod:GtLCodePolicyExamples>>#ownKeepsCodeOfTheOldestOwnVersionOrAboveAndRefusesTheRest}})
 - the prediction: the workbench image predicts each decision from a {{gtClass:GtLAgentImageCode}}, its texts name the code version, and an image's status carries that version
 
 {{gtExample:GtLCodePolicyExamples>>#codePoliciesSayWhatTheyDoWithTheImagesCode|codeExpanded=false|previewExpanded=true|previewHeight=250}}
@@ -21,9 +21,59 @@ Class {
 }
 
 { #category : 'examples' }
+GtLCodePolicyExamples >> codeOfTheVersionsBeforeSevenIsNeverKept [
+	"Code versions 1 to 5 are the code from before the file formats started again at 1, code version 6 named its startup class otherwise, and code version 0 is code that names none: none of it reads the files or answers the sources of this workbench image. Take the workbench image's code and Take it if newer load over it, and Keep its own code refuses it with a text that names its version; the image's own code of code version 7 is kept by Take it if newer and Keep its own code. The startup script's decision and the workbench image's prediction agree."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.17 no code policy keeps workbench code of code versions 0 to 6: Take the workbench image''s code and Take it if newer load the workbench image''s code over it, Keep its own code refuses it with a text that names its code version; the image''s own code of code version 7 is kept by Take it if newer and Keep its own code'>
+	| thePolicies theRows aRefusal |
+	self assert: self current equals: 7.
+	self assert: GtLOwnCodePolicy oldestOwnCodeVersion equals: 7.
+	thePolicies := {GtLWorkbenchImageCodePolicy new.
+			GtLNewerCodePolicy new.
+			GtLOwnCodePolicy new}.
+	aRefusal := self class compiler
+			evaluate: GtLOwnCodePolicy new refusalTextSource.
+	theRows := OrderedDictionary new.
+	0
+		to: 7
+		do: [ :aVersion | 
+			| aRunClass aCode isBeforeSeven theDecisions |
+			isBeforeSeven := aVersion < 7.
+			aRunClass := GtLFakeVersionedImageRunClass version: aVersion.
+			aCode := GtLAgentImageCode version: aVersion origin: 'its status'.
+			theDecisions := thePolicies
+					collect: [ :each | self decisionOf: each for: aRunClass ].
+			self
+				assert: theDecisions
+				equals: (isBeforeSeven
+						ifTrue: [ #(#load #load #refuse) ]
+						ifFalse: [ #(#load #keep #keep) ]).
+			self
+				assert: (thePolicies collect: [ :each | each decisionFor: aCode ])
+				equals: theDecisions.
+			isBeforeSeven
+				ifTrue: [ self
+						assert: (GtLNewerCodePolicy new outcomeFor: aCode)
+						equals: 'loads the workbench image''s code at code version 7 into an image with workbench code at code version '
+								, aVersion printString , ' (its status)'.
+					self
+						assert: (aRefusal value: aRunClass)
+						equals: 'Keep its own code needs code version 7 or above, and the agent image has code version '
+								, (aVersion = 0
+										ifTrue: [ '0 (its code names none)' ]
+										ifFalse: [ aVersion printString ])
+								, ': choose Take the workbench image''s code or Take it if newer' ].
+			theRows
+				at: 'code version ' , aVersion printString
+				put: (thePolicies collect: [ :each | each outcomeFor: aCode ]) ].
+	^ theRows
+]
+
+{ #category : 'examples' }
 GtLCodePolicyExamples >> codePoliciesSayWhatTheyDoWithTheImagesCode [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 before a start the workbench image says what each code policy will do by evaluating the startup script''s own load decision with what it knows of the image''s code, and how it knows; Keep its own code is refused only where the workbench image knows that the image has no workbench code or code below code version 4; where it knows too little, it says what the start decides'>
+	<gtLRequirement: 'agent-workbench/request-9.17 before a start the workbench image says what each code policy will do by evaluating the startup script''s own load decision with what it knows of the image''s code, and how it knows; Keep its own code is refused only where the workbench image knows that the image has no workbench code or code below the oldest own code version; where it knows too little, it says what the start decides'>
 	| theFacts theDecisions theOutcomes |
 	theFacts := {GtLAgentImageCode none: 'a release from before the workbench'.
 			GtLAgentImageCode
@@ -109,12 +159,12 @@ GtLCodePolicyExamples >> codePolicyTextsNameTheCodeVersion [
 
 { #category : 'private' }
 GtLCodePolicyExamples >> current [
-	^ GtLStartupRun codeVersion
+	^ GtLAgentImageStartup codeVersion
 ]
 
 { #category : 'private' }
 GtLCodePolicyExamples >> decisionOf: aCodePolicy for: aRunClassOrNil [
-	"What the startup script's load decision answers in an image whose GtLStartupRun class is aRunClassOrNil: #load, #keep or #refuse."
+	"What the startup script's load decision answers in an image whose GtLAgentImageStartup class is aRunClassOrNil: #load, #keep or #refuse."
 
 	^ (self class compiler
 		evaluate: (aCodePolicy loadDecisionSourceWithDigest: self workbenchImageDigest))
@@ -179,38 +229,6 @@ GtLCodePolicyExamples >> newerPolicyReplacesOtherLoadedCodeOfItsVersion [
 	^ aSync
 ]
 
-{ #category : 'examples' }
-GtLCodePolicyExamples >> newerPolicyReplacesTheCodeOfBeforeTheRename [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 code version 4 is the code of the agent image rename: an image''s own code of version 3 reads session.json format 1, so take it if newer loads the workbench image''s code over it'>
-	| aPolicy |
-	aPolicy := GtLNewerCodePolicy new.
-	self assert: self current > 3.
-	self
-		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: 3))
-		equals: #load.
-	self
-		assert: (aPolicy decisionFor: (GtLAgentImageCode version: 3 origin: 'its status'))
-		equals: #load.
-	^ aPolicy
-]
-
-{ #category : 'examples' }
-GtLCodePolicyExamples >> newerPolicyReplacesTheCodeOfBeforeUtcStartTimes [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 code version 5 reads process start times in UTC: an image''s own code of version 4 writes its identity in local time, so take it if newer loads the workbench image''s code over it'>
-	| aPolicy |
-	aPolicy := GtLNewerCodePolicy new.
-	self assert: self current equals: 5.
-	self
-		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: 4))
-		equals: #load.
-	self
-		assert: (aPolicy decisionFor: (GtLAgentImageCode version: 4 origin: 'its status'))
-		equals: #load.
-	^ aPolicy
-]
-
 { #category : 'private' }
 GtLCodePolicyExamples >> outcomeStartOf: aDecisionOrNil [
 	"How the sentence of a decision begins; an undecided one says what the start decides."
@@ -224,23 +242,23 @@ GtLCodePolicyExamples >> outcomeStartOf: aDecisionOrNil [
 ]
 
 { #category : 'examples' }
-GtLCodePolicyExamples >> ownKeepsCodeOfVersionFiveOrAboveAndRefusesTheRest [
+GtLCodePolicyExamples >> ownKeepsCodeOfTheOldestOwnVersionOrAboveAndRefusesTheRest [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 Keep its own code keeps the image''s own workbench code of code version 5 or above, also a newer one, and refuses an image without workbench code or with older code, also code from before code versions; the refusal text is built in the image'>
-	| aPolicy aRefusal |
+	<gtLRequirement: 'agent-workbench/request-9.17 Keep its own code keeps the image''s own workbench code of the oldest own code version or above, also a newer one, and refuses an image without workbench code or with older code, also code from before code versions; the refusal text is built in the image'>
+	| aPolicy aRefusal anOldest |
 	aPolicy := GtLOwnCodePolicy new.
+	anOldest := GtLOwnCodePolicy oldestOwnCodeVersion.
 	self assert: (self decisionOf: aPolicy for: nil) equals: #refuse.
 	self
 		assert: (self decisionOf: aPolicy for: GtLFakeImageRunClass ownCode)
 		equals: #refuse.
 	self
-		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: 3))
+		assert: (self
+				decisionOf: aPolicy
+				for: (GtLFakeVersionedImageRunClass version: anOldest - 1))
 		equals: #refuse.
 	self
-		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: 4))
-		equals: #refuse.
-	self
-		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: 5))
+		assert: (self decisionOf: aPolicy for: (GtLFakeVersionedImageRunClass version: anOldest))
 		equals: #keep.
 	self
 		assert: (self
@@ -252,8 +270,10 @@ GtLCodePolicyExamples >> ownKeepsCodeOfVersionFiveOrAboveAndRefusesTheRest [
 		assert: ((aRefusal value: nil)
 				beginsWith: 'Keep its own code needs workbench code in the agent image, and it has none').
 	self
-		assert: ((aRefusal value: (GtLFakeVersionedImageRunClass version: 4))
-				beginsWith: 'Keep its own code needs code version 5 or above, and the agent image has code version 4').
+		assert: ((aRefusal value: (GtLFakeVersionedImageRunClass version: anOldest - 1))
+				beginsWith: 'Keep its own code needs code version ' , anOldest printString
+						, ' or above, and the agent image has code version '
+						, (anOldest - 1) printString).
 	^ aPolicy
 ]
 
@@ -267,16 +287,15 @@ GtLCodePolicyExamples >> specWithoutCodePolicyTakesTheWorkbenchImagesCode [
 	self assert: anOlder chosenCodePolicy isNil.
 	self assert: anOlder codePolicy class equals: GtLWorkbenchImageCodePolicy.
 	self assert: ((anOlder asDictionary at: 'image') includesKey: 'codePolicy') not.
-	aChosen := GtLWorkSessionSpec new
-			codePolicy: GtLOwnCodePolicy new;
-			yourself.
+	aChosen := GtLWorkSessionSpec new.
+	aChosen image codePolicy: GtLOwnCodePolicy new.
 	aDictionary := aChosen asDictionary.
 	self
 		assert: ((aDictionary at: 'image') at: 'codePolicy')
 		equals: (OrderedDictionary with: 'type' -> 'own').
 	aRead := GtLWorkSessionSpec fromDictionary: aDictionary.
 	self assert: aRead codePolicy class equals: GtLOwnCodePolicy.
-	self assert: aRead unknownImageKeys isEmpty.
+	self assert: aRead image unknownKeys isEmpty.
 	^ aRead
 ]
 
@@ -287,14 +306,14 @@ GtLCodePolicyExamples >> statusTellsTheCodeVersionTheImageRuns [
 	| aDirectory aStatus aCode anOlderStatus |
 	aDirectory := GtLAgentImagePackageExamples new descriptorDirectory.
 	(GtLAgentImagePackageExamples new
-		startupRunOn: aDirectory
+		agentImageStartupOn: aDirectory
 		environment: GtLFakeAgentImageEnvironment new) runOnce.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus codeVersion equals: self current.
 	aCode := GtLAgentImageCode fromStatus: aStatus.
 	self assert: aCode isKnownWithWorkbenchCode.
 	self assert: aCode codeVersion equals: self current.
-	anOlderStatus := GtLImageStatus
+	anOlderStatus := GtLStartupStatus
 			fromDictionary: (aStatus asDictionary
 					removeKey: 'codeVersion';
 					yourself).

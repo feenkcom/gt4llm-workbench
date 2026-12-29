@@ -1,7 +1,7 @@
 "
 I am the example launcher's own action that records its installation: installation.json in the installation folder names the release.
 
-I stand for the action a consumer adds next to the shipped ones. My check is satisfied when the file names my release already. I need no undo: the undo of the unpack deletes the folder that holds my file. {{gtClass:GtLExampleLauncherPlanner}} plans me last.
+I stand for the action a client adds next to the shipped ones. My check is satisfied when the file names my release already. I need no undo: the undo of the unpack deletes the folder that holds my file. {{gtClass:GtLExampleLauncherPlanner}} plans me last.
 "
 Class {
 	#name : 'GtLExampleRecordInstallationAction',
@@ -25,18 +25,18 @@ GtLExampleRecordInstallationAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleRecordInstallationAction class >> parameters [
-	^ {GtLParameter named: #folder kind: #location.
-		GtLParameter named: #release kind: #string}
+	^ {GtLActionParameter named: #folder kind: #location.
+		GtLActionParameter named: #release kind: #string}
 ]
 
 { #category : 'running' }
-GtLExampleRecordInstallationAction >> checkIn: aStep [
-	^ ((aStep host readJson: (self recordFileIn: aStep))
+GtLExampleRecordInstallationAction >> checkIn: aContext [
+	^ ((aContext host readJson: (self recordFileIn: aContext))
 		ifNil: [ nil ]
 		ifNotNil: [ :aRecord | aRecord at: 'release' ifAbsent: [ nil ] ])
 		= (self at: #release)
-		ifTrue: [ GtLCheck satisfied: 'recorded already' ]
-		ifFalse: [ GtLCheck needed: 'not recorded' ]
+		ifTrue: [ GtLCheckResult satisfied: 'recorded already' ]
+		ifFalse: [ GtLCheckResult needed: 'not recorded' ]
 ]
 
 { #category : 'accessing' }
@@ -45,15 +45,15 @@ GtLExampleRecordInstallationAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleRecordInstallationAction >> performIn: aStep [
-	aStep host
+GtLExampleRecordInstallationAction >> performIn: aContext [
+	aContext host
 		writeJson: (OrderedDictionary new
 				at: 'release' put: (self at: #release);
 				yourself)
-		to: (self recordFileIn: aStep)
+		to: (self recordFileIn: aContext)
 ]
 
 { #category : 'running' }
-GtLExampleRecordInstallationAction >> recordFileIn: aStep [
-	^ (aStep fileAt: (self at: #folder)) / 'installation.json'
+GtLExampleRecordInstallationAction >> recordFileIn: aContext [
+	^ (aContext fileAt: (self at: #folder)) / 'installation.json'
 ]

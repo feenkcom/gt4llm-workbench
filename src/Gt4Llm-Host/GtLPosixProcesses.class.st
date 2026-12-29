@@ -4,9 +4,10 @@ I am the processes service of macOS, and the base of Linux's where it does not d
 I read pids from LibC, start times and parents from one ps listing and argument lines from another, open files and working directories from lsof, send signals with kill, and start detached processes through /bin/sh with the line of {{gtMethod:GtLPosixShell>>#detachedLineOf:}}.
 
 The rules to know:
-- Before a detached spawn every descriptor the image has open is marked close-on-exec ({{gtMethod:GtLPosixProcesses>>#markDescriptorsCloseOnExec}}), so the child inherits none of the image's files and sockets.
-- Every reading tool runs in the reading locale ({{gtMethod:GtLPosixProcesses>>#inTheReadingLocale:}}): dates and numbers of the C locale, times in UTC, characters in UTF-8. A start time reads the same under any locale and time zone, and a path with accents reads as it is.
+- Before a detached spawn every descriptor above 2 that the image has open is marked close-on-exec ({{gtMethod:GtLPosixProcesses>>#markDescriptorsCloseOnExec}}), so the child inherits none of the image's files and sockets; a VM without the fcntl primitive marks none.
+- A reading tool, run by {{gtMethod:GtLProcessService>>#query:}} or {{gtMethod:GtLProcessService>>#query:timeout:}}, runs in the reading locale ({{gtMethod:GtLPosixProcesses>>#readingCommandOf:}}, {{gtMethod:GtLPosixProcesses>>#inTheReadingLocale:}}): dates and numbers of the C locale, times in UTC, characters in UTF-8, so a start time reads the same under any locale and time zone and a path with accents reads as it is.
 - A short command ({{gtMethod:GtLPosixProcesses>>#basicRun:}}) blocks the whole VM until the child closes its pipes, so it is only for commands that end at once. A capturing run ({{gtMethod:GtLPosixProcesses>>#basicRunCapturing:timeout:}}) lets only the calling process wait, and kills the child's tree when it takes too long or the caller is stopped.
+- A pid above the largest one macOS gives ({{gtMethod:GtLPosixProcesses>>#largestPid}}) names no process and is never asked of ps; a ps that fails otherwise is an error, never a process that is gone ({{gtMethod:GtLPosixProcesses>>#identityOf:}}).
 "
 Class {
 	#name : 'GtLPosixProcesses',
@@ -25,7 +26,7 @@ GtLPosixProcesses >> basicRun: aCommand [
 
 { #category : 'running' }
 GtLPosixProcesses >> basicRunCapturing: aCommand timeout: aDuration [
-	"The VM collects the output on its own thread and signals its end, so only the calling process waits. Past aDuration, or when the caller is stopped while it waits (a cancelled step), the child and its tree are killed by identity through the host (killTree:), as a child that a process waits for no longer answers its own kill; the answer is then nil. The waiter handles its errors (an unhandled one would quit a headless image) and the caller signals them."
+	"The VM collects the output on its own thread and signals its end, so only the calling process waits. Past aDuration, or when the caller is stopped while it waits (a cancelled step), the child and its tree are killed by identity through the host (killTree:), as a child that a process waits for no longer answers its own kill; the answer is then nil. The poller handles its errors (an unhandled one would quit a headless image) and the caller signals them."
 
 	| aChild anIdentity aKill anOutput aDone aTimedOut aFailure |
 	aChild := (self builderFor: aCommand)
@@ -52,7 +53,7 @@ GtLPosixProcesses >> basicRunCapturing: aCommand timeout: aDuration [
 	aFailure
 		ifNotNil: [ ^ self
 				error: 'the output of ' , aCommand executable , ' could not be read: ' , aFailure ].
-	^ GtLProcessResult
+	^ GtLCommandResult
 		exitCode: anOutput status code
 		output: anOutput stdout
 		errorOutput: anOutput stderr
@@ -170,10 +171,11 @@ GtLPosixProcesses >> executablePathOf: aPid [
 
 { #category : 'processes' }
 GtLPosixProcesses >> identityOf: aPid [
-	"nil when no process has aPid (ps exits 1 and says nothing); a ps that failed otherwise is an error, never a process that is gone."
+	"nil when no process has aPid (ps exits 1 and says nothing, or the pid is above the largest one a process can have); a ps that failed otherwise is an error, never a process that is gone."
 
 	| aResult |
 	aPid isInteger ifFalse: [ ^ nil ].
+	aPid > self largestPid ifTrue: [ ^ nil ].
 	aResult := self
 			query: (GtLCommand
 					executable: '/bin/ps'
@@ -209,6 +211,13 @@ GtLPosixProcesses >> inTheReadingLocale: aCommand [
 		removedVariables: (aCommand removedVariables asArray copyWith: 'LC_ALL');
 		logFile: aCommand logFile;
 		yourself
+]
+
+{ #category : 'accessing' }
+GtLPosixProcesses >> largestPid [
+	"No process of macOS, whose processes ps reads, has a larger pid (PID_MAX of its kernel); ps refuses a larger one as too large, so a lock or a row that names one, written on another host or by hand, names a process that is gone"
+
+	^ 99999
 ]
 
 { #category : 'private' }
@@ -327,10 +336,10 @@ GtLPosixProcesses >> processListing [
 ]
 
 { #category : 'running' }
-GtLPosixProcesses >> query: aCommand [
-	"Every reading tool's output is parsed, so it runs in the reading locale: ps -o lstart formats a start time, and ps -o %cpu a number, with the locale of its environment (an identity read under another locale would name no process), while ps and lsof print a path in the C locale with its non-ASCII bytes escaped."
+GtLPosixProcesses >> readingCommandOf: aCommand [
+	"A reading tool's output is parsed, so it runs in the reading locale: ps formats start times and numbers with its locale, and an identity read under another locale would name no process."
 
-	^ super query: (self inTheReadingLocale: aCommand)
+	^ self inTheReadingLocale: aCommand
 ]
 
 { #category : 'processes' }
@@ -350,7 +359,7 @@ GtLPosixProcesses >> residentKilobytesOf: anIdentity [
 
 { #category : 'running' }
 GtLPosixProcesses >> resultOf: aNativeOutput [
-	^ GtLProcessResult
+	^ GtLCommandResult
 		exitCode: aNativeOutput status code
 		output: aNativeOutput stdout
 		errorOutput: aNativeOutput stderr

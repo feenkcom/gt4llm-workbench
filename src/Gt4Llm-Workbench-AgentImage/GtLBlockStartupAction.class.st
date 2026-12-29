@@ -1,7 +1,7 @@
 "
 I am a startup step given as the source of a block, for a client's own step.
 
-My source is a one-argument block that is evaluated with the {{gtClass:GtLStartupRun}} (for example, to turn off connections to outside systems); it is plain data in the spec, so a client needs no class in the agent image for it, and the plan the journal records keeps the source. I am fatal unless {{gtMethod:GtLBlockStartupAction>>#beBestEffort}} was sent or the record says fatal false.
+My source is a one-argument block that is evaluated with the {{gtClass:GtLAgentImageStartup}} (for example, to turn off connections to outside systems); it is plain data in the spec, so a client needs no class in the agent image for it, and the plan the journal records keeps the source. I am fatal unless {{gtMethod:GtLBlockStartupAction>>#beBestEffort}} was sent or the record says fatal false.
 "
 Class {
 	#name : 'GtLBlockStartupAction',
@@ -57,8 +57,8 @@ GtLBlockStartupAction >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'running' }
-GtLBlockStartupAction >> runIn: aStartupRun [
-	(Smalltalk compiler evaluate: source) value: aStartupRun
+GtLBlockStartupAction >> runIn: anAgentImageStartup [
+	(Smalltalk compiler evaluate: source) value: anAgentImageStartup
 ]
 
 { #category : 'accessing' }

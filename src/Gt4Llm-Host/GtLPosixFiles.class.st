@@ -1,7 +1,7 @@
 "
 I am the files service of macOS, and the base of Linux's where it does not differ.
 
-My commands use the macOS tools: ditto unpacks a release keeping the modes of its files, cp -c clones a tree on APFS without copying its blocks and copies where it cannot, curl downloads and fails on an HTTP error, ln -s links and chmod makes a file executable. du measures a folder and df tells the free space, both run as reading tools; shasum hashes a file, and where it is missing the image does. {{gtClass:GtLLinuxFiles}} changes the tools that differ on Linux.
+My commands use the macOS tools: ditto unpacks a release keeping the modes of its files, cp -c clones a tree on APFS without copying its blocks and copies where it cannot, curl downloads and fails on an HTTP error, ln -s links and chmod makes a file executable. du measures a folder and df tells the free space, both run as reading tools. {{gtClass:GtLLinuxFiles}} changes the tools that differ on Linux.
 "
 Class {
 	#name : 'GtLPosixFiles',
@@ -37,18 +37,6 @@ GtLPosixFiles >> bytesIn: aFile [
 	^ (theWords notEmpty and: [ theWords first isAllDigits ])
 		ifTrue: [ theWords first asNumber * 1024 ]
 		ifFalse: [ super bytesIn: aFile ]
-]
-
-{ #category : 'commands' }
-GtLPosixFiles >> cloneCommandOf: aSource to: aTarget [
-	"cp -c clones with clonefile(2): instant on APFS; where the volumes differ or the target cannot clone, cp copies instead (copyfile(2))."
-
-	^ GtLCommand
-		executable: '/bin/cp'
-		arguments: {'-c'.
-				'-R'.
-				self nativePathOf: aSource.
-				self nativePathOf: aTarget}
 ]
 
 { #category : 'commands' }
@@ -120,26 +108,6 @@ GtLPosixFiles >> makeExecutableCommandOf: aFile [
 		executable: '/bin/chmod'
 		arguments: {'+x'.
 				(self nativePathOf: aFile)}
-]
-
-{ #category : 'commands' }
-GtLPosixFiles >> sha256CommandOf: aFile [
-	^ GtLCommand
-		executable: '/usr/bin/shasum'
-		arguments: {'-a'.
-				'256'.
-				(self nativePathOf: aFile)}
-]
-
-{ #category : 'reading' }
-GtLPosixFiles >> sha256Of: aFile [
-	"Through the system's tool, a short command; read in the image when the tool is not installed or answers nothing."
-
-	| aCommand theWords |
-	aCommand := self sha256CommandOf: aFile.
-	(self hasTool: aCommand executable) ifFalse: [ ^ super sha256Of: aFile ].
-	theWords := (self host processes query: aCommand) output substrings: ' '.
-	^ theWords ifEmpty: [ super sha256Of: aFile ] ifNotEmpty: [ theWords first ]
 ]
 
 { #category : 'commands' }

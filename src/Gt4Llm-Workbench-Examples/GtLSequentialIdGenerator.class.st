@@ -1,7 +1,7 @@
 "
 I am an id generator for examples that makes predictable ids from one counter.
 
-I stand for the {{gtClass:GtLIdGenerator}} of the workbench environment, which makes random and time-based ids. My conversation ids ({{gtMethod:GtLSequentialIdGenerator>>#newConversationId}}), launch ids (`run001`, {{gtMethod:GtLSequentialIdGenerator>>#newLaunchId}}) and short ids (`0001`, {{gtMethod:GtLSequentialIdGenerator>>#newShortId}}) count up, and a session's name suffix is a short id without the time ({{gtMethod:GtLSequentialIdGenerator>>#newSessionSuffixAt:}}). So an example can name the folders, runs and conversations it expects. I am the id generator of the examples' fake environment ({{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:host:}}), so every workbench example that names a session or a run depends on my order.
+I stand for the {{gtClass:GtLIdGenerator}} of the workbench system, which makes random and time-based ids. My conversation ids ({{gtMethod:GtLSequentialIdGenerator>>#newConversationId}}), launch ids (`run001`, {{gtMethod:GtLSequentialIdGenerator>>#newLaunchId}}) and short ids (`0001`, {{gtMethod:GtLSequentialIdGenerator>>#newShortId}}) count up, and a session's name suffix is a short id without the time ({{gtMethod:GtLSequentialIdGenerator>>#newSessionSuffixAt:}}). So an example can name the folders, runs and conversations it expects. I am the id generator of the examples' fake system ({{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:host:}}), so every workbench example that names a session or a run depends on my order.
 "
 Class {
 	#name : 'GtLSequentialIdGenerator',

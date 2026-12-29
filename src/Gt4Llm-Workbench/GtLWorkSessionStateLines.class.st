@@ -74,12 +74,16 @@ GtLWorkSessionStateLines >> journalOther: anEventName data: aDictionary [
 	"A line of no operation, written only while this workbench image may write. A line the lease refuses stops this image's operations; any other refusal is a write problem of the journal, shown in its Problems view."
 
 	workSession workbench mayWrite ifFalse: [ ^ nil ].
-	aDictionary at: 'vmSession' put: workSession environment vmSessionId.
-	^ [ workSession journal appendOther: anEventName time: workSession now data: aDictionary ]
+	aDictionary at: 'vmSession' put: workSession system vmSessionId.
+	^ [ workSession journal
+		appendOther: anEventName
+		time: workSession now
+		data: aDictionary ]
 		on: GtLJournalUnavailable
 		do: [ :anError | 
 			anError isLeaseRefusal
-				ifTrue: [ workSession operationTarget environment runner stopInFlightBecause: 'this image lost the lease: ' , anError messageText ].
+				ifTrue: [ workSession operationTarget environment runner
+						stopInFlightBecause: 'this image lost the lease: ' , anError messageText ].
 			anError return: nil ]
 ]
 
@@ -132,7 +136,7 @@ GtLWorkSessionStateLines >> observe: aStateKey [
 		to: aStateKey
 		unobservedSince: ((aLine notNil
 				and: [ ((aLine at: 'data') at: 'vmSession' ifAbsent: [ nil ])
-						~= workSession environment vmSessionId ])
+						~= workSession system vmSessionId ])
 				ifTrue: [ (aLine at: 'time' ifAbsent: [ nil ])
 						ifNotNil: [ :aTime | aTime isString ifTrue: [ aTime ] ] ])
 ]

@@ -18,15 +18,15 @@ GtLExampleUndoChangeAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleUndoChangeAction class >> parameters [
-	^ {GtLParameter named: #name kind: #string.
-		GtLParameter named: #blocker kind: #location}
+	^ {GtLActionParameter named: #name kind: #string.
+		GtLActionParameter named: #blocker kind: #location}
 ]
 
 { #category : 'running' }
-GtLExampleUndoChangeAction >> checkIn: aStep [
-	^ (aStep host exists: (self at: #blocker))
-		ifTrue: [ GtLCheck impossible: (self at: #name) , ' is locked' ]
-		ifFalse: [ GtLCheck needed: 'it was changed' ]
+GtLExampleUndoChangeAction >> checkIn: aContext [
+	^ (aContext host exists: (self at: #blocker))
+		ifTrue: [ GtLCheckResult impossible: (self at: #name) , ' is locked' ]
+		ifFalse: [ GtLCheckResult needed: 'it was changed' ]
 ]
 
 { #category : 'accessing' }
@@ -35,5 +35,6 @@ GtLExampleUndoChangeAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleUndoChangeAction >> performIn: aStep [
+GtLExampleUndoChangeAction >> performIn: aContext [
+	
 ]

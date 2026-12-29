@@ -82,30 +82,30 @@ GtLLocalBuildImageSource >> addProvisioningActionsTo: aPlan from: aFacts planner
 ]
 
 { #category : 'provisioning' }
-GtLLocalBuildImageSource >> buildFor: aWorkSession step: aStep [
+GtLLocalBuildImageSource >> buildFor: aWorkSession step: aContext [
 	"A downloaded installer is made executable first: the download does not keep the mode."
 
 	| anInstallation |
-	anInstallation := aWorkSession installationIn: aStep.
+	anInstallation := aWorkSession installationIn: aContext.
 	installerPath
-		ifNil: [ aStep
-				run: (aWorkSession environment host files
+		ifNil: [ aContext
+				run: (aWorkSession system host files
 						makeExecutableCommandOf: (self installerFileIn: aWorkSession workbench)) ].
-	aStep
+	aContext
 		runLongOrFail: (self installerCommandFor: aWorkSession into: anInstallation)
 		exitCodeFile: aWorkSession directory / 'logs' / 'local-build.exit'
 		timeout: timeout
-		progress: [ self reportStagesOf: aWorkSession on: aStep ]
-		failure: [ self reportStagesOf: aWorkSession on: aStep.
+		progress: [ self reportStagesOf: aWorkSession on: aContext ]
+		failure: [ self reportStagesOf: aWorkSession on: aContext.
 			'gt-installer local-build failed after: ' , (self lastStageOf: aWorkSession)
 				, ' (see logs/local-build.log)' ].
-	self reportStagesOf: aWorkSession on: aStep.
+	self reportStagesOf: aWorkSession on: aContext.
 	(anInstallation imageFile notNil
-		and: [ (anInstallation vmExecutableOn: aWorkSession environment host) exists ])
+		and: [ (anInstallation vmExecutableOn: aWorkSession system host) exists ])
 		ifFalse: [ self
 				error: 'gt-installer ended without an image and a VM in '
 						, anInstallation directory fullName ].
-	aStep
+	aContext
 		progress: (self stagesOf: aWorkSession) size
 		of: (self stagesOf: aWorkSession) size
 		unit: #stages
@@ -162,7 +162,7 @@ GtLLocalBuildImageSource >> freeBytesFor: aWorkbench [
 	"Measured once per source instance: validation runs on every keystroke of the form."
 
 	^ freeBytes
-		ifNil: [ freeBytes := aWorkbench environment host freeBytesAt: aWorkbench layout root ]
+		ifNil: [ freeBytes := aWorkbench system host freeBytesAt: aWorkbench layout root ]
 ]
 
 { #category : 'validation' }
@@ -231,7 +231,7 @@ GtLLocalBuildImageSource >> installerFileIn: aWorkbench [
 	^ installerPath
 		ifNil: [ aWorkbench layout downloadsDirectory
 				/ ('gt-installer-' , installerTag , '-'
-						, aWorkbench environment host layout installerTarget) ]
+						, aWorkbench system host layout installerTarget) ]
 		ifNotNil: [ aWorkbench layout fileAt: installerPath ]
 ]
 
@@ -249,7 +249,7 @@ GtLLocalBuildImageSource >> installerTag: aString [
 GtLLocalBuildImageSource >> installerUrlIn: aWorkbench [
 	^ 'https://github.com/feenkcom/gtoolkit-maestro-rs/releases/download/'
 		, installerTag , '/gt-installer-'
-		, aWorkbench environment host layout installerTarget
+		, aWorkbench system host layout installerTarget
 ]
 
 { #category : 'testing' }
@@ -311,31 +311,31 @@ GtLLocalBuildImageSource >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'provisioning' }
-GtLLocalBuildImageSource >> recordVersionOf: aWorkSession step: aStep [
+GtLLocalBuildImageSource >> recordVersionOf: aWorkSession step: aContext [
 	"In a Refresh or Update the swap replaces the parts the new build has of those it keeps from the image it replaces (pathsKeptFromTheImageReplacedBy:of:), its git repositories: the version reads them in that image."
 
 	| anInstallation theKept aVersion |
-	anInstallation := aWorkSession installationIn: aStep.
-	theKept := self pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession.
+	anInstallation := aWorkSession installationIn: aContext.
+	theKept := self pathsKeptFromTheImageReplacedBy: aContext of: aWorkSession.
 	aVersion := GtLInstallationVersion of: anInstallation directory.
 	theKept
 		ifNotEmpty: [ aVersion readKept: theKept from: aWorkSession installation directory ].
 	anInstallation
 		version: (aVersion versionWith: buildVersion);
 		commit: aVersion commit.
-	aStep message: buildVersion , ': ' , aVersion summary
+	aContext message: buildVersion , ': ' , aVersion summary
 ]
 
 { #category : 'progress' }
-GtLLocalBuildImageSource >> reportStagesOf: aWorkSession on: aStep [
+GtLLocalBuildImageSource >> reportStagesOf: aWorkSession on: aContext [
 	| theStages aRepositoryCount |
 	theStages := self stagesOf: aWorkSession.
 	theStages ifEmpty: [ ^ self ].
 	aRepositoryCount := (GtLInstallationVersion
-			of: (aWorkSession installationIn: aStep) directory) repositoryCount.
-	aStep
+			of: (aWorkSession installationIn: aContext) directory) repositoryCount.
+	aContext
 		message: theStages last , ' (' , aRepositoryCount printString , ' repositories cloned)'.
-	aStep
+	aContext
 		progress: theStages size
 		of: (self expectedStageCount max: theStages size)
 		unit: #stages

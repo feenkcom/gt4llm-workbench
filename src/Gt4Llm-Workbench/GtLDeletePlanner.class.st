@@ -1,9 +1,9 @@
 "
 I plan Delete: the folder of a work session whose image does not run goes to the trash and its row leaves the list, refusing to lose work that exists nowhere else.
 
-My kind is {{gtMethod:GtLOperationKind class>>#delete}}, destructive and shown with its plan first; it journals in the workbench target's journal, since the folder goes. My steps: a guard on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}, {{gtClass:GtLCheckDeletableAction}}), the work session's journal closed ({{gtClass:GtLCloseJournalAction}}), its Beacon files kept ({{gtClass:GtLKeepBeaconFilesAction}}), the move to the trash ({{gtClass:GtLMoveSessionToTrashAction}}, the commit point), then the clean-up of {{gtClass:GtLDeleteFinishPlanner}}. The rules and texts are those of {{gtClass:GtLWorkSessionDeletion}}.
+My kind is {{gtMethod:GtLOperationKind class>>#delete}}, destructive and shown with its plan first; it journals in the workbench target's journal, since the folder goes. My steps: a guard on fresh state, read when the step runs and not from the monitor's latest probe ({{gtClass:GtLCheckDeletableAction}}), the work session's Beacon files kept ({{gtClass:GtLKeepBeaconFilesAction}}), the move to the trash ({{gtClass:GtLMoveSessionToTrashAction}}, the commit point), then the clean-up of {{gtClass:GtLDeleteFinishPlanner}}. The rules and texts are those of {{gtClass:GtLWorkSessionDeletion}}.
 
-The work that would be lost (git work in repositories inside the folder, the image's own Epicea changes) is read once, when I plan, and is not a fact of the basis, since reading it scans repositories and the runner would read the basis again at admission. Instead my guard holds the loss the plan showed and, when it runs, refuses any loss the plan did not show; the move to the trash is marked as losing what the plan showed. So a caller that cannot confirm may run a Delete that loses nothing, and is refused, with the work it would lose, otherwise ({{gtMethod:GtLDeletePlanner>>#refusalWithoutConfirmationOf:}}).
+The work the Delete would lose (git work in repositories inside the folder, the image's own Epicea changes) is read once, when I plan. It is no fact of the plan's basis, because reading it scans repositories and the admission reads the basis again. Instead the plan shows that loss on the move, a person confirms it, and the guard, when it runs, refuses any loss the plan did not show. A caller that cannot confirm may run a Delete that loses nothing; one that would lose work is refused with that work ({{gtMethod:GtLDeletePlanner>>#refusalWithoutConfirmationOf:}}).
 "
 Class {
 	#name : 'GtLDeletePlanner',
@@ -15,7 +15,7 @@ Class {
 
 { #category : 'planning' }
 GtLDeletePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
-	"The work that would be lost is read here, once, when the plan is made: the guard refuses work it did not show, and the move is marked as losing what it showed. The Beacon files of the work session are kept before the move (no Beacon file is ever deleted)."
+	"The work that would be lost is read here, once, when the plan is made: the guard refuses work it did not show, and the move is marked as losing what it showed, of this work session. The Beacon files of the work session are kept before the move (no Beacon file is ever deleted)."
 
 	| aDeletion theLostWork aMove |
 	aDeletion := self deletionOf: aFacts.
@@ -23,7 +23,6 @@ GtLDeletePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 	(aPlan add: (GtLCheckDeletableAction showing: theLostWork))
 		role: #guard;
 		intent: aDeletion guardIntent.
-	(aPlan add: GtLCloseJournalAction new) intent: aDeletion journalCloseIntent.
 	aPlan add: GtLKeepBeaconFilesAction new.
 	aMove := aPlan
 			add: (GtLMoveSessionToTrashAction
@@ -32,7 +31,13 @@ GtLDeletePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 	aMove
 		beCommitPoint;
 		intent: (aDeletion moveIntentLosing: theLostWork).
-	theLostWork ifNotEmpty: [ aMove beLosingWork: ('; ' join: theLostWork) ].
+	theLostWork
+		ifNotEmpty: [ aMove
+				beLosing: (GtLLoss
+						what: ('; ' join: theLostWork)
+						of: aFacts target id
+						process: nil
+						text: ('; ' join: theLostWork)) ].
 	^ self
 		addStepsOf: (GtLDeleteFinishPlanner
 				withAgentFolder: self withAgentFolder

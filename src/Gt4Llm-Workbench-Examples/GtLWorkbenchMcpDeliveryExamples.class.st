@@ -29,11 +29,12 @@ GtLWorkbenchMcpDeliveryExamples >> aLaunchLeavesTheServerOfTheAgentImageToTheIma
 	| aWorkSession aFile aJson anOperation |
 	aWorkSession := self folderDeliveryPassesNoMcpFlagAndWritesTheFolder.
 	aFile := aWorkSession agentFolder directory / '.mcp.json'.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	(aJson at: 'mcpServers') removeKey: 'gtoolkit'.
-	(GtLAtomicFile on: aFile) writeJson: aJson.
+	GtLCanonicalJson write: aJson toFile: aFile.
 	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession launchAgent: 'Next task'.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Next task').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: ((self folderJsonOf: aWorkSession at: '.mcp.json') at: 'mcpServers') isEmpty.
@@ -41,16 +42,17 @@ GtLWorkbenchMcpDeliveryExamples >> aLaunchLeavesTheServerOfTheAgentImageToTheIma
 		assert: ((GtLWorkbenchExamples new prepareLaunchMessageOf: aWorkSession)
 				includesSubstring: 'the agent starts without the workbench''s configuration: the agent folder''s .mcp.json has no MCP server gtoolkit').
 	self
-		assert: aWorkSession rowProblems asArray
+		assert: aWorkSession problems notes asArray
 		equals: #('Agent configuration: the agent folder''s .mcp.json has no MCP server gtoolkit: the agent image did not write it').
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	(aJson at: 'mcpServers')
 		at: 'gtoolkit'
 		put: (GtLWorkbenchExamples new httpEntryAt: 'http://127.0.0.1:8399/').
-	(GtLAtomicFile on: aFile) writeJson: aJson.
-	self assert: aWorkSession rowProblems isEmpty.
+	GtLCanonicalJson write: aJson toFile: aFile.
+	self assert: aWorkSession problems notes isEmpty.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession launchAgent: 'Third task') isDone.
+	self
+		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Third task')) isDone.
 	self
 		assert: (((self folderJsonOf: aWorkSession at: '.mcp.json') at: 'mcpServers')
 				at: 'gtoolkit')
@@ -74,7 +76,8 @@ GtLWorkbenchMcpDeliveryExamples >> aLaunchStartsFromTheManifestOnDisk [
 	anOther
 		updateManifest: [ (anOther groupNamed: 'workers') writeSettingsEntries: {anEntry} ].
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession launchAgent: 'Next task') isDone.
+	self
+		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Next task')) isDone.
 	self
 		assert: (GtLAgentFolder directory: aWorkSession agentFolder directory) groupNames asSet
 		equals: {'workers'} asSet.
@@ -166,7 +169,8 @@ GtLWorkbenchMcpDeliveryExamples >> deliveryIsAChoiceOfTheMcpSection [
 		click: #'mcp-delivery-agentFolder'
 		in: aScripter.
 	self assert: aRequest mcpDelivery class equals: GtLFolderMcpDelivery.
-	self assert: (aForm mcpSummary endsWith: ' · The agent folder''s .mcp.json').
+	self
+		assert: ((aForm summaryOf: #mcp) endsWith: ' · The agent folder''s .mcp.json').
 	self
 		assert: (aScripter element query // #'mcp-delivery-agentFolder') anyOne isActivated.
 	self
@@ -198,7 +202,7 @@ GtLWorkbenchMcpDeliveryExamples >> deliveryTheWorkbenchDoesNotOfferIsRefused [
 		equals: 'no MCP delivery is offered as exampleClient: choose one of strictRunFile, runFile, agentFolder'.
 	self assert: aRequest mcpDelivery class equals: GtLStrictRunMcpDelivery.
 	anOfferingRequest := GtLWorkbenchExamples new request.
-	anOfferingRequest workbench
+	anOfferingRequest workbench system
 		exampleFormChoiceClasses: {GtLExampleClientMcpDelivery}.
 	self
 		assert: (anOfferingRequest useMcpDeliveryChoice: #exampleClient) lastRefusal isNil.
@@ -211,7 +215,7 @@ GtLWorkbenchMcpDeliveryExamples >> deliveryTheWorkbenchDoesNotOfferIsRefused [
 { #category : 'examples' }
 GtLWorkbenchMcpDeliveryExamples >> eachOfferedDeliveryIsTakenAndNoOther [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.3 for each agent and launch mode the MCP deliveries the form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones useMcpDeliveryChoice: takes, and the request names its delivery as the offer does: Claude Code and Codex are offered the same deliveries in both launch modes'>
+	<gtLRequirement: 'agent-workbench/request-15.3 for each agent and run mode the MCP deliveries the form offers (offeredChoicesOf: #mcpDelivery) are exactly the ones useMcpDeliveryChoice: takes, and the request names its delivery as the offer does: Claude Code and Codex are offered the same deliveries in both run modes'>
 	| aWorkbench aNewRequest theCandidates theRows |
 	aWorkbench := GtLWorkbenchCodexAcpExamples new acpWorkbench.
 	aNewRequest := [ :aSelector | 
@@ -227,7 +231,7 @@ GtLWorkbenchMcpDeliveryExamples >> eachOfferedDeliveryIsTakenAndNoOther [
 			theOffered := (aRequest offeredChoicesOf: #mcpDelivery) asArray.
 			self
 				assert: ((theOffered collect: [ :each | each key ])
-						includes: (aRequest spec agentKind mcpDeliveryChoiceIn: aRequest spec launchMode)).
+						includes: (aRequest spec agentKind mcpDeliveryChoiceIn: aRequest spec runMode)).
 			theRows
 				at: aSelector
 				put: {theOffered collect: [ :each | each key ].
@@ -319,7 +323,7 @@ GtLWorkbenchMcpDeliveryExamples >> folderDeliveryLeavesNothingInTheUsersFolderAf
 	self assert: aWorkSession stopImage isDone.
 	self assert: aWorkSession delete isDone.
 	self
-		assert: (GtLAtomicFile on: aFolder / '.mcp.json') readJson
+		assert: (GtLCanonicalJson readFile: aFolder / '.mcp.json')
 		equals: (anExamples mcpJsonWith: 'docs' at: anOwnServer).
 	self assert: (aFolder / '.claude' / 'settings.local.json') exists not.
 	self assert: (aFolder / '.gtl-workbench.json') exists not.
@@ -365,7 +369,8 @@ GtLWorkbenchMcpDeliveryExamples >> folderDeliveryThroughAcpSendsNoServers [
 	self assert: (aRequest useMcpDeliveryChoice: #agentFolder) lastRefusal isNil.
 	aWorkSession := self create: aRequest.
 	aJson := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 					contents.
 	self assert: (aJson at: 'mcpServers') isEmpty.
 	self
@@ -374,7 +379,8 @@ GtLWorkbenchMcpDeliveryExamples >> folderDeliveryThroughAcpSendsNoServers [
 	aRequest := anAcp acpRequestIn: aWorkbench.
 	aWorkSession := self create: aRequest.
 	aJson := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 					contents.
 	self
 		assert: ((aJson at: 'mcpServers') collect: [ :each | each at: 'name' ]) asArray
@@ -400,18 +406,19 @@ GtLWorkbenchMcpDeliveryExamples >> folderDeliveryWritesTheRunsOtherServersAgainA
 						yourself)) lastRefusal isNil.
 	aWorkSession := self create: aRequest.
 	aFile := aWorkSession agentFolder directory / '.mcp.json'.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	(aJson at: 'mcpServers') removeKey: 'docs'.
-	(GtLAtomicFile on: aFile) writeJson: aJson.
-	aLocal := aWorkSession agentFolder directory / '.claude' / 'settings.local.json'.
-	aJson := (GtLAtomicFile on: aLocal) readJson.
+	GtLCanonicalJson write: aJson toFile: aFile.
+	aLocal := aWorkSession agentFolder directory / '.claude'
+			/ 'settings.local.json'.
+	aJson := GtLCanonicalJson readFile: aLocal.
 	aJson at: 'enabledMcpjsonServers' put: #('gtoolkit').
-	(GtLAtomicFile on: aLocal) writeJson: aJson.
+	GtLCanonicalJson write: aJson toFile: aLocal.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession launchAgent: 'Next task') isDone.
 	self
-		assert: (((self folderJsonOf: aWorkSession at: '.mcp.json') at: 'mcpServers')
-				at: 'docs')
+		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Next task')) isDone.
+	self
+		assert: (((self folderJsonOf: aWorkSession at: '.mcp.json') at: 'mcpServers') at: 'docs')
 		equals: (GtLWorkbenchExamples new httpEntryAt: 'https://docs.example.com/mcp').
 	self
 		assert: ((self folderJsonOf: aWorkSession at: '.claude/settings.local.json')
@@ -439,9 +446,8 @@ GtLWorkbenchMcpDeliveryExamples >> folderDeliveryWritesTheRunsOtherServersAgainA
 
 { #category : 'fixtures' }
 GtLWorkbenchMcpDeliveryExamples >> folderJsonOf: aWorkSession at: aRelativePath [
-	^ (GtLAtomicFile
-		on: (aWorkSession agentFolder directory resolveString: aRelativePath))
-		readJson
+	^ GtLCanonicalJson
+		readFile: (aWorkSession agentFolder directory resolveString: aRelativePath)
 ]
 
 { #category : 'examples' }
@@ -497,8 +503,8 @@ GtLWorkbenchMcpDeliveryExamples >> headersHelperReachesTheMcpConfiguration [
 	self assert: (aRequest addMcpServerConfiguration: aServer) lastRefusal isNil.
 	self assert: aRequest validate isEmpty.
 	aWorkSession := self create: aRequest.
-	anEntry := ((GtLAtomicFile
-			on: (aWorkSession mcpConfigurationFileOf: aWorkSession currentRun)) readJson
+	anEntry := ((GtLCanonicalJson
+			readFile: (aWorkSession mcpConfigurationFileOf: aWorkSession agent currentRun))
 			at: 'mcpServers') at: 'entra'.
 	self
 		assert: (anEntry at: 'headersHelper')
@@ -518,7 +524,7 @@ GtLWorkbenchMcpDeliveryExamples >> requestIn: aWorkbench delivery: aChoice [
 { #category : 'examples' }
 GtLWorkbenchMcpDeliveryExamples >> runDeliveryOmitsStrict [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 the run file without strict: --mcp-config only, so the folder''s, the user''s and the sub-agents'' servers load too; the choice is persisted by its type'>
+	<gtLRequirement: 'agent-workbench/request-9.3 the run file without strict: --mcp-config only, so the folder''s, the user''s and the subagents'' servers load too; the choice is persisted by its type'>
 	| aKind aRecord aLine |
 	aKind := GtLClaudeCodeAgentKind new
 			mcpDelivery: GtLRunMcpDelivery new;
@@ -544,7 +550,7 @@ GtLWorkbenchMcpDeliveryExamples >> runDeliveryOmitsStrict [
 { #category : 'examples' }
 GtLWorkbenchMcpDeliveryExamples >> strictDeliveryIsTheDefaultOfOlderSpecs [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 the record of a Claude agent kind as the workbench wrote it before MCP deliveries (c4b) reads as the strict run file: --mcp-config <run file> --strict-mcp-config; written back it is the same record, so the configuration digest of an earlier agent folder still matches'>
+	<gtLRequirement: 'agent-workbench/request-9.3 the record of a Claude agent kind as the workbench wrote it before MCP deliveries (c4b) reads as the strict run file: --mcp-config <run file> --strict-mcp-config; written back it is the same record, so its configuration digest (canonical, GtLCanonicalJson) still matches'>
 	| aRecord aKind aLine |
 	aRecord := (NeoJSONReader
 			on: '{"type":"claudeCode","executable":"claude","settings":{"model":null,"contextSize":"modelDefault","effort":null,"ultracode":false,"permissionMode":"auto","language":"English"},"setup":{"type":"bedrock","configDirectory":null,"awsProfile":null,"awsRegion":null,"modelIds":{},"awsAuthRefresh":null,"settingsFile":".claude/settings.local.json"}}'
@@ -555,11 +561,10 @@ GtLWorkbenchMcpDeliveryExamples >> strictDeliveryIsTheDefaultOfOlderSpecs [
 	self assert: aKind mcpDelivery class equals: GtLStrictRunMcpDelivery.
 	self assert: aKind asSpecDictionary equals: aRecord.
 	self
-		assert: (GtLAtomicFile
-				digestOf: (GtLAtomicFile
-						jsonStringOf: {aKind asSpecDictionary.
-								#()}))
-		equals: 'd9a8adcf307495ff'.
+		assert: (GtLCanonicalJson
+				digestOf: {aKind asSpecDictionary.
+						#()})
+		equals: 'cfd6a75bf075260b'.
 	aLine := aKind
 			freshCommandLineWithMcpConfiguration: FileSystem memory / 'mcp-run001.json'
 			prompt: nil
@@ -593,8 +598,9 @@ GtLWorkbenchMcpDeliveryExamples >> twoWorkSessionsOnOneFolderNeedServerNamesWith
 	self assert: aRequest validate isEmpty.
 	aSecond := self create: aRequest.
 	self assert: aFirst stopAgent isDone.
-	self assert: (aFirst launchAgent: 'Next task') isDone.
-	theServers := (GtLAtomicFile on: aFolder / '.mcp.json') readJson
+	self
+		assert: (aFirst launch: (GtLAgentLaunch newConversationWith: 'Next task')) isDone.
+	theServers := (GtLCanonicalJson readFile: aFolder / '.mcp.json')
 			at: 'mcpServers'.
 	self
 		assert: theServers
@@ -610,11 +616,11 @@ GtLWorkbenchMcpDeliveryExamples >> twoWorkSessionsOnOneFolderNeedServerNamesWith
 	self assert: aSecond stopImage isDone.
 	self assert: aSecond delete isDone.
 	self
-		assert: ((GtLAtomicFile on: aFolder / '.mcp.json') readJson at: 'mcpServers') keys
+		assert: ((GtLCanonicalJson readFile: aFolder / '.mcp.json') at: 'mcpServers') keys
 				asArray
 		equals: #('gtoolkit').
 	self
-		assert: ((GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json') readJson
+		assert: ((GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.local.json')
 				at: 'enabledMcpjsonServers') asArray
 		equals: #('gtoolkit').
 	^ aFirst

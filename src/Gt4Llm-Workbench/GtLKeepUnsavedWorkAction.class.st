@@ -28,8 +28,8 @@ GtLKeepUnsavedWorkAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLKeepUnsavedWorkAction class >> parameters [
-	^ {GtLParameter named: #file kind: #string.
-		GtLParameter named: #ownChanges kind: #string}
+	^ {GtLActionParameter named: #file kind: #string.
+		GtLActionParameter named: #ownChanges kind: #string}
 ]
 
 { #category : 'accessing' }
@@ -46,8 +46,8 @@ GtLKeepUnsavedWorkAction >> label [
 ]
 
 { #category : 'running' }
-GtLKeepUnsavedWorkAction >> performIn: aStep [
+GtLKeepUnsavedWorkAction >> performIn: aContext [
 	^ (GtLUnsavedWork
-		workSession: (self workSessionIn: aStep)
-		fileNamed: (self at: #file)) carry: aStep
+		workSession: (self workSessionIn: aContext)
+		fileNamed: (self at: #file)) carry: aContext
 ]

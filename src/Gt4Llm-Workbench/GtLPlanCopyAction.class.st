@@ -1,7 +1,7 @@
 "
 I am the step of a copy of an installation that decides which entries are copied and which are linked.
 
-I run on fresh state, read when I run and not the monitor's facts: the copy is refused when an image runs from the source at that moment, and the installation folder is emptied first, so a Retry or Refresh replaces a partial copy ({{gtMethod:GtLCopyInstallationImageSource>>#planCopyFor:step:}}, which follows the copy plan, {{gtClass:GtLCopyPlan}}). In a Refresh or Update the parts kept from the image it replaces are left out. My output entries (each a path relative to the installation and its kind) are read by the copy ({{gtClass:GtLCopyEntriesAction}}) and by the links ({{gtClass:GtLLinkSharedEntriesAction}}), so all three steps act on one decision. My persisted type is installation.planCopy.
+I run on fresh state, read when I run and not the monitor's latest probe: the copy is refused when an image runs from the source at that moment, and the installation folder is emptied first, so a Retry or Refresh replaces a partial copy ({{gtMethod:GtLCopyInstallationImageSource>>#planCopyFor:step:}}, which follows the copy plan, {{gtClass:GtLCopyPlan}}). In a Refresh or Update the parts kept from the image it replaces are left out. My output entries (each a path relative to the installation and its kind) are read by the copy ({{gtClass:GtLCopyEntriesAction}}) and by the links ({{gtClass:GtLLinkSharedEntriesAction}}), so all three steps act on one decision. My persisted type is installation.planCopy.
 "
 Class {
 	#name : 'GtLPlanCopyAction',
@@ -32,12 +32,12 @@ GtLPlanCopyAction >> intent [
 ]
 
 { #category : 'running' }
-GtLPlanCopyAction >> performIn: aStep [
+GtLPlanCopyAction >> performIn: aContext [
 	| theEntries |
-	theEntries := (self imageSource)
-			planCopyFor: (self workSessionIn: aStep)
-			step: aStep.
-	aStep
+	theEntries := self imageSource
+			planCopyFor: (self workSessionIn: aContext)
+			step: aContext.
+	aContext
 		output: 'entries'
 		put: (theEntries
 				collect: [ :each | 

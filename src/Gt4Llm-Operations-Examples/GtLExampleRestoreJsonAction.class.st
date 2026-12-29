@@ -23,22 +23,24 @@ GtLExampleRestoreJsonAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleRestoreJsonAction class >> parameters [
-	^ {GtLParameter named: #file kind: #location.
-		GtLParameter named: #contents kind: #json.
-		GtLParameter named: #written kind: #string}
+	^ {GtLActionParameter named: #file kind: #location.
+		GtLActionParameter named: #contents kind: #json.
+		GtLActionParameter named: #written kind: #string}
 ]
 
 { #category : 'running' }
-GtLExampleRestoreJsonAction >> checkIn: aStep [
+GtLExampleRestoreJsonAction >> checkIn: aContext [
 	| aCurrent |
-	aCurrent := aStep host readJson: (aStep fileAt: (self at: #file)).
+	aCurrent := aContext host readJson: (aContext fileAt: (self at: #file)).
 	(aCurrent notNil
-		and: [ (GtLJson write: aCurrent) = (GtLJson write: (self at: #contents)) ])
-		ifTrue: [ ^ GtLCheck satisfied: 'it holds the earlier contents' ].
-	(aCurrent notNil and: [ (GtLJson digestOf: aCurrent) = (self at: #written) ])
-		ifFalse: [ ^ GtLCheck
+		and: [ (GtLCanonicalJson lineOf: aCurrent)
+				= (GtLCanonicalJson lineOf: (self at: #contents)) ])
+		ifTrue: [ ^ GtLCheckResult satisfied: 'it holds the earlier contents' ].
+	(aCurrent notNil
+		and: [ (GtLCanonicalJson digestOf: aCurrent) = (self at: #written) ])
+		ifFalse: [ ^ GtLCheckResult
 				satisfied: (self at: #file) printString , ' was changed since by another operation: kept' ].
-	^ GtLCheck needed: 'it holds what the undone write wrote'
+	^ GtLCheckResult needed: 'it holds what the undone write wrote'
 ]
 
 { #category : 'accessing' }
@@ -47,6 +49,8 @@ GtLExampleRestoreJsonAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleRestoreJsonAction >> performIn: aStep [
-	aStep host writeJson: (self at: #contents) to: (aStep fileAt: (self at: #file))
+GtLExampleRestoreJsonAction >> performIn: aContext [
+	aContext host
+		writeJson: (self at: #contents)
+		to: (aContext fileAt: (self at: #file))
 ]

@@ -1,7 +1,7 @@
 "
 I plan Stop without saving: the agent image quits without saving, and its own work since its latest start is kept for its next start.
 
-My kind is {{gtMethod:GtLOperationKind class>>#stopImageWithoutSaving}}, shown with its plan first. After the lifecycle hooks' actions before the stop come the quit, the wait for the exit and the keeping of the work, as {{gtClass:GtLEndImagePlanner}} plans them. Everything else that changed in the image since its latest save is lost, and the plan says so.
+My kind is {{gtMethod:GtLOperationKind class>>#stopWithoutSaving}}, shown with its plan first. After the lifecycle hooks' actions before the stop come the quit, the wait for the exit and the keeping of the work, as {{gtClass:GtLEndImagePlanner}} plans them. Everything else that changed in the image since its latest save is lost, and the plan says so.
 "
 Class {
 	#name : 'GtLStopWithoutSavingPlanner',
@@ -27,5 +27,5 @@ GtLStopWithoutSavingPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 
 { #category : 'accessing' }
 GtLStopWithoutSavingPlanner >> kindKey [
-	^ #stopImageWithoutSaving
+	^ #stopWithoutSaving
 ]

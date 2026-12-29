@@ -4,8 +4,8 @@ I am `startup.st` of a work session's folder, the script an agent image runs at 
 {{gtMethod:GtLStartupScript>>#write}} makes sure the bootstrap export exists ({{gtClass:GtLBootstrapExport}}) and writes the script, which then, in the agent image:
 - asks the spec's code policy whether the image loads the workbench image's workbench packages or keeps its own, and refuses with the policy's own text when the policy says so ({{gtMethod:GtLStartupScript>>#codePolicySource}}); the other bootstrap packages, of client steps and writers, are loaded only where the image lacks them;
 - leaves out an optional agent-image package whose classes the image lacks, such as Gt4Llm-Operations-Beacon in an image without Beacon ({{gtMethod:GtLStartupScript>>#optionalPackagesSource}});
-- loads the packages with one loader, so a class that moved between them keeps its instances, and empties a former workbench package the image still has;
-- runs the startup steps of the descriptor ({{gtMethod:GtLStartupRun class>>#runFromDescriptorFile:heartbeatPeriod:}}); any error, a refusal too, writes a failed status ({{gtMethod:GtLStartupScript>>#failureHandlerTemplate}}).
+- loads the packages with one loader, so a class that moved between them keeps its instances;
+- runs the startup steps of the descriptor ({{gtMethod:GtLAgentImageStartup class>>#runFromDescriptorFile:heartbeatPeriod:}}); any error, a refusal too, writes a failed status ({{gtMethod:GtLStartupScript>>#failureHandlerTemplate}}).
 
 The step that writes me is {{gtClass:GtLWriteStartupScriptAction}}; my Script view shows the script once it is written.
 "
@@ -28,12 +28,12 @@ GtLStartupScript class >> workSession: aWorkSession [
 
 { #category : 'accessing' }
 GtLStartupScript >> codePolicySource [
-	"The source of the block the startup script evaluates with the image's GtLStartupRun class (or nil) and a test of whether the image has a package: it answers the names of the bootstrap packages to load, all of them, or, when the image keeps its workbench code, the client packages it lacks. A refusal fails with the text of the policy's refusalTextSource. It is plain code that an image without the workbench runs; the fake processes service evaluates it from the written script."
+	"The source of the block the startup script evaluates with the image's GtLAgentImageStartup class (or nil) and a test of whether the image has a package: it answers the names of the bootstrap packages to load, all of them, or, when the image keeps its workbench code, the client packages it lacks. A refusal fails with the text of the policy's refusalTextSource. It is plain code that an image without the workbench runs; the fake processes service evaluates it from the written script."
 
 	| theNames theWorkbenchNames theCodePolicy |
 	theNames := export packageNames asArray.
 	theWorkbenchNames := theNames
-			select: [ :each | self workbenchPackageNames includes: each ].
+			select: [ :each | GtLWorkbenchPackages packageNames includes: each ].
 	theCodePolicy := workSession spec codePolicy.
 	^ '[ :theImagesRunClass :hasPackage | | aDecision |
 	aDecision := ' , (theCodePolicy loadDecisionSourceWithDigest: export digest)
@@ -52,7 +52,7 @@ GtLStartupScript >> codePolicySource [
 { #category : 'accessing' }
 GtLStartupScript >> contents [
 	| aHost |
-	aHost := workSession environment host.
+	aHost := workSession system host.
 	workSession spec codePolicy isResolved
 		ifFalse: [ ^ self
 				error: 'the code policy is not known: ' , workSession spec codePolicy problem ].
@@ -63,10 +63,8 @@ GtLStartupScript >> contents [
 				at: 'digest' put: export digest;
 				at: 'codePolicy' put: self codePolicySource;
 				at: 'optionalPackages' put: self optionalPackagesSource;
-				at: 'agentImagePackage' put: GtLStartupRun package name asString;
-				at: 'formerPackages'
-					put: GtLWorkbenchPackages formerPackageNames printString;
-				at: 'protocolVersion' put: GtLImageStatus protocolVersion printString;
+				at: 'agentImagePackage' put: GtLAgentImageStartup package name asString;
+				at: 'protocolVersion' put: GtLStartupStatus protocolVersion printString;
 				at: 'currentProcessId' put: aHost processes currentProcessIdSource;
 				at: 'heartbeatSeconds'
 					put: workSession workbench settings heartbeatPeriod asSeconds printString;
@@ -74,7 +72,7 @@ GtLStartupScript >> contents [
 					put: (aHost nativePathOf: (workSession fileNamed: GtLWorkSessionDescriptor fileName))
 							printString;
 				at: 'statusFile'
-					put: (aHost nativePathOf: (workSession fileNamed: GtLImageStatus fileName))
+					put: (aHost nativePathOf: (workSession fileNamed: GtLStartupStatus fileName))
 							printString;
 				yourself)
 ]
@@ -150,8 +148,8 @@ GtLStartupScript >> setWorkSession: aWorkSession [
 	export := GtLBootstrapExport
 			packageNames: aWorkSession spec bootstrapPackages
 			exportsDirectory: aWorkSession workbench layout exportsDirectory
-			exporter: aWorkSession environment packageExporter
-			host: aWorkSession environment host
+			exporter: aWorkSession system packageExporter
+			host: aWorkSession system host
 ]
 
 { #category : 'accessing' }
@@ -162,7 +160,7 @@ GtLStartupScript >> template [
 [ | codeDirectory thePackagesToLoad |
 codeDirectory := {codeDirectory} asFileReference.
 thePackagesToLoad := {codePolicy}
-	value: (Smalltalk at: #GtLStartupRun ifAbsent: [ nil ])
+	value: (Smalltalk at: #GtLAgentImageStartup ifAbsent: [ nil ])
 	value: [ :aName | (aName asPackageIfAbsent: [ nil ]) notNil ].
 thePackagesToLoad := {optionalPackages}
 	value: thePackagesToLoad
@@ -172,36 +170,23 @@ thePackagesToLoad ifNotEmpty: [
 	aLoader := MCMultiPackageLoader new.
 	thePackagesToLoad do: [ :aName |
 		aLoader updatePackage: (MCPackage named: aName) withSnapshot: (TonelReader on: codeDirectory fileName: aName) snapshot ].
-	(thePackagesToLoad includes: ''{agentImagePackage}'') ifTrue: [
-		{formerPackages} do: [ :aName |
-			(aName asPackageIfAbsent: [ nil ]) ifNotNil: [
-				aLoader updatePackage: (MCPackage named: aName) withSnapshot: MCSnapshot empty ] ] ].
 	[ aLoader load ] on: Warning do: [ :aWarning | aWarning resume ].
 	(Pragma respondsTo: #pragmaCache) ifTrue: [
 		Pragma pragmaCache do: [ :thePragmas |
 			(thePragmas select: [ :each | each methodClass instanceSide isObsolete ])
 				do: [ :each | thePragmas remove: each ] ] ] ].
 (thePackagesToLoad includes: ''{agentImagePackage}'')
-	ifTrue: [ (Smalltalk at: #GtLStartupRun) loadedCodeDigest: ''{digest}'' ].
-(Smalltalk at: #GtLStartupRun) runFromDescriptorFile: {descriptor} asFileReference heartbeatPeriod: {heartbeatSeconds} seconds ]
+	ifTrue: [ (Smalltalk at: #GtLAgentImageStartup) loadedCodeDigest: ''{digest}'' ].
+(Smalltalk at: #GtLAgentImageStartup) runFromDescriptorFile: {descriptor} asFileReference heartbeatPeriod: {heartbeatSeconds} seconds ]
 	on: Error
 	do: ' , self failureHandlerTemplate
 		, '
 '
 ]
 
-{ #category : 'accessing' }
-GtLStartupScript >> workbenchPackageNames [
-	"The workbench's own packages, the baseline's and the former ones (GtLWorkbenchPackages): they follow the code policy; the other bootstrap packages (of client steps and writers) are loaded where the image lacks them."
-
-	^ GtLWorkbenchPackages workbenchPackageNames
-]
-
 { #category : 'writing' }
 GtLStartupScript >> write [
 	export ensureExported.
-	workSession environment host
-		write: self contents withUnixLineEndings
-		to: self file.
+	workSession system host write: self contents withUnixLineEndings to: self file.
 	^ self file
 ]

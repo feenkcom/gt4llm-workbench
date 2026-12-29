@@ -34,12 +34,13 @@ GtLWorkbenchResilienceExamples >> aProbeStoppedByItsTimeoutIsNotTerminatedAgainW
 	aWorkSession := self workSessionWhoseProbeIsHeldInItsLock.
 	aMonitor := aWorkSession workbench monitor.
 	aChannel := aWorkSession imageController controlChannel.
-	aScheduler := aWorkSession environment scheduler.
+	aScheduler := aWorkSession system scheduler.
 	aProbe := aScheduler processes last.
-	aTick := aScheduler
+	aTick := (aScheduler
 			newProcessFor: [ aMonitor stopProbesOlderThan: 0 seconds ]
-			named: 'GtL example monitor tick'
-			priority: Processor activePriority.
+			named: 'GtL example monitor tick')
+			priority: Processor activePriority;
+			yourself.
 	aTick resume.
 	self assert: (aChannel closeUnwinding waitTimeoutMilliseconds: 3000) not.
 	aMonitor stopProbesOlderThan: 0 seconds.
@@ -50,7 +51,7 @@ GtLWorkbenchResilienceExamples >> aProbeStoppedByItsTimeoutIsNotTerminatedAgainW
 	self assert: (self isLocked: aWorkSession).
 	aChannel releaseTheClose.
 	self
-		assert: (GtLWaiter new
+		assert: (GtLConditionPoller new
 				waitUntil: [ aProbe isTerminated and: [ aTick isTerminated ] ]
 				timeout: 3 seconds).
 	self assert: aChannel isClosedAfterRelease.
@@ -61,6 +62,26 @@ GtLWorkbenchResilienceExamples >> aProbeStoppedByItsTimeoutIsNotTerminatedAgainW
 		equals: 1.
 	self assert: aScheduler errorRecorder errors isEmpty.
 	^ aWorkSession
+]
+
+{ #category : 'examples - channel' }
+GtLWorkbenchResilienceExamples >> aRemoteCallThatHangsTimesOut [
+	"A call to an image that does not answer ends after the channel's timeout as a timed-out result: the call is interrupted where it waits, and the channel stays usable."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.9 a remote call that hangs does not keep the workbench image longer than the channel''s timeout: it answers a timed-out result'>
+	| aWorkSession aChannel aProcess aResult aDuration |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aChannel := aWorkSession imageController controlChannel.
+	aProcess := aWorkSession system host processes processes
+			detect: [ :each | each identity isSameProcessAs: aWorkSession imageController identity ].
+	aProcess beHanging.
+	aDuration := Time millisecondsToRun: [ aResult := aChannel evaluate: '3 + 4' ].
+	self assert: aResult isTimedOut.
+	self assert: aDuration < 5000.
+	self assert: (aChannel evaluations includes: '3 + 4') not.
+	self assert: aChannel isConnected.
+	^ aResult
 ]
 
 { #category : 'examples' }
@@ -78,7 +99,8 @@ GtLWorkbenchResilienceExamples >> aSecondInterruptReadsItsOwnReportNotTheEarlier
 	aWatchdog := self
 			watchdogAnsweringTheInterruptOf: aWorkSession
 			reporting: aSecondProcess.
-	anOperation := [ aWorkSession interruptImage ] ensure: [ GtLOperation terminateProcess: aWatchdog ].
+	anOperation := [ aWorkSession interruptImage ]
+			ensure: [ GtLProcessTerminator terminate: aWatchdog ].
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: aWorkSession interruptedProcess summaryText
@@ -99,7 +121,7 @@ GtLWorkbenchResilienceExamples >> aStoppedMonitorLeavesNoWorkSessionLockHeld [
 	aWorkSession := self workSessionWhoseProbeIsHeldInItsLock.
 	aMonitor := aWorkSession workbench monitor.
 	aChannel := aWorkSession imageController controlChannel.
-	aScheduler := aWorkSession environment scheduler.
+	aScheduler := aWorkSession system scheduler.
 	aProbe := aScheduler processes last.
 	aChannel releaseTheClose.
 	self assert: (self stopsWithinThreeSeconds: aMonitor).
@@ -120,7 +142,7 @@ GtLWorkbenchResilienceExamples >> busyImageIsNeverConnectedToWhileItDoesNotRespo
 	| aWorkSession aMonitor aProbe thePorts |
 	aWorkSession := self busyImageIsUnresponsiveWithWhatKeepsItBusy.
 	aMonitor := aWorkSession workbench monitor.
-	aProbe := aWorkSession environment portProbe.
+	aProbe := aWorkSession system portProbe.
 	thePorts := aWorkSession services collect: [ :each | each port ].
 	aProbe connections removeAll.
 	3
@@ -173,7 +195,7 @@ GtLWorkbenchResilienceExamples >> cancelDuringTheSaveReadsCancelledAndLeavesTheI
 	<gtLRequirement: 'agent-workbench/rule-7 a cancel during the save reads cancelled'>
 	| aWorkSession aProcessService aStop |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #savesSlowly.
 	aStop := (aWorkSession menuItems detect: [ :each | each kind key = #stopImage ])
 			plan.
@@ -185,9 +207,9 @@ GtLWorkbenchResilienceExamples >> cancelDuringTheSaveReadsCancelledAndLeavesTheI
 	aWorkSession submit: aStop.
 	self assert: aStop isCancelled.
 	self
-		assert: aStop result
+		assert: aStop reason
 		equals: 'cancelled while the image saves: it is not killed, and it quits when its save ends'.
-	self assert: (aWorkSession imageIdentity isAliveIn: aProcessService).
+	self assert: (aWorkSession imageController identity isAliveIn: aProcessService).
 	^ aStop
 ]
 
@@ -249,12 +271,12 @@ GtLWorkbenchResilienceExamples >> crashedImageLetsGoOfItsChannel [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aChannel := aWorkSession imageController controlChannel.
 	self assert: aChannel isConnected.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
-	self assert: aWorkSession facts crash notNil.
+	self assert: aWorkSession latestProbe crash notNil.
 	self assert: aWorkSession imageController controlChannel isNil.
 	self assert: aChannel isConnected not.
-	^ aWorkSession facts
+	^ aWorkSession latestProbe
 ]
 
 { #category : 'examples' }
@@ -270,7 +292,7 @@ GtLWorkbenchResilienceExamples >> crashedImageSaysWhyOnItsRowAndInTheJournal [
 				lf;
 				nextPutAll: 'Error: Not enough space for external objects, set a larger size at startup!';
 				lf ].
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	aWorkSession workbench monitor probeAll.
 	aReason := 'the image ended while no operation stopped it: Error: Not enough space for external objects, set a larger size at startup! (PharoDebug.log)'.
@@ -284,7 +306,7 @@ GtLWorkbenchResilienceExamples >> crashedImageSaysWhyOnItsRowAndInTheJournal [
 			select: [ :each | (each at: 'event') = 'crash' ].
 	self assert: theCrashLines size equals: 1.
 	self assert: ((theCrashLines first at: 'data') at: 'summary') equals: aReason.
-	^ aWorkSession facts crash
+	^ aWorkSession latestProbe crash
 ]
 
 { #category : 'examples' }
@@ -294,6 +316,7 @@ GtLWorkbenchResilienceExamples >> detachedProcessInheritsNoDescriptorOfTheWorkbe
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-11 an agent image inherits none of the workbench image''s open descriptors'>
 	| aLog aCommand theDescriptors |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
 	aLog := FileReference newTempFilePrefix: 'gtl-descriptors-' suffix: '.txt'.
 	aCommand := (GtLCommand executable: '/bin/ls' arguments: #('/dev/fd'))
 			logFile: aLog;
@@ -323,7 +346,7 @@ GtLWorkbenchResilienceExamples >> freshPulseKeepsTheImageRunning [
 		for: aWorkSession.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
-	self assert: aWorkSession facts pulse notNil.
+	self assert: aWorkSession latestProbe pulse notNil.
 	^ aWorkSession
 ]
 
@@ -333,23 +356,22 @@ GtLWorkbenchResilienceExamples >> imageThatQuitsByItselfIsNotACrash [
 	<gtLRequirement: 'agent-workbench/request-4.1.3 an image that quits by itself (its window''s Quit, or the agent''s snapshot:andQuit:) wrote quitting into its status file: its row says it quit by itself, and the journal gets a quitByItself line, not a crash'>
 	| aWorkSession aStatus theEvents |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		beQuitting;
 		writeToDirectory: aWorkSession directory.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	aWorkSession workbench monitor probeAll.
 	self
 		assert: aWorkSession status reason
 		equals: 'the image quit by itself; the agent run is alive'.
-	theEvents := aWorkSession journal lines
-			collect: [ :each | each at: 'event' ].
+	theEvents := aWorkSession journal lines collect: [ :each | each at: 'event' ].
 	self assert: (theEvents includes: 'crash') not.
 	self
 		assert: (theEvents select: [ :each | each = 'quitByItself' ]) size
 		equals: 1.
-	^ aWorkSession facts crash
+	^ aWorkSession latestProbe crash
 ]
 
 { #category : 'examples - interrupt' }
@@ -361,9 +383,10 @@ GtLWorkbenchResilienceExamples >> interruptOfAnUnresponsiveImageShowsTheSuspende
 	| aWorkSession aWatchdog anOperation |
 	aWorkSession := self busyImageIsUnresponsiveWithWhatKeepsItBusy.
 	self assert: (aWorkSession status allows: #interruptImage).
-	aWorkSession environment waiter: GtLWaiter new.
+	aWorkSession system poller: GtLConditionPoller new.
 	aWatchdog := self watchdogAnsweringTheInterruptOf: aWorkSession.
-	anOperation := [ aWorkSession interruptImage ] ensure: [ GtLOperation terminateProcess: aWatchdog ].
+	anOperation := [ aWorkSession interruptImage ]
+			ensure: [ GtLProcessTerminator terminate: aWatchdog ].
 	self assert: anOperation isDone.
 	self
 		assert: aWorkSession interruptedProcess summaryText
@@ -389,7 +412,7 @@ GtLWorkbenchResilienceExamples >> portHeldByAProcessThatNeverAcceptsIsAConflictA
 	<gtLRequirement: 'agent-workbench/request-4.1.6 port held by a process that never accepts is a conflict at every probe'>
 	| aWorkSession theStates |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes holdPortWithoutAccepting: 8300.
+	aWorkSession system host processes holdPortWithoutAccepting: 8300.
 	theStates := (1 to: 3)
 			collect: [ :each | (aWorkSession workbench monitor probe: aWorkSession) state ].
 	self assert: theStates asSet asArray equals: {GtLWorkSessionState conflict}.
@@ -402,10 +425,10 @@ GtLWorkbenchResilienceExamples >> portHeldByAProcessThatNeverAcceptsIsAConflictA
 { #category : 'helpers' }
 GtLWorkbenchResilienceExamples >> pulseOf: aWorkSession writtenAgo: aSilence levelsAgo: anAge [
 	| aNow aWrittenAt |
-	aNow := aWorkSession environment now.
+	aNow := aWorkSession system now.
 	aWrittenAt := aNow - aSilence.
 	^ GtLImagePulse
-		vmSessionId: (GtLImageStatus readFromDirectory: aWorkSession directory)
+		vmSessionId: (GtLStartupStatus readFromDirectory: aWorkSession directory)
 				vmSessionId
 		writtenAt: aWrittenAt
 		levels: (OrderedDictionary new
@@ -423,12 +446,12 @@ GtLWorkbenchResilienceExamples >> pulseOfAnEarlierVmSessionSaysNothing [
 	self
 		write: (GtLImagePulse
 				vmSessionId: 'vm-of-the-saved-image'
-				writtenAt: aWorkSession environment now - 1 hour
+				writtenAt: aWorkSession system now - 1 hour
 				levels: OrderedDictionary new)
 		for: aWorkSession.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
-	self assert: aWorkSession facts pulse isNil.
+	self assert: aWorkSession latestProbe pulse isNil.
 	^ aWorkSession
 ]
 
@@ -495,9 +518,7 @@ GtLWorkbenchResilienceExamples >> silentWorkSessionWhoseOsStateIs: aPsLine [
 
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment host processes shortOutputs
-		at: 'stat=,%cpu='
-		put: aPsLine.
+	aWorkSession system host processes shortOutputs at: 'stat=,%cpu=' put: aPsLine.
 	self
 		write: (self
 				pulseOf: aWorkSession
@@ -527,7 +548,7 @@ GtLWorkbenchResilienceExamples >> startThatEndsBeforeReadySaysWhatTheImageReport
 				lf;
 				nextPutAll: 'SocketError: Address already in use';
 				lf ].
-	aWorkSession environment host processes imageBehavior: #exitsAtOnce.
+	aWorkSession system host processes imageBehavior: #exitsAtOnce.
 	aStart := aWorkSession submitOperation: #startImage.
 	self assert: aStart isFailed.
 	self
@@ -544,8 +565,7 @@ GtLWorkbenchResilienceExamples >> startedImageShowsTheEvaluationItsSnapshotBroug
 	<gtLRequirement: 'agent-workbench/request-4.1.10 started image shows the evaluation its snapshot brought back'>
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes
-		imageBehavior: #restoresABlockedEvaluation.
+	aWorkSession system host processes imageBehavior: #restoresABlockedEvaluation.
 	self assert: aWorkSession startImage isDone.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self
@@ -583,14 +603,14 @@ GtLWorkbenchResilienceExamples >> stopOfAnUnresponsiveImageQuitsWithoutAskingIt 
 
 { #category : 'examples' }
 GtLWorkbenchResilienceExamples >> stopWhoseSaveTimedOutQuitsWithoutSavingTheNextTime [
-	"An image that stops answering only on its channel (a deadlock in PharoLink, or an older agent-image package without a pulse) still looks Running: the first Stop promises a save and fails; the second must not promise it again."
+	"An image that stops answering only on its channel (a deadlock in PharoLink) still looks Running: the first Stop promises a save and fails; the second must not promise it again."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.1.2 stop whose save timed out quits without saving the next time'>
 	| aWorkSession aFirstStop aSecondStop |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	(aWorkSession environment host processes processes
-		detect: [ :each | each identity isSameProcessAs: aWorkSession imageIdentity ])
+	(aWorkSession system host processes processes
+		detect: [ :each | each identity isSameProcessAs: aWorkSession imageController identity ])
 		beHanging.
 	aFirstStop := (aWorkSession menuItems
 			detect: [ :each | each kind key = #stopImage ]) plan.
@@ -610,14 +630,15 @@ GtLWorkbenchResilienceExamples >> stopsWithinThreeSeconds: aMonitor [
 
 	| aStopper anEnded |
 	anEnded := Semaphore new.
-	aStopper := aMonitor environment scheduler
+	aStopper := (aMonitor system scheduler
 			newProcessFor: [ aMonitor stop.
 				anEnded signal ]
-			named: 'GtL example monitor stop'
-			priority: Processor activePriority.
+			named: 'GtL example monitor stop')
+			priority: Processor activePriority;
+			yourself.
 	aStopper resume.
 	(anEnded waitTimeoutMilliseconds: 3000) ifFalse: [ ^ true ].
-	GtLOperation terminateProcess: aStopper.
+	GtLProcessTerminator terminate: aStopper.
 	^ false
 ]
 
@@ -630,8 +651,7 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 	<gtLRequirement: 'agent-workbench/request-15.8 the Processes view enables Resume and Terminate only while a process is held'>
 	| aWorkSession anAction anOperation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes
-		imageBehavior: #restoresABlockedEvaluation.
+	aWorkSession system host processes imageBehavior: #restoresABlockedEvaluation.
 	self assert: aWorkSession startImage isDone.
 	aWorkSession workbench monitor probe: aWorkSession.
 	anAction := aWorkSession lifecycleMenuItems
@@ -647,7 +667,7 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (anOperation plan steps collect: [ :each | each action class jsonType ]) asArray
-		equals: #('image.evaluate' 'session.readImageStatus').
+		equals: #('image.evaluate' 'session.readStartupStatus').
 	self
 		assert: (anOperation steps first outputs at: 'value')
 		equals: 'suspended 1: agent request'.
@@ -679,10 +699,10 @@ GtLWorkbenchResilienceExamples >> suspendedRestoredProcessesAreHeldForResumeOrTe
 
 { #category : 'examples' }
 GtLWorkbenchResilienceExamples >> theInterruptedProcessIsResumedThroughTheWatchdog [
-	"A process the watchdog interrupted is held for the user once the image answers again: Resume is an operation of the work session, one image.evaluate step that asks the image's watchdog to resume it, then the image status is read again; once the image holds nothing, Resume is refused."
+	"A process the watchdog interrupted is held for the user once the image answers again: Resume is an operation of the work session, one image.evaluate step that asks the image's watchdog to resume it, then the startup status is read again; once the image holds nothing, Resume is refused."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.1.10 agent-workbench/request-15.8 Resume and Terminate of the held processes are operations of the work session: an image.evaluate step on the image''s startup run, then the image status is read again'>
+	<gtLRequirement: 'agent-workbench/request-4.1.10 agent-workbench/request-15.8 Resume and Terminate of the held processes are operations of the work session: an image.evaluate step on the image''s startup, then the startup status is read again'>
 	| aWorkSession aReport anOperation aRefused |
 	aWorkSession := self interruptOfAnUnresponsiveImageShowsTheSuspendedProcess.
 	aReport := aWorkSession directory / GtLInterruptedProcess fileName.
@@ -696,7 +716,7 @@ GtLWorkbenchResilienceExamples >> theInterruptedProcessIsResumedThroughTheWatchd
 		for: aWorkSession.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession imageController controlChannel isVerified.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			aReport ensureDelete.
 			'resumed agent busy loop' ]
@@ -705,7 +725,7 @@ GtLWorkbenchResilienceExamples >> theInterruptedProcessIsResumedThroughTheWatchd
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (anOperation plan steps collect: [ :each | each label ]) asArray
-		equals: #('Resume the interrupted process' 'Read the image status again').
+		equals: #('Resume the interrupted process' 'Read the startup status again').
 	self
 		assert: (anOperation steps first outputs at: 'value')
 		equals: 'resumed agent busy loop'.
@@ -740,7 +760,7 @@ GtLWorkbenchResilienceExamples >> watchdogAnsweringTheInterruptOf: aWorkSession 
 	^ [ [ self waitForFile: aRequestFile.
 	aRequestFile exists
 		ifTrue: [ | anId |
-			anId := (GtLAtomicFile on: aRequestFile) readJson at: 'vmSessionId'.
+			anId := (GtLCanonicalJson readFile: aRequestFile) at: 'vmSessionId'.
 			aRequestFile ensureDelete.
 			(GtLInterruptedProcess
 				description: aProcessDescription
@@ -758,14 +778,14 @@ GtLWorkbenchResilienceExamples >> workSessionWhoseProbeIsHeldInItsLock [
 
 	| aWorkSession aProcessService aChannel |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aChannel := GtLHoldingControlChannel new
 			setProcesses: aProcessService;
 			yourself.
 	aWorkSession imageController replaceChannelWith: aChannel.
-	aWorkSession environment scheduler: GtLErrorRecordingScheduler new.
+	aWorkSession system scheduler: GtLErrorRecordingScheduler new.
 	aWorkSession workbench monitor probeInBackground: aWorkSession.
 	self assert: (aChannel closeEntered waitTimeoutMilliseconds: 3000) not.
 	self assert: (self isLocked: aWorkSession).

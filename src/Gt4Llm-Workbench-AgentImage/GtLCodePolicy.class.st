@@ -1,12 +1,12 @@
 "
-I am the choice of a work session's spec of which workbench code an agent image runs, the field Agent image code.
+I am the rule that decides, at every start of an agent image, which workbench code it runs: its own or the workbench image's. The form shows me as the field Agent image code of a work session's spec.
 
 My three choices:
 - {{gtClass:GtLWorkbenchImageCodePolicy}}, Take the workbench image's code: the image loads the workbench image's workbench packages whenever its loaded code differs, a downgrade included. A spec that names no code policy falls back to it ({{gtMethod:GtLWorkSessionSpec>>#codePolicy}}), and a new request for a copy of the workbench image proposes it.
 - {{gtClass:GtLNewerCodePolicy}}, Take it if newer, what every other new request proposes: it loads them only when the image's own code is older or missing, so a newer release is never downgraded.
 - {{gtClass:GtLOwnCodePolicy}}, Keep its own code: the image keeps its code, which must be of a recent enough code version, else the start is refused.
 
-My rule is plain code: {{gtMethod:GtLCodePolicy>>#loadDecisionSourceWithDigest:}} is the source of a block that the startup script evaluates in the agent image before any workbench code runs there, also in an image without workbench code; it answers #load, #keep or #refuse, and a refusal fails the start with the text of {{gtMethod:GtLCodePolicy>>#refusalTextSource}}. Images are compared by {{gtMethod:GtLStartupRun class>>#codeVersion}}.
+My rule is plain code: {{gtMethod:GtLCodePolicy>>#loadDecisionSourceWithDigest:}} is the source of a block that the startup script evaluates in the agent image before any workbench code runs there, also in an image without workbench code. It answers #load, #keep or #refuse, and a refusal fails the start with the text of {{gtMethod:GtLCodePolicy>>#refusalTextSource}}. Images are compared by {{gtMethod:GtLAgentImageStartup class>>#codeVersion}}.
 
 The workbench image evaluates the same sources with what it knows of the image's code, a {{gtClass:GtLAgentImageCode}}: {{gtMethod:GtLCodePolicy>>#outcomeFor:}} says before a start what will happen, and {{gtMethod:GtLCodePolicy>>#problemsWith:}} refuses a start that the image would refuse. So both sides decide by one rule and say one text.
 "
@@ -57,6 +57,22 @@ GtLCodePolicy >> formChoice [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'views' }
+GtLCodePolicy >> gtPolicyFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Code policy';
+		priority: 5;
+		question: 'Which workbench code does an agent image of this policy run, in the words of the form and of the summaries?';
+		items: [ {'Choice' -> self formChoice.
+				'Label' -> self label.
+				'In a summary' -> self summaryText} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value' text: [ :each | GtLViewText of: each value ]
+]
+
 { #category : 'private' }
 GtLCodePolicy >> isDowngradeOf: anAgentImageCode [
 	"Whether loading the workbench image's code replaces newer workbench code of the image."
@@ -79,7 +95,7 @@ GtLCodePolicy >> label [
 
 { #category : 'startup script' }
 GtLCodePolicy >> loadDecisionSourceWithDigest: aDigest [
-	"The source of a block that the startup script evaluates with the image's GtLStartupRun class, or nil when the image has no workbench code: #load loads the workbench image's workbench packages, #keep keeps the image's, #refuse fails the start with the reason of refusalTextSource. It runs before any workbench code in the image, also in an image without the workbench. It is my only rule: the workbench image evaluates it too, with what it knows of the image's code (decisionFor:)."
+	"The source of a block that the startup script evaluates with the image's GtLAgentImageStartup class, or nil when the image has no workbench code: #load loads the workbench image's workbench packages, #keep keeps the image's, #refuse fails the start with the reason of refusalTextSource. It runs before any workbench code in the image, also in an image without the workbench. It is my only rule: the workbench image evaluates it too, with what it knows of the image's code (decisionFor:)."
 
 	^ self subclassResponsibility
 ]
@@ -122,7 +138,7 @@ GtLCodePolicy >> refusalTextFor: anAgentImageCode [
 
 { #category : 'startup script' }
 GtLCodePolicy >> refusalTextSource [
-	"The source of a block that the startup script evaluates with the image's GtLStartupRun class (or nil) when my load decision refuses the image: it answers why. Like the load decision it is plain code that names no workbench class, and the workbench image evaluates it too (refusalTextFor:), so both sides say one text. A policy that never refuses keeps this one, which no decision reaches."
+	"The source of a block that the startup script evaluates with the image's GtLAgentImageStartup class (or nil) when my load decision refuses the image: it answers why. Like the load decision it is plain code that names no workbench class, and the workbench image evaluates it too (refusalTextFor:), so both sides say one text. A policy that never refuses keeps this one, which no decision reaches."
 
 	^ '[ :aRunClass | ''refused'' ]'
 ]
@@ -151,5 +167,5 @@ GtLCodePolicy >> workbenchImageCodeText [
 
 { #category : 'private' }
 GtLCodePolicy >> workbenchImageCodeVersion [
-	^ GtLStartupRun codeVersion
+	^ GtLAgentImageStartup codeVersion
 ]

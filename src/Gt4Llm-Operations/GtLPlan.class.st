@@ -1,13 +1,14 @@
 "
 I am what one operation will do: a list of typed steps, made by a planner, shown, then run as I am.
 
-A {{gtClass:GtLPlanner}} makes me from a request and the facts of a target ({{gtMethod:GtLPlanner>>#planFor:on:}}), and planning changes nothing. My steps ({{gtClass:GtLPlanStep}}) hold actions ({{gtClass:GtLAction}}), which are data: the plan shown is the plan that runs, my record ({{gtMethod:GtLPlan>>#asRecord}}) is journaled with my operation, and a plan read back is the same plan. I am submitted to the runner ({{gtMethod:GtLOperationRunner>>#submit:}}), which makes and runs my {{gtClass:GtLOperation}} at most once: my id ({{gtMethod:GtLPlan>>#id}}) is unique across restarts, and a plan submitted again is refused as already submitted.
+A {{gtClass:GtLPlanner}} makes me from a request and the facts of a target ({{gtMethod:GtLPlanner>>#planFor:on:}}), and planning changes nothing. My steps ({{gtClass:GtLPlanStep}}) hold actions ({{gtClass:GtLAction}}), which are data: the plan shown is the plan that runs, my record ({{gtMethod:GtLPlan>>#asRecord}}) is journaled with my operation, and a plan read back is the same plan. Submitted to the runner ({{gtMethod:GtLOperationRunner>>#submit:}}), I run at most once: my id ({{gtMethod:GtLPlan>>#id}}) is unique across restarts, and a plan submitted again is refused as already submitted.
 
 The runner refuses me as stale, and says why, when:
-- an operation was admitted or ended on my target since my epoch ({{gtMethod:GtLPlan>>#epoch}}), the count of those operations when I was made;
-- a fact of my basis ({{gtMethod:GtLPlan>>#basis}}), the facts my planner read with their values ({{gtClass:GtLFacts}}), reads differently now; the refusal names the fact.
+- an operation was admitted or ended on my target since my epoch ({{gtMethod:GtLPlan>>#epoch}});
+- a fact of my basis ({{gtMethod:GtLPlan>>#basis}}) reads differently now, or a fact of my target changed while I was judged;
+- I was made in an earlier lease tenure ({{gtMethod:GtLOperationIds>>#isOfMyTenure:}}).
 
-A plan that loses work or is destructive runs only when the caller confirms my digest, which says what I do without my id ({{gtMethod:GtLPlan>>#needsConfirmation}}, {{gtMethod:GtLPlan>>#digest}}). An action whose host intent the host has not built refuses me when it is added ({{gtMethod:GtLPlan>>#add:}}) to a plan that has a host, as every plan a planner makes has, so the preview says why before anything runs. A read-only plan ({{gtMethod:GtLPlan>>#beReadOnly}}) holds no resource of its target and counts in no epoch, so it makes no other plan stale. A repair names the operation it repairs ({{gtMethod:GtLPlan>>#repairs}}).
+A plan that loses work or is destructive runs only when the caller confirms my digest, which says what I do without my id ({{gtMethod:GtLPlan>>#needsConfirmation}}, {{gtMethod:GtLPlan>>#digest}}). An action whose host intent the host has not built refuses me when it is added ({{gtMethod:GtLPlan>>#add:}}), so the preview says why before anything runs. A read-only plan ({{gtMethod:GtLPlan>>#beReadOnly}}) is never busy, never stale and counts in no epoch or running limit. A plan that runs every step ({{gtMethod:GtLPlan>>#runsEveryStep}}, an Undo) fails when one of them failed. A repair names the operation it repairs ({{gtMethod:GtLPlan>>#repairs}}).
 "
 Class {
 	#name : 'GtLPlan',
@@ -22,7 +23,7 @@ Class {
 		'epoch',
 		'steps',
 		'refusal',
-		'counts',
+		'runningLimitName',
 		'repairs',
 		'destructive',
 		'journalsInParent',
@@ -47,7 +48,7 @@ GtLPlan class >> fromRecord: aDictionary [
 		basis: (aDictionary at: 'basis');
 		epoch: (aDictionary at: 'epoch');
 		refusal: (aDictionary at: 'refusal');
-		counts: (aDictionary at: 'counts' ifAbsent: [ nil ]);
+		runningLimitName: (aDictionary at: 'runningLimit' ifAbsent: [ nil ]);
 		repairs: (aDictionary at: 'repairs' ifAbsent: [ nil ]);
 		destructive: (aDictionary at: 'destructive' ifAbsent: [ false ]);
 		journalsInParent: (aDictionary at: 'journal' ifAbsent: [ nil ]) = 'parent';
@@ -91,7 +92,7 @@ GtLPlan >> asRecord [
 			at: 'basis' put: basis;
 			at: 'epoch' put: epoch;
 			at: 'refusal' put: refusal;
-			at: 'counts' put: counts;
+			at: 'runningLimit' put: runningLimitName;
 			at: 'repairs' put: repairs;
 			at: 'destructive' put: self isDestructive;
 			at: 'journal'
@@ -100,7 +101,7 @@ GtLPlan >> asRecord [
 			at: 'steps' put: (self steps collect: [ :each | each asRecord ]) asArray;
 			yourself.
 	self isReadOnly ifTrue: [ aRecord at: 'readOnly' put: true ].
-	^ GtLJson canonical: aRecord
+	^ GtLCanonicalJson canonical: aRecord
 ]
 
 { #category : 'accessing' }
@@ -120,21 +121,9 @@ GtLPlan >> beDestructive [
 
 { #category : 'accessing' }
 GtLPlan >> beReadOnly [
-	"A read-only plan (Debug, Open folder) is admitted without my target's resources and without the epoch rule, counts in no epoch, and its lines carry no epoch: it never makes another plan stale and is never stale."
+	"A read-only plan (Debug, Open folder) runs while another operation holds my target, without the tenure and epoch rules, and never makes another plan stale."
 
 	readOnly := true
-]
-
-{ #category : 'accessing' }
-GtLPlan >> counts [
-	"The name of the capacity I take a place of while I run (an image start counts in 'runningImages'), or nil."
-
-	^ counts
-]
-
-{ #category : 'accessing' }
-GtLPlan >> counts: aCapacityName [
-	counts := aCapacityName
 ]
 
 { #category : 'accessing' }
@@ -149,7 +138,7 @@ GtLPlan >> digest [
 	| aRecord |
 	aRecord := self asRecord.
 	aRecord removeKey: 'id'.
-	^ GtLJson digestOf: aRecord
+	^ GtLCanonicalJson digestOf: aRecord
 ]
 
 { #category : 'accessing' }
@@ -171,7 +160,7 @@ GtLPlan >> gtBasisFor: aView [
 		priority: 20;
 		items: [ self basis associations asSortedCollection: [ :a :b | a key <= b key ] ];
 		column: 'Fact read by the planner' text: [ :each | each key ];
-		column: 'Value when planned' text: [ :each | GtLOperation displayTextOf: each value ]
+		column: 'Value when planned' text: [ :each | GtLViewText of: each value ]
 ]
 
 { #category : 'views' }
@@ -181,7 +170,7 @@ GtLPlan >> gtRecordFor: aView [
 		title: 'Record';
 		question: 'What is persisted of this plan?';
 		priority: 30;
-		text: [ STONJSON toStringPretty: self asRecord ]
+		text: [ GtLCanonicalJson textOf: self asRecord ]
 ]
 
 { #category : 'views' }
@@ -232,11 +221,6 @@ GtLPlan >> isReadOnly [
 	^ readOnly == true
 ]
 
-{ #category : 'testing' }
-GtLPlan >> isSerialisable [
-	^ self steps allSatisfy: [ :each | each action isSerialisable ]
-]
-
 { #category : 'accessing' }
 GtLPlan >> journalsInParent [
 	"Whether my operation journals in the target's parent journal: a plan that creates or deletes the target's folder (Create, Delete, the trash sweep), whose own journal cannot hold its lines."
@@ -269,16 +253,31 @@ GtLPlan >> label: aString [
 	label := aString
 ]
 
+{ #category : 'testing' }
+GtLPlan >> losesWork [
+	"A step of the plan loses work that exists nowhere else."
+
+	^ self steps anySatisfy: [ :each | each losesWork notNil ]
+]
+
 { #category : 'accessing' }
-GtLPlan >> labels [
-	^ (self steps collect: [ :each | each label ]) asArray
+GtLPlan >> losses [
+	"What my steps lose (GtLLoss), each once: what a person confirms when I am shown, and what a parent's step shows of a child's plan (GtLWorkSession>>#submitChild:of:losingAtMost:)."
+
+	| theLosses |
+	theLosses := OrderedCollection new.
+	self steps
+		do: [ :each | 
+			each losses
+				do: [ :aLoss | (theLosses includes: aLoss) ifFalse: [ theLosses add: aLoss ] ] ].
+	^ theLosses asArray
 ]
 
 { #category : 'testing' }
 GtLPlan >> needsConfirmation [
 	"Rule 22: a step that loses work, or a destructive kind (Kill, Delete, Delete with the agent folder)."
 
-	^ self isDestructive or: [ self steps anySatisfy: [ :each | each losesWork notNil ] ]
+	^ self isDestructive or: [ self losesWork ]
 ]
 
 { #category : 'accessing' }
@@ -320,14 +319,16 @@ GtLPlan >> refusal: aStringOrNil [
 
 { #category : 'accessing' }
 GtLPlan >> refusalWithoutConfirmation [
-	"For a caller that cannot confirm, such as an agent through MCP: why the plan needs a confirmation, or nil."
+	"For a caller that cannot confirm, such as an agent through MCP: why the plan needs a confirmation, or nil. Each step that loses work is named with what it will do (its intent), else with the work it loses."
 
 	| theLosing |
 	self needsConfirmation ifFalse: [ ^ nil ].
 	theLosing := self steps select: [ :each | each losesWork notNil ].
 	theLosing ifEmpty: [ ^ label , ' needs a confirmation: it is destructive' ].
 	^ label , ' needs a confirmation: '
-		, ('; ' join: (theLosing collect: [ :each | each label , ' ' , each losesWork ]))
+		, ('; '
+				join: (theLosing
+						collect: [ :each | each label , ': ' , (each intent ifNil: [ each losesWork ]) ]))
 ]
 
 { #category : 'accessing' }
@@ -350,6 +351,18 @@ GtLPlan >> request [
 { #category : 'accessing' }
 GtLPlan >> request: aDictionary [
 	request := aDictionary
+]
+
+{ #category : 'accessing' }
+GtLPlan >> runningLimitName [
+	"The name of the running limit I take a place of while I run (an image start takes a place in 'images'), or nil."
+
+	^ runningLimitName
+]
+
+{ #category : 'accessing' }
+GtLPlan >> runningLimitName: aRunningLimitName [
+	runningLimitName := aRunningLimitName
 ]
 
 { #category : 'accessing' }
@@ -389,9 +402,4 @@ GtLPlan >> targetId [
 { #category : 'accessing' }
 GtLPlan >> targetId: aString [
 	targetId := aString
-]
-
-{ #category : 'accessing' }
-GtLPlan >> types [
-	^ (self steps collect: [ :each | each action asRecord at: 'type' ]) asArray
 ]

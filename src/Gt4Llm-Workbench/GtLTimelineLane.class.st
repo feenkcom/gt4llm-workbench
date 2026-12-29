@@ -1,7 +1,7 @@
 "
 I am one row of a work session timeline: a label, an indentation depth, and the bars drawn in me.
 
-The depth is 0 for a conversation, 1 for its runs, its turns and its tool calls, and 2 for a sub-agent. My object is what the row stands for: a conversation, a run, the turns or the tool calls of a conversation, or a sub-agent call. A bar without a start is not added, because the transcript did not say when it began.
+The depth is 0 for a conversation, 1 for its runs, its turns and its tool calls, and 2 for a subagent. My object is what the row stands for: a conversation, a run, the turns or the tool calls of a conversation, or a subagent call. A bar without a start is not added, because the transcript did not say when it began.
 "
 Class {
 	#name : 'GtLTimelineLane',

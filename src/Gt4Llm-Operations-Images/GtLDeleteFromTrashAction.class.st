@@ -1,7 +1,7 @@
 "
 I am the step that deletes a folder that a move to the trash put there.
 
-My parameter trashed is its location in the trash, or the output trashed of the step that moved it ({{gtClass:GtLMoveToTrashAction}}). I mark the folder as deleting before its first entry goes ({{gtMethod:GtLFolderMarker>>#deleteFolder:on:}}), so a folder half deleted, after a failure or a cut, is never moved back ({{gtClass:GtLMoveBackFromTrashAction}}) and a Plan again finishes it. Links are removed as links. A folder that is gone is satisfied. A consumer's subclass may delete more with it (deleteTrashed:in:).
+My parameter trashed is its location in the trash, or the output trashed of the step that moved it ({{gtClass:GtLMoveToTrashAction}}). I mark the folder as deleting before its first entry goes ({{gtMethod:GtLFolderMarker>>#deleteFolder:on:}}), so a folder half deleted, after a failure or a cut, is never moved back ({{gtClass:GtLMoveBackFromTrashAction}}) and a Plan again finishes it. Links are removed as links. A folder that is gone is satisfied. A client's subclass may delete more with it (deleteTrashed:in:).
 "
 Class {
 	#name : 'GtLDeleteFromTrashAction',
@@ -25,7 +25,7 @@ GtLDeleteFromTrashAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLDeleteFromTrashAction class >> parameters [
-	^ {GtLParameter named: #trashed kind: #location}
+	^ {GtLActionParameter named: #trashed kind: #location}
 ]
 
 { #category : 'instance creation' }
@@ -34,24 +34,25 @@ GtLDeleteFromTrashAction class >> trashed: aLocationOrOutputReference [
 ]
 
 { #category : 'running' }
-GtLDeleteFromTrashAction >> checkIn: aStep [
+GtLDeleteFromTrashAction >> checkIn: aContext [
 	| aTrashed |
-	aTrashed := [ self trashedIn: aStep ]
+	aTrashed := [ self trashedIn: aContext ]
 			on: Error
 			do: [ :anError | anError return: nil ].
-	aTrashed ifNil: [ ^ GtLCheck needed: 'the trashed folder is not known yet' ].
-	^ (aStep host exists: aTrashed)
-		ifTrue: [ GtLCheck needed: aTrashed basename , ' is in the trash' ]
-		ifFalse: [ GtLCheck satisfied: aTrashed basename , ' is gone from the trash' ]
+	aTrashed
+		ifNil: [ ^ GtLCheckResult needed: 'the trashed folder is not known yet' ].
+	^ (aContext host exists: aTrashed)
+		ifTrue: [ GtLCheckResult needed: aTrashed basename , ' is in the trash' ]
+		ifFalse: [ GtLCheckResult satisfied: aTrashed basename , ' is gone from the trash' ]
 ]
 
 { #category : 'running' }
-GtLDeleteFromTrashAction >> deleteTrashed: aFolder in: aStep [
-	"Marked as deleting before its first entry goes, and the mark goes last (GtLFolderMarker>>#deleteFolder:on:): once a delete from the trash started, its folder is never moved back (GtLMoveBackFromTrashAction), and a Plan again finishes it. Answers the deletions made (GtLSafeDeletion), which count what they removed."
+GtLDeleteFromTrashAction >> deleteTrashed: aFolder in: aContext [
+	"Marked as deleting before its first entry goes, the mark last (GtLFolderMarker>>#deleteFolder:on:), so a started delete is never moved back and a Plan again finishes it. Answers the deletions made (GtLSafeDeletion)."
 
-	^ (GtLFolderMarker deleting: self key operation: aStep operation id)
+	^ (GtLFolderMarker deleting: self key operation: aContext operation id)
 		deleteFolder: aFolder
-		on: aStep host
+		on: aContext host
 ]
 
 { #category : 'accessing' }
@@ -65,10 +66,10 @@ GtLDeleteFromTrashAction >> label [
 ]
 
 { #category : 'running' }
-GtLDeleteFromTrashAction >> performIn: aStep [
+GtLDeleteFromTrashAction >> performIn: aContext [
 	| theDeletions |
-	theDeletions := self deleteTrashed: (self trashedIn: aStep) in: aStep.
-	aStep
+	theDeletions := self deleteTrashed: (self trashedIn: aContext) in: aContext.
+	aContext
 		message: (theDeletions inject: 0 into: [ :aSum :each | aSum + each count ]) printString
 				, ' entries deleted, '
 				, (theDeletions inject: 0 into: [ :aSum :each | aSum + each links ]) printString
@@ -76,13 +77,13 @@ GtLDeleteFromTrashAction >> performIn: aStep [
 ]
 
 { #category : 'running' }
-GtLDeleteFromTrashAction >> trashedIn: aStep [
+GtLDeleteFromTrashAction >> trashedIn: aContext [
 	"The trashed folder, as my step resolves it; my parameter, or the output of the move, is a location or its record."
 
 	| aValue |
-	aValue := self valueOf: #trashed in: aStep.
-	^ aStep
-		fileAt: ((aValue isKindOf: GtLLocation)
-				ifTrue: [ aValue ]
-				ifFalse: [ GtLLocation fromRecord: aValue ])
+	aValue := self valueOf: #trashed in: aContext.
+	^ aContext
+		fileAt: (aValue isDictionary
+				ifTrue: [ GtLLocation fromRecord: aValue ]
+				ifFalse: [ aValue ])
 ]

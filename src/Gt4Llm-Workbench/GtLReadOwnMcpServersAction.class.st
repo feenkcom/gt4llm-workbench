@@ -36,14 +36,14 @@ GtLReadOwnMcpServersAction >> label [
 ]
 
 { #category : 'running' }
-GtLReadOwnMcpServersAction >> performIn: aStep [
+GtLReadOwnMcpServersAction >> performIn: aContext [
 	| aWorkSession aKind theServers |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aKind := aWorkSession spec agentKind.
-	aKind prepareListingFor: aStep in: aWorkSession.
-	theServers := aKind ownMcpServersFor: aStep in: aWorkSession.
-	aStep output: 'ownMcpServers' put: theServers asDictionary.
-	aStep message: theServers printString.
+	aKind prepareListingFor: aContext in: aWorkSession.
+	theServers := aKind ownMcpServersFor: aContext in: aWorkSession.
+	aContext output: 'ownMcpServers' put: theServers asDictionary.
+	aContext message: theServers printString.
 	(aKind collisionProblemOf: theServers in: aWorkSession)
 		ifNotNil: [ :aProblem | self error: aProblem ]
 ]

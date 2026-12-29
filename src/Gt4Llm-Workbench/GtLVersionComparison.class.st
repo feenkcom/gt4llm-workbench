@@ -30,7 +30,7 @@ GtLVersionComparison >> label [
 	"relationText on its own, as the list's rows show it among other parts."
 
 	^ self relation = #unknown
-		ifTrue: [ 'version unknown' ]
+		ifTrue: [ 'GT version unknown' ]
 		ifFalse: [ self relationText ]
 ]
 

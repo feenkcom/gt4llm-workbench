@@ -1,7 +1,7 @@
 "
 I plan Accept as is: the repair that leaves what an operation left as it is.
 
-It is for an operation that did not end done and whose undo cannot or should not run (impossible, failed, or it may have run): the user decides that the state is fine. My plan has one step, a {{gtClass:GtLAcceptAsIsAction}}, which changes nothing; once it ended done the operation is repaired, its undo is no longer pending and every other repair of it is refused. My gate is the runner's repair rule ({{gtMethod:GtLOperationRunner>>#repairRefusalOf:on:}}) and, since I stop nothing, a refusal while the operation still owns a process that runs ({{gtMethod:GtLOperationRunner>>#ownedProcessRefusalOf:on:}}). Ask for me with {{gtMethod:GtLOperation>>#acceptAsIsPlanOn:}}.
+It is for an operation that did not end done and whose undo cannot or should not run (impossible or failed): the user decides that the state is fine. My plan has one step, a {{gtClass:GtLAcceptAsIsAction}}, which changes nothing; once it ended done the operation is repaired, its undo is no longer pending and every other repair of it is refused. My gate is the runner's repair rule ({{gtMethod:GtLOperationRunner>>#repairRefusalOf:on:}}) and, since I stop nothing, a refusal while the operation still owns a process that runs ({{gtMethod:GtLOperationRunner>>#ownedProcessRefusalOf:on:}}). Ask for me with {{gtMethod:GtLOperation>>#planAcceptAsIsOn:}}.
 "
 Class {
 	#name : 'GtLAcceptAsIsPlanner',

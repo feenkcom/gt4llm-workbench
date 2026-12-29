@@ -1,7 +1,7 @@
 "
 I open the control channels from the workbench image to agent images.
 
-I am a seam of the workbench's environment ({{gtMethod:GtLWorkbenchEnvironment>>#channelConnector}}): the image controller asks me for a connected channel of a kind ({{gtClass:GtLControlChannelKind}}) on a port, so that the examples can put a connector in my place whose channels answer, hang or reach the wrong image.
+I am a seam of the workbench system ({{gtMethod:GtLWorkbenchSystem>>#channelConnector}}): the image controller asks me for a connected channel of a kind ({{gtClass:GtLControlChannelKind}}) on a port, so that the examples can put a connector in my place whose channels answer, hang or reach the wrong image.
 "
 Class {
 	#name : 'GtLChannelConnector',

@@ -3,7 +3,7 @@ I am what an agent did in one conversation, as its transcript says: the turns, t
 
 A {{gtClass:GtLAgentActivityBuilder}} fills me from the entries of the transcript. It uses my agent-neutral messages ({{gtMethod:GtLAgentActivity>>#addPrompt:}}, {{gtMethod:GtLAgentActivity>>#addAnswerText:}}, {{gtMethod:GtLAgentActivity>>#addToolCall:}}, {{gtMethod:GtLAgentActivity>>#noteTurnEnded}} and the others), so I know no agent's format. My turns ({{gtClass:GtLAgentTurn}}) hold the prompts, the texts and the tool calls. My title is the agent's custom or AI title, else the first line of the first prompt. The work session that reads me gives me itself, and I pass it on to the tool calls I record, so they can be looked up in its image.
 
-My tokens are those of the main conversation, each request counted once. Claude Code counts a sub-agent's requests apart, in the sub-agent's own file. My Tokens with sub-agents view adds them; my transcript reads them when the view is shown ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). My Turns view marks what a rewind or a retry left off the latest branch, which is the one Claude Code resumes. A workbench image persists only my {{gtMethod:GtLAgentActivity>>#snapshot}}, which a row needs before the transcript is read again.
+My tokens are those of the main conversation, each request counted once. Claude Code counts a subagent's requests apart, in the subagent's own file. My Tokens with subagents view adds them; my transcript reads them when the view is shown ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). My Turns view marks what a rewind or a retry left off the latest branch, which is the one Claude Code resumes. A workbench image persists only my {{gtMethod:GtLAgentActivity>>#snapshot}}, which a row needs before the transcript is read again.
 "
 Class {
 	#name : 'GtLAgentActivity',
@@ -246,7 +246,7 @@ GtLAgentActivity >> gtSummaryFor: aView [
 				'Context size' -> contextSize.
 				'Messages' -> messageCount.
 				'Tool calls' -> self toolCallCount.
-				'Sub-agents' -> self subagents size.
+				'Subagents' -> self subagents size.
 				'Tokens of the main conversation' -> self totalTokens.
 				'Last activity' -> lastActivity.
 				'Agent version' -> agentVersion.
@@ -264,7 +264,7 @@ GtLAgentActivity >> gtTokensFor: aView [
 	^ aView columnedList
 		title: 'Tokens';
 		priority: 40;
-		question: 'How many tokens did the main conversation use per model, each request once (by message id)? Its sub-agents are counted apart (Tokens with sub-agents).';
+		question: 'How many tokens did the main conversation use per model, each request once (by message id)? Its subagents are counted apart (Tokens with subagents).';
 		items: [ tokensByModel associations ];
 		column: 'Model' text: [ :each | each key ];
 		column: 'Input'
@@ -287,9 +287,9 @@ GtLAgentActivity >> gtTokensWithSubagentsFor: aView [
 	(transcript isNil or: [ transcript storedSession isNil ])
 		ifTrue: [ ^ aView empty ].
 	^ aView columnedList
-		title: 'Tokens with sub-agents';
+		title: 'Tokens with subagents';
 		priority: 41;
-		question: 'How many tokens did the conversation use with its sub-agents, per model, as Claude Code''s session totals count them (read from the sub-agents'' files when this view is shown), and how many sub-agent calls are not counted because their file is gone?';
+		question: 'How many tokens did the conversation use with its subagents, per model, as Claude Code''s session totals count them (read from the subagents'' files when this view is shown), and how many subagent calls are not counted because their file is gone?';
 		items: [ self tokensWithSubagentsRows ];
 		column: 'Model' text: [ :each | each key ];
 		column: 'Input'
@@ -324,12 +324,12 @@ GtLAgentActivity >> gtToolsFor: aView [
 	^ aView columnedList
 		title: 'Tools';
 		priority: 30;
-		question: 'Which tools did the agent call, how often, and which sub-agents did it start?';
+		question: 'Which tools did the agent call, how often, and which subagents did it start?';
 		items: [ | theCounts |
 			theCounts := self toolCounts.
 			(theCounts asSet
 				asSortedCollection: [ :a :b | (theCounts occurrencesOf: a) >= (theCounts occurrencesOf: b) ])
-				asArray , (self subagents collect: [ :each | 'sub-agent: ' , each ]) asArray ];
+				asArray , (self subagents collect: [ :each | 'subagent: ' , each ]) asArray ];
 		column: 'Tool' text: [ :each | each ];
 		column: 'Calls'
 			text: [ :each | self toolCounts occurrencesOf: each ]
@@ -581,7 +581,7 @@ GtLAgentActivity >> snapshot [
 
 { #category : 'accessing' }
 GtLAgentActivity >> subagents [
-	"What each sub-agent the agent started was given to do (the description of its Task or Agent tool call)."
+	"What each subagent the agent started was given to do (the description of its Task or Agent tool call)."
 
 	^ (self allToolCalls select: [ :each | each isSubagent ])
 		collect: [ :each | (each input ifNil: [ Dictionary new ]) at: 'description' ifAbsent: [ each name ] ]
@@ -602,7 +602,7 @@ GtLAgentActivity >> tokensByModel [
 
 { #category : 'gt-extensions' }
 GtLAgentActivity >> tokensWithSubagentsRows [
-	"One row per model of the tokens with sub-agents, then, when sub-agent files are gone, a row that says how many calls are not counted."
+	"One row per model of the tokens with subagents, then, when subagent files are gone, a row that says how many calls are not counted."
 
 	| theRows aMissing |
 	theRows := (transcript tokensByModelWithSubagents ifNil: [ Dictionary new ])
@@ -612,8 +612,8 @@ GtLAgentActivity >> tokensWithSubagentsRows [
 		ifTrue: [ theRows := theRows asArray
 					, {('not counted: ' , aMissing printString
 								, (aMissing = 1
-										ifTrue: [ ' sub-agent call whose file is gone' ]
-										ifFalse: [ ' sub-agent calls whose files are gone' ])) -> nil} ].
+										ifTrue: [ ' subagent call whose file is gone' ]
+										ifFalse: [ ' subagent calls whose files are gone' ])) -> nil} ].
 	^ theRows asArray
 ]
 
@@ -629,7 +629,7 @@ GtLAgentActivity >> toolCounts [
 
 { #category : 'accessing' }
 GtLAgentActivity >> totalTokens [
-	"All the tokens of the main conversation, input and output together: its sub-agents' are counted apart (GtLTranscript>>#tokensByModelWithSubagents)."
+	"All the tokens of the main conversation, input and output together: its subagents' are counted apart (GtLTranscript>>#tokensByModelWithSubagents)."
 
 	^ self class totalOf: tokensByModel
 ]

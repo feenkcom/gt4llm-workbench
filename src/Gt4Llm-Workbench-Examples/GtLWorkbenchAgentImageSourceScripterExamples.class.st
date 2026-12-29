@@ -42,11 +42,11 @@ GtLWorkbenchAgentImageSourceScripterExamples >> formOffersLocalBuildAndCopyOfAnI
 			s
 				label: 'Choose the local build profile';
 				id: aLocalBuildId ].
-	self assert: aForm imageChoice equals: #localBuild.
-	self assert: aForm imageText equals: 'bleeding-edge'.
-	self assert: aForm isImageFieldVisible.
+	self assert: aForm imageField imageChoice equals: #localBuild.
+	self assert: aForm imageField imageText equals: 'bleeding-edge'.
+	self assert: aForm imageField isImageFieldVisible.
 	self
-		assert: (aForm imageCaptionText
+		assert: (aForm imageField imageCaptionText
 				beginsWith: 'Local build: Version to build: bleeding-edge, latest-release or vX.Y.Z').
 	self
 		assert: ((self scripterExamples previewTextsOf: aForm)
@@ -57,10 +57,10 @@ GtLWorkbenchAgentImageSourceScripterExamples >> formOffersLocalBuildAndCopyOfAnI
 			s
 				label: 'Copy an installation instead';
 				id: #copyOfInstallation ].
-	self assert: aForm imageChoice equals: #copyOfInstallation.
-	self assert: aForm imageText equals: ''.
+	self assert: aForm imageField imageChoice equals: #copyOfInstallation.
+	self assert: aForm imageField imageText equals: ''.
 	self
-		assert: (aForm imageCaptionText
+		assert: (aForm imageField imageCaptionText
 				beginsWith: 'Copy of an installation: Installation to copy').
 	self
 		assert: (aForm problemTexts
@@ -114,13 +114,13 @@ GtLWorkbenchAgentImageSourceScripterExamples >> toolbarUpdatesAStoppedCopy [
 	aWorkSession := GtLWorkbenchAgentImageSourceExamples new stoppedCopyIn: aWorkbench.
 	aScripter := self scripterExamples toolOn: aWorkSession.
 	aHeader := self scripterExamples headerIn: aScripter.
-	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
+	self assert: aHeader toolbarIds asArray equals: #(#startAndContinue).
 	self
 		assert: aHeader lifecycleIds asArray
 		equals: #(#startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
 	self scripterExamples clickLifecycleAction: #updateImage in: aScripter.
-	self assert: aWorkSession queue lastOperation kindKey equals: #updateImage.
-	self assert: aWorkSession queue lastOperation isDone.
+	self assert: aWorkSession submissions lastOperation kindKey equals: #updateImage.
+	self assert: aWorkSession submissions lastOperation isDone.
 	self
 		assert: (aWorkSession installation directory / 'GlamorousToolkit.changes') contents
 		equals: 'changes of the source image, updated'.

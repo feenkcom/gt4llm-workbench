@@ -3,7 +3,7 @@ I test the journals of a workbench: what an operation writes to `journal.jsonl`,
 
 Each work session's target journals in `journal.jsonl` of its folder, the workbench target at the root ({{gtClass:GtLJournal}}, one line per operation start, step end and operation end, and lines of no operation such as an observed crash). A restart is a second workbench on the same root in another VM session. The examples run on a memory workbench with fakes and cover:
 - Create journals its whole plan in the workbench target's journal until the folder exists ({{gtMethod:GtLWorkbenchJournalExamples>>#createJournalsInTheWorkbenchTargetsJournalWithItsWholePlan}})
-- Delete closes the journal and never makes the folder again ({{gtMethod:GtLWorkbenchJournalExamples>>#deleteNeverRecreatesTheSessionFolder}})
+- Delete never makes the folder again ({{gtMethod:GtLWorkbenchJournalExamples>>#deleteNeverRecreatesTheSessionFolder}})
 - after a restart the same operations read back with their plans, steps, traces and outcomes, and one cut by a quit reads interrupted ({{gtMethod:GtLWorkbenchJournalExamples>>#operationsSurviveAWorkbenchImageRestart}})
 - a read-only workbench image shows the lease holder's running operation as running, not interrupted ({{gtMethod:GtLWorkbenchJournalExamples>>#aReaderShowsTheHolderOperationAsRunning}})
 - a crash is journaled once as an observation, also one while no workbench image ran, and an operation's own change of state is not one ({{gtMethod:GtLWorkbenchJournalExamples>>#aCrashWhileNoWorkbenchImageRanIsJournaled}})
@@ -46,7 +46,7 @@ GtLWorkbenchJournalExamples >> aBadObservedLineIsLeftOutAndTheProbesGoOn [
 					s
 						nextPutAll: each utf8Encoded;
 						nextPut: 10 ] ].
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	GtLWorkbenchBridgeExamples new restartTheImageOf: aWorkbench.
 	aWorkbench monitor
 		probeAll;
@@ -84,7 +84,7 @@ GtLWorkbenchJournalExamples >> aBaselineOfANewerFormatIsNoObservedStateAndATimeO
 					s
 						nextPutAll: each utf8Encoded;
 						nextPut: 10 ] ].
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	GtLWorkbenchBridgeExamples new restartTheImageOf: aWorkbench.
 	aWorkbench monitor
 		probeAll;
@@ -107,13 +107,15 @@ GtLWorkbenchJournalExamples >> aCrashIsAnObservation [
 	| aWorkSession theObservations |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkSession workbench monitor probeAll.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	aWorkSession workbench monitor probeAll.
 	theObservations := aWorkSession observations.
 	self assert: theObservations size equals: 1.
 	self assert: ((theObservations first at: 'data') at: 'from') equals: 'running'.
-	self assert: ((theObservations first at: 'data') at: 'to') equals: 'imageDownAgentAlive'.
+	self
+		assert: ((theObservations first at: 'data') at: 'to')
+		equals: 'imageDownAgentAlive'.
 	self assert: (theObservations first at: 'operation') isNil.
 	self
 		assert: (aWorkSession operations allSatisfy: [ :each | each kindKey notNil ]).
@@ -129,10 +131,10 @@ GtLWorkbenchJournalExamples >> aCrashWhileNoWorkbenchImageRanIsJournaled [
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state key equals: #running.
 	aWorkSession workbench lease release.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aRestarted := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: (aWorkSession environment copy
+			system: (aWorkSession system copy
 					vmSessionId: 'vm-restarted';
 					yourself).
 	self assert: aRestarted lease acquire.
@@ -140,7 +142,8 @@ GtLWorkbenchJournalExamples >> aCrashWhileNoWorkbenchImageRanIsJournaled [
 	aRestarted monitor
 		probeAll;
 		probeAll.
-	theObservations := (aRestarted workSessionNamed: aWorkSession name) observations asArray.
+	theObservations := (aRestarted workSessionNamed: aWorkSession name)
+			observations asArray.
 	self assert: theObservations size equals: 1.
 	aData := theObservations first at: 'data'.
 	self assert: (aData at: 'from') equals: 'running'.
@@ -165,7 +168,7 @@ GtLWorkbenchJournalExamples >> aCrashWhileTheWorkbenchImageWasSavedIsJournaledAs
 	aWorkbench monitor probeAll.
 	self assert: aWorkSession status state key equals: #running.
 	self assert: aWorkSession stateLines baseline equals: #running.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	GtLWorkbenchBridgeExamples new restartTheImageOf: aWorkbench.
 	aWorkbench monitor
 		probeAll;
@@ -179,7 +182,7 @@ GtLWorkbenchJournalExamples >> aCrashWhileTheWorkbenchImageWasSavedIsJournaledAs
 ]
 
 { #category : 'examples' }
-GtLWorkbenchJournalExamples >> aReadBackOperationIsToldAtOnceWhenItEndedAndRefusedWhenInterrupted [
+GtLWorkbenchJournalExamples >> aReadBackOperationIsSettledAtOnceWhenItEndedAndRefusedWhenInterrupted [
 	"After a restart a script may wait for an operation it reads back: one that ended answers at once, whenEnded: and waitWithin: alike; one that was interrupted has no end and never gets one in this image, so a wait for it is refused with why, while it offers its repairs and its outcome says interrupted."
 
 	<gtExample>
@@ -217,15 +220,15 @@ GtLWorkbenchJournalExamples >> aReaderShowsTheHolderOperationAsRunning [
 		when: GtLWorkSessionChanged
 		do: [ :anEvent | 
 			(isDone not
-				and: [ aWorkSession queue current notNil
-						and: [ aWorkSession queue current currentStep notNil
-								and: [ aWorkSession queue current currentStep label
+				and: [ aWorkSession submissions current notNil
+						and: [ aWorkSession submissions current currentStep notNil
+								and: [ aWorkSession submissions current currentStep label
 										= 'Wait until the image process ended' ] ] ])
 				ifTrue: [ | aReader |
 					isDone := true.
 					aReader := GtLWorkbench
 							root: aHolder layout root
-							environment: (aHolder environment copy
+							system: (aHolder system copy
 									vmSessionId: 'vm-reader';
 									yourself).
 					self assert: aReader lease acquire not.
@@ -240,7 +243,7 @@ GtLWorkbenchJournalExamples >> aReaderShowsTheHolderOperationAsRunning [
 	self
 		assert: theSeen last
 		equals: 'Stop image running in the workbench image that holds the lease (VM session '
-				, aHolder environment vmSessionId , ')'.
+				, aHolder system vmSessionId , ')'.
 	^ theSeen
 ]
 
@@ -285,8 +288,10 @@ GtLWorkbenchJournalExamples >> aRotationKeepsTheLinesOfAWorkSessionOperationWith
 					aStream
 						nextPutAll: each;
 						lf ] ].
-	anId := (GtLJson read: theCut last) at: 'operation'.
-	theKept := aJournal linesToCarryFrom: aJournal file recent: ByteArray new.
+	anId := (GtLCanonicalJson read: theCut last) at: 'operation'.
+	theKept := aJournal rotation
+			linesToCarryFrom: aJournal file
+			recent: ByteArray new.
 	self
 		assert: (theKept collect: [ :each | each utf8Decoded ]) asArray
 		equals: (theCut select: [ :each | each includesSubstring: anId ]) asArray.
@@ -428,7 +433,7 @@ GtLWorkbenchJournalExamples >> anUnreadableWorkbenchJournalRefusesTheDeleteAndIs
 			plan
 			requestedBy: 'actions menu';
 			yourself.
-	aWorkSession queue submit: anOperation.
+	aWorkSession submissions submit: anOperation confirmed: anOperation plan digest.
 	self assert: anOperation isRefused.
 	self assert: (anOperation refusalReason includesSubstring: 'cannot be read').
 	self assert: (aWorkbench workSessions includes: aWorkSession).
@@ -481,13 +486,13 @@ GtLWorkbenchJournalExamples >> createJournalsInTheWorkbenchTargetsJournalWithIts
 			select: [ :each | (each at: 'operation' ifAbsent: [ nil ]) notNil ].
 	aStarted := theRootLines detect: [ :each | (each at: 'event') = 'started' ].
 	self assert: (((aStarted at: 'data') at: 'plan') at: 'kind') equals: 'create'.
-	self assert: (((aStarted at: 'data') at: 'plan') at: 'steps') size equals: 18.
+	self assert: (((aStarted at: 'data') at: 'plan') at: 'steps') size equals: 17.
 	self
 		assert: ((((aStarted at: 'data') at: 'plan') at: 'steps') first at: 'label')
 		equals: 'Check the requested ports'.
 	self assert: (theRootLines last at: 'event') equals: 'ended'.
 	self
-		assert: ((theRootLines last at: 'data') at: 'targetId')
+		assert: (((aStarted at: 'data') at: 'plan') at: 'target')
 		equals: aWorkSession id.
 	theLines := aWorkSession journal lines.
 	self
@@ -579,7 +584,7 @@ GtLWorkbenchJournalExamples >> lastOutcomeSurvivesAWorkbenchImageRestart [
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	self assert: aWorkSession lastOutcome equals: 'Stop image done'.
 	self
-		assert: (aWorkSession descriptorOnDisk lastOutcome at: 'summary')
+		assert: (aWorkSession descriptorFile onDisk lastOutcome at: 'summary')
 		equals: 'Stop image done'.
 	aScanned := self restartedWorkbenchImageOf: aWorkSession.
 	self assert: aScanned lastOutcome equals: 'Stop image done'.
@@ -642,7 +647,8 @@ GtLWorkbenchJournalExamples >> operationEndIsJournaledAsAnOutcome [
 			detect: [ :each | (each at: 'event') = 'ended' ].
 	self assert: ((anEndLine at: 'data') at: 'state') equals: 'done'.
 	self
-		assert: (aWorkSession journal operations detect: [ :each | each id = aStop id ]) outcome printString
+		assert: (aWorkSession journal operations detect: [ :each | each id = aStop id ]) outcome
+				printString
 		equals: aStop outcome printString.
 	rewriteEndLine := [ :aBlock | 
 		| theLines |
@@ -657,7 +663,7 @@ GtLWorkbenchJournalExamples >> operationEndIsJournaledAsAnOutcome [
 				theLines
 					do: [ :each | 
 						aStream
-							nextPutAll: (GtLJson write: each);
+							nextPutAll: (GtLCanonicalJson lineOf: each);
 							lf ] ].
 		aWorkSession journal operations detect: [ :each | each id = aStop id ] ].
 	aRestored := rewriteEndLine
@@ -683,7 +689,7 @@ GtLWorkbenchJournalExamples >> operationsSurviveAWorkbenchImageRestart [
 	| aWorkSession aScanned theOriginal theRead aCreate |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aScanned := self restartedWorkbenchImageOf: aWorkSession.
-	theOriginal := aWorkSession queue history
+	theOriginal := aWorkSession submissions history
 			select: [ :each | each isRefused not ].
 	theRead := aScanned operations.
 	self
@@ -692,12 +698,13 @@ GtLWorkbenchJournalExamples >> operationsSurviveAWorkbenchImageRestart [
 	aCreate := theRead first.
 	self assert: aCreate kindKey equals: #create.
 	self assert: aCreate isDone.
-	self assert: aCreate steps size equals: 18.
+	self assert: aCreate steps size equals: 17.
 	self
-		assert: (aCreate steps collect: [ :each | each record entries size ]) asArray
-		equals: (theOriginal first steps collect: [ :each | each record entries size ]) asArray.
+		assert: (aCreate steps collect: [ :each | each stepTrace entries size ]) asArray
+		equals: (theOriginal first steps collect: [ :each | each stepTrace entries size ])
+				asArray.
 	self
-		assert: (aCreate steps allSatisfy: [ :each | each record startedAt notNil ]).
+		assert: (aCreate steps allSatisfy: [ :each | each stepTrace startedAt notNil ]).
 	self assert: aCreate summary equals: 'Create done'.
 	self assert: aCreate requestedBy equals: 'API'.
 	^ aScanned
@@ -710,7 +717,7 @@ GtLWorkbenchJournalExamples >> restartedWorkbenchImageOf: aWorkSession [
 	| aWorkbench |
 	aWorkbench := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: (aWorkSession environment copy
+			system: (aWorkSession system copy
 					vmSessionId: 'vm-restarted';
 					yourself).
 	aWorkbench refresh.
@@ -724,7 +731,7 @@ GtLWorkbenchJournalExamples >> restartedWorkbenchImageReadsThePlanWithItsIntents
 	| aWorkSession aScanned theOriginal theRead |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aScanned := self restartedWorkbenchImageOf: aWorkSession.
-	theOriginal := (aWorkSession queue history
+	theOriginal := (aWorkSession submissions history
 			detect: [ :each | each kindKey = #create ]) steps.
 	theRead := (aScanned operations detect: [ :each | each kindKey = #create ])
 			steps.
@@ -746,7 +753,7 @@ GtLWorkbenchJournalExamples >> restartedWorkbenchImageSeesAnImageWithAStaleStatu
 	<gtLRequirement: 'agent-workbench/client-9 a status file written by another VM (a dead process a snapshot heartbeat named) does not keep a live image Starting: a restarted workbench image verifies the image''s control channel and shows it Running'>
 	| aWorkSession aStatus aScanned |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		identity: ((GtLProcessIdentity pid: 59548 startTime: 'Wed Dec  2 03:00:00 2026')
 				vmSessionId: 'vm-of-the-saved-image';
@@ -758,22 +765,25 @@ GtLWorkbenchJournalExamples >> restartedWorkbenchImageSeesAnImageWithAStaleStatu
 		assert: aScanned status state ~= #starting
 		description: [ aScanned status printString ].
 	self assert: aScanned status state equals: aWorkSession status state.
-	self assert: aScanned controlChannel isVerified.
+	self assert: aScanned imageController controlChannel isVerified.
 	^ aScanned
 ]
 
 { #category : 'examples' }
 GtLWorkbenchJournalExamples >> theCreateRowsOfAWorkSessionSurviveAWorkbenchImageRestart [
-	"A restarted workbench image knows a work session's target by its id only, while its Create ran under the target's first id: the Create's lines name the id, so the work session's Journal view still shows them."
+	"A restarted workbench image knows a work session's target by its id, which its Create's plan named from the first line: the work session's Journal view still shows the Create's lines."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-3.7 the workbench has one journal view with the lines of all its work sessions, each with its work session, newest first (the last line of the file first among lines of the same time)'>
 	| aWorkSession aRestarted theCreateRows |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	theCreateRows := (aWorkSession journalRows select: [ :each | each operationText = 'create' ]) size.
+	theCreateRows := (aWorkSession journalRows
+			select: [ :each | each operationText = 'create' ]) size.
 	self assert: theCreateRows > 0.
 	aRestarted := self restartedWorkbenchImageOf: aWorkSession.
-	self assert: aRestarted operationTarget ids asArray equals: {aRestarted id}.
+	self
+		assert: (aRestarted operations detect: [ :each | each kindKey = #create ]) plan targetId
+		equals: aRestarted id.
 	self
 		assert: (aRestarted journalRows select: [ :each | each operationText = 'create' ]) size
 		equals: theCreateRows.
@@ -782,16 +792,24 @@ GtLWorkbenchJournalExamples >> theCreateRowsOfAWorkSessionSurviveAWorkbenchImage
 
 { #category : 'examples' }
 GtLWorkbenchJournalExamples >> theJournalViewSaysWhatALineOfNoOperationSays [
-	"The rows of lines of no operation: the head of a generation counts its targets, a lease taken over names the VM session it was taken from, and the line has the time it was written."
+	"The rows of lines of no operation: the baseline says the state it observed, a lease taken over names the VM session it was taken from, and the line has the time it was written."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-3.7 the workbench has one journal view with the lines of all its work sessions, each with its work session, newest first (the last line of the file first among lines of the same time)'>
-	| aTime anEpochsLine aLeaseLine theRows |
-	aTime := DateAndTime year: 2026 month: 12 day: 20 hour: 10 minute: 0 second: 0.
-	anEpochsLine := GtLJournal
-			otherLine: #epochsCarried
+	| aTime aBaselineLine aLeaseLine theRows |
+	aTime := DateAndTime
+			year: 2026
+			month: 12
+			day: 20
+			hour: 10
+			minute: 0
+			second: 0.
+	aBaselineLine := GtLJournal
+			otherLine: #baseline
 			time: aTime
-			data: (OrderedDictionary new at: 'epochs' put: (Dictionary new at: 'workbench' put: 3; yourself); yourself).
+			data: (OrderedDictionary new
+					at: 'state' put: 'stopped';
+					yourself).
 	aLeaseLine := GtLJournal
 			otherLine: #leaseTaken
 			time: aTime
@@ -801,9 +819,19 @@ GtLWorkbenchJournalExamples >> theJournalViewSaysWhatALineOfNoOperationSays [
 					at: 'previousHolderId' put: 'h1';
 					at: 'previousVmSession' put: 'vm-1';
 					yourself).
-	theRows := {anEpochsLine. aLeaseLine} collect: [ :each | GtLWorkbenchJournalLineRow workSessionName: 'workbench' line: each plan: nil ].
-	self assert: theRows first whatText equals: 'a rotation carried the epochs of 1 target'.
-	self assert: theRows last whatText equals: 'the lease is held by VM session vm-2, taken over from VM session vm-1'.
+	theRows := {aBaselineLine.
+			aLeaseLine}
+			collect: [ :each | 
+				GtLWorkbenchJournalLineRow
+					workSessionName: 'workbench'
+					line: each
+					plan: nil ].
+	self
+		assert: theRows first whatText
+		equals: 'observed stopped, the state the next workbench image compares with'.
+	self
+		assert: theRows last whatText
+		equals: 'the lease is held by VM session vm-2, taken over from VM session vm-1'.
 	self assert: (theRows allSatisfy: [ :each | each timeText notEmpty ]).
 	^ theRows
 ]
@@ -852,37 +880,6 @@ GtLWorkbenchJournalExamples >> theJournalViewsShowLinesOfValuesOfAnotherType [
 		assert: (aWorkSession workbench journalRows
 				collect: [ :each | each timeText , each whatText ]) notEmpty.
 	^ theRows
-]
-
-{ #category : 'examples' }
-GtLWorkbenchJournalExamples >> theTargetTakesTheJournalOfItsNewFolderOnceWhenSeveralAskAtOnce [
-	"A work session's target takes the journal of its folder once that folder is known. Processes that ask for it at that moment, while making the journal takes time, all get the one journal it took (GtLWorkSessionTarget class>>#journalSwitch)."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.3 a target takes the journal of its new folder once, also when several processes ask at once'>
-	| aWorkSession aTarget aWorkbench theJournals theDone |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aTarget := aWorkSession operationTarget.
-	aWorkbench := aWorkSession workbench.
-	aTarget
-		instVarNamed: 'journal'
-		put: (GtLJournal file: FileSystem memory / 'before the folder.jsonl').
-	theJournals := OrderedCollection new.
-	theDone := Semaphore new.
-	aWorkbench primitiveChangeClassTo: GtLExampleSlowJournalWorkbench basicNew.
-	[ 1
-		to: 5
-		do: [ :each | 
-			[ [ theJournals add: aTarget journal ]
-				on: Error
-				do: [ :anError | anError return: (theJournals add: anError) ].
-			theDone signal ] forkAt: Processor activePriority - 1 ].
-	5 timesRepeat: [ theDone waitTimeoutSeconds: 5 ] ]
-		ensure: [ aWorkbench primitiveChangeClassTo: GtLWorkbench basicNew ].
-	self assert: theJournals size equals: 5.
-	self assert: (theJournals allSatisfy: [ :each | each == aTarget journal ]).
-	self assert: aTarget journal file equals: aWorkSession journalFile.
-	^ aTarget journal
 ]
 
 { #category : 'examples' }

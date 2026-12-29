@@ -27,6 +27,6 @@ GtLReservePortsAction >> label [
 ]
 
 { #category : 'running' }
-GtLReservePortsAction >> performIn: aStep [
-	^ (self workSessionIn: aStep) reservePorts: aStep
+GtLReservePortsAction >> performIn: aContext [
+	^ (self workSessionIn: aContext) reservePorts: aContext
 ]

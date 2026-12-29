@@ -5,13 +5,10 @@ I show, as ""Configuration parts: …"", the parts the request writes into the a
 "
 Class {
 	#name : 'GtLConfigurationPartsFieldElement',
-	#superclass : 'BrVerticalPane',
+	#superclass : 'GtLRequestFieldElement',
 	#instVars : [
-		'request',
-		'onEdit',
 		'partsLabel',
 		'skillsEditor',
-		'suppressed',
 		'skillsCaption'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
@@ -19,42 +16,15 @@ Class {
 	#tag : 'UI'
 }
 
-{ #category : 'instance creation' }
-GtLConfigurationPartsFieldElement class >> onEdit: aBlock [
-	^ self new setOnEdit: aBlock
-]
-
-{ #category : 'private' }
-GtLConfigurationPartsFieldElement >> partsText [
-	^ request draftSpec configurationParts
-		ifEmpty: [ 'Configuration parts: none' ]
-		ifNotEmpty: [ :theParts | 
-			'Configuration parts: '
-				, (', ' join: (theParts collect: [ :each | each label ])) ]
-]
-
-{ #category : 'updating' }
-GtLConfigurationPartsFieldElement >> refreshFor: aRequest [
-	"A field an earlier version of this code made has no caption of its own for the skill folders."
-
-	request := aRequest.
-	partsLabel text: self partsText.
-	skillsCaption ifNotNil: [ skillsCaption text: self skillsCaptionText ].
-	suppressed := true.
-	[ skillsEditor text: (String lf join: aRequest skillSources) ]
-		ensure: [ suppressed := false ]
-]
-
 { #category : 'initialization' }
-GtLConfigurationPartsFieldElement >> setOnEdit: aBlock [
-	onEdit := aBlock.
-	suppressed := false.
+GtLConfigurationPartsFieldElement >> initialize [
+	super initialize.
 	self
 		hMatchParent;
 		vFitContent;
 		cellSpacing: 4.
 	partsLabel := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new foreground: Color gray);
+			aptitude: GtLTextStyles greyLabelAptitude;
 			id: #configurationParts;
 			text: ''.
 	skillsCaption := BrLabel new
@@ -79,12 +49,28 @@ GtLConfigurationPartsFieldElement >> setOnEdit: aBlock [
 ]
 
 { #category : 'private' }
+GtLConfigurationPartsFieldElement >> partsText [
+	^ request draftSpec configurationParts
+		ifEmpty: [ 'Configuration parts: none' ]
+		ifNotEmpty: [ :theParts | 
+			'Configuration parts: '
+				, (', ' join: (theParts collect: [ :each | each label ])) ]
+]
+
+{ #category : 'updating' }
+GtLConfigurationPartsFieldElement >> refreshFields [
+	partsLabel text: self partsText.
+	skillsCaption text: self skillsCaptionText.
+	skillsEditor text: (String lf join: request skillSources)
+]
+
+{ #category : 'private' }
 GtLConfigurationPartsFieldElement >> skillFoldersChanged: aString [
 	request
 		skillSources: ((aString lines collect: [ :each | each trimBoth ])
 				reject: [ :each | each isEmpty ]).
 	partsLabel text: self partsText.
-	onEdit value
+	self validateForm
 ]
 
 { #category : 'private' }

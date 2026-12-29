@@ -1,7 +1,7 @@
 "
 I am the problem of one lifecycle hook, or pre-copy hook, of a work session that adds nothing at one of its entries.
 
-My entry says where: #unreadable when the hook's record does not read back (its client class is not loaded), a point of {{gtMethod:GtLLifecycleHook class>>#points}} when its actionsAt:for: signals there, #imageArguments for its imageArgumentsFor: and #prompt for its promptFor:given:. The work session collects these problems ({{gtMethod:GtLWorkSession>>#lifecycleHookProblems}}) and lists my {{gtMethod:GtLLifecycleHookProblem>>#text}} among the problems of its row; the operation goes on without the hook's part.
+My entry says where: #unreadable when the hook's record does not read back (its client class is not loaded), a point of {{gtMethod:GtLLifecycleHook class>>#points}} when its actionsAt:for: signals there, #imageArguments for its imageArgumentsFor: and #prompt for its promptFor:given:. The work session's problems collect these ({{gtMethod:GtLWorkSessionProblems>>#hookProblems}}) and list my {{gtMethod:GtLLifecycleHookProblem>>#text}} among their notes; the operation goes on without the hook's part.
 
 A plan's basis keeps only {{gtMethod:GtLLifecycleHookProblem>>#asFact}}, the hook's type and the entry, not the error's text, so a hook that fails with another message each time does not make a plan shown stale.
 "
@@ -112,7 +112,7 @@ GtLLifecycleHookProblem >> text [
 				, ' fails to give its words for the image''s command line, so it adds none: '
 				, message ].
 	entry = #prompt
-		ifTrue: [ ^ aHook , ' fails to change the first prompt, so the prompt stays as it was: '
+		ifTrue: [ ^ aHook , ' fails to change the prompt, so the prompt stays as it was: '
 				, message ].
 	^ aHook , ' fails at ' , entry , ', so it adds no actions there: ' , message
 ]

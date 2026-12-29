@@ -6,6 +6,7 @@ They cover:
 - a loss of the lease stops every operation of the image at once, without undo and without another line, whether another holder was noted or the lease file refused a write ({{gtMethod:GtLOperationLeaseExamples>>#aWriteRefusedByTheLeaseStopsTheOperationAtOnce}})
 - the lease is asked before each undo, and an operation that lost it runs no end action or end hook and persists nothing
 - after a takeover the new holder restores again, so it reads what the other image did, and its repairs act on that
+- a plan is admitted only in the lease tenure it was made in: one shown before another image held the lease, or before the image restarted, is stale, and a plan made after the image took the lease again is admitted ({{gtMethod:GtLOperationLeaseExamples>>#aPlanShownBeforeAnotherImageHeldTheLeaseIsStale}})
 - a new VM session (an image saved while an operation ran, started again) makes the operations of the last session inert without signalling their processes, and the runner keeps no ended operation of the last session
 
 {{gtExample:GtLOperationLeaseExamples>>#aWriteRefusedByTheLeaseStopsTheOperationAtOnce|codeExpanded=false|previewExpanded=true|previewHeight=250}}
@@ -18,20 +19,40 @@ Class {
 	#tag : 'Running'
 }
 
+{ #category : 'examples - tenure' }
+GtLOperationLeaseExamples >> aLeaseNotedAgainByItsHolderKeepsTheTenure [
+	"The monitor notes the lease in each cycle: while this image holds it, and before it knows the holder, its tenure stays, so a plan shown between two notes is admitted."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made while this image held the lease without interruption is not stale by its tenure'>
+	| anEnvironment aTarget aShown |
+	anEnvironment := self
+			exampleEnvironmentOn: (GtLFakeHost on: GtLHost macOS)
+			vmSession: 'vm1'.
+	anEnvironment register: GtLExamplePlanner new.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	aShown := self plan: Dictionary new on: aTarget.
+	anEnvironment noteLeaseHolder: 'vm1'.
+	anEnvironment noteLeaseHolder: 'vm1'.
+	self assert: anEnvironment ids tenure equals: 'launcher-vm1-t1'.
+	self assert: (anEnvironment runner submit: aShown) isDone.
+	^ aShown
+]
+
 { #category : 'examples - lease' }
 GtLOperationLeaseExamples >> aLeaseNotedDuringAnUndoStopsTheUndosAfterIt [
-	"The lease is asked before every undo. The monitor notes vm2 while the second undo runs: the first undo never runs in vm1, and vm2's Undo runs it once; the second, which may have run and cannot check itself, is not run again."
+	"The lease is asked before every undo. The monitor notes vm2 while the second undo runs: the first undo never runs in vm1, and vm2's Undo runs it once. The second may have run in vm1: this example hook has no check of its own (every undo of the production code has one), so it runs again."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-3 a lease noted during an undo stops the undos after it'>
 	| anEnvironment aTarget anOperation aSecond aReadBack anUndo |
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
-	GtLExampleHookAction hook: 'd1-do' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'd1-undo1' do: [ :aStep | ].
+	GtLExampleHookAction hook: 'd1-do' do: [ :aStep |  ].
+	GtLExampleHookAction hook: 'd1-undo1' do: [ :aStep |  ].
 	GtLExampleHookAction
 		hook: 'd1-undo2'
-		do: [ :aStep | anEnvironment noteLease: (GtLLeaseFact holder: 'vm2' stale: false) ].
+		do: [ :aStep | anEnvironment noteLease: (GtLLeaseReading holder: 'vm2' stale: false) ].
 	anOperation := anEnvironment runner
 			submit: (self
 					planOn: aTarget
@@ -44,12 +65,13 @@ GtLOperationLeaseExamples >> aLeaseNotedDuringAnUndoStopsTheUndosAfterIt [
 	aSecond := self secondLeaseHolderOn: anEnvironment.
 	aReadBack := self readBackOf: anOperation in: aSecond.
 	self assert: aReadBack state equals: #interrupted.
-	self assert: ((self labelsOf: aReadBack pendingCompensations) includes: 'Hook d1-undo1').
-	anUndo := aSecond runner submit: (aReadBack undoPlanOn: (aSecond targetAt: 'installation:gt-1')).
-	"The second undo has no check and may have run in vm1, so the Undo does not run it again; it is left to Accept as is."
-	self assert: anUndo state equals: #failed.
+	self
+		assert: ((self labelsOf: aReadBack pendingUndo actions) includes: 'Hook d1-undo1').
+	anUndo := aSecond runner
+			submit: (aReadBack planUndoOn: (aSecond targetAt: 'installation:gt-1')).
+	self assert: anUndo state equals: #done.
 	self assert: (self countOf: 'd1-undo1') equals: 1.
-	self assert: (self countOf: 'd1-undo2') equals: 1.
+	self assert: (self countOf: 'd1-undo2') equals: 2.
 	^ anUndo
 ]
 
@@ -65,18 +87,32 @@ GtLOperationLeaseExamples >> aLineRefusedByTheLeaseStopsEveryOperationOfTheImage
 	aSecond := self installation: 'gt-3' in: anEnvironment.
 	aFirstGate := self gate.
 	aSecondGate := self gate.
-	anOperation := anEnvironment runner submit: (self plan: {'gate' -> aFirstGate. 'settings' -> #(#('a' 'v0' 'v1'))} on: aFirst).
+	anOperation := anEnvironment runner
+			submit: (self
+					plan: {'gate' -> aFirstGate.
+							'settings' -> #(#('a' 'v0' 'v1'))}
+					on: aFirst).
 	anOther := anEnvironment runner
-			submit: (self plan: {'gate' -> aSecondGate. 'installation' -> 'gt-3'. 'settings' -> #(#('a' 'v0' 'v1'))} on: aSecond).
-	self waitUntil: [ (anOperation stepRuns at: 1) state = #running and: [ (anOther stepRuns at: 1) state = #running ] ].
+			submit: (self
+					plan: {'gate' -> aSecondGate.
+							'installation' -> 'gt-3'.
+							'settings' -> #(#('a' 'v0' 'v1'))}
+					on: aSecond).
+	self
+		waitUntil: [ (anOperation stepRuns at: 1) state = #running
+				and: [ (anOther stepRuns at: 1) state = #running ] ].
 	aFirst journal writePolicy: [ 'vm2 holds the lease' ].
 	GtLExampleGateAction open: aFirstGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	GtLExampleGateAction open: aSecondGate.
-	self waitUntilToldEnded: anOther.
+	self waitForTheEndOf: anOther.
 	self assert: anOperation state equals: #abandoned.
 	self assert: anOther state equals: #abandoned.
-	self assert: (GtLExampleSettingAction valueIn: 'gt-3' key: 'a' on: anEnvironment host) isNil.
+	self
+		assert: (GtLExampleSettingAction
+				valueIn: 'gt-3'
+				key: 'a'
+				on: anEnvironment host) isNil.
 	^ anOther
 ]
 
@@ -91,15 +127,21 @@ GtLOperationLeaseExamples >> aLossNotedAfterTheEndLineHoldsWhenTheLeaseCameBackB
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	isHooked := false.
 	hasEndActionRun := false.
-	aTarget endHook: [ :anEnded :aTell | isHooked := true. aTell value ].
+	aTarget
+		endHook: [ :anEnded :aSettle | 
+			isHooked := true.
+			aSettle value ].
 	anEnvironment
-		addObserver: (GtLExampleBlockingObserver
+		subscribe: (GtLExampleBlockingSubscriber
 				at: #ended
 				do: [ :anEnded :anEvent | 
-					anEnvironment noteLease: (GtLLeaseFact holder: 'vm2' stale: false).
+					anEnvironment noteLease: (GtLLeaseReading holder: 'vm2' stale: false).
 					anEnvironment noteLeaseHolder: anEnvironment ids vmSession ]).
-	GtLExampleHookAction hook: 'l6-register' do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {self hook: 'l6-register' undo: nil}).
+	GtLExampleHookAction
+		hook: 'l6-register'
+		do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {self hook: 'l6-register' undo: nil}).
 	self assert: anEnvironment holdsLease.
 	self assert: anOperation state equals: #done.
 	self deny: hasEndActionRun.
@@ -111,7 +153,7 @@ GtLOperationLeaseExamples >> aLossNotedAfterTheEndLineHoldsWhenTheLeaseCameBackB
 
 { #category : 'examples - inert' }
 GtLOperationLeaseExamples >> aLossNotedAfterTheEndLineRunsNoEndActionNoEndHookNoOutcome [
-	"The monitor notes another holder right after the ended line (here an observer of #ended). Inertness is decided at the end too: no end action, no end hook, no lastOutcome."
+	"The monitor notes another holder right after the ended line (here a subscriber of #ended). Inertness is decided at the end too: no end action, no end hook, no lastOutcome."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-3 a loss noted after the end line runs no end action no end hook no outcome'>
@@ -120,10 +162,19 @@ GtLOperationLeaseExamples >> aLossNotedAfterTheEndLineRunsNoEndActionNoEndHookNo
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	isHooked := false.
 	hasEndActionRun := false.
-	aTarget endHook: [ :anEnded :aTell | isHooked := true. aTell value ].
-	anEnvironment addObserver: (GtLExampleBlockingObserver at: #ended do: [ :anOperation :anEvent | anEnvironment noteLease: (GtLLeaseFact holder: 'vm2' stale: false) ]).
-	GtLExampleHookAction hook: 'r8-register' do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {self hook: 'r8-register' undo: nil}).
+	aTarget
+		endHook: [ :anEnded :aSettle | 
+			isHooked := true.
+			aSettle value ].
+	anEnvironment
+		subscribe: (GtLExampleBlockingSubscriber
+				at: #ended
+				do: [ :anOperation :anEvent | anEnvironment noteLease: (GtLLeaseReading holder: 'vm2' stale: false) ]).
+	GtLExampleHookAction
+		hook: 'r8-register'
+		do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {self hook: 'r8-register' undo: nil}).
 	self assert: anOperation state equals: #done.
 	self deny: hasEndActionRun.
 	self deny: isHooked.
@@ -144,18 +195,29 @@ GtLOperationLeaseExamples >> aLossThatDidNotReachTheEndedOperationYetStillMakesI
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	isHooked := false.
 	hasEndActionRun := false.
-	aTarget endHook: [ :anEnded :aTell | isHooked := true. aTell value ].
+	aTarget
+		endHook: [ :anEnded :aSettle | 
+			isHooked := true.
+			aSettle value ].
 	anEnvironment
-		addObserver: (GtLExampleBlockingObserver
+		subscribe: (GtLExampleBlockingSubscriber
 				at: #ended
-				do: [ :anEnded :anEvent | anEnvironment instVarNamed: #lease put: (GtLLeaseFact holder: 'vm2' stale: false) ]).
-	GtLExampleHookAction hook: 'l6-noted' do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {self hook: 'l6-noted' undo: nil}).
+				do: [ :anEnded :anEvent | 
+					anEnvironment
+						instVarNamed: #lease
+						put: (GtLLeaseReading holder: 'vm2' stale: false) ]).
+	GtLExampleHookAction
+		hook: 'l6-noted'
+		do: [ :aStep | aStep addEndAction: [ :anEnded | hasEndActionRun := true ] ].
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {self hook: 'l6-noted' undo: nil}).
 	self assert: anOperation state equals: #done.
 	self deny: hasEndActionRun.
 	self deny: isHooked.
 	self assert: aTarget lastOutcome isNil.
-	self assert: anOperation leaseLost equals: 'this image lost the lease to vm2 after my end'.
+	self
+		assert: anOperation leaseLost
+		equals: 'this image lost the lease to vm2 after my end'.
 	^ anOperation
 ]
 
@@ -177,7 +239,7 @@ GtLOperationLeaseExamples >> aNewHolderInTheSameVmSessionMakesTheTargetsRestoreA
 	self waitUntil: [ anOperation stepRuns last state = #running ].
 	aSecond := self secondImageOn: aFirst.
 	aSecond
-		noteLease: (GtLLeaseFact
+		noteLease: (GtLLeaseReading
 				holder: 'vm1'
 				id: 'holder-1'
 				stale: false).
@@ -186,15 +248,15 @@ GtLOperationLeaseExamples >> aNewHolderInTheSameVmSessionMakesTheTargetsRestoreA
 	aStale := aSecond runner operationAt: anOperation id.
 	self assert: aStale state equals: #runningElsewhere.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone.
 	aSecond
-		noteLease: (GtLLeaseFact
+		noteLease: (GtLLeaseReading
 				holder: 'vm1'
 				id: 'holder-2'
 				stale: false).
 	self assert: aRestarted isRestored not.
-	anUndo := aStale undoPlanOn: aRestarted.
+	anUndo := aStale planUndoOn: aRestarted.
 	self
 		assert: anUndo refusal
 		equals: 'nothing of ' , anOperation label , ' is left to repair: it ended done'.
@@ -234,25 +296,96 @@ GtLOperationLeaseExamples >> aNewVmSessionMakesTheOperationsOfTheLastOneInert [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aGate := self gate.
-	anOperation := anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1')). 'gateAfter' -> aGate} on: aTarget).
+	anOperation := anEnvironment runner
+			submit: (self
+					plan: {'settings' -> #(#('a' 'v0' 'v1')).
+							'gateAfter' -> aGate}
+					on: aTarget).
 	self waitUntil: [ anOperation stepRuns last state = #running ].
 	theLines := aTarget journal lines size.
 	anEnvironment startNewVmSession: 'vm1b'.
 	self assert: anEnvironment ids vmSession equals: 'vm1b'.
 	self deny: anEnvironment lease isKnown.
 	self deny: aTarget isRestored.
-	self assert: anOperation leaseLost equals: 'the image was restarted from a snapshot'.
+	self
+		assert: anOperation leaseLost
+		equals: 'the image was restarted from a snapshot'.
 	GtLExampleGateAction open: aGate.
-	self waitUntil: [ (anOperation process isNil or: [ anOperation process isTerminated ]) and: [ (anEnvironment runner holderOf: aTarget resources first) isNil ] ].
+	self
+		waitUntil: [ (anOperation process isNil or: [ anOperation process isTerminated ])
+				and: [ (anEnvironment runner holderOf: aTarget id) isNil ] ].
 	self assert: anOperation state equals: #abandoned.
 	self assert: aTarget journal lines size equals: theLines.
 	anEnvironment noteLeaseHolder: 'vm1b'.
-	self assert: (aTarget operations detect: [ :each | each id = anOperation id ]) state equals: #interrupted.
-	aNext := anEnvironment runner submit: (self plan: {'settings' -> #(#('b' 'v0' 'v2'))} on: aTarget).
+	self
+		assert: (aTarget operations detect: [ :each | each id = anOperation id ]) state
+		equals: #interrupted.
+	aNext := anEnvironment runner
+			submit: (self plan: {'settings' -> #(#('b' 'v0' 'v2'))} on: aTarget).
 	self assert: (aNext id beginsWith: 'launcher-vm1b-').
-	self waitUntilToldEnded: aNext.
+	self waitForTheEndOf: aNext.
 	self assert: aNext isDone.
 	^ aNext
+]
+
+{ #category : 'examples - tenure' }
+GtLOperationLeaseExamples >> aPlanMadeBeforeTheImageRestartedIsStale [
+	"The image is saved and started again (a new VM session of the same objects): a plan shown before is of the earlier tenure and is refused, and a plan made after the start is admitted."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before the image restarted is stale'>
+	| anEnvironment aTarget aShown aRefused |
+	anEnvironment := self environment.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	aShown := self plan: Dictionary new on: aTarget.
+	anEnvironment startNewVmSession: 'vm1b'.
+	anEnvironment noteLeaseHolder: 'vm1b'.
+	self assert: anEnvironment ids tenure equals: 'launcher-vm1b-t1'.
+	aRefused := anEnvironment runner submit: aShown.
+	self assert: aRefused isRefused.
+	self
+		assert: aRefused reason
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
+	self
+		assert: (anEnvironment runner submit: (self plan: Dictionary new on: aTarget)) isDone.
+	^ aRefused
+]
+
+{ #category : 'examples' }
+GtLOperationLeaseExamples >> aPlanShownBeforeAnotherImageHeldTheLeaseIsStale [
+	"vm1 shows a plan on gt-1, vm2 takes the lease and runs an operation on another target, then vm1 takes the lease again. Nothing ran on gt-1, so its epoch alone would admit the plan; it is refused by its lease tenure, since vm1 cannot tell from its journals what vm2 changed while it held the lease. A plan vm1 makes after it took the lease again is admitted."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again; a plan made after it took the lease again is admitted'>
+	| anEnvironment aTarget aShown aSecond anOther aRefused anAdmitted |
+	anEnvironment := self environment.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	self
+		assert: (anEnvironment runner submit: (self plan: Dictionary new on: aTarget)) isDone.
+	aShown := self plan: Dictionary new on: aTarget.
+	self assert: (GtLOperationIds tenureOf: aShown id) equals: 'launcher-vm1-t1'.
+	aSecond := self secondLeaseHolderOn: anEnvironment.
+	anEnvironment noteLeaseHolder: 'vm2'.
+	anOther := aSecond runner
+			submit: (self plan: Dictionary new on: (self installation: 'gt-2' in: aSecond)).
+	self assert: anOther isDone.
+	aSecond noteLeaseHolder: 'vm1'.
+	anEnvironment noteLeaseHolder: 'vm1'.
+	self assert: anEnvironment ids tenure equals: 'launcher-vm1-t2'.
+	self assert: aTarget ensureRestored isNil.
+	self assert: aShown epoch equals: aTarget knownEpoch.
+	aRefused := anEnvironment runner submit: aShown.
+	self assert: aRefused isRefused.
+	self
+		assert: aRefused reason
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
+	anAdmitted := anEnvironment runner
+			submit: (self plan: Dictionary new on: aTarget).
+	self assert: anAdmitted isDone.
+	self
+		assert: (GtLOperationIds tenureOf: anAdmitted id)
+		equals: 'launcher-vm1-t2'.
+	^ aRefused
 ]
 
 { #category : 'examples' }
@@ -266,23 +399,33 @@ GtLOperationLeaseExamples >> aWriteRefusedByTheLeaseStopsTheOperationAtOnce [
 	aTarget := self installation: 'gt-1' in: aFirst.
 	aGate := self gate.
 	anOperation := aFirst runner
-			submit: (self plan: {'settings' -> #(#('t' 'v0' 'v1')). 'gateAfter' -> aGate. 'fail' -> 'the image did not start'} on: aTarget).
-	self waitUntil: [ anOperation stepRuns size >= 2 and: [ (anOperation stepRuns at: 2) state = #running ] ].
+			submit: (self
+					plan: {'settings' -> #(#('t' 'v0' 'v1')).
+							'gateAfter' -> aGate.
+							'fail' -> 'the image did not start'}
+					on: aTarget).
+	self
+		waitUntil: [ anOperation stepRuns size >= 2
+				and: [ (anOperation stepRuns at: 2) state = #running ] ].
 	aSecond := self secondImageOn: aFirst.
 	aSecond noteLeaseHolder: 'vm2'.
 	aRestarted := self installation: 'gt-1' in: aSecond.
 	aTarget journal writePolicy: [ 'vm2 holds the lease' ].
 	aReadBack := aRestarted journal operationAt: anOperation id.
 	self assert: aReadBack state equals: #interrupted.
-	aChange := aSecond runner submit: (self plan: {'settings' -> #(#('t' 'v1' 'v2'))} on: aRestarted).
+	aChange := aSecond runner
+			submit: (self plan: {'settings' -> #(#('t' 'v1' 'v2'))} on: aRestarted).
 	self assert: aChange isDone description: [ aChange summary ].
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: (anOperation reason includesSubstring: 'lost the lease').
-	self assert: (anOperation events noneSatisfy: [ :each | each name = #compensated ]).
+	self
+		assert: (anOperation events noneSatisfy: [ :each | each name = #undoEnded ]).
 	self assert: (self value: 't' on: aFirst host) equals: 'v2'.
-	self assert: (aRestarted journal operationAt: anOperation id) state equals: #interrupted.
+	self
+		assert: (aRestarted journal operationAt: anOperation id) state
+		equals: #interrupted.
 	^ anOperation
 ]
 
@@ -309,11 +452,13 @@ GtLOperationLeaseExamples >> afterATakeoverTheNewHolderRestoresAgain [
 	aStale := aSecond runner operationAt: anOperation id.
 	self assert: aStale state equals: #runningElsewhere.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone.
 	aSecond noteLeaseHolder: 'vm2'.
-	anUndo := aStale undoPlanOn: aRestarted.
-	self assert: anUndo refusal equals: 'nothing of ' , anOperation label , ' is left to repair: it ended done'.
+	anUndo := aStale planUndoOn: aRestarted.
+	self
+		assert: anUndo refusal
+		equals: 'nothing of ' , anOperation label , ' is left to repair: it ended done'.
 	self assert: (aSecond runner submit: anUndo) isRefused.
 	self assert: (aSecond runner operationAt: anOperation id) isDone.
 	self assert: aRestarted runningElsewhere isNil.
@@ -333,15 +478,18 @@ GtLOperationLeaseExamples >> afterTheLeaseCameBackTheLedgerAnswersTheJournal [
 	aTarget journal
 		writePolicy: [ aCount := aCount + 1.
 			aCount > 6 ifTrue: [ 'vm2 holds the lease' ] ifFalse: [ nil ] ].
-	anOperation := anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1') #('b' 'v0' 'v1'))} on: aTarget).
+	anOperation := anEnvironment runner
+			submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1') #('b' 'v0' 'v1'))} on: aTarget).
 	self assert: anOperation state equals: #abandoned.
 	self
 		assert: anOperation events size
-		equals: ((GtLJournal file: aTarget journal file) operationAt: anOperation id) events size.
+		equals: ((GtLJournal file: aTarget journal file) operationAt: anOperation id) events
+				size.
 	aSecond := self secondLeaseHolderOn: anEnvironment.
 	anEnvironment noteLeaseHolder: 'vm2'.
 	aSecondTarget := self installation: 'gt-1' in: aSecond.
-	aSetB := aSecond runner submit: (self plan: {'settings' -> #(#('b' 'v0' 'v5'))} on: aSecondTarget).
+	aSetB := aSecond runner
+			submit: (self plan: {'settings' -> #(#('b' 'v0' 'v5'))} on: aSecondTarget).
 	self assert: aSetB isDone.
 	aSecond noteLeaseHolder: 'vm1'.
 	anEnvironment noteLeaseHolder: 'vm1'.
@@ -350,8 +498,10 @@ GtLOperationLeaseExamples >> afterTheLeaseCameBackTheLedgerAnswersTheJournal [
 	aCopy := anEnvironment runner operationAt: anOperation id.
 	self assert: aCopy isReadBack.
 	self assert: aCopy state equals: #interrupted.
-	self assert: (self labelsOf: aCopy pendingCompensations) equals: #('Set a to v0').
-	anUndo := anEnvironment runner submit: (aCopy undoPlanOn: aTarget).
+	self
+		assert: (self labelsOf: aCopy pendingUndo actions)
+		equals: #('Set a to v0').
+	anUndo := anEnvironment runner submit: (aCopy planUndoOn: aTarget).
 	self assert: anUndo isDone.
 	self assert: (self value: 'a' on: anEnvironment host) equals: 'v0'.
 	self assert: (self value: 'b' on: anEnvironment host) equals: 'v5'.
@@ -371,7 +521,7 @@ GtLOperationLeaseExamples >> anImageStartSignalsNoProcessOfAChildOperation [
 	aParent := anEnvironment runner
 			submit: (self
 					planOn: aWorkbench
-					with: {GtLRunChildAction
+					with: {GtLExampleRunChildAction
 								kind: 'example'
 								target: 'installation:gt-1'
 								request: (Dictionary new
@@ -379,9 +529,9 @@ GtLOperationLeaseExamples >> anImageStartSignalsNoProcessOfAChildOperation [
 										yourself)}).
 	self
 		waitUntil: [ aParent childOperations notEmpty
-				and: [ aParent childOperations first ownedProcesses notEmpty ] ].
+				and: [ aParent childOperations first ownedProcesses processes notEmpty ] ].
 	aChild := aParent childOperations first.
-	aProcess := aChild ownedProcesses first.
+	aProcess := aChild ownedProcesses processes first.
 	anEnvironment startNewVmSession: 'vm1b'.
 	self waitUntil: [ aParent isEnded and: [ aChild isEnded ] ].
 	self assert: aChild state equals: #abandoned.
@@ -400,12 +550,16 @@ GtLOperationLeaseExamples >> anOperationOfThisImageIsNotReadBackAsInterrupted [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aGate := self gate.
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleGateAction gate: aGate}).
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleGateAction gate: aGate}).
 	self waitUntil: [ anOperation stepRuns first state = #running ].
-	self assert: (aTarget journal operationAt: anOperation id) state equals: #running.
-	self assert: (aTarget operations detect: [ :each | each id = anOperation id ]) == anOperation.
+	self
+		assert: (aTarget journal operationAt: anOperation id) state
+		equals: #running.
+	self
+		assert: (aTarget operations detect: [ :each | each id = anOperation id ]) == anOperation.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: (aTarget journal operationAt: anOperation id) isDone.
 	^ anOperation
 ]
@@ -420,11 +574,15 @@ GtLOperationLeaseExamples >> anOperationStoppedByANotedLeaseIsNotJournalComplete
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aGate := self gate.
-	anOperation := anEnvironment runner submit: (self plan: {'gate' -> aGate. 'settings' -> #(#('a' 'v0' 'v1'))} on: aTarget).
+	anOperation := anEnvironment runner
+			submit: (self
+					plan: {'gate' -> aGate.
+							'settings' -> #(#('a' 'v0' 'v1'))}
+					on: aTarget).
 	self waitUntil: [ (anOperation stepRuns at: 1) state = #running ].
-	anEnvironment noteLease: (GtLLeaseFact holder: 'vm2' stale: false).
+	anEnvironment noteLease: (GtLLeaseReading holder: 'vm2' stale: false).
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self deny: anOperation isJournalComplete.
 	^ anOperation
@@ -441,16 +599,18 @@ GtLOperationLeaseExamples >> anOperationThatLostTheLeaseRunsNoEndActionAndNoEndH
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	isHooked := false.
 	aTarget
-		endHook: [ :anEnded :aTell | 
+		endHook: [ :anEnded :aSettle | 
 			isHooked := true.
-			aTell value ].
-	GtLExampleHookAction hook: 'd5-end' do: [ :aStep | ].
+			aSettle value ].
+	GtLExampleHookAction hook: 'd5-end' do: [ :aStep |  ].
 	GtLExampleHookAction
 		hook: 'd5-register'
 		do: [ :aStep | 
-			aStep addEndAction: [ :anEnded | GtLExampleHookAction counts at: 'd5-end' put: (self countOf: 'd5-end') + 1 ].
-			anEnvironment noteLease: (GtLLeaseFact holder: 'vm2' stale: false) ].
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {self hook: 'd5-register' undo: nil}).
+			aStep
+				addEndAction: [ :anEnded | GtLExampleHookAction counts at: 'd5-end' put: (self countOf: 'd5-end') + 1 ].
+			anEnvironment noteLease: (GtLLeaseReading holder: 'vm2' stale: false) ].
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {self hook: 'd5-register' undo: nil}).
 	self assert: anOperation state equals: #abandoned.
 	self assert: (self countOf: 'd5-end') equals: 0.
 	self deny: isHooked.
@@ -481,7 +641,7 @@ GtLOperationLeaseExamples >> anUndoLineRefusedByTheLeaseStopsTheUndosAfterIt [
 	self assert: (self countOf: 'd1r-undo2') equals: 1.
 	self assert: (self countOf: 'd1r-undo1') equals: 0.
 	self
-		assert: (aTarget journal rawLines count: [ :each | each utf8Decoded includesSubstring: '"compensated"' ])
+		assert: (aTarget journal rawLines count: [ :each | each utf8Decoded includesSubstring: '"undoEnded"' ])
 		equals: 0.
 	^ anOperation
 ]
@@ -511,8 +671,8 @@ GtLOperationLeaseExamples >> anotherHolderNotedStaleStillStopsTheOperation [
 					(theRead last at: 'event') = 'stepStarted'
 						and: [ (theRead last at: 'step') = 2 ] ] ].
 	theLines := aTarget journal rawLines size.
-	aFirst noteLease: (GtLLeaseFact holder: 'vm2' stale: true).
-	self waitUntilToldEnded: anOperation.
+	aFirst noteLease: (GtLLeaseReading holder: 'vm2' stale: true).
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: anOperation reason equals: 'this image lost the lease to vm2'.
 	self assert: (self value: 't' on: aFirst host) equals: 'v1'.

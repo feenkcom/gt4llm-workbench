@@ -1,5 +1,5 @@
 "
-I am the type of a setting that is a whole number above 0, such as a port or a limit; anything else is refused, typed or read from `settings.json`.
+I am the type of a setting that is a whole number above 0, such as a limit or a priority (a port is a {{gtClass:GtLPortSettingType}}); anything else is refused, typed or read from `settings.json`.
 "
 Class {
 	#name : 'GtLIntegerSettingType',

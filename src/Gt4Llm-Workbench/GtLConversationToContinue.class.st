@@ -60,7 +60,7 @@ GtLConversationToContinue >> agentName [
 GtLConversationToContinue >> aliveRunTextOf: aWorkSession for: aRequest [
 	"Empty when the owner's agent run ended; else it says the run is alive, and why the request's agent then refuses, when it does (GtLAgentKind>>heldConversationRefusal)."
 
-	aWorkSession isAgentRunAlive ifFalse: [ ^ '' ].
+	aWorkSession agent isRunAlive ifFalse: [ ^ '' ].
 	^ ', and its agent run is alive'
 		, ((aRequest draftSpec agentKind
 				ifNotNil: [ :aKind | aKind heldConversationRefusal ])

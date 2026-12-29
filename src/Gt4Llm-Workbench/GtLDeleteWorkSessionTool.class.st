@@ -1,14 +1,14 @@
 "
 I am the deleteWorkSession tool: I delete one stopped or incomplete work session.
 
-Its session folder goes to the trash and its agent folder stays. As for each session of Delete unused, the Delete is planned when it is submitted, and a plan that would lose work that exists nowhere else (uncommitted git work, the image's own Epicea changes) is refused with what it would lose ({{gtMethod:GtLWorkSession>>#deleteUnlessItLosesWork}}).
+Its session folder goes to the trash. Its agent folder is kept, except one inside the session folder, which goes with it; a user's own agent folder loses only what the workbench wrote into it ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}). As for each session of Delete unused, the Delete is planned when it is submitted, without a confirmation ({{gtMethod:GtLWorkSession>>#delete}}): the runner's confirmation rule refuses a plan that would lose work that exists nowhere else (uncommitted git work, the image's own Epicea changes), with what it would lose, and admits one that loses none ({{gtMethod:GtLDeletePlanner>>#refusalWithoutConfirmationOf:}}).
 "
 Class {
 	#name : 'GtLDeleteWorkSessionTool',
 	#superclass : 'GtLWorkSessionOperationTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -16,10 +16,10 @@ GtLDeleteWorkSessionTool class >> deleteOne [
 	^ self
 		kindKey: #delete
 		name: 'deleteWorkSession'
-		description: 'Deletes one stopped or incomplete work session: its folder goes to the trash, its agent folder is kept. Work that exists nowhere else refuses it, and the error says what would be lost.'
+		description: 'Deletes one stopped or incomplete work session: its folder goes to the trash. Its agent folder is kept, but one inside the session folder goes with it, and a folder of the user''s own loses what the workbench wrote into it. Work that exists nowhere else refuses it, and the error says what would be lost.'
 ]
 
 { #category : 'private' }
 GtLDeleteWorkSessionTool >> submitTo: aWorkSession [
-	^ aWorkSession deleteUnlessItLosesWork
+	^ aWorkSession delete
 ]

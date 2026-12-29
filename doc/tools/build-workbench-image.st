@@ -1,12 +1,11 @@
 "Builds a workbench image: loads the Tonel export named by the environment variable GTL_WORKBENCH_EXPORT (a folder with
 the packages of the baseline BaselineOfGt4LlmWorkbench and the baseline itself, as export.st writes it) into a GT image that is NOT the one in use, runs
-every non-live example of the baseline's packages (each failing one on a line 'example failed Class>>selector | the first
+every example of the baseline's packages but the live ones (<noTest>) (each failing one on a line 'example failed Class>>selector | the first
 line of its failure'), enables the workbench from the next start (GtLWorkbenchActivation enableAtNextStart: the build
 image itself never takes the lease of a root), saves and quits. Before and after the load it stops and forgets a
-workbench an earlier version left in the image. It loads every package of the export in one MCMultiPackageLoader, with
-an empty snapshot of the former package Gt4Llm-Workbench-Session when the image has it, then drops the pragmas of the
-classes the load made obsolete from the pragma cache (else lists collected from pragmas, such as the file formats and the
-home cards, hold the old methods too). It names the workbench classes through Smalltalk at:, so a GT image without
+workbench a previous build left in the image. It loads every package of the export in one MCMultiPackageLoader, then
+drops the pragmas of the classes the load made obsolete from the pragma cache (else lists collected from pragmas, such as the file formats and the
+Start cards, hold the old methods too). It names the workbench classes through Smalltalk at:, so a GT image without
 the workbench compiles it. Run it on a copy of a GT installation, never on an image a user has open:
 	GTL_WORKBENCH_EXPORT=/path/to/export ./GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli --interactive GlamorousToolkit.image st build-workbench-image.st
 (macOS) or, on Linux,
@@ -17,10 +16,11 @@ When GTL_WORKBENCH_LEPITER names a Lepiter database folder (lepiter of a gt4llm-
 as GtLWorkbenchLepiterRegistration registers it: added to the image's logical database and to the image's own
 pharo-local/lepiter/logical-database.properties (relative to the image directory when the folder is inside it), once,
 so that the workbench agent's skill page is found by its title after every start.
-It prints its progress as lines starting with 'final: ' on stdout."
+It prints its progress as lines starting with 'final: ' on stdout. The whole forked build is protected: an error that
+escapes its steps prints 'final: FAILED build' and quits without saving."
 (Smalltalk globals includesKey: #GtLFinalImageSaving) ifFalse: [
 	Smalltalk globals at: #GtLFinalImageSaving put: true.
-	[ | out forget dir loader result loaded |
+	[ [ | out forget dir loader result loaded |
 	  loaded := false.
 	  out := [ :m | Stdio stdout nextPutAll: 'final: ' , m asString; lf; flush ].
 	  forget := [ | aReport |
@@ -29,19 +29,16 @@ It prints its progress as lines starting with 'final: ' on stdout."
 			(aClass classPool at: #Default ifAbsent: [ nil ]) ifNotNil: [ :aWorkbench |
 				aReport nextPutAll: 'default workbench: lease '.
 				[ aReport print: ((aWorkbench instVarNamed: 'lease') ifNotNil: [ :aLease | aLease state ]) ] on: Error do: [ :e | aReport print: e ].
-				[ (aWorkbench instVarNamed: ((aWorkbench class allInstVarNames includes: 'workbenchToolsService') ifTrue: [ 'workbenchToolsService' ] ifFalse: [ 'managerService' ])) ifNotNil: [ :aService | | aServer |
+				[ (aWorkbench instVarNamed: 'workbenchMcpToolsService') ifNotNil: [ :aService | | aServer |
 					aServer := aService instVarNamed: 'server'.
-					aReport nextPutAll: ', workbench tools service running '; print: aServer isRunning.
-					aServer stop ] ] on: Error do: [ :e | out value: 'workbench tools service stop ' , e printString ].
+					aReport nextPutAll: ', workbench MCP tools service running '; print: aServer isRunning.
+					aServer stop ] ] on: Error do: [ :e | out value: 'workbench MCP tools service stop ' , e printString ].
 				[ (aWorkbench instVarNamed: 'monitor') ifNotNil: [ :aMonitor |
 					aReport nextPutAll: ', monitor running '; print: aMonitor isRunning.
 					aMonitor stop ] ] on: Error do: [ :e | out value: 'monitor stop ' , e printString ].
 				[ (aWorkbench instVarNamed: 'lease') ifNotNil: [ :aLease | aLease release ] ] on: Error do: [ :e | out value: 'lease release ' , e printString ] ].
 			aClass classPool at: #Default put: nil ].
 		(Smalltalk at: #GtLWorkbenchActivation ifAbsent: [ nil ]) ifNotNil: [ :aClass |
-			(aClass class hasInstVarNamed: 'default') ifTrue: [
-				aReport nextPutAll: '; activation (old shape) '; print: (aClass instVarNamed: #default) notNil.
-				aClass instVarNamed: #default put: nil ].
 			(aClass class hasInstVarNamed: 'enablement') ifTrue: [
 				(aClass instVarNamed: #enablement) ifNotNil: [ :anEnablement |
 					aReport nextPutAll: '; activation made '; print: (anEnablement instVarNamed: #activation) notNil.
@@ -57,8 +54,6 @@ It prints its progress as lines starting with 'final: ' on stdout."
 	    (names includes: 'BaselineOfGt4LlmWorkbench') ifFalse: [ self error: 'the export at ' , dir fullName , ' has no BaselineOfGt4LlmWorkbench: export it with export.st' ].
 	    names do: [ :aName |
 		  loader updatePackage: (MCPackage named: aName) withSnapshot: (TonelReader on: dir fileName: aName) snapshot ].
-	    (PackageOrganizer default packageNamed: 'Gt4Llm-Workbench-Session' ifAbsent: [ nil ])
-		  ifNotNil: [ loader updatePackage: (MCPackage named: 'Gt4Llm-Workbench-Session') withSnapshot: MCSnapshot empty ].
 	    [ loader load ] on: Warning do: [ :w | out value: 'warning ' , w messageText asString. w resume ].
 	    loaded := true.
 	    out value: 'obsolete pragmas dropped ' , (Pragma pragmaCache inject: 0 into: [ :aSum :thePragmas | | theObsolete |
@@ -67,9 +62,9 @@ It prints its progress as lines starting with 'final: ' on stdout."
 			aSum + theObsolete size ]) printString.
 	    out value: 'loaded: classes ' , (names collect: [ :n | n -> (PackageOrganizer default packageNamed: n) definedClasses size ]) asArray printString ]
 		on: Error do: [ :e | out value: 'FAILED load ' , e printString ].
-	  [ out value: 'after the load (migrated): enabled ' , (Smalltalk at: #GtLWorkbenchActivation) isEnabled printString , ', startup handler registered ' , (SessionManager default hasRegistered: #GtLWorkbenchActivation) printString ]
-		on: Error do: [ :e | out value: 'FAILED migration check ' , e printString ].
-	  [ out value: 'saved home cards subscribed: ' , ((Smalltalk at: #GtLWorkbenchHomeCardElement) allInstances
+	  [ out value: 'after the load: enabled ' , (Smalltalk at: #GtLWorkbenchActivation) isEnabled printString , ', startup handler registered ' , (SessionManager default hasRegistered: #GtLWorkbenchActivation) printString ]
+		on: Error do: [ :e | out value: 'FAILED check after the load ' , e printString ].
+	  [ out value: 'saved Start cards subscribed: ' , ((Smalltalk at: #GtLStartCardElement) allInstances
 			do: [ :each | each listenToActivationsOf: (Smalltalk at: #GtLWorkbenchActivation) announcer ]) size printString ]
 		on: Error do: [ :e | out value: 'FAILED cards ' , e printString ].
 	  [ (Smalltalk os environment at: 'GTL_WORKBENCH_LEPITER' ifAbsent: [ nil ]) ifNotNil: [ :aPath | | aRegistration |
@@ -83,8 +78,8 @@ It prints its progress as lines starting with 'final: ' on stdout."
 	  [ | failing firstLine |
 	    failing := OrderedCollection new.
 	    firstLine := [ :anError | [ (anError messageText asString lines ifEmpty: [ #('') ]) first ] on: Error do: [ '?' ] ].
-	    result := (((((((Smalltalk at: #BaselineOfGt4LlmWorkbench) project version packages collect: [ :each | each name ]) flatCollect: [ :aName | (PackageOrganizer default packageNamed: aName ifAbsent: [ nil ]) ifNil: [ #() ] ifNotNil: [ :aPackage | aPackage definedClasses ] ]) select: [ :c | (c name endsWith: 'Examples') and: [ (c name includesSubstring: 'Live') not ] ]) collect: [ :c | c name ]) asSortedCollection asArray) collect: [ :c |
-			| r | r := (Smalltalk at: c) gtExamples collect: [ :e |
+	    result := (((((((Smalltalk at: #BaselineOfGt4LlmWorkbench) project version packages collect: [ :each | each name ]) flatCollect: [ :aName | (PackageOrganizer default packageNamed: aName ifAbsent: [ nil ]) ifNil: [ #() ] ifNotNil: [ :aPackage | aPackage definedClasses ] ]) select: [ :c | c gtExamples notEmpty ]) collect: [ :c | c name ]) asSortedCollection asArray) collect: [ :c |
+			| r | r := ((Smalltalk at: c) gtExamples reject: [ :e | e hasNoTestPragma ]) collect: [ :e |
 				[ | aResult |
 				  aResult := e run.
 				  aResult isSuccess ifFalse: [ failing add: c , '>>' , e selector , ' | ' , (firstLine value: aResult returnValueOrExampleException) ].
@@ -104,4 +99,8 @@ It prints its progress as lines starting with 'final: ' on stdout."
 		ifTrue: [ out value: 'saving'.
 			Smalltalk snapshot: true andQuit: true ]
 		ifFalse: [ out value: 'not saved: the load failed'.
+			Smalltalk snapshot: false andQuit: true ] ]
+		on: Error do: [ :e |
+			[ Stdio stdout nextPutAll: 'final: FAILED build ' , e printString; lf; flush ] on: Error do: [ :x | Transcript show: 'final: FAILED build ' , e printString; cr ].
+			Smalltalk globals removeKey: #GtLFinalImageSaving ifAbsent: [ ].
 			Smalltalk snapshot: false andQuit: true ] ] forkAt: Processor userBackgroundPriority ]

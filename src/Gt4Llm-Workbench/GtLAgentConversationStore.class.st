@@ -5,7 +5,7 @@ A new work session of that agent can continue one of them, even when the folder 
 
 My subclasses each read one kind of store through gt4llm's session reading layer: {{gtClass:GtLClaudeFolderConversations}} reads a Claude folder and {{gtClass:GtLCodexHomeConversations}} a Codex home. The workbench keeps one of me per store, and the agent kind gives it to a request ({{gtMethod:GtLAgentKind>>#continuableConversationsFor:}}). Each conversation is a {{gtClass:GtLConversationToContinue}}.
 
-- I read in the background, through the workbench's scheduler, and never in the UI process. Asking for my conversations starts the first read ({{gtMethod:GtLAgentConversationStore>>#conversations}}).
+- I read in the background, through the workbench's scheduler ({{gtMethod:GtLWorkbench>>#inBackground:named:noting:then:}}), and never in the UI process; while a read runs its promise is pending ({{gtMethod:GtLAgentConversationStore>>#isReading}}). Asking for my conversations starts the first read ({{gtMethod:GtLAgentConversationStore>>#conversations}}).
 - I read each conversation on its own, so one that cannot be read becomes a read problem and the others are still listed. They are listed latest first, then by id. When a read ends, I announce {{gtClass:GtLContinuableConversationsChanged}}.
 - My Conversations view lists them. A row opens the New session form continuing that conversation, or the work session that already has it.
 - My Spotter searches them by title, id and recorded folder. It also finds a pasted id that the last read did not list ({{gtMethod:GtLAgentConversationStore>>#gtSearchByPastedIdFor:}}). The New session form opens this Spotter from its Continue a conversation… button.
@@ -18,9 +18,9 @@ Class {
 		'conversations',
 		'readIssues',
 		'readError',
-		'isReading',
 		'announcer',
-		'rereads'
+		'rereads',
+		'readPromise'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -69,14 +69,11 @@ GtLAgentConversationStore >> conversationsOfDeletedFoldersOnly: aBoolean matchin
 
 { #category : 'searching' }
 GtLAgentConversationStore >> conversationsToSearch [
-	"What a search of the Spotter lists: the conversations once the read that asking for them starts has ended, so that the first search finds them. The Spotter searches in a background process; in the UI process it does not wait."
+	"What a search of the Spotter lists: the conversations once the read that asking for them starts has ended, so that the first search finds them. The Spotter searches in a background process, which waits for the read through the workbench's poller; in the UI process it does not wait."
 
-	| aDeadline |
 	self conversations.
-	GtLWaitFailed isUIProcess ifTrue: [ ^ self conversations ].
-	aDeadline := DateAndTime now + 10 seconds.
-	[ isReading and: [ DateAndTime now < aDeadline ] ]
-		whileTrue: [ (Delay forMilliseconds: 20) wait ].
+	GtLUiProcess isTheActiveProcess ifTrue: [ ^ self conversations ].
+	workbench system poller waitUntil: [ self isReading not ] timeout: 10 seconds.
 	^ self conversations
 ]
 
@@ -213,7 +210,9 @@ GtLAgentConversationStore >> isRead [
 
 { #category : 'testing' }
 GtLAgentConversationStore >> isReading [
-	^ isReading
+	"Whether my read runs: its promise is pending."
+
+	^ readPromise notNil and: [ readPromise isPending ]
 ]
 
 { #category : 'printing' }
@@ -283,29 +282,21 @@ GtLAgentConversationStore >> readConversationsNoting: theProblems [
 
 { #category : 'reading' }
 GtLAgentConversationStore >> readInBackground [
-	"Through the workbench's scheduler: a background process in the workbench image, the caller's in the examples. A Refresh asked during a read reads again after it; a failed read leaves the last list (or none), so showing it starts no read again."
+	"As background work of the workbench (GtLWorkbench>>#inBackground:named:noting:then:): in a process of its own in the workbench image, the caller's in the examples. A Refresh asked during a read reads again after it; a failed read leaves the last list (or none), so showing it starts no read again."
 
-	| aBlock aProcess |
-	isReading ifTrue: [ ^ rereads := true ].
-	isReading := true.
+	self isReading ifTrue: [ ^ rereads := true ].
 	rereads := false.
-	aBlock := [ [ self read ]
-			on: Error
-			do: [ :anError | 
-				conversations ifNil: [ conversations := #() ].
-				readError := 'the read failed: ' , anError description ].
-		isReading := false.
-		[ self announcer announce: GtLContinuableConversationsChanged new ]
-			on: Error
-			do: [ :anError | 
-				workbench monitor
-					noteError: 'reading ' , self sourceText , ': ' , anError messageText asString ].
-		rereads ifTrue: [ self readInBackground ] ].
-	aProcess := workbench environment scheduler
-			newProcessFor: aBlock
+	readPromise := workbench
+			inBackground: [ [ self read ]
+					on: Error
+					do: [ :anError | 
+						conversations ifNil: [ conversations := #() ].
+						readError := 'the read failed: ' , anError description ] ]
 			named: 'GtL read of ' , self sourceText
-			priority: workbench settings backgroundPriority.
-	aProcess ifNil: [ aBlock value ] ifNotNil: [ aProcess resume ]
+			noting: 'reading ' , self sourceText , ': '
+			then: [ :aValue | 
+				self announcer announce: GtLContinuableConversationsChanged new.
+				rereads ifTrue: [ self readInBackground ] ]
 ]
 
 { #category : 'accessing' }
@@ -320,7 +311,7 @@ GtLAgentConversationStore >> refresh [
 
 { #category : 'printing' }
 GtLAgentConversationStore >> searchCaption [
-	"What the New session form says about where it searches, under its Continue a conversation… button; nil: nothing."
+	"What the New session form says about where it searches, under its Continue in a new work session… button; nil: nothing."
 
 	^ nil
 ]
@@ -338,7 +329,8 @@ GtLAgentConversationStore >> searchTextOf: aConversation leading: aString [
 			aConversation recordedFolderStateText} reject: [ :each | each isEmptyOrNil ].
 	aText := aString asRopedText.
 	aText
-		append: (('   ' , (' · ' join: theDetails)) asRopedText foreground: Color gray).
+		append: (('   ' , (' · ' join: theDetails)) asRopedText
+				foreground: GtLTextStyles hintColor).
 	anOwnerText
 		ifNotEmpty: [ aText append: ((' · ' , anOwnerText) asRopedText foreground: Color red darker) ].
 	^ aText
@@ -352,7 +344,6 @@ GtLAgentConversationStore >> searchTooltip [
 { #category : 'initialization' }
 GtLAgentConversationStore >> setWorkbench: aWorkbench [
 	workbench := aWorkbench.
-	isReading := false.
 	rereads := false.
 	readIssues := #()
 ]

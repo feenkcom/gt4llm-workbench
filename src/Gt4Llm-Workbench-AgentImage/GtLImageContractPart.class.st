@@ -1,7 +1,7 @@
 "
 I am one part of the contract between an agent image and its workbench image ({{gtClass:GtLImageContract}}).
 
-A part is either the declared format of a file one side writes for the other, with which side writes it (#agentImage or #workbenchImage), or a fact such as the code version. I know my version in this code ({{gtMethod:GtLImageContractPart>>#currentVersion}}), where a status says it ({{gtMethod:GtLImageContractPart>>#versionIn:}}: under a key of its own, else in the status's contract dictionary), and the version to assume for a status of code from before it said one.
+A part is either the declared format of a file one side writes for the other, with which side writes it (#agentImage or #workbenchImage), or a fact such as the code version. I know my version in this code ({{gtMethod:GtLImageContractPart>>#currentVersion}}), where a status says it ({{gtMethod:GtLImageContractPart>>#versionIn:}}: under a key of its own, else in the status's contract dictionary); a status that does not say it leaves it unknown.
 
 {{gtMethod:GtLImageContractPart>>#verdictOf:against:}} says how the reader takes the other side's file when the versions differ, from my format's reading policies; a part that only a newer workbench knows is ignored by this one ({{gtMethod:GtLImageContractPart class>>#unknownNamed:}}).
 "
@@ -15,7 +15,6 @@ Class {
 		'description',
 		'policy',
 		'statusReader',
-		'versionBefore',
 		'currentVersion'
 	],
 	#category : 'Gt4Llm-Workbench-AgentImage-Model',
@@ -34,7 +33,7 @@ GtLImageContractPart class >> key: aKey description: aDescription version: aVers
 
 { #category : 'instance creation' }
 GtLImageContractPart class >> key: aKey format: aFileFormat writtenBy: aWriter [
-	"aWriter is #image for a file the image writes for the workbench image, #workbenchImage for one the workbench image writes for the image."
+	"aWriter is #agentImage for a file the agent image writes for the workbench image, #workbenchImage for one the workbench image writes for the image."
 
 	^ self new
 		setKey: aKey
@@ -44,13 +43,11 @@ GtLImageContractPart class >> key: aKey format: aFileFormat writtenBy: aWriter [
 
 { #category : 'instance creation' }
 GtLImageContractPart class >> unknownNamed: aKey [
-	^ (self
+	^ self
 		key: aKey
 		description: 'a part a newer workbench added'
 		version: nil
-		policy: 'ignored by this workbench image')
-		versionBefore: nil;
-		yourself
+		policy: 'ignored by this workbench image'
 ]
 
 { #category : 'accessing' }
@@ -95,14 +92,14 @@ GtLImageContractPart >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLImageContractPart >> readFromStatus: aBlock [
-	"A status says my version under a key of its own: [ :anImageStatus | ... ] answers it, or nil."
+	"A status says my version under a key of its own: [ :aStartupStatus | ... ] answers it, or nil."
 
 	statusReader := aBlock
 ]
 
 { #category : 'comparing' }
 GtLImageContractPart >> readingWhenTheImageIsNewer: aBoolean [
-	"How the reader of my file reads one of the other side: the workbench image a file of the image, the image one of the workbench image; the policies are my format's."
+	"How the reader of my file reads one of the other side: the workbench image a file of the image, the image one of the workbench image; a newer file by my format's policy, an older one not at all."
 
 	| aFileIsNewer |
 	format ifNil: [ ^ policy ].
@@ -112,7 +109,7 @@ GtLImageContractPart >> readingWhenTheImageIsNewer: aBoolean [
 		ifFalse: [ 'the image reads the workbench image''s: ' ])
 		, (aFileIsNewer
 				ifTrue: [ format newerFilePolicy ]
-				ifFalse: [ format olderFilePolicy ])
+				ifFalse: [ 'not read, an older format has no reading in this code' ])
 ]
 
 { #category : 'initialization' }
@@ -120,8 +117,7 @@ GtLImageContractPart >> setKey: aKey description: aDescription version: aVersion
 	key := aKey.
 	description := aDescription.
 	currentVersion := aVersion.
-	policy := aPolicy.
-	versionBefore := 1
+	policy := aPolicy
 ]
 
 { #category : 'initialization' }
@@ -129,8 +125,7 @@ GtLImageContractPart >> setKey: aKey format: aFileFormat writtenBy: aWriter [
 	key := aKey.
 	format := aFileFormat.
 	writer := aWriter.
-	currentVersion := aFileFormat version.
-	versionBefore := 1
+	currentVersion := aFileFormat version
 ]
 
 { #category : 'comparing' }
@@ -145,19 +140,14 @@ GtLImageContractPart >> verdictOf: anImagesVersion against: aWorkbenchImagesVers
 		ifFalse: [ 'older: ' , (self readingWhenTheImageIsNewer: false) ]
 ]
 
-{ #category : 'accessing' }
-GtLImageContractPart >> versionBefore: anIntegerOrNil [
-	"My version in a status of code from before it said it."
-
-	versionBefore := anIntegerOrNil
-]
-
 { #category : 'reading' }
-GtLImageContractPart >> versionIn: anImageStatus [
+GtLImageContractPart >> versionIn: aStartupStatus [
+	"My version as aStartupStatus says it, or nil when it does not say one."
+
 	| aVersion |
 	aVersion := statusReader
-			ifNil: [ anImageStatus contract
+			ifNil: [ aStartupStatus contract
 					ifNotNil: [ :aDictionary | aDictionary at: key ifAbsent: [ nil ] ] ]
-			ifNotNil: [ :aBlock | aBlock value: anImageStatus ].
-	^ aVersion isInteger ifTrue: [ aVersion ] ifFalse: [ versionBefore ]
+			ifNotNil: [ :aBlock | aBlock value: aStartupStatus ].
+	^ aVersion isInteger ifTrue: [ aVersion ] ifFalse: [ nil ]
 ]

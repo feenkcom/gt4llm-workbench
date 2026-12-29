@@ -1,9 +1,11 @@
 "
-I test the lifecycle of a work session from Create to Delete, end to end on fakes.
+I test the lifecycle of a work session end to end on fakes: Create, Start, the stops, Shut down and Update, and the rows and views on the way.
 
-The examples show what each stop saves or keeps, how Update carries the session's own work, and the rows and views on the way. They run on a memory workbench with fake processes ({{gtClass:GtLFakeWorkbenchProcesses}}), whose image start runs the agent image's startup in this image; no real image, agent or terminal starts. They cover:
+They run on a memory workbench with fake processes ({{gtClass:GtLFakeWorkbenchProcesses}}), whose image start runs the agent image's startup in this image; no real image, agent or terminal starts. They cover:
+- Start hands the image over only at its verified control channel, Start with a GT window makes a headless session interactive, and Start and continue continues the conversation ({{gtMethod:GtLWorkbenchLifecycleExamples>>#startHandsTheImageOverOnlyAtItsVerifiedControlChannel}})
 - Stop image saves through the verified control channel and runs the lifecycle hooks before the quit ({{gtMethod:GtLWorkbenchLifecycleExamples>>#stopSavesTheImageThroughTheControlChannel}})
 - Kill never saves, and Kill and Stop without saving keep the work they can read for the next start and say what they lose ({{gtMethod:GtLWorkbenchLifecycleExamples>>#killNeverSavesAndItsPlanSaysWhatIsLost}})
+- Shut down stops the agent with the step of Stop agent, and says when the image is not running ({{gtMethod:GtLWorkbenchLifecycleExamples>>#shutdownStopsTheAgentWithTheStepOfStopAgent}})
 - Update carries the session's own work into the new image, never twice, and a failed swap removes the carried work again ({{gtMethod:GtLWorkbenchLifecycleExamples>>#updateCarriesTheSessionsOwnWorkIntoTheNewImage}})
 - a Create cancelled before its folder leaves no row, one cancelled after it leaves a row that Retry completes ({{gtMethod:GtLWorkbenchLifecycleExamples>>#retryRepairsTheCreateItCompletes}})
 - a plan shown before another operation ran is stale and refused ({{gtMethod:GtLWorkbenchLifecycleExamples>>#aStalePlanIsRefusedAndTheImageKeepsRunning}})
@@ -11,9 +13,12 @@ The examples show what each stop saves or keeps, how Update carries the session'
 - a running image with a GT window opens one marked world or closes all, a headless one refuses, and a rename marks the worlds again ({{gtMethod:GtLWorkbenchLifecycleExamples>>#worldsOpenOneMarkedWorldAndCloseAll}})
 - the agent image runs in its session folder, has the bootstrap packages it needs and reads `session.json` without the baseline ({{gtMethod:GtLWorkbenchLifecycleExamples>>#agentImageExportHoldsEveryPackageItNeeds}})
 - secrets stay out of the session folder and the trace ({{gtMethod:GtLWorkbenchLifecycleExamples>>#agentSecretsStayOutOfTheSessionFolderAndTheTrace}})
+- the workbench's table shows the context of each current conversation and which work sessions are older than the workbench image, and the workbench agent's wrapper holds no value and runs the agent kind's command line ({{gtMethod:GtLWorkbenchLifecycleExamples>>#workbenchTableShowsWhichSessionsAreOlderThanTheWorkbenchImage}}, {{gtMethod:GtLWorkbenchLifecycleExamples>>#workbenchAgentWrapperUsesTheAgentKindsCommandLine}})
 - a guard over the workbench packages checks that every class has a comment and that no comment tells the history of the work that made it, such as its plan ids ({{gtMethod:GtLWorkbenchLifecycleExamples>>#everyClassOfTheWorkbenchPackagesSaysWhatItIs}})
 
-{{gtExample:GtLWorkbenchLifecycleExamples>>#updateCarriesTheSessionsOwnWorkIntoTheNewImage|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=250}}
+Delete is in {{gtClass:GtLWorkbenchDeleteExamples}}.
+
+[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkbenchLifecycleExamples',
@@ -29,7 +34,7 @@ GtLWorkbenchLifecycleExamples >> aFailedWorldMarkingEndsWithTheImage [
 	<gtLRequirement: 'agent-workbench/client-8.3 agent-workbench/client-4.4 a re-marking that failed is a row problem of the running image only: a Stop ends it, and a marking that fails after the image ended leaves none'>
 	| aWorkSession aProcessService aMonitor |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aMonitor := aWorkSession workbench monitor.
 	aMonitor probe: aWorkSession.
 	aProcessService
@@ -58,16 +63,54 @@ GtLWorkbenchLifecycleExamples >> aFailedWorldMarkingEndsWithTheImage [
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> aFailureInTheImageIsAFailedResultNotADebugger [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-9 agent-workbench/rule-20 an evaluation that fails in the agent image answers a failed result with the image''s message; it never reaches the default action of PharoLink''s remote error, which opens a debugger in the workbench image'>
+	<gtLRequirement: 'agent-workbench/rule-9 agent-workbench/rule-20 an evaluation that fails in the agent image answers a failed result with the image''s message, which says failed once; it never reaches the default action of PharoLink''s remote error, which opens a debugger in the workbench image'>
 	| aWorkSession aResult |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | self failInTheImageWith: 'Undeclared variable' ]
 		toEvaluationsIncluding: 'Undeclared'.
-	aResult := aWorkSession controlChannel evaluate: 'Undeclared foo'.
+	aResult := aWorkSession imageController controlChannel
+			evaluate: 'Undeclared foo'.
 	self assert: aResult isSuccess not.
-	self assert: aResult errorText equals: 'the image failed: Undeclared variable'.
+	self
+		assert: aResult errorText
+		equals: 'failed in the image: Undeclared variable'.
+	self
+		assert: aResult printString
+		equals: 'failed in the image: Undeclared variable'.
 	^ aResult
+]
+
+{ #category : 'kill' }
+GtLWorkbenchLifecycleExamples >> aKillRunsOnlyWithTheConfirmationOfThePlanShown [
+	"Kill is destructive, so the runner admits it only with the digest of the plan the person confirmed: a script or an MCP tool passes none and a digest of another plan does not match, so both are refused by the confirmation rule; the plan shown and confirmed runs, and its journal line says that the plan is destructive."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a destructive kind runs only with the confirmation of the plan shown: without one, or with the digest of another plan, it is refused and says why'>
+	| aWorkSession aWithout aWrong aShown aKill aLine |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWithout := aWorkSession submitOperation: #killImage.
+	self assert: aWithout isRefused.
+	self assert: aWithout refusingRuleName equals: 'confirmation'.
+	self
+		assert: aWithout refusalReason
+		equals: 'Kill image needs a confirmation: it is destructive'.
+	aShown := self planOf: #killImage in: aWorkSession.
+	aWrong := aWorkSession submissions
+			submit: aShown
+			confirmed: (self planOf: #stopImage in: aWorkSession) plan digest.
+	self assert: aWrong isRefused.
+	self assert: aWrong refusingRuleName equals: 'confirmation'.
+	self assert: aWorkSession status state = GtLWorkSessionState running.
+	aShown := self planOf: #killImage in: aWorkSession.
+	aKill := aWorkSession submissions submit: aShown confirmed: aShown plan digest.
+	self assert: aKill isDone description: [ aKill summary ].
+	aLine := aWorkSession workbench journalLines
+			detect: [ :each | 
+				(each value at: 'event') = 'started'
+					and: [ (((each value at: 'data') at: 'plan') at: 'kind') = 'killImage' ] ].
+	self assert: (((aLine value at: 'data') at: 'plan') at: 'destructive').
+	^ aKill
 ]
 
 { #category : 'examples - operations' }
@@ -93,9 +136,9 @@ GtLWorkbenchLifecycleExamples >> aStalePlanIsRefusedAndTheImageKeepsRunning [
 	self assert: aStale == aStalePlan.
 	self assert: aStale isRefused.
 	self assert: (aStale refusalReason beginsWith: 'the plan is stale').
-	self assert: aWorkSession queue current isNil.
+	self assert: aWorkSession submissions current isNil.
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	^ aStale
 ]
@@ -106,7 +149,7 @@ GtLWorkbenchLifecycleExamples >> aWorldsOperationEndsAFailedWorldMarking [
 	<gtLRequirement: 'agent-workbench/client-8.3 agent-workbench/client-4.4 after a re-marking failed, Open a GT window and Close all worlds mark the worlds with the session''s title and colour: the row problem ends, and the monitor does not mark them again for that title and colour'>
 	| aWorkSession aProcessService aMonitor anOpen aClose |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aMonitor := aWorkSession workbench monitor.
 	aMonitor probe: aWorkSession.
 	aProcessService
@@ -119,15 +162,15 @@ GtLWorkbenchLifecycleExamples >> aWorldsOperationEndsAFailedWorldMarking [
 	aProcessService
 		answer: [ :aSource | 'opened 1 marked world' ]
 		toEvaluationsIncluding: 'openOneWorld'.
-	anOpen := aWorkSession submitOperation: #openWorld.
+	anOpen := aWorkSession submitOperation: #openAGtWindow.
 	self assert: anOpen isDone description: [ anOpen summary ].
 	self assert: anOpen steps first message equals: 'opened 1 marked world'.
 	self
 		assert: (aWorkSession status label includesSubstring: 'worlds not marked') not.
-	aWorkSession controlChannel evaluations removeAll.
+	aWorkSession imageController controlChannel evaluations removeAll.
 	aMonitor probe: aWorkSession.
 	self
-		assert: (aWorkSession controlChannel evaluations
+		assert: (aWorkSession imageController controlChannel evaluations
 				noneSatisfy: [ :each | each includesSubstring: 'GtLWorldMarking' ]).
 	aProcessService
 		answer: [ :aSource | self failInTheImageWith: 'no GtLWorldMarking yet' ]
@@ -209,7 +252,7 @@ GtLWorkbenchLifecycleExamples >> agentImageRunsInItsWorkSessionFolder [
 	<gtLRequirement: 'agent-workbench/client-2.3 the agent image runs with its work session''s folder, which holds its copy, as its working directory, so that relative paths resolve to the copy and never to the main installation'>
 	| aWorkSession aProcessService |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	self
 		assert: (aProcessService
 				workingDirectoryOf: aWorkSession imageController imageProcess identity pid)
@@ -226,9 +269,7 @@ GtLWorkbenchLifecycleExamples >> agentSecretsStayOutOfTheSessionFolderAndTheTrac
 	| aWorkbench aSecret aRequest anOperation aWorkSession theFiles anEnvironmentFile aWrapper theTrace |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aSecret := 'rga-secret-4711'.
-	aWorkbench environment inheritedEnvironment
-		at: 'GTL_EXAMPLE_TOKEN'
-		put: aSecret.
+	aWorkbench system inheritedEnvironment at: 'GTL_EXAMPLE_TOKEN' put: aSecret.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest inheritAgentEnvironmentVariable: 'GTL_EXAMPLE_TOKEN'.
 	anOperation := aWorkbench create: aRequest.
@@ -252,7 +293,7 @@ GtLWorkbenchLifecycleExamples >> agentSecretsStayOutOfTheSessionFolderAndTheTrac
 		assert: (aWrapper contents
 				includesSubstring: 'rm -f ' , (GtLCommand shellQuoted: anEnvironmentFile fullName)).
 	theTrace := anOperation steps
-			flatCollect: [ :each | each record entries collect: [ :anEntry | anEntry asDictionary printString ] ].
+			flatCollect: [ :each | each stepTrace entries collect: [ :anEntry | anEntry asDictionary printString ] ].
 	self assert: theTrace notEmpty.
 	self
 		assert: (theTrace noneSatisfy: [ :each | each includesSubstring: aSecret ]).
@@ -262,7 +303,7 @@ GtLWorkbenchLifecycleExamples >> agentSecretsStayOutOfTheSessionFolderAndTheTrac
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> anOperationIsSubmittedOnlyOnce [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-9 an operation runs at most once: submitting an ended operation again answers a refused record of its own; the first stays done in memory and in the journal, the queue is free, and the session can still be stopped'>
+	<gtLRequirement: 'agent-workbench/rule-9 an operation runs at most once: submitting an ended operation again answers a refused record of its own; the first stays done in memory and in the journal, the submissions are free, and the session can still be stopped'>
 	| aWorkSession aStop anAgain theLines |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aStop := aWorkSession stopAgent.
@@ -278,7 +319,7 @@ GtLWorkbenchLifecycleExamples >> anOperationIsSubmittedOnlyOnce [
 		assert: (theLines noneSatisfy: [ :each | (each at: 'event') = 'refused' ]).
 	self
 		assert: (aWorkSession operations detect: [ :each | each id = aStop id ]) isDone.
-	self assert: aWorkSession queue current isNil.
+	self assert: aWorkSession submissions current isNil.
 	self assert: aWorkSession stopImage isDone.
 	^ anAgain
 ]
@@ -303,7 +344,7 @@ GtLWorkbenchLifecycleExamples >> clientLayoutKeepsSessionsInAFolderOfItsOwn [
 	self assert: (aWorkbench layout root / 'sessions') exists not.
 	anotherWorkbench := GtLWorkbench
 			root: aWorkbench layout root
-			environment: aWorkbench environment.
+			system: aWorkbench system.
 	anotherWorkbench layout sessionsFolderName: 'client_sessions'.
 	self
 		assert: (anotherWorkbench catalog scan collect: [ :each | each name ]) asArray
@@ -341,33 +382,6 @@ GtLWorkbenchLifecycleExamples >> clientStepPackageIsBootstrapped [
 	^ aReadBack
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchLifecycleExamples >> continueFromStoppedStartsTheImageThenContinuesTheConversation [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-9 Start and continue on a Stopped row is one relaunch: it starts the image, then continues the last conversation on the new image''s MCP service; resumed without a prompt, the agent waits for one'>
-	| aWorkSession aConversation aKind theLabels anOperation |
-	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aConversation := aWorkSession currentConversation.
-	aKind := aWorkSession workbench registry kindAt: #continueFromStopped.
-	self assert: (aKind refusalReasonIn: aWorkSession status) isNil.
-	theLabels := ((self planOf: #continueFromStopped in: aWorkSession) steps
-			collect: [ :each | each label ]) asArray.
-	self
-		assert: (theLabels indexOf: 'Start image') < (theLabels indexOf: 'Prepare launch').
-	anOperation := aWorkSession submitOperation: #continueFromStopped.
-	self assert: anOperation isDone description: [ anOperation summary ].
-	self assert: aWorkSession status state equals: GtLWorkSessionState running.
-	self assert: aWorkSession currentRun prompt isEmpty.
-	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession conversations size equals: 1.
-	self assert: aWorkSession currentConversation == aConversation.
-	self assert: aConversation runs size equals: 2.
-	self
-		assert: ((aWorkSession fileNamed: 'launch-' , aWorkSession currentRun launchId , '.sh')
-				contents includesSubstring: '--resume ').
-	^ aWorkSession
-]
-
 { #category : 'examples - create' }
 GtLWorkbenchLifecycleExamples >> createCancelledAfterItsFolderIsAVisibleRow [
 	<gtExample>
@@ -388,16 +402,15 @@ GtLWorkbenchLifecycleExamples >> createCancelledAfterItsFolderIsAVisibleRow [
 		ensure: [ aWorkSession announcer unsubscribe: self ].
 	self assert: anOperation isCancelled description: [ anOperation summary ].
 	self
-		assert: (anOperation steps detect: [ :each | each label = 'Create session folder' ]) state
+		assert: (anOperation steps detect: [ :each | each label = 'Create session folder' ])
+				state
 		equals: #done.
 	self assert: (aWorkSession directory / 'session.json') exists.
 	aWorkbench refresh.
 	self
 		assert: (aWorkbench workSessions collect: [ :each | each name ]) asArray
 		equals: {aWorkSession name}.
-	aNext := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aNext := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	aNext refresh.
 	self
 		assert: (aNext workSessions collect: [ :each | each name ]) asArray
@@ -413,7 +426,7 @@ GtLWorkbenchLifecycleExamples >> createCancelledBeforeItsFolderLeavesNoRow [
 	| aRequest aWorkbench anOperation aScheduler theTargetsBefore |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	aWorkbench environment scheduler: (aScheduler := GtLSteppedScheduler new).
+	aWorkbench system scheduler: (aScheduler := GtLSteppedScheduler new).
 	theTargetsBefore := aWorkbench operationEnvironment targets size.
 	anOperation := aWorkbench create: aRequest previewed: aRequest preview.
 	anOperation cancel.
@@ -421,7 +434,9 @@ GtLWorkbenchLifecycleExamples >> createCancelledBeforeItsFolderLeavesNoRow [
 	aWorkbench monitor probeAll.
 	self assert: anOperation isCancelled description: [ anOperation summary ].
 	self assert: aWorkbench workSessions isEmpty.
-	self assert: aWorkbench operationEnvironment targets size equals: theTargetsBefore.
+	self
+		assert: aWorkbench operationEnvironment targets size
+		equals: theTargetsBefore.
 	^ anOperation
 ]
 
@@ -433,7 +448,7 @@ GtLWorkbenchLifecycleExamples >> createOfAnInstallationWithoutVmStopsBeforeAnyPr
 	aRequest := GtLWorkbenchExamples new
 			existingInstallationRequestAsksForBothFolders.
 	aWorkbench := aRequest workbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Record the installation'.
@@ -453,16 +468,18 @@ GtLWorkbenchLifecycleExamples >> createStopsWaitingWhenTheImageProcessDied [
 	<gtLRequirement: 'agent-workbench/rule-17 Create stops waiting for the image as soon as its process ended, long before the start timeout, and says that it ended'>
 	| aRequest aCreate aWait |
 	aRequest := GtLWorkbenchExamples new request.
-	aRequest workbench environment host processes imageBehavior: #exitsAtOnce.
-	aRequest workbench settings imageStartTimeout: 20 seconds.
+	aRequest workbench system host processes imageBehavior: #exitsAtOnce.
+	aRequest workbench settings at: #imageStartTimeout put: 20 seconds.
 	aCreate := aRequest workbench create: aRequest.
 	self assert: aCreate isFailed.
 	self assert: aCreate failedStep label equals: 'Wait until the image is ready'.
 	self
 		assert: (aCreate reason
 				includesSubstring: 'the image process ended before it reported ready').
-	aWait := aCreate failedStep record entries
-			detect: [ :each | each printString includesSubstring: 'the image status to report ready or failed' ].
+	aWait := aCreate failedStep stepTrace entries
+			detect: [ :each | 
+				each printString
+					includesSubstring: 'the startup status to report ready or failed' ].
 	self assert: (aWait printString includesSubstring: 'timedOut') not.
 	self assert: (aWait printString includesSubstring: 'polled once').
 	^ aCreate
@@ -484,8 +501,8 @@ GtLWorkbenchLifecycleExamples >> createSubmittedTwiceMakesOneSession [
 	self assert: aCreate isDone description: [ aCreate summary ].
 	aWorkSession := aCreate workSession.
 	self assert: aWorkbench workSessions size equals: 1.
-	self assert: aWorkSession queue current isNil.
-	self assert: aWorkbench capacity admitted isEmpty.
+	self assert: aWorkSession submissions current isNil.
+	self assert: aWorkbench imageRunningLimit admitted isEmpty.
 	self assert: aWorkSession stopAgent isDone.
 	^ anAgain
 ]
@@ -511,7 +528,7 @@ GtLWorkbenchLifecycleExamples >> createdDateIsTheViewersLocalDate [
 		writeStreamDo: [ :aStream | aStream nextPutAll: (NeoJSONWriter toString: aJson) ].
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession workbench environment.
+			system: aWorkSession workbench system.
 	aSecond refresh.
 	aRead := aSecond workSessionNamed: aWorkSession name.
 	self assert: aRead created asDate yyyymmdd equals: '2026-12-02'.
@@ -550,8 +567,7 @@ GtLWorkbenchLifecycleExamples >> daemonHookPassesTheBoundPortOfAWorkbenchImageSt
 		assert: (aStart steps detect: [ :each | each label = 'Start the daemon' ]) message
 		equals: 'daemon bound port ' , aService boundPort printString , ' (reserved '
 				, (aService boundPort - 1) printString , ')'.
-	anImageCommand := aWorkSession workbench environment host processes commands
-			last.
+	anImageCommand := aWorkSession workbench system host processes commands last.
 	self
 		assert: (anImageCommand arguments
 				includes: '--daemonPort=' , aService boundPort printString)
@@ -568,14 +584,14 @@ GtLWorkbenchLifecycleExamples >> debugOnAStartupFailedRowOpensTheFailedStepWithI
 	<gtLRequirement: 'agent-workbench/client-9 a Startup failed row offers Debug; it opens the failed step with its message and the stack the image copied (traced as a step), and changes nothing in the image'>
 	| aWorkSession aStatus aKind anElement aSpawned anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		step: 'Start MCP server (mcp)'
 			state: #failed
 			fatal: true
 			message: 'port 8300 is taken';
 		step: 'Start MCP server (mcp)'
-			stack: #('GtLStartMcpServerAction>>runIn:' 'GtLStartupRun>>runStep:');
+			stack: #('GtLStartMcpServerAction>>runIn:' 'GtLAgentImageStartup>>runStep:');
 		state: #failed.
 	aStatus writeToDirectory: aWorkSession directory.
 	aWorkSession workbench monitor probe: aWorkSession.
@@ -595,7 +611,7 @@ GtLWorkbenchLifecycleExamples >> debugOnAStartupFailedRowOpensTheFailedStepWithI
 	self assert: aSpawned message equals: 'port 8300 is taken'.
 	self
 		assert: aSpawned stack
-		equals: #('GtLStartMcpServerAction>>runIn:' 'GtLStartupRun>>runStep:').
+		equals: #('GtLStartMcpServerAction>>runIn:' 'GtLAgentImageStartup>>runStep:').
 	self
 		assert: anOperation steps first message
 		equals: 'Start MCP server (mcp): port 8300 is taken (2 frames copied)'.
@@ -641,7 +657,7 @@ GtLWorkbenchLifecycleExamples >> everyStopRunsTheLifecycleHooksBeforeItQuitsTheI
 		lifecycleHooks: {GtLExampleSnapshotHook new
 					snapshotName: 'nightly';
 					yourself}.
-	thePlans := #(#stopImage #stopImageWithoutSaving #shutdown)
+	thePlans := #(#stopImage #stopWithoutSaving #shutdown)
 			collect: [ :aKey | aKey -> (self planOf: aKey in: aWorkSession) ].
 	thePlans
 		do: [ :aPlan | 
@@ -687,11 +703,13 @@ GtLWorkbenchLifecycleExamples >> failedStartupStepRecordsItsStack [
 				label: 'Load client code'
 				source: '[ :aRun | aRun error: ''client package missing'' ]')
 		beforeIndex: 2.
-	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: aDescriptor asDictionary.
-	(aSessionExamples startupRunOn: aDirectory environment: GtLFakeAgentImageEnvironment new)
-		runOnce.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	GtLCanonicalJson
+		write: aDescriptor asDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
+	(aSessionExamples
+		agentImageStartupOn: aDirectory
+		environment: GtLFakeAgentImageEnvironment new) runOnce.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
 	aStep := aStatus steps
 			detect: [ :each | (each at: 'label') = 'Load client code' ].
@@ -699,7 +717,8 @@ GtLWorkbenchLifecycleExamples >> failedStartupStepRecordsItsStack [
 	theStack := aStep at: 'stack' ifAbsent: [ #() ].
 	self assert: theStack notEmpty.
 	self
-		assert: (theStack anySatisfy: [ :each | each includesSubstring: 'GtLBlockStartupAction' ]).
+		assert: (theStack
+				anySatisfy: [ :each | each includesSubstring: 'GtLBlockStartupAction' ]).
 	self
 		assert: ((aStatus steps
 				detect: [ :each | (each at: 'label') = 'Start MCP server (mcp)' ])
@@ -775,7 +794,8 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 		vmSessionId: 'vm-3'
 		head: 'Pharo-vm3:''1'''
 		at: aWorkSession now) writeIn: aWorkSession directory.
-	aPlan := (aWorkSession menuItems detect: [ :each | each key = #killImage ]) plan.
+	aPlan := (aWorkSession menuItems detect: [ :each | each key = #killImage ])
+			plan.
 	self
 		assert: (aPlan steps collect: [ :each | each label ]) asArray
 		equals: #('Kill image' 'Wait until the image process ended' 'Keep the unsaved work').
@@ -783,11 +803,11 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 	self
 		assert: (aPlan steps first intent
 				includesSubstring: 'only changes Epicea had not written yet are lost').
-	aKill := aWorkSession queue submit: aPlan.
+	aKill := aWorkSession submissions submit: aPlan confirmed: aPlan plan digest.
 	self assert: aPlan isDone description: [ aPlan summary ].
 	self assert: (aWorkSession directory / 'changes' / 'unsaved-1.ombu') exists.
 	aRun := GtLOwnWorkReplaySessionExamples new
-			startupRunOn: aWorkSession directory
+			agentImageStartupOn: aWorkSession directory
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
@@ -798,11 +818,11 @@ GtLWorkbenchLifecycleExamples >> killKeepsTheWorkItCanReadForTheNextStart [
 
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> killLosesOnlyWorkItCannotRead [
-	"Kill's sibling of quitWithoutSavingLosesOnlyWorkItCannotRead: when the own work cannot be read, the Kill step loses the unsaved work and the plan asks first."
+	"Kill's sibling of quitWithoutSavingLosesOnlyWorkItCannotRead: when the own work cannot be read, the Kill step loses the unsaved work of this work session's image process, and the plan asks first."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-10.1 agent-workbench/rule-22 when the session''s own work cannot be read, Kill says that it loses the unsaved work and asks first'>
-	| aWorkSession aStores aPlan aKillStep |
+	| aWorkSession aStores aPlan aKillStep aLoss |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	(GtLEpiceaBaseline
 		vmSessionId: 'vm-3'
@@ -814,11 +834,15 @@ GtLWorkbenchLifecycleExamples >> killLosesOnlyWorkItCannotRead [
 	aStores ensureDeleteAll.
 	aStores
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
-	aPlan := (aWorkSession menuItems detect: [ :each | each key = #killImage ]) plan.
-	self assert: aPlan needsConfirmation.
+	aPlan := (aWorkSession menuItems detect: [ :each | each key = #killImage ])
+			plan.
+	self assert: aPlan plan needsConfirmation.
 	aKillStep := aPlan steps detect: [ :each | each losesWork ].
 	self assert: aKillStep label equals: 'Kill image'.
 	self assert: (aKillStep planText includesSubstring: 'its unsaved work is lost').
+	aLoss := aPlan plan losses first.
+	self assert: aLoss targetId equals: aWorkSession operationTarget id.
+	self assert: aLoss pid equals: aWorkSession imageController identity pid.
 	^ aPlan
 ]
 
@@ -828,19 +852,19 @@ GtLWorkbenchLifecycleExamples >> killNeverSavesAndItsPlanSaysWhatIsLost [
 	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 Kill image is offered while the image runs, never saves it, and its plan says that it keeps the own work Epicea wrote and loses only what Epicea had not written yet'>
 	| aWorkSession aChannel aPlan aKill |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aChannel := aWorkSession controlChannel.
+	aChannel := aWorkSession imageController controlChannel.
 	self assert: (aWorkSession status allowedOperations includes: #killImage).
 	aPlan := self planOf: #killImage in: aWorkSession.
 	self
 		assert: (aPlan steps first planText
 				includesSubstring: 'the image is never saved: its own work that Epicea wrote').
-	aKill := aWorkSession submitOperation: #killImage.
+	aKill := aWorkSession submissions submit: aPlan confirmed: aPlan plan digest.
 	self assert: aKill isDone description: [ aKill summary ].
 	self
 		assert: (aChannel evaluations
 				noneSatisfy: [ :each | each includesSubstring: 'snapshot:' ]).
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) isEmpty.
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
 	^ aPlan
 ]
 
@@ -850,8 +874,9 @@ GtLWorkbenchLifecycleExamples >> killedUnresponsiveImage [
 	<gtLRequirement: 'agent-workbench/rule-10 state table: Unresponsive allows Kill (confirmed identity); after it the work session is Stopped'>
 	| aWorkSession aProcessService |
 	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
-	aProcessService := aWorkSession environment host processes.
-	self assert: aWorkSession killImage isDone.
+	aProcessService := aWorkSession system host processes.
+	self
+		assert: (GtLWorkbenchExamples new confirmedRunOf: #killImage in: aWorkSession) isDone.
 	self assert: (aProcessService processesOfKind: #image) isEmpty.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	^ aWorkSession
@@ -868,7 +893,8 @@ GtLWorkbenchLifecycleExamples >> liveImageOfAnIncompleteInstallationOffersStopAn
 	self assert: aStatus state equals: GtLWorkSessionState running.
 	self assert: (aStatus allowedOperations includesAll: #(#stopImage #killImage)).
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession submitOperation: #killImage) isDone.
+	self
+		assert: (GtLWorkbenchExamples new confirmedRunOf: #killImage in: aWorkSession) isDone.
 	aStatus := aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aStatus state equals: GtLWorkSessionState incomplete.
 	self assert: (aStatus allowedOperations includesAll: #(#retry #delete)).
@@ -883,7 +909,7 @@ GtLWorkbenchLifecycleExamples >> olderCopyShowsOlderThanTheWorkbenchImage [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbenchImage := aWorkSession directory fileSystem / 'workbench-image'.
 	self writeRelease: 'v1.1.725' in: aWorkbenchImage.
-	aWorkSession environment workbenchImageDirectory: aWorkbenchImage.
+	aWorkSession system workbenchImageDirectory: aWorkbenchImage.
 	self writeRelease: 'v1.1.721' in: aWorkSession installation directory.
 	aComparison := aWorkSession versionComparison.
 	self assert: aComparison relation equals: #older.
@@ -891,7 +917,8 @@ GtLWorkbenchLifecycleExamples >> olderCopyShowsOlderThanTheWorkbenchImage [
 		assert: aComparison printString
 		equals: 'older than the workbench image (v1.1.721, workbench image v1.1.725)'.
 	aRow := GtLWorkSessionRowElement new workSession: aWorkSession.
-	self assert: (aRow detailsText includesSubstring: 'older than the workbench image').
+	self
+		assert: (aRow detailsText includesSubstring: 'older than the workbench image').
 	self
 		assert: (GtLVersionComparison agentImage: 'v1.1.725' workbenchImage: 'v1.1.725') label
 		equals: 'same as the workbench image'.
@@ -900,7 +927,7 @@ GtLWorkbenchLifecycleExamples >> olderCopyShowsOlderThanTheWorkbenchImage [
 		equals: #newer.
 	self
 		assert: (GtLVersionComparison agentImage: nil workbenchImage: 'v1.1.725') label
-		equals: 'version unknown'.
+		equals: 'GT version unknown'.
 	^ aWorkSession
 ]
 
@@ -974,8 +1001,8 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingKeepsTheWorkForTheNextStart [
 		head: 'Pharo-vm3:''1'''
 		at: aWorkSession now) writeIn: aWorkSession directory.
 	aPlan := (aWorkSession menuItems
-			detect: [ :each | each key = #stopImageWithoutSaving ]) plan.
-	self assert: aPlan needsConfirmation not.
+			detect: [ :each | each key = #stopWithoutSaving ]) plan.
+	self assert: aPlan plan needsConfirmation not.
 	self
 		assert: (aPlan steps collect: [ :each | each label ]) asArray
 		equals: #('Quit image' 'Wait until the image process ended' 'Keep the unsaved work').
@@ -988,7 +1015,7 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingKeepsTheWorkForTheNextStart [
 	self
 		assert: ((GtLSentChanges in: aWorkSession directory) includes: 'unsaved-1.ombu').
 	aRun := GtLOwnWorkReplaySessionExamples new
-			startupRunOn: aWorkSession directory
+			agentImageStartupOn: aWorkSession directory
 			held: GtLHeldChanges new
 			vmSession: 'vm-4'.
 	self
@@ -1014,8 +1041,8 @@ GtLWorkbenchLifecycleExamples >> quitWithoutSavingLosesOnlyWorkItCannotRead [
 	aStores
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
 	aPlan := (aWorkSession menuItems
-			detect: [ :each | each key = #stopImageWithoutSaving ]) plan.
-	self assert: aPlan needsConfirmation.
+			detect: [ :each | each key = #stopWithoutSaving ]) plan.
+	self assert: aPlan plan needsConfirmation.
 	self
 		assert: ((aPlan steps detect: [ :each | each losesWork ]) planText
 				includesSubstring: 'its unsaved work is lost').
@@ -1028,7 +1055,7 @@ GtLWorkbenchLifecycleExamples >> reMarkingAnOlderImageShowsTheProblemOnTheRowUnt
 	<gtLRequirement: 'agent-workbench/client-8.3 agent-workbench/client-11.1 agent-workbench/rule-9 a running image whose agent-image package has no world marking (older than the workbench image) answers the re-marking after a rename with a failure, once per change; the row shows it, the image stays Running, and a restarted image is marked again'>
 	| aWorkSession aProcessService aMonitor theCalls |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aMonitor := aWorkSession workbench monitor.
 	aMonitor probe: aWorkSession.
 	aProcessService
@@ -1036,11 +1063,11 @@ GtLWorkbenchLifecycleExamples >> reMarkingAnOlderImageShowsTheProblemOnTheRowUnt
 			self
 				failInTheImageWith: 'no GtLWorldMarking: the agent-image package is older than the workbench image' ]
 		toEvaluationsIncluding: 'GtLWorldMarking'.
-	aWorkSession controlChannel evaluations removeAll.
+	aWorkSession imageController controlChannel evaluations removeAll.
 	aWorkSession rename: 'Parser fix'.
 	aMonitor probe: aWorkSession.
 	aMonitor probe: aWorkSession.
-	theCalls := aWorkSession controlChannel evaluations
+	theCalls := aWorkSession imageController controlChannel evaluations
 			select: [ :each | each includesSubstring: 'GtLWorldMarking' ].
 	self assert: theCalls size equals: 1.
 	self
@@ -1048,13 +1075,13 @@ GtLWorkbenchLifecycleExamples >> reMarkingAnOlderImageShowsTheProblemOnTheRowUnt
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self
 		assert: (aWorkSession status label
-				includesSubstring: 'worlds not marked: the image failed: no GtLWorldMarking').
+				includesSubstring: 'worlds not marked: failed in the image: no GtLWorldMarking').
 	aProcessService evaluationResults removeKey: 'GtLWorldMarking'.
 	self assert: aWorkSession stopImage isDone.
 	self assert: aWorkSession startImage isDone.
 	aMonitor probe: aWorkSession.
 	aMonitor probe: aWorkSession.
-	self assert: aWorkSession rowProblems isEmpty.
+	self assert: aWorkSession problems notes isEmpty.
 	self
 		assert: (aWorkSession status label includesSubstring: 'worlds not marked') not.
 	^ aWorkSession
@@ -1066,7 +1093,7 @@ GtLWorkbenchLifecycleExamples >> reallocatedPortsAfterConflict [
 	<gtLRequirement: 'agent-workbench/client-4.5 state table: a port held by another process is a Conflict; Reallocate ports resolves it'>
 	| aWorkSession aProcessService |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService holdPortByForeignProcess: 8300.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState conflict.
@@ -1077,7 +1104,7 @@ GtLWorkbenchLifecycleExamples >> reallocatedPortsAfterConflict [
 		equals: #(8301 9300).
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self
-		assert: (aWorkSession descriptor spec serviceNamed: 'mcp') port
+		assert: (aWorkSession descriptorFile descriptor spec serviceNamed: 'mcp') port
 		equals: 8301.
 	^ aWorkSession
 ]
@@ -1091,13 +1118,13 @@ GtLWorkbenchLifecycleExamples >> reallocatedPortsAreUndoneBySettingTheOldPortsAg
 	<gtLRequirement: 'agent-workbench/client-4.5 Reallocate ports is undone by setting the ports it started from again'>
 	| aWorkSession aReallocation anUndo |
 	aWorkSession := self reallocatedPortsAfterConflict.
-	aReallocation := (aWorkSession queue lastOperation plan steps
+	aReallocation := (aWorkSession submissions lastOperation plan steps
 			detect: [ :each | each action isKindOf: GtLReallocatePortsAction ]) action.
 	self assert: ((aReallocation at: #from) at: 'mcp') equals: 8300.
-	anUndo := aReallocation compensationIn: nil.
+	anUndo := aReallocation undoActionIn: nil.
 	self assert: (anUndo isKindOf: GtLReallocatePortsAction).
 	self assert: (anUndo at: #to) equals: (aReallocation at: #from).
-	self assert: (anUndo compensationIn: nil) isNil.
+	self assert: (anUndo undoActionIn: nil) isNil.
 	^ anUndo
 ]
 
@@ -1109,7 +1136,7 @@ GtLWorkbenchLifecycleExamples >> releaseSessionWithoutYamlComparesItsRecordedRel
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbenchImage := aWorkSession directory fileSystem / 'workbench-image'.
 	self writeRelease: 'v1.1.721' in: aWorkbenchImage.
-	aWorkSession environment workbenchImageDirectory: aWorkbenchImage.
+	aWorkSession system workbenchImageDirectory: aWorkbenchImage.
 	aWorkSession installation version: 'v1.1.721'.
 	self assert: (aWorkSession installation directory / 'gtoolkit.yaml') exists not.
 	self assert: aWorkSession versionComparison relation equals: #same.
@@ -1125,7 +1152,7 @@ GtLWorkbenchLifecycleExamples >> renameReMarksTheWorldsOnce [
 	<gtLRequirement: 'agent-workbench/client-8.2 agent-workbench/client-8.3 when the title of a work session changes (the user''s rename in the workbench image), the monitor re-marks the agent image''s worlds through the control channel, with one call per change'>
 	| aWorkSession aChannel aMonitor theCalls |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aChannel := aWorkSession controlChannel.
+	aChannel := aWorkSession imageController controlChannel.
 	aMonitor := aWorkSession workbench monitor.
 	aMonitor probe: aWorkSession.
 	aChannel evaluations removeAll.
@@ -1189,9 +1216,9 @@ GtLWorkbenchLifecycleExamples >> resumeAfterASelfUpdateRunsTheLifecycleHooksOnTh
 				refusalReasonIn: aWorkSession status) notNil.
 	aPort := (aWorkSession services detect: [ :each | each name = 'daemon' ])
 			boundPort.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
 	aResume := aWorkSession submitOperation: #resumeAfterSelfUpdate.
@@ -1199,7 +1226,7 @@ GtLWorkbenchLifecycleExamples >> resumeAfterASelfUpdateRunsTheLifecycleHooksOnTh
 	self
 		assert: (aResume steps collect: [ :each | each label ]) asArray
 		equals: #('Check the restarted image' 'Give the restarted image the daemon port').
-	theEvaluations := aWorkSession controlChannel evaluations.
+	theEvaluations := aWorkSession imageController controlChannel evaluations.
 	self
 		assert: (theEvaluations
 				anySatisfy: [ :each | each includesSubstring: '#DaemonPort put: ' , aPort printString ]).
@@ -1219,11 +1246,11 @@ GtLWorkbenchLifecycleExamples >> retriedIncompleteWorkSession [
 	aCreate := GtLWorkbenchExamples new cancelStopsTheChildProcess.
 	aWorkSession := aCreate workSession.
 	aFixtures := GtLOperationExampleFixtures new.
-	aFixtures waitUntilToldEnded: aCreate.
+	aFixtures waitForTheEndOf: aCreate.
 	aFixtures
 		waitUntil: [ (aWorkSession workbench monitor isProbing: aWorkSession) not ].
-	aWorkSession environment scheduler: GtLSynchronousScheduler new.
-	aWorkSession environment host processes longBehavior: #succeeds.
+	aWorkSession system scheduler: GtLInlineScheduler new.
+	aWorkSession system host processes longBehavior: #succeeds.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
 	self
@@ -1249,7 +1276,7 @@ GtLWorkbenchLifecycleExamples >> retryRepairsTheCreateItCompletes [
 	self assert: aRetry plan repairs equals: aCreate id.
 	self assert: aRetry plan journalsInParent equals: aCreate plan journalsInParent.
 	self
-		assert: (aCreate undoPlanOn: aWorkSession operationTarget) refusal
+		assert: (aCreate planUndoOn: aWorkSession operationTarget) refusal
 		equals: 'Create was repaired by Retry (' , aRetry id , ')'.
 	^ aRetry
 ]
@@ -1263,9 +1290,7 @@ GtLWorkbenchLifecycleExamples >> saveTimeoutIsASettingOfItsOwn [
 			at: 'imageStartTimeoutSeconds' put: 60;
 			at: 'saveTimeoutSeconds' put: 300;
 			yourself.
-	aSettings := GtLWorkbenchSettings new
-			readFromDictionary: aDictionary;
-			yourself.
+	aSettings := GtLWorkbenchSettingsFile new settingsOfDictionary: aDictionary.
 	self assert: aSettings saveTimeout equals: 300 seconds.
 	self assert: aSettings imageStartTimeout equals: 60 seconds.
 	aWritten := aSettings asDictionary.
@@ -1301,21 +1326,20 @@ GtLWorkbenchLifecycleExamples >> sessionJsonIsReadWithoutTheBaseline [
 	<gtLRequirement: 'agent-workbench/client-4.2 session.json is read in an image without the workbench''s baseline, and there the spec keeps its client packages as read, a workbench package among them'>
 	| aWorkSession aFile aDictionary aDescriptor aReadBack |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aFile := GtLAtomicFile
-			on: aWorkSession directory / GtLWorkSessionDescriptor fileName.
-	aDictionary := aFile readJson.
+	aFile := aWorkSession directory / GtLWorkSessionDescriptor fileName.
+	aDictionary := GtLCanonicalJson readFile: aFile.
 	((aDictionary at: 'spec') at: 'image')
 		at: 'clientPackages'
 		put: #('Client-Startup' 'Gt4Llm-Workbench').
-	aFile writeJson: aDictionary.
+	GtLCanonicalJson write: aDictionary toFile: aFile.
 	aDescriptor := GtLFakeBaselineLessWorkSessionDescriptor
 			readFromDirectory: aWorkSession directory.
 	aReadBack := aDescriptor spec.
-	self assert: aReadBack askedWorkbenchPackages not.
+	self assert: aReadBack image askedWorkbenchPackages not.
 	self assert: aDescriptor unknownKeys isEmpty.
-	self assert: aReadBack unknownImageKeys isEmpty.
+	self assert: aReadBack image unknownKeys isEmpty.
 	self
-		assert: aReadBack keptClientPackages
+		assert: aReadBack image keptClientPackages
 		equals: #('Client-Startup' 'Gt4Llm-Workbench').
 	^ aReadBack
 ]
@@ -1327,19 +1351,19 @@ GtLWorkbenchLifecycleExamples >> sessionJsonKeepsOnlyTheClientPackagesTheSpecNam
 	| aWorkSession aSpec aWritten aReadBack |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aSpec := aWorkSession spec.
-	aSpec clientPackages: #('Client-Startup').
+	aSpec image clientPackages: #('Client-Startup').
 	aSpec startupSteps
 		add: (GtLExampleClientStartupAction
 				label: 'Turn off outside connections'
 				source: '[ :aRun | aRun keep: true as: ''sandboxed'' ]').
 	aWorkSession writeDescriptor.
-	aWritten := (((GtLAtomicFile
-			on: aWorkSession directory / GtLWorkSessionDescriptor fileName) readJson
+	aWritten := (((GtLCanonicalJson
+			readFile: aWorkSession directory / GtLWorkSessionDescriptor fileName)
 			at: 'spec') at: 'image') at: 'clientPackages'.
 	self assert: aWritten asArray equals: #('Client-Startup').
 	aReadBack := (GtLWorkSessionDescriptor
 			readFromDirectory: aWorkSession directory) spec.
-	self assert: aReadBack clientPackages asArray equals: #('Client-Startup').
+	self assert: aReadBack image clientPackages asArray equals: #('Client-Startup').
 	self
 		assert: aReadBack bootstrapPackages asArray
 		equals: GtLWorkbenchPackages agentImagePackageNames
@@ -1353,16 +1377,15 @@ GtLWorkbenchLifecycleExamples >> sessionJsonNamingAWorkbenchPackageDoesNotKeepIt
 	<gtLRequirement: 'agent-workbench/client-4.2 a workbench package is never kept as a client package: a spec read back from a session.json that names one does not bootstrap it for that reason and does not write it again, since the agent image gets the workbench packages it needs from the baseline and from its image-side strategies'>
 	| aWorkSession aFile aDictionary aReadBack |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aFile := GtLAtomicFile
-			on: aWorkSession directory / GtLWorkSessionDescriptor fileName.
-	aDictionary := aFile readJson.
+	aFile := aWorkSession directory / GtLWorkSessionDescriptor fileName.
+	aDictionary := GtLCanonicalJson readFile: aFile.
 	((aDictionary at: 'spec') at: 'image')
 		at: 'clientPackages'
 		put: #('Client-Startup' 'Gt4Llm-Workbench' 'Gt4Llm-Host').
-	aFile writeJson: aDictionary.
+	GtLCanonicalJson write: aDictionary toFile: aFile.
 	aReadBack := (GtLWorkSessionDescriptor
 			readFromDirectory: aWorkSession directory) spec.
-	self assert: aReadBack keptClientPackages equals: #('Client-Startup').
+	self assert: aReadBack image keptClientPackages equals: #('Client-Startup').
 	self
 		assert: aReadBack bootstrapPackages asArray
 		equals: GtLWorkbenchPackages agentImagePackageNames , #('Client-Startup').
@@ -1406,6 +1429,34 @@ GtLWorkbenchLifecycleExamples >> shutdownStopsTheAgentWithTheStepOfStopAgent [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> startAndContinueStartsTheImageThenContinuesTheConversation [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-9 Start and continue on a Stopped row is one relaunch: it starts the image, then continues the last conversation on the new image''s MCP service; resumed without a prompt, the agent waits for one'>
+	| aWorkSession aConversation aKind theLabels anOperation |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aConversation := aWorkSession agent currentConversation.
+	aKind := aWorkSession workbench registry kindAt: #startAndContinue.
+	self assert: (aKind refusalReasonIn: aWorkSession status) isNil.
+	theLabels := ((self planOf: #startAndContinue in: aWorkSession) steps
+			collect: [ :each | each label ]) asArray.
+	self
+		assert: (theLabels indexOf: 'Start image') < (theLabels indexOf: 'Prepare launch').
+	anOperation := aWorkSession submitOperation: #startAndContinue.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: aWorkSession status state equals: GtLWorkSessionState running.
+	self assert: aWorkSession agent currentRun prompt isEmpty.
+	self assert: aWorkSession status agentState equals: #waitingForYou.
+	self assert: aWorkSession agent conversations size equals: 1.
+	self assert: aWorkSession agent currentConversation == aConversation.
+	self assert: aConversation runs size equals: 2.
+	self
+		assert: ((aWorkSession
+				fileNamed: 'launch-' , aWorkSession agent currentRun launchId , '.sh')
+				contents includesSubstring: '--resume ').
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> startHandsTheImageOverOnlyAtItsVerifiedControlChannel [
 	"A Start whose image reports ready but serves no control channel fails before its commit point, so it stops the image it spawned. A Start that connects hands the image over and leaves it running."
 
@@ -1413,20 +1464,23 @@ GtLWorkbenchLifecycleExamples >> startHandsTheImageOverOnlyAtItsVerifiedControlC
 	<gtLRequirement: 'agent-workbench/rule-14 one commit-point definition; Start image hands over at Connect control channel'>
 	| aWorkSession aProcessService aFailed aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #servesNoControlChannel.
 	aFailed := aWorkSession submitOperation: #startImage.
 	self assert: aFailed isFailed.
 	self assert: aFailed failedStep label equals: 'Connect control channel'.
-	self assert: aFailed handedOver isEmpty.
+	self assert: aFailed ownedProcesses processes isEmpty.
 	self
 		assert: ((aProcessService processesOfKind: #image)
 				noneSatisfy: [ :each | each identity isAliveIn: aProcessService ]).
 	aProcessService imageBehavior: nil.
 	aStart := aWorkSession submitOperation: #startImage.
 	self assert: aStart isDone.
-	self assert: aStart handedOver size equals: 1.
-	self assert: (aStart handedOver first isAliveIn: aProcessService).
+	self assert: aStart ownedProcesses processes isEmpty.
+	self
+		assert: ((aProcessService processesOfKind: #image)
+				select: [ :each | each identity isAliveIn: aProcessService ]) size
+		equals: 1.
 	^ aStart
 ]
 
@@ -1440,12 +1494,12 @@ GtLWorkbenchLifecycleExamples >> startWithAGtWindowMakesAHeadlessSessionInteract
 	anOperation := aRequest workbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	self
 		assert: ((aProcessService processesOfKind: #image) first command arguments
 				includes: '--interactive') not.
 	self
-		assert: (aWorkSession status refusalReasonFor: #openWorld)
+		assert: (aWorkSession status refusalReasonFor: #openAGtWindow)
 		equals: 'the image was started headless: it cannot show a world; stop it and use Start with a GT window'.
 	self
 		assert: (aWorkSession status refusalReasonFor: #closeWorlds)
@@ -1454,9 +1508,10 @@ GtLWorkbenchLifecycleExamples >> startWithAGtWindowMakesAHeadlessSessionInteract
 	self
 		assert: aWorkSession status state
 		equals: GtLWorkSessionState imageDownAgentAlive.
-	self assert: (aWorkSession status refusalReasonFor: #startWithWindow) isNil.
+	self assert: (aWorkSession status refusalReasonFor: #startWithAGtWindow) isNil.
 	aProcessService imageBehavior: #startupPending.
-	aByHand := aProcessService spawnDetached: aWorkSession imageCommand.
+	aByHand := aProcessService
+			spawnDetached: aWorkSession imageController imageCommand.
 	aProcessService imageBehavior: #ready.
 	aStart := aWorkSession startWithAGtWindow.
 	self assert: aStart isFailed.
@@ -1464,8 +1519,10 @@ GtLWorkbenchLifecycleExamples >> startWithAGtWindowMakesAHeadlessSessionInteract
 		assert: aStart failedStep label
 		equals: 'Check that no image of the installation runs'.
 	self assert: aWorkSession spec vmMode equals: #headless.
-	self assert: aWorkSession descriptorOnDisk spec vmMode equals: #headless.
-	aProcessService signal: 'TERM' pid: aByHand pid.
+	self assert: aWorkSession descriptorFile onDisk spec vmMode equals: #headless.
+	aProcessService
+		signal: 'TERM'
+		identity: (aProcessService identityOf: aByHand pid).
 	aStart := aWorkSession startWithAGtWindow.
 	self assert: aStart isDone description: [ aStart summary ].
 	self
@@ -1477,13 +1534,13 @@ GtLWorkbenchLifecycleExamples >> startWithAGtWindowMakesAHeadlessSessionInteract
 	self assert: aWorkSession spec vmMode equals: #interactive.
 	self assert: aWorkSession spec initialWorlds equals: #oneMarkedWorld.
 	self
-		assert: (aWorkSession descriptorOnDisk spec
+		assert: (aWorkSession descriptorFile onDisk spec
 				in: [ :aSpec | aSpec vmMode -> aSpec initialWorlds ])
 		equals: #interactive -> #oneMarkedWorld.
-	self assert: (aWorkSession status refusalReasonFor: #openWorld) isNil.
+	self assert: (aWorkSession status refusalReasonFor: #openAGtWindow) isNil.
 	self assert: aWorkSession stopImage isDone.
 	self
-		assert: (aWorkSession status refusalReasonFor: #startWithWindow)
+		assert: (aWorkSession status refusalReasonFor: #startWithAGtWindow)
 		equals: 'the image starts with a GT VM already: use Start image, then Open a GT window'.
 	^ aWorkSession
 ]
@@ -1510,7 +1567,7 @@ GtLWorkbenchLifecycleExamples >> stopAndStartStepsArePlannedByTheirKindsPlanners
 		assert: (theLabels value: #killImage)
 		equals: #('Kill image' 'Wait until the image process ended' 'Keep the unsaved work').
 	self
-		assert: (#(#stopImage #killImage #shutdown #startImage #retry #continueFromStopped)
+		assert: (#(#stopImage #killImage #shutdown #startImage #retry #startAndContinue)
 				collect: [ :each | (aRegistry kindAt: each) plannerClass ])
 		equals: {GtLStopImagePlanner.
 				GtLKillImagePlanner.
@@ -1524,15 +1581,15 @@ GtLWorkbenchLifecycleExamples >> stopAndStartStepsArePlannedByTheirKindsPlanners
 	^ aWorkSession
 ]
 
-{ #category : 'examples - stop' }
+{ #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> stopCollectsTheImagesGarbageBeforeItSaves [
-	"Stop image has the image collect its garbage before it saves (GtLImageController class>>#collectGarbageBeforeSaveSource)."
+	"Stop image has the image collect its garbage before it saves (GtLAgentImageStartup class>>#saveAndQuitSourceAfterMilliseconds:)."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.1 Stop image has the image collect its garbage before it saves: the finalizers of what is already garbage (the Bloc surface of a world closed at startup) run in the session whose handles they hold, not at the next start, where they crash the VM of the image or of its copy before it reports ready'>
 	| aWorkSession aChannel aStop aSave |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aChannel := aWorkSession controlChannel.
+	aChannel := aWorkSession imageController controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	aStop := aWorkSession stopImage.
 	self assert: aStop isDone description: [ aStop summary ].
@@ -1542,9 +1599,28 @@ GtLWorkbenchLifecycleExamples >> stopCollectsTheImagesGarbageBeforeItSaves [
 	self
 		assert: (aSave indexOfSubCollection: 'Smalltalk garbageCollect.')
 				< (aSave indexOfSubCollection: 'Smalltalk snapshot: true andQuit: true').
-	self
-		assert: (GtLImageController sourceRefusalOf: GtLImageController saveAndQuitSource) isNil.
+	self assert: (GtLWorkSessionImageController sourceRefusalOf: aSave) isNil.
 	^ aStop
+]
+
+{ #category : 'examples' }
+GtLWorkbenchLifecycleExamples >> stopImageWhileTheAgentRunsSaysThatTheAgentGoesOn [
+	"Stop image of a work session whose agent runs loses no work, so it runs at once with no confirmation; its plan, which the Lifecycle menu previews, says that the agent keeps running without its image and its MCP server, and that Shut down stops both. After it the work session is Image down, agent alive."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 agent-workbench/client-10.1 agent-workbench/rule-13 confirmation is decided by the plan: Stop image, Stop without saving and Shut down keep the work both with a save and with a quit without saving, so they run at once; they ask first, as Kill does, only when the unsaved work cannot be kept'>
+	| aWorkSession anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self assert: aWorkSession status isAgentRunAlive.
+	anOperation := aWorkSession stopImage.
+	self assert: anOperation isDone.
+	self
+		assert: (anOperation steps first intent
+				includesSubstring: 'the agent run keeps running without its image and its MCP server (Image down, agent alive): Shut down stops both').
+	self
+		assert: aWorkSession status state
+		equals: GtLWorkSessionState imageDownAgentAlive.
+	^ anOperation
 ]
 
 { #category : 'examples - stop' }
@@ -1554,7 +1630,7 @@ GtLWorkbenchLifecycleExamples >> stopOfAStartupFailedImageQuitsWithoutSaving [
 	| aWorkSession aStatus aChannel aPlan aStop |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		step: 'Start MCP server (mcp)'
 			state: #failed
@@ -1566,7 +1642,7 @@ GtLWorkbenchLifecycleExamples >> stopOfAStartupFailedImageQuitsWithoutSaving [
 	self
 		assert: aWorkSession status state
 		equals: GtLWorkSessionState startupFailed.
-	aChannel := aWorkSession controlChannel.
+	aChannel := aWorkSession imageController controlChannel.
 	aPlan := self planOf: #stopImage in: aWorkSession.
 	self
 		assert: aPlan steps first label
@@ -1585,7 +1661,7 @@ GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 	<gtLRequirement: 'agent-workbench/client-10.1 agent-workbench/rule-13 Stop image saves the image through the control channel when it can, as a traced step that waits until the image is gone, so the session''s own work is in the image at its next start'>
 	| aWorkSession aChannel aPlan aStop theTrace |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aChannel := aWorkSession controlChannel.
+	aChannel := aWorkSession imageController controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	aPlan := self planOf: #stopImage in: aWorkSession.
 	self
@@ -1599,7 +1675,7 @@ GtLWorkbenchLifecycleExamples >> stopSavesTheImageThroughTheControlChannel [
 	self
 		assert: (aChannel evaluations
 				noneSatisfy: [ :each | each includesSubstring: 'snapshot: false' ]).
-	theTrace := aStop steps first record entries
+	theTrace := aStop steps first stepTrace entries
 			collect: [ :each | each description ].
 	self
 		assert: (theTrace
@@ -1628,14 +1704,14 @@ GtLWorkbenchLifecycleExamples >> stopWithoutAVerifiedChannelSaysItCannotSave [
 	aSavePlan := anAction plan.
 	self assert: aSavePlan steps first label equals: 'Save and quit image'.
 	self assert: (aSavePlan plan basis at: 'saveRefusal') isNil.
-	aWorkSession controlChannel close.
+	aWorkSession imageController controlChannel close.
 	aStale := anAction confirm: aSavePlan.
 	self assert: aStale isRefused description: [ aStale summary ].
 	self
 		assert: (aStale summary
 				includesSubstring: 'the plan is stale: saveRefusal: was null, is "no verified control channel"').
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	aQuitPlan := anAction plan.
 	self
@@ -1646,7 +1722,7 @@ GtLWorkbenchLifecycleExamples >> stopWithoutAVerifiedChannelSaysItCannotSave [
 	aQuit := anAction confirm: aQuitPlan.
 	self assert: aQuit isDone description: [ aQuit summary ].
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) isEmpty.
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
 	^ aQuitPlan
 ]
 
@@ -1657,14 +1733,14 @@ GtLWorkbenchLifecycleExamples >> stopWithoutSavingCountsTheKeptChanges [
 	| aWorkSession aStop aKill |
 	aWorkSession := GtLWorkbenchLifecycleExamples new
 			stoppedWorkSessionWithOwnChanges.
-	aStop := self planOf: #stopImageWithoutSaving in: aWorkSession.
+	aStop := self planOf: #stopWithoutSaving in: aWorkSession.
 	self
 		assert: (aStop steps detect: [ :each | each isCommitPoint ]) label
 		equals: 'Quit image (not running: nothing to quit)'.
 	self
 		assert: ((aStop steps detect: [ :each | each isCommitPoint ]) planText
 				includesSubstring: 'what changed in it since its latest save is lost, except its own code changes: its unsaved work (1 own change since its latest start) is kept for its next start').
-	self assert: aStop losesWork not.
+	self assert: aStop plan losesWork not.
 	aKill := self planOf: #killImage in: aWorkSession.
 	self
 		assert: (aKill steps first planText
@@ -1682,15 +1758,14 @@ GtLWorkbenchLifecycleExamples >> stopWithoutSavingIsALifecycleActionWithItsPlan 
 		assert: ((GtLWorkSessionMenuItem menuGroups detect: [ :each | each key = #Image ]) value
 				copyFrom: 3
 				to: 4)
-		equals: #(#stopImage #stopImageWithoutSaving).
+		equals: #(#stopImage #stopWithoutSaving).
 	self
-		assert: (aWorkSession menuItems detect: [ :each | each key = #stopImageWithoutSaving ])
+		assert: (aWorkSession menuItems detect: [ :each | each key = #stopWithoutSaving ])
 				menuBehaviour
 		equals: #showsItsPlan.
 	self
-		assert: (aWorkSession workbench registry kindAt: #stopImageWithoutSaving)
-				isToolbarAction not.
-	aChannel := aWorkSession controlChannel.
+		assert: (aWorkSession workbench registry kindAt: #stopWithoutSaving) isToolbarAction not.
+	aChannel := aWorkSession imageController controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	aStop := aWorkSession stopImageWithoutSaving.
 	self assert: aStop isDone description: [ aStop summary ].
@@ -1780,9 +1855,10 @@ GtLWorkbenchLifecycleExamples >> stoppedWorkSessionWithOwnChanges [
 			loggedAfter: 'Pharo-vm1:''2''' upTo: 'Pharo-vm1:''3''';
 			yourself.
 	(aWorkSession directory / 'changes' / 'reports' / 'vm-1') ensureCreateDirectory.
-	(GtLAtomicFile
-		on: aWorkSession directory / 'changes' / 'reports' / 'vm-1'
-				/ 'unsaved-1.report.json') writeJson: aReport asDictionary.
+	GtLCanonicalJson
+		write: aReport asDictionary
+		toFile: aWorkSession directory / 'changes' / 'reports' / 'vm-1'
+				/ 'unsaved-1.report.json'.
 	^ aWorkSession
 ]
 
@@ -1918,8 +1994,7 @@ GtLWorkbenchLifecycleExamples >> updateRefusesToWriteOverAnUnreadableSentRecord 
 	anUpdate := aWorkSession updateImage.
 	self assert: anUpdate isFailed.
 	self assert: anUpdate failedStep label equals: 'Carry the session''s own work'.
-	self
-		assert: (anUpdate reason includesSubstring: 'sent.json is unreadable').
+	self assert: (anUpdate reason includesSubstring: 'sent.json is unreadable').
 	self assert: aRecord contents equals: theBytes.
 	self
 		assert: (aWorkSession directory / 'changes' / (GtLCarriedWork fileNameOf: anUpdate id))
@@ -1929,7 +2004,7 @@ GtLWorkbenchLifecycleExamples >> updateRefusesToWriteOverAnUnreadableSentRecord 
 		assert: aWorkSession status state
 		equals: GtLWorkSessionState descriptorProblem.
 	self
-		assert: (aWorkSession facts descriptorProblems
+		assert: (aWorkSession latestProbe problems blocking
 				anySatisfy: [ :each | each includesSubstring: 'sent.json is unreadable' ]).
 	^ anUpdate
 ]
@@ -1941,7 +2016,7 @@ GtLWorkbenchLifecycleExamples >> updateWhoseNewImageFailsToStartKeepsTheCarriedW
 	| aWorkSession anUpdate |
 	aWorkSession := GtLWorkbenchLifecycleExamples new
 			stoppedWorkSessionWithOwnChanges.
-	aWorkSession environment host processes imageBehavior: #exitsAtOnce.
+	aWorkSession system host processes imageBehavior: #exitsAtOnce.
 	anUpdate := aWorkSession updateImage.
 	self assert: anUpdate isFailed.
 	self assert: anUpdate failedStep label equals: 'Wait until the image is ready'.
@@ -1963,15 +2038,14 @@ GtLWorkbenchLifecycleExamples >> workbenchAgentWrapperHoldsNoValueAndUsesTheAgen
 	| aWorkbench aSecret aFolder aWrapper anEnvironmentFile |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aSecret := 'workbench-image-secret-4711'.
-	aWorkbench environment inheritedEnvironment
-		at: 'GTL_EXAMPLE_TOKEN'
-		put: aSecret.
+	aWorkbench system inheritedEnvironment at: 'GTL_EXAMPLE_TOKEN' put: aSecret.
 	aWorkbench workbenchAgent profile template agentEnvironment
 		inherit: 'GTL_EXAMPLE_TOKEN'.
-	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt' / 'Claude-workbench'.
-	aWorkbench workbenchAgentFolder: aFolder.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8349.
+	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt'
+			/ 'Claude-workbench'.
+	aWorkbench changeSettingAt: #workbenchAgentFolder to: aFolder fullName.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8349.
 	aWorkbench workbenchAgent open.
 	aWrapper := aFolder / 'launch-workbench-agent.sh'.
 	self assert: (aWrapper contents includesSubstring: aSecret) not.
@@ -1994,12 +2068,13 @@ GtLWorkbenchLifecycleExamples >> workbenchAgentWrapperUsesTheAgentKindsCommandLi
 	<gtLRequirement: 'agent-workbench/client-6.4 the workbench agent''s wrapper is built like a session agent''s and execs the command line of its profile''s agent kind; its profile is the first one flagged for the workbench agent, whatever the class of its agent kind'>
 	| aWorkbench aFolder aSpec aProfile aWrapper anExecLine |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt' / 'Claude-workbench'.
-	aWorkbench workbenchAgentFolder: aFolder.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8349.
+	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt'
+			/ 'Claude-workbench'.
+	aWorkbench changeSettingAt: #workbenchAgentFolder to: aFolder fullName.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8349.
 	aSpec := GtLWorkbenchExamples new fakeProfile template.
-	aSpec agentKind: GtLExampleWorkbenchAgentKind new.
+	aSpec agent kind: GtLExampleWorkbenchAgentKind new.
 	aProfile := aWorkbench
 			addProfile: (GtLWorkbenchProfile
 					name: 'Fake installation + example workbench agent'
@@ -2022,7 +2097,8 @@ GtLWorkbenchLifecycleExamples >> workbenchAgentWrapperUsesTheAgentKindsCommandLi
 		assert: (aWrapper lines first: 3) last
 		equals: 'unset '
 				, (' '
-						join: (aWorkbench workbenchAgent wrapperScriptOf: aSpec withPrompt: true) unsetVariables).
+						join: (aWorkbench workbenchAgent wrapperScriptOf: aSpec withPrompt: true)
+								unsetVariables).
 	self assert: GtLWorkbenchExamples new fakeProfile isForWorkbenchAgent.
 	self assert: GtLWorkbenchProfile imageOnly isForWorkbenchAgent not.
 	^ aWorkbench workbenchAgent wrapperScriptOf: aSpec withPrompt: true
@@ -2053,7 +2129,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 					at: 'runs'
 						put: {Dictionary new
 									at: 'launchId' put: 'l-table';
-									at: 'launchMode' put: 'terminal';
+									at: 'runMode' put: 'terminal';
 									at: 'prompt' put: 'Reply with the word READY and nothing else.';
 									at: 'startedAt' put: '2026-12-03T16:55:44+01:00';
 									at: 'outcome' put: 'started';
@@ -2061,7 +2137,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 					yourself)
 			in: aWorkbench layout.
 	aWorkSession agent setWorkSession: aWorkSession conversations: {aConversation}.
-	self assert: aWorkSession currentConversation == aConversation.
+	self assert: aWorkSession agent currentConversation == aConversation.
 	self
 		assert: (GtLWorkbenchExamples new tableCell: 'Context' of: aWorkSession)
 		equals: '22.1k tokens'.
@@ -2074,7 +2150,7 @@ GtLWorkbenchLifecycleExamples >> workbenchTableShowsTheContextAndTokensOfTheCurr
 { #category : 'examples' }
 GtLWorkbenchLifecycleExamples >> workbenchTableShowsWhichSessionsAreOlderThanTheWorkbenchImage [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.7 agent-workbench/request-4.4 the workbench Table answers which sessions are older than the workbench image, with the columns the user asked for: state, now, context, output tokens, version, ports and created; the Table shows the glance status as a badge column next to the state'>
+	<gtLRequirement: 'agent-workbench/client-3.7 agent-workbench/request-4.4 the workbench Table answers which sessions are older than the workbench image, with the columns the user asked for: state, now, context, output tokens, version, ports and created; the Table shows the status badge as a badge column next to the state'>
 	| aWorkSession aView |
 	aWorkSession := self olderCopyShowsOlderThanTheWorkbenchImage.
 	self
@@ -2097,14 +2173,14 @@ GtLWorkbenchLifecycleExamples >> worldsOpenOneMarkedWorldAndCloseAll [
 	<gtLRequirement: 'agent-workbench/client-4.4 agent-workbench/client-9 Running: a running image started with a GT window offers Open a GT window (exactly one, marked with the session''s title and colour) and Close all worlds, through the control channel, as traced commit points; a headless image refuses both'>
 	| aWorkSession aProcessService theCalls anOpen aClose aHeadless |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService
 		answer: [ :aSource | 'opened 1 marked world' ]
 		toEvaluationsIncluding: 'openOneWorld'.
 	aProcessService
 		answer: [ :aSource | 'closed 1 world(s)' ]
 		toEvaluationsIncluding: 'closeAll'.
-	anOpen := aWorkSession submitOperation: #openWorld.
+	anOpen := aWorkSession submitOperation: #openAGtWindow.
 	self assert: anOpen isDone description: [ anOpen summary ].
 	self assert: anOpen steps size equals: 1.
 	self assert: anOpen steps first isCommitPoint.
@@ -2112,7 +2188,7 @@ GtLWorkbenchLifecycleExamples >> worldsOpenOneMarkedWorldAndCloseAll [
 	aClose := aWorkSession submitOperation: #closeWorlds.
 	self assert: aClose isDone description: [ aClose summary ].
 	self assert: aClose steps first message equals: 'closed 1 world(s)'.
-	theCalls := aWorkSession controlChannel evaluations
+	theCalls := aWorkSession imageController controlChannel evaluations
 			select: [ :each | 
 				(each includesSubstring: 'openOneWorld')
 					or: [ each includesSubstring: 'closeAll' ] ].
@@ -2124,9 +2200,9 @@ GtLWorkbenchLifecycleExamples >> worldsOpenOneMarkedWorldAndCloseAll [
 						includesSubstring: 'title: ''Fix the debugger'' tint: (Color fromHexString: ''E8F0FE'')' ]).
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	aHeadless := GtLWorkbenchExamples new createdWorkSession.
-	aHeadless spec vmMode: #headless.
+	aHeadless spec image vmMode: #headless.
 	self
-		assert: ((aHeadless workbench registry kindAt: #openWorld)
+		assert: ((aHeadless workbench registry kindAt: #openAGtWindow)
 				refusalReasonIn: aHeadless status)
 		equals: 'the image was started headless: it cannot show a world; stop it and use Start with a GT window'.
 	self

@@ -25,10 +25,7 @@ Class {
 { #category : 'persistence' }
 GtLWorkSessionCategories class >> jsonFormat [
 	<gtLJsonFormat: #durable>
-	^ GtLFileFormat
-		named: 'categories.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'categories.json' version: 1
 ]
 
 { #category : 'instance creation' }
@@ -139,7 +136,7 @@ GtLWorkSessionCategories >> gtCategoriesFor: aView [
 	^ aView columnedList
 		title: 'Categories';
 		priority: 10;
-		question: 'Which categories are there, which sessions did the user put into each, and which are folded in the Sessions list?';
+		question: 'Which categories are there, which work sessions did the user put into each, and which are folded in the Sessions list?';
 		items: [ names , {self class uncategorised} ];
 		column: 'Category' text: [ :each | each ];
 		column: 'Sessions'

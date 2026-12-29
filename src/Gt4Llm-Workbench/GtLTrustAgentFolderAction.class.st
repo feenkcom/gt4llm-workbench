@@ -32,8 +32,8 @@ GtLTrustAgentFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLTrustAgentFolderAction >> performIn: aStep [
+GtLTrustAgentFolderAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
-	aStep message: (aWorkSession agentFolder trustWith: aWorkSession)
+	aWorkSession := self workSessionIn: aContext.
+	aContext message: (aWorkSession agentFolder trustWith: aWorkSession)
 ]

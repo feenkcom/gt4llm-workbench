@@ -43,11 +43,13 @@ GtLWorkSessionAgentColorExamples >> agentColorFromTheTranscriptReachesTheAppeara
 	| aWorkSession aTranscript anId |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession appearance agentColorName isNil.
-	anId := aWorkSession currentConversation conversationId.
+	anId := aWorkSession agent currentConversation conversationId.
 	aTranscript := self
 			transcriptOf: aWorkSession
 			lines: {'{"type":"agent-color","agentColor":"red","sessionId":"' , anId , '"}'}.
-	self assert: aWorkSession currentConversation activity agentColor equals: 'red'.
+	self
+		assert: aWorkSession agent currentConversation activity agentColor
+		equals: 'red'.
 	self assert: aWorkSession appearance agentColorName equals: 'red'.
 	self assert: aWorkSession appearance effectiveColorName equals: 'red'.
 	self
@@ -91,11 +93,12 @@ GtLWorkSessionAgentColorExamples >> continuedRunWithoutAPromptSetsTheColorAgain 
 	self
 		transcriptOf: aWorkSession
 		lines: {'{"type":"agent-color","agentColor":"' , anAgentColor , '","sessionId":"'
-					, aWorkSession currentConversation conversationId , '"}'}.
+					, aWorkSession agent currentConversation conversationId , '"}'}.
 	self assert: aWorkSession stopAgent isDone.
-	anOperation := aWorkSession continueConversationWith: ''.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch continueConversationWith: '').
 	self assert: anOperation isDone description: [ anOperation summary ].
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	self
 		assert: (aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md') contents
 		equals: '/color ' , anAgentColor.
@@ -115,7 +118,8 @@ GtLWorkSessionAgentColorExamples >> promptedRunTypesItsPromptAndAKindWithoutTheO
 	aRequest claudeAgentKind setsAgentColor: true.
 	aWorkSession := GtLWorkbenchClaudeSettingsExamples new create: aRequest.
 	self
-		assert: (aWorkSession fileNamed: 'prompt-' , aWorkSession currentRun launchId , '.md')
+		assert: (aWorkSession
+				fileNamed: 'prompt-' , aWorkSession agent currentRun launchId , '.md')
 				contents
 		equals: 'Reply with the word READY and nothing else.'.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -137,7 +141,7 @@ GtLWorkSessionAgentColorExamples >> terminalRunWithoutAPromptOpensWithTheColorCo
 	self
 		assert: (GtLAgentKind fromSpecDictionary: aWorkSession spec agentKind asSpecDictionary)
 				setsAgentColor.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	self assert: aRun prompt isEmpty.
 	self
 		assert: (aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md') contents
@@ -147,7 +151,7 @@ GtLWorkSessionAgentColorExamples >> terminalRunWithoutAPromptOpensWithTheColorCo
 				includesSubstring: '"$(cat ').
 	self
 		assert: ((aWorkSession spec agentKind
-				resumeLineFor: aWorkSession currentConversation
+				resumeLineFor: aWorkSession agent currentConversation
 				in: aWorkSession) includesSubstring: '$(cat') not.
 	^ aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md'
 ]
@@ -170,7 +174,7 @@ GtLWorkSessionAgentColorExamples >> transcriptOf: aWorkSession lines: theLines [
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	aWorkSession workbench monitor tick.

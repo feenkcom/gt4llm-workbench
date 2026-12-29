@@ -4,7 +4,7 @@ I test how the stop of a process tree leaves no process behind, and how a tree i
 A stop sends TERM to the whole tree, waits for all of it, and KILLs the survivors by identity (pid and start time), so a grandchild that ignores TERM, or a child started on TERM, does not outlive it, and a pid the system gave again is never signalled. Most examples use fake processes services ({{gtClass:GtLFakeWorkbenchProcesses}}, {{gtClass:GtLListingProcesses}}, which plays ps listings that change between two calls); one runs real `/bin/sh` processes on the host. They cover:
 - a grandchild that ignores TERM is KILLed by identity, with real processes ({{gtMethod:GtLWorkbenchTreeStopExamples>>#termIgnoringGrandchildIsKilledByIdentity}})
 - a root that starts a new child on each TERM leaves none ({{gtMethod:GtLWorkbenchTreeStopExamples>>#aStopKillsAChildStartedOnTermAfterItsSnapshot}})
-- a cancel of an operation snapshots the trees it owns before its TERM ({{gtMethod:GtLWorkSessionOperation>>#termOwnedProcesses}}), so its later stop KILLs an orphaned grandchild
+- a cancel of an operation snapshots the trees it owns before its TERM ({{gtMethod:GtLOwnedProcesses>>#termAll}}), so its later stop KILLs an orphaned grandchild
 - a tree or a process group is read from one listing of pid, parent or group and start time ({{gtMethod:GtLWorkbenchTreeStopExamples>>#treeMemberIsNamedByTheStartTimeOfItsListing}})
 - a signal to an ended root never reaches the process that reused its pid ({{gtMethod:GtLWorkbenchTreeStopExamples>>#aSignalToAnEndedRootNeverReachesTheProcessThatReusedItsPid}})
 "
@@ -70,7 +70,8 @@ GtLWorkbenchTreeStopExamples >> aStopKillsAChildStartedOnTermAfterItsSnapshot [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 agent-workbench/client-6.6 the stop of a process tree stops the survivors of TERM with every member they have now before it KILLs them, root first: a root that ignores TERM and starts a new child on each TERM leaves no process behind'>
 	| aProcessService aRoot theChildren aResult |
-	aProcessService := GtLWorkbenchExamples new memoryWorkbench environment host processes.
+	aProcessService := GtLWorkbenchExamples new memoryWorkbench system host
+			processes.
 	aRoot := aProcessService newProcess: #long command: nil.
 	aRoot beHanging.
 	theChildren := OrderedCollection new.
@@ -82,13 +83,14 @@ GtLWorkbenchTreeStopExamples >> aStopKillsAChildStartedOnTermAfterItsSnapshot [
 						yourself) ].
 	aResult := aProcessService
 			terminate: aRoot identity
-			waiter: (GtLWaiter new pollInterval: 2 milliSeconds)
+			poller: (GtLConditionPoller new pollInterval: 2 milliSeconds)
 			timeout: 50 milliSeconds.
 	self assert: aResult equals: #killed.
 	self assert: theChildren size equals: 1.
 	self assert: (aProcessService processes includesKey: aRoot pid) not.
 	self
-		assert: (theChildren noneSatisfy: [ :each | aProcessService processes includesKey: each pid ])
+		assert: (theChildren
+				noneSatisfy: [ :each | aProcessService processes includesKey: each pid ])
 		description: [ 'the child started on TERM outlived the stop' ].
 	self assert: aRoot signals first equals: 'TERM'.
 	self assert: aRoot signals last equals: 'KILL'.
@@ -104,7 +106,7 @@ GtLWorkbenchTreeStopExamples >> cancelStopsAnOrphanedGrandchildThatIgnoresTerm [
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := GtLWorkbenchAgentImageSourceExamples new
 			stoppedCopyIn: aWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aRoot := aProcessService newProcess: #long command: nil.
 	aChild := aProcessService newChildOf: aRoot kind: #other.
 	aGrandchild := aProcessService newChildOf: aChild kind: #other.
@@ -112,11 +114,11 @@ GtLWorkbenchTreeStopExamples >> cancelStopsAnOrphanedGrandchildThatIgnoresTerm [
 	anOperation := GtLWorkSessionOperation
 			kindKey: #refreshImage
 			workSession: aWorkSession.
-	anOperation
+	anOperation ownedProcesses
 		own: (GtLHostProcess
 				identity: aRoot identity
 				name: 'ditto'
-				host: aWorkbench environment host).
+				host: aWorkbench system host).
 	anOperation cancel.
 	self assert: anOperation problems isEmpty.
 	self assert: (aProcessService processes includesKey: aRoot pid) not.
@@ -125,7 +127,7 @@ GtLWorkbenchTreeStopExamples >> cancelStopsAnOrphanedGrandchildThatIgnoresTerm [
 	anOperation stopOwnedProcesses.
 	self assert: (aProcessService processes includesKey: aGrandchild pid) not.
 	self assert: aGrandchild signals last equals: 'KILL'.
-	self assert: anOperation ownedProcesses isEmpty.
+	self assert: anOperation ownedProcesses processes isEmpty.
 	^ aGrandchild signals
 ]
 
@@ -143,21 +145,23 @@ GtLWorkbenchTreeStopExamples >> termIgnoringGrandchildIsKilledByIdentity [
 					executable: '/bin/sh'
 					arguments: #('-c' '/bin/sh -c ''trap "" TERM; /bin/sleep 63; /bin/echo done'' & /bin/sleep 62'))
 			exitCodeFile: aDirectory / 'tree.exit'.
-	(GtLWaiter new
+	(GtLConditionPoller new
 		pollInterval: 20 milliSeconds;
-		waitUntil: [ (aProcessService descendantsOf: anIdentity pid) size >= 4 ]
+		waitUntil: [ (aProcessService
+					descendantsOf: anIdentity pid
+					in: aProcessService processListing) size >= 4 ]
 			timeout: 3 seconds)
 		ifFalse: [ self error: 'the shells did not start their sleeps' ].
 	theTree := aProcessService treeOf: anIdentity.
 	anOutcome := aProcessService
 			terminate: anIdentity
-			waiter: (GtLWaiter new
+			poller: (GtLConditionPoller new
 					pollInterval: 20 milliSeconds;
 					yourself)
 			timeout: 1 second.
 	self assert: anOutcome equals: #killed.
 	self
-		assert: (GtLWaiter new
+		assert: (GtLConditionPoller new
 				pollInterval: 20 milliSeconds;
 				waitUntil: [ theTree noneSatisfy: [ :each | each isAliveIn: aProcessService ] ]
 					timeout: 2 seconds) ]

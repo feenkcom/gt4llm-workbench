@@ -5,7 +5,7 @@ Taking the lease is not an operation, so it has a signal of its own ({{gtClass:G
 "
 Class {
 	#name : 'GtLLeaseSignal',
-	#superclass : 'GtLSignal',
+	#superclass : 'GtLBeaconSignal',
 	#category : 'Gt4Llm-Workbench-Beacon',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Beacon'

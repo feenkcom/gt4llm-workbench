@@ -13,7 +13,12 @@ Class {
 
 { #category : 'converting' }
 GtLPageTitlesSettingType >> jsonOf: theTitles [
-	^ theTitles asArray
+	"A list of titles, in their order, as a JSON array; any other value as it is, for problemOfJson: to refuse: a Dictionary or a Set has no order of titles."
+
+	^ (theTitles isCollection
+		and: [ theTitles isString not and: [ theTitles isSequenceable ] ])
+		ifTrue: [ theTitles asArray ]
+		ifFalse: [ theTitles ]
 ]
 
 { #category : 'accessing' }

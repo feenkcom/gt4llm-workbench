@@ -1,20 +1,25 @@
 "
 I write the startup status of an agent image from the events of its operations, so that the workbench image sees each step as it runs.
 
-{{gtClass:GtLStartupRun}} adds me as an observer of its operation environment. After every step event ({{gtMethod:GtLStartupStatusWriter>>#operation:appended:}}) the step's row in startup-status.json ({{gtClass:GtLImageStatus}}) takes its state, message and stack, the step's trace goes to logs/startup.jsonl, and the status is written. At the end of the startup the status becomes ready or failed, and the rows that never ran are skipped. A fatal step that failed fails the startup; a failed step of a single-step run fails only its row, since the image runs on.
+{{gtClass:GtLAgentImageStartup}} subscribes me to its operation environment ({{gtMethod:GtLOperationEnvironment>>#subscribe:}}). After every step event ({{gtMethod:GtLStartupStatusWriter>>#operation:appended:}}) the step's row in startup-status.json ({{gtClass:GtLStartupStatus}}) takes its state, message and stack, the step's trace goes to logs/startup.jsonl, and the status is written. At the end of the startup the status becomes ready or failed, and the rows that never ran are skipped. A fatal step that failed fails the startup; a failed step of a single-step run fails only its row, since the image runs on.
 
 A refused startup ({{gtMethod:GtLStartupStatusWriter>>#refused:}}) gets one failed row, Plan the startup, with the reason, so the Start that waits ends with it. The rows keep the states the workbench image reads ({{gtMethod:GtLStartupStatusWriter>>#statusStateOf:}}): for example, a step skipped because its check was satisfied is done.
 "
 Class {
 	#name : 'GtLStartupStatusWriter',
-	#superclass : 'GtLOperationObserver',
+	#superclass : 'Object',
 	#instVars : [
-		'startupRun'
+		'agentImageStartup'
 	],
 	#category : 'Gt4Llm-Workbench-AgentImage-Image',
 	#package : 'Gt4Llm-Workbench-AgentImage',
 	#tag : 'Image'
 }
+
+{ #category : 'instance creation' }
+GtLStartupStatusWriter class >> agentImageStartup: anAgentImageStartup [
+	^ self new setAgentImageStartup: anAgentImageStartup
+]
 
 { #category : 'accessing' }
 GtLStartupStatusWriter class >> planningLabel [
@@ -23,18 +28,13 @@ GtLStartupStatusWriter class >> planningLabel [
 	^ 'Plan the startup'
 ]
 
-{ #category : 'instance creation' }
-GtLStartupStatusWriter class >> startupRun: aStartupRun [
-	^ self new setStartupRun: aStartupRun
-]
-
 { #category : 'observing' }
 GtLStartupStatusWriter >> operation: anOperation appended: anEvent [
 	"The status is the projection of the startup operation and of the single-step runs of this image: written after every step event and at the end."
 
 	| isStartup |
 	(#(#stepStarted #stepEnded #ended) includes: anEvent name) ifFalse: [ ^ self ].
-	isStartup := anOperation id = startupRun startupOperationId.
+	isStartup := anOperation id = agentImageStartup startupOperationId.
 	anEvent name = #stepStarted
 		ifTrue: [ self
 				step: anEvent step
@@ -45,7 +45,7 @@ GtLStartupStatusWriter >> operation: anOperation appended: anEvent [
 	(anEvent name = #ended and: [ isStartup ])
 		ifTrue: [ self startupEnded: anEvent of: anOperation ].
 	(anEvent name = #ended and: [ isStartup not ]) ifTrue: [ ^ self ].
-	startupRun writeStatus
+	agentImageStartup writeStatus
 ]
 
 { #category : 'writing' }
@@ -53,7 +53,7 @@ GtLStartupStatusWriter >> refused: anOperation [
 	"A refused startup is a failed status whose first row says why, so the Start that waits ends with the reason; the rows of the plan were skipped because an earlier fatal step failed, as before."
 
 	| aStatus |
-	aStatus := startupRun status.
+	aStatus := agentImageStartup status.
 	aStatus steps
 		do: [ :each | 
 			each
@@ -69,14 +69,14 @@ GtLStartupStatusWriter >> refused: anOperation [
 		fatal: true
 		message: anOperation reason.
 	aStatus state: #failed.
-	startupRun
+	agentImageStartup
 		log: self class planningLabel , ': refused: ' , anOperation reason asString.
-	startupRun writeStatus
+	agentImageStartup writeStatus
 ]
 
 { #category : 'initialization' }
-GtLStartupStatusWriter >> setStartupRun: aStartupRun [
-	startupRun := aStartupRun
+GtLStartupStatusWriter >> setAgentImageStartup: anAgentImageStartup [
+	agentImageStartup := anAgentImageStartup
 ]
 
 { #category : 'observing' }
@@ -85,14 +85,14 @@ GtLStartupStatusWriter >> startupEnded: anEvent of: anOperation [
 
 	anOperation plan steps
 		do: [ :each | 
-			((startupRun statusOf: each label at: 'state') ifNil: [ #pending ]) asSymbol
+			((agentImageStartup statusOf: each label at: 'state') ifNil: [ #pending ]) asSymbol
 				= #pending
-				ifTrue: [ startupRun status
+				ifTrue: [ agentImageStartup status
 						step: each label
 						state: #skipped
 						fatal: each action isFatal
 						message: 'an earlier fatal step failed' ] ].
-	startupRun status
+	agentImageStartup status
 		state: ((anEvent data at: 'state') asSymbol = #done
 				ifTrue: [ #ready ]
 				ifFalse: [ #failed ])
@@ -113,7 +113,7 @@ GtLStartupStatusWriter >> statusStateOf: aStepState [
 GtLStartupStatusWriter >> step: anIndex of: anOperation is: aState message: aMessage [
 	| aPlanStep |
 	aPlanStep := anOperation plan steps at: anIndex.
-	startupRun status
+	agentImageStartup status
 		step: aPlanStep label
 		state: aState
 		fatal: aPlanStep action isFatal
@@ -133,16 +133,25 @@ GtLStartupStatusWriter >> stepEnded: anEvent of: anOperation [
 		is: aState
 		message: (anEvent data at: 'message' ifAbsent: [ nil ]).
 	(anEvent data at: 'stack' ifAbsent: [ nil ])
-		ifNotNil: [ :theLines | startupRun status step: aPlanStep label stack: theLines ].
+		ifNotNil: [ :theLines | agentImageStartup status step: aPlanStep label stack: theLines ].
 	aState = #failed
-		ifTrue: [ startupRun
+		ifTrue: [ agentImageStartup
 				log: aPlanStep label , ': failed: '
 						, (anEvent data at: 'message' ifAbsent: [ '' ]) asString.
 			(aPlanStep isBestEffort not
-				and: [ anOperation id = startupRun startupOperationId ])
-				ifTrue: [ startupRun status state: #failed ] ]
-		ifFalse: [ startupRun log: aPlanStep label , ': done' ].
-	startupRun
+				and: [ anOperation id = agentImageStartup startupOperationId ])
+				ifTrue: [ agentImageStartup status state: #failed ] ]
+		ifFalse: [ agentImageStartup log: aPlanStep label , ': done' ].
+	agentImageStartup
 		appendTraceOf: aPlanStep
-		record: (anEvent data at: 'record' ifAbsent: [ Dictionary new ])
+		trace: (anEvent data at: 'trace' ifAbsent: [ Dictionary new ])
+]
+
+{ #category : 'subscribing' }
+GtLStartupStatusWriter >> value: anOperationEventAppended [
+	"As a subscriber of an operation environment (GtLOperationEnvironment>>#subscribe:)."
+
+	self
+		operation: anOperationEventAppended operation
+		appended: anOperationEventAppended event
 ]

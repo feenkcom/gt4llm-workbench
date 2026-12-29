@@ -1,7 +1,7 @@
 "
 I am the last start step of an ACP launch: I wait until the run's ACP session in the agent image is ready or has failed, and record the outcome on the run.
 
-{{gtMethod:GtLAcpLaunchMode>>#waitForSessionOf:in:step:}} polls the session's state through the control channel for at most the workbench's agent launch timeout; a poll the busy image does not answer is no answer, and the wait goes on. A ready session gives the adapter's session id, which becomes the conversation's id. The work session records the outcome ({{gtMethod:GtLWorkSessionAgent>>#record:of:step:}}), and a run that did not start fails my step.
+{{gtMethod:GtLAcpRunMode>>#waitForSessionOf:in:step:}} polls the session's state through the control channel for at most the workbench's agent launch timeout; a poll the busy image does not answer is no answer, and the wait goes on. A ready session gives the adapter's session id, which becomes the conversation's id. The work session records the outcome ({{gtMethod:GtLWorkSessionAgent>>#record:of:step:}}), and a run that did not start fails my step.
 "
 Class {
 	#name : 'GtLWaitForAcpSessionAction',
@@ -27,12 +27,15 @@ GtLWaitForAcpSessionAction >> label [
 ]
 
 { #category : 'running' }
-GtLWaitForAcpSessionAction >> performIn: aStep [
+GtLWaitForAcpSessionAction >> performIn: aContext [
 	| aWorkSession aRun |
-	aWorkSession := self workSessionIn: aStep.
-	aRun := self runIn: aStep.
-	aWorkSession
-		record: ((self launchModeIn: aStep) waitForSessionOf: aRun in: aWorkSession step: aStep)
+	aWorkSession := self workSessionIn: aContext.
+	aRun := self runIn: aContext.
+	aWorkSession agent
+		record: ((self runModeIn: aContext)
+				waitForSessionOf: aRun
+				in: aWorkSession
+				step: aContext)
 		of: aRun
-		step: aStep
+		step: aContext
 ]

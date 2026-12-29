@@ -1,11 +1,9 @@
 "
-I am the step that downloads a URL into a file and verifies its sha256, or reuses a file that has it already.
+I am the step that downloads a URL into a file and checks its sha256, or reuses a file that has it already.
 
-The sha256 is given (sha256), or published beside the URL (checksumUrl, in the format of sha256sum). A published checksum is fetched whole into a part file and only then kept as `<file>.sha256`, so a cut fetch never writes over the one kept; a checksum that cannot be fetched is a warning, and the one kept from before, else none, is used. A file whose sha256 differs is deleted before it is downloaded again.
+The sha256 is given (sha256) or published beside the URL (checksumUrl, in sha256sum's format, kept as `<file>.sha256` once fetched whole). With neither, or when the checksum cannot be fetched and none was kept, the file is downloaded unverified and my step says so ({{gtMethod:GtLWorkbenchDownloadExamples>>#aChecksumThatIsNotPublishedIsAWarning}}). The download is a long command of my step ({{gtMethod:GtLFileService>>#downloadCommandOf:to:}}) into a part file named after my operation. That file gets the file's name only once the command succeeded and, when a sha256 is known, matched it, so the file is never partial. A file that is there with another sha256 is deleted first. The command is the files service's: curl, or wget on a Linux without curl ({{gtMethod:GtLLinuxFiles>>#downloadCommandOf:to:}}, {{gtMethod:GtLInstallReleaseRepairExamples>>#aLinuxHostWithoutCurlDownloadsWithWget}}). A download does not go through Zn: DEC-85 says what one through Zn needs, and the Linux certificate check it waits for.
 
-The download runs as a long command of my step, the files service's download command ({{gtMethod:GtLFileService>>#downloadCommandOf:to:}}), into `<file>.part-<operation id>`, which is renamed to the file only once its sha256 is right, so the file is always whole. While it runs, its progress counts the bytes of the part file, and a process file names the command by pid and start time. The part, exit and process files go when my operation ends without the rename, or when the step's undo stops the command after a cut: that undo is the stop of the owned command ({{gtMethod:GtLOperation>>#own:from:}}), not mine.
-
-One download of a file runs at a time across the runners and the images that share its folder, by a single flight on `<file>.lock` ({{gtClass:GtLSingleFlight}}): an operation that waited finds the file downloaded and downloads nothing. The next owner of the lock stops the command a gone owner left running, only the process its process file names, and deletes what gone owners left ({{gtMethod:GtLDownloadAction>>#deletePartsLeftOf:in:}}). I have no undo of my own: a download is a cache.
+One download of a file runs at a time across the runners and images that share its folder, by a make-once on `<file>.lock` ({{gtClass:GtLMakeOnce}}). An operation that waited and finds the file done downloads nothing. The next owner of the lock stops the command that an owner who is gone left running, and deletes what it left ({{gtMethod:GtLDownloadAction>>#deletePartsLeftOf:in:}}). I have no undo of my own, since a download is a cache: a command cut while it runs is stopped by the undo of the owned process ({{gtMethod:GtLOperation>>#own:from:leaving:}}).
 "
 Class {
 	#name : 'GtLDownloadAction',
@@ -39,10 +37,10 @@ GtLDownloadAction class >> jsonType [
 GtLDownloadAction class >> parameters [
 	"sha256: the sha256 the file must have; or checksumUrl: where its checksum is published (the first word of that file), fetched first; with neither, or a checksum that is not published, the file is not verified."
 
-	^ {GtLParameter named: #url kind: #string.
-		GtLParameter named: #sha256 kind: #string.
-		GtLParameter named: #checksumUrl kind: #string.
-		GtLParameter named: #file kind: #location}
+	^ {GtLActionParameter named: #url kind: #string.
+		GtLActionParameter named: #sha256 kind: #string.
+		GtLActionParameter named: #checksumUrl kind: #string.
+		GtLActionParameter named: #file kind: #location}
 ]
 
 { #category : 'instance creation' }
@@ -59,15 +57,18 @@ GtLDownloadAction class >> url: aUrl sha256: aString file: aLocation [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> checkIn: aStep [
+GtLDownloadAction >> checkIn: aContext [
 	| aFile anExpected |
-	aFile := aStep fileAt: (self at: #file).
-	(aStep host exists: aFile) ifFalse: [ ^ GtLCheck needed: 'not downloaded yet' ].
-	anExpected := (self expectedSha256Of: aFile in: aStep)
-			ifNil: [ ^ GtLCheck satisfied: 'downloaded already; no checksum was published' ].
-	^ (aStep host sha256Of: aFile) = anExpected
-		ifTrue: [ GtLCheck satisfied: 'downloaded and verified already' ]
-		ifFalse: [ GtLCheck needed: 'the file does not have the expected sha256' ]
+	aFile := aContext fileAt: (self at: #file).
+	(aContext host exists: aFile)
+		ifFalse: [ ^ GtLCheckResult needed: 'not downloaded yet' ].
+	(aContext host isFile: aFile)
+		ifFalse: [ ^ GtLCheckResult needed: 'a folder is where the downloaded file goes' ].
+	anExpected := (self expectedSha256Of: aFile in: aContext)
+			ifNil: [ ^ GtLCheckResult satisfied: 'downloaded already; no checksum was published' ].
+	^ (aContext host sha256Of: aFile) = anExpected
+		ifTrue: [ GtLCheckResult satisfied: 'downloaded and verified already' ]
+		ifFalse: [ GtLCheckResult needed: 'the file does not have the expected sha256' ]
 ]
 
 { #category : 'running' }
@@ -76,18 +77,18 @@ GtLDownloadAction >> checksumFileOf: aFile [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> checksumPartOf: aFile in: aStep [
+GtLDownloadAction >> checksumPartOf: aFile in: aContext [
 	^ GtLLocation
 		root: (self at: #file) root
-		path: (self at: #file) path , '.sha256.part-' , aStep operation id
+		path: (self at: #file) path , '.sha256.part-' , aContext operation id
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> commandRecordedIn: aProcessFile in: aStep [
+GtLDownloadAction >> commandRecordedIn: aProcessFile in: aContext [
 	"The identity (pid and start time) a process file holds, or nil when it cannot be read or names no pid."
 
 	| aRecord |
-	aRecord := [ aStep host readJson: aProcessFile ]
+	aRecord := [ aContext host readJson: aProcessFile ]
 			on: Error
 			do: [ :anError | anError return: nil ].
 	(aRecord isDictionary and: [ (aRecord at: 'pid' ifAbsent: [ nil ]) isInteger ])
@@ -96,123 +97,123 @@ GtLDownloadAction >> commandRecordedIn: aProcessFile in: aStep [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> deletePartsLeftOf: aFile in: aStep [
-	"Under the lock of the file, every part, exit, process or checksum part file beside it is of an owner that is gone (a crash, a cut). A command such an owner left running, as the curl of an image that died, would write on: the process its process file names is stopped first, by pid and start time (stopCommandsRecordedIn:of:in:), and what the owners left is listed again once it ended, so the exit file its shell writes as its command is stopped goes too."
+GtLDownloadAction >> deletePartsLeftOf: aFile in: aContext [
+	"Under the lock of the file, the part, exit, process and checksum files beside it are of an owner that is gone: the command its process file names is stopped first, by identity (stopCommandsRecordedIn:of:in:), then what the owners left is deleted."
 
 	| theLeft |
-	theLeft := self leftoversOf: aFile in: aStep.
+	theLeft := self leftoversOf: aFile in: aContext.
 	theLeft ifEmpty: [ ^ self ].
 	self
 		stopCommandsRecordedIn: theLeft
 		of: aFile
-		in: aStep.
-	(self leftoversOf: aFile in: aStep)
-		do: [ :aName | aStep host deleteTree: aFile parent / aName ]
+		in: aContext.
+	(self leftoversOf: aFile in: aContext)
+		do: [ :aName | aContext host deleteTree: aFile parent / aName ]
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> download: aFile in: aStep [
+GtLDownloadAction >> download: aFile in: aContext [
 	"Under the lock of the file. A file that is there failed its check (another sha256): it is deleted first, so it never passes as downloaded once its download failed. The checksum comes first, so the download is verified before it gets its name. Its size is shown while it runs, and whole once it ended. The part, exit and process files of a download that did not get its name go when the operation ends (a cancel, a failure), or with the undo that stops its command (a cut)."
 
 	| aPart anExpected |
-	self deletePartsLeftOf: aFile in: aStep.
-	(aStep host exists: aFile) ifTrue: [ aStep host deleteTree: aFile ].
-	anExpected := self fetchSha256Of: aFile in: aStep.
-	aPart := self partFileOf: aFile in: aStep.
-	aStep
+	self deletePartsLeftOf: aFile in: aContext.
+	(aContext host exists: aFile) ifTrue: [ aContext host deleteTree: aFile ].
+	anExpected := self fetchSha256Of: aFile in: aContext.
+	aPart := self partFileOf: aFile in: aContext.
+	aContext
 		addEndAction: [ :anOperation | 
-			(aStep host exists: (aStep fileAt: aPart))
-				ifTrue: [ aStep host deleteTree: (aStep fileAt: aPart) ] ].
-	aStep
-		runLongOrFail: (aStep host files
+			(aContext host exists: (aContext fileAt: aPart))
+				ifTrue: [ aContext host deleteTree: (aContext fileAt: aPart) ] ].
+	aContext
+		runLongOrFail: (aContext host files
 				downloadCommandOf: (self at: #url)
-				to: (aStep fileAt: aPart))
-		exitCodeFile: (self exitFileOf: aFile in: aStep)
-		processFile: (self processFileOf: aFile in: aStep)
+				to: (aContext fileAt: aPart))
+		exitCodeFile: (self exitFileOf: aFile in: aContext)
+		processFile: (self processFileOf: aFile in: aContext)
 		leaving: {aPart}
 		timeout: self class downloadTimeout
-		progress: [ aStep
-				progress: (aStep host bytesIn: (aStep fileAt: aPart))
+		progress: [ aContext
+				progress: (aContext host bytesIn: (aContext fileAt: aPart))
 				of: nil
 				unit: #bytes ]
 		failure: 'the download of ' , (self at: #url) , ' failed'.
-	aStep
-		progress: (aStep host bytesIn: (aStep fileAt: aPart))
-		of: (aStep host bytesIn: (aStep fileAt: aPart))
+	aContext
+		progress: (aContext host bytesIn: (aContext fileAt: aPart))
+		of: (aContext host bytesIn: (aContext fileAt: aPart))
 		unit: #bytes.
 	(anExpected notNil
-		and: [ (aStep host sha256Of: (aStep fileAt: aPart)) ~= anExpected ])
-		ifTrue: [ aStep host deleteTree: (aStep fileAt: aPart).
-			^ aStep failWith: 'the download does not have the expected sha256' ].
-	aStep host
+		and: [ (aContext host sha256Of: (aContext fileAt: aPart)) ~= anExpected ])
+		ifTrue: [ aContext host deleteTree: (aContext fileAt: aPart).
+			^ aContext failWith: 'the download does not have the expected sha256' ].
+	aContext host
 		deleteTree: aFile;
-		rename: (aStep fileAt: aPart) to: aFile.
-	aStep
+		rename: (aContext fileAt: aPart) to: aFile.
+	aContext
 		decided: (anExpected
 				ifNil: [ 'not verified: no checksum was published' ]
 				ifNotNil: [ 'verified ' , anExpected ])
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> exitFileOf: aFile in: aStep [
+GtLDownloadAction >> exitFileOf: aFile in: aContext [
 	"The location of the exit file of my commands: beside the file, named after my operation."
 
 	^ GtLLocation
 		root: (self at: #file) root
-		path: (self at: #file) path , '.exit-' , aStep operation id
+		path: (self at: #file) path , '.exit-' , aContext operation id
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> expectedSha256Of: aFile in: aStep [
+GtLDownloadAction >> expectedSha256Of: aFile in: aContext [
 	"My sha256, else the published checksum kept beside the file, else nil."
 
 	| aChecksumFile |
 	(self at: #sha256) ifNotNil: [ :aSha | ^ aSha ].
 	(self at: #checksumUrl) ifNil: [ ^ nil ].
 	aChecksumFile := self checksumFileOf: aFile.
-	(aStep host exists: aChecksumFile) ifFalse: [ ^ nil ].
-	^ self sha256In: aChecksumFile in: aStep
+	(aContext host exists: aChecksumFile) ifFalse: [ ^ nil ].
+	^ self sha256In: aChecksumFile in: aContext
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> fetchSha256Of: aFile in: aStep [
+GtLDownloadAction >> fetchSha256Of: aFile in: aContext [
 	"My sha256; else the checksum published at my checksumUrl, written over the one kept beside the file (<file>.sha256) only once it was fetched whole. A checksum that cannot be fetched is a warning: the one kept from before is used, else the download is not verified (nil). Its part, exit and process files go when my operation ends, after a cancel too, or with the undo that stops its command. A cancel stays a cancel."
 
 	| aPart anExitFile anExitCode |
 	(self at: #sha256) ifNotNil: [ :aSha | ^ aSha ].
 	(self at: #checksumUrl) ifNil: [ ^ nil ].
-	aPart := self checksumPartOf: aFile in: aStep.
-	anExitFile := self exitFileOf: aFile in: aStep.
-	aStep host deleteTree: (aStep fileAt: anExitFile).
-	aStep
+	aPart := self checksumPartOf: aFile in: aContext.
+	anExitFile := self exitFileOf: aFile in: aContext.
+	aContext host deleteTree: (aContext fileAt: anExitFile).
+	aContext
 		addEndAction: [ :anOperation | 
-			aStep host
-				deleteTree: (aStep fileAt: aPart);
-				deleteTree: (aStep fileAt: anExitFile) ].
-	[ anExitCode := aStep
-			runLong: (aStep host files
+			aContext host
+				deleteTree: (aContext fileAt: aPart);
+				deleteTree: (aContext fileAt: anExitFile) ].
+	[ anExitCode := aContext
+			runLong: (aContext host files
 					downloadCommandOf: (self at: #checksumUrl)
-					to: (aStep fileAt: aPart))
+					to: (aContext fileAt: aPart))
 			exitCodeFile: anExitFile
-			processFile: (self processFileOf: aFile in: aStep)
+			processFile: (self processFileOf: aFile in: aContext)
 			leaving: {aPart}
 			timeout: self class checksumTimeout
 			progress: [  ] ]
-		ensure: [ aStep host deleteTree: (aStep fileAt: anExitFile) ].
+		ensure: [ aContext host deleteTree: (aContext fileAt: anExitFile) ].
 	anExitCode = 0
-		ifFalse: [ aStep host deleteTree: (aStep fileAt: aPart).
-			aStep
+		ifFalse: [ aContext host deleteTree: (aContext fileAt: aPart).
+			aContext
 				message: 'warning: no published checksum (the download of ' , (self at: #checksumUrl)
 						, ' failed with exit code ' , anExitCode printString , ')'
-						, ((aStep host exists: (self checksumFileOf: aFile))
+						, ((aContext host exists: (self checksumFileOf: aFile))
 								ifTrue: [ '; the one kept from before is used' ]
 								ifFalse: [ '' ]).
-			^ self expectedSha256Of: aFile in: aStep ].
-	aStep host
-		write: (aStep host contentsOf: (aStep fileAt: aPart))
+			^ self expectedSha256Of: aFile in: aContext ].
+	aContext host
+		write: (aContext host contentsOf: (aContext fileAt: aPart))
 		to: (self checksumFileOf: aFile).
-	aStep host deleteTree: (aStep fileAt: aPart).
-	^ self sha256In: (self checksumFileOf: aFile) in: aStep
+	aContext host deleteTree: (aContext fileAt: aPart).
+	^ self sha256In: (self checksumFileOf: aFile) in: aContext
 ]
 
 { #category : 'accessing' }
@@ -221,13 +222,13 @@ GtLDownloadAction >> intent [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> isDownloaded: aFile in: aStep [
-	"The file is there with the sha256 it must have; without one known (no checksum was published), its name says it is whole: it gets it only once complete."
+GtLDownloadAction >> isDownloaded: aFile in: aContext [
+	"The file is there, a regular file, with the sha256 it must have; without one known (no checksum was published), its name says it is whole: it gets it only once complete."
 
-	(aStep host exists: aFile) ifFalse: [ ^ false ].
-	^ (self expectedSha256Of: aFile in: aStep)
+	(aContext host isFile: aFile) ifFalse: [ ^ false ].
+	^ (self expectedSha256Of: aFile in: aContext)
 		ifNil: [ true ]
-		ifNotNil: [ :aSha | (aStep host sha256Of: aFile) = aSha ]
+		ifNotNil: [ :aSha | (aContext host sha256Of: aFile) = aSha ]
 ]
 
 { #category : 'accessing' }
@@ -236,10 +237,10 @@ GtLDownloadAction >> label [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> leftoversOf: aFile in: aStep [
+GtLDownloadAction >> leftoversOf: aFile in: aContext [
 	"The names of the part, exit, process and checksum part files of operations beside aFile (operationIdOfLeftover:of:)."
 
-	^ (aStep host childNamesOf: aFile parent)
+	^ (aContext host childNamesOf: aFile parent)
 		select: [ :aName | (self operationIdOfLeftover: aName of: aFile) notNil ]
 ]
 
@@ -256,61 +257,61 @@ GtLDownloadAction >> operationIdOfLeftover: aName of: aFile [
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> partFileOf: aFile in: aStep [
+GtLDownloadAction >> partFileOf: aFile in: aContext [
 	"The location of the part file my download writes: beside the file, named after my operation."
 
 	^ GtLLocation
 		root: (self at: #file) root
-		path: (self at: #file) path , '.part-' , aStep operation id
+		path: (self at: #file) path , '.part-' , aContext operation id
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> performIn: aStep [
-	"One download of a file at a time, across the runners and the images that share its folder: a single flight on <file>.lock (GtLSingleFlight), whose wait a cancel ends. An operation that waited finds the file downloaded and downloads nothing."
+GtLDownloadAction >> performIn: aContext [
+	"One download of a file at a time, across the runners and the images that share its folder: a make-once on <file>.lock (GtLMakeOnce), whose wait a cancel ends. An operation that waited finds the file downloaded and downloads nothing."
 
 	| aFile |
-	aFile := aStep fileAt: (self at: #file).
-	aStep host ensureFolder: aFile parent.
-	((GtLSingleFlight
-		lock: (GtLOwnedLock on: aFile parent / (aFile basename , '.lock'))
-		host: aStep host
+	aFile := aContext fileAt: (self at: #file).
+	aContext host ensureFolder: aFile parent.
+	((GtLMakeOnce
+		lock: (GtLLockFile on: aFile parent / (aFile basename , '.lock'))
+		host: aContext host
 		subject: 'download of ' , aFile basename)
-		run: [ self download: aFile in: aStep ]
-		unless: [ self isDownloaded: aFile in: aStep ]
-		step: aStep
+		run: [ self download: aFile in: aContext ]
+		unless: [ self isDownloaded: aFile in: aContext ]
+		step: aContext
 		timeout: self class downloadTimeout)
-		ifFalse: [ aStep decided: 'downloaded and verified by another operation meanwhile' ]
+		ifFalse: [ aContext decided: 'downloaded and verified by another operation meanwhile' ]
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> processFileOf: aFile in: aStep [
-	"The location of the process file of my commands: beside the file, named after my operation. It names the command that runs now by its pid and start time (GtLOperationStep>>#runLong:exitCodeFile:processFile:leaving:timeout:progress:)."
+GtLDownloadAction >> processFileOf: aFile in: aContext [
+	"The location of the process file of my commands: beside the file, named after my operation. It names the command that runs now by its pid and start time (GtLStepContext>>#runLong:exitCodeFile:processFile:leaving:timeout:progress:)."
 
 	^ GtLLocation
 		root: (self at: #file) root
-		path: (self at: #file) path , '.process-' , aStep operation id
+		path: (self at: #file) path , '.process-' , aContext operation id
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> sha256In: aChecksumFile in: aStep [
+GtLDownloadAction >> sha256In: aChecksumFile in: aContext [
 	"The first word of a published checksum file (sha256sum's format: <sha256>  <name>), read through my step's host."
 
-	^ ((aStep host contentsOf: aChecksumFile) ifNil: [ '' ]) substrings
+	^ ((aContext host contentsOf: aChecksumFile) ifNil: [ '' ]) substrings
 		ifEmpty: [ nil ]
 		ifNotEmpty: [ :theWords | theWords first asLowercase ]
 ]
 
 { #category : 'running' }
-GtLDownloadAction >> stopCommandsRecordedIn: theNames of: aFile in: aStep [
+GtLDownloadAction >> stopCommandsRecordedIn: theNames of: aFile in: aContext [
 	"The process file among theNames of each owner that is gone names the command it ran by pid and start time (processFileOf:in:): that process and its tree are stopped (GtLStopProcessTreeAction>>#stopTreeIn:), only while the pid is still that process. Nothing else is signalled: not a process whose arguments name one of these files, and not the command of an owner whose process file is missing or cannot be read."
 
 	theNames
 		do: [ :aName | 
 			(aName beginsWith: aFile basename , '.process-')
-				ifTrue: [ (self commandRecordedIn: aFile parent / aName in: aStep)
+				ifTrue: [ (self commandRecordedIn: aFile parent / aName in: aContext)
 						ifNotNil: [ :anIdentity | 
-							aStep
+							aContext
 								decided: 'the command of operation ' , (self operationIdOfLeftover: aName of: aFile)
 										, ', which is gone (' , anIdentity printString , '): '
-										, ((GtLStopProcessTreeAction process: anIdentity) stopTreeIn: aStep) ] ] ]
+										, ((GtLStopProcessTreeAction process: anIdentity) stopTreeIn: aContext) ] ] ]
 ]

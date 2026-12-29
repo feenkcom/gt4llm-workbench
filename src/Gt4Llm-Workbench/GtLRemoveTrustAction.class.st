@@ -22,6 +22,6 @@ GtLRemoveTrustAction >> label [
 ]
 
 { #category : 'running' }
-GtLRemoveTrustAction >> performIn: aStep [
-	^ (self deletionIn: aStep) removeTrust: aStep
+GtLRemoveTrustAction >> performIn: aContext [
+	^ (self deletionIn: aContext) removeTrust: aContext
 ]

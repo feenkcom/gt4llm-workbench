@@ -27,6 +27,6 @@ GtLRunInstallerAction >> intent [
 ]
 
 { #category : 'running' }
-GtLRunInstallerAction >> performIn: aStep [
-	^ (self imageSource) buildFor: (self workSessionIn: aStep) step: aStep
+GtLRunInstallerAction >> performIn: aContext [
+	^ self imageSource buildFor: (self workSessionIn: aContext) step: aContext
 ]

@@ -91,9 +91,7 @@ GtLAgentSessionPropertiesExpander >> newFailureLabel [
 { #category : 'instance creation' }
 GtLAgentSessionPropertiesExpander >> newGreyLabel: aString [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new
-				fontSize: 12;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 12);
 		margin: (BlInsets right: 4);
 		text: aString
 ]
@@ -152,7 +150,7 @@ GtLAgentSessionPropertiesExpander >> newTag [
 				fontSize: 11;
 				foreground: (sessionProperties isLive
 						ifTrue: [ BrGlamorousColors successBackgroundColor darker ]
-						ifFalse: [ Color gray ]));
+						ifFalse: [ GtLTextStyles hintColor ]));
 		margin: (BlInsets right: 8);
 		text: sessionProperties tagText
 ]
@@ -221,7 +219,7 @@ GtLAgentSessionPropertiesExpander >> tagText [
 
 { #category : 'updating' }
 GtLAgentSessionPropertiesExpander >> update [
-	"Keeps its properties while the launch mode's kind and the current run stay, so a live session is read in the background when it is first shown, and again at a later update while it had nothing to report."
+	"Keeps its properties while the run mode's kind and the current run stay, so a live session is read in the background when it is first shown, and again at a later update while it had nothing to report."
 
 	| theFresh |
 	theFresh := workSession agentSessionProperties.

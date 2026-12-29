@@ -27,12 +27,12 @@ GtLCheckRequestedPortsAction >> label [
 ]
 
 { #category : 'running' }
-GtLCheckRequestedPortsAction >> performIn: aStep [
+GtLCheckRequestedPortsAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	(aWorkSession workbench portAllocator
 		probeProblemsForServicesOf: aWorkSession spec
 		for: aWorkSession name)
 		ifNotEmpty: [ :theProblems | self error: ('; ' join: theProblems) ].
-	aStep message: 'free'
+	aContext message: 'free'
 ]

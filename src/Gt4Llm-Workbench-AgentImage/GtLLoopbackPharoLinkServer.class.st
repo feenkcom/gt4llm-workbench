@@ -1,7 +1,7 @@
 "
 I am the PharoLink server of an agent image's control channel, listening on the loopback interface (127.0.0.1) only.
 
-PharoLink evaluates any code it is sent, so only this machine may reach me. I start as PharoLink's server does ({{gtMethod:GtLLoopbackPharoLinkServer>>#start}}), with the listening socket bound to that interface ({{gtMethod:GtLLoopbackPharoLinkServer>>#loopbackServerSocket}}); a port I cannot listen on is an error of my start, so the startup run can take another one.
+PharoLink evaluates any code it is sent, so only this machine may reach me. I start as PharoLink's server does ({{gtMethod:GtLLoopbackPharoLinkServer>>#start}}), with the listening socket bound to that interface ({{gtMethod:GtLLoopbackPharoLinkServer>>#loopbackServerSocket}}); a port I cannot listen on is an error of my start, so the startup can take another one.
 "
 Class {
 	#name : 'GtLLoopbackPharoLinkServer',

@@ -1,5 +1,5 @@
 "
-I test the ACP run mode ({{gtClass:GtLAcpLaunchMode}}): how the workbench image runs an agent through its ACP adapter inside the agent image, and follows, prompts, answers and stops it.
+I test the ACP run mode ({{gtClass:GtLAcpRunMode}}): how the workbench image runs an agent through its ACP adapter inside the agent image, and follows, prompts, answers and stops it.
 
 I cover:
 - the adapter: it is installed once per version, by one installer at a time, which takes over the lock of a dead install ({{gtMethod:GtLWorkbenchAcpExamples>>#acpAdapterIsSharedPerVersion}})
@@ -9,8 +9,8 @@ I cover:
 - turns and answers: the end of a turn keeps its answer, a prompt cancelled in the tab ends no turn, and the transcript is read into the Chat
 - prompting: a prompt goes into a live session that waits ({{gtMethod:GtLWorkbenchAcpExamples>>#acpPromptToALiveIdleSessionGoesIntoIt}}), an empty one leaves it waiting, and Continue is refused while the agent works
 - continuing: a conversation never prompted starts a new one, and a plan shown while the run lived is stale once it ended
-- permission requests and questions: the workbench answers them only to the run that asked ({{gtMethod:GtLWorkbenchAcpExamples>>#answerPermissionResolvesTheChosenOption}}), and an image with an older driver says why it cannot
-- the GT window: Open a GT window opens the ACP tab ({{gtMethod:GtLWorkbenchAcpExamples>>#openAGtWindowOpensTheAcpTab}}), a session started without a window defers it, and a headless one never opens it, so its prompts wait for Answer permission
+- permission requests and questions: the workbench answers them only to the run that asked ({{gtMethod:GtLWorkbenchAcpExamples>>#answerAgentResolvesTheChosenOption}})
+- the GT window: Open a GT window opens the ACP tab ({{gtMethod:GtLWorkbenchAcpExamples>>#openAGtWindowOpensTheAcpTab}}), a session started without a window defers it, and a headless one never opens it, so its prompts wait for Answer the agent
 
 No adapter or agent image runs: the workbench is in memory on a fake operating system, the npm install is a fake program ({{gtClass:GtLFakeNpmProgram}}), and {{gtClass:GtLFakeAcpImage}} plays the agent image's ACP driver behind the fake control channel.
 
@@ -37,7 +37,7 @@ GtLWorkbenchAcpExamples >> aContinuePlanShownWhileTheRunLivedIsStaleOnceTheRunEn
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
 	anImage := self acpImageOf: aWorkSession workbench.
 	aShown := aWorkSession
-			newOperation: #resumeAgent
+			newOperation: #continueConversation
 			with: (GtLAgentLaunch continueConversationWith: 'Explain BlElement').
 	aShown buildSteps.
 	self
@@ -48,14 +48,14 @@ GtLWorkbenchAcpExamples >> aContinuePlanShownWhileTheRunLivedIsStaleOnceTheRunEn
 	aWorkSession workbench monitor
 		tick;
 		probeAll.
-	self assert: aWorkSession currentRun hasEnded.
-	anOperation := aWorkSession queue submit: aShown.
+	self assert: aWorkSession agent currentRun hasEnded.
+	anOperation := aWorkSession submissions submit: aShown confirmed: nil.
 	self assert: anOperation isRefused.
 	self
 		assert: (anOperation summary includesSubstring: 'promptableLiveRun')
 		description: [ anOperation summary ].
 	aFresh := aWorkSession
-			newOperation: #resumeAgent
+			newOperation: #continueConversation
 			with: (GtLAgentLaunch continueConversationWith: 'Explain BlElement').
 	aFresh buildSteps.
 	self
@@ -66,17 +66,100 @@ GtLWorkbenchAcpExamples >> aContinuePlanShownWhileTheRunLivedIsStaleOnceTheRunEn
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAcpExamples >> aRefusedAnswerLeavesThePermissionsPageReady [
+GtLWorkbenchAcpExamples >> aLockWithoutAStartTimeIsStaleOnlyWhenItsPidIsGone [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 an answer the queue refuses (another operation runs) ends on the Permissions page as any other: the request''s buttons are enabled again and the page shows the refusal'>
+	<gtLRequirement: 'agent-workbench/rule-15 the lock of an owner of another VM that could not read its start time is taken over only when no process has its pid: a live owner keeps it'>
+	| aWorkbench aFlight aLiveOwner aGoneOwner aLive |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aFlight := GtLMakeOnce
+			lock: (GtLLockFile on: aWorkbench layout root / 'example.lock')
+			host: aWorkbench system host
+			subject: 'install of example'.
+	aLive := aWorkbench system host processes
+			newProcess: #install
+			command: 'install of example'.
+	aLiveOwner := OrderedDictionary new
+			at: 'pid' put: aLive identity pid;
+			at: 'vmSessionId' put: 'another VM session';
+			at: 'token' put: 'its install';
+			yourself.
+	aGoneOwner := OrderedDictionary new
+			at: 'pid' put: 999999;
+			at: 'vmSessionId' put: 'another VM session';
+			at: 'token' put: 'its install';
+			yourself.
+	self assert: (GtLProcessIdentity fromDictionary: aLiveOwner) startTime isNil.
+	self assert: (aFlight isStale: aLiveOwner) not.
+	self assert: (aFlight isStale: aGoneOwner).
+	^ aFlight
+]
+
+{ #category : 'examples' }
+GtLWorkbenchAcpExamples >> aMakeOnceTakesOverTheLockOfADeadOwner [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-15 agent-workbench/rule-12 the owner of a make-once lock is its process identity, a token and its subject: an owner of this VM session is gone when its token is not in flight, an owner of another VM when its process is not alive, and the lock of a gone owner is taken over; a lock that names no process is never taken over'>
+	| aWorkbench aLock aFlight aThisVmOwner aDeadOwner aNoProcessOwner theAnswers |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aLock := GtLLockFile on: aWorkbench layout root / 'example.lock'.
+	aFlight := GtLMakeOnce
+			lock: aLock
+			host: aWorkbench system host
+			subject: 'install of example'.
+	self
+		assert: ((GtLProcessIdentity fromDictionary: aFlight owner)
+				isSameProcessAs: aWorkbench system host processes ownIdentity).
+	self assert: (aFlight owner at: 'subject') equals: 'install of example'.
+	aThisVmOwner := OrderedDictionary new
+			at: 'vmSessionId' put: GtLMakeOnce currentVmSessionId;
+			at: 'token' put: 'the running install';
+			yourself.
+	aDeadOwner := (GtLProcessIdentity
+			pid: 999999
+			startTime: 'Wed Dec  2 10:00:00 2026') asDictionary
+			at: 'vmSessionId' put: 'another VM session';
+			at: 'token' put: 'its install';
+			yourself.
+	aNoProcessOwner := OrderedDictionary new
+			at: 'vmSessionId' put: 'another VM session';
+			at: 'token' put: 'x';
+			yourself.
+	theAnswers := OrderedCollection new.
+	GtLMakeOnce
+		running: 'the running install'
+		during: [ theAnswers add: (aFlight isStale: aThisVmOwner) ].
+	theAnswers
+		add: (aFlight isStale: aThisVmOwner);
+		add: (aFlight isStale: aDeadOwner);
+		add: (aFlight isStale: aNoProcessOwner).
+	self assert: theAnswers asArray equals: #(false true true false).
+	self assert: (aLock createWith: aDeadOwner).
+	self
+		assert: (aLock
+				acquireWith: aFlight owner
+				ifStale: [ :theOwner | aFlight isStale: theOwner ]).
+	self assert: (aFlight isMine: aLock contents).
+	self
+		assert: (aLock
+				acquireWith: aDeadOwner
+				ifStale: [ :theOwner | 
+					GtLMakeOnce
+						running: (aFlight owner at: 'token')
+						during: [ aFlight isStale: theOwner ] ]) not.
+	^ aLock contents
+]
+
+{ #category : 'examples - permissions' }
+GtLWorkbenchAcpExamples >> aRefusedAnswerLeavesTheRequestsPageReady [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 an answer the submissions refuse (another operation runs) ends on the Requests page as any other: the request''s buttons are enabled again and the page shows the refusal'>
 	| aWorkSession anAcpImage aPage aBusy anOperation |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	anAcpImage ask: (anAcpImage permissionRequestOf: nil).
 	aWorkSession workbench monitor probeAll.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
+	aPage := GtLPendingAgentRequests workSession: aWorkSession.
 	aPage refresh.
-	aWorkSession environment scheduler: GtLSteppedScheduler new.
+	aWorkSession system scheduler: GtLSteppedScheduler new.
 	aBusy := aWorkSession stopAgent.
 	self assert: aBusy isPending.
 	anOperation := aPage answer: aPage requests first with: 'allow'.
@@ -99,8 +182,8 @@ GtLWorkbenchAcpExamples >> acpAdapterIsSharedPerVersion [
 			create: ((self acpRequestIn: aWorkbench)
 					title: 'A second session';
 					yourself)) workSession.
-	self assert: aSecond currentRun outcome kind equals: #started.
-	anAdapter := aFirst spec launchMode adapter.
+	self assert: aSecond agent currentRun outcome kind equals: #started.
+	anAdapter := aFirst spec runMode adapter.
 	self
 		assert: (anAdapter directoryIn: aFirst)
 		equals: (aWorkbench layout downloadsDirectory / 'acp'
@@ -109,7 +192,7 @@ GtLWorkbenchAcpExamples >> acpAdapterIsSharedPerVersion [
 		assert: (anAdapter directoryIn: aSecond)
 		equals: (anAdapter directoryIn: aFirst).
 	self assert: (anAdapter isInstalledIn: aFirst).
-	theInstalls := aWorkbench environment host processes commands
+	theInstalls := aWorkbench system host processes commands
 			select: [ :each | each executable = 'npm' ].
 	self assert: theInstalls size equals: 1.
 	self assert: (aFirst agentFolder directory / '.gtl-acp') exists not.
@@ -125,28 +208,28 @@ GtLWorkbenchAcpExamples >> acpContinueGoesIntoTheConversation [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/client-6.5 Continue on an ACP work session whose run is gone while its image runs (the image lost the session): a new run of the same conversation, sent to the ACP session of the image (resume by its captured id); the adapter is installed once'>
 	| aWorkSession aFirstRun anOperation aSecondRun aRequest theInstalls |
 	aWorkSession := self acpWaitingForYou.
-	aFirstRun := aWorkSession currentRun.
+	aFirstRun := aWorkSession agent currentRun.
 	(self acpImageOf: aWorkSession workbench) restart.
 	aWorkSession workbench monitor probeAll.
 	self assert: aFirstRun hasEnded.
-	self assert: (aWorkSession status allows: #resumeAgent).
-	anOperation := aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?').
+	self assert: (aWorkSession status allows: #continueConversation).
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch continueConversationWith: 'And now?').
 	self assert: anOperation isDone description: [ anOperation summary ].
-	aSecondRun := aWorkSession currentRun.
+	aSecondRun := aWorkSession agent currentRun.
 	self assert: aSecondRun ~~ aFirstRun.
-	self assert: aWorkSession conversations size equals: 1.
-	self assert: (aWorkSession currentConversation runs includes: aFirstRun).
+	self assert: aWorkSession agent conversations size equals: 1.
+	self assert: (aWorkSession agent currentConversation runs includes: aFirstRun).
 	aRequest := STONJSON
 			fromString: (aWorkSession fileNamed: 'acp-' , aSecondRun launchId , '.json') contents.
 	self
 		assert: (aRequest at: 'resume')
-		equals: aWorkSession currentConversation conversationId.
+		equals: aWorkSession agent currentConversation conversationId.
 	self assert: (aRequest at: 'prompt') equals: 'And now?'.
-	theInstalls := aWorkSession environment host processes commands
+	theInstalls := aWorkSession system host processes commands
 			select: [ :each | each executable = 'npm' ].
 	self assert: theInstalls size equals: 1.
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -157,9 +240,9 @@ GtLWorkbenchAcpExamples >> acpContinueIsRefusedWhileTheAgentWorks [
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #working.
-	self assert: (aWorkSession status allows: #resumeAgent) not.
+	self assert: (aWorkSession status allows: #continueConversation) not.
 	self
-		assert: ((aWorkSession status refusalReasonFor: #resumeAgent)
+		assert: ((aWorkSession status refusalReasonFor: #continueConversation)
 				includesSubstring: 'working').
 	anOperation := aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?').
 	self assert: anOperation isRefused.
@@ -177,19 +260,20 @@ GtLWorkbenchAcpExamples >> acpContinueOfANeverPromptedConversationStartsANewOne 
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
 	aStop := aWorkSession submitOperation: #stopImage.
 	self assert: aStop isDone description: [ aStop summary ].
-	self assert: aWorkSession currentConversation canBeContinued not.
-	anOperation := aWorkSession submitOperation: #continueFromStopped.
+	self assert: aWorkSession agent currentConversation canBeContinued not.
+	anOperation := aWorkSession submitOperation: #startAndContinue.
 	self assert: anOperation isDone description: [ anOperation summary ].
-	self assert: aWorkSession conversations size equals: 2.
-	self assert: aWorkSession currentRun outcome kind equals: #started.
+	self assert: aWorkSession agent conversations size equals: 2.
+	self assert: aWorkSession agent currentRun outcome kind equals: #started.
 	aRequest := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json') contents.
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
+					contents.
 	self assert: (aRequest at: 'resume') isNil.
 	self
 		assert: ((anOperation steps detect: [ :each | each label = 'Prepare launch' ]) message
 				includesSubstring: 'never prompted').
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -218,29 +302,28 @@ GtLWorkbenchAcpExamples >> acpContinueWithoutAPromptLeavesTheLiveSessionWaiting 
 	| aWorkSession anAcpImage aRun anOperation |
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
-	aRun := aWorkSession currentRun.
-	anOperation := aWorkSession submitOperation: #resumeAgent.
+	aRun := aWorkSession agent currentRun.
+	anOperation := aWorkSession submitOperation: #continueConversation.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (anOperation steps collect: [ :each | each label ]) asArray
 		equals: #('Leave the ACP session waiting').
-	self assert: aWorkSession currentRun == aRun.
+	self assert: aWorkSession agent currentRun == aRun.
 	self assert: aRun hasEnded not.
-	self assert: aWorkSession conversations size equals: 1.
+	self assert: aWorkSession agent conversations size equals: 1.
 	self assert: anAcpImage prompts isEmpty.
 	self
 		assert: (self evaluationsOf: aWorkSession including: 'startFromSton:') size
 		equals: 1.
 	aWorkSession := self acpWaitingForYou.
-	aRun := aWorkSession currentRun.
-	anOperation := aWorkSession submitOperation: #resumeAgent.
+	aRun := aWorkSession agent currentRun.
+	anOperation := aWorkSession submitOperation: #continueConversation.
 	self
 		assert: (anOperation steps collect: [ :each | each label ]) asArray
 		equals: #('Leave the ACP session waiting').
-	self assert: aWorkSession currentRun == aRun.
+	self assert: aWorkSession agent currentRun == aRun.
 	self assert: aRun hasEnded not.
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -249,7 +332,7 @@ GtLWorkbenchAcpExamples >> acpConversationWithOnlyAFailedPromptCannotBeContinued
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/request-4.2 a launch that failed sent nothing: a conversation whose only prompt is in a failed run is still one the adapter never kept, so Continue starts a new conversation instead of failing again'>
 	| aWorkSession aConversation aFailedRun |
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	aFailedRun := GtLAgentRun new
 			launchId: 'failed1';
 			prompt: 'Explain BlElement';
@@ -259,10 +342,10 @@ GtLWorkbenchAcpExamples >> acpConversationWithOnlyAFailedPromptCannotBeContinued
 	self assert: aFailedRun hasFailed.
 	self assert: aConversation canBeContinued not.
 	self
-		assert: (aWorkSession agent launchToRun: (GtLAgentLaunch continueConversationWith: 'Explain BlElement'))
+		assert: (aWorkSession agent
+				launchToRun: (GtLAgentLaunch continueConversationWith: 'Explain BlElement'))
 				isContinuation not.
 	^ aConversation
-
 ]
 
 { #category : 'examples' }
@@ -271,19 +354,18 @@ GtLWorkbenchAcpExamples >> acpDriverKeepsEachRunApart [
 	<gtLRequirement: 'agent-workbench/request-1.7 the fake image plays the driver per launch id: after a continue the first run is not live in the image and the second is ready; liveness asks for the current run only'>
 	| aWorkSession aFirstRun aSecondRun |
 	aWorkSession := self acpContinueGoesIntoTheConversation.
-	aFirstRun := aWorkSession currentConversation runs first.
-	aSecondRun := aWorkSession currentRun.
+	aFirstRun := aWorkSession agent currentConversation runs first.
+	aSecondRun := aWorkSession agent currentRun.
 	self
 		assert: ((STON
 				fromString: ((self acpImageOf: aWorkSession workbench)
 						stateTextFor: 'x stateOf: ' , aFirstRun launchId printString)) at: 'state')
 				~= 'ready'.
 	self
-		assert: (aWorkSession spec launchMode livenessOf: aSecondRun in: aWorkSession) isAlive.
+		assert: (aWorkSession spec runMode livenessOf: aSecondRun in: aWorkSession) isAlive.
 	aWorkSession workbench monitor probeAll.
 	self assert: aSecondRun hasEnded not.
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -300,23 +382,23 @@ GtLWorkbenchAcpExamples >> acpEndOfTurnKeepsTheAnswerAfterTheSessionEnds [
 		transcriptOf: aWorkSession
 		prompt: 'Run the parser examples.'
 		answer: 'All 12 parser examples pass.'
-		at: aWorkSession currentRun startedAt + 1 second.
+		at: aWorkSession agent currentRun startedAt + 1 second.
 	aMonitor tick.
 	aTurn := aWorkSession activity turns last.
 	self assert: aWorkSession chat workingTurn == aTurn.
 	self assert: aWorkSession lastAnswer isNil.
-	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession system clock advance: 10 seconds.
 	anAcpImage beWorking: false.
 	aMonitor probeAll.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession currentRun latestEvent isTurnEnd.
+	self assert: aWorkSession agent currentRun latestEvent isTurnEnd.
 	self assert: aWorkSession lastAnswer turn == aTurn.
 	anAcpImage loseSession.
 	aMonitor
 		tick;
 		probeAll.
 	self assert: aWorkSession status agentState equals: #ended.
-	self assert: (aWorkSession currentConversation hasEnded: aTurn).
+	self assert: (aWorkSession agent currentConversation hasEnded: aTurn).
 	self
 		assert: aWorkSession lastAnswer text
 		equals: 'All 12 parser examples pass.'.
@@ -329,11 +411,11 @@ GtLWorkbenchAcpExamples >> acpFailureOfAnOlderImageReadsAsItsMessage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.7 an ACP error that an older agent image reports as the print string of its dictionary reads as its message and code'>
 	| aText |
-	aText := GtLAcpLaunchMode new
+	aText := GtLAcpRunMode new
 			readableFailure: 'a Dictionary(''code''->-32002 ''data''->a Dictionary(''sessionId''->''048095aa'' ) ''message''->''Resource not found'' )'.
 	self assert: aText equals: 'Resource not found (-32002)'.
 	self
-		assert: (GtLAcpLaunchMode new readableFailure: 'the ACP session is starting')
+		assert: (GtLAcpRunMode new readableFailure: 'the ACP session is starting')
 		equals: 'the ACP session is starting'.
 	^ aText
 
@@ -346,13 +428,13 @@ GtLWorkbenchAcpExamples >> acpImageOf: aWorkbench [
 	acpImages ifNil: [ acpImages := IdentityDictionary new ].
 	^ acpImages
 		at: aWorkbench
-		ifAbsentPut: [ GtLFakeAcpImage installedIn: aWorkbench environment host processes ]
+		ifAbsentPut: [ GtLFakeAcpImage installedIn: aWorkbench system host processes ]
 ]
 
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> acpInAHeadlessImageIsValidAndItsPromptsWaitForTheWorkbench [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 Claude through ACP in a headless image is valid: its tab never opens, so the form says its permission prompts and questions wait for Answer permission, unless the permission mode never asks, for No window too, where they wait until Open a GT window; the older Headless with One marked world is headless'>
+	<gtLRequirement: 'agent-workbench/request-9.8 Claude through ACP in a headless image is valid: its tab never opens, so the form says its permission prompts and questions wait for Answer the agent, unless the permission mode never asks, for No window too, where they wait until Open a GT window; the older Headless with One marked world is headless'>
 	| aWorkbench aRequest |
 	aWorkbench := self workbenchWithNpm: #installs.
 	aRequest := self acpRequestIn: aWorkbench.
@@ -397,10 +479,10 @@ GtLWorkbenchAcpExamples >> acpLaunchCapturesTheIdentity [
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	self assert: aRun outcome kind equals: #started.
 	self assert: aRun agentVersion equals: 'claude-agent-acp 0.114.0'.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	self assert: aConversation identityMode equals: #captured.
 	self assert: aConversation conversationId equals: anAcpImage conversationId.
 	self
@@ -443,7 +525,7 @@ GtLWorkbenchAcpExamples >> acpLaunchToleratesAPollTheImageDoesNotAnswer [
 	aWorkbench := self workbenchWithNpm: #installs.
 	anAcpImage := self acpImageOf: aWorkbench.
 	thePolls := 0.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		answer: [ :aSource | 
 			thePolls := thePolls + 1.
 			thePolls = 1 ifTrue: [ self error: 'the image is busy' ].
@@ -452,7 +534,9 @@ GtLWorkbenchAcpExamples >> acpLaunchToleratesAPollTheImageDoesNotAnswer [
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: thePolls >= 2.
-	self assert: anOperation workSession currentRun outcome kind equals: #started.
+	self
+		assert: anOperation workSession agent currentRun outcome kind
+		equals: #started.
 	^ anOperation
 ]
 
@@ -462,7 +546,7 @@ GtLWorkbenchAcpExamples >> acpLivenessAndStopGoThroughTheChannel [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/client-6.6 liveness and stop of an ACP run go through the control channel'>
 	| aWorkSession aRun |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	aWorkSession workbench monitor probeAll.
 	self assert: aRun hasEnded not.
 	self
@@ -497,7 +581,7 @@ GtLWorkbenchAcpExamples >> acpNeedsAnImageThatCanDriveAcp [
 		assert: (self evaluationsOf: aWorkSession including: 'startFromSton:') isEmpty.
 	self
 		assert: (self evaluationsOf: aWorkSession including: 'current stop:') isEmpty.
-	self assert: aWorkSession latestRun outcome kind equals: #failed.
+	self assert: aWorkSession agent latestRun outcome kind equals: #failed.
 	^ anOperation
 ]
 
@@ -508,7 +592,8 @@ GtLWorkbenchAcpExamples >> acpPermissionModeIsASettingOfTheLaunch [
 	| aWorkSession aRequest aSettings |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	aRequest := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 					contents.
 	self
 		assert: (aRequest at: 'permissionMode')
@@ -517,13 +602,12 @@ GtLWorkbenchAcpExamples >> acpPermissionModeIsASettingOfTheLaunch [
 	self assert: (aRequest at: 'formatVersion') equals: 1.
 	aSettings := aWorkSession spec agentKind settings copy.
 	aSettings permissionMode: GtLClaudePermissionMode manual.
-	self assert: (aWorkSession changeClaudeSettings: aSettings) isNil.
+	self assert: (aWorkSession changeAgentSettings: aSettings) isNil.
 	self
-		assert: (aWorkSession spec launchMode permissionModeFor: aWorkSession)
+		assert: (aWorkSession spec runMode permissionModeFor: aWorkSession)
 		equals: 'default'.
 	self
-		assert: (aWorkSession spec launchMode asSpecDictionary includesKey: 'permissionMode')
-				not.
+		assert: (aWorkSession spec runMode asSpecDictionary includesKey: 'permissionMode') not.
 	^ aWorkSession
 ]
 
@@ -535,7 +619,7 @@ GtLWorkbenchAcpExamples >> acpPermissionRequestReachesTheRow [
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	(self acpImageOf: aWorkSession workbench) askForPermission.
 	aWorkSession workbench monitor probeAll.
-	self assert: aWorkSession facts agentLiveness needsPermission.
+	self assert: aWorkSession latestProbe agentLiveness needsPermission.
 	self assert: aWorkSession status agentState equals: #needsPermission.
 	self
 		assert: (aWorkSession status label includesSubstring: 'agent needs your permission').
@@ -559,14 +643,14 @@ GtLWorkbenchAcpExamples >> acpProfileIsBuiltIn [
 	aProfile := GtLWorkbenchProfile builtIns
 			detect: [ :each | each name = 'GT release + Claude through ACP' ].
 	aSpec := aProfile template.
-	self assert: aSpec launchMode formChoice equals: #acp.
+	self assert: aSpec runMode formChoice equals: #acp.
 	self assert: aSpec terminalApplication isNil.
 	self assert: aSpec vmMode equals: #interactive.
 	self assert: aSpec initialWorlds equals: #oneMarkedWorld.
 	self
-		assert: (aSpec launchMode adapterFor: aSpec agentKind) version
+		assert: (aSpec runMode adapterFor: aSpec agentKind) version
 		equals: '0.114.0'.
-	aReadBack := aSpec launchMode specCopy.
+	aReadBack := aSpec runMode specCopy.
 	self
 		assert: (aReadBack adapterFor: aSpec agentKind) packageName
 		equals: '@agentclientprotocol/claude-agent-acp'.
@@ -586,12 +670,12 @@ GtLWorkbenchAcpExamples >> acpPromptCancelledInTheTabEndsNoTurn [
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	aMonitor := aWorkSession workbench monitor.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	anAcpImage beWorking: true.
 	anAcpImage countEndedPrompts.
 	aMonitor probeAll.
 	aViews := GtLWorkSessionViewsExamples new.
-	aWorkSession currentConversation transcriptFile ensureCreateFile
+	aWorkSession agent currentConversation transcriptFile ensureCreateFile
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
 			{aViews records
@@ -613,14 +697,14 @@ GtLWorkbenchAcpExamples >> acpPromptCancelledInTheTabEndsNoTurn [
 						lf ] ].
 	aMonitor tick.
 	aTurn := aWorkSession activity turns last.
-	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession system clock advance: 10 seconds.
 	anAcpImage endAPromptBecause: 'cancelled'.
 	aMonitor
 		tick;
 		probeAll.
 	self assert: (aRun events select: [ :each | each isTurnEnd ]) isEmpty.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: (aWorkSession currentConversation hasEnded: aTurn) not.
+	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
 		assert: (aWorkSession chat stateOf: aTurn) textOrNil
@@ -636,7 +720,7 @@ GtLWorkbenchAcpExamples >> acpPromptThatStopsForAnotherReasonThanACancelEndsItsT
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	aMonitor := aWorkSession workbench monitor.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	anAcpImage beWorking: true.
 	anAcpImage countEndedPrompts.
 	aMonitor probeAll.
@@ -654,7 +738,7 @@ GtLWorkbenchAcpExamples >> acpPromptThatStopsForAnotherReasonThanACancelEndsItsT
 		toTranscriptOf: aWorkSession.
 	aMonitor tick.
 	aTurn := aWorkSession activity turns last.
-	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession system clock advance: 10 seconds.
 	anAcpImage endAPromptBecause: 'max_tokens'.
 	aMonitor
 		tick;
@@ -665,7 +749,7 @@ GtLWorkbenchAcpExamples >> acpPromptThatStopsForAnotherReasonThanACancelEndsItsT
 	self
 		assert: aRun events last detail
 		equals: 'the ACP session ended its turn (max_tokens)'.
-	self assert: (aWorkSession currentConversation hasEnded: aTurn).
+	self assert: (aWorkSession agent currentConversation hasEnded: aTurn).
 	self assert: aWorkSession lastAnswer text equals: 'The answer was cut here'.
 	^ aWorkSession
 ]
@@ -677,22 +761,22 @@ GtLWorkbenchAcpExamples >> acpPromptToALiveIdleSessionGoesIntoIt [
 	| aWorkSession anAcpImage aRun anOperation |
 	aWorkSession := self acpWorkSessionStartedWithoutAPrompt.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
-	aRun := aWorkSession currentRun.
-	anOperation := aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'Explain BlElement').
+	aRun := aWorkSession agent currentRun.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch continueConversationWith: 'Explain BlElement').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: (anOperation steps collect: [ :each | each label ]) asArray
 		equals: #('Send the prompt to the ACP session').
-	self assert: aWorkSession currentRun == aRun.
+	self assert: aWorkSession agent currentRun == aRun.
 	self assert: aRun hasEnded not.
-	self assert: aWorkSession currentConversation runs size equals: 1.
+	self assert: aWorkSession agent currentConversation runs size equals: 1.
 	self assert: anAcpImage prompts size equals: 1.
 	self assert: (anAcpImage prompts first includesSubstring: 'Explain BlElement').
 	self
 		assert: (self evaluationsOf: aWorkSession including: 'startFromSton:') size
 		equals: 1.
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -740,7 +824,8 @@ GtLWorkbenchAcpExamples >> acpRequestCarriesTheClaudeSettings [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	aJson := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 					contents.
 	self assert: (aJson at: 'model') equals: 'opus[1m]'.
 	self assert: (aJson at: 'effort') equals: 'high'.
@@ -750,9 +835,9 @@ GtLWorkbenchAcpExamples >> acpRequestCarriesTheClaudeSettings [
 	aStart := (self evaluationsOf: aWorkSession including: 'startFromSton:') first.
 	self assert: (aStart includesSubstring: 'AWS_PROFILE') not.
 	self
-		assert: (((GtLAtomicFile
-				on: aWorkSession agentFolder directory / '.claude' / 'settings.local.json')
-				readJson at: 'env') at: 'CLAUDE_CODE_USE_BEDROCK')
+		assert: (((GtLCanonicalJson
+				readFile: aWorkSession agentFolder directory / '.claude' / 'settings.local.json')
+				at: 'env') at: 'CLAUDE_CODE_USE_BEDROCK')
 		equals: '1'.
 	aGatewayRequest := (GtLWorkSessionRequest
 			workbench: aWorkbench
@@ -767,13 +852,14 @@ GtLWorkbenchAcpExamples >> acpRequestCarriesTheClaudeSettings [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aGatewaySession := anOperation workSession.
 	aGatewayJson := STONJSON
-			fromString: (aGatewaySession fileNamed: 'acp-' , aGatewaySession currentRun launchId , '.json')
+			fromString: (aGatewaySession
+					fileNamed: 'acp-' , aGatewaySession agent currentRun launchId , '.json')
 					contents.
 	self
 		assert: ((aGatewayJson at: 'removedVariables') includes: 'CLAUDE_CODE_USE_BEDROCK').
 	self assert: ((aGatewayJson at: 'removedVariables') includes: 'AWS_PROFILE').
-	anEnvironment := aGatewaySession spec launchMode
-			environmentFor: aGatewaySession currentRun
+	anEnvironment := aGatewaySession spec runMode
+			environmentFor: aGatewaySession agent currentRun
 			in: aGatewaySession.
 	self assert: (anEnvironment includesKey: 'AWS_PROFILE') not.
 	self
@@ -799,11 +885,10 @@ GtLWorkbenchAcpExamples >> acpRunIsGoneWhenItsImageIsGone [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-9 evidence of gone: the image process of the run is dead; the monitor ends the run'>
 	| aWorkSession aRun |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
-	aWorkSession environment host processes
-		crash: aWorkSession imageController identity.
+	aRun := aWorkSession agent currentRun.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	self
-		assert: (aWorkSession spec launchMode livenessOf: aRun in: aWorkSession) isGone.
+		assert: (aWorkSession spec runMode livenessOf: aRun in: aWorkSession) isGone.
 	aWorkSession workbench monitor probeAll.
 	self assert: aRun hasEnded.
 	^ aWorkSession
@@ -815,10 +900,10 @@ GtLWorkbenchAcpExamples >> acpRunIsGoneWhenTheRestartedImageDoesNotKnowIt [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-10 evidence of gone: the driver of the VM the channel verified answers unknown for the launch (the image was restarted); the monitor ends the run'>
 	| aWorkSession aRun |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	(self acpImageOf: aWorkSession workbench) restart.
 	self
-		assert: (aWorkSession spec launchMode livenessOf: aRun in: aWorkSession) isGone.
+		assert: (aWorkSession spec runMode livenessOf: aRun in: aWorkSession) isGone.
 	aWorkSession workbench monitor probeAll.
 	self assert: aRun hasEnded.
 	self assert: aWorkSession status agentState equals: #ended.
@@ -831,16 +916,16 @@ GtLWorkbenchAcpExamples >> acpRunSurvivesAChannelThatCannotConnect [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/client-5.3 liveness has three values: a channel that is not connected (a workbench image restart onto a busy image) is unknown, and an unknown liveness keeps the run and Stop agent'>
 	| aWorkSession aRun theFacts |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	aWorkSession imageController replaceChannelWith: nil.
 	self
-		assert: (aWorkSession spec launchMode livenessOf: aRun in: aWorkSession) isUnknown.
-	theFacts := GtLWorkSessionFacts new.
+		assert: (aWorkSession spec runMode livenessOf: aRun in: aWorkSession) isUnknown.
+	theFacts := GtLWorkSessionProbe new.
 	aWorkSession workbench monitor addAgentFactsTo: theFacts for: aWorkSession.
 	self assert: aRun hasEnded not.
 	self assert: theFacts agentRunAlive.
 	self assert: theFacts agentLiveness isUnknown.
-	self assert: aWorkSession isAgentRunAlive.
+	self assert: aWorkSession agent isRunAlive.
 	^ aWorkSession
 ]
 
@@ -850,21 +935,21 @@ GtLWorkbenchAcpExamples >> acpRunSurvivesAChannelThatHangs [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-17 a poll of the ACP state that times out is no evidence: liveness is unknown and the run stays open'>
 	| aWorkSession aRun aChannel theFacts |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
-	aChannel := aWorkSession controlChannel.
+	aRun := aWorkSession agent currentRun.
+	aChannel := aWorkSession imageController controlChannel.
 	aChannel timeout: 50 milliSeconds.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			(Delay forMilliseconds: 500) wait.
 			(self acpImageOf: aWorkSession workbench) stateTextFor: aSource ]
 		toEvaluationsIncluding: 'stateOf:'.
 	self
-		assert: (aWorkSession spec launchMode livenessOf: aRun in: aWorkSession) isUnknown.
-	theFacts := GtLWorkSessionFacts new.
+		assert: (aWorkSession spec runMode livenessOf: aRun in: aWorkSession) isUnknown.
+	theFacts := GtLWorkSessionProbe new.
 	aWorkSession workbench monitor addAgentFactsTo: theFacts for: aWorkSession.
 	self assert: aRun hasEnded not.
 	self assert: theFacts agentLiveness isUnknown.
-	self assert: aWorkSession isAgentRunAlive.
+	self assert: aWorkSession agent isRunAlive.
 	^ aWorkSession
 ]
 
@@ -874,15 +959,15 @@ GtLWorkbenchAcpExamples >> acpRunWritesItsMcpFileAndContinuesOnlyWhenNotAlive [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/client-6.5 the per-run MCP file an ACP run names exists (the resume line uses it); the resume line is offered only when no run is alive (no second writer of the transcript)'>
 	| aWorkSession aRun aLine |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	self assert: (aWorkSession mcpConfigurationFileOf: aRun) exists.
 	aWorkSession workbench monitor probeAll.
-	self assert: aWorkSession resumeLine isNil.
+	self assert: aWorkSession agent resumeLine isNil.
 	self assert: aWorkSession stopAgent isDone.
 	aWorkSession workbench monitor probeAll.
-	aLine := aWorkSession resumeLine.
+	aLine := aWorkSession agent resumeLine.
 	self
-		assert: (aLine includesSubstring: aWorkSession currentConversation conversationId).
+		assert: (aLine includesSubstring: aWorkSession agent currentConversation conversationId).
 	self
 		assert: (aLine includesSubstring: (aWorkSession mcpConfigurationFileOf: aRun) fullName).
 	^ aWorkSession
@@ -897,7 +982,7 @@ GtLWorkbenchAcpExamples >> acpSessionLostByTheImageEndsTheRun [
 	anAcpImage := self acpImageOf: aWorkbench.
 	aWorkSession := (aWorkbench create: (self acpRequestIn: aWorkbench))
 			workSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	anAcpImage loseSession.
 	aWorkbench monitor probeAll.
 	self assert: aRun hasEnded.
@@ -915,8 +1000,8 @@ GtLWorkbenchAcpExamples >> acpSessionNeverReadyTimesOut [
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	self assert: anOperation isFailed.
 	aWorkSession := anOperation workSession.
-	self assert: aWorkSession latestRun outcome kind equals: #timedOut.
-	self assert: aWorkSession currentConversation isNil.
+	self assert: aWorkSession agent latestRun outcome kind equals: #timedOut.
+	self assert: aWorkSession agent currentConversation isNil.
 	^ anOperation
 ]
 
@@ -935,7 +1020,7 @@ GtLWorkbenchAcpExamples >> acpStartIsTracedWithoutTheEnvironment [
 	self
 		assert: ((self evaluationsOf: aWorkSession including: 'startFromSton:') first
 				includesSubstring: aWorkSession agentHome fullName).
-	theCalls := (anOperation steps flatCollect: [ :each | each record entries ])
+	theCalls := (anOperation steps flatCollect: [ :each | each stepTrace entries ])
 			select: [ :each | 
 				(each isKindOf: GtLTraceRemoteCall)
 					and: [ each source includesSubstring: 'startFromSton:' ] ].
@@ -964,21 +1049,20 @@ GtLWorkbenchAcpExamples >> acpStatusFollowsWhetherTheSessionIsPrompting [
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	anAcpImage beWorking: true.
 	aWorkSession workbench monitor probeAll.
-	self assert: aWorkSession facts agentLiveness isWorking.
+	self assert: aWorkSession latestProbe agentLiveness isWorking.
 	self assert: aWorkSession status agentState equals: #working.
-	self assert: aWorkSession glanceStatus key equals: #working.
-	self assert: (aWorkSession status allows: #resumeAgent) not.
+	self assert: aWorkSession statusBadge key equals: #working.
+	self assert: (aWorkSession status allows: #continueConversation) not.
 	anAcpImage beWorking: false.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession glanceStatus key equals: #readyForInput.
+	self assert: aWorkSession statusBadge key equals: #readyForInput.
 	anAcpImage
 		beWorking: true;
 		askForPermission.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #needsPermission.
 	^ aWorkSession
-
 ]
 
 { #category : 'examples' }
@@ -987,7 +1071,7 @@ GtLWorkbenchAcpExamples >> acpTranscriptReadIntoTheChat [
 	<gtLRequirement: 'agent-workbench/request-1.7 the transcript of an ACP conversation lands where the existing reader finds it: the monitor reads it and the Chat view shows its turns'>
 	| aWorkSession aTranscript |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
-	aTranscript := aWorkSession currentConversation transcriptFile.
+	aTranscript := aWorkSession agent currentConversation transcriptFile.
 	aTranscript parent ensureCreateDirectory.
 	aTranscript
 		writeStreamDo: [ :aStream | 
@@ -1015,7 +1099,7 @@ GtLWorkbenchAcpExamples >> acpTurnEndedBetweenProbesKeepsItsAnswer [
 	aWorkSession := (aWorkbench create: (self acpRequestIn: aWorkbench))
 			workSession.
 	aMonitor := aWorkbench monitor.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	anAcpImage countEndedPrompts.
 	aMonitor probeAll.
 	self assert: (aRun events collect: [ :each | each kind ]) asArray equals: #().
@@ -1024,7 +1108,7 @@ GtLWorkbenchAcpExamples >> acpTurnEndedBetweenProbesKeepsItsAnswer [
 		prompt: 'Reply with the word READY and nothing else.'
 		answer: 'READY'
 		at: aRun startedAt + 1 second.
-	aWorkSession environment clock advance: 10 seconds.
+	aWorkSession system clock advance: 10 seconds.
 	anAcpImage endAPromptBecause: 'end_turn'.
 	aMonitor
 		tick;
@@ -1058,7 +1142,7 @@ GtLWorkbenchAcpExamples >> acpWaitingForYou [
 		data: Dictionary new.
 	aWorkSession workbench monitor tick.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: (aWorkSession status allows: #resumeAgent).
+	self assert: (aWorkSession status allows: #continueConversation).
 	^ aWorkSession
 ]
 
@@ -1066,19 +1150,20 @@ GtLWorkbenchAcpExamples >> acpWaitingForYou [
 GtLWorkbenchAcpExamples >> acpWithAGtWindowLetsTheImageWaitForItsWorld [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.8 an ACP session that starts with a GT window lets the agent image wait for its world as before (the request names no world timeout); the Headless window with One marked world has no world at start, so it is told not to wait'>
-	| aWorkSession aLaunchMode aRun |
+	| aWorkSession aRunMode aRun |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	self
 		assert: ((STONJSON
-				fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+				fromString: (aWorkSession
+						fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 						contents) includesKey: 'worldTimeoutSeconds') not.
-	aLaunchMode := aWorkSession spec launchMode.
-	aRun := aWorkSession currentRun.
-	aWorkSession spec
+	aRunMode := aWorkSession spec runMode.
+	aRun := aWorkSession agent currentRun.
+	aWorkSession spec image
 		vmMode: #headless;
 		initialWorlds: #oneMarkedWorld.
 	self
-		assert: ((aLaunchMode
+		assert: ((aRunMode
 				requestFor: aRun
 				in: aWorkSession
 				launch: (GtLAgentLaunch newConversationWith: 'go'))
@@ -1095,7 +1180,7 @@ GtLWorkbenchAcpExamples >> acpWithoutAWorldIsValidAndDefersTheTab [
 	aWorkbench := self workbenchWithNpm: #installs.
 	self acpImageOf: aWorkbench.
 	aRequest := self acpRequestIn: aWorkbench.
-	self assert: (aRequest spec launchMode notesFor: aRequest) isEmpty.
+	self assert: (aRequest spec runMode notesFor: aRequest) isEmpty.
 	aRequest useWindowChoice: #windowLater.
 	self assert: aRequest spec vmMode equals: #interactive.
 	self assert: aRequest spec initialWorlds equals: #none.
@@ -1107,7 +1192,8 @@ GtLWorkbenchAcpExamples >> acpWithoutAWorldIsValidAndDefersTheTab [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	aRequestFile := STONJSON
-			fromString: (aWorkSession fileNamed: 'acp-' , aWorkSession currentRun launchId , '.json')
+			fromString: (aWorkSession
+					fileNamed: 'acp-' , aWorkSession agent currentRun launchId , '.json')
 					contents.
 	self assert: (aRequestFile at: 'worldTimeoutSeconds') equals: 0.
 	self
@@ -1131,8 +1217,8 @@ GtLWorkbenchAcpExamples >> acpWorkSessionStartedWithoutAPrompt [
 	aWorkSession := anOperation workSession.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
-	self assert: aWorkSession glanceStatus key equals: #readyForInput.
-	self assert: (aWorkSession status allows: #resumeAgent).
+	self assert: aWorkSession statusBadge key equals: #readyForInput.
+	self assert: (aWorkSession status allows: #continueConversation).
 	^ aWorkSession
 ]
 
@@ -1144,8 +1230,8 @@ GtLWorkbenchAcpExamples >> acpWorkbenchImageRestartedWhileAPromptWorksEndsNoTurn
 	aWorkSession := self acpTurnEndedBetweenProbesKeepsItsAnswer.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	aMonitor := aWorkSession workbench monitor.
-	aRun := aWorkSession currentRun.
-	aWorkSession environment clock advance: 5 seconds.
+	aRun := aWorkSession agent currentRun.
+	aWorkSession system clock advance: 5 seconds.
 	aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'Second').
 	anAcpImage beWorking: true.
 	aRecords := GtLClaudeTranscriptRecords new.
@@ -1158,7 +1244,7 @@ GtLWorkbenchAcpExamples >> acpWorkbenchImageRestartedWhileAPromptWorksEndsNoTurn
 						output: 10
 						at: aWorkSession now + 1 second)
 		toTranscriptOf: aWorkSession.
-	aWorkSession environment clock advance: 3 seconds.
+	aWorkSession system clock advance: 3 seconds.
 	aMonitor seenCompletedPrompts removeAll.
 	aMonitor
 		tick;
@@ -1176,7 +1262,7 @@ GtLWorkbenchAcpExamples >> acpWorkbenchImageRestartedWhileAPromptWorksEndsNoTurn
 				output: 10
 				at: aWorkSession now)
 		toTranscriptOf: aWorkSession.
-	aWorkSession environment clock advance: 5 seconds.
+	aWorkSession system clock advance: 5 seconds.
 	anAcpImage endAPromptBecause: 'end_turn'.
 	aMonitor
 		tick;
@@ -1191,7 +1277,7 @@ GtLWorkbenchAcpExamples >> acpWorkbenchImageRestartedWhileAPromptWorksEndsNoTurn
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> adapterInstallTakesOverTheLockOfADeadInstall [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-12 agent-workbench/rule-15 one lock primitive: the adapter install lock is a GtLOwnedLock with its owner inside; the lock of an install whose workbench image died is stale and taken over, so a dead install never blocks later launches'>
+	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-12 agent-workbench/rule-15 one lock primitive: the adapter install lock is a GtLLockFile with its owner inside; the lock of an install whose workbench image died is stale and taken over, so a dead install never blocks later launches'>
 	| aWorkbench anAdapter anOperation aWorkSession aLock aStep |
 	aWorkbench := self workbenchWithNpm: #installs.
 	self acpImageOf: aWorkbench.
@@ -1199,7 +1285,7 @@ GtLWorkbenchAcpExamples >> adapterInstallTakesOverTheLockOfADeadInstall [
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	aWorkSession := anOperation workSession.
 	(anAdapter directoryIn: aWorkSession) ensureDeleteAll.
-	aLock := GtLOwnedLock on: (anAdapter lockFileIn: aWorkSession).
+	aLock := GtLLockFile on: (anAdapter lockFileIn: aWorkSession).
 	self
 		assert: (aLock
 				createWith: (OrderedDictionary new
@@ -1210,14 +1296,14 @@ GtLWorkbenchAcpExamples >> adapterInstallTakesOverTheLockOfADeadInstall [
 						at: 'token' put: 'its install';
 						yourself)).
 	aStep := (anOperation steps
-			detect: [ :each | each label = 'Provision the ACP adapter' ]) step.
+			detect: [ :each | each label = 'Provision the ACP adapter' ]) stepContext.
 	self
 		assert: (anAdapter provisionIn: aWorkSession step: aStep)
 		equals: anAdapter version.
 	self assert: (anAdapter isInstalledIn: aWorkSession).
 	self assert: aLock exists not.
 	self
-		assert: (aWorkbench environment host processes commands
+		assert: (aWorkbench system host processes commands
 				select: [ :each | each executable = 'npm' ]) size
 		equals: 2.
 	^ aWorkSession
@@ -1226,7 +1312,7 @@ GtLWorkbenchAcpExamples >> adapterInstallTakesOverTheLockOfADeadInstall [
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> adapterInstallWaitsForTheOtherInstall [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-12 agent-workbench/rule-15 single flight: while a live owner (another workbench image VM whose process runs) holds the owned install lock of the version, the launch waits for it and does not run npm'>
+	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-12 agent-workbench/rule-15 make-once: while a live owner (another workbench image VM whose process runs) holds the owned install lock of the version, the launch waits for it and does not run npm'>
 	| aWorkbench anAdapter anOperation aWorkSession aProcessService theOther aLock anError |
 	aWorkbench := self workbenchWithNpm: #installs.
 	self acpImageOf: aWorkbench.
@@ -1234,11 +1320,11 @@ GtLWorkbenchAcpExamples >> adapterInstallWaitsForTheOtherInstall [
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	aWorkSession := anOperation workSession.
 	(anAdapter directoryIn: aWorkSession) ensureDeleteAll.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	theOther := (aProcessService
 			newProcess: #other
 			command: (GtLCommand executable: 'GlamorousToolkit' arguments: #())) identity.
-	aLock := GtLOwnedLock on: (anAdapter lockFileIn: aWorkSession).
+	aLock := GtLLockFile on: (anAdapter lockFileIn: aWorkSession).
 	self
 		assert: (aLock
 				createWith: (OrderedDictionary new
@@ -1251,7 +1337,7 @@ GtLWorkbenchAcpExamples >> adapterInstallWaitsForTheOtherInstall [
 	[ [ anAdapter
 		provisionIn: aWorkSession
 		step: (anOperation steps detect: [ :each | each label = 'Provision the ACP adapter' ])
-				step ] on: Error do: [ :anException | anError := anException ] ]
+				stepContext ] on: Error do: [ :anException | anError := anException ] ]
 		ensure: [ aLock file ensureDelete ].
 	self assert: anError notNil.
 	self
@@ -1270,27 +1356,27 @@ GtLWorkbenchAcpExamples >> anAnswerReachesOnlyTheRunThatAskedWithAnOfferedOption
 	| aWorkSession anAcpImage aLaunchId aPage anOperation |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
-	aLaunchId := aWorkSession currentRun launchId.
+	aLaunchId := aWorkSession agent currentRun launchId.
 	anAcpImage
 		ask: (anAcpImage permissionRequestOf: nil)
 		in: 'another-run-of-the-image'.
 	anAcpImage ask: (anAcpImage permissionRequestOf: nil) in: aLaunchId.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #needsPermission.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
+	aPage := GtLPendingAgentRequests workSession: aWorkSession.
 	aPage refresh.
 	self
 		assert: (aPage requests collect: [ :each | each requestId ]) asArray
 		equals: #('permission-2').
 	anOperation := aWorkSession
-			answerPermission: ((GtLPendingPermission
+			answerAgent: ((GtLPendingPermission
 					fromDictionary: {'requestId' -> 'permission-1'} asDictionary
 					launchId: aLaunchId) answerWith: 'allow').
 	self assert: anOperation isFailed.
 	self
 		assert: (anOperation summary includesSubstring: 'the request is no longer pending').
 	anOperation := aWorkSession
-			answerPermission: (aPage requests first answerWith: 'maybe').
+			answerAgent: (aPage requests first answerWith: 'maybe').
 	self assert: anOperation isFailed.
 	self
 		assert: (anOperation summary
@@ -1311,14 +1397,14 @@ GtLWorkbenchAcpExamples >> anAnswerReachesOnlyTheRunThatAskedWithAnOfferedOption
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> answerAQuestionOfTheAgentFromTheWorkbench [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 a question of the agent (an AskUserQuestion form), which also shows as needs permission, is answered from the workbench as in the ACP tab: Answer permission lists it with its fields and their choices, and Submit sends the answers by field, or Skip declines it'>
+	<gtLRequirement: 'agent-workbench/request-9.8 a question of the agent (an AskUserQuestion form), which also shows as needs permission, is answered from the workbench as in the ACP tab: Answer the agent lists it with its fields and their choices, and Submit sends the answers by field, or Skip declines it'>
 	| aWorkSession anAcpImage aPage aQuestion anOperation |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	anAcpImage askQuestion.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #needsPermission.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
+	aPage := GtLPendingAgentRequests workSession: aWorkSession.
 	aPage refresh.
 	aQuestion := aPage requests first.
 	self assert: aQuestion message equals: 'How should we build the interface?'.
@@ -1357,38 +1443,40 @@ GtLWorkbenchAcpExamples >> answerAQuestionOfTheAgentFromTheWorkbench [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAcpExamples >> answerPermissionIsOnlyForALaunchModeThatCanAnswer [
+GtLWorkbenchAcpExamples >> answerAgentIsOnlyForARunModeThatCanAnswer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 Answer permission is refused for a launch mode that cannot answer permission requests from the workbench (Claude in Terminal answers in its terminal)'>
+	<gtLRequirement: 'agent-workbench/request-9.8 Answer the agent is refused for a run mode that cannot answer permission requests from the workbench (Claude in Terminal answers in its terminal)'>
 	| aWorkSession |
 	aWorkSession := self workSessions createdWorkSession.
 	self
-		assert: (aWorkSession status refusalReasonFor: #answerPermission)
+		assert: (aWorkSession status refusalReasonFor: #answerAgent)
 		equals: 'the run mode cannot answer permission requests from the workbench'.
 	^ aWorkSession
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAcpExamples >> answerPermissionResolvesTheChosenOption [
+GtLWorkbenchAcpExamples >> answerAgentResolvesTheChosenOption [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 a permission request of an ACP session is answered from the workbench: Answer permission lists the pending requests with their options, the chosen option reaches the agent that asked through the control channel, and the agent works again; an answer to a request no longer pending (answered meanwhile in the ACP tab) fails and says so, and an answer never goes to a later run'>
+	<gtLRequirement: 'agent-workbench/request-9.8 a permission request of an ACP session is answered from the workbench: Answer the agent lists the pending requests with their options, the chosen option reaches the agent that asked through the control channel, and the agent works again; an answer to a request no longer pending (answered meanwhile in the ACP tab) fails and says so, and an answer never goes to a later run'>
 	| aWorkSession anAcpImage aPage aPermission anOperation aStale |
 	aWorkSession := self acpLaunchCapturesTheIdentity.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	self
-		assert: (aWorkSession status refusalReasonFor: #answerPermission)
+		assert: (aWorkSession status refusalReasonFor: #answerAgent)
 		equals: 'the agent waits for no permission'.
 	anAcpImage askForPermission.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #needsPermission.
-	self assert: (aWorkSession status refusalReasonFor: #answerPermission) isNil.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
+	self assert: (aWorkSession status refusalReasonFor: #answerAgent) isNil.
+	aPage := GtLPendingAgentRequests workSession: aWorkSession.
 	aPage refresh.
 	self assert: aPage refusal isNil.
 	self assert: aPage requests size equals: 1.
 	aPermission := aPage requests first.
 	self assert: aPermission title equals: 'Read directory'.
-	self assert: aPermission launchId equals: aWorkSession currentRun launchId.
+	self
+		assert: aPermission launchId
+		equals: aWorkSession agent currentRun launchId.
 	self
 		assert: (aPermission options collect: [ :each | each name -> each isAllow ]) asArray
 		equals: {'Allow once' -> true.
@@ -1420,7 +1508,7 @@ GtLWorkbenchAcpExamples >> answerPermissionResolvesTheChosenOption [
 		equals: #('permission-3').
 	self assert: anAcpImage permissionAnswers size equals: 1.
 	anOperation := aWorkSession
-			answerPermission: ((GtLPendingPermission
+			answerAgent: ((GtLPendingPermission
 					fromDictionary: {'requestId' -> 'permission-3'} asDictionary
 					launchId: 'x-ended') answerWith: 'allow').
 	self assert: anOperation isFailed.
@@ -1431,38 +1519,9 @@ GtLWorkbenchAcpExamples >> answerPermissionResolvesTheChosenOption [
 	^ aWorkSession
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchAcpExamples >> answerPermissionWithAnOlderDriverSaysWhy [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 an image whose agent-image package cannot answer the agent says so, in the choice and in a failed Answer permission'>
-	| aWorkSession anAcpImage aPage anOperation |
-	aWorkSession := self acpLaunchCapturesTheIdentity.
-	anAcpImage := self acpImageOf: aWorkSession workbench.
-	anAcpImage
-		askForPermission;
-		beOlderDriver.
-	aWorkSession workbench monitor probeAll.
-	aPage := GtLPermissionsPage workSession: aWorkSession.
-	aPage refresh.
-	self assert: aPage requests isEmpty.
-	self
-		assert: aPage refusal
-		equals: 'this agent-image package cannot answer the agent: open a GT window'.
-	anOperation := aWorkSession
-			answerPermission: ((GtLPendingPermission
-					fromDictionary: {'requestId' -> 'permission-1'} asDictionary
-					launchId: aWorkSession currentRun launchId) answerWith: 'allow').
-	self assert: anOperation isFailed.
-	self
-		assert: (anOperation summary
-				includesSubstring: 'this agent-image package cannot answer the agent').
-	self assert: anAcpImage permissionAnswers isEmpty.
-	^ aPage
-]
-
 { #category : 'private' }
 GtLWorkbenchAcpExamples >> append: theLines toTranscriptOf: aWorkSession [
-	aWorkSession currentConversation transcriptFile ensureCreateFile
+	aWorkSession agent currentConversation transcriptFile ensureCreateFile
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
 			theLines
@@ -1481,7 +1540,7 @@ GtLWorkbenchAcpExamples >> cancelledAcpLaunchStopsItsSessionInTheImage [
 	self assert: aWorkSession stopAgent isDone.
 	anAcpImage := self acpImageOf: aWorkSession workbench.
 	anAcpImage neverReady.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			aWorkSession cancel.
 			anAcpImage stateTextFor: aSource ]
@@ -1489,7 +1548,7 @@ GtLWorkbenchAcpExamples >> cancelledAcpLaunchStopsItsSessionInTheImage [
 	anOperation := aWorkSession
 			launch: (GtLAgentLaunch newConversationWith: 'Another question').
 	self assert: anOperation isCancelled.
-	aRun := aWorkSession latestRun.
+	aRun := aWorkSession agent latestRun.
 	self assert: aRun outcome kind equals: #cancelled.
 	self
 		assert: (self
@@ -1511,7 +1570,7 @@ GtLWorkbenchAcpExamples >> claudeAcpWorkSessionReadingOptions: aBoolean delivery
 	aWorkbench := self workbenchWithNpm: #installs.
 	self acpImageOf: aWorkbench.
 	aBoolean
-		ifTrue: [ aWorkbench environment host processes
+		ifTrue: [ aWorkbench system host processes
 				answer: 'true'
 				toEvaluationsIncluding: 'readsClaudeCodeOptions' ].
 	aRequest := self acpRequestIn: aWorkbench.
@@ -1550,7 +1609,7 @@ GtLWorkbenchAcpExamples >> conversationCopiesItsLastAnswer [
 	<gtLRequirement: 'agent-workbench/request-15.14 a conversation''s Copy the last answer copies the text of its last answer'>
 	| aWorkSession aConversation |
 	aWorkSession := self acpTurnEndedBetweenProbesKeepsItsAnswer.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	self assert: aConversation answerText equals: 'READY'.
 	self assert: aConversation answerText equals: aConversation lastAnswer text.
 	^ aConversation
@@ -1561,7 +1620,7 @@ GtLWorkbenchAcpExamples >> cutFailureKeepsOnlyItsMessage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-6.5 a failure an older agent image reports as a dictionary print string that is cut or has no closing '')'' reads as its message alone, without the print string after it'>
 	| aText |
-	aText := GtLAcpLaunchMode new
+	aText := GtLAcpRunMode new
 			readableFailure: 'a Dictionary(''code''->-32603 ''message''->''Internal error'''.
 	self assert: aText equals: 'Internal error (-32603)'.
 	^ aText
@@ -1569,7 +1628,7 @@ GtLWorkbenchAcpExamples >> cutFailureKeepsOnlyItsMessage [
 
 { #category : 'fixtures' }
 GtLWorkbenchAcpExamples >> evaluationsOf: aWorkSession including: aString [
-	^ aWorkSession controlChannel evaluations
+	^ aWorkSession imageController controlChannel evaluations
 		select: [ :each | each includesSubstring: aString ]
 ]
 
@@ -1582,7 +1641,7 @@ GtLWorkbenchAcpExamples >> failedAcpLaunchStopsItsSessionInTheImage [
 	(self acpImageOf: aWorkbench) failWith: 'authentication required'.
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	self assert: anOperation isFailed.
-	aRun := anOperation workSession latestRun.
+	aRun := anOperation workSession agent latestRun.
 	self
 		assert: (self
 				evaluationsOf: anOperation workSession
@@ -1607,15 +1666,15 @@ GtLWorkbenchAcpExamples >> failedAcpSessionIsAFailedRun [
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Wait for the ACP session'.
 	aWorkSession := anOperation workSession.
-	self assert: aWorkSession currentConversation isNil.
-	self assert: aWorkSession latestRun outcome kind equals: #failed.
+	self assert: aWorkSession agent currentConversation isNil.
+	self assert: aWorkSession agent latestRun outcome kind equals: #failed.
 	self
-		assert: aWorkSession latestRun failedStep
+		assert: aWorkSession agent latestRun failedStep
 		equals: 'Wait for the ACP session'.
-	self assert: aWorkSession latestRun hasEnded.
+	self assert: aWorkSession agent latestRun hasEnded.
 	self assert: (anOperation summary includesSubstring: 'authentication required').
 	self assert: aWorkSession status agentState equals: #launchFailed.
-	self assert: (aWorkSession status allows: #resumeAgent) not.
+	self assert: (aWorkSession status allows: #continueConversation) not.
 	^ anOperation
 ]
 
@@ -1630,7 +1689,7 @@ GtLWorkbenchAcpExamples >> failedAdapterInstallIsAFailedRun [
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Provision the ACP adapter'.
 	aWorkSession := anOperation workSession.
-	self assert: aWorkSession latestRun outcome kind equals: #failed.
+	self assert: aWorkSession agent latestRun outcome kind equals: #failed.
 	self
 		assert: (self evaluationsOf: aWorkSession including: 'startFromSton:') isEmpty.
 	^ anOperation
@@ -1642,56 +1701,20 @@ GtLWorkbenchAcpExamples >> lateSessionEndKeepsTheRecordedEnd [
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-9 an end is recorded once: a late SessionEnd of an adapter whose run already ended does not overwrite the recorded end'>
 	| aWorkSession aFirstRun aReason aFile |
 	aWorkSession := self acpContinueGoesIntoTheConversation.
-	aFirstRun := aWorkSession currentConversation runs first.
+	aFirstRun := aWorkSession agent currentConversation runs first.
 	aReason := aFirstRun endReason.
 	self assert: aReason notNil.
 	aFile := aWorkSession workbench layout registryDirectory ensureCreateDirectory
 			/ (aFirstRun launchId , '.sessionend.' , aWorkSession now asUnixTime printString
 					, '-43.json').
-	(GtLAtomicFile on: aFile)
-		writeJson: (Dictionary new
+	GtLCanonicalJson
+		write: (Dictionary new
 				at: 'reason' put: 'other';
-				yourself).
+				yourself)
+		toFile: aFile.
 	aWorkSession workbench monitor tick.
 	self assert: aFirstRun events last isEnd.
 	self assert: aFirstRun endReason equals: aReason.
-	^ aWorkSession
-
-]
-
-{ #category : 'examples' }
-GtLWorkbenchAcpExamples >> launchModeAnswersTheOutcomeAndTheCoreRecordsIt [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-9 in the core: the last start step of a launch mode answers a GtLLaunchOutcome and records nothing; the work session records it and fails the step of a run that did not start'>
-	| aWorkbench anOperation aWorkSession aRun aStep anOutcome aFailure |
-	aWorkbench := self workbenchWithNpm: #installs.
-	self acpImageOf: aWorkbench.
-	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
-	aWorkSession := anOperation workSession.
-	aRun := aWorkSession currentRun.
-	aStep := (anOperation steps
-			detect: [ :each | each label = 'Wait for the ACP session' ]) step.
-	aRun outcome: nil.
-	anOutcome := aWorkSession spec launchMode
-			waitForSessionOf: aRun
-			in: aWorkSession
-			step: aStep.
-	self assert: (anOutcome isKindOf: GtLLaunchOutcome).
-	self assert: anOutcome isStarted.
-	self assert: aRun isPending.
-	aWorkSession
-		record: anOutcome
-		of: aRun
-		step: aStep.
-	self assert: aRun outcome kind equals: #started.
-	self assert: aStep message equals: anOutcome message.
-	aFailure := [ aWorkSession
-			record: (GtLLaunchOutcome failed: 'no session')
-			of: aRun
-			step: aStep.
-		nil ] on: Error do: [ :anError | anError messageText ].
-	self assert: aFailure equals: 'no session'.
-	self assert: aRun outcome kind equals: #failed.
 	^ aWorkSession
 ]
 
@@ -1702,7 +1725,7 @@ GtLWorkbenchAcpExamples >> openAGtWindowOpensTheAcpTab [
 	| aWorkbench anAcpImage aWorkSession anOpen aFailed aLaunchId |
 	aWorkbench := self workbenchWithNpm: #installs.
 	aWorkSession := self windowLaterAcpWorkSessionIn: aWorkbench.
-	aLaunchId := aWorkSession currentRun launchId.
+	aLaunchId := aWorkSession agent currentRun launchId.
 	anAcpImage := self acpImageOf: aWorkbench.
 	anAcpImage failTabsWith: 'the world has no host'.
 	aFailed := aWorkSession openAGtWindow.
@@ -1757,22 +1780,6 @@ GtLWorkbenchAcpExamples >> openAGtWindowOpensTheAcpTab [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchAcpExamples >> openAGtWindowWithAnOlderDriverPointsToTheRegistry [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 Open a GT window of an image whose agent-image package cannot open the ACP tab later opens the world and says where to open the ACP session instead'>
-	| aWorkbench aWorkSession anOpen |
-	aWorkbench := self workbenchWithNpm: #installs.
-	aWorkSession := self windowLaterAcpWorkSessionIn: aWorkbench.
-	(self acpImageOf: aWorkbench) beOlderDriver.
-	anOpen := aWorkSession openAGtWindow.
-	self assert: anOpen isDone description: [ anOpen summary ].
-	self
-		assert: anOpen steps second message
-		equals: 'older agent-image package: open the ACP session from the ACP registry tool'.
-	^ anOpen
-]
-
-{ #category : 'examples' }
 GtLWorkbenchAcpExamples >> partialAdapterInstallIsNotSkipped [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.7 agent-workbench/rule-15 a partial install (its package.json there, no completion marker) is not taken as installed: the adapter is installed again'>
@@ -1788,9 +1795,9 @@ GtLWorkbenchAcpExamples >> partialAdapterInstallIsNotSkipped [
 		writeStreamDo: [ :aStream | aStream nextPutAll: '{"version": "0.114.0"}' ].
 	aWorkSession := (aWorkbench create: (self acpRequestIn: aWorkbench))
 			workSession.
-	self assert: aWorkSession currentRun outcome kind equals: #started.
+	self assert: aWorkSession agent currentRun outcome kind equals: #started.
 	self
-		assert: (aWorkbench environment host processes commands
+		assert: (aWorkbench system host processes commands
 				select: [ :each | each executable = 'npm' ]) size
 		equals: 1.
 	self assert: (anAdapter isInstalledIn: aWorkSession).
@@ -1800,7 +1807,7 @@ GtLWorkbenchAcpExamples >> partialAdapterInstallIsNotSkipped [
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> permissionModeChangedInTheHeaderIsTheAcpSessionsMode [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-6.7 agent-workbench/request-1.7 a permission mode changed in the header of an ACP session becomes the Claude settings'' mode, the one source of the ACP session''s mode; the launch mode keeps no mode of its own'>
+	<gtLRequirement: 'agent-workbench/request-6.7 agent-workbench/request-1.7 a permission mode changed in the header of an ACP session becomes the Claude settings'' mode, the one source of the ACP session''s mode; the run mode keeps no mode of its own'>
 	| aWorkSession aProperties |
 	aWorkSession := self acpWaitingForYou.
 	aProperties := aWorkSession agentSessionProperties.
@@ -1809,13 +1816,13 @@ GtLWorkbenchAcpExamples >> permissionModeChangedInTheHeaderIsTheAcpSessionsMode 
 	aProperties setConfigOption: 'mode' value: 'plan'.
 	self assert: aProperties failureText isNil.
 	self
-		assert: (aWorkSession spec launchMode permissionModeFor: aWorkSession)
+		assert: (aWorkSession spec runMode permissionModeFor: aWorkSession)
 		equals: 'plan'.
 	self
 		assert: aWorkSession spec agentKind settings permissionMode key
 		equals: 'plan'.
 	self
-		assert: (aWorkSession descriptorOnDisk spec launchMode asSpecDictionary
+		assert: (aWorkSession descriptorFile onDisk spec runMode asSpecDictionary
 				includesKey: 'permissionMode') not.
 	^ aWorkSession
 ]
@@ -1862,12 +1869,48 @@ GtLWorkbenchAcpExamples >> rejectedModelFailureNamesTheModelAndTheReason [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-6.5 a model the ACP adapter rejects fails the start with a text that names the model and the adapter''s reason; the text is what a v1.1.721 agent image reported in the live check'>
 	| aText |
-	aText := GtLAcpLaunchMode new
+	aText := GtLAcpRunMode new
 			readableFailure: 'a Dictionary(''code''->-32603 ''data''->a Dictionary(''details''->''API error: 400 The provided model identifier is invalid · model not changed'' ) ''message''->''Internal error'' ) (the model asked for: nonexistent-model-c6)'.
 	self
 		assert: aText
 		equals: 'Internal error (-32603): API error: 400 The provided model identifier is invalid · model not changed (the model asked for: nonexistent-model-c6)'.
 	^ aText
+]
+
+{ #category : 'examples' }
+GtLWorkbenchAcpExamples >> runModeAnswersTheOutcomeAndTheCoreRecordsIt [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-9 in the core: the last start step of a run mode answers a GtLLaunchOutcome and records nothing; the work session records it and fails the step of a run that did not start'>
+	| aWorkbench anOperation aWorkSession aRun aStep anOutcome aFailure |
+	aWorkbench := self workbenchWithNpm: #installs.
+	self acpImageOf: aWorkbench.
+	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
+	aWorkSession := anOperation workSession.
+	aRun := aWorkSession agent currentRun.
+	aStep := (anOperation steps
+			detect: [ :each | each label = 'Wait for the ACP session' ]) stepContext.
+	aRun outcome: nil.
+	anOutcome := aWorkSession spec runMode
+			waitForSessionOf: aRun
+			in: aWorkSession
+			step: aStep.
+	self assert: (anOutcome isKindOf: GtLLaunchOutcome).
+	self assert: anOutcome isStarted.
+	self assert: aRun isPending.
+	aWorkSession agent
+		record: anOutcome
+		of: aRun
+		step: aStep.
+	self assert: aRun outcome kind equals: #started.
+	self assert: aStep message equals: anOutcome message.
+	aFailure := [ aWorkSession agent
+			record: (GtLLaunchOutcome failed: 'no session')
+			of: aRun
+			step: aStep.
+		nil ] on: Error do: [ :anError | anError messageText ].
+	self assert: aFailure equals: 'no session'.
+	self assert: aRun outcome kind equals: #failed.
+	^ aWorkSession
 ]
 
 { #category : 'support' }
@@ -1893,53 +1936,13 @@ GtLWorkbenchAcpExamples >> strictThroughAcpWithoutSdkOptionsRunsWithTheRunsServe
 	self
 		assert: ((self startStepOf: aWorkSession) message
 				endsWith: '; this agent image''s gt4llm cannot pass Claude Code options through ACP, so the run is not strict: your own Claude MCP servers also reach the agent').
-	self assert: aWorkSession currentRun isNotStrict.
-	self assert: (aWorkSession currentRun asDictionary at: 'notStrict').
+	self assert: aWorkSession agent currentRun mcpServers isNotStrict.
 	self
-		assert: (GtLAgentRun fromDictionary: aWorkSession currentRun asDictionary) isNotStrict.
+		assert: ((aWorkSession agent currentRun asDictionary at: 'mcpServers') at: 'notStrict').
+	self
+		assert: (GtLAgentRun fromDictionary: aWorkSession agent currentRun asDictionary)
+				mcpServers isNotStrict.
 	^ aWorkSession
-]
-
-{ #category : 'examples' }
-GtLWorkbenchAcpExamples >> theWorkbenchSingleFlightJudgesOwnersByProcessAndLease [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-15 agent-workbench/rule-12 the owner of a workbench single-flight lock is checked for liveness: in this VM session by its token in flight, in another VM by its process, without a pid by the lease'>
-	| aWorkbench aFlight aLiveOwner aDeadVmOwner aLeaseOwner anotherLeaseOwner theAnswers |
-	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	self assert: aWorkbench lease acquire.
-	aFlight := aWorkbench
-			singleFlightOn: (GtLOwnedLock on: aWorkbench layout root / 'example.lock')
-			subject: 'example'.
-	self assert: (aFlight owner at: 'holderId') equals: aWorkbench lease holderId.
-	aLiveOwner := OrderedDictionary new
-			at: 'vmSessionId' put: GtLSingleFlight currentVmSessionId;
-			at: 'token' put: 'the running install';
-			yourself.
-	aDeadVmOwner := OrderedDictionary new
-			at: 'vmSessionId' put: 'another VM session';
-			at: 'pid' put: 999999;
-			at: 'startTime' put: 'Wed Dec  2 10:00:00 2026';
-			at: 'token' put: 'its install';
-			yourself.
-	aLeaseOwner := OrderedDictionary new
-			at: 'holderId' put: aWorkbench lease holderId;
-			at: 'token' put: 'x';
-			yourself.
-	anotherLeaseOwner := OrderedDictionary new
-			at: 'holderId' put: 'a workbench image that died';
-			at: 'token' put: 'y';
-			yourself.
-	theAnswers := OrderedCollection new.
-	GtLSingleFlight
-		running: 'the running install'
-		during: [ theAnswers add: (aFlight isStale: aLiveOwner) ].
-	theAnswers
-		add: (aFlight isStale: aLiveOwner);
-		add: (aFlight isStale: aDeadVmOwner);
-		add: (aFlight isStale: aLeaseOwner);
-		add: (aFlight isStale: anotherLeaseOwner).
-	self assert: theAnswers asArray equals: #(false true true false true).
-	^ theAnswers
 ]
 
 { #category : 'examples' }
@@ -1951,7 +1954,7 @@ GtLWorkbenchAcpExamples >> timedOutAcpLaunchStopsItsSessionInTheImage [
 	(self acpImageOf: aWorkbench) neverReady.
 	anOperation := aWorkbench create: (self acpRequestIn: aWorkbench).
 	self assert: anOperation isFailed.
-	aRun := anOperation workSession latestRun.
+	aRun := anOperation workSession agent latestRun.
 	self assert: aRun outcome kind equals: #timedOut.
 	self
 		assert: (self
@@ -1986,7 +1989,7 @@ GtLWorkbenchAcpExamples >> windowLaterAcpWorkSessionIn: aWorkbench [
 
 	| aRequest anOperation |
 	self acpImageOf: aWorkbench.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		answer: [ :aSource | 'opened 1 marked world' ]
 		toEvaluationsIncluding: 'openOneWorld'.
 	aRequest := self acpRequestIn: aWorkbench.
@@ -2005,7 +2008,7 @@ GtLWorkbenchAcpExamples >> workSessions [
 GtLWorkbenchAcpExamples >> workbenchWithNpm: aBehavior [
 	| aWorkbench |
 	aWorkbench := self workSessions memoryWorkbench.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		addProgram: (GtLFakeNpmProgram new
 				behavior: aBehavior;
 				yourself).

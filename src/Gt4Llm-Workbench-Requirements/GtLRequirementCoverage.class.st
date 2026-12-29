@@ -37,11 +37,9 @@ GtLRequirementCoverage class >> catalog: aCatalog methods: theMethods [
 
 { #category : 'accessing' }
 GtLRequirementCoverage class >> current [
-	"One coverage per image keeps the last results; refresh re-reads the tags. One kept from an older version of this package, whose catalog names no packages, is built again."
+	"One coverage per image keeps the last results; refresh re-reads the tags."
 
-	(current isNil or: [ current catalog packageNames isNil ])
-		ifTrue: [ current := self default ].
-	^ current
+	^ current ifNil: [ current := self default ]
 ]
 
 { #category : 'instance creation' }
@@ -288,7 +286,9 @@ GtLRequirementCoverage >> runAll [
 
 { #category : 'running' }
 GtLRequirementCoverage >> runAllInBackground [
-	[ [ self runAll ] on: Error do: [ :anError | anError return: nil ] ]
+	"Each example's failure is its result (run:); anything else that fails is an error of this coverage, left to the debugger of the process."
+
+	[ self runAll ]
 		forkAt: Processor userBackgroundPriority
 		named: 'Requirement coverage: run the tagged examples'
 ]

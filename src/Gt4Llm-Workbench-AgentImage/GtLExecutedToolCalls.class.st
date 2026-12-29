@@ -1,7 +1,7 @@
 "
 I find, in this agent image, the tool calls its MCP servers ran, so that the workbench image can show the call behind a tool use of the agent.
 
-{{gtMethod:GtLExecutedToolCalls class>>#inImage}} takes the MCP servers the image's startup run kept, one per MCP service, or else the current MCP server. {{gtMethod:GtLExecutedToolCalls>>#detectId:name:arguments:from:to:}} finds one call, as a {{gtClass:GtLExecutedToolCall}}: by the tool use id Claude Code sends with each call ({{gtMethod:GtLExecutedToolCalls>>#withId:}}), else, for a client that sends none, by the same tool with equal arguments created within five seconds of the agent's call ({{gtMethod:GtLExecutedToolCalls>>#withName:arguments:from:to:}}). I only read the servers' histories and errors; the workbench image asks me through the control channel.
+{{gtMethod:GtLExecutedToolCalls class>>#inImage}} takes the MCP servers the image's startup kept, one per MCP service, or else the current MCP server. {{gtMethod:GtLExecutedToolCalls>>#detectId:name:arguments:from:to:}} finds one call, as a {{gtClass:GtLExecutedToolCall}}: by the tool use id Claude Code sends with each call ({{gtMethod:GtLExecutedToolCalls>>#withId:}}), else, for a client that sends none, by the same tool with equal arguments created within five seconds of the agent's call ({{gtMethod:GtLExecutedToolCalls>>#withName:arguments:from:to:}}). I only read the servers' histories and errors; the workbench image asks me through the control channel.
 "
 Class {
 	#name : 'GtLExecutedToolCalls',
@@ -14,12 +14,31 @@ Class {
 	#tag : 'Image'
 }
 
+{ #category : 'remote' }
+GtLExecutedToolCalls class >> detectIdSource: anId name: aName arguments: anArgumentsLine from: aStartTime to: anEndTime answering: aSelector [
+	"The source of the look-up of a tool call the MCP servers of the agent image ran, answering aSelector of it (summaryString or toolMessage), or nil when none matches; the times are DateAndTimes or nil."
+
+	^ '('
+		, (GtLRemoteSource
+				to: 'GtLExecutedToolCalls inImage'
+				send: #detectId:name:arguments:from:to:
+				with: {anId.
+						aName.
+						anArgumentsLine.
+						self timeExpressionOf: aStartTime.
+						self timeExpressionOf: anEndTime}) , ') ifNotNil: [ :aCall | '
+		, (GtLRemoteSource
+				to: 'aCall'
+				send: aSelector
+				with: #()) , ' ]'
+]
+
 { #category : 'instance creation' }
 GtLExecutedToolCalls class >> inImage [
-	"The MCP servers the startup run kept, one per MCP service (kept as mcp:<port>); an image started without the workbench has only the current server. A startup run of the examples keeps ports instead of servers."
+	"The MCP servers the startup kept, one per MCP service (kept as mcp:<port>); an image started without the workbench has only the current server. A startup of the examples keeps ports instead of servers."
 
 	| theServers |
-	theServers := GtLStartupRun current
+	theServers := GtLAgentImageStartup current
 			ifNil: [ #() ]
 			ifNotNil: [ :aRun | 
 				(aRun keptObjects associations
@@ -37,6 +56,16 @@ GtLExecutedToolCalls class >> servers: theAssociations [
 	"Port -> MCP server."
 
 	^ self new setServers: theAssociations
+]
+
+{ #category : 'private' }
+GtLExecutedToolCalls class >> timeExpressionOf: aDateAndTime [
+	^ aDateAndTime
+		ifNotNil: [ GtLRemoteSource
+				expression: (GtLRemoteSource
+						to: 'DateAndTime'
+						send: #fromString:
+						with: {aDateAndTime printString}) ]
 ]
 
 { #category : 'accessing' }
@@ -152,7 +181,7 @@ GtLExecutedToolCalls >> withName: aToolName arguments: aJsonString from: aStart 
 
 	| theArguments theCandidates aBest |
 	(aStart isNil or: [ aToolName isNil ]) ifTrue: [ ^ nil ].
-	theArguments := STONJSON fromString: aJsonString.
+	theArguments := GtLCanonicalJson lineOf: (GtLCanonicalJson read: aJsonString).
 	theCandidates := servers
 			flatCollect: [ :aPortAndServer | 
 				(aPortAndServer value historySnapshot
@@ -161,7 +190,7 @@ GtLExecutedToolCalls >> withName: aToolName arguments: aJsonString from: aStart 
 							and: [ (each createdAt
 									between: aStart - 5 seconds
 									and: (anEnd ifNil: [ aStart ]) + 5 seconds)
-									and: [ each toolCall rawArguments = theArguments ] ] ])
+									and: [ (GtLCanonicalJson lineOf: each toolCall rawArguments) = theArguments ] ] ])
 					collect: [ :each | aPortAndServer -> each ] ].
 	theCandidates ifEmpty: [ ^ nil ].
 	aBest := theCandidates

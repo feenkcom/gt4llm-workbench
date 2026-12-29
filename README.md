@@ -10,8 +10,10 @@ The workbench is off by default: loading it changes nothing until it is enabled 
 
 - a Glamorous Toolkit whose gt4llm has `Gt4Llm-AgentSessions` (with `Gt4LlmCore` and `Gt4Llm-ACP`): the workbench reads
   agent sessions through gt4llm's session reading layer. On an older GT the workbench loads, and its activation refuses
-  and names the release it needs (`GtLWorkbenchActivation class>>#requiredGtRelease`). Agent images, which the workbench starts, may be older GT releases (from v1.1.721); their own workbench code needs
-  code version 5 under Keep its own code. GT loads
+  and names the release it needs (`GtLWorkbenchActivation class>>#requiredGtRelease`). Agent images, which the workbench starts, may run older GT releases (from v1.1.721). By default
+  they load the workbench image's code; one that keeps its own workbench code (the choice Keep its own code) needs code
+  version 7 or above: the number of the image-side protocol of the agent-image packages
+  (`GtLAgentImageStartup class>>#codeVersion`). GT loads
   gt4llm itself, and this repository's baseline names no GT or gt4llm baseline, so loading it never fetches GT's or
   gt4llm's code.
 - macOS or Linux, with Claude Code or Codex installed for the agents. Linux is checked on fakes only, and on Linux a
@@ -37,29 +39,37 @@ Metacello new
 	load
 ```
 
+### Groups
+
 The group `Core` is every package a workbench image runs: `Gt4Llm-Host`, `Gt4Llm-Operations`,
 `Gt4Llm-Operations-Beacon`, `Gt4Llm-Operations-Images`, `Gt4Llm-Workbench-AgentImage` and `Gt4Llm-Workbench`;
 `load: 'Core'` loads them. The examples of each package, with the fakes and fixtures they use, are in its examples
 package, named after it (`Gt4Llm-Host-Examples`, `Gt4Llm-Operations-Examples`, …, `Gt4Llm-Workbench-Examples`,
-`Gt4Llm-Workbench-Requirements-Examples`): the group `Examples`. `Core` loads no example; the workbench's examples use
+`Gt4Llm-Workbench-Requirements-Examples`): the group `Examples`. The last one requires the optional
+`Gt4Llm-Workbench-Requirements`, so loading the group `Examples` loads that package too. `Core` loads no example; the workbench's examples use
 the fixtures of gt4llm's `Gt4Llm-AgentSessions-Examples`. The group `ExampleClient` holds
 `Gt4Llm-Workbench-ExampleClient`, the package of the example client's startup step and writer of the agent
-configuration. The group `default` adds the optional `Gt4Llm-Workbench-Requirements`, `ExampleClient` and `Examples`. An agent
-image loads the agent-image packages `Gt4Llm-Host`, `Gt4Llm-Operations` and `Gt4Llm-Workbench-AgentImage`, plus
+configuration. The group `default` adds the optional `Gt4Llm-Workbench-Requirements`, `ExampleClient` and `Examples`.
+
+### What an agent image loads
+
+An agent image loads the agent-image packages `Gt4Llm-Host`, `Gt4Llm-Operations` and `Gt4Llm-Workbench-AgentImage`, plus
 `Gt4Llm-Operations-Beacon` when the image has GT's Beacon, plus the client packages its work session names or its
 startup steps come from. It never loads `Gt4Llm-Workbench`: the workbench image renders the agent configuration into
 `agent-configuration.json` in the session folder, and the agent image writes the agent folder from that file with the
-agent-image packages alone. A strategy of the image in a workbench package that agent images do not load is a problem of
-the work session's spec. The workbench image exports these packages for it. The workbench reads the names of its packages from the
-baseline, so a workbench image has the baseline too: a Tonel export of the workbench (`doc/tools/export.st`) holds it,
+agent-image packages alone. A client's image-side strategy, such as a startup step, belongs in a package of its own:
+one in a workbench package that agent images do not load, such as `Gt4Llm-Workbench`, is a problem of the work
+session's spec. The workbench image exports these packages for it.
+
+### The baseline and new versions
+
+The workbench reads the names of its packages from the baseline, so a workbench image has the baseline too: a Tonel export of the workbench (`doc/tools/export.st`) holds it,
 and in an image that has the packages without it the workbench refuses to activate and says to load it.
 
 After loading a new version into a workbench image that runs work sessions, restart that image: the objects the running
-image holds keep their old slots after a load. An image that still has the package `Gt4Llm-Workbench-Session` of an
-earlier version is upgraded with a Tonel load, not with the Metacello expressions above: one `MCMultiPackageLoader` holds
-the new packages, the baseline `BaselineOfGt4LlmWorkbench` and an empty snapshot (`MCSnapshot empty`) of `Gt4Llm-Workbench-Session`, so its classes and
-methods go in the same load, as `doc/tools/build-workbench-image.st` does. A Metacello load never removes a package
-that left the baseline. After such a load over loaded packages, drop the pragmas of the classes it made obsolete from
+image holds keep their old slots after a load. A Metacello load never removes a package that leaves the baseline; a
+Tonel load with one `MCMultiPackageLoader` that holds an empty snapshot (`MCSnapshot empty`) of that package does. After
+a Tonel load over loaded packages, drop the pragmas of the classes it made obsolete from
 `Pragma pragmaCache`, as the build script does, or lists collected from pragmas (the file formats, the cards) hold the
 old methods too. A first load, or a load into an image whose workbench is disabled, also
 one where it was enabled before, needs nothing more: enabling it reads its settings and work sessions again from disk.
@@ -98,7 +108,11 @@ from the Workbench folder… dropdown beside the toggle in the Coder of `GtLWork
 GtLWorkbenchActivation enableIn: '/path/to/workbench'
 ```
 
-The folder is made when missing, and an existing workbench there is read with its work sessions. The choice is saved
+The folder is made when missing, and an existing workbench there is read with its work sessions. Start from a new,
+empty folder: a `~/gt/workbench` of an earlier version is not converted. Where its `settings.json` is newer than this
+workbench reads, the workbench says "choose a new root folder" and refuses New session and every change of a setting
+or a category there, while Stop and Delete still work, so that its work sessions can be stopped and cleared up. The
+choice is saved
 with the image; `GtLWorkbenchActivation root` answers the folder in use. Choosing another folder later switches: the
 workbench is disabled on the current folder and enabled on the new one. The current folder keeps its work sessions
 and their files; only its `lease.lock` is removed (a disk measurement started before may still finish writing its
@@ -116,7 +130,7 @@ the examples, export the code and build a workbench image (`tools/`).
 
 There is no CI job for this repository yet: run the examples with `doc/tools/runall.st`. Replace `{{OUT}}` in it with
 the absolute path of a file in an existing folder (or pass it as `--var OUT=/absolute/path/runall.txt` to a tool that
-substitutes `{{...}}`). It answers at once and runs in the background, about 6 minutes (373 s for the 1935 examples); the result is in that file:
+substitutes `{{...}}`). It answers at once and runs in the background, about 7 minutes (434 s for the 2064 examples); the result is in that file:
 the total and the failures, and `<file>.progress` names the example that runs. `doc/tools/export.st` takes
 `--var DIR=<new absolute folder>` and, optionally, `--var EXTRA=<more package names>`.
 

@@ -1,9 +1,9 @@
 "
 I am a record that persists as its type and parameters, so that it reads back in another version of the code.
 
-The records of a consumer's own classes read back the same way. My type is a stable name within my role ({{gtMethod:GtLTypedRecord class>>#jsonType}}), never my class name, so a class can be renamed without touching the files. Each persisted hierarchy is a subclass of mine that declares its role ({{gtMethod:GtLTypedRecord class>>#jsonRole}}); {{gtClass:GtLAction}} is the one of the operation core. A record validates itself ({{gtMethod:GtLTypedRecord>>#problemsFor:}}) and keeps the keys it reads but does not write ({{gtClass:TGtLKeepsUnknownKeys}}), so a key of a newer version survives a read and a write.
+The records of a client's own classes read back the same way. My type is a stable name within my role ({{gtMethod:GtLTypedRecord class>>#jsonType}}), never my class name, so a class can be renamed without touching the files. Each persisted hierarchy is a subclass of mine that declares its role ({{gtMethod:GtLTypedRecord class>>#jsonRole}}); {{gtClass:GtLAction}} is the one of the operation core. A record validates itself ({{gtMethod:GtLTypedRecord>>#problemsFor:}}) and keeps the keys it reads but does not write ({{gtClass:TGtLKeepsUnknownKeys}}), so a key of a newer version survives a read and a write.
 
-How a record evolves is the comment of {{gtMethod:GtLTypedRecord class>>#jsonType}}: an older type name stays readable as an alias, a changed shape raises the type version and adds a migration. A class without a type of its own writes its class name, which reads back only while that class is loaded ({{gtMethod:GtLTypedRecord class>>#typeProblem}}). {{gtClass:GtLRecordTypes}} finds the class that reads a record; a record no class reads becomes a {{gtClass:GtLUnresolvedRecord}}, which keeps it unchanged.
+How a record evolves is the comment of {{gtMethod:GtLTypedRecord class>>#jsonType}}: a shape that changes raises the type version, with the reading of the older version in the same change, and a renamed type reads its earlier records unresolved. A class without a type of its own writes its class name, which reads back only while that class is loaded ({{gtMethod:GtLTypedRecord class>>#typeProblem}}). {{gtClass:GtLRecordTypes}} finds the class that reads a record; a record no class reads becomes a {{gtClass:GtLUnresolvedRecord}}, which keeps it unchanged.
 "
 Class {
 	#name : 'GtLTypedRecord',
@@ -71,33 +71,18 @@ GtLTypedRecord class >> jsonRole [
 
 { #category : 'persistence' }
 GtLTypedRecord class >> jsonType [
-	"My stable name in the files, declared on each concrete class of a role and never derived from the class name; nil for the root of a role whose records carry no type. To evolve a persisted typed record: renaming its class needs nothing; renaming its type keeps the old name in jsonTypeAliases; changing its record's shape raises jsonTypeVersion and adds a step to jsonTypeMigrations (a step sees only the record, so a key that moves to another object needs a step of the file's format instead); a new class declares its own type in its role (vendor.name for a client), since a class without one is written by its class name (typeProblem)."
+	"My stable name in the files, declared on each concrete class of a role and never derived from the class name; nil for the root of a role whose records carry no type. A change of a record's shape raises jsonTypeVersion and reads the older version in the same change."
 
 	^ nil
-]
-
-{ #category : 'persistence' }
-GtLTypedRecord class >> jsonTypeAliases [
-	"Older type names I still read, after a rename or a merge with the same shape."
-
-	^ #()
 ]
 
 { #category : 'persistence' }
 GtLTypedRecord class >> jsonTypeFormat [
 	^ (GtLFileFormat
 		named: self jsonRole asString , ' ' , (self jsonType ifNil: [ self name ])
-		version: self jsonTypeVersion
-		migrations: self jsonTypeMigrations)
+		version: self jsonTypeVersion)
 		versionKey: 'typeVersion';
 		yourself
-]
-
-{ #category : 'persistence' }
-GtLTypedRecord class >> jsonTypeMigrations [
-	"The steps that bring my older records to jsonTypeVersion: a client changes its own records without a workbench file version."
-
-	^ #()
 ]
 
 { #category : 'persistence' }

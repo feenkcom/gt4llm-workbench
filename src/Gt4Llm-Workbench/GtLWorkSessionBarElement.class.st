@@ -1,7 +1,7 @@
 "
 I am the thin vertical bar in a work session's own colour, at the start of its row or its header.
 
-My colour says which work session it is (the marker colour of its {{gtClass:GtLWorkSessionAppearance}}), never its state, which the status badge ({{gtClass:GtLGlanceStatusBadgeElement}}) shows. The rows of the workbench's lists ({{gtClass:GtLWorkSessionRowElement}}), the work session header ({{gtClass:GtLWorkSessionHeaderElement}}) and the workbench's Table view use me.
+My colour says which work session it is (the marker colour of its {{gtClass:GtLWorkSessionAppearance}}), never its state, which the status badge ({{gtClass:GtLStatusBadgeElement}}) shows. The rows of the workbench's lists ({{gtClass:GtLWorkSessionRowElement}}), the work session header ({{gtClass:GtLWorkSessionHeaderElement}}) and the workbench's Table view use me.
 "
 Class {
 	#name : 'GtLWorkSessionBarElement',

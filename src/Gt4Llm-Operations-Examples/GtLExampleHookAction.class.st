@@ -56,13 +56,8 @@ GtLExampleHookAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleHookAction class >> parameters [
-	^ {GtLParameter named: #hook kind: #string.
-		(GtLParameter named: #undoHook kind: #string) default: nil}
-]
-
-{ #category : 'running' }
-GtLExampleHookAction >> compensationIn: aStep [
-	^ (self at: #undoHook) ifNotNil: [ :aName | self class hook: aName undo: nil ]
+	^ {GtLActionParameter named: #hook kind: #string.
+		(GtLActionParameter named: #undoHook kind: #string) default: nil}
 ]
 
 { #category : 'accessing' }
@@ -71,9 +66,15 @@ GtLExampleHookAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleHookAction >> performIn: aStep [
+GtLExampleHookAction >> performIn: aContext [
 	| aName |
 	aName := self at: #hook.
 	self class counts at: aName put: (self class countOf: aName) + 1.
-	(self class hooks at: aName ifAbsent: [ nil ]) ifNotNil: [ :aBlock | aBlock value: aStep ]
+	(self class hooks at: aName ifAbsent: [ nil ])
+		ifNotNil: [ :aBlock | aBlock value: aContext ]
+]
+
+{ #category : 'running' }
+GtLExampleHookAction >> undoActionIn: aContext [
+	^ (self at: #undoHook) ifNotNil: [ :aName | self class hook: aName undo: nil ]
 ]

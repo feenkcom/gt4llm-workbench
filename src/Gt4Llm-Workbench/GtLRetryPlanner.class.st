@@ -4,7 +4,7 @@ I plan Retry: an incomplete work session, whose Create failed after its folder s
 My kind is {{gtMethod:GtLOperationKind class>>#retry}}. From the facts of its descriptor I plan what the Create had left: the import of the conversation it did not bring in yet (conversationAwaitingImport), then the provisioning of the installation and the start of the image, as {{gtClass:GtLStartImagePlanner}} plans them, without the agent launch.
 
 - I refuse while an earlier operation of the work session still owns a process that runs (an installer of an interrupted Create, say), so a Retry never provisions a folder that process still writes to; only that operation's Undo stops it.
-- While the journals hold the last Create and the repair rule admits a repair of it, my plan repairs that Create ({{gtMethod:GtLTarget>>#plan:repairsTheLastOperationOfKind:}}): it journals where the Create journaled, and once it ended done the Create's Undo is refused. When the rule does not admit it, the Retry is refused with the rule's reason; only when nothing of the Create is left to repair is the Retry a plain operation.
+- While the journals hold the last Create and the repair rule admits a repair of it, my plan repairs that Create ({{gtMethod:GtLOperationTarget>>#plan:repairsTheLastOperationOfKind:}}): it journals where the Create journaled, and once it ended done the Create's Undo is refused. When the rule does not admit it, the Retry is refused with the rule's reason; only when nothing of the Create is left to repair is the Retry a plain operation.
 "
 Class {
 	#name : 'GtLRetryPlanner',
@@ -16,7 +16,7 @@ Class {
 
 { #category : 'planning' }
 GtLRetryPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
-	"The import a failed Create left to do, then the provisioning and the start, as Create would after its folder step; no agent launch. While the journals still hold the last Create and the repair rule admits it, the plan repairs that Create (GtLTarget>>#plan:repairsTheLastOperationOfKind:): once the Retry ended done, Undo of the Create is refused."
+	"The import a failed Create left to do, then the provisioning and the start, as Create would after its folder step; no agent launch. While the journals still hold the last Create and the repair rule admits it, the plan repairs that Create (GtLOperationTarget>>#plan:repairsTheLastOperationOfKind:): once the Retry ended done, Undo of the Create is refused."
 
 	| aStart |
 	(aFacts at: 'conversationAwaitingImport')

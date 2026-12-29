@@ -161,7 +161,7 @@ GtLTraceCommand >> setCommand: aCommand mode: aSymbol [
 
 { #category : 'accessing' }
 GtLTraceCommand >> shellLine [
-	"The command as a line to run by hand, in the dialect of the shell the host's processes service ran it through, whose quoting the recorded command line has (GtLCommand class>>#shell): in its working directory, without the variables it removed, and with those it set by name only, their values taken from the user's environment (values are never recorded)."
+	"The command as a line to run by hand, in the dialect of the shell that ran it: in its working directory, with the variables it set by name only, since values are never recorded."
 
 	^ self shellLineIn: GtLCommand shell
 ]

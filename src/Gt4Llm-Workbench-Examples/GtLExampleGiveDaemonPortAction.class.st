@@ -20,8 +20,8 @@ GtLExampleGiveDaemonPortAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleGiveDaemonPortAction class >> parameters [
-	^ {GtLParameter named: #service kind: #string.
-		GtLParameter named: #port kind: #integer}
+	^ {GtLActionParameter named: #service kind: #string.
+		GtLActionParameter named: #port kind: #integer}
 ]
 
 { #category : 'instance creation' }
@@ -44,17 +44,17 @@ GtLExampleGiveDaemonPortAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleGiveDaemonPortAction >> performIn: aStep [
+GtLExampleGiveDaemonPortAction >> performIn: aContext [
 	| aWorkSession aPort aResult |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	(aWorkSession services anySatisfy: [ :each | each name = (self at: #service) ])
 		ifFalse: [ self error: 'the work session has no daemon service' ].
 	aPort := self at: #port.
 	aPort ifNil: [ self error: 'the daemon has no bound port' ].
-	aResult := aWorkSession controlChannel
+	aResult := aWorkSession imageController controlChannel
 			evaluate: 'Smalltalk globals at: #DaemonPort put: ' , aPort printString.
 	aResult isSuccess
 		ifFalse: [ self
 				error: 'the restarted image did not take the daemon port: ' , aResult errorText ].
-	aStep message: 'the restarted image uses daemon port ' , aPort printString
+	aContext message: 'the restarted image uses daemon port ' , aPort printString
 ]

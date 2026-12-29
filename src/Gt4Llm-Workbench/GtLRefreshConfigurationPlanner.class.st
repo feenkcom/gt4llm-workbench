@@ -1,7 +1,7 @@
 "
 I plan Refresh configuration: the agent configuration is rendered again, and a running agent image writes it into the agent folder at once.
 
-My kind is {{gtMethod:GtLOperationKind class>>#refreshConfiguration}}. When the image answers (the fact imageAnswers), three steps: the render ({{gtClass:GtLRenderAgentConfigurationAction}}), a dry run that shows what the image would write, and the write itself ({{gtClass:GtLRewriteAgentConfigurationAction}}), the keys the user removed included. Any other image gets the render only and writes it at its next start. I refuse while the image runs but does not answer.
+My kind is {{gtMethod:GtLOperationKind class>>#refreshConfiguration}}. When the image answers (the fact imageAnswers), three steps: the render ({{gtClass:GtLRenderAgentConfigurationAction}}), a dry run that shows what the image would write, and the write itself ({{gtClass:GtLRewriteAgentConfigurationAction}}), which also writes again the keys the user removed since the image wrote them. Any other image gets the render only and writes it at its next start, where the keys the user removed stay removed. I refuse while the image runs but does not answer.
 "
 Class {
 	#name : 'GtLRefreshConfigurationPlanner',

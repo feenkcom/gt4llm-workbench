@@ -1,7 +1,7 @@
 "
 I test the kinds that start a work session's image: Start image, Start with a GT window, Retry and Resume after a self-update.
 
-Each names its typed planner, which plans typed actions from the work session's facts ({{gtClass:GtLStartImagePlanner}}, {{gtClass:GtLRetryPlanner}}, {{gtClass:GtLResumeAfterSelfUpdatePlanner}}). The examples run on a memory workbench with fake processes, where an image start runs the agent image's startup in this image ({{gtClass:GtLStartupRun}} on a fake agent image environment), and cover:
+Each names its typed planner, which plans typed actions from the work session's facts ({{gtClass:GtLStartImagePlanner}}, {{gtClass:GtLRetryPlanner}}, {{gtClass:GtLResumeAfterSelfUpdatePlanner}}). The examples run on a memory workbench with fake processes, where an image start runs the agent image's startup in this image ({{gtClass:GtLAgentImageStartup}} on a fake agent image environment), and cover:
 - the start kinds are planned by their typed planners, with their labels, guards and commit points ({{gtMethod:GtLWorkbenchStartExamples>>#theStartKindsArePlannedByTheirTypedPlanners}})
 - every start renders the agent configuration before the startup script ({{gtMethod:GtLWorkbenchStartExamples>>#everyStartRendersTheAgentConfigurationBeforeTheStartupScript}})
 - the wait until the image is ready shows the startup step the image is at and names it at a timeout ({{gtMethod:GtLWorkbenchStartExamples>>#theWaitShowsTheStartupStepTheImageIsAtAndATimeoutNamesIt}})
@@ -29,7 +29,7 @@ GtLWorkbenchStartExamples >> aFailedStartupStepIsNotedInTheWaitAndRecordedInTheS
 	<gtLRequirement: 'agent-workbench/client-4.1 agent-workbench/client-9 when a startup step of the agent image fails, its startup-status.json records the step'>
 	| aWorkSession aFirst aStart aWait aFailed |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes imageBehavior: #failsStartup.
+	aWorkSession system host processes imageBehavior: #failsStartup.
 	aFirst := aWorkSession spec startupSteps first label.
 	aStart := aWorkSession startImage.
 	self assert: aStart isFailed description: [ aStart summary ].
@@ -37,10 +37,10 @@ GtLWorkbenchStartExamples >> aFailedStartupStepIsNotedInTheWaitAndRecordedInTheS
 	self
 		assert: (aStart summary endsWith: 'startup failed: ' , aFirst , ': simulated failure').
 	aWait := aStart steps
-			detect: [ :each | each planStep action isKindOf: GtLImageWaitUntilReadyAction ].
-	self assert: ((self notesIn: aWait record) includes: aFailed).
+			detect: [ :each | each planStep action isKindOf: GtLWaitUntilImageReadyAction ].
+	self assert: ((self notesIn: aWait stepTrace) includes: aFailed).
 	self
-		assert: ((GtLImageStatus readFromDirectory: aWorkSession directory) steps
+		assert: ((GtLStartupStatus readFromDirectory: aWorkSession directory) steps
 				anySatisfy: [ :each | (each at: 'label') = aFirst and: [ (each at: 'state') = 'failed' ] ]).
 	^ aStart
 ]
@@ -58,9 +58,9 @@ GtLWorkbenchStartExamples >> aResumeAfterASelfUpdateChecksTheRestartedImageFirst
 	aWorkSession spec
 		lifecycleHooks: {GtLExampleDaemonHook starter: [ :aReserved | aReserved + 1 ]}.
 	self assert: aWorkSession startImage isDone.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
 	aPlan := self planOf: #resumeAfterSelfUpdate in: aWorkSession.
@@ -88,8 +88,8 @@ GtLWorkbenchStartExamples >> aRetryIsPlannedFromTheDescriptorsFacts [
 	<gtLRequirement: 'agent-workbench/client-3.8 an incomplete work session (create cancelled) is retried up to a ready image'>
 	| aWorkSession aPlan aRetry theTypes |
 	aWorkSession := GtLWorkbenchExamples new cancelStopsTheChildProcess workSession.
-	aWorkSession environment scheduler: GtLSynchronousScheduler new.
-	aWorkSession environment host processes longBehavior: #succeeds.
+	aWorkSession system scheduler: GtLInlineScheduler new.
+	aWorkSession system host processes longBehavior: #succeeds.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
 	aPlan := self planOf: #retry in: aWorkSession.
@@ -124,19 +124,19 @@ GtLWorkbenchStartExamples >> aRetryIsRefusedWhileAnInterruptedCreateStillOwnsIts
 	aSources := GtLWorkbenchAgentImageSourceExamples new.
 	aBridge := GtLWorkbenchBridgeExamples new.
 	aWorkbench := aSources memoryWorkbenchWithInstaller: #hangs.
-	aProcessService := aWorkbench environment host processes.
-	aBridge inTheBackground: aWorkbench environment.
+	aProcessService := aWorkbench system host processes.
+	aBridge inTheBackground: aWorkbench system.
 	aCreate := aWorkbench create: (aSources localBuildRequestIn: aWorkbench).
 	aBridge
 		waitUntil: [ (aProcessService processesOfKind: #long) notEmpty
-				and: [ aCreate pendingCompensations
+				and: [ aCreate pendingUndo actions
 						anySatisfy: [ :each | each value stopsProcessTree ] ] ].
 	aWorkSession := aCreate workSession.
 	anInstaller := (aProcessService processesOfKind: #long) first.
 	aBridge restartTheImageOf: aWorkbench.
-	aBridge waitUntilToldEnded: aCreate.
-	aBridge waitUntil: [ aWorkSession queue current isNil ].
-	aWorkbench environment scheduler: GtLSynchronousScheduler new.
+	aBridge waitForTheEndOf: aCreate.
+	aBridge waitUntil: [ aWorkSession submissions current isNil ].
+	aWorkbench system scheduler: GtLInlineScheduler new.
 	self assert: (anInstaller identity isAliveIn: aProcessService).
 	aWorkbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
@@ -154,7 +154,9 @@ GtLWorkbenchStartExamples >> aRetryIsRefusedWhileAnInterruptedCreateStillOwnsIts
 				collect: [ :each | each at: 'pid' ])
 		equals: {anInstaller pid}.
 	self assert: (aWorkSession submit: aRefused) isRefused.
-	aProcessService signal: 'KILL' pid: anInstaller pid.
+	aProcessService
+		signal: 'KILL'
+		identity: (aProcessService identityOf: anInstaller pid).
 	aPlan := self planOf: #retry in: aWorkSession.
 	self assert: aPlan plan refusal isNil.
 	self assert: (aPlan plan basis at: 'processesOwnedByEarlierOperations') isEmpty.
@@ -171,27 +173,22 @@ GtLWorkbenchStartExamples >> aRetryOnAHostThatCannotDownloadIsRefusedByItsDownlo
 	aCreate := GtLWorkbenchExamples new cancelStopsTheChildProcess.
 	aWorkSession := aCreate workSession.
 	aFixtures := GtLOperationExampleFixtures new.
-	aFixtures waitUntilToldEnded: aCreate.
+	aFixtures waitForTheEndOf: aCreate.
 	aFixtures
 		waitUntil: [ (aWorkSession workbench monitor isProbing: aWorkSession) not ].
-	aWorkSession environment scheduler: GtLSynchronousScheduler new.
+	aWorkSession system scheduler: GtLInlineScheduler new.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
-	aMacHost := aWorkSession environment host.
-	aWorkSession environment
-		host: (GtLFakeHost
-				on: GtLHost windows
-				processes: aWorkSession environment host processes).
-	aCount := aWorkSession environment host processes commands size.
-	[ aRetry := aWorkSession retry ]
-		ensure: [ aWorkSession environment host: aMacHost ].
+	aMacHost := aWorkSession system host.
+	aWorkSession system
+		host: (GtLFakeHost on: GtLHost windows processes: aWorkSession system host processes).
+	aCount := aWorkSession system host processes commands size.
+	[ aRetry := aWorkSession retry ] ensure: [ aWorkSession system host: aMacHost ].
 	self assert: aRetry isRefused.
 	self
 		assert: aRetry refusalReason
 		equals: 'Downloading a file is not built for Windows yet: it needs a shell and its commands'.
-	self
-		assert: aWorkSession environment host processes commands size
-		equals: aCount.
+	self assert: aWorkSession system host processes commands size equals: aCount.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
 	^ aRetry
 ]
@@ -248,8 +245,8 @@ GtLWorkbenchStartExamples >> theGtWindowChosenByAFailedStartIsKept [
 	<gtLRequirement: 'agent-workbench/client-4.4 agent-workbench/client-9 Running: a running image started with a GT window offers Open a GT window (exactly one, marked with the session''s title and tint) and Close all worlds; a headless image offers neither; Stopped offers Start image and Start with a GT window'>
 	| aWorkSession aProcessService aStart aWindowStep aNextStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	GtLWindowChoice headless applyTo: aWorkSession spec.
+	aProcessService := aWorkSession system host processes.
+	GtLWindowChoice headless applyTo: aWorkSession spec image.
 	aWorkSession writeDescriptor.
 	aProcessService imageBehavior: #failsStartup.
 	aStart := aWorkSession startWithAGtWindow.
@@ -262,7 +259,7 @@ GtLWorkbenchStartExamples >> theGtWindowChosenByAFailedStartIsKept [
 		assert: (aStart stepRuns detect: [ :each | each label = 'Choose a GT window' ]) undoText
 		equals: ''.
 	self
-		assert: (aWorkSession descriptorOnDisk spec
+		assert: (aWorkSession descriptorFile onDisk spec
 				in: [ :aSpec | aSpec vmMode -> aSpec initialWorlds ])
 		equals: #interactive -> #oneMarkedWorld.
 	aProcessService imageBehavior: #ready.
@@ -305,14 +302,14 @@ GtLWorkbenchStartExamples >> theStartKindsArePlannedByTheirTypedPlanners [
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aRegistry := aWorkSession workbench registry.
 	self
-		assert: (#(#startImage #startWithWindow #retry #resumeAfterSelfUpdate)
+		assert: (#(#startImage #startWithAGtWindow #retry #resumeAfterSelfUpdate)
 				collect: [ :each | (aRegistry kindAt: each) plannerClass ])
 		equals: {GtLStartImagePlanner.
 				GtLStartWithAGtWindowPlanner.
 				GtLRetryPlanner.
 				GtLResumeAfterSelfUpdatePlanner}.
 	self
-		assert: (aRegistry kindAt: #startWithWindow) label
+		assert: (aRegistry kindAt: #startWithAGtWindow) label
 		equals: 'Start with a GT window'.
 	aStart := self planOf: #startImage in: aWorkSession.
 	self
@@ -325,7 +322,7 @@ GtLWorkbenchStartExamples >> theStartKindsArePlannedByTheirTypedPlanners [
 	self assert: aStart steps last isCommitPoint.
 	self assert: (aStart steps allSatisfy: [ :each | each intent notNil ]).
 	self assert: aStart plan refusal isNil.
-	aWindowStart := self planOf: #startWithWindow in: aWorkSession.
+	aWindowStart := self planOf: #startWithAGtWindow in: aWorkSession.
 	self
 		assert: ((self typesOf: aWindowStart) first: 3)
 		equals: #('image.checkNoLiveImage' 'session.useGtWindow' 'session.reservePorts').
@@ -344,13 +341,13 @@ GtLWorkbenchStartExamples >> theStartupStepsOfTheAgentImageJoinTheTraceOfTheWait
 	aStart := aWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
 	aWait := aStart steps
-			detect: [ :each | each planStep action isKindOf: GtLImageWaitUntilReadyAction ].
+			detect: [ :each | each planStep action isKindOf: GtLWaitUntilImageReadyAction ].
 	theLabels := aWorkSession spec startupSteps collect: [ :each | each label ].
 	self assert: theLabels notEmpty.
-	theNotes := self notesIn: aWait record.
+	theNotes := self notesIn: aWait stepTrace.
 	self
 		assert: (theNotes first
-				beginsWith: 'agent image: ' , GtLStartupRun baselineLabel
+				beginsWith: 'agent image: ' , GtLAgentImageStartup baselineLabel
 						, ' done: no Epicea baseline recorded').
 	self
 		assert: theNotes allButFirst
@@ -363,29 +360,28 @@ GtLWorkbenchStartExamples >> theStartupStepsOfTheAgentImageJoinTheTraceOfTheWait
 							and: [ (each at: 'step') = aWait planStep index ] ] ].
 	self
 		assert: (self
-				notesIn: (GtLStepRecord fromDictionary: ((aJournaled at: 'data') at: 'record')))
+				notesIn: (GtLStepTrace fromDictionary: ((aJournaled at: 'data') at: 'trace')))
 		equals: theNotes.
 	^ aStart
 ]
 
 { #category : 'examples' }
 GtLWorkbenchStartExamples >> theWaitShowsTheStartupStepTheImageIsAtAndATimeoutNamesIt [
-	"While the agent image starts, each poll of the wait until it is ready shows the startup step the image is at, the first one not done, as the step's message (a note of its trace each time the image moved on), and counts the steps done as its progress. A timeout names that step, and the steps reported so far join the wait's trace. The fake image keeps no Epicea log, so its status begins with a done row that says it recorded no baseline (GtLStartupRun class>>#baselineLabel)."
+	"While the agent image starts, each poll of the wait until it is ready shows the startup step the image is at, the first one not done, as the step's message (a note of its trace each time the image moved on), and counts the steps done as its progress. A timeout names that step, and the steps reported so far join the wait's trace. The fake image keeps no Epicea log, so its status begins with a done row that says it recorded no baseline (GtLAgentImageStartup class>>#baselineLabel)."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-4.1 agent-workbench/client-9 the wait until the image is ready shows the agent image''s startup step while the image starts, and a timeout names the step the startup was at'>
 	| aWorkSession theLabels aStart aWait aRunning theNotes |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes
-		imageBehavior: #hangsInItsLastStartupStep.
-	aWorkSession workbench settings imageStartTimeout: 1 second.
+	aWorkSession system host processes imageBehavior: #hangsInItsLastStartupStep.
+	aWorkSession workbench settings at: #imageStartTimeout put: 1 second.
 	theLabels := (aWorkSession spec startupSteps collect: [ :each | each label ])
 			asArray.
 	self assert: theLabels size > 1.
 	aStart := aWorkSession startImage.
 	self assert: aStart isFailed description: [ aStart summary ].
 	aWait := aStart steps
-			detect: [ :each | each planStep action isKindOf: GtLImageWaitUntilReadyAction ].
+			detect: [ :each | each planStep action isKindOf: GtLWaitUntilImageReadyAction ].
 	aRunning := 'agent image: ' , theLabels last , ' running'.
 	self
 		assert: aWait progressText
@@ -395,11 +391,11 @@ GtLWorkbenchStartExamples >> theWaitShowsTheStartupStepTheImageIsAtAndATimeoutNa
 		assert: (aStart summary
 				endsWith: 'the image did not report ready within 0:00:00:01; its startup was at '
 						, aRunning).
-	theNotes := self notesIn: aWait record.
+	theNotes := self notesIn: aWait stepTrace.
 	self assert: theNotes first equals: aRunning.
 	self
 		assert: (theNotes second
-				beginsWith: 'agent image: ' , GtLStartupRun baselineLabel
+				beginsWith: 'agent image: ' , GtLAgentImageStartup baselineLabel
 						, ' done: no Epicea baseline recorded').
 	self
 		assert: (theNotes allButFirst: 2)

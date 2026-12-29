@@ -64,7 +64,7 @@ GtLTraceRemoteCall >> description [
 			duration
 				ifNotNil: [ aStream
 						nextPutAll: ' in ';
-						nextPutAll: (GtLStepRecord textOfDuration: duration) ] ]
+						nextPutAll: (GtLStepTrace textOfDuration: duration) ] ]
 ]
 
 { #category : 'converting' }
@@ -120,5 +120,5 @@ GtLTraceRemoteCall >> source [
 
 { #category : 'views' }
 GtLTraceRemoteCall >> traceDurationText [
-	^ duration ifNil: [ '' ] ifNotNil: [ GtLStepRecord textOfDuration: duration ]
+	^ duration ifNil: [ '' ] ifNotNil: [ GtLStepTrace textOfDuration: duration ]
 ]

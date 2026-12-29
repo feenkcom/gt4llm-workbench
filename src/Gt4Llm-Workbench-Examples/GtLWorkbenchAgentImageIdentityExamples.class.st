@@ -23,15 +23,16 @@ GtLWorkbenchAgentImageIdentityExamples >> bootstrapFailureWithoutAStartTimeEndsT
 	<gtLRequirement: 'agent-workbench/rule-17 the bootstrap reports a failure to load the workbench code without the start time; the start fails at once with that step, not after the image start timeout'>
 	| aWorkSession aProcessService aStart aClock aBefore |
 	aWorkSession := self workSessions stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #failsLoadingTheCode.
-	aClock := aWorkSession environment clock.
+	aClock := aWorkSession system clock.
 	aBefore := aClock now.
 	aStart := aWorkSession startImage.
 	self assert: aStart isFailed.
 	self assert: (aStart summary includesSubstring: 'startup failed').
 	self assert: (aStart summary includesSubstring: 'Load the workbench code').
-	self assert: aClock now - aBefore < aWorkSession workbench settings imageStartTimeout.
+	self
+		assert: aClock now - aBefore < aWorkSession workbench settings imageStartTimeout.
 	^ aStart
 ]
 
@@ -41,7 +42,7 @@ GtLWorkbenchAgentImageIdentityExamples >> copyingARunningInstallationIsRefused [
 	<gtLRequirement: 'agent-workbench/rule-8 agent-workbench/rule-6 the copy source asks the same query: validation reads the cached facts (a work session whose image runs from the folder), Plan the copy asks the OS again (a VM that writes nothing)'>
 	| aWorkbench aProcessService aSourceWorkSession aRequest anOperation |
 	aWorkbench := self workSessions memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aSourceWorkSession := (aWorkbench
 			create: (GtLWorkbenchAgentImageSourceExamples new memoryCopyRequestIn: aWorkbench))
 			workSession.
@@ -58,7 +59,7 @@ GtLWorkbenchAgentImageIdentityExamples >> copyingARunningInstallationIsRefused [
 	self assert: aSourceWorkSession shutdown isDone.
 	self assert: aRequest validate isEmpty.
 	aProcessService imageBehavior: #startupPending.
-	aProcessService spawnDetached: aSourceWorkSession imageCommand.
+	aProcessService spawnDetached: aSourceWorkSession imageController imageCommand.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Plan the copy'.
@@ -80,7 +81,7 @@ GtLWorkbenchAgentImageIdentityExamples >> deleteOfAWorkSessionOnASharedInstallat
 	aDelete := aSecond delete.
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self
-		assert: (aFirst imageIdentity isAliveIn: aWorkbench environment host processes).
+		assert: (aFirst imageController identity isAliveIn: aWorkbench system host processes).
 	self
 		assert: (aWorkbench layout root fileSystem / 'images' / 'shared'
 				/ 'GlamorousToolkit.image') exists.
@@ -93,7 +94,7 @@ GtLWorkbenchAgentImageIdentityExamples >> ownQueriesOfTheInstallationAreNoImage 
 	<gtLRequirement: 'agent-workbench/rule-8 a query the workbench runs about an installation (lsof and the child it forks, ps) names its .image but is no image of it: Create and Start are not refused for it, while a VM that names the image still is'>
 	| aWorkSession aProcessService anImage aQuery aVm |
 	aWorkSession := self workSessions stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	anImage := aWorkSession installation directory / 'GlamorousToolkit.image'.
 	aQuery := GtLCommand
 			executable: '/usr/sbin/lsof'
@@ -122,7 +123,7 @@ GtLWorkbenchAgentImageIdentityExamples >> shutdownOfOneWorkSessionOnASharedInsta
 	<gtLRequirement: 'agent-workbench/rule-10 agent-workbench/rule-8 destroying actions use only "which VM is mine"; the shutdown of one work session on a shared installation never stops the other''s VM'>
 	| aWorkbench aProcessService aFirst aSecond aShutdown aFirstVm |
 	aWorkbench := self workSessions memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	(self twoWorkSessionsOnTheSharedInstallationOf: aWorkbench)
 		in: [ :theWorkSessions | 
 			aFirst := theWorkSessions first.
@@ -130,9 +131,9 @@ GtLWorkbenchAgentImageIdentityExamples >> shutdownOfOneWorkSessionOnASharedInsta
 	self assert: aSecond startImage isDone.
 	self
 		assert: (aSecond launch: (GtLAgentLaunch newConversationWith: 'Keep working')) isDone.
-	aProcessService crash: aSecond imageIdentity.
+	aProcessService crash: aSecond imageController identity.
 	self assert: aFirst startImage isDone.
-	aFirstVm := aFirst imageIdentity.
+	aFirstVm := aFirst imageController identity.
 	aWorkbench monitor probeAll.
 	self assert: aFirst status state equals: GtLWorkSessionState running.
 	self
@@ -153,7 +154,7 @@ GtLWorkbenchAgentImageIdentityExamples >> statusOfAnEarlierProcessWithTheSamePid
 	<gtLRequirement: 'agent-workbench/rule-10 the start waits for a status that names its VM by pid and start time; a ready status of an earlier process with the same pid does not count'>
 	| aWorkSession aProcessService aStart |
 	aWorkSession := self workSessions stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #reportsAnEarlierProcessWithItsPid.
 	aStart := aWorkSession startImage.
 	self assert: aStart isFailed.
@@ -187,7 +188,7 @@ GtLWorkbenchAgentImageIdentityExamples >> vmStartedByHandFromItsFolderBlocksStar
 	| aWorkSession aWorkbench aProcessService anInstallation aByHand aStart aRequest aCopy aSecond |
 	aWorkSession := self workSessions stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	anInstallation := aWorkSession installation directory.
 	aByHand := GtLCommand
 			executable: './GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli'
@@ -222,7 +223,9 @@ GtLWorkbenchAgentImageIdentityExamples >> vmStartedByHandFromItsFolderBlocksStar
 			exceptPid: GtLHost current processes currentProcessId.
 	self assert: (aCopy includesSubstring: 'an image runs from').
 	aSecond := (aProcessService processesOfKind: #image) first.
-	aProcessService signal: 'TERM' pid: aSecond pid.
+	aProcessService
+		signal: 'TERM'
+		identity: (aProcessService identityOf: aSecond pid).
 	self
 		assert: (aProcessService imageProcessesNaming: anInstallation / 'GlamorousToolkit.image')
 				isEmpty.
@@ -239,9 +242,9 @@ GtLWorkbenchAgentImageIdentityExamples >> vmThatWritesNoLockIsStillFoundBeforeAS
 	<gtLRequirement: 'agent-workbench/rule-8 agent-workbench/rule-6 "may I spawn" also asks the OS for a VM whose arguments name the installation''s .image, so a VM that writes no lock and no status gets no twin'>
 	| aWorkSession aProcessService aStart |
 	aWorkSession := self workSessions stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #startupPending.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aProcessService imageBehavior: #ready.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.

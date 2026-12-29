@@ -1,17 +1,18 @@
 "
 I test the scripts a user copies to drive the workbench from code, one script per example, from a request to the deletion of its work session.
 
-Each example reads as the script it stands for: {{gtMethod:GtLWorkbenchScriptingExamples>>#workbench}} stands for `GtLWorkbenchActivation workbench` (a workbench in memory with fakes), a wait runs in a process of its own as a script's does ({{gtMethod:GtLWorkbenchScriptingExamples>>#inAProcessOfItsOwn:}}), and the image's own workbench is never enabled ({{gtMethod:GtLWorkbenchScriptingExamples>>#asTheImagesWorkbench:during:}}). The scripts:
+Each example reads as the script it stands for: {{gtMethod:GtLWorkbenchScriptingExamples>>#workbench}} stands for {{gtMethod:GtLWorkbenchActivation class>>#workbench}} (a workbench in memory with fakes), a wait runs in a process of its own as a script's does ({{gtMethod:GtLWorkbenchScriptingExamples>>#inAProcessOfItsOwn:}}), and the image's own workbench is never enabled ({{gtMethod:GtLWorkbenchScriptingExamples>>#asTheImagesWorkbench:during:}}). The scripts:
 - a request is made from a profile or configured part by part, with the agent and where it runs as two choices, the Claude folder and the choices each part offers ({{gtMethod:GtLWorkbenchScriptingExamples>>#requestConfiguredPartByPart}})
 - a conversation is continued in a new work session
 - every refused edit says why and is kept as a problem of its part, which a corrected edit clears and replacing or removing the part drops ({{gtMethod:GtLWorkbenchScriptingExamples>>#everyRefusedEditSaysWhy}})
 - a script validates the request, inspects the Create plan and runs it, and a request with problems is refused with them ({{gtMethod:GtLWorkbenchScriptingExamples>>#validatePreviewAndCreate}})
-- a script reacts to the end of an operation with whenEnded: or waits for it, and a wait that times out or can never end says so ({{gtMethod:GtLWorkbenchScriptingExamples>>#waitsRefuseWhatCanNeverCome}})
+- a script reacts to the end of an operation with {{gtMethod:GtLOperation>>#whenEnded:}} or waits for it, and a wait that times out or can never end says so ({{gtMethod:GtLWorkbenchScriptingExamples>>#waitsRefuseWhatCanNeverCome}})
 - a script sends a prompt, waits for the agent and reads the answer ({{gtMethod:GtLWorkbenchScriptingExamples>>#waitForTheAnswerOfAPrompt}})
 - a script answers a permission, and a work session without an agent says so
 - a script stops and deletes a work session, Delete of a running one is refused, and a deleted one refuses every operation ({{gtMethod:GtLWorkbenchScriptingExamples>>#stopAndDelete}})
 - a script takes the image's workbench or one on another root, lists and finds work sessions, and changes a setting or the setup types offered
 - the monitor probes a row only once its Create wrote its `session.json`
+- the pages of the workbench run: the setting snippets of the scripting page from the UI process, and every message a Pharo snippet sends or a text quotes in a keyword expression has an implementor ({{gtMethod:GtLWorkbenchScriptingExamples>>#everyMessageTheWorkbenchPagesSendIsImplemented}}); both read the pages from the checkout of the workbench repository or from a Lepiter database of the image
 
 {{gtExample:GtLWorkbenchScriptingExamples>>#validatePreviewAndCreate|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=300}}
 
@@ -66,7 +67,7 @@ GtLWorkbenchScriptingExamples >> aDeletedWorkSessionRefusesEveryOperation [
 	theReasons := ({[ aWorkSession startImage ].
 			[ aWorkSession refreshImage ].
 			[ aWorkSession sendPrompt: 'Go on.' ].
-			[ aWorkSession launchAgent: 'A new task.' ].
+			[ aWorkSession launch: (GtLAgentLaunch newConversationWith: 'A new task.') ].
 			[ aWorkSession delete ].
 			[ aWorkSession deleteWithAgentFolder ]}
 			collect: [ :anOperation | anOperation value refusalReason ]) asSet.
@@ -78,25 +79,28 @@ GtLWorkbenchScriptingExamples >> aDeletedWorkSessionRefusesEveryOperation [
 	^ aWorkSession
 ]
 
-{ #category : 'examples - operations' }
+{ #category : 'examples' }
 GtLWorkbenchScriptingExamples >> aFailingReactionIsNoted [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 a block given to whenEnded: that fails is handled one way, whether it was given before or after the end: its failure is noted on the operation (reactionFailures, with the error''s description) and in the monitor''s errors, never re-signalled, and the operation''s outcome and summary stay as they were'>
+	<gtLRequirement: 'agent-workbench/request-10.7 a block given to whenEnded: that fails is handled one way, whether it was given before or after the end: its failure is one of the operation''s problems (with the error''s description) and one of the monitor''s errors, never re-signalled, and the operation''s outcome stays as it was'>
 	| aWorkSession aStop |
 	aWorkSession := self inTheBackground: self runningWorkSession.
 	self
 		inAProcessOfItsOwn: [ aStop := aWorkSession stopAgent whenEnded: [ :anOperation | 1 / 0 ] ].
-	self waitUntil: [ aStop reactionFailures notEmpty ].
+	self waitUntil: [ aStop problems notEmpty ].
 	aStop whenEnded: [ :anOperation | nil foo ].
 	self
-		assert: aStop reactionFailures asArray
-		equals: #('a block given to whenEnded: failed: ZeroDivide' 'a block given to whenEnded: failed: #foo was sent to nil').
-	self assert: aStop summary equals: 'Stop agent done'.
+		assert: aStop problems asArray
+		equals: #('a whenEnded: block failed: ZeroDivide' 'a whenEnded: block failed: #foo was sent to nil').
 	self
 		assert: (aWorkSession workbench monitor errors
-				anySatisfy: [ :each | 
-					each value
-						includesSubstring: 'Stop agent: a block given to whenEnded: failed: ZeroDivide' ]).
+				select: [ :each | each value includesSubstring: 'a whenEnded: block failed' ])
+				size
+		equals: 2.
+	self assert: aStop isDone.
+	self
+		assert: aStop summary
+		equals: 'Stop agent done; a whenEnded: block failed: ZeroDivide; a whenEnded: block failed: #foo was sent to nil'.
 	^ aStop
 ]
 
@@ -106,8 +110,8 @@ GtLWorkbenchScriptingExamples >> aReactionSeesWhenTheProbeAfterTheEndFailed [
 	<gtLRequirement: 'agent-workbench/request-10.7 when the probe after an end fails, the whenEnded: blocks are still told, and the status they read says it was not refreshed (isStale, staleReason); a wait tests only a refreshed status and names the failure when its time runs out; with the real background scheduler'>
 	| aWorkSession aPortProbe aSeen aTimeout |
 	aWorkSession := self inTheBackground: self runningWorkSession.
-	aPortProbe := aWorkSession environment portProbe.
-	[ aWorkSession environment portProbe: Object new.
+	aPortProbe := aWorkSession system portProbe.
+	[ aWorkSession system portProbe: Object new.
 	self
 		inAProcessOfItsOwn: [ aWorkSession stopAgent
 				whenEnded: [ :aStop | aSeen := aStop workSession status ] ].
@@ -116,7 +120,7 @@ GtLWorkbenchScriptingExamples >> aReactionSeesWhenTheProbeAfterTheEndFailed [
 			inAProcessOfItsOwn: [ [ aWorkSession waitUntilAgentState: #ended within: 100 milliSeconds ]
 					on: GtLWaitTimedOut
 					do: [ :aFailure | aFailure ] ] ]
-		ensure: [ aWorkSession environment portProbe: aPortProbe ].
+		ensure: [ aWorkSession system portProbe: aPortProbe ].
 	self assert: aSeen isStale.
 	self
 		assert: (aSeen staleReason beginsWith: 'not refreshed: the last probe failed: ').
@@ -128,24 +132,62 @@ GtLWorkbenchScriptingExamples >> aReactionSeesWhenTheProbeAfterTheEndFailed [
 	^ aSeen
 ]
 
+{ #category : 'examples - settings' }
+GtLWorkbenchScriptingExamples >> aSettingChangedFromTheUiProcessAnswersWithoutWaiting [
+	"A Lepiter snippet runs in the UI process, where no wait is allowed. changeSettingAt:to: there answers at once, with no error, which change runs: it runs in the background, and its answer says so and where its end shows. A process of its own waits for each change: here one, forked from a simulated UI process, sets the value, reads it and sets the previous one back."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 changeSettingAt:to: answers the outcome of the change for a script, and never waits or fails in the UI process'>
+	| aWorkbench aUiProcess anAnswer aDone aRead |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: (GtLConditionPoller new
+				pollInterval: 10 milliSeconds;
+				yourself).
+	aUiProcess := Processor activeProcess.
+	aWorkbench operationEnvironment
+		waitRefusal: [ Processor activeProcess == aUiProcess
+				ifTrue: [ 'a wait blocks the UI process (simulated)' ] ].
+	anAnswer := aWorkbench changeSettingAt: #maxRunningImages to: '4'.
+	self
+		assert: ((anAnswer beginsWith: 'Change Running images at most to ''4'': ')
+				and: [ anAnswer includesSubstring: 'it is not waited for here' ])
+		description: [ anAnswer printString ].
+	self waitUntil: [ aWorkbench settings maxRunningImages = 4 ].
+	aDone := Semaphore new.
+	[ [ [ | aPrevious |
+	aPrevious := aWorkbench settings maxRunningImages printString.
+	[ aWorkbench changeSettingAt: #maxRunningImages to: '5'.
+	aRead := aWorkbench settings maxRunningImages ]
+		ensure: [ aWorkbench changeSettingAt: #maxRunningImages to: aPrevious ] ]
+		on: Error
+		do: [ :anError | aRead := anError description ] ] ensure: [ aDone signal ] ]
+		fork.
+	self assert: (aDone waitTimeoutMilliseconds: 10000) not.
+	self assert: aRead equals: 5.
+	self assert: aWorkbench settings maxRunningImages equals: 4.
+	^ aWorkbench
+]
+
 { #category : 'examples - operations' }
 GtLWorkbenchScriptingExamples >> aWaitAcrossADisableEndsWithTheDisabling [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-10.7 agent-workbench/request-10.5 a wait that runs while the user disables the workbench ends at once with GtLWaitFailed, whose reason says that the workbench is disabled and how to enable it again, rather than at its timeout with a stale state'>
-	| aWorkSession aWorkbench anEnablement aWaiter aFailure |
+	| aWorkSession aWorkbench anEnablement aPoller aFailure |
 	aWorkSession := self runningWorkSession.
 	aWorkbench := aWorkSession workbench.
 	anEnablement := self enablementOf: aWorkbench.
-	aWaiter := aWorkbench environment waiter.
+	aPoller := aWorkbench system poller.
 	[ anEnablement enable.
-	aWorkbench environment
-		waiter: (GtLInterleavingWaiter
-				clock: aWorkbench environment clock
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
 				atFirstWait: [ anEnablement disable ]).
 	aFailure := self
 			inAProcessOfItsOwn: [ self
 					failureOf: [ aWorkSession waitUntilAgentState: #waitingForYou within: 3 seconds ] ] ]
-		ensure: [ aWorkbench environment waiter: aWaiter.
+		ensure: [ aWorkbench system poller: aPoller.
 			aWorkbench monitor stop.
 			aWorkbench lease release ].
 	self assert: anEnablement isEnabled not.
@@ -161,7 +203,7 @@ GtLWorkbenchScriptingExamples >> aWaitAcrossADisableEndsWithTheDisabling [
 { #category : 'examples - agent' }
 GtLWorkbenchScriptingExamples >> aWorkSessionWithoutAnAgentSaysSo [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 no agent is one object, GtLNoAgentLaunchMode, also for the Image only profile; every agent call of a work session without an agent answers that it has no agent, in every state: pendingRequestsThen: sendPrompt: continueConversationWith: answerPermission: stopAgent, Start and continue, and the waits for an agent state; its request offers none of the choices of Claude Code'>
+	<gtLRequirement: 'agent-workbench/request-10.7 no agent is one object, GtLNoAgentRunMode, also for the Image only profile; every agent call of a work session without an agent answers that it has no agent, in every state: pendingRequestsThen: sendPrompt: continueConversationWith: answerAgent: stopAgent, Start and continue, and the waits for an agent state; its request offers none of the choices of Claude Code'>
 	| aWorkbench aRequest aWorkSession aReason theRunning theStopped |
 	aWorkbench := self workbench.
 	aRequest := aWorkbench newRequest
@@ -170,19 +212,19 @@ GtLWorkbenchScriptingExamples >> aWorkSessionWithoutAnAgentSaysSo [
 	aWorkSession
 		pendingRequestsThen: [ :theRequests :aRefusal | aReason := aRefusal ].
 	theRunning := ({[ aWorkSession sendPrompt: 'Hello' ].
-			[ aWorkSession continueConversationWith: 'Go on.' ].
-			[ aWorkSession answerPermission: nil ].
+			[ aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'Go on.') ].
+			[ aWorkSession answerAgent: nil ].
 			[ aWorkSession stopAgent ]}
 			collect: [ :anOperation | anOperation value refusalReason ]) asSet.
 	aWorkSession shutdown.
 	theStopped := ({[ aWorkSession sendPrompt: 'Hello' ].
-			[ aWorkSession submitOperation: #continueFromStopped ].
+			[ aWorkSession submitOperation: #startAndContinue ].
 			[ aWorkSession stopAgent ]}
 			collect: [ :anOperation | anOperation value refusalReason ]) asSet.
 	self
-		assert: (aWorkbench profileNamed: 'Image only') template launchMode class
-		equals: GtLNoAgentLaunchMode.
-	self assert: aWorkSession launchMode class equals: GtLNoAgentLaunchMode.
+		assert: (aWorkbench profileNamed: 'Image only') template runMode class
+		equals: GtLNoAgentRunMode.
+	self assert: aWorkSession runMode class equals: GtLNoAgentRunMode.
 	self assert: aReason equals: 'this work session has no agent'.
 	self assert: theRunning asArray equals: #('this work session has no agent').
 	self assert: theStopped asArray equals: #('this work session has no agent').
@@ -214,9 +256,7 @@ GtLWorkbenchScriptingExamples >> activationSaysWhenAnotherWorkbenchImageHoldsThe
 	<gtLRequirement: 'agent-workbench/request-10.7 GtLWorkbenchActivation workbench and activate: signal GtLWorkbenchNotActivated with the lease''s reason when another live workbench image holds the root, instead of answering a workbench whose every write is refused'>
 	| aWorkbench anOther aRefusal aSecond aSecondRefusal |
 	aWorkbench := self workbench.
-	anOther := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	anOther := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	[ self assert: anOther lease acquire.
 	self
 		asTheImagesWorkbench: aWorkbench
@@ -228,16 +268,17 @@ GtLWorkbenchScriptingExamples >> activationSaysWhenAnotherWorkbenchImageHoldsThe
 	aSecond := self workbenchOnAnotherRoot: 'shared-root'.
 	[ GtLWorkbenchActivation activate: aSecond.
 	aSecondRefusal := [ GtLWorkbenchActivation
-			activate: (GtLWorkbench root: aSecond layout root environment: aSecond environment) ]
+			activate: (GtLWorkbench root: aSecond layout root system: aSecond system) ]
 			on: GtLWorkbenchNotActivated
 			do: [ :aSignal | aSignal messageText ] ]
 		ensure: [ GtLWorkbenchActivation deactivate: aSecond ].
 	self
-		assert: (aRefusal beginsWith: 'not activated: another GT image manages these sessions').
+		assert: (aRefusal
+				beginsWith: 'not activated: another GT image manages these work sessions').
 	self assert: (aRefusal includesSubstring: 'one workbench image per root').
 	self
 		assert: (aSecondRefusal
-				beginsWith: 'not activated: another GT image manages these sessions').
+				beginsWith: 'not activated: another GT image manages these work sessions').
 	^ aRefusal
 ]
 
@@ -280,8 +321,8 @@ GtLWorkbenchScriptingExamples >> anEarlierRefusalNeverDecidesAWait [
 		ifTrue: [ self error: 'the fake agent did not answer' ].
 	aRefusedStart := aWorkSession startImage.
 	aSummary := self
-			inAProcessOfItsOwn: [ GtLWorkbenchToolsExamples new
-					jsonOf: (GtLWorkbenchToolsExamples new
+			inAProcessOfItsOwn: [ GtLWorkbenchMcpToolsExamples new
+					jsonOf: (GtLWorkbenchMcpToolsExamples new
 							call: (GtLWaitUntilWorkSessionTool new workbench: aWorkSession workbench)
 							with: {'workSessionId' -> aWorkSession id.
 									'agentState' -> 'waitingForYou'.
@@ -297,7 +338,7 @@ GtLWorkbenchScriptingExamples >> anEarlierRefusalNeverDecidesAWait [
 { #category : 'examples - agent' }
 GtLWorkbenchScriptingExamples >> answerAPermission [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 a script reads what the agent waits for with pendingRequestsThen: (permission requests and questions, through the workbench''s scheduler) and answers one with answerPermission:'>
+	<gtLRequirement: 'agent-workbench/request-10.7 a script reads what the agent waits for with pendingRequestsThen: (permission requests and questions, through the workbench''s scheduler) and answers one with answerAgent:'>
 	| anAcpExamples aWorkSession anAcpImage theRequests aRefusal anOperation |
 	anAcpExamples := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcpExamples acpLaunchCapturesTheIdentity.
@@ -309,8 +350,7 @@ GtLWorkbenchScriptingExamples >> answerAPermission [
 			theRequests := theFound.
 			aRefusal := aReason.
 			theFound
-				ifNotEmpty: [ anOperation := aWorkSession
-							answerPermission: (theFound first answerWith: 'allow') ] ].
+				ifNotEmpty: [ anOperation := aWorkSession answerAgent: (theFound first answerWith: 'allow') ] ].
 	self assert: aRefusal isNil.
 	self
 		assert: (theRequests first options collect: [ :each | each id ]) asArray
@@ -320,6 +360,41 @@ GtLWorkbenchScriptingExamples >> answerAPermission [
 		assert: anAcpImage permissionAnswers asArray
 		equals: {'permission-1' -> 'allow'}.
 	^ anOperation
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchScriptingExamples >> answersOfSnippets: theCodes [
+	"The print string of what each code answers, or ERROR and the error's description, when the codes run in order in one evaluation, as a page's snippets share their variables in a playground: the variables they assign are its temporaries."
+
+	| theNames aSource |
+	theNames := Set new.
+	theCodes
+		do: [ :aCode | 
+			| aNode theOwn |
+			aNode := RBParser parseExpression: aCode.
+			theOwn := aNode isSequence ifTrue: [ aNode temporaryNames ] ifFalse: [ #() ].
+			aNode allChildren
+				do: [ :each | 
+					(each isAssignment and: [ (theOwn includes: each variable name) not ])
+						ifTrue: [ theNames add: each variable name ] ] ].
+	aSource := String
+			streamContents: [ :aStream | 
+				aStream
+					nextPutAll: '| theAnswers ';
+					nextPutAll: (' ' join: theNames asSortedCollection);
+					nextPutAll: ' | theAnswers := OrderedCollection new.';
+					cr.
+				theCodes
+					do: [ :aCode | 
+						aStream
+							nextPutAll: 'theAnswers add: ([ [ ';
+							nextPutAll: aCode;
+							nextPutAll: ' ] value printString ] on: Error do: [ :anError | anError return: ''ERROR '' , anError description ]).';
+							cr ].
+				aStream nextPutAll: 'theAnswers asArray' ].
+	^ Smalltalk compiler
+		source: aSource;
+		evaluate
 ]
 
 { #category : 'fixtures' }
@@ -339,7 +414,7 @@ GtLWorkbenchScriptingExamples >> changeASettingOfTheWorkbench [
 	aWorkbench := self workbench.
 	self assert: (aWorkbench changeSettingAt: #maxRunningImages to: '4') isNil.
 	self assert: aWorkbench settings maxRunningImages equals: 4.
-	self assert: aWorkbench settingsFile exists.
+	self assert: aWorkbench settingsFile file exists.
 	self
 		assert: (aWorkbench changeSettingAt: #maxRunningImages to: 'many')
 		equals: 'Running images at most: a whole number above 0'.
@@ -373,7 +448,7 @@ GtLWorkbenchScriptingExamples >> chooseTheAgentAndWhereItRuns [
 			codexSandbox: 'workspace-write';
 			codexWebSearch: true.
 	self assert: aRequest validate isEmpty.
-	self assert: aRequest spec launchMode class equals: GtLTerminalLaunchMode.
+	self assert: aRequest spec runMode class equals: GtLTerminalRunMode.
 	self assert: aRequest agentKind setup class equals: GtLPlainCodexSetup.
 	self
 		assert: (aRequest agentKind settings commandLineArgumentsFor: aRequest agentKind setup)
@@ -425,7 +500,7 @@ GtLWorkbenchScriptingExamples >> chooseTheSetupTypesAWorkbenchOffers [
 	| aWorkbench |
 	aWorkbench := self workbench.
 	self
-		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: 'none, bedrock')
+		assert: (aWorkbench changeSettingAt: #claudeSetupTypes to: 'none, bedrock')
 		equals: nil.
 	self
 		assert: ((aWorkbench newRequest offeredChoicesOf: #claudeSetup)
@@ -435,7 +510,7 @@ GtLWorkbenchScriptingExamples >> chooseTheSetupTypesAWorkbenchOffers [
 		assert: aWorkbench newRequest agentKind setup class
 		equals: GtLNoSettingsClaudeSetup.
 	self
-		assert: (aWorkbench changeSettingAt: #claudeSignInTypes to: 'bedrock')
+		assert: (aWorkbench changeSettingAt: #claudeSetupTypes to: 'bedrock')
 		equals: nil.
 	self
 		assert: aWorkbench newRequest agentKind setup class
@@ -444,7 +519,7 @@ GtLWorkbenchScriptingExamples >> chooseTheSetupTypesAWorkbenchOffers [
 		assert: ((aWorkbench newRequest useClaudeSetupChoice: #none) lastRefusal text
 				includesSubstring: '(none) is not offered by this workbench').
 	self
-		assert: (aWorkbench changeSettingAt: #codexSignInTypes to: 'plain')
+		assert: (aWorkbench changeSettingAt: #codexSetupTypes to: 'plain')
 		equals: nil.
 	self
 		assert: ((aWorkbench newRequest useCodexInTerminal offeredChoicesOf: #codexSetup)
@@ -476,7 +551,7 @@ GtLWorkbenchScriptingExamples >> continueAConversationInANewWorkSession [
 	self assert: aRequest title equals: 'Debugger stack filter'.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
-		assert: anOperation workSession currentConversation conversationId
+		assert: anOperation workSession agent currentConversation conversationId
 		equals: aContinueExamples conversationId.
 	^ anOperation workSession
 ]
@@ -524,6 +599,64 @@ GtLWorkbenchScriptingExamples >> enablementOf: aWorkbench [
 				yourself)
 		sessionManager: SessionManager new
 		homes: #()
+]
+
+{ #category : 'examples - pages' }
+GtLWorkbenchScriptingExamples >> everyMessageTheWorkbenchPagesSendIsImplemented [
+	"Every Pharo snippet of the workbench's pages parses, and every message it sends, or an expression the texts quote sends, has an implementor in this image. A page that names a selector the code no longer has fails it. Not checked: a unary or binary send quoted in a text (only quoted expressions with a keyword message are parsed), and whether the receiver of a message understands it: any implementor counts, so a stale send of a common selector (start, name:) passes. The example fails when this image has the pages nowhere (workbenchPages); a copy made from a trunk has them as a Lepiter database."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 the scripts of the workbench pages, their Pharo snippets and the expressions their texts quote, send only messages this image implements'>
+	| theImplemented theFaults |
+	theImplemented := Dictionary new.
+	theFaults := OrderedCollection new.
+	self workbenchPages
+		do: [ :aPage | 
+			(self scriptsOf: aPage)
+				do: [ :aNode | 
+					aNode
+						ifNil: [ theFaults add: aPage title , ': a Pharo snippet does not parse' ]
+						ifNotNil: [ aNode allChildren
+								do: [ :aChild | 
+									(aChild isMessage
+										and: [ (theImplemented
+												at: aChild selector
+												ifAbsentPut: [ (SystemNavigation default allImplementorsOf: aChild selector) notEmpty ])
+												not ])
+										ifTrue: [ theFaults add: aPage title , ': ' , aChild sourceCode ] ] ] ] ].
+	self
+		assert: theFaults isEmpty
+		description: [ 'messages no class implements: ' , ('; ' join: theFaults) ].
+	^ theImplemented
+]
+
+{ #category : 'examples - operations' }
+GtLWorkbenchScriptingExamples >> everyRefusalReachesTheSubscribersOfTheEnvironment [
+	"A refusal made before the submit reaches the admission ends as every refusal does (GtLOperation>>#endRefusalJournaled:): the subscribers of the operation environment, the Beacon log and the startup status writer among them, learn of it, as of a refusal of the admission. Here a prompt to a work session without an agent, and a setting change refused as it was made."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 every refusal of an operation names the rule of the admission it stands for and reaches the subscribers of the operation environment'>
+	| aWorkbench aWorkSession theSeen aPrompt aChange |
+	aWorkbench := self workbench.
+	aWorkSession := (aWorkbench
+			create: (aWorkbench newRequest profile: (aWorkbench profileNamed: 'Image only')))
+			workSession.
+	theSeen := OrderedCollection new.
+	aWorkbench operationEnvironment
+		subscribe: [ :anAnnouncement | theSeen add: anAnnouncement operation id -> anAnnouncement event name ].
+	aPrompt := aWorkSession sendPrompt: 'Hello'.
+	aChange := aWorkbench
+			change: (GtLWorkbenchSettings named: #maxRunningImages ifNone: [ nil ])
+			to: 'many'.
+	self assert: aPrompt isRefused.
+	self assert: aChange isRefused.
+	self
+		assert: (theSeen select: [ :each | each key = aPrompt id ]) asArray
+		equals: {aPrompt id -> #refused}.
+	self
+		assert: (theSeen select: [ :each | each key = aChange id ]) asArray
+		equals: {aChange id -> #refused}.
+	^ theSeen
 ]
 
 { #category : 'examples - request' }
@@ -613,9 +746,9 @@ GtLWorkbenchScriptingExamples >> inAProcessOfItsOwn: aBlock [
 GtLWorkbenchScriptingExamples >> inTheBackground: aWorkSession [
 	"As in the workbench image: operations and probes run in processes of their own, and waits poll in real time."
 
-	aWorkSession environment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: (GtLWaiter new
+	aWorkSession system
+		scheduler: GtLForkingScheduler new;
+		poller: (GtLConditionPoller new
 				pollInterval: 10 milliSeconds;
 				yourself).
 	^ aWorkSession
@@ -702,8 +835,47 @@ GtLWorkbenchScriptingExamples >> operationOf: aWorkSession runByTheLeaseHolder: 
 							at: 'image' put: (OrderedDictionary new at: 'vmSession' put: aVmSessionId; yourself);
 							yourself);
 				yourself).
-	aWorkSession workbench operationEnvironment noteLease: (GtLLeaseFact holder: aVmSessionId stale: false).
+	aWorkSession workbench operationEnvironment noteLease: (GtLLeaseReading holder: aVmSessionId stale: false).
 	^ aWorkSession operations detect: [ :each | each id = anId ]
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchScriptingExamples >> operationsPageTitles [
+	^ #('Agent Workbench: operations, a first plan' 'Agent Workbench: operations on images')
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> pagesIn: aDirectory [
+	^ (aDirectory files select: [ :each | each extension = 'lepiter' ])
+		collect: [ :each | each readStreamDo: [ :aStream | LeJsonV4 uniqueInstance deserialize: aStream ] ]
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> parsed: aString [
+	^ [ OCParser parseExpression: aString ] on: OCCodeError do: [ nil ]
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchScriptingExamples >> problemOfSnippet: aCode on: aWorkSession [
+	"Nil when aCode runs on aWorkSession's workbench as its comment allows, else why not."
+
+	| aSource |
+	aSource := (aCode
+			copyReplaceAll: 'GtLWorkbenchActivation workbench'
+			with: 'self')
+			copyWithRegex: 'workSessionNamed\: ''[^'']*'''
+			matchesReplacedWith: 'workSessionNamed: ''' , aWorkSession name , ''''.
+	^ [ Smalltalk compiler
+		source: aSource;
+		receiver: aWorkSession workbench;
+		bindings: (Dictionary new
+				at: #aWorkbench put: aWorkSession workbench;
+				at: #aWorkSession put: aWorkSession;
+				yourself);
+		evaluate.
+	nil ]
+		on: Error
+		do: [ :anError | anError return: aCode lines first , ': ' , anError description ]
 ]
 
 { #category : 'examples - operations' }
@@ -720,6 +892,54 @@ GtLWorkbenchScriptingExamples >> reactToTheEndOfAnOperation [
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self assert: aWorkSession workbench workSessions isEmpty.
 	^ aDelete
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchScriptingExamples >> readOnlySnippetsOf: aPage [
+	"The codes of the Pharo snippets of aPage whose first comment says they read only."
+
+	^ (aPage allChildrenDepthFirst
+		select: [ :each | 
+			(each isKindOf: LePharoSnippet)
+				and: [ | aCode |
+					aCode := each code trimLeft.
+					(aCode beginsWith: '"')
+						and: [ (aCode allButFirst readStream upTo: $") asLowercase
+								includesSubstring: 'reads only' ] ] ]) collect: [ :each | each code ]
+]
+
+{ #category : 'examples - agent' }
+GtLWorkbenchScriptingExamples >> refusalsBeforeTheAdmissionNameTheirRule [
+	"A refusal made before a submit reaches the admission names the rule it stands for, and the operation's Admission view says it was refused before its submit, with no rule asked and that rule listed once: a prompt to a work session without an agent (kind state), a plan whose steps cannot be built (plan refusal). A setting change with a malformed value is refused by its planner as it is made, before its submit, by the rule plan refusal."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 every refusal of an operation names the rule of the admission it stands for'>
+	| aWorkbench aWorkSession aPrompt theRows aChange |
+	aWorkbench := self workbench.
+	aWorkSession := (aWorkbench
+			create: (aWorkbench newRequest profile: (aWorkbench profileNamed: 'Image only')))
+			workSession.
+	aPrompt := aWorkSession sendPrompt: 'Hello'.
+	self assert: aPrompt isRefused.
+	self assert: aPrompt refusingRuleName equals: 'kind state'.
+	self assert: aPrompt refusingPhase equals: 'before submit'.
+	theRows := aPrompt admissionRows.
+	self
+		assert: theRows first
+		equals: {'kind state'.
+				'before submit'.
+				'refused before submit: ' , aPrompt refusalReason}.
+	self
+		assert: (theRows allButFirst collect: [ :each | each third ]) asSet asArray
+		equals: #('not asked').
+	self assert: (theRows count: [ :each | each first = 'kind state' ]) equals: 1.
+	aChange := aWorkbench
+			change: (GtLWorkbenchSettings named: #maxRunningImages ifNone: [ nil ])
+			to: 'many'.
+	self assert: aChange isRefused.
+	self assert: aChange refusingRuleName equals: 'plan refusal'.
+	self assert: aChange refusingPhase equals: 'before submit'.
+	^ aPrompt
 ]
 
 { #category : 'examples - request' }
@@ -787,7 +1007,7 @@ GtLWorkbenchScriptingExamples >> replacingOrRemovingAPartDropsItsRefusals [
 { #category : 'examples - request' }
 GtLWorkbenchScriptingExamples >> requestConfiguredPartByPart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 every part the New session form configures has an edit of the request, and every edit answers the request, so one cascade configures them: image source, window, agent kind and launch mode, Claude setup and settings, MCP servers and their delivery, agent folder, code policy, instructions, folder name, ports, a client''s configuration part and the agent environment, inherited or given; the spec shows them'>
+	<gtLRequirement: 'agent-workbench/request-10.7 every part the New session form configures has an edit of the request, and every edit answers the request, so one cascade configures them: image source, window, agent kind and run mode, Claude setup and settings, MCP servers and their delivery, agent folder, code policy, instructions, folder name, ports, a client''s configuration part and the agent environment, inherited or given; the spec shows them'>
 	| aRequest aSpec aClaudeKind |
 	aRequest := self workbench newRequest.
 	aRequest
@@ -846,11 +1066,11 @@ GtLWorkbenchScriptingExamples >> requestConfiguredPartByPart [
 { #category : 'examples - request' }
 GtLWorkbenchScriptingExamples >> requestFromAProfile [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 a request starts from a profile: newRequest takes the first one, profile: another, named as the form lists them; the smallest start is Image only, without an agent'>
+	<gtLRequirement: 'agent-workbench/request-10.7 a request starts from a profile: newRequest takes the quick-start one, profile: another, named as the form lists them; the smallest start is Image only, without an agent'>
 	| aWorkbench aRequest |
 	aWorkbench := self workbench.
 	aRequest := aWorkbench newRequest.
-	self assert: aRequest profile == aWorkbench defaultProfile.
+	self assert: aRequest profile == aWorkbench quickStartProfile.
 	aRequest profile: (aWorkbench profileNamed: 'GT release + Claude in Terminal').
 	self assert: aRequest runModeChoice equals: #terminal.
 	aRequest profile: (aWorkbench profileNamed: 'Image only').
@@ -865,11 +1085,88 @@ GtLWorkbenchScriptingExamples >> requestFromAProfile [
 	^ aRequest
 ]
 
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> runFromAUiProcess: aCode [
+	"Runs a snippet as Play runs it in the UI process, where no wait is allowed, on a memory workbench whose operations run in the background, with its Transcript lines in a log. Answers the log once the process the snippet forks has ended, and whether the snippet kept the settings it found."
+
+	| aWorkbench aUiProcess aLog theSettings aBefore aProcess |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: (GtLConditionPoller new
+				pollInterval: 10 milliSeconds;
+				yourself).
+	aUiProcess := Processor activeProcess.
+	aWorkbench operationEnvironment
+		waitRefusal: [ Processor activeProcess == aUiProcess
+				ifTrue: [ 'a wait blocks the UI process (simulated)' ] ].
+	aLog := WriteStream on: String new.
+	theSettings := [ GtLWorkbenchSettings all
+			collect: [ :each | each valueTextIn: aWorkbench settings ] ].
+	aBefore := theSettings value.
+	aProcess := Smalltalk compiler
+			receiver: nil;
+			bindings: {#aWorkbench -> aWorkbench.
+					#aLog -> aLog} asDictionary;
+			evaluate: (aCode copyReplaceAll: 'Transcript show:' with: 'aLog nextPutAll:').
+	self assert: (aProcess isKindOf: Process).
+	self assert: (self waitUntil: [ aProcess isTerminated ]).
+	^ aLog contents -> (theSettings value = aBefore)
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchScriptingExamples >> runnableSnippetsOf: aPage [
+	"The codes of the Pharo snippets of aPage in their order, without those whose first comment says they are not part of running the page."
+
+	^ (aPage allChildrenDepthFirst
+		select: [ :each | 
+			(each isKindOf: LePharoSnippet)
+				and: [ | aCode |
+					aCode := each code trimLeft.
+					((aCode beginsWith: '"')
+						and: [ (aCode allButFirst readStream upTo: $") asLowercase
+								includesSubstring: 'not part of running the page' ]) not ] ])
+		collect: [ :each | each code ]
+]
+
 { #category : 'fixtures' }
 GtLWorkbenchScriptingExamples >> runningWorkSession [
 	"A created work session: its image runs and its agent works (Claude in Terminal, fakes)."
 
 	^ GtLWorkbenchExamples new createdWorkSession
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> scriptingPage [
+	^ self workbenchPages
+		detect: [ :each | each title = self scriptingPageTitle ]
+		ifNone: [ self error: 'the workbench pages have no page ' , self scriptingPageTitle ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchScriptingExamples >> scriptingPageTitle [
+	^ 'Agent Workbench: scripting'
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> scriptsOf: aPage [
+	"The parse trees of the Pharo snippets of aPage, nil for one that does not parse, and of the expressions its text snippets quote between backquotes that send a keyword message (a quoted `aWorkbench changeSettingAt: aKey to: aText`, not a file name such as `settings.json`)"
+
+	| theScripts |
+	theScripts := OrderedCollection new.
+	aPage allChildrenDepthFirst
+		do: [ :each | 
+			(each isKindOf: LePharoSnippet)
+				ifTrue: [ theScripts add: (self parsed: each code) ].
+			(each isKindOf: LeTextSnippet)
+				ifTrue: [ (each string allRangesOfRegexMatches: '`[^`]+`')
+						do: [ :aRange | 
+							(self parsed: (each string copyFrom: aRange first + 1 to: aRange last - 1))
+								ifNotNil: [ :aNode | 
+									(aNode allChildren
+										anySatisfy: [ :aChild | aChild isMessage and: [ aChild isKeyword ] ])
+										ifTrue: [ theScripts add: aNode ] ] ] ] ].
+	^ theScripts
 ]
 
 { #category : 'examples - agent' }
@@ -884,14 +1181,28 @@ GtLWorkbenchScriptingExamples >> sendAPromptAndContinue [
 	aWorkSession shutdown.
 	aContinue := aWorkSession sendPrompt: 'And commit.'.
 	self assert: aRefused refusalReason equals: 'an agent run is alive'.
-	self assert: aResume kindKey equals: #resumeAgent.
+	self assert: aResume kindKey equals: #continueConversation.
 	self assert: aResume isDone description: [ aResume summary ].
-	self assert: aContinue kindKey equals: #continueFromStopped.
+	self assert: aContinue kindKey equals: #startAndContinue.
 	self assert: aContinue isDone description: [ aContinue summary ].
 	self assert: (aWorkSession status isInState: #running).
-	self assert: aWorkSession currentConversation runs size equals: 3.
-	self assert: aWorkSession currentRun prompt equals: 'And commit.'.
+	self assert: aWorkSession agent currentConversation runs size equals: 3.
+	self assert: aWorkSession agent currentRun prompt equals: 'And commit.'.
 	^ aWorkSession
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> settingSnippetsOf: aPage [
+	^ (aPage allChildrenDepthFirst
+		select: [ :each | 
+			(each isKindOf: LePharoSnippet)
+				and: [ each code includesSubstring: 'changeSettingAt:' ] ])
+		collect: [ :each | each code ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchScriptingExamples >> skillPageTitle [
+	^ 'Agent Workbench: controlling work sessions (skill)'
 ]
 
 { #category : 'examples - lifecycle' }
@@ -976,12 +1287,99 @@ GtLWorkbenchScriptingExamples >> theMonitorProbesARowWhoseSessionJsonWentAway [
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	(aWorkSession fileNamed: GtLWorkSessionDescriptor fileName) ensureDelete.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	self
 		assert: (aWorkSession status printString beginsWith: 'Image down')
 		description: [ aWorkSession status printString ].
 	^ aWorkSession
+]
+
+{ #category : 'examples - pages' }
+GtLWorkbenchScriptingExamples >> theOperationsPagesRunTheirSnippetsInOrder [
+	"Runs the Pharo snippets of the two operations pages from top to bottom, sharing their variables as a reader does, all but those whose first comment says they are not part of running the page (the second page's real image). A snippet that names a class, a selector or a view the code no longer has fails it, and the last answer of each page is the one its text tells. The example fails when this image has the pages nowhere (workbenchPages)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 the snippets of the operations pages run in order on a fake host and answer what their texts say'>
+	| thePages theAnswers |
+	thePages := self workbenchPages
+			select: [ :aPage | self operationsPageTitles includes: aPage title ].
+	self assert: thePages size equals: 2.
+	theAnswers := Dictionary new.
+	thePages
+		do: [ :aPage | 
+			theAnswers
+				at: aPage title
+				put: (self answersOfSnippets: (self runnableSnippetsOf: aPage)) ].
+	theAnswers
+		keysAndValuesDo: [ :aTitle :theTexts | 
+			self
+				assert: (theTexts select: [ :each | each beginsWith: 'ERROR ' ]) isEmpty
+				description: [ aTitle , ': '
+						, ('; ' join: (theTexts select: [ :each | each beginsWith: 'ERROR ' ])) ] ].
+	self
+		assert: (theAnswers at: self operationsPageTitles first) size >= 15;
+		assert: (theAnswers at: self operationsPageTitles first) last
+			equals: '#(#done ''blue'' 0)';
+		assert: (theAnswers at: self operationsPageTitles second) size >= 7;
+		assert: ((theAnswers at: self operationsPageTitles second) last
+				includesSubstring: 'sent TERM').
+	^ theAnswers
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> theSettingSnippetsOf: aPage [
+	"Each setting snippet of aPage, run from a UI process, writes its lines without an error and puts back every setting it changed."
+
+	| theResults |
+	theResults := (self settingSnippetsOf: aPage)
+			collect: [ :aCode | self runFromAUiProcess: aCode ].
+	self assert: theResults size equals: 5.
+	theResults
+		do: [ :each | 
+			self assert: each key notEmpty.
+			self
+				assert: (each key includesSubstring: 'Error') not
+				description: [ each key ].
+			self
+				assert: each value
+				description: [ 'a setting stayed changed after: ' , each key ] ].
+	^ theResults
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScriptingExamples >> theSettingSnippetsOfTheScriptingPageRunFromTheUiProcess [
+	"Runs the setting snippets of the page Agent Workbench: scripting as Play runs them. Not checked: the snippets that change no setting, and what the lines a snippet writes say beyond holding no error. The example fails when this image has the page nowhere (scriptingPage); a copy made from a trunk has it as a Lepiter database."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 the setting snippets of the scripting page run from the UI process, where a Lepiter snippet runs, and put back every setting they change, also when a line fails'>
+	^ self theSettingSnippetsOf: self scriptingPage
+]
+
+{ #category : 'examples - pages' }
+GtLWorkbenchScriptingExamples >> theSnippetsThatReadOnlyRunOnAWorkSession [
+	"Runs every Pharo snippet of the scripting and skill pages whose first comment says it reads only, on the workbench of an example work session: GtLWorkbenchActivation workbench is that workbench, the work session a snippet names is that work session, and the pages' variables aWorkbench and aWorkSession are bound to them. So a snippet that sends a message its receiver does not understand fails it, which the implementor check (everyMessageTheWorkbenchPagesSendIsImplemented) cannot see. What a snippet answers is not checked. The example fails when this image has the pages nowhere (workbenchPages)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 the snippets of the scripting and skill pages that only read run on a work session without an error'>
+	| aWorkSession theRuns theFailed |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	theRuns := OrderedCollection new.
+	(self workbenchPages
+		select: [ :aPage | 
+			{self scriptingPageTitle.
+				self skillPageTitle} includes: aPage title ])
+		do: [ :aPage | 
+			(self readOnlySnippetsOf: aPage)
+				do: [ :aCode | theRuns add: aPage title -> (self problemOfSnippet: aCode on: aWorkSession) ] ].
+	self
+		assert: (theRuns count: [ :each | each key = self scriptingPageTitle ]) >= 3.
+	self assert: (theRuns count: [ :each | each key = self skillPageTitle ]) >= 4.
+	theFailed := theRuns select: [ :each | each value notNil ].
+	self
+		assert: theFailed isEmpty
+		description: [ '; ' join: (theFailed collect: [ :each | each key , ': ' , each value ]) ].
+	^ theRuns
 ]
 
 { #category : 'fixtures' }
@@ -990,7 +1388,7 @@ GtLWorkbenchScriptingExamples >> transcriptOf: aWorkSession prompt: aPrompt answ
 
 	| theExamples |
 	theExamples := GtLWorkSessionViewsExamples new.
-	aWorkSession currentConversation transcriptFile
+	aWorkSession agent currentConversation transcriptFile
 		ensureCreateFile;
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
@@ -1086,9 +1484,9 @@ GtLWorkbenchScriptingExamples >> waitForTheAnswerOfAPrompt [
 		transcriptOf: aWorkSession
 		prompt: 'Run the parser examples.'
 		answer: 'OLD ANSWER'
-		at: aWorkSession currentRun startedAt + 1 second.
+		at: aWorkSession agent currentRun startedAt + 1 second.
 	aWorkSession workbench monitor readTranscripts.
-	aWorkSession environment clock advance: 1 minute.
+	aWorkSession system clock advance: 1 minute.
 	theSeen := self
 			inAProcessOfItsOwn: [ | aSend aStatus |
 				aSend := aWorkSession sendPrompt: 'Also run the parser examples.'.
@@ -1141,7 +1539,9 @@ GtLWorkbenchScriptingExamples >> waitsRefuseWhatCanNeverCome [
 	anImageOnly := (aWorkbench
 			create: (aWorkbench newRequest profile: (aWorkbench profileNamed: 'Image only')))
 			workSession.
-	anElsewhere := self operationOf: aWorkSession runByTheLeaseHolder: 'vm-elsewhere'.
+	anElsewhere := self
+			operationOf: aWorkSession
+			runByTheLeaseHolder: 'vm-elsewhere'.
 	theReasons := self
 			inAProcessOfItsOwn: [ {[ aWorkbench newRequest createPlan operation waitWithin: 1 second ].
 					[ anElsewhere waitWithin: 1 second ].
@@ -1151,12 +1551,15 @@ GtLWorkbenchScriptingExamples >> waitsRefuseWhatCanNeverCome [
 					collect: [ :aWait | (self failureOf: aWait) messageText ] ].
 	anUIRefusal := self
 			inAProcessOfItsOwn: [ BlHostPulseLoopMarker value: true.
-				(self failureOf: [ aWorkSession waitUntilState: #running within: 1 minute ])
-					messageText ].
+				GtLUiProcess isTheActiveProcess
+					ifTrue: [ (self failureOf: [ aWorkSession waitUntilState: #running within: 1 minute ])
+							messageText ] ].
+	self assert: (self inAProcessOfItsOwn: [ GtLUiProcess isTheActiveProcess ]) not.
 	self
 		assert: theReasons
 		equals: {'Create was never submitted: run its plan, or submit it, first'.
-				anElsewhere label , ' runs in the workbench image that holds the lease: it never ends in this image'.
+				anElsewhere label
+					, ' runs in the workbench image that holds the lease: it never ends in this image'.
 				'no work session state is #runing: one of '
 					, (', ' join: GtLWorkSessionState keys).
 				'no agent state is #waitingForUser: one of none, working, waitingForYou, needsPermission, unknown, ended, launchFailed'.
@@ -1173,7 +1576,7 @@ GtLWorkbenchScriptingExamples >> waitsSignalWhenTheTimeRunsOut [
 	<gtLRequirement: 'agent-workbench/request-10.7 a wait whose time runs out signals GtLWaitTimedOut (a GtLWaitFailed) with the reason and what it saw last, never an answer that reads like an outcome'>
 	| aWorkSession aStop aTimeout |
 	aWorkSession := self runningWorkSession.
-	aWorkSession environment scheduler: GtLSteppedScheduler new.
+	aWorkSession system scheduler: GtLSteppedScheduler new.
 	aStop := aWorkSession stopAgent.
 	aTimeout := self
 			inAProcessOfItsOwn: [ [ aStop waitWithin: 50 milliSeconds ]
@@ -1200,6 +1603,32 @@ GtLWorkbenchScriptingExamples >> whenEndedRunsForEveryEnd [
 	self assert: aRefused isRefused.
 	self assert: theEnded asArray equals: #(#refused #done).
 	^ aDone
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScriptingExamples >> workSessionRulesAreNotAskedForAnOperationOfTheWorkbench [
+	"An operation on the workbench target, as a setting change, is judged by its planner: its Admission view says that the rules for work sessions were not asked, and that the core's rules passed."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 the Admission view of an operation has one row per rule and says which rules do not judge an operation like it'>
+	| aWorkbench aChange theRows |
+	aWorkbench := self workbench.
+	aChange := aWorkbench
+			change: (GtLWorkbenchSettings named: #maxRunningImages ifNone: [ nil ])
+			to: '4'.
+	self assert: aChange isDone.
+	theRows := aChange admissionRows.
+	self
+		assert: ((theRows
+				select: [ :each | each third = 'not asked: not an operation of a work session' ])
+				collect: [ :each | each first ])
+		equals: {GtLWorkbench deletedWorkSessionRuleName.
+				GtLWorkbench leaseAndDeactivationRuleName.
+				GtLWorkbench kindStateRuleName}.
+	self
+		assert: (theRows detect: [ :each | each first = 'target' ]) third
+		equals: 'passed'.
+	^ aChange
 ]
 
 { #category : 'fixtures' }
@@ -1234,7 +1663,7 @@ GtLWorkbenchScriptingExamples >> workbenchOfThisImage [
 { #category : 'examples - workbench' }
 GtLWorkbenchScriptingExamples >> workbenchOnAnotherRoot [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.7 a script makes a workbench on another root with GtLWorkbench root:environment: activates it with GtLWorkbenchActivation activate: which gives it the lease, a scan and the monitor that probes its work sessions, and ends with deactivate: which releases them and leaves its work sessions running'>
+	<gtLRequirement: 'agent-workbench/request-10.7 a script makes a workbench on another root with GtLWorkbench root:system: activates it with GtLWorkbenchActivation activate: which gives it the lease, a scan and the monitor that probes its work sessions, and ends with deactivate: which releases them and leaves its work sessions running'>
 	| aWorkbench aCreate aWorkSession theLeft |
 	aWorkbench := self workbenchOnAnotherRoot: 'other-workbench'.
 	[ GtLWorkbenchActivation activate: aWorkbench.
@@ -1253,7 +1682,7 @@ GtLWorkbenchScriptingExamples >> workbenchOnAnotherRoot [
 	self assert: aWorkbench layout leaseFile exists not.
 	self assert: theLeft isEmpty.
 	self
-		assert: (aWorkbench environment host processes processesOfKind: #image) size
+		assert: (aWorkbench system host processes processesOfKind: #image) size
 		equals: 1.
 	self assert: aWorkbench readOnlyReason notNil.
 	^ aWorkbench
@@ -1265,8 +1694,24 @@ GtLWorkbenchScriptingExamples >> workbenchOnAnotherRoot: aName [
 	aRoot := FileSystem memory / aName.
 	aWorkbench := GtLWorkbench
 			root: aRoot
-			environment: (GtLWorkbenchExamples new
+			system: (GtLWorkbenchExamples new
 					fakeEnvironmentWithHome: (aRoot fileSystem / 'home') ensureCreateDirectory).
 	aWorkbench addProfile: GtLWorkbenchExamples new fakeProfile.
 	^ aWorkbench
+]
+
+{ #category : 'support' }
+GtLWorkbenchScriptingExamples >> workbenchPages [
+	"The pages of the workbench's Lepiter database: from the lepiter folder of the checkout of the repository that holds the workbench's packages (GtLWorkbenchLepiterRegistration class>>#current), else from the Lepiter database of this image that has the page Agent Workbench: scripting (an image given the workbench's pages as a database). Fails when neither has them."
+
+	(GtLWorkbenchLepiterRegistration current directory
+		ifNotNil: [ :aDirectory | aDirectory exists ifTrue: [ self pagesIn: aDirectory ] ])
+		ifNotNil: [ :thePages | thePages ifNotEmpty: [ ^ thePages ] ].
+	LeDatabasesRegistry defaultLogicalDatabase databases
+		do: [ :each | 
+			(each pageNamed: self scriptingPageTitle ifAbsent: [ nil ])
+				ifNotNil: [ ^ each pages ] ].
+	^ self
+		error: 'the page ' , self scriptingPageTitle
+				, ' is in no checkout of the workbench repository and in no Lepiter database of this image'
 ]

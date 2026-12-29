@@ -5,7 +5,7 @@ GtHomeMultiCardGetStartedSection >> gtLWorkbenchCard [
 	<gtSectionCard>
 	| anEnablement |
 	anEnablement := GtLWorkbenchActivation enablement.
-	anEnablement offersTheWorkbench ifFalse: [ ^ GtLAbsentHomeCard new ].
+	anEnablement offersTheWorkbench ifFalse: [ ^ GtLAbsentStartCard new ].
 	^ GtHomeCard explicit
 		priority: 60;
 		stencil: [ self gtLWorkbenchCardActivating: [ anEnablement activatedWorkbench ] ]
@@ -15,7 +15,7 @@ GtHomeMultiCardGetStartedSection >> gtLWorkbenchCard [
 GtHomeMultiCardGetStartedSection >> gtLWorkbenchCardActivating: aBlock [
 	"The Work sessions card, dressed as the Chat card is (gtLlmCard); aBlock answers the activated workbench."
 
-	^ (GtLWorkbenchHomeCardElement newInHomeActivating: aBlock)
+	^ (GtLStartCardElement newInHomeActivating: aBlock)
 		addAptitude: BrShadowAptitude new;
 		addAptitude: (GtPhlowBrowseDefinitionAptitude new
 				definition: [ GtHomeMultiCardGetStartedSection >> #gtLWorkbenchCard ]);

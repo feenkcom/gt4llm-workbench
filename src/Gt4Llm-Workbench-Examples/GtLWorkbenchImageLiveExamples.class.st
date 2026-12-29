@@ -1,9 +1,9 @@
 "
-I check live, in real images, the workbench tools and the worker orchestrator.
+I check live, in real images, the workbench MCP tools and the worker orchestrator.
 
-I am marked `<noTest>`, so CI and the run tools leave me out. My checks download a GT release into the workbench root workbenchImage of {{gtMethod:GtLWorkbenchLiveExamples class>>#root}} (set it with root: before running me), start worker images (no agent) on the ports 8420-8437 and serve the workbench tools on 8439; one check runs a real Claude Code in the workbench agent folder. Each check forks its work and writes its progress to scratch/live-*.log of that root; the workbench stays on my class side for inspection until forgetLive.
-- {{gtMethod:GtLWorkbenchImageLiveExamples>>#workbenchToolsOverJsonRpc}}: the workbench tools service called over JSON-RPC, as the workbench agent calls it: list the tools, launch a worker, wait until it runs, shut it down
-- {{gtMethod:GtLWorkbenchImageLiveExamples>>#orchestratorWithinCapacity}}: the worker orchestrator ({{gtClass:GtLWorkerOrchestrator}}) launches workers within the capacity, waits until they are ready and refuses one more
+My examples are marked `<noTest>`, so CI and the run tools leave them out. My checks download a GT release into the workbench root workbenchImage of {{gtMethod:GtLWorkbenchLiveExamples class>>#root}} (set it with root: before running me), start worker images (no agent) on the ports 8420-8437 and serve the workbench MCP tools on 8439; one check runs a real Claude Code in the workbench agent folder. Each check forks its work and writes its progress to scratch/live-*.log of that root; the workbench stays on my class side for inspection until forgetLive.
+- {{gtMethod:GtLWorkbenchImageLiveExamples>>#workbenchMcpToolsOverJsonRpc}}: the workbench MCP tools service called over JSON-RPC, as the workbench agent calls it: list the tools, launch a worker, wait until it runs, shut it down
+- {{gtMethod:GtLWorkbenchImageLiveExamples>>#orchestratorWithinTheRunningLimit}}: the worker orchestrator ({{gtClass:GtLWorkerOrchestrator}}) launches workers within the running limit, waits until they are ready and refuses one more
 - {{gtMethod:GtLWorkbenchImageLiveExamples>>#workbenchAgentFolderServesTheTools}}: a real Claude Code in the workbench agent folder connects to the workbench's MCP server and sees its tools
 "
 Class {
@@ -36,14 +36,14 @@ GtLWorkbenchImageLiveExamples class >> live: aWorkbench [
 	live := aWorkbench
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> assertNoError: aResult [
 	(aResult at: 'isError' ifAbsent: [ false ]) = true
 		ifTrue: [ self error: 'tool error: ' , (self textOf: aResult) ].
 	^ aResult
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> call: aToolName with: aDictionary timeout: aSeconds [
 	"Answers the tool's text and logs it with its error flag."
 
@@ -71,7 +71,7 @@ GtLWorkbenchImageLiveExamples >> call: aToolName with: aDictionary timeout: aSec
 { #category : 'transfer' }
 GtLWorkbenchImageLiveExamples >> evaluateIn: aWorkSession source: aString [
 	| aResult |
-	aResult := aWorkSession controlChannel evaluate: aString.
+	aResult := aWorkSession imageController controlChannel evaluate: aString.
 	aResult isSuccess
 		ifFalse: [ self error: aWorkSession name , ': ' , aResult errorText ].
 	self
@@ -100,19 +100,17 @@ GtLWorkbenchImageLiveExamples >> liveRoot [
 
 { #category : 'fixtures' }
 GtLWorkbenchImageLiveExamples >> liveWorkbench [
-	"One workbench on my live root for all live checks, kept on my class side; sessions get ports 8420-8437, the workbench tools service 8439."
+	"One workbench on my live root for all live checks, kept on my class side; sessions get ports 8420-8437, the workbench MCP tools service 8439."
 
 	<gtExample>
 	<noTest>
 	| aWorkbench |
 	self class live ifNotNil: [ :aLive | ^ aLive ].
-	aWorkbench := GtLWorkbench
-			root: self liveRoot
-			environment: GtLWorkbenchEnvironment new.
+	aWorkbench := GtLWorkbench root: self liveRoot system: GtLWorkbenchSystem new.
 	aWorkbench settings
-		mcpPortRange: #(8420 8429);
-		controlPortRange: #(8430 8434);
-		otherPortRange: #(8435 8437).
+		at: #mcpPortRange put: #(8420 8429);
+		at: #controlPortRange put: #(8430 8434);
+		at: #otherPortRange put: #(8435 8437).
 	aWorkbench saveSettings.
 	aWorkbench layout workbenchAgentFolder: self liveRoot / 'workbench-agent'.
 	aWorkbench refresh.
@@ -138,13 +136,13 @@ GtLWorkbenchImageLiveExamples >> logTo: aName [
 	logFile ensureDelete
 ]
 
-{ #category : 'workbench tools' }
-GtLWorkbenchImageLiveExamples >> orchestratorWithinCapacity [
-	"Live check A2: three workers with a capacity of two: two ready with agent-<port>.json, one refused; then shut down. Forked; progress in scratch/live-a2.log."
+{ #category : 'workbench MCP tools' }
+GtLWorkbenchImageLiveExamples >> orchestratorWithinTheRunningLimit [
+	"Live check A2: three workers with a running limit of two: two ready with agent-<port>.json, one refused; then shut down. Forked; progress in scratch/live-a2.log."
 
 	<gtExample>
 	<noTest>
-	<gtLRequirement: 'agent-workbench/client-12.2 the orchestrator launches workers within the capacity, waits for readiness and exports agent-<port>.json'>
+	<gtLRequirement: 'agent-workbench/client-12.2 the orchestrator launches workers within the running limit, waits for readiness and exports agent-<port>.json'>
 	| aWorkbench |
 	self logTo: 'live-a2.log'.
 	aWorkbench := self liveWorkbench.
@@ -153,9 +151,9 @@ GtLWorkbenchImageLiveExamples >> orchestratorWithinCapacity [
 		named: 'GtL w3 live check A2'
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> rpc: aMethod params: aDictionary timeout: aSeconds [
-	"A JSON-RPC call to the workbench tools service, as an MCP client does; answers the parsed JSON body (plain JSON or the data line of an event stream)."
+	"A JSON-RPC call to the workbench MCP tools service, as an MCP client does; answers the parsed JSON body (plain JSON or the data line of an event stream)."
 
 	| aBody aClient aResponse aText |
 	aBody := NeoJSONWriter
@@ -166,7 +164,7 @@ GtLWorkbenchImageLiveExamples >> rpc: aMethod params: aDictionary timeout: aSeco
 					at: 'params' put: aDictionary;
 					yourself).
 	aClient := ZnClient new
-			url: (GtLHost loopbackUrlOfPort: self workbenchToolsPort);
+			url: (GtLHost loopbackUrlOfPort: self workbenchMcpToolsPort);
 			headerAt: 'Accept' put: 'application/json, text/event-stream';
 			entity: (ZnEntity with: aBody type: ZnMimeType applicationJson);
 			timeout: aSeconds;
@@ -185,11 +183,11 @@ GtLWorkbenchImageLiveExamples >> rpc: aMethod params: aDictionary timeout: aSeco
 	^ NeoJSONReader fromString: aText
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> runOrchestratorCheckIn: aWorkbench [
 	| anOrchestrator theFiles aPrevious |
 	aPrevious := aWorkbench settings maxRunningImages.
-	aWorkbench settings maxRunningImages: 2.
+	aWorkbench settings at: #maxRunningImages put: 2.
 	[ anOrchestrator := GtLWorkerOrchestrator
 			workbench: aWorkbench
 			profile: (aWorkbench profileNamed: 'Worker image (no agent)')
@@ -205,20 +203,20 @@ GtLWorkbenchImageLiveExamples >> runOrchestratorCheckIn: aWorkbench [
 	self log: anOrchestrator printString.
 	anOrchestrator readyWorkers
 		do: [ :each | self waitUntilEnded: each shutdown seconds: 120 ] ]
-		ensure: [ aWorkbench settings maxRunningImages: aPrevious ]
+		ensure: [ aWorkbench settings at: #maxRunningImages put: aPrevious ]
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> runWorkbenchAgentCheckIn: aWorkbench [
 	| aLog aProcessService anIdentity |
 	aLog := self liveRoot / 'logs' / 'workbench-image-claude.jsonl'.
 	aLog ensureDelete.
-	aProcessService := aWorkbench environment host processes.
-	aWorkbench workbenchToolsService startOnPort: self workbenchToolsPort.
+	aProcessService := aWorkbench system host processes.
+	aWorkbench workbenchMcpToolsService startOnPort: self workbenchMcpToolsPort.
 	[ anIdentity := aProcessService
 			spawnDetached: (self workbenchAgentCommandIn: aWorkbench layout workbenchAgentFolder log: aLog).
 	self log: 'claude pid ' , anIdentity pid printString.
-	(GtLWaiter new
+	(GtLConditionPoller new
 		pollInterval: 1 second;
 		yourself)
 		waitUntil: [ (anIdentity isAliveIn: aProcessService) not ]
@@ -227,17 +225,18 @@ GtLWorkbenchImageLiveExamples >> runWorkbenchAgentCheckIn: aWorkbench [
 		ifTrue: [ self log: 'still alive after 180 s: terminating'.
 			aProcessService signal: 'TERM' treeOf: anIdentity ].
 	self log: 'claude ended' ]
-		ensure: [ aWorkbench workbenchToolsService stop.
+		ensure: [ aWorkbench workbenchMcpToolsService stop.
 			self
-				log: 'workbench tools service stopped: '
-						, aWorkbench workbenchToolsService isRunning not printString ]
+				log: 'workbench MCP tools service stopped: '
+						, aWorkbench workbenchMcpToolsService isRunning not printString ]
 ]
 
-{ #category : 'workbench tools' }
-GtLWorkbenchImageLiveExamples >> runWorkbenchToolsCheckIn: aWorkbench [
+{ #category : 'workbench MCP tools' }
+GtLWorkbenchImageLiveExamples >> runWorkbenchMcpToolsCheckIn: aWorkbench [
 	| aJson theNames aResult aWorkSession anId |
-	aWorkbench workbenchToolsService startOnPort: self workbenchToolsPort.
-	self log: 'workbench tools service ' , aWorkbench workbenchToolsService printString.
+	aWorkbench workbenchMcpToolsService startOnPort: self workbenchMcpToolsPort.
+	self
+		log: 'workbench MCP tools service ' , aWorkbench workbenchMcpToolsService printString.
 	aJson := self
 			rpc: 'initialize'
 			params: (OrderedDictionary new
@@ -294,11 +293,11 @@ GtLWorkbenchImageLiveExamples >> runWorkbenchToolsCheckIn: aWorkbench [
 				timeout: 30).
 	self
 		log: 'operation: '
-				, (aWorkSession queue history collect: [ :each | each summary ]) asArray
+				, (aWorkSession submissions history collect: [ :each | each summary ]) asArray
 						printString.
 	self
 		log: 'ps: '
-				, (aWorkSession facts
+				, (aWorkSession latestProbe
 						ifNil: [ 'no facts' ]
 						ifNotNil: [ :theFacts | theFacts printString ]).
 	self
@@ -310,13 +309,13 @@ GtLWorkbenchImageLiveExamples >> runWorkbenchToolsCheckIn: aWorkbench [
 						yourself)
 				timeout: 120).
 	self log: 'after shutdown: ' , aWorkSession status label.
-	aWorkbench workbenchToolsService stop.
+	aWorkbench workbenchMcpToolsService stop.
 	self
-		log: 'workbench tools service stopped: '
-				, aWorkbench workbenchToolsService isRunning not printString
+		log: 'workbench MCP tools service stopped: '
+				, aWorkbench workbenchMcpToolsService isRunning not printString
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> textOf: aResult [
 	^ ((aResult at: 'content')
 		collect: [ :each | each at: 'text' ifAbsent: [ '' ] ])
@@ -326,7 +325,7 @@ GtLWorkbenchImageLiveExamples >> textOf: aResult [
 
 { #category : 'transfer' }
 GtLWorkbenchImageLiveExamples >> waitUntilEnded: anOperation seconds: aNumber [
-	(GtLWaiter new
+	(GtLConditionPoller new
 		pollInterval: 500 milliSeconds;
 		yourself) waitUntil: [ anOperation isEnded ] timeout: aNumber seconds.
 	self log: anOperation summary.
@@ -335,7 +334,7 @@ GtLWorkbenchImageLiveExamples >> waitUntilEnded: anOperation seconds: aNumber [
 	^ anOperation
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> workbenchAgentCommandIn: aFolder log: aLogFile [
 	"The exercise's tiny prompt; stream-json reports in its init line which MCP servers the agent connected and which tools it sees. The Bedrock environment as literals, the harness variables unset."
 
@@ -355,13 +354,13 @@ GtLWorkbenchImageLiveExamples >> workbenchAgentCommandIn: aFolder log: aLogFile 
 		yourself
 ]
 
-{ #category : 'workbench tools' }
+{ #category : 'workbench MCP tools' }
 GtLWorkbenchImageLiveExamples >> workbenchAgentFolderServesTheTools [
-	"Live check A3: one real claude in the workbench agent folder (the tiny prompt), with the workbench tools service on 8439: does the agent connect to the workbench MCP server and see its tools? Forked; progress in scratch/live-a3.log, claude's output in logs/workbench-image-claude.jsonl of my live root."
+	"Live check A3: one real claude in the workbench agent folder (the tiny prompt), with the workbench MCP tools service on 8439: does the agent connect to the workbench MCP server and see its tools? Forked; progress in scratch/live-a3.log, claude's output in logs/workbench-image-claude.jsonl of my live root."
 
 	<gtExample>
 	<noTest>
-	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-2.5 the workbench agent folder is configured with the MCP config of the workbench tools service'>
+	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-2.5 the workbench agent folder is configured with the MCP config of the workbench MCP tools service'>
 	| aWorkbench |
 	self logTo: 'live-a3.log'.
 	aWorkbench := self liveWorkbench.
@@ -370,22 +369,22 @@ GtLWorkbenchImageLiveExamples >> workbenchAgentFolderServesTheTools [
 		named: 'GtL w3 live check A3'
 ]
 
-{ #category : 'workbench tools' }
-GtLWorkbenchImageLiveExamples >> workbenchToolsOverJsonRpc [
-	"Live check A: the workbench tools service of a workbench of its own, called over JSON-RPC as the workbench agent calls it: tools/list, launch a worker image (no agent), wait until Running, list, shut down blocking. Forked; progress in scratch/live-a.log."
+{ #category : 'workbench MCP tools' }
+GtLWorkbenchImageLiveExamples >> workbenchMcpToolsOverJsonRpc [
+	"Live check A: the workbench MCP tools service of a workbench of its own, called over JSON-RPC as the workbench agent calls it: tools/list, launch a worker image (no agent), wait until Running, list, shut down blocking. Forked; progress in scratch/live-a.log."
 
 	<gtExample>
 	<noTest>
-	<gtLRequirement: 'agent-workbench/client-13.1 the workbench tools over JSON-RPC against a real worker image'>
+	<gtLRequirement: 'agent-workbench/client-13.1 the workbench MCP tools over JSON-RPC against a real worker image'>
 	| aWorkbench |
 	self logTo: 'live-a.log'.
 	aWorkbench := self liveWorkbench.
 	^ self
-		fork: [ self runWorkbenchToolsCheckIn: aWorkbench ]
+		fork: [ self runWorkbenchMcpToolsCheckIn: aWorkbench ]
 		named: 'GtL w3 live check A'
 ]
 
 { #category : 'fixtures' }
-GtLWorkbenchImageLiveExamples >> workbenchToolsPort [
+GtLWorkbenchImageLiveExamples >> workbenchMcpToolsPort [
 	^ 8439
 ]

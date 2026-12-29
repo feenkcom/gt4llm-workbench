@@ -7,7 +7,7 @@ The examples cover:
 - the New session form and the launch tool take a folder name
 - a given name is refused when it has characters unsafe for the file system or for Claude's project folder, or more than 64 characters ({{gtMethod:GtLWorkbenchNamingExamples>>#anExplicitFolderNameMustBeSafeForTheFileSystemAndClaude}})
 - a given name is refused when its folder exists, also when Claude's project slug of the name equals that of an existing folder ({{gtMethod:GtLWorkbenchNamingExamples>>#anExplicitFolderNameThatClaudeTakesForAnExistingFolderIsRefused}})
-- while Create runs, a name another work session holds fails Create before its folder step, also when that folder is gone from disk, and a folder of the name made meanwhile fails Create before anything exists ({{gtMethod:GtLWorkbenchNamingExamples>>#aNameAnotherWorkSessionHoldsFailsCreateBeforeItsFolderStep}})
+- the name is chosen when the plan of Create is made, and is the work session's id from its first line on ({{gtMethod:GtLWorkbenchNamingExamples>>#theTargetOfACreateKeepsTheIdItsPlanGaveIt}}); a name another work session holds refuses Create before its first line, also when that folder is gone from disk ({{gtMethod:GtLWorkbenchNamingExamples>>#aNameAnotherWorkSessionHoldsRefusesCreateBeforeItsFirstLine}}), and a name taken between the plan and its Run refuses the Run ({{gtMethod:GtLWorkbenchNamingExamples>>#aNameTakenBetweenThePlanAndItsSubmitRefusesTheSecondCreate}})
 - Delete forgets the work session's category, so a later session of the same name starts in Uncategorised
 
 {{gtExample:GtLWorkbenchNamingExamples>>#anExplicitFolderNameMustBeSafeForTheFileSystemAndClaude|codeExpanded=false|previewExpanded=true|previewHeight=300}}
@@ -21,11 +21,11 @@ Class {
 }
 
 { #category : 'examples' }
-GtLWorkbenchNamingExamples >> aNameAnotherWorkSessionHoldsFailsCreateBeforeItsFolderStep [
-	"The session is named by a step of its own before its folder is made, under one lock for the whole workbench: a name that another work session of the workbench holds is not chosen again, even when that session's folder is gone from disk. Create fails at the name step, so nothing of the second session exists."
+GtLWorkbenchNamingExamples >> aNameAnotherWorkSessionHoldsRefusesCreateBeforeItsFirstLine [
+	"The session is named when the plan of its Create is made: a name that another work session of the workbench holds is not given again, even when that session's folder is gone from disk. The Create is refused before its first journal line, so nothing of the second session exists."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.14 a folder name that another work session of the workbench holds fails Create at Choose the session name, also when that session''s folder is gone from disk, and no row is added'>
+	<gtLRequirement: 'agent-workbench/request-9.14 a folder name that another work session of the workbench holds refuses Create before its first journal line, also when that session''s folder is gone from disk, and no row is added'>
 	| aWorkbench aFirst aSecond |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aFirst := aWorkbench
@@ -40,14 +40,58 @@ GtLWorkbenchNamingExamples >> aNameAnotherWorkSessionHoldsFailsCreateBeforeItsFo
 			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
 					folderName: 'parser-flake';
 					yourself).
-	self assert: aSecond isFailed description: [ aSecond summary ].
-	self assert: aSecond failedStep label equals: 'Choose the session name'.
+	self assert: aSecond isRefused description: [ aSecond summary ].
+	self
+		assert: (aWorkbench operationEnvironment workbenchTarget journal operations
+				noneSatisfy: [ :each | each id = aSecond id ]).
 	self
 		assert: aSecond reason
 		equals: 'another work session is named parser-flake'.
 	self assert: (aWorkbench layout sessionsDirectory / 'parser-flake') exists not.
-	self assert: (aWorkbench workSessions collect: [ :each | each name ]) asArray equals: #('parser-flake').
+	self
+		assert: (aWorkbench workSessions collect: [ :each | each name ]) asArray
+		equals: #('parser-flake').
 	self assert: (aWorkbench workSessions includes: aFirst workSession).
+	^ aSecond
+]
+
+{ #category : 'examples' }
+GtLWorkbenchNamingExamples >> aNameTakenBetweenThePlanAndItsSubmitRefusesTheSecondCreate [
+	"Two requests of one folder name are shown as plans before either runs: both plans name the session parser-flake. The first Create takes the name at its submit, before it made its folder; the second is refused at its submit, before its first journal line, and adds no row. Shown again, its plan is refused at once: the folder of that name exists now."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.14 a name taken between the plan of Create and its submit refuses the submit before the first journal line: two Creates never hold one name, and the refused one adds no row'>
+	| aWorkbench aScheduler aFirstRequest aSecondRequest aFirstPlan aSecondPlan aFirst aSecond theCreates |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aScheduler := GtLSteppedScheduler new.
+	aWorkbench system scheduler: aScheduler.
+	aFirstRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
+			folderName: 'parser-flake';
+			yourself.
+	aSecondRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
+			folderName: 'parser-flake';
+			yourself.
+	aFirstPlan := aFirstRequest preview.
+	aSecondPlan := aSecondRequest preview.
+	self assert: aFirstPlan plan targetId equals: 'parser-flake'.
+	self assert: aSecondPlan plan targetId equals: 'parser-flake'.
+	aFirst := aWorkbench create: aFirstRequest previewed: aFirstPlan.
+	aSecond := aWorkbench create: aSecondRequest previewed: aSecondPlan.
+	aScheduler runNext.
+	self assert: aFirst isDone description: [ aFirst summary ].
+	self assert: aSecond isRefused.
+	self
+		assert: aSecond reason
+		equals: 'the name parser-flake was taken since the plan was made: show the plan again'.
+	self assert: aWorkbench workSessions asArray equals: {aFirst workSession}.
+	theCreates := aWorkbench operationEnvironment workbenchTarget journal
+			operations select: [ :each | each kindKey = #create ].
+	self
+		assert: (theCreates collect: [ :each | each id ]) asArray
+		equals: {aFirst id}.
+	self
+		assert: (aSecondRequest preview reason
+				includesSubstring: 'sessions/parser-flake exists already').
 	^ aSecond
 ]
 
@@ -58,7 +102,7 @@ GtLWorkbenchNamingExamples >> anExplicitFolderNameCreatedMeanwhileFailsBeforeAny
 	| aWorkbench aScheduler aRequest anOperation aFolder |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest folderName: 'parser-flake'.
 	anOperation := aWorkbench create: aRequest.
@@ -129,8 +173,8 @@ GtLWorkbenchNamingExamples >> anExplicitFolderNameNamesTheSessionAndTheAgentFold
 	self
 		assert: aWorkSession agentFolder directory
 		equals: aWorkbench layout agentsDirectory / 'parser-flake'.
-	aJson := (GtLAtomicFile
-			on: aWorkSession directory / GtLWorkSessionDescriptor fileName) readJson.
+	aJson := GtLCanonicalJson
+			readFile: aWorkSession directory / GtLWorkSessionDescriptor fileName.
 	self assert: (aJson at: 'id') equals: 'parser-flake'.
 	self assert: aWorkSession title equals: 'Fix the debugger'.
 	^ aWorkSession
@@ -211,8 +255,8 @@ GtLWorkbenchNamingExamples >> anExplicitFolderNameWinsOverAClientNamingPolicy [
 	self assert: (anUnnamed name matchesRegex: 'run_[0-9]+').
 	self
 		assert: (GtLWorkSessionRequestElement new
-				request: (GtLWorkbenchExamples new requestIn: aWorkbench))
-				folderNameCaptionText
+				request: (GtLWorkbenchExamples new requestIn: aWorkbench)) folderNameField
+				captionText
 		equals: 'Folder name  empty: run_<unix seconds>'.
 	^ aNamed
 ]
@@ -259,8 +303,7 @@ GtLWorkbenchNamingExamples >> deletingASessionForgetsItsCategory [
 	self assert: aWorkSession stopAgent isDone.
 	self assert: aWorkSession stopImage isDone.
 	self assert: aWorkSession delete isDone.
-	aJson := (GtLAtomicFile on: aWorkbench layout root / 'categories.json')
-			readJson.
+	aJson := GtLCanonicalJson readFile: aWorkbench layout root / 'categories.json'.
 	self assert: (aJson at: 'assignments') isEmpty.
 	self assert: (aJson at: 'categories') asArray equals: #('Parser').
 	aNew := (aWorkbench
@@ -291,7 +334,7 @@ GtLWorkbenchNamingExamples >> launchTakesAFolderName [
 	self
 		assert: (aTool magritteDescription children
 				anySatisfy: [ :each | each accessor readSelector = #folderName ]).
-	aCall := GtLWorkbenchToolsExamples new
+	aCall := GtLWorkbenchMcpToolsExamples new
 			call: aTool
 			with: {'prompt' -> 'Find why the parser test is flaky'.
 					'folderName' -> 'parser-flake'} asDictionary.
@@ -302,7 +345,7 @@ GtLWorkbenchNamingExamples >> launchTakesAFolderName [
 	aRefused := {'Parser_flake'.
 			'parser-flake'}
 			collect: [ :aName | 
-				GtLWorkbenchToolsExamples new
+				GtLWorkbenchMcpToolsExamples new
 					call: aTool
 					with: {'prompt' -> 'x'.
 							'folderName' -> aName} asDictionary ].
@@ -330,7 +373,7 @@ GtLWorkbenchNamingExamples >> newSessionFoldersAreNamedSessionStampAndShortIdWha
 	<gtLRequirement: 'agent-workbench/request-9.14 agent-workbench/client-1.4 a new session folder and its agent folder are named session-<yyyymmdd>-<hhmm>-<4 base-36 characters> whatever the title: the title the user gave, or else the first prompt, is what the lists show, never the folder name'>
 	| aWorkbench aTitled anUntitled |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment idGenerator: GtLIdGenerator new.
+	aWorkbench system idGenerator: GtLIdGenerator new.
 	aTitled := (aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench))
 			workSession.
 	anUntitled := (aWorkbench
@@ -365,7 +408,7 @@ GtLWorkbenchNamingExamples >> newSessionFormTakesAFolderNameAndNamesThePattern [
 			model: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
 	self
-		assert: aForm folderNameCaptionText
+		assert: aForm folderNameField captionText
 		equals: 'Folder name  empty: session-<yyyymmdd>-<hhmm>-<4 base-36 characters>'.
 	self assert: aForm isCreateEnabled.
 	self assert: (aForm isSectionExpanded: #folder) not.
@@ -408,4 +451,33 @@ GtLWorkbenchNamingExamples >> newSessionFormTakesAFolderNameAndNamesThePattern [
 	self assert: (aForm summaryOf: #folder) equals: 'parser-flake'.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchNamingExamples >> theTargetOfACreateKeepsTheIdItsPlanGaveIt [
+	"The request names the work session when it makes the plan of Create, and keeps that name while it stays free, so the plan shown and the one Run submits name one work session. The target of that work session has the id from the plan on: the Create runs on it, journals under it, and the operation environment holds it under that id, which never changes."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.2 a work session has its id when the plan of its Create is made: its target keeps that one id from the Create''s first line, and the Create is one of its operations under it'>
+	| aWorkbench aRequest aPlan aTarget aCreate aReadBack |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
+	aPlan := aRequest preview.
+	aTarget := aPlan workSession operationTarget.
+	self assert: aTarget id equals: aPlan workSession name.
+	self assert: aRequest preview plan targetId equals: aTarget id.
+	self assert: aTarget isRegistered not.
+	aCreate := aWorkbench create: aRequest previewed: aPlan.
+	self assert: aCreate isDone description: [ aCreate summary ].
+	self assert: aCreate target == aTarget.
+	self assert: aTarget id equals: aCreate workSession id.
+	self assert: aTarget isRegistered.
+	self
+		assert: aCreate workSession directory
+		equals: aWorkbench layout sessionsDirectory / aTarget id.
+	aReadBack := aWorkbench operationEnvironment workbenchTarget journal
+			operationAt: aCreate id.
+	self assert: aReadBack plan targetId equals: aTarget id.
+	self assert: (aTarget operations anySatisfy: [ :each | each id = aCreate id ]).
+	^ aTarget
 ]

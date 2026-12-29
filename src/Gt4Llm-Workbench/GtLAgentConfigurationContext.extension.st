@@ -16,6 +16,6 @@ GtLAgentConfigurationContext class >> workbenchImageOf: aWorkSession [
 		boundPorts: Dictionary new
 		vmSessionId: nil)
 		agentFolder: aWorkSession agentFolder;
-		host: aWorkSession environment host;
+		host: aWorkSession system host;
 		yourself
 ]

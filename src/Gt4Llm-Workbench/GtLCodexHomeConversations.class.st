@@ -1,7 +1,7 @@
 "
 I am the conversations of one Codex home that a new Codex work session can continue.
 
-They are the top-level sessions of its rollouts, without sub-agents, as gt4llm's {{gtClass:GtLCodexSessionStore}} reads them, with their titles from session_index.jsonl.
+They are the top-level sessions of its rollouts, without subagents, as gt4llm's {{gtClass:GtLCodexSessionStore}} reads them, with their titles from session_index.jsonl.
 
 What the store cannot read (a rollout, a line of the index, a compressed rollout it does not decode, an invalid time) is a read problem, from the store's own issues and those of its sessions, and the others are listed. A pasted id is looked up by the name of its rollout without reading the others ({{gtMethod:GtLCodexHomeConversations>>#conversationWithId:}}). The workbench keeps one of me per Codex home ({{gtMethod:GtLCodexAgentKind>>#continuableConversationsFor:}}).
 "

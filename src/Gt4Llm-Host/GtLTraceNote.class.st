@@ -1,7 +1,7 @@
 "
 I am a progress message of a step: what the step was doing at that time.
 
-I keep only the text; my time says when. {{gtMethod:GtLStepRecord>>#note:}} adds me, but not again when the last note says the same.
+I keep only the text; my time says when. {{gtMethod:GtLStepTrace>>#note:}} adds me, but not again when the last note says the same.
 "
 Class {
 	#name : 'GtLTraceNote',

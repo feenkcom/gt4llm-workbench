@@ -4,10 +4,10 @@ I plan Start image: a work session's agent image starts from its installation, u
 My kind is {{gtMethod:GtLOperationKind class>>#startImage}}. I am also the planner of the start and of the provisioning that other kinds compose: Create, Retry, Update image and Start and continue.
 
 The start ({{gtMethod:GtLStartImagePlanner>>#addStartStepsTo:from:}}), in order:
-- a guard that no image of the installation runs ({{gtClass:GtLImageCheckNoLiveImageAction}})
+- a guard that no image of the installation runs ({{gtClass:GtLCheckNoLiveImageAction}})
 - the ports reserved ({{gtClass:GtLReservePortsAction}}) and the lifecycle hooks' actions before every start
 - for a work session with an agent, its agent configuration rendered ({{gtClass:GtLRenderAgentConfigurationAction}})
-- the startup script written ({{gtClass:GtLWriteStartupScriptAction}}), the image started, waited for until ready, and its control channel connected ({{gtClass:GtLImageConnectChannelAction}}, the commit point: from here the image is handed over, and stopping it means quitting or killing it)
+- the startup script written ({{gtClass:GtLWriteStartupScriptAction}}), the image started, waited for until ready, and its control channel connected ({{gtClass:GtLConnectImageChannelAction}}, the commit point: from here the image is handed over, and stopping it means quitting or killing it)
 - the lifecycle hooks' actions after the image is ready
 
 The provisioning ({{gtMethod:GtLStartImagePlanner>>#addInstallationStepsTo:from:}}) brackets the image source's own fragment by the work session's steps ({{gtClass:GtLBeginProvisioningAction}} before, {{gtClass:GtLRecordInstallationAction}} and, with an agent, the agent folder's preparation after), so no image source can forget them.
@@ -49,7 +49,7 @@ GtLStartImagePlanner >> addInstallationStepsTo: aPlan from: aFacts [
 { #category : 'planning' }
 GtLStartImagePlanner >> addNoLiveImageGuardTo: aPlan from: aFacts [
 	(self
-		add: GtLImageCheckNoLiveImageAction new
+		add: GtLCheckNoLiveImageAction new
 		to: aPlan
 		from: aFacts)
 		role: #guard;
@@ -76,15 +76,15 @@ GtLStartImagePlanner >> addStartStepsAfterTheGuardTo: aPlan from: aFacts [
 		to: aPlan
 		from: aFacts.
 	self
-		add: GtLImageStartAction new
+		add: GtLStartImageAction new
 		to: aPlan
 		from: aFacts.
 	self
-		add: GtLImageWaitUntilReadyAction new
+		add: GtLWaitUntilImageReadyAction new
 		to: aPlan
 		from: aFacts.
 	(self
-		add: GtLImageConnectChannelAction new
+		add: GtLConnectImageChannelAction new
 		to: aPlan
 		from: aFacts)
 		beCommitPoint;

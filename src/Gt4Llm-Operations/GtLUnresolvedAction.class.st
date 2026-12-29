@@ -1,7 +1,7 @@
 "
-I am an action whose record no loaded class reads.
+I am an action whose record no loaded class reads: of a type of a package that is not loaded, of a newer type version, or one its class failed to read.
 
-The record may be of a type of a package that is not loaded, of a newer type version, or one its class failed to read. I keep the record as it is ({{gtMethod:GtLUnresolvedAction>>#unresolved}}, a {{gtClass:GtLUnresolvedRecord}}) and show it, so a plan or journal read back loses nothing. My check is impossible, so a step of mine fails without acting, unless it is best effort, and I am never performed.
+I keep the record as it is ({{gtMethod:GtLUnresolvedAction>>#unresolved}}, a {{gtClass:GtLUnresolvedRecord}}) and show it, so a plan or journal read back loses nothing. My check is impossible, so I am never performed: a step of mine fails without acting, and stops its plan unless it is best effort.
 "
 Class {
 	#name : 'GtLUnresolvedAction',
@@ -42,7 +42,7 @@ GtLUnresolvedAction class >> unresolved: anUnresolvedRecord [
 
 { #category : 'converting' }
 GtLUnresolvedAction >> asRecord [
-	^ GtLJson canonical: record
+	^ GtLCanonicalJson canonical: record
 ]
 
 { #category : 'converting' }
@@ -51,10 +51,11 @@ GtLUnresolvedAction >> asSpecDictionary [
 ]
 
 { #category : 'running' }
-GtLUnresolvedAction >> checkIn: aStep [
-	^ GtLCheck
+GtLUnresolvedAction >> checkIn: aContext [
+	^ GtLCheckResult
 		impossible: (unresolved reason = #unknownType
-				ifTrue: [ 'no loaded action reads the type ' , (record at: 'type' ifAbsent: [ '?' ]) printString ]
+				ifTrue: [ 'no loaded action reads the type '
+						, (record at: 'type' ifAbsent: [ '?' ]) printString ]
 				ifFalse: [ unresolved problem ])
 ]
 
@@ -74,7 +75,7 @@ GtLUnresolvedAction >> missingClassName [
 ]
 
 { #category : 'running' }
-GtLUnresolvedAction >> performIn: aStep [
+GtLUnresolvedAction >> performIn: aContext [
 	^ self error: self label , ' cannot run'
 ]
 

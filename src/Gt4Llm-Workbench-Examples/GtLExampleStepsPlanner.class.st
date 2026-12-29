@@ -1,9 +1,9 @@
 "
 I am a planner for examples whose steps an example's block adds.
 
-So an example runs the steps it needs as an operation of any kind, without a planner class of its own. {{gtMethod:GtLExampleStepsPlanner class>>#submit:in:steps:}} and {{gtMethod:GtLExampleStepsPlanner class>>#operationOf:in:steps:}} make an operation of a kind of the registry on a work session; when it is planned, the block gets me and adds block steps ({{gtClass:GtLBlockAction}}) with {{gtMethod:GtLExampleStepsPlanner>>#addStep:do:}}, which answers the plan step for the example to mark, or typed actions with {{gtMethod:GtLExampleStepsPlanner>>#addAction:}}. For example `GtLExampleStepsPlanner submit: #refreshConfiguration in: aWorkSession steps: [ :aPlanner | aPlanner addStep: 'Wait' do: [ :aStep | ... ] ]`. {{gtMethod:GtLExampleStepsPlanner class>>#judging:refusing:}} makes a planner whose refusal block runs while the runner judges a plan made already ({{gtMethod:GtLOperationRunner>>#refusalOf:from:confirmed:}}).
+So an example runs the steps it needs as an operation of any kind, without a planner class of its own. {{gtMethod:GtLExampleStepsPlanner class>>#submit:in:steps:}} and {{gtMethod:GtLExampleStepsPlanner class>>#operationOf:in:steps:}} make an operation of a kind of the registry on a work session; when it is planned, the block gets me and adds block steps ({{gtClass:GtLBlockAction}}) with {{gtMethod:GtLExampleStepsPlanner>>#addStep:do:}}, which answers the plan step for the example to mark, or typed actions with {{gtMethod:GtLExampleStepsPlanner>>#addAction:}}. For example `GtLExampleStepsPlanner submit: #refreshConfiguration in: aWorkSession steps: [ :aPlanner | aPlanner addStep: 'Wait' do: [ :aContext | ... ] ]`. {{gtMethod:GtLExampleStepsPlanner class>>#judging:refusing:}} makes a planner whose refusal block runs while the runner's admission judges a plan made already (its rule plan refusal, {{gtMethod:GtLOperationAdmission>>#planRefusalOf:}}).
 
-Used most by {{gtClass:GtLWorkbenchBridgeExamples}}, and by GtLWorkbenchOperationExamples, GtLWorkbenchCoreStepExamples, GtLImageActionExamples, GtLWorkbenchDeleteExamples, GtLWorkbenchOneWriterExamples, GtLWorkbenchRefreshExamples, GtLWorkbenchTraceExamples and GtLWorkbenchTrashExamples.
+Used most by {{gtClass:GtLWorkbenchBridgeExamples}}, and by {{gtClass:GtLWorkbenchOperationExamples}}, {{gtClass:GtLWorkbenchCoreStepExamples}}, {{gtClass:GtLImageActionExamples}}, {{gtClass:GtLWorkbenchDeleteExamples}}, {{gtClass:GtLWorkbenchOneWriterExamples}}, {{gtClass:GtLWorkbenchRefreshExamples}}, {{gtClass:GtLWorkbenchTraceExamples}} and {{gtClass:GtLWorkbenchTrashExamples}}.
 "
 Class {
 	#name : 'GtLExampleStepsPlanner',
@@ -22,7 +22,7 @@ Class {
 
 { #category : 'instance creation' }
 GtLExampleStepsPlanner class >> judging: aKindKey refusing: aBlock [
-	"A planner of the kind aKindKey that adds no steps and whose refusal aBlock answers: set as the planner of a plan made already, it runs aBlock while the runner judges that plan, outside its mutex (GtLOperationRunner>>#refusalOf:from:confirmed:)."
+	"A planner of the kind aKindKey that adds no steps and whose refusal aBlock answers: set as the planner of a plan made already, it runs aBlock while the runner's admission judges that plan, outside the runner's mutex (the rule plan refusal, GtLOperationAdmission>>#planRefusalOf:)."
 
 	^ self new
 		setKindKey: aKindKey steps: [ :aPlanner |  ];

@@ -1,7 +1,7 @@
 "
 I am the sign-in type Model from the Codex home: the config.toml of my Codex home decides the model, the reasoning effort and the provider.
 
-The workbench passes no model and no effort and writes no effort key into the agent folder ({{gtMethod:GtLCodexHomeConfigSetup>>#passesModelSettings}}), and a note says so. The approvals and the sandbox are still the request's, passed at every launch. I offer no login. My name in the form, in the setting codexSignInTypes and as a record type is codexHome.
+The workbench passes no model and no effort and writes no effort key into the agent folder ({{gtMethod:GtLCodexHomeConfigSetup>>#passesModelSettings}}), and a note says so. The approvals and the sandbox are still the request's, passed at every launch. I offer no login. My name in the form, in the setting codexSetupTypes and as a record type is codexHome.
 "
 Class {
 	#name : 'GtLCodexHomeConfigSetup',

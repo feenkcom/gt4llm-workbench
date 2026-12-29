@@ -16,10 +16,10 @@ GtLLinkMaker >> link: aLink to: aSource for: aWorkSession [
 	"A link points at the real target, never at a link: a link into another session's link would dangle when that session goes."
 
 	| aTarget aResult |
-	aWorkSession environment host ensureFolder: aLink parent.
-	aTarget := aWorkSession environment host files realPathOf: aSource.
-	aResult := aWorkSession environment host processes
-			runShort: (aWorkSession environment host files linkCommandOf: aLink to: aTarget).
+	aWorkSession system host ensureFolder: aLink parent.
+	aTarget := aWorkSession system host files realPathOf: aSource.
+	aResult := aWorkSession system host processes
+			runShort: (aWorkSession system host files linkCommandOf: aLink to: aTarget).
 	aResult isSuccess
 		ifFalse: [ self
 				error: 'could not link ' , aLink fullName , ' to ' , aTarget fullName , ': '
@@ -53,7 +53,7 @@ GtLLinkMaker >> linkTree: aSource at: aTarget for: aWorkSession [
 				to: aSource
 				for: aWorkSession.
 			^ 1 ].
-	aWorkSession environment host ensureFolder: aTarget.
+	aWorkSession system host ensureFolder: aTarget.
 	^ aSource children
 		inject: 0
 		into: [ :aSum :each | 

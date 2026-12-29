@@ -74,7 +74,7 @@ GtLLifecycleHookExamples >> aHookActionThatFailsAtAnotherPointFailsItsOperation 
 			detect: [ :each | each planStep action jsonType = 'example.fail' ].
 	self assert: aHookStep planStep isBestEffort not.
 	self assert: aStart failedStep = aHookStep.
-	self assert: aWorkSession failedHookActions isEmpty.
+	self assert: aWorkSession problems failedHookActions isEmpty.
 	^ aStart
 ]
 
@@ -99,16 +99,17 @@ GtLLifecycleHookExamples >> aHookActionThatFailsBeforeStopIsRecordedAndStopGoesO
 	self assert: aHookStep state equals: #failed.
 	self
 		assert: (aStop steps
-				detect: [ :each | each planStep action isKindOf: GtLImageSaveAndQuitAction ])
+				detect: [ :each | each planStep action isKindOf: GtLSaveAndQuitImageAction ])
 				state
 		equals: #done.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	self assert: aWorkSession failedHookActions size equals: 1.
+	self assert: aWorkSession problems failedHookActions size equals: 1.
 	self
-		assert: (aWorkSession failedHookActions first
+		assert: (aWorkSession problems failedHookActions first
 				includesSubstring: 'failed, and Stop image went on: the hook''s action failed at beforeStop').
 	self
-		assert: (aWorkSession rowProblems includesAll: aWorkSession failedHookActions).
+		assert: (aWorkSession problems notes
+				includesAll: aWorkSession problems failedHookActions).
 	aWorkSession spec
 		lifecycleHooks: {GtLExampleBrokenHook new
 					failingActionPoint: nil;
@@ -116,7 +117,7 @@ GtLLifecycleHookExamples >> aHookActionThatFailsBeforeStopIsRecordedAndStopGoesO
 				GtLExampleSnapshotHook new}.
 	self assert: aWorkSession startImage isDone.
 	self assert: aWorkSession stopImage isDone.
-	self assert: aWorkSession failedHookActions isEmpty.
+	self assert: aWorkSession problems failedHookActions isEmpty.
 	^ aStop
 ]
 
@@ -130,17 +131,19 @@ GtLLifecycleHookExamples >> aHookProblemNotedAtAUseClearsWhenTheHookAnswersThere
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aHook := GtLExampleTogglingHook new.
 	aWorkSession spec lifecycleHooks: {aHook}.
-	self assert: aWorkSession lifecycleHookProblems isEmpty.
+	self assert: aWorkSession problems hookProblems isEmpty.
 	aHook fails: true.
 	self
-		assert: (aWorkSession imageCommand arguments includes: '--example-toggling-hook') not.
+		assert: (aWorkSession imageController imageCommand arguments
+				includes: '--example-toggling-hook') not.
 	self
-		assert: (aWorkSession lifecycleHookProblems collect: [ :each | each entry ]) asArray
+		assert: (aWorkSession problems hookProblems collect: [ :each | each entry ]) asArray
 		equals: #(#imageArguments).
 	aHook fails: false.
 	self
-		assert: (aWorkSession imageCommand arguments includes: '--example-toggling-hook').
-	self assert: aWorkSession lifecycleHookProblems isEmpty.
+		assert: (aWorkSession imageController imageCommand arguments
+				includes: '--example-toggling-hook').
+	self assert: aWorkSession problems hookProblems isEmpty.
 	^ aWorkSession
 ]
 
@@ -161,19 +164,20 @@ GtLLifecycleHookExamples >> aHookRecordReadBackFromSessionJsonThatCannotBeReadNe
 					yourself}.
 	aFile
 		ensureDelete;
-		writeStreamDo: [ :aStream | aStream nextPutAll: (GtLJson write: aDictionary) ].
+		writeStreamDo: [ :aStream | aStream nextPutAll: (GtLCanonicalJson lineOf: aDictionary) ].
 	anOther := GtLWorkbenchBridgeExamples new
 			anotherWorkbenchImageOn: aWorkSession workbench
 			vmSession: 'vm-other-hooks'.
 	anOther monitor probeAll.
 	aRow := anOther workSessionNamed: aWorkSession name.
 	self assert: aRow status state equals: GtLWorkSessionState stopped.
-	self assert: aRow problems isEmpty.
+	self assert: aRow problems blocking isEmpty.
 	self
-		assert: (aRow lifecycleHookProblems collect: [ :each | each entry ]) asArray
+		assert: (aRow problems hookProblems collect: [ :each | each entry ]) asArray
 		equals: #(#unreadable).
 	self
-		assert: (aRow rowProblems select: [ :each | each includesSubstring: 'acme.gone' ]) size
+		assert: (aRow problems notes select: [ :each | each includesSubstring: 'acme.gone' ])
+				size
 		equals: 1.
 	aStart := aRow startImage.
 	self assert: aStart isDone description: [ aStart summary ].
@@ -210,7 +214,7 @@ GtLLifecycleHookExamples >> aHookThatCannotBeReadOrFailsAddsNothingAndNeverRefus
 	| aWorkSession theLabels theHooks aBroken theProblems theTexts theOperations |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
-	theLabels := #(#stopImage #stopImageWithoutSaving)
+	theLabels := #(#stopImage #stopWithoutSaving)
 			collect: [ :aKey | self labelsOf: (self planOf: aKey in: aWorkSession) ].
 	aBroken := GtLRecordTypes new
 			recordFrom: (Dictionary new
@@ -220,15 +224,15 @@ GtLLifecycleHookExamples >> aHookThatCannotBeReadOrFailsAddsNothingAndNeverRefus
 	aWorkSession spec
 		lifecycleHooks: {aBroken.
 				GtLExampleFailingHook new}.
-	theProblems := aWorkSession lifecycleHookProblems.
+	theProblems := aWorkSession problems hookProblems.
 	self assert: theProblems size equals: 1 + GtLLifecycleHook points size.
 	theTexts := theProblems collect: [ :each | each text ].
 	self
 		assert: (theTexts first
 				includesSubstring: 'acme.gone cannot be read, so it adds no actions').
 	self assert: (theTexts last includesSubstring: 'example.failingHook fails at').
-	self assert: (aWorkSession rowProblems includesAll: theTexts).
-	#(#stopImage #stopImageWithoutSaving)
+	self assert: (aWorkSession problems notes includesAll: theTexts).
+	#(#stopImage #stopWithoutSaving)
 		with: theLabels
 		do: [ :aKey :aLabels | 
 			| aPlan |
@@ -236,7 +240,8 @@ GtLLifecycleHookExamples >> aHookThatCannotBeReadOrFailsAddsNothingAndNeverRefus
 			self assert: (self labelsOf: aPlan) equals: aLabels.
 			self
 				assert: (aPlan plan basis at: 'lifecycleHookProblems')
-				equals: (GtLJson canonical: (theProblems collect: [ :each | each asFact ]) asArray) ].
+				equals: (GtLCanonicalJson
+						canonical: (theProblems collect: [ :each | each asFact ]) asArray) ].
 	theOperations := OrderedCollection new.
 	theOperations add: aWorkSession stopImage.
 	theOperations add: aWorkSession startImage.
@@ -250,33 +255,34 @@ GtLLifecycleHookExamples >> aHookThatCannotBeReadOrFailsAddsNothingAndNeverRefus
 
 { #category : 'examples' }
 GtLLifecycleHookExamples >> aHookThatFailsToGiveItsArgumentsOrThePromptAddsNothing [
-	"A hook's other entry points are handled as its actions are: a hook whose imageArgumentsFor: signals adds no words to the image's command line, and one whose promptFor:given: signals leaves the first prompt as it was. Each is a problem of the work session's row, by its entry, and Start image is done. The same hook without the failures adds its word and changes the prompt."
+	"A hook's other entry points are handled as its actions are: a hook whose imageArgumentsFor: signals adds no words to the image's command line, and one whose promptFor:given: signals leaves the prompt as it was. Each is a problem of the work session's row, by its entry, and Start image is done. The same hook without the failures adds its word and changes the prompt."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-21 a lifecycle hook that cannot be read or that fails to answer adds no actions and is a problem of the work session: it never refuses an operation, Stop and Start included'>
 	| aWorkSession aHook theArguments aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkSession spec lifecycleHooks: {GtLExampleBrokenHook new}.
-	self assert: aWorkSession lifecycleHookProblems isEmpty.
+	self assert: aWorkSession problems hookProblems isEmpty.
 	self
-		assert: (aWorkSession imageCommand arguments includes: '--example-broken-hook').
+		assert: (aWorkSession imageController imageCommand arguments
+				includes: '--example-broken-hook').
 	self
-		assert: (aWorkSession promptFor: 'Fix it.')
+		assert: (aWorkSession agent promptFor: 'Fix it.')
 		equals: 'Fix it. (broken hook)'.
 	aHook := GtLExampleBrokenHook new
 			failingEntries: #(#imageArguments #prompt);
 			yourself.
 	aWorkSession spec lifecycleHooks: {aHook}.
 	self
-		assert: (aWorkSession lifecycleHookProblems collect: [ :each | each entry ]) asArray
+		assert: (aWorkSession problems hookProblems collect: [ :each | each entry ]) asArray
 		equals: #(#imageArguments #prompt).
-	theArguments := aWorkSession imageCommand arguments.
+	theArguments := aWorkSession imageController imageCommand arguments.
 	self assert: (theArguments includes: '--example-broken-hook') not.
 	self assert: (theArguments includes: 'st').
-	self assert: (aWorkSession promptFor: 'Fix it.') equals: 'Fix it.'.
+	self assert: (aWorkSession agent promptFor: 'Fix it.') equals: 'Fix it.'.
 	self
-		assert: (aWorkSession rowProblems
-				anySatisfy: [ :each | each includesSubstring: 'fails to change the first prompt' ]).
+		assert: (aWorkSession problems notes
+				anySatisfy: [ :each | each includesSubstring: 'fails to change the prompt' ]).
 	aStart := aWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
 	^ aStart
@@ -296,12 +302,12 @@ GtLLifecycleHookExamples >> aHookWhoseMessageVariesKeepsAShownPlanFresh [
 					failingEntries: #(#beforeStop);
 					beVarying;
 					yourself}.
-	aPlan := (aWorkSession newOperation: #stopImageWithoutSaving with: nil)
+	aPlan := (aWorkSession newOperation: #stopWithoutSaving with: nil)
 			buildSteps;
 			yourself.
 	self
 		assert: (aPlan plan basis at: 'lifecycleHookProblems')
-		equals: (GtLJson
+		equals: (GtLCanonicalJson
 				canonical: {Dictionary new
 							at: 'hook' put: 'example.brokenHook';
 							at: 'entry' put: 'beforeStop';
@@ -322,9 +328,9 @@ GtLLifecycleHookExamples >> aLaterPlanReadsTheSetupResultAsAFact [
 			withinOnePlanTheLaunchReadsTheSetupResultThroughAnOutputReference.
 	self assert: aWorkSession stopAgent isDone.
 	aWorkSession agent conversations removeAll.
-	self assert: aWorkSession latestRun isNil.
+	self assert: aWorkSession agent latestRun isNil.
 	aPlanOf := [ (aWorkSession
-			newOperation: #launchAgent
+			newOperation: #newConversation
 			with: (GtLAgentLaunch newConversationWith: 'Answer with the fix.'))
 			buildSteps;
 			yourself ].
@@ -336,7 +342,8 @@ GtLLifecycleHookExamples >> aLaterPlanReadsTheSetupResultAsAFact [
 		assert: (aPrepare at: 'prompt')
 		equals: 'Fix the ticket stored as storage-17. Answer with the fix.'.
 	self
-		assert: ((STONJSON fromString: (GtLJson write: aPrepare asRecord)) at: 'prompt')
+		assert: ((STONJSON fromString: (GtLCanonicalJson lineOf: aPrepare asRecord))
+				at: 'prompt')
 		equals: 'Fix the ticket stored as storage-17. Answer with the fix.'.
 	aDigest := aPlan plan digest.
 	aPrepare at: 'prompt' put: 'The literal the plan holds.'.
@@ -344,7 +351,7 @@ GtLLifecycleHookExamples >> aLaterPlanReadsTheSetupResultAsAFact [
 	aLaunch := aWorkSession submit: aPlan.
 	self assert: aLaunch isDone description: [ aLaunch summary ].
 	self
-		assert: aWorkSession currentRun prompt
+		assert: aWorkSession agent currentRun prompt
 		equals: 'The literal the plan holds.'.
 	self assert: aWorkSession stopAgent isDone.
 	aWorkSession agent conversations removeAll.
@@ -374,7 +381,7 @@ GtLLifecycleHookExamples >> aLifecycleHookAnswersActionsThatThePlanRuns [
 		assert: aHookStep planStep action class
 		equals: GtLExampleTakeSnapshotAction.
 	self
-		assert: (GtLJson write: aHookStep planStep action asRecord)
+		assert: (GtLCanonicalJson lineOf: aHookStep planStep action asRecord)
 		equals: '{"snapshotName":"nightly","type":"example.takeSnapshot"}'.
 	self
 		assert: ((aPlan plan basis at: 'lifecycleHooks') collect: [ :each | each at: 'type' ])
@@ -454,8 +461,8 @@ GtLLifecycleHookExamples >> aPlanSubmittedWithoutAPreviewJournalsItsBasis [
 				(each at: 'operation' ifAbsent: [ nil ]) = aStop id
 					and: [ (each at: 'event') = 'started' ] ].
 	self
-		assert: ((GtLJson write: aStarted) includesSubstring: '"lifecycleHooks":[]')
-		description: [ GtLJson write: aStarted ].
+		assert: ((GtLCanonicalJson lineOf: aStarted) includesSubstring: '"lifecycleHooks":[]')
+		description: [ GtLCanonicalJson lineOf: aStarted ].
 	^ aStop
 ]
 
@@ -481,7 +488,6 @@ GtLLifecycleHookExamples >> aPreCopyHookAnswersItsBlockAsAnActionBeforeTheCopy [
 	self
 		assert: (anAction at: #installation)
 		equals: aRequest draftSpec imageSource path.
-	self assert: anAction isSerialisable.
 	aRead := aCreate target operations detect: [ :each | each id = aCreate id ].
 	self
 		assert: (aRead plan steps detect: [ :each | each label = 'Name the source' ]) action
@@ -500,9 +506,9 @@ GtLLifecycleHookExamples >> aResumeSaysWhenTheDaemonNeverBoundOrIsNotThere [
 	self assert: aWorkSession stopAgent isDone.
 	aWorkSession spec
 		lifecycleHooks: {GtLExampleDaemonHook starter: [ :aReserved | aReserved + 1 ]}.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
 	theSummaries := OrderedCollection new.
@@ -540,7 +546,8 @@ GtLLifecycleHookExamples >> aSetupResultAnotherImageWroteIsMergedAndKept [
 	aDictionary := STONJSON fromString: aFile contents.
 	aDictionary at: 'setupResult' put: 'storage-4242'.
 	aFile ensureDelete.
-	aFile writeStreamDo: [ :s | s nextPutAll: (GtLJson write: aDictionary) ].
+	aFile
+		writeStreamDo: [ :s | s nextPutAll: (GtLCanonicalJson lineOf: aDictionary) ].
 	aWorkSession writeDescriptor.
 	self assert: aWorkSession setupResult equals: 'storage-4242'.
 	self
@@ -603,12 +610,54 @@ GtLLifecycleHookExamples >> everyPointOfTheLifecycleHooksIsAPlaceInAPlan [
 		equals: #('Hook beforeCopy' 'Hook beforeEveryStart' 'Hook afterImageReady' 'Hook afterAgentLaunch').
 	self assert: aCreate workSession stopAgent isDone.
 	self
-		assert: (self labelsOf: (self planOf: #stopImageWithoutSaving in: aCreate workSession)) first
+		assert: (self labelsOf: (self planOf: #stopWithoutSaving in: aCreate workSession)) first
 		equals: 'Hook beforeStop'.
 	aStop := aCreate workSession stopImage.
 	self assert: aStop isDone description: [ aStop summary ].
 	self assert: aStop steps first label equals: 'Hook beforeStop'.
 	^ aCreate
+]
+
+{ #category : 'examples' }
+GtLLifecycleHookExamples >> everyPromptGoesThroughEachHookAndTheSetupHookChangesOnlyTheFirst [
+	"Each lifecycle hook is asked for every prompt the workbench sends (GtLWorkSessionAgent>>#promptFor:), a Continue's too, in the order of the spec. The setup hook (GtLSetupThenPromptHook) builds only the first prompt of the work session from its template: once the agent has a run it leaves the prompt as it is, and another hook still changes it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-12.3 every prompt the workbench sends goes through each lifecycle hook in order; the setup hook builds only the first prompt of the work session from its template'>
+	| aWorkSession aPromptOf aContinue |
+	aWorkSession := self
+			withinOnePlanTheLaunchReadsTheSetupResultThroughAnOutputReference.
+	aWorkSession spec
+		lifecycleHooks: aWorkSession spec lifecycleHooks , {GtLExampleBrokenHook new}.
+	self assert: aWorkSession stopAgent isDone.
+	aPromptOf := [ :anId :aLaunch | 
+		((aWorkSession newOperation: anId with: aLaunch)
+			buildSteps;
+			steps) detect: [ :each | each label = 'Prepare launch' ] ].
+	self assert: aWorkSession agent latestRun notNil.
+	self
+		assert: ((aPromptOf
+				value: #continueConversation
+				value: (GtLAgentLaunch continueConversationWith: 'Go on.')) planStep action
+				at: 'prompt')
+		equals: 'Go on. (broken hook)'.
+	aContinue := aWorkSession
+			submit: (aWorkSession
+					newOperation: #continueConversation
+					with: (GtLAgentLaunch continueConversationWith: 'Go on.')).
+	self assert: aContinue isDone description: [ aContinue summary ].
+	self
+		assert: aWorkSession agent currentRun prompt
+		equals: 'Go on. (broken hook)'.
+	self assert: aWorkSession stopAgent isDone.
+	aWorkSession agent conversations removeAll.
+	self
+		assert: ((aPromptOf
+				value: #newConversation
+				value: (GtLAgentLaunch newConversationWith: 'Go on.')) planStep action
+				at: 'prompt')
+		equals: 'Fix the ticket stored as storage-17. Go on. (broken hook)'.
+	^ aWorkSession
 ]
 
 { #category : 'support' }
@@ -645,19 +694,18 @@ GtLLifecycleHookExamples >> theHooksAreAskedOncePerSetOfHookRecords [
 	aPreCopyHook := GtLExampleBrokenPreCopyHook new.
 	aSource := GtLCopyInstallationImageSource new.
 	aSource addPreCopyHook: aPreCopyHook.
-	aWorkSession spec
-		imageSource: aSource;
-		lifecycleHooks: {aHook}.
-	aWorkSession rowProblems.
+	aWorkSession spec image source: aSource.
+	aWorkSession spec lifecycleHooks: {aHook}.
+	aWorkSession problems notes.
 	aCount := aHook asked size.
 	self assert: aCount equals: GtLLifecycleHook points size + 2.
 	self assert: aPreCopyHook asked asArray equals: #(#beforeCopy).
-	aWorkSession rowProblems.
+	aWorkSession problems notes.
 	(GtLWorkSessionFactSource workSession: aWorkSession) lifecycleHookProblems.
 	self assert: aHook asked size equals: aCount.
 	self assert: aPreCopyHook asked size equals: 1.
 	aHook failingEntries: #(#afterImageReady).
-	self assert: aWorkSession lifecycleHookProblems size equals: 1.
+	self assert: aWorkSession problems hookProblems size equals: 1.
 	self assert: aHook asked size equals: 2 * aCount.
 	^ aWorkSession
 ]
@@ -676,9 +724,9 @@ GtLLifecycleHookExamples >> theResumeReadsTheDaemonPortAsAFact [
 		lifecycleHooks: {GtLExampleDaemonHook starter: [ :aReserved | aReserved + 1 ]}.
 	self assert: aWorkSession startImage isDone.
 	aPort := (aWorkSession services detect: [ :each | each name = 'daemon' ]) port.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
 	aPlan := self planOf: #resumeAfterSelfUpdate in: aWorkSession.
@@ -706,7 +754,7 @@ GtLLifecycleHookExamples >> theSetupResultIsOnDiskRightAfterTheSetupStep [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
 	self assert: aWorkSession stopImage isDone.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: 'storage-17'
 		toEvaluationsIncluding: 'objectStorage addNewObject: #ticket'.
 	aWorkSession spec
@@ -744,7 +792,7 @@ GtLLifecycleHookExamples >> withinOnePlanTheLaunchReadsTheSetupResultThroughAnOu
 		lifecycleHooks: {GtLSetupThenPromptHook
 					setupSource: 'GtLMcpServer current objectStorage addNewObject: #ticket'
 					prompt: 'Fix the ticket stored as {setup}. {prompt}'}.
-	aWorkbench environment host processes
+	aWorkbench system host processes
 		answer: 'storage-17'
 		toEvaluationsIncluding: 'objectStorage addNewObject: #ticket'.
 	aRequest := (GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
@@ -765,15 +813,13 @@ GtLLifecycleHookExamples >> withinOnePlanTheLaunchReadsTheSetupResultThroughAnOu
 		equals: (GtLOutputReference step: aSetupStep index key: 'setupResult').
 	self assert: (aPrepare at: 'prompt') isNil.
 	self
-		assert: aWorkSession currentRun prompt
+		assert: aWorkSession agent currentRun prompt
 		equals: 'Fix the ticket stored as storage-17. Answer with the fix.'.
 	self
 		assert: ((STONJSON fromString: (aWorkSession fileNamed: 'session.json') contents)
 				at: 'setupResult')
 		equals: 'storage-17'.
-	aReader := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aReader := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	aReader refresh.
 	self
 		assert: (aReader workSessionNamed: aWorkSession name) setupResult

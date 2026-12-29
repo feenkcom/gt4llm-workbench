@@ -50,7 +50,7 @@ GtLWorkSessionCharts class >> emptyLabel: aString [
 	^ self
 		label: aString
 		size: 11
-		color: Color gray
+		color: GtLTextStyles hintColor
 ]
 
 { #category : 'private' }

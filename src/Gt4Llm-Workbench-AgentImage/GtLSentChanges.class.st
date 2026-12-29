@@ -24,10 +24,7 @@ GtLSentChanges class >> in: aSessionDirectory [
 { #category : 'accessing' }
 GtLSentChanges class >> jsonFormat [
 	<gtLJsonFormat: #durable>
-	^ GtLFileFormat
-		named: 'sent.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'sent.json' version: 1
 ]
 
 { #category : 'accessing' }
@@ -36,7 +33,7 @@ GtLSentChanges >> entries [
 
 	| aDictionary |
 	self recordFile exists ifFalse: [ ^ #() ].
-	aDictionary := [ (GtLAtomicFile on: self recordFile) readJson ]
+	aDictionary := [ GtLCanonicalJson readFile: self recordFile ]
 			on: Error
 			do: [ :anError | ^ #() ].
 	^ ((aDictionary at: 'files' ifAbsent: [ #() ])
@@ -70,15 +67,17 @@ GtLSentChanges >> gtFilesFor: aView [
 			^ aView textEditor
 				title: 'Sent files';
 				priority: 10;
-				question: 'Which files were sent to this session, and is each still there to be replayed at every start?';
+				question: 'Which files were sent to this work session, and is each still there to be replayed at every start?';
 				text: [ aProblem asString ] ].
 	^ aView columnedList
 		title: 'Sent files';
 		priority: 10;
-		question: 'Which files were sent to this session, and is each still there to be replayed at every start?';
+		question: 'Which files were sent to this work session, and is each still there to be replayed at every start?';
 		items: [ self entries ];
 		column: 'File' text: [ :each | each at: 'name' ];
-		column: 'Changes' text: [ :each | each at: 'changes' ifAbsent: [ '' ] ] width: 70;
+		column: 'Changes'
+			text: [ :each | each at: 'changes' ifAbsent: [ '' ] ]
+			width: 70;
 		column: 'Sent at' text: [ :each | each at: 'sentAt' ifAbsent: [ '' ] ];
 		column: 'Present'
 			text: [ :each | (directory / (each at: 'name')) exists ifTrue: [ 'yes' ] ifFalse: [ 'missing' ] ]

@@ -1,7 +1,7 @@
 "
 I test how an agent image replays the session's own work that the workbench image kept in changes files, and where the next own work begins.
 
-The examples run on a memory file system with an Epicea log in memory ({{gtClass:GtLFakeEpiceaLogAccess}}), so nothing is applied to this image; the startups are real startup runs of a session folder ({{gtMethod:GtLAgentImagePackageExamples>>#startupRunOn:environment:}}) with a fake image environment ({{gtClass:GtLFakeAgentImageEnvironment}}). They cover:
+The examples run on a memory file system with an Epicea log in memory ({{gtClass:GtLFakeEpiceaLogAccess}}), so nothing is applied to this image; the startups are real startups of a session folder ({{gtMethod:GtLAgentImagePackageExamples>>#agentImageStartupOn:environment:}}) with a fake image environment ({{gtClass:GtLFakeAgentImageEnvironment}}). They cover:
 - a changes file written and read back in order, a class removal and a rename included ({{gtMethod:GtLOwnWorkReplaySessionExamples>>#ombuWrittenAndReadBackWithARemovalAndARename}})
 - the replay of the files listed in changes/sent.json at every start, in their order, with a report per VM session; a file not listed is never applied ({{gtMethod:GtLOwnWorkReplaySessionExamples>>#sentChangesReplayedAtEveryStart}})
 - no double apply: an image saved at its stop does not apply what it holds again, while a changed file, or everything after a kill, is applied again ({{gtMethod:GtLOwnWorkReplaySessionExamples>>#sentChangesAreNotAppliedTwiceAfterASavedStop}})
@@ -19,6 +19,21 @@ Class {
 	#package : 'Gt4Llm-Workbench-AgentImage-Examples',
 	#tag : 'OwnWork'
 }
+
+{ #category : 'examples' }
+GtLOwnWorkReplaySessionExamples >> agentImageStartupOn: aDirectory held: aHeldChanges vmSession: anId [
+	| aRun |
+	aRun := GtLAgentImagePackageExamples new
+			agentImageStartupOn: aDirectory
+			environment: (GtLFakeAgentImageEnvironment new
+					epiceaLogAccess: GtLFakeEpiceaLogAccess new;
+					heldChanges: aHeldChanges;
+					yourself).
+	aRun vmSessionId: anId.
+	aRun runOnce.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
+	^ aRun
+]
 
 { #category : 'examples' }
 GtLOwnWorkReplaySessionExamples >> anEntryThatCannotBeCheckedIsAFailedRow [
@@ -89,12 +104,12 @@ GtLOwnWorkReplaySessionExamples >> failedChangeIsInTheReport [
 			failOnSelectors: #(#summary);
 			yourself.
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: anImageLog;
 					yourself).
 	aRun runOnce.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
 	aReport := (GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu')
 			report.
 	self assert: aReport summary equals: '2 applied, 1 failed'.
@@ -138,13 +153,13 @@ GtLOwnWorkReplaySessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop 
 	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
 	aSavedImage := GtLHeldChanges new.
 	aFirst := self
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-1'.
 	self assert: aFirst imageEnvironment epiceaLogAccess applied size equals: 3.
 	self assert: (aSavedImage holds: aFile).
 	aSecond := self
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-2'.
 	self assert: aSecond imageEnvironment epiceaLogAccess applied isEmpty.
@@ -154,14 +169,14 @@ GtLOwnWorkReplaySessionExamples >> sentChangesAreNotAppliedTwiceAfterASavedStop 
 				anySatisfy: [ :each | each endsWith: 'held by the saved image: unsaved-1.ombu' ]).
 	aFile write: theSent allButLast.
 	aChangedRun := self
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			held: aSavedImage
 			vmSession: 'vm-session-3'.
 	self
 		assert: aChangedRun imageEnvironment epiceaLogAccess applied size
 		equals: 2.
 	aKilledRun := self
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			held: GtLHeldChanges new
 			vmSession: 'vm-session-4'.
 	self assert: aKilledRun imageEnvironment epiceaLogAccess applied size equals: 2.
@@ -183,13 +198,13 @@ GtLOwnWorkReplaySessionExamples >> sentChangesReplayedAtEveryStart [
 	(GtLEpiceaChangesFile on: aDirectory / 'changes' / 'stray.ombu') write: theSent.
 	aFirstLog := GtLFakeEpiceaLogAccess new.
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: aFirstLog;
 					yourself).
 	aRun vmSessionId: 'vm-session-1'.
 	aRun runOnce.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self assert: aFirstLog applied size equals: 3.
 	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
@@ -202,13 +217,13 @@ GtLOwnWorkReplaySessionExamples >> sentChangesReplayedAtEveryStart [
 		equals: (GtLEpiceaLogAccess stringFromReference: aFirstLog headReference).
 	aSecondLog := GtLFakeEpiceaLogAccess new.
 	aSecondRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: aSecondLog;
 					yourself).
 	aSecondRun vmSessionId: 'vm-session-2'.
 	aSecondRun runOnce.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
 	self assert: aSecondLog applied size equals: 3.
 	self assert: (aFile reportFileIn: 'vm-session-2') exists.
 	self
@@ -229,8 +244,9 @@ GtLOwnWorkReplaySessionExamples >> sessionDirectoryReplaying: theEntries [
 			ensureCreateDirectory.
 	aDescriptor := GtLAgentImagePackageExamples new descriptor.
 	aDescriptor spec startupSteps add: GtLApplySentChangesAction new.
-	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: aDescriptor asDictionary.
+	GtLCanonicalJson
+		write: aDescriptor asDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
 	aFile := GtLEpiceaChangesFile on: aDirectory / 'changes' / 'unsaved-1.ombu'.
 	aFile write: theEntries.
 	(GtLSentChanges in: aDirectory)
@@ -241,31 +257,16 @@ GtLOwnWorkReplaySessionExamples >> sessionDirectoryReplaying: theEntries [
 ]
 
 { #category : 'examples' }
-GtLOwnWorkReplaySessionExamples >> startupRunOn: aDirectory held: aHeldChanges vmSession: anId [
-	| aRun |
-	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
-			environment: (GtLFakeAgentImageEnvironment new
-					epiceaLogAccess: GtLFakeEpiceaLogAccess new;
-					heldChanges: aHeldChanges;
-					yourself).
-	aRun vmSessionId: anId.
-	aRun runOnce.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
-	^ aRun
-]
-
-{ #category : 'examples' }
 GtLOwnWorkReplaySessionExamples >> startupWithoutAnEpiceaLogSaysThatItRecordedNoBaseline [
 	"An image without an Epicea log has no head to record: the start is still ready, and the replay step's row in the startup status and the startup's log say that this VM session has no baseline."
 
 	<gtExample>
-	<return: #GtLStartupRun>
+	<return: #GtLAgentImageStartup>
 	<gtLRequirement: 'agent-workbench/client-10.1 a start whose Epicea baseline cannot be recorded is still ready, and its startup status and log say so'>
 	| aDirectory aRun aStatus aRow |
 	aDirectory := self sessionDirectoryReplaying: #().
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: (GtLFakeEpiceaLogAccess new
 							beOff;
@@ -273,7 +274,7 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutAnEpiceaLogSaysThatItRecordedNo
 					yourself).
 	aRun vmSessionId: 'vm-session-1'.
 	aRun runOnce.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self assert: (GtLEpiceaBaseline allIn: aDirectory) isEmpty.
 	aRow := aStatus steps
@@ -298,12 +299,12 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutSentChangesRecordsTheOwnWorkBas
 				noneSatisfy: [ :each | each appliesSentChanges ]).
 	aLog := self epiceaLogWithThreeChanges.
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: aLog;
 					yourself).
 	aRun runOnce.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
 	theBaselines := GtLEpiceaBaseline allIn: aDirectory.
 	self
 		assert: (theBaselines collect: [ :each | each vmSessionId ]) asArray
@@ -317,20 +318,21 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutSentChangesRecordsTheOwnWorkBas
 { #category : 'examples' }
 GtLOwnWorkReplaySessionExamples >> startupWithoutSentChangesUsesTheDefaultImageEnvironment [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-10.1 live check: a real startup run has no image environment set; recording the Epicea baseline uses its default image environment (the image''s own Epicea log) and never fails the startup'>
+	<gtLRequirement: 'agent-workbench/client-10.1 live check: a real startup has no image environment set; recording the Epicea baseline uses its default image environment (the image''s own Epicea log) and never fails the startup'>
 	| aDescriptor aDirectory aRun |
 	aDescriptor := GtLAgentImagePackageExamples new descriptor.
 	aDescriptor spec startupSteps removeAll.
 	aDirectory := (FileSystem memory / 'sessions' / 'no-steps')
 			ensureCreateDirectory.
-	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: aDescriptor asDictionary.
+	GtLCanonicalJson
+		write: aDescriptor asDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: nil.
 	aRun runOnce.
 	self assert: aRun imageEnvironment class equals: GtLAgentImageEnvironment.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
 	self assert: (GtLEpiceaBaseline allIn: aDirectory) size equals: 1.
 	^ aRun
 ]
@@ -340,7 +342,7 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutTheReplayStepSaysThatItRecorded
 	"Without the replay step the startup records the baseline itself, before its steps run: on an image without an Epicea log the start is still ready, and a row of its own, the first of the startup status, says that this VM session has no baseline."
 
 	<gtExample>
-	<return: #GtLImageStatus>
+	<return: #GtLStartupStatus>
 	<gtLRequirement: 'agent-workbench/client-10.1 a start without the replay step whose Epicea baseline cannot be recorded is still ready, and its startup status says so'>
 	| aDirectory aRun aStatus aRow |
 	aDirectory := GtLAgentImagePackageExamples new descriptorDirectory.
@@ -348,7 +350,7 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutTheReplayStepSaysThatItRecorded
 		assert: ((GtLWorkSessionDescriptor readFromDirectory: aDirectory) spec startupSteps
 				noneSatisfy: [ :each | each appliesSentChanges ]).
 	aRun := GtLAgentImagePackageExamples new
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
 					epiceaLogAccess: (GtLFakeEpiceaLogAccess new
 							beOff;
@@ -356,11 +358,11 @@ GtLOwnWorkReplaySessionExamples >> startupWithoutTheReplayStepSaysThatItRecorded
 					yourself).
 	aRun vmSessionId: 'vm-session-1'.
 	aRun runOnce.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self assert: (GtLEpiceaBaseline allIn: aDirectory) isEmpty.
 	aRow := aStatus steps
-			detect: [ :each | (each at: 'label') = GtLStartupRun baselineLabel ].
+			detect: [ :each | (each at: 'label') = GtLAgentImageStartup baselineLabel ].
 	self assert: aStatus steps first equals: aRow.
 	self assert: (aRow at: 'fatal') not.
 	self

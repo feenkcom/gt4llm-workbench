@@ -1,7 +1,7 @@
 "
 I am the end of an agent image that ended while no operation stopped it, with what it left behind.
 
-The monitor makes me once per image process ({{gtMethod:GtLImageController>>#noteCrashAt:after:}}). I keep the crash reports the image or the VM wrote into the session folder since that image started (`PharoDebug.log`, `crash.dmp`), each with the first line of its last entry, and the last lines of the image's log; my Crash view shows them. When the work session's last operation was interrupted (its workbench image ended or restarted while it ran), my reason names that operation, since it may have stopped the image.
+The monitor makes me once per image process ({{gtMethod:GtLWorkSessionImageController>>#noteCrashAt:after:}}). I keep the crash reports the image or the VM wrote into the session folder since that image started (`PharoDebug.log`, `crash.dmp`), each with the first line of its last entry, and the last lines of the image's log; my Crash view shows them. When the work session's last operation was interrupted (its workbench image ended or restarted while it ran), my reason names that operation, since it may have stopped the image.
 
 The Stopped row shows my reason until the next start, and the journal keeps it as a crash line. An image that quit by itself is a {{gtClass:GtLImageQuit}}, not a crash.
 "

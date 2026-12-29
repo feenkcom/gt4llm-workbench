@@ -72,7 +72,7 @@ GtLWorkbenchLinkExamples >> aCopyThatFailedBeforeItLinkedLeavesItsSourceFree [
 		inProgress: 'copyInstallation.copyEntries'
 		operation: 'a cut copy')
 		writeIn: aFirst installation directory
-		on: aWorkbench environment host.
+		on: aWorkbench system host.
 	aCreate := aWorkbench
 			create: (theCopies copyRequestIn: aWorkbench from: aFirst installation directory).
 	theFacts := OrderedCollection new.

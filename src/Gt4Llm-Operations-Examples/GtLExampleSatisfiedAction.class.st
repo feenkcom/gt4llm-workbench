@@ -17,8 +17,8 @@ GtLExampleSatisfiedAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLExampleSatisfiedAction >> checkIn: aStep [
-	^ GtLCheck satisfied: 'already so'
+GtLExampleSatisfiedAction >> checkIn: aContext [
+	^ GtLCheckResult satisfied: 'already so'
 ]
 
 { #category : 'accessing' }
@@ -27,6 +27,6 @@ GtLExampleSatisfiedAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleSatisfiedAction >> performIn: aStep [
+GtLExampleSatisfiedAction >> performIn: aContext [
 	^ self error: 'never performed'
 ]

@@ -1,7 +1,7 @@
 "
 I am how full the context window of a work session's current conversation is: the tokens used, the size of the window, and where these numbers come from.
 
-{{gtMethod:GtLWorkSession>>#contextUsage}} makes me from the first source that has the numbers:
+{{gtMethod:GtLWorkSessionAgent>>#contextUsage}} makes me from the first source that has the numbers:
 - the ACP session, which reports them exactly;
 - the transcript, when it reports the window too (Codex);
 - an estimate by the agent kind from the transcript's latest context size and the window the run's settings give for the model ({{gtMethod:GtLAgentKind>>#estimatedContextUsageOf:settings:}}, Claude Code).

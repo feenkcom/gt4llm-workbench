@@ -1,7 +1,7 @@
 "
 I am the marker file of a folder that an action of the marker rule created.
 
-The marker rule ({{gtClass:GtLMarkedFolderAction}}) lets an action make a folder, look at it again after a crash and undo it, without ever touching a folder it did not make. I am the file .folder-marker.json in the folder: the key of the action that made it ({{gtMethod:GtLAction>>#key}}), the operation that wrote me, and my state ({{gtMethod:GtLFolderMarker>>#state}}): inProgress while the folder is filled, complete once it is whole, deleting once its delete started. {{gtMethod:GtLFolderMarker class>>#in:on:}} reads the marker of a folder, or nil when it holds none.
+The marker rule ({{gtClass:GtLMarkedFolderAction}}) lets an action make a folder, look at it again after a crash and undo it, without ever touching a folder it did not make. I am the file .folder-marker.json in the folder: the key of the action that made it ({{gtMethod:GtLAction>>#key}}), the operation that wrote me, and my state ({{gtMethod:GtLFolderMarker>>#state}}): inProgress while the folder is filled, complete once it is whole, deleting once its delete started. {{gtMethod:GtLFolderMarker class>>#in:on:}} reads the marker of a folder, or nil when it holds none. My file has a format, a record ({{gtMethod:GtLFolderMarker class>>#jsonFormat}}): a marker of a newer format is no marker for this code, so its folder counts as unmarked and is neither deleted nor overwritten.
 
 {{gtMethod:GtLFolderMarker>>#deleteFolder:on:}} is the one delete of the rule: I am written as deleting first, then every other entry goes, and I go last, so a delete that stops half way leaves a folder that says so, which the next run or Undo finishes. A folder that cannot be marked is not deleted; on a volume too full for an atomic write I am written in place. Links are removed as links.
 "
@@ -47,14 +47,20 @@ GtLFolderMarker class >> fileName [
 
 { #category : 'instance creation' }
 GtLFolderMarker class >> in: aFolder on: aHost [
-	"The marker aFolder holds, read from its file, or nil when it holds none."
+	"The marker aFolder holds, read from its file through my format, or nil when it holds none or one of a newer format."
 
 	^ (aHost readJson: aFolder / self fileName)
-		ifNotNil: [ :aRecord | 
-			self
-				key: (aRecord at: 'key' ifAbsent: [ nil ])
-				operation: (aRecord at: 'operation' ifAbsent: [ nil ])
-				state: (aRecord at: 'state' ifAbsent: [ nil ]) ]
+		ifNotNil: [ :aDictionary | 
+			| aReading |
+			aReading := self jsonFormat read: aDictionary.
+			aReading isNewer
+				ifTrue: [ nil ]
+				ifFalse: [ | aRecord |
+					aRecord := aReading dictionary.
+					self
+						key: (aRecord at: 'key' ifAbsent: [ nil ])
+						operation: (aRecord at: 'operation' ifAbsent: [ nil ])
+						state: (aRecord at: 'state' ifAbsent: [ nil ]) ] ]
 ]
 
 { #category : 'instance creation' }
@@ -67,6 +73,14 @@ GtLFolderMarker class >> inProgress: aKey operation: anOperationId [
 		state: 'inProgress'
 ]
 
+{ #category : 'accessing' }
+GtLFolderMarker class >> jsonFormat [
+	"Rewritten only by the action that made its folder; a marker of a newer format is left out, so its folder counts as unmarked and is never deleted."
+
+	<gtLJsonFormat: #record>
+	^ GtLFileFormat named: self fileName version: 1
+]
+
 { #category : 'instance creation' }
 GtLFolderMarker class >> key: aKey operation: anOperationId state: aState [
 	^ self new
@@ -75,13 +89,14 @@ GtLFolderMarker class >> key: aKey operation: anOperationId state: aState [
 		state: aState
 ]
 
-{ #category : 'converting' }
+{ #category : 'accessing' }
 GtLFolderMarker >> asRecord [
-	^ OrderedDictionary new
-		at: 'key' put: key;
-		at: 'operation' put: operationId;
-		at: 'state' put: state;
-		yourself
+	^ self class jsonFormat
+		versioned: (OrderedDictionary new
+				at: 'key' put: key;
+				at: 'operation' put: operationId;
+				at: 'state' put: state;
+				yourself)
 ]
 
 { #category : 'deleting' }
@@ -106,6 +121,22 @@ GtLFolderMarker >> deleteFolder: aFolder on: aHost [
 				ifFalse: [ theDeletions add: (aHost deleteTree: aFolder / aName) ] ].
 	theDeletions add: (aHost deleteTree: aFolder).
 	^ theDeletions asArray
+]
+
+{ #category : 'views' }
+GtLFolderMarker >> gtMarkerFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Marker';
+		priority: 10;
+		items: [ {'State' -> (state asString , ': ' , self stateMeaning).
+				'Made by' -> (key asString , ', the only action that may delete the folder').
+				'Operation' -> operationId asString.
+				'File' -> self class fileName} ];
+		column: 'Name'
+			text: [ :each | each key ]
+			width: 100;
+		column: 'Value' text: [ :each | each value ]
 ]
 
 { #category : 'testing' }
@@ -156,6 +187,14 @@ GtLFolderMarker >> state [
 	"inProgress, complete once the folder is whole, or deleting once its delete started."
 
 	^ state
+]
+
+{ #category : 'accessing' }
+GtLFolderMarker >> stateMeaning [
+	self isComplete ifTrue: [ ^ 'the folder is whole' ].
+	self isDeleting
+		ifTrue: [ ^ 'its delete started; the next run or Undo finishes it' ].
+	^ 'the folder is being filled; after a crash the next run or Undo deletes it'
 ]
 
 { #category : 'writing' }

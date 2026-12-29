@@ -46,7 +46,7 @@ GtLWorkSessionCreatePlan >> gtPlanFor: aView [
 	^ aView forward
 		title: 'Plan';
 		priority: 10;
-		question: 'Which steps will Create run, in which order, which only check, and after which one is a session left behind?';
+		question: 'Which steps will Create run, in which order, which only check, and after which one is a work session left behind?';
 		object: [ operation ];
 		view: #gtPlanFor:
 ]
@@ -72,7 +72,7 @@ GtLWorkSessionCreatePlan >> gtRunActionFor: anAction [
 	^ anAction button
 		icon: BrGlamorousVectorIcons play;
 		label: 'Run';
-		tooltip: 'Create the work session: submit the operation shown, as it is, and open the session';
+		tooltip: 'Create the work session: submit the operation shown, as it is, and open the work session';
 		id: #'run-create-plan';
 		priority: 1;
 		action: [ :aButton | 
@@ -158,7 +158,10 @@ GtLWorkSessionCreatePlan >> run [
 	"Refused as stale when the request changed after the plan: Run submits only what the plan shows."
 
 	self isStale
-		ifTrue: [ operation refuseUnsubmitted: self staleReason.
+		ifTrue: [ operation
+				endRefused: self staleReason
+				by: (operation admissionRuleNamed: GtLOperationAdmission planRefusalRuleName)
+				journaled: false.
 			^ operation ].
 	^ GtLOperationRequester
 		value: 'create plan'

@@ -1,20 +1,19 @@
 "
 I am the Timeline view of a work session: what happened in it over time, drawn on one time axis.
 
-I draw a {{gtClass:GtLWorkSessionTimeline}}: its time span, a legend of the kinds of bars, the ticks of the axis, and one {{gtClass:GtLTimelineLaneElement}} per lane (per conversation: the conversation, each run, its turns, its tool calls, each sub-agent) in a list, so that many lanes stay fast. Built with {{gtMethod:GtLTimelineElement>>#workSession:}} (the work session's Timeline view) I follow the work session and build the timeline again only when what the lanes show changed: the runs and how they ended, the turns, the last turn's tool calls and whether the agent still works on it. Built with {{gtMethod:GtLTimelineElement>>#timeline:}} (the Timeline view of a timeline) I show that timeline only.
+I draw a {{gtClass:GtLWorkSessionTimeline}}: its time span, a legend of the kinds of bars, the ticks of the axis, and one {{gtClass:GtLTimelineLaneElement}} per lane (per conversation: the conversation, each run, its turns, its tool calls, each subagent) in a list, so that many lanes stay fast. Built with {{gtMethod:GtLTimelineElement>>#workSession:}} (the work session's Timeline view) I follow the work session and build the timeline again only when what the lanes show changed: the runs and how they ended, the turns, the last turn's tool calls and whether the agent still works on it. Built with {{gtMethod:GtLTimelineElement>>#timeline:}} (the Timeline view of a timeline) I show that timeline only.
 "
 Class {
 	#name : 'GtLTimelineElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'timeline',
 		'list',
 		'axis',
 		'ticks',
-		'shownSignature'
+		'shownSignature',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -24,13 +23,13 @@ Class {
 { #category : 'initialization' }
 GtLTimelineElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateTimeline.
 	self
 		matchParent;
 		padding: (BlInsets all: 8);
 		cellSpacing: 6.
 	axis := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new foreground: Color gray);
+			aptitude: GtLTextStyles greyLabelAptitude;
 			id: #timelineAxis.
 	ticks := BlElement new
 			size: GtLTimelineLaneElement trackWidth @ 16;
@@ -64,18 +63,14 @@ GtLTimelineElement >> newLegend [
 									size: 10 @ 10;
 									background: aKind color.
 								BrLabel new
-									aptitude: (BrGlamorousLabelAptitude new
-											fontSize: 10;
-											foreground: Color gray);
+									aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 10);
 									text: aKind name} ])
 ]
 
 { #category : 'instance creation' }
 GtLTimelineElement >> newTick: aFractionAndText [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new
-				fontSize: 10;
-				foreground: Color gray);
+		aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 10);
 		text: '|' , aFractionAndText value;
 		relocate: (aFractionAndText key * GtLTimelineLaneElement trackWidth) rounded @ 0;
 		id: #timelineTick
@@ -87,7 +82,7 @@ GtLTimelineElement >> signatureOf: aWorkSession [
 
 	| aWorkingTurn |
 	aWorkingTurn := aWorkSession chat workingTurn.
-	^ aWorkSession conversations asArray
+	^ aWorkSession agent conversations asArray
 		collect: [ :each | 
 			each transcript
 				critical: [ | theTurns |
@@ -119,7 +114,7 @@ GtLTimelineElement >> timeline: aTimeline [
 ]
 
 { #category : 'updating' }
-GtLTimelineElement >> updateFor: theAspects [
+GtLTimelineElement >> updateTimeline [
 	"Builds the timeline again only when what it shows changed."
 
 	| aSignature |
@@ -132,7 +127,7 @@ GtLTimelineElement >> updateFor: theAspects [
 { #category : 'accessing' }
 GtLTimelineElement >> workSession: aWorkSession [
 	workSession := aWorkSession.
-	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	updater follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	shownSignature := self signatureOf: aWorkSession.
 	self timeline: (GtLWorkSessionTimeline of: aWorkSession)
 ]

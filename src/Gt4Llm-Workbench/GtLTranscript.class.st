@@ -7,7 +7,7 @@ Rules:
 - A Chat reads my turns in another process, under my lock ({{gtMethod:GtLTranscript>>#critical:}}). Each chunk is read and decoded outside the lock and only applied under it, so a Chat waits for one apply at most. Reads run one at a time, and I refuse a read from a process that holds my lock.
 - After the workbench image restarts, the snapshot it persisted (the activity key of session.json) stands for my activity until I have read the file to its end ({{gtMethod:GtLTranscript>>#isCatchingUp}}). A file that is gone never catches up, so its snapshot stays.
 - Another file is another transcript: a conversation replaces me whole, never only my file.
-- Some facts need the whole file and the sub-agents' files: the turns a rewind or a retry left off the latest branch, the content of a sub-agent, and the tokens with sub-agents. I read these through gt4llm's stored session of my file, only when a view asks and never on a monitor tick. This works for Claude Code only ({{gtMethod:GtLTranscript>>#storedSession}}): Codex or a third format has none of these facts, and its turns, tool calls and tokens come from its entries alone.
+- Some facts need the whole file and the subagents' files (the turns a rewind or a retry left off the latest branch, a subagent's content, the tokens with subagents): I read them through gt4llm's stored session of my file ({{gtMethod:GtLTranscript>>#storedSession}}, {{gtMethod:GtLAgentKind>>#storedSessionOn:}}), only when a view asks, never on a monitor tick. Only Claude Code has one; for another format these facts come from its entries alone.
 "
 Class {
 	#name : 'GtLTranscript',
@@ -25,7 +25,8 @@ Class {
 		'appliedOffset',
 		'holder',
 		'storedSession',
-		'branchMarks'
+		'branchMarks',
+		'agentKind'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -209,6 +210,7 @@ GtLTranscript >> readAmountText [
 GtLTranscript >> readOnceWith: anAgentKind maxChunks: aCount [
 	| aChunks isRead isRestart |
 	file ifNil: [ ^ false ].
+	anAgentKind ifNotNil: [ agentKind := anAgentKind ].
 	reader
 		ifNil: [ self
 				reader: (anAgentKind
@@ -266,9 +268,7 @@ GtLTranscript >> reader: anEntryReader [
 	"The entry reader of my file, before the first read: readWith:maxChunks: makes the agent kind's; a caller may give its own, such as one with small chunks."
 
 	reader := anEntryReader.
-	builder := (GtLAgentActivityBuilder
-			on: builder activity
-			format: anEntryReader formatName)
+	builder := (GtLAgentActivityBuilder on: builder activity)
 			transcript: self;
 			yourself
 ]
@@ -299,8 +299,7 @@ GtLTranscript >> setFile: aFileOrNil [
 	builder := (GtLAgentActivityBuilder
 			on: (GtLAgentActivity new
 					transcript: self;
-					yourself)
-			format: #claudeCode)
+					yourself))
 			transcript: self;
 			yourself.
 	access := Mutex new.
@@ -328,17 +327,18 @@ GtLTranscript >> snapshotToWrite [
 	^ reader ifNotNil: [ self activity snapshot ]
 ]
 
-{ #category : 'sub-agents' }
+{ #category : 'subagents' }
 GtLTranscript >> storedSession [
-	"gt4llm's stored session of my file (a GtLClaudeCodeStoredSession, made from the file without reading a store), taken when a view needs what only the whole file and its sub-agents' files tell: the latest branch, a sub-agent's content, the tokens with sub-agents. Nil without a file, and for another format than Claude Code's."
+	"gt4llm's stored session of my file, made by the agent kind I am read with (GtLAgentKind>>#storedSessionOn:), Claude Code's before a read, as the entry reader: a GtLClaudeCodeStoredSession, made from the file without reading a store, taken when a view needs what only the whole file and its subagents' files tell: the latest branch, a subagent's content, the tokens with subagents. Nil without a file, and for an agent kind without one. Only the one of my agent kind is kept, so a view that asks before my first read (a work session read back at a restart) never keeps Claude Code's for a Codex rollout."
 
-	(file isNil or: [ builder format ~= #claudeCode ]) ifTrue: [ ^ nil ].
-	^ storedSession ifNil: [ storedSession := GtLClaudeCodeStoredSession on: file ]
+	file ifNil: [ ^ nil ].
+	agentKind ifNil: [ ^ GtLClaudeCodeStoredSession on: file ].
+	^ storedSession ifNil: [ storedSession := agentKind storedSessionOn: file ]
 ]
 
-{ #category : 'sub-agents' }
+{ #category : 'subagents' }
 GtLTranscript >> subagentCallsWithoutSidecar [
-	"The sub-agent calls whose file is gone (Claude Code deletes them after its cleanup period): their tokens are not in tokensByModelWithSubagents."
+	"The subagent calls whose file is gone (Claude Code deletes them after its cleanup period): their tokens are not in tokensByModelWithSubagents."
 
 	^ self storedSession
 		ifNil: [ #() ]
@@ -347,7 +347,7 @@ GtLTranscript >> subagentCallsWithoutSidecar [
 
 { #category : 'accessing' }
 GtLTranscript >> subagentEntriesByAgentOfCall: aToolUseId [
-	"subagentEntriesOfCall: with the sub-agent that wrote each entry: its file (gt4llm's GtLClaudeCodeSubagentSession) -> the entry, and nil -> the entry for an inline side chain, which names no file."
+	"subagentEntriesOfCall: with the subagent that wrote each entry: its file (gt4llm's GtLClaudeCodeSubagentSession) -> the entry, and nil -> the entry for an inline side chain, which names no file."
 
 	| theSessions |
 	theSessions := self subagentSessionsOfCall: aToolUseId.
@@ -357,9 +357,9 @@ GtLTranscript >> subagentEntriesByAgentOfCall: aToolUseId [
 	^ (self subagentEntriesOfCall: aToolUseId) collect: [ :each | nil -> each ]
 ]
 
-{ #category : 'sub-agents' }
+{ #category : 'subagents' }
 GtLTranscript >> subagentEntriesOfCall: aToolUseId [
-	"What the sub-agents of a call did: the entries of their own files, else of its inline side chain in my file (older Claude Code); empty when neither is there. Both are shown as a plain view of a conversation shows them (gt4llm's GtLSessionEntries>>#isConversationEntry:)."
+	"What the subagents of a call did: the entries of their own files, else of its inline side chain in my file (older Claude Code); empty when neither is there. Both are shown as a plain view of a conversation shows them (gt4llm's GtLSessionEntries>>#isConversationEntry:)."
 
 	| theSessions |
 	theSessions := self subagentSessionsOfCall: aToolUseId.
@@ -374,9 +374,9 @@ GtLTranscript >> subagentEntriesOfCall: aToolUseId [
 				select: [ :each | anEntries isConversationEntry: each ] ]
 ]
 
-{ #category : 'sub-agents' }
+{ #category : 'subagents' }
 GtLTranscript >> subagentSessionsOfCall: aToolUseId [
-	"The files of the sub-agent a call started (one for an Agent call, a workflow's several), empty when there are none."
+	"The files of the subagent a call started (one for an Agent call, a workflow's several), empty when there are none."
 
 	^ self storedSession
 		ifNil: [ #() ]
@@ -392,9 +392,9 @@ GtLTranscript >> title [
 		ifFalse: [ self activity title ]
 ]
 
-{ #category : 'sub-agents' }
+{ #category : 'subagents' }
 GtLTranscript >> tokensByModelWithSubagents [
-	"The tokens of the conversation with its sub-agents, per model, as Claude Code's session totals count them: the main conversation's requests, its inline side chains and every sub-agent file's own requests, nested ones too, each request once. Nil for another format than Claude Code's."
+	"The tokens of the conversation with its subagents, per model, as Claude Code's session totals count them: the main conversation's requests, its inline side chains and every subagent file's own requests, nested ones too, each request once. Nil for another format than Claude Code's."
 
 	^ self storedSession
 		ifNotNil: [ :aSession | aSession tokenCountsByModelWithSubagents ]

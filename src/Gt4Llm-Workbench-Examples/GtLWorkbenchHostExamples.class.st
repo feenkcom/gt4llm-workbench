@@ -1,10 +1,10 @@
 "
-I test that everything the workbench runs or writes for the operating system goes through the host of its environment ({{gtClass:GtLHost}}).
+I test that everything the workbench runs or writes for the operating system goes through the host of its system ({{gtClass:GtLHost}}).
 
 The host is a seam: an example puts a fake operating system in its place.
 
 Most examples run on a client-shaped host that is not POSIX ({{gtClass:GtLExampleOtherHost}}), so that whatever still assumes macOS or Linux shows. They cover:
-- a client gives the host through the workbench's environment, and to an agent image with {{gtMethod:GtLHost class>>#current:}}; without one it is the POSIX host of the VM ({{gtMethod:GtLWorkbenchHostExamples>>#clientSetsTheHostOfTheImage}})
+- a client gives the host through the workbench system, and to an agent image with {{gtMethod:GtLHost class>>#current:}}; without one it is the POSIX host of the VM ({{gtMethod:GtLWorkbenchHostExamples>>#clientSetsTheHostOfTheImage}})
 - Create and a Claude launch on another host write the wrapper, the environment file, the hooks and the command line in that host's shell, and run no `/bin/` command ({{gtMethod:GtLWorkbenchHostExamples>>#createAndLaunchOnAnotherHostWriteNoPosixScript}})
 - they open the host's terminal, and the workbench agent does the same
 - the macOS Terminal script quotes the wrapper's path and the window's title, so a quote or a backslash in them cannot break it ({{gtMethod:GtLWorkbenchHostExamples>>#macTerminalScriptQuotesThePathAndTheTitle}})
@@ -28,25 +28,25 @@ Class {
 { #category : 'examples' }
 GtLWorkbenchHostExamples >> clientSetsTheHostOfTheImage [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 the host is a seam: a client gives the workbench image its host through the workbench''s environment and an agent image through GtLHost class>>current: which its startup run takes; without one, the host is the one of the VM, macOS or Linux, and never POSIX by default'>
+	<gtLRequirement: 'agent-workbench/request-9.7 the host is a seam: a client gives the workbench image its host through the workbench''s environment and an agent image through GtLHost class>>current: which its startup takes; without one, the host is the one of the VM, macOS or Linux, and never POSIX by default'>
 	| aHost anEnvironment |
 	self
 		assert: (GtLHost forOSPlatform: OSPlatform current) class
 		equals: GtLHost current class.
 	self assert: (GtLHost current isKindOf: GtLPosixHost).
 	self
-		assert: GtLWorkbenchEnvironment new host class
+		assert: GtLWorkbenchSystem new host class
 		equals: GtLHost current class.
 	aHost := GtLExampleOtherHost new.
-	anEnvironment := GtLWorkbenchEnvironment new
+	anEnvironment := GtLWorkbenchSystem new
 			host: aHost;
 			yourself.
 	self assert: anEnvironment host == aHost.
 	self
 		withHost: aHost
-		do: [ self assert: GtLStartupRun new host == aHost.
-			self assert: GtLWorkbenchEnvironment new host == aHost ].
-	self assert: (GtLStartupRun new host isKindOf: GtLPosixHost).
+		do: [ self assert: GtLAgentImageStartup new host == aHost.
+			self assert: GtLWorkbenchSystem new host == aHost ].
+	self assert: (GtLAgentImageStartup new host isKindOf: GtLPosixHost).
 	^ aHost
 ]
 
@@ -62,7 +62,7 @@ GtLWorkbenchHostExamples >> createAndLaunchOnAnotherHostWriteNoPosixScript [
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
 	self assert: aWorkSession status agentState equals: #working.
-	theCommands := aWorkbench environment host processes commands.
+	theCommands := aWorkbench system host processes commands.
 	self
 		assert: (theCommands
 				noneSatisfy: [ :each | 
@@ -70,18 +70,19 @@ GtLWorkbenchHostExamples >> createAndLaunchOnAnotherHostWriteNoPosixScript [
 						anySatisfy: [ :aWord | aWord includesSubstring: '/bin/' ] ]).
 	self assert: theCommands last executable equals: 'pwsh'.
 	self
-		assert: (aWorkSession fileNamed: 'launch-' , aWorkSession currentRun launchId , '.ps1')
+		assert: (aWorkSession
+				fileNamed: 'launch-' , aWorkSession agent currentRun launchId , '.ps1')
 				exists.
 	self assert: (self posixTextsIn: aWorkbench) isEmpty.
-	aHook := ((GtLAtomicFile
-			on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-			readJson at: 'hooks') anyOne first.
+	aHook := ((GtLCanonicalJson
+			readFile: aWorkSession agentFolder directory / '.claude' / 'settings.json')
+			at: 'hooks') anyOne first.
 	self
 		assert: (((aHook at: 'hooks') first at: 'command') beginsWith: 'gtl-hook "').
 	self
-		assert: (((GtLAtomicFile on: aWorkSession agentHome / '.claude.json') readJson
+		assert: (((GtLCanonicalJson readFile: aWorkSession agentHome / '.claude.json')
 				at: 'projects')
-				includesKey: (aHost agents claudeTrustKeyFor: aWorkSession agentFolder directory)).
+				includesKey: (aHost nativePathOf: aWorkSession agentFolder directory)).
 	self
 		assert: ((aWorkSession fileNamed: 'startup.st') contents
 				includesSubstring: 'put: ' , GtLExampleOtherProcesses processId printString , ';').
@@ -90,7 +91,8 @@ GtLWorkbenchHostExamples >> createAndLaunchOnAnotherHostWriteNoPosixScript [
 				includesSubstring: (aHost nativePathOf: (aWorkSession fileNamed: 'session.json')) printString).
 	self assert: ((aHost nativePathOf: aWorkSession directory) beginsWith: 'C:\').
 	self
-		assert: (((aWorkbench environment host processes processesOfKind: #image) collect: [ :each | each command executable ])
+		assert: (((aWorkbench system host processes processesOfKind: #image)
+				collect: [ :each | each command executable ])
 				allSatisfy: [ :each | each beginsWith: 'C:\' ]).
 	^ aWorkSession
 ]
@@ -137,7 +139,7 @@ GtLWorkbenchHostExamples >> downloadsAreNamedByTheHost [
 { #category : 'examples' }
 GtLWorkbenchHostExamples >> everyIdOfTheCurrentProcessComesFromTheHost [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 the workbench asks its host for the id and start time of the current process: the image its operations name in their started lines (once, when its operation environment is made), the owner of a single-flight lock, the copy check that leaves this image out, and the identity the startup run of an agent image records; a Create asks none'>
+	<gtLRequirement: 'agent-workbench/request-9.7 the workbench asks its host for the id and start time of the current process: the image its operations name in their started lines (once, when its operation environment is made), the owner of a make-once lock, the copy check that leaves this image out, and the identity the startup of an agent image records; a Create asks none'>
 	| aHost aWorkbench aFlight anOperation aWorkSession aRun |
 	aHost := GtLExampleOtherHost new.
 	aWorkbench := self workbenchOn: aHost.
@@ -145,8 +147,9 @@ GtLWorkbenchHostExamples >> everyIdOfTheCurrentProcessComesFromTheHost [
 		assert: (aWorkbench operationEnvironment imageRecord at: 'pid')
 		equals: GtLExampleOtherProcesses processId.
 	self assert: aHost pidQuestions equals: 1.
-	aFlight := aWorkbench
-			singleFlightOn: (GtLOwnedLock on: aWorkbench layout root / 'example.lock')
+	aFlight := GtLMakeOnce
+			lock: (GtLLockFile on: aWorkbench layout root / 'example.lock')
+			host: aHost
 			subject: 'example'.
 	self
 		assert: (aFlight owner at: 'pid')
@@ -167,7 +170,7 @@ GtLWorkbenchHostExamples >> everyIdOfTheCurrentProcessComesFromTheHost [
 	self assert: aHost pidQuestions equals: 3.
 	aRun := self
 			withHost: aHost
-			do: [ GtLStartupRun
+			do: [ GtLAgentImageStartup
 					forDescriptorFile: (aWorkSession
 							fileNamed: GtLWorkSessionDescriptor fileName)
 					portOverrides: Dictionary new
@@ -207,14 +210,14 @@ GtLWorkbenchHostExamples >> posixHostIsTheDefaultAndPinsItsWrapperAndHookCommand
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.7 the POSIX host is the default; its wrapper script and hook command are pinned literally, so that a change of the host seam cannot change what macOS and Linux run'>
 	| aShell aWorkSession aRun aWrapper anEnvironmentFile aSessionPath aFolder |
-	self assert: (GtLWorkbenchEnvironment new host isKindOf: GtLPosixHost).
+	self assert: (GtLWorkbenchSystem new host isKindOf: GtLPosixHost).
 	aShell := GtLHost current shell.
 	self
 		assert: (aShell registryHookCommandFor: 'stop' registry: '/r')
 		equals: '/bin/sh -c ''f="/r/${GTL_WORKBENCH_LAUNCH_ID:-none}.stop.$(date +%s)-$$.json"; mkdir -p "/r"; cat > "$f.tmp" && mv "$f.tmp" "$f"'''.
 	self assert: (aShell quoted: 'it''s') equals: '''it''\''''s'''.
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	aWrapper := aWorkSession fileNamed: 'launch-' , aRun launchId , '.sh'.
 	aSessionPath := aWorkSession directory fullName.
 	aFolder := aWorkSession agentFolder directory fullName.
@@ -246,7 +249,7 @@ GtLWorkbenchHostExamples >> posixHostIsTheDefaultAndPinsItsWrapperAndHookCommand
 						nextPutAll: 'exec '
 								, (aWorkSession spec agentKind
 										commandLineFor: aRun
-										conversation: aWorkSession currentConversation
+										conversation: aWorkSession agent currentConversation
 										in: aWorkSession
 										continuing: false);
 						lf ]).
@@ -258,7 +261,7 @@ GtLWorkbenchHostExamples >> posixTextsIn: aWorkbench [
 	"The files of the workbench's root and private folder that hold a POSIX command or script."
 
 	^ (aWorkbench layout root allChildren
-		, aWorkbench environment privateDirectory allChildren
+		, aWorkbench system privateDirectory allChildren
 		select: [ :each | 
 			each isFile
 				and: [ | aContents |
@@ -320,8 +323,8 @@ GtLWorkbenchHostExamples >> windowsHostRefusesTheActivation [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
-	aWorkbench environment host: GtLHost windows.
+			system: aWorkSession system.
+	aWorkbench system host: GtLHost windows.
 	aRefusal := [ GtLWorkbenchActivation
 			activatedThrough: (GtLWorkbenchActivation
 					workbench: aWorkbench
@@ -343,9 +346,9 @@ GtLWorkbenchHostExamples >> windowsHostRefusesToStartAnImage [
 	<gtLRequirement: 'agent-workbench/request-9.7 an operation that starts an agent image on a host that has not built process identity, detaching and tree termination (Windows) is refused with the host''s reason, and no process is spawned'>
 	| aWorkSession theProcesses aCount aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	theProcesses := aWorkSession environment host processes.
+	theProcesses := aWorkSession system host processes.
 	aCount := theProcesses commands size.
-	aWorkSession environment
+	aWorkSession system
 		host: (GtLFakeHost on: GtLHost windows processes: theProcesses).
 	aStart := aWorkSession startImage.
 	self assert: aStart isRefused.
@@ -373,13 +376,14 @@ GtLWorkbenchHostExamples >> workbenchAgentOnAnotherHostUsesItsShell [
 	| aHost aWorkbench aFolder aSpec aWrapper |
 	aHost := GtLExampleOtherHost new.
 	aWorkbench := self workbenchOn: aHost.
-	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt' / 'Claude-workbench'.
-	aWorkbench workbenchAgentFolder: aFolder.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8349.
+	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt'
+			/ 'Claude-workbench'.
+	aWorkbench changeSettingAt: #workbenchAgentFolder to: aFolder fullName.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8349.
 	aSpec := GtLWorkbenchExamples new fakeProfile template.
-	aSpec
-		agentKind: (GtLExampleWorkbenchAgentKind new
+	aSpec agent
+		kind: (GtLExampleWorkbenchAgentKind new
 				executable: 'example-agent';
 				yourself).
 	aWorkbench
@@ -400,9 +404,9 @@ GtLWorkbenchHostExamples >> workbenchAgentOnAnotherHostUsesItsShell [
 		assert: (#('/bin/' '#!' '$(' 'export ' '''')
 				noneSatisfy: [ :each | aWrapper contents includesSubstring: each ]).
 	self
-		assert: aWorkbench environment host processes commands last executable
+		assert: aWorkbench system host processes commands last executable
 		equals: 'pwsh'.
-	aWorkbench workbenchToolsService stop.
+	aWorkbench workbenchMcpToolsService stop.
 	^ aWrapper contents
 ]
 
@@ -415,14 +419,15 @@ GtLWorkbenchHostExamples >> workbenchAgentOpensInTheMacTerminalTitledWorkbenchAg
 	<gtLRequirement: 'agent-workbench/client-13.1 the workbench agent opens in the macOS Terminal titled Workbench agent; its instructions open with the heading Agent Workbench'>
 	| aWorkbench aFolder aCommand |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt' / 'Claude-workbench'.
-	aWorkbench workbenchAgentFolder: aFolder.
-	aWorkbench workbenchAgent profile template
+	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt'
+			/ 'Claude-workbench'.
+	aWorkbench changeSettingAt: #workbenchAgentFolder to: aFolder fullName.
+	aWorkbench workbenchAgent profile template agent
 		terminalApplication: GtLMacTerminalApplication new.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8349.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8349.
 	[ aWorkbench workbenchAgent open.
-	aCommand := aWorkbench environment host processes commands last.
+	aCommand := aWorkbench system host processes commands last.
 	self assert: aCommand executable equals: '/usr/bin/osascript'.
 	self
 		assert: (aCommand arguments includes: 'set custom title of t to "Workbench agent"').
@@ -430,9 +435,9 @@ GtLWorkbenchHostExamples >> workbenchAgentOpensInTheMacTerminalTitledWorkbenchAg
 		assert: aWorkbench workbenchAgent instructions lines first
 		equals: '# Agent Workbench'.
 	self
-		assert: aWorkbench workbenchToolsService printString
-		equals: 'Workbench tools MCP server http://127.0.0.1:8349/' ]
-		ensure: [ aWorkbench workbenchToolsService stop ].
+		assert: aWorkbench workbenchMcpToolsService printString
+		equals: 'Workbench MCP tools MCP server http://127.0.0.1:8349/' ]
+		ensure: [ aWorkbench workbenchMcpToolsService stop ].
 	^ aCommand
 ]
 

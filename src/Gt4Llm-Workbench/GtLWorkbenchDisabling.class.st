@@ -99,21 +99,20 @@ GtLWorkbenchDisabling >> run [
 
 { #category : 'running' }
 GtLWorkbenchDisabling >> runInBackgroundThen: anEndBlock [
-	"In a process of the workbench's scheduler, which notes any error in me; anEndBlock gets me once I ended."
+	"As background work of the image's workbench (GtLWorkbenchEnablement>>#inBackgroundOfTheExistingWorkbench:named:then:); anEndBlock gets me once I ended. An error of mine is my problem, one of anEndBlock is my problem too."
 
-	| aBlock |
 	state := #running.
-	aBlock := [ [ self run ]
-			on: Error
-			do: [ :anError | 
-				problem := anError messageText asString.
-				state := #failed ].
-		[ anEndBlock cull: self ]
-			on: Error
-			do: [ :anError | problem := 'after disabling: ' , anError messageText asString ] ].
-	(enablement newProcessFor: aBlock named: 'GtL disable the workbench')
-		ifNil: [ aBlock value ]
-		ifNotNil: [ :aProcess | aProcess resume ]
+	enablement
+		inBackgroundOfTheExistingWorkbench: [ [ self run ]
+				on: Error
+				do: [ :anError | 
+					problem := anError messageText asString.
+					state := #failed ] ]
+		named: 'GtL disable the workbench'
+		then: [ :aValue | 
+			[ anEndBlock cull: self ]
+				on: Error
+				do: [ :anError | problem := 'after disabling: ' , anError messageText asString ] ]
 ]
 
 { #category : 'initialization' }

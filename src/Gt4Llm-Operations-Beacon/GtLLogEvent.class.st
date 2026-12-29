@@ -54,6 +54,14 @@ GtLLogEvent >> entries [
 	^ entries ifNil: [ entries := OrderedCollection new ]
 ]
 
+{ #category : 'gt-extensions' }
+GtLLogEvent >> gtViewExecutionTimelineListFor: aView [
+	"Not shown: GT's execution timeline fails on durations below a millisecond, which most of my calls have; my Events view shows the same entries with their durations."
+
+	<gtView>
+	^ aView empty
+]
+
 { #category : 'testing' }
 GtLLogEvent >> isEnded [
 	^ self endSignal notNil

@@ -1,7 +1,7 @@
 "
 I am the step that unpacks an archive into a new folder, under the marker rule.
 
-The files service's unpack command ({{gtMethod:GtLFileService>>#unpackCommandOf:into:}}) runs as a long command of my step: a command that runs apart from the image and writes its exit code into an exit file beside the folder. The marker rule ({{gtClass:GtLMarkedFolderAction}}) makes a cut unpack safe to clean up and do again, and my undo deletes only what I unpacked. A consumer's subclass may find its archive, folder and exit file otherwise (archiveIn:, folderIn:, exitFileIn:).
+The files service's unpack command ({{gtMethod:GtLFileService>>#unpackCommandOf:into:}}) runs as a long command of my step: a command that runs apart from the image and writes its exit code into an exit file beside the folder. The marker rule ({{gtClass:GtLMarkedFolderAction}}) makes a cut unpack safe to clean up and do again, and my undo deletes only what I unpacked. A client's subclass may find its archive, folder and exit file otherwise (archiveIn:, folderIn:, exitFileIn:).
 "
 Class {
 	#name : 'GtLUnpackAction',
@@ -28,8 +28,8 @@ GtLUnpackAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLUnpackAction class >> parameters [
-	^ {GtLParameter named: #archive kind: #location.
-		GtLParameter named: #folder kind: #location}
+	^ {GtLActionParameter named: #archive kind: #location.
+		GtLActionParameter named: #folder kind: #location}
 ]
 
 { #category : 'accessing' }
@@ -38,8 +38,8 @@ GtLUnpackAction class >> unpackTimeout [
 ]
 
 { #category : 'running' }
-GtLUnpackAction >> archiveIn: aStep [
-	^ aStep fileAt: (self at: #archive)
+GtLUnpackAction >> archiveIn: aContext [
+	^ aContext fileAt: (self at: #archive)
 ]
 
 { #category : 'accessing' }
@@ -53,12 +53,12 @@ GtLUnpackAction >> doneText [
 ]
 
 { #category : 'running' }
-GtLUnpackAction >> fill: aFolder in: aStep [
-	aStep
-		runLongOrFail: (aStep host files
-				unpackCommandOf: (self archiveIn: aStep)
+GtLUnpackAction >> fill: aFolder in: aContext [
+	aContext
+		runLongOrFail: (aContext host files
+				unpackCommandOf: (self archiveIn: aContext)
 				into: aFolder)
-		exitCodeFile: (self exitFileIn: aStep)
+		exitCodeFile: (self exitFileIn: aContext)
 		timeout: self class unpackTimeout
 		failure: 'unpacking failed'
 ]

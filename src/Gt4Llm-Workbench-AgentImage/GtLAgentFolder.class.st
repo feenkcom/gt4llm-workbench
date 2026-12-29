@@ -1,12 +1,12 @@
 "
-I am the folder an agent works in, with the manifests that say who configured me and what each writer of me owns.
+I am the folder an agent works in, with the manifests that say what each writer of its configuration owns.
 
-Agent folders are shared by work sessions, edited by users and written by the workbench image and by agent images, so a writer may change only what it wrote. My records say what each writer owns ({{gtClass:GtLAgentFolderRecord}}), kept in the manifest .gtl-workbench.json: {{gtMethod:GtLAgentFolder>>#configuration}} for the configuration of the work sessions on me, {{gtMethod:GtLAgentFolder>>#groupNamed:}} for the workbench image's other writers, and {{gtMethod:GtLAgentFolder>>#imageRecordFor:writer:}} for each writer of each agent image, kept in a second manifest, .gtl-image-configuration.json ({{gtClass:GtLImageAgentFolderRecord}}). Whole files are written with their digest ({{gtMethod:GtLAgentFolder>>#writeOwnedFile:contents:}}); Claude settings files key by key and list element by list element ({{gtMethod:GtLAgentFolder>>#writeSettingsEntries:}}, {{gtClass:GtLClaudeFolderSettings}}), so the keys of the user and of other writers stay.
+Agent folders are shared by work sessions, edited by users and written by the workbench image and by agent images, so a writer may change only what it wrote. Each writer has a record ({{gtClass:GtLAgentFolderRecord}}) in one of my two manifests ({{gtClass:GtLAgentFolderManifest}}): the workbench image's .gtl-workbench.json ({{gtMethod:GtLAgentFolder>>#configuration}}, {{gtMethod:GtLAgentFolder>>#groupNamed:}}) and the agent images' .gtl-image-configuration.json ({{gtMethod:GtLAgentFolder>>#imageRecordFor:writer:}}, {{gtClass:GtLImageAgentFolderRecord}}).
 
 Rules:
-- Every change starts from the manifests on disk ({{gtMethod:GtLAgentFolder>>#updateManifest:}}): a manifest another writer saved since it was read, or one of a newer format, is never written over ({{gtClass:GtLAgentFolderManifest}}).
+- Every change starts from the manifests on disk ({{gtMethod:GtLAgentFolder>>#updateManifest:}}): a manifest another writer saved since it was read, or one of a newer format, is never written over.
 - A file or key the user changed after a writer wrote it is the user's: removing what a writer owns ({{gtMethod:GtLAgentFolder>>#releaseImageRecordsOf:}}) leaves it, and leaves what another record still owns.
-- The backups of the user's configuration, and of a manifest of an older format, are kept next to me ({{gtMethod:GtLAgentFolder>>#backupsDirectory}}), so they survive a Delete that keeps the folder.
+- The backups of the user's configuration are kept next to me ({{gtMethod:GtLAgentFolder>>#backupsDirectory}}), so they survive a Delete that keeps the folder.
 
 I am in the agent-image package so that the agent image writes with the same rules; what needs a work session is added by the workbench image as extension methods. My views show what changed, the Claude settings keys each writer owns, and the manifest.
 "
@@ -15,7 +15,6 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'directory',
-		'manifestBackupFile',
 		'workbenchManifest',
 		'imageManifest'
 	],
@@ -32,10 +31,7 @@ GtLAgentFolder class >> directory: aDirectory [
 { #category : 'manifest' }
 GtLAgentFolder class >> jsonFormat [
 	<gtLJsonFormat: #durable>
-	^ GtLFileFormat
-		named: '.gtl-workbench.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: '.gtl-workbench.json' version: 1
 ]
 
 { #category : 'manifest' }
@@ -249,12 +245,10 @@ GtLAgentFolder >> imageManifest [
 	"The agent image's manifest, with one record per work session and writer (GtLImageAgentFolderRecord)."
 
 	^ imageManifest
-		ifNil: [ imageManifest := (GtLAgentFolderManifest
+		ifNil: [ imageManifest := GtLAgentFolderManifest
 					file: directory / GtLImageAgentFolderRecord fileName
 					format: GtLImageAgentFolderRecord jsonFormat
-					sections: #('records'))
-					backupFile: self backupsDirectory / 'format-migration' / GtLImageAgentFolderRecord fileName;
-					yourself ]
+					sections: #('records') ]
 ]
 
 { #category : 'records' }
@@ -315,19 +309,6 @@ GtLAgentFolder >> manifest [
 ]
 
 { #category : 'manifest' }
-GtLAgentFolder >> manifestBackupFile [
-	"With the folder's configuration backups unless the work session names a place under the workbench root."
-
-	^ manifestBackupFile
-		ifNil: [ self backupsDirectory / 'format-migration' / self manifestFile basename ]
-]
-
-{ #category : 'manifest' }
-GtLAgentFolder >> manifestBackupFile: aFile [
-	manifestBackupFile := aFile
-]
-
-{ #category : 'manifest' }
 GtLAgentFolder >> manifestFile [
 	^ directory / self class manifestFileName
 ]
@@ -345,9 +326,9 @@ GtLAgentFolder >> manifestProblem [
 GtLAgentFolder >> manifestRows [
 	"The folder's facts, then per record its files, settings keys and lists, prefixed by the record's name, then when and by what each agent image record was written."
 
-	^ {'Created by the workbench' -> self isCreatedByWorkbench printString.
-		'Configuration owner' -> self configurationOwner printString.
-		'Trust added by us' -> self trustAddedByWorkbench printString}
+	^ {'Created by the workbench' -> (GtLViewText of: self isCreatedByWorkbench).
+		'Configuration owner' -> (self configurationOwner ifNil: [ 'none' ]).
+		'Trust added by us' -> (GtLViewText of: self trustAddedByWorkbench)}
 		, (self records
 				flatCollect: [ :aRecord | 
 					((aRecord dictionary at: 'files' ifAbsent: [ Dictionary new ]) associations
@@ -386,7 +367,7 @@ GtLAgentFolder >> printOn: aStream [
 
 { #category : 'records' }
 GtLAgentFolder >> records [
-	"Every writer's record: the configuration's, each group's, then each of the agent images'."
+	"Every writer's record: the configuration's, each group's, then each of the agent images', each in the order of its name (the manifest's keys are sorted)."
 
 	^ {self configuration}
 		, (self groupNames collect: [ :each | self groupNamed: each ])
@@ -395,7 +376,7 @@ GtLAgentFolder >> records [
 
 { #category : 'removing' }
 GtLAgentFolder >> releaseImageRecordsOf: aWorkSessionName [
-	"A work session leaving a folder another one keeps: what its agent image wrote, nobody changed and no other record owns goes, and its records with it; a settings file they created goes to a record that stays. Answers the relative paths touched. An image manifest of a newer format that is not compatible is another writer's: nothing is touched."
+	"A work session leaving a folder another one keeps: what its agent image wrote, nobody changed and no other record owns goes, and its records with it; a settings file they created goes to a record that stays. Answers the relative paths touched. An image manifest of a newer format is another writer's: nothing is touched."
 
 	| theTouched |
 	self rereadManifest.
@@ -445,16 +426,14 @@ GtLAgentFolder >> saveImageManifest [
 
 { #category : 'manifest' }
 GtLAgentFolder >> saveManifest [
-	"Never over the manifest of a newer workbench, nor over one another writer saved since I read it (updateManifest: reads it again first); one of an older format is copied to manifestBackupFile first, once. A group that owns nothing any more goes."
+	"Never over the manifest of a newer workbench, nor over one another writer saved since I read it (updateManifest: reads it again first). A group that owns nothing any more goes."
 
 	self manifest.
 	(self groupNames select: [ :each | (self groupNamed: each) isEmpty ])
 		do: [ :each | (self manifest at: 'groups') removeKey: each ].
 	(self manifest at: 'groups' ifAbsent: [ nil ])
 		ifNotNil: [ :theGroups | theGroups ifEmpty: [ self manifest removeKey: 'groups' ] ].
-	self workbenchManifest
-		backupFile: self manifestBackupFile;
-		save
+	self workbenchManifest save
 ]
 
 { #category : 'initialization' }

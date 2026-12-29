@@ -27,20 +27,16 @@ GtLChangeCodePolicyAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLChangeCodePolicyAction class >> parameters [
-	^ {GtLParameter named: #from kind: #json.
-		GtLParameter named: #to kind: #json}
+	^ {GtLActionParameter named: #from kind: #json.
+		GtLActionParameter named: #to kind: #json}
 ]
 
 { #category : 'running' }
-GtLChangeCodePolicyAction >> checkIn: aStep [
-	(self workSessionIn: aStep) spec codePolicy asSpecDictionary = (self at: #to)
-		ifTrue: [ ^ GtLCheck satisfied: 'the descriptor holds this code policy already' ].
-	^ GtLCheck needed: 'the descriptor holds another code policy'
-]
-
-{ #category : 'running' }
-GtLChangeCodePolicyAction >> compensationIn: aStep [
-	^ self class from: (self at: #to) to: (self at: #from)
+GtLChangeCodePolicyAction >> checkIn: aContext [
+	(self workSessionIn: aContext) spec codePolicy asSpecDictionary
+		= (self at: #to)
+		ifTrue: [ ^ GtLCheckResult satisfied: 'the descriptor holds this code policy already' ].
+	^ GtLCheckResult needed: 'the descriptor holds another code policy'
 ]
 
 { #category : 'accessing' }
@@ -54,10 +50,15 @@ GtLChangeCodePolicyAction >> label [
 ]
 
 { #category : 'running' }
-GtLChangeCodePolicyAction >> performIn: aStep [
+GtLChangeCodePolicyAction >> performIn: aContext [
 	| aCodePolicy |
 	aCodePolicy := (self codePolicyFrom: (self at: #to))
 			ifNil: [ ^ self error: 'no agent image code chosen' ].
-	(self workSessionIn: aStep) changeCodePolicyTo: aCodePolicy.
-	aStep message: aCodePolicy label
+	(self workSessionIn: aContext) changeCodePolicyTo: aCodePolicy.
+	aContext message: aCodePolicy label
+]
+
+{ #category : 'running' }
+GtLChangeCodePolicyAction >> undoActionIn: aContext [
+	^ self class from: (self at: #to) to: (self at: #from)
 ]

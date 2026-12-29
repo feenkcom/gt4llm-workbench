@@ -1,7 +1,7 @@
 "
 I am one startup step of a work session, run by the agent image at every start.
 
-The spec of a work session lists its steps as records (the role startupStep of session.json); {{gtClass:GtLStartupPlanner}} makes each the action of its type, and the startup operation of {{gtClass:GtLStartupRun}} runs them in order, once per VM session. A subclass says what it does in {{gtMethod:GtLStartupAction>>#runIn:}}, which gets the startup run: it binds services, logs and keeps what it makes through the run. A step is fatal ({{gtMethod:GtLStartupAction>>#isFatal}}: its failure fails the startup) unless it says it is best effort.
+The spec of a work session lists its steps as records (the role startupStep of session.json); {{gtClass:GtLStartupPlanner}} makes each the action of its type, and the startup operation of {{gtClass:GtLAgentImageStartup}} runs them in order, once per VM session. A subclass says what it does in {{gtMethod:GtLStartupAction>>#runIn:}}, which gets the startup: it binds services, logs and keeps what it makes through the run. A step is fatal ({{gtMethod:GtLStartupAction>>#isFatal}}: its failure fails the startup) unless it says it is best effort.
 
 The steps of the agent-image package: {{gtClass:GtLStopDuplicateServersAction}}, {{gtClass:GtLStartMcpServerAction}}, {{gtClass:GtLStartPharoLinkAction}}, {{gtClass:GtLMarkWorldsStartupAction}}, {{gtClass:GtLApplySentChangesAction}} and {{gtClass:GtLWriteAgentConfigurationAction}}. A client adds its own as a {{gtClass:GtLBlockStartupAction}} or as a subclass in its own package: a fresh agent image loads the package of every image-side step its spec names ({{gtMethod:GtLWorkSessionSpec>>#bootstrapPackages}}).
 "
@@ -43,27 +43,28 @@ GtLStartupAction >> isFatal [
 ]
 
 { #category : 'running' }
-GtLStartupAction >> noteBoundPortIn: aStep [
+GtLStartupAction >> noteBoundPortIn: aContext [
 	"A step that started a service answers the port it bound as its output boundPorts, as a single-step run of the workbench image reads it."
 
 	| aName |
 	aName := self serviceName.
-	aStep
+	aContext
 		output: 'boundPorts'
 		put: (Dictionary new
-				at: aName put: (aStep target startupRun status boundPorts at: aName);
+				at: aName
+					put: (aContext target agentImageStartup status boundPorts at: aName);
 				yourself)
 ]
 
 { #category : 'running' }
-GtLStartupAction >> performIn: aStep [
+GtLStartupAction >> performIn: aContext [
 	"A step of the startup operation (or of a single-step run) runs with the startup of its agent image, which its target holds: the run binds the services, logs and keeps what the step makes, as before."
 
-	self runIn: aStep target startupRun
+	self runIn: aContext target agentImageStartup
 ]
 
 { #category : 'running' }
-GtLStartupAction >> runIn: aStartupRun [
+GtLStartupAction >> runIn: anAgentImageStartup [
 	self subclassResponsibility
 ]
 

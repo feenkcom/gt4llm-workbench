@@ -30,7 +30,7 @@ GtLLinkSharedEntriesAction class >> label: aLabel imageSource: anImageSource ent
 
 { #category : 'declaring' }
 GtLLinkSharedEntriesAction class >> parameters [
-	^ super parameters , {GtLParameter named: #entries kind: #json}
+	^ super parameters , {GtLActionParameter named: #entries kind: #json}
 ]
 
 { #category : 'accessing' }
@@ -39,12 +39,14 @@ GtLLinkSharedEntriesAction >> intent [
 ]
 
 { #category : 'running' }
-GtLLinkSharedEntriesAction >> performIn: aStep [
+GtLLinkSharedEntriesAction >> performIn: aContext [
 	| aSource aWorkSession |
 	aSource := self imageSource.
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	^ aSource
-		link: (aSource entriesOf: (self valueOf: #entries in: aStep) for: aWorkSession)
+		link: (aSource
+				entriesOf: (self valueOf: #entries in: aContext)
+				for: aWorkSession)
 		for: aWorkSession
-		step: aStep
+		step: aContext
 ]

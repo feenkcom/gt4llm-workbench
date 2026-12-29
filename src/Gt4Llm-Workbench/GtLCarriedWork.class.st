@@ -72,15 +72,15 @@ GtLCarriedWork >> carriedKeys [
 ]
 
 { #category : 'steps' }
-GtLCarriedWork >> carry: aStep [
+GtLCarriedWork >> carry: aContext [
 	"The own entries that an earlier carry recorded in changes/sent.json are not carried again: every start of the new image replays that file too (an Update after a Refresh, which keeps the installation's Epicea stores)."
 
 	| theEntries |
 	self ownEntries
-		ifEmpty: [ ^ aStep decided: 'the session has no own changes: nothing to carry' ].
+		ifEmpty: [ ^ aContext decided: 'the session has no own changes: nothing to carry' ].
 	theEntries := self entriesToCarry.
 	theEntries
-		ifEmpty: [ ^ aStep
+		ifEmpty: [ ^ aContext
 				decided: 'the session''s own changes are carried already, in '
 						, (', ' join: self carriedFileNames) , ': nothing to carry' ].
 	file write: theEntries.
@@ -88,8 +88,8 @@ GtLCarriedWork >> carry: aStep [
 		record: file
 		changes: theEntries size
 		at: workSession now.
-	workSession ensureReplayAtStart: aStep.
-	aStep
+	workSession ensureReplayAtStart: aContext.
+	aContext
 		message: theEntries size printString , ' own changes carried in ' , file file basename
 ]
 
@@ -192,7 +192,7 @@ GtLCarriedWork >> rollBack [
 	"The old image stays: it has this work already, so the file it would replay at its next start is dropped."
 
 	(GtLSentChanges in: workSession directory) forget: file.
-	workSession environment host deleteTree: file file
+	workSession system host deleteTree: file file
 ]
 
 { #category : 'initialization' }

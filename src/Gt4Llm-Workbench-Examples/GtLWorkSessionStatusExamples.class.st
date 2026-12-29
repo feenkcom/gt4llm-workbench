@@ -10,7 +10,7 @@ The examples cover:
 - ports another work session holds are no Conflict: Conflict means a port held by a process the workbench does not know
 - resources: the monitor measures the memory of each image process and the disk of each session folder ({{gtMethod:GtLWorkSessionStatusExamples>>#resourcesMeasuredByTheMonitor}})
 - the gates refuse an operation the state does not allow with its reason, such as Create on an existing work session or a second Start image
-- a full capacity shows Start image refused before a click, and a read-only workbench image refuses every action with the lease's reason, said once ({{gtMethod:GtLWorkSessionStatusExamples>>#readOnlyWorkbenchImageShowsEveryActionRefusedWithTheLeaseReason}})
+- a full running limit shows Start image refused before a click, and a read-only workbench image refuses every action with the lease's reason, said once ({{gtMethod:GtLWorkSessionStatusExamples>>#readOnlyWorkbenchImageShowsEveryActionRefusedWithTheLeaseReason}})
 - the Work view says what each stop and Delete would lose, and the objects that decide it have views with their questions ({{gtMethod:GtLWorkSessionStatusExamples>>#workObjectsHaveViewsWithQuestions}}); the example below shows the rows of the Work view
 
 {{gtExample:GtLWorkSessionStatusExamples>>#workViewSaysWhatEachStopWouldLose|codeExpanded=false|previewExpanded=true|previewShow=#gtWorkFor:|previewHeight=300}}
@@ -29,17 +29,19 @@ GtLWorkSessionStatusExamples >> adoptedAfterOutsideRestart [
 	<gtLRequirement: 'agent-workbench/client-11.1 an image restarted outside the workbench is adopted'>
 	| aWorkSession aProcessService anOldIdentity |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	anOldIdentity := aWorkSession imageIdentity.
+	aProcessService := aWorkSession system host processes.
+	anOldIdentity := aWorkSession imageController identity.
 	aProcessService crash: anOldIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
-	self assert: (aWorkSession imageIdentity isSameProcessAs: anOldIdentity) not.
-	self assert: aWorkSession imageProcess isStartedOutside.
-	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
-	self assert: aWorkSession controlChannel isVerified.
 	self
-		assert: (aWorkSession controlChannel isSameVmSessionAs: aWorkSession imageIdentity).
+		assert: (aWorkSession imageController identity isSameProcessAs: anOldIdentity) not.
+	self assert: aWorkSession imageController imageProcess isStartedOutside.
+	self assert: aWorkSession status state equals: GtLWorkSessionState adopted.
+	self assert: aWorkSession imageController controlChannel isVerified.
+	self
+		assert: (aWorkSession imageController controlChannel
+				isSameVmSessionAs: aWorkSession imageController identity).
 	^ aWorkSession
 ]
 
@@ -49,15 +51,15 @@ GtLWorkSessionStatusExamples >> adoptionClosesTheOldChannel [
 	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/client-5.2 adopting an image restarted outside closes the channel to the previous VM session'>
 	| aWorkSession aProcessService anOldChannel |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	anOldChannel := aWorkSession controlChannel.
+	aProcessService := aWorkSession system host processes.
+	anOldChannel := aWorkSession imageController controlChannel.
 	self assert: anOldChannel isConnected.
-	aProcessService crash: aWorkSession imageIdentity.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService crash: aWorkSession imageController identity.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aWorkSession workbench monitor probeAll.
-	self assert: aWorkSession imageProcess isStartedOutside.
+	self assert: aWorkSession imageController imageProcess isStartedOutside.
 	self assert: anOldChannel isConnected not.
-	self assert: aWorkSession controlChannel ~~ anOldChannel.
+	self assert: aWorkSession imageController controlChannel ~~ anOldChannel.
 	^ anOldChannel
 ]
 
@@ -76,12 +78,12 @@ GtLWorkSessionStatusExamples >> createOnAnExistingWorkSessionIsRefusedWithAReaso
 ]
 
 { #category : 'examples - gates' }
-GtLWorkSessionStatusExamples >> fullCapacityShowsStartImageRefusedWithItsReason [
+GtLWorkSessionStatusExamples >> fullRunningLimitShowsStartImageRefusedWithItsReason [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 with the image capacity reached, Start image shows the capacity reason the queue answers, before a click'>
+	<gtLRequirement: 'agent-workbench/rule-4 with the image running limit reached, Start image shows the running limit reason the submissions answer, before a click'>
 	| aWorkSession anAction aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession workbench settings maxRunningImages: 0.
+	aWorkSession workbench settings at: #maxRunningImages put: 0.
 	anAction := aWorkSession menuItems detect: [ :each | each key = #startImage ].
 	self assert: anAction isAllowed not.
 	self
@@ -99,15 +101,15 @@ GtLWorkSessionStatusExamples >> imageNotReadyIsStarting [
 	<gtLRequirement: 'agent-workbench/client-7.1 a live image that has not reported ready is Starting, not Running or Stopped: Stop and Kill are allowed, an agent launch is not'>
 	| aWorkSession aProcessService |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #neverReady.
 	aWorkSession imageController
-		lockInstallationFor: (aProcessService spawnDetached: aWorkSession imageCommand).
+		lockInstallationFor: (aProcessService spawnDetached: aWorkSession imageController imageCommand).
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState starting.
 	self assert: (aWorkSession status allows: #killImage).
 	self assert: (aWorkSession status allows: #stopImage).
-	self assert: (aWorkSession status allows: #launchAgent) not.
+	self assert: (aWorkSession status allows: #newConversation) not.
 	self assert: (aWorkSession status allows: #startImage) not.
 	self assert: (aWorkSession status allows: #delete) not.
 	^ aWorkSession
@@ -131,8 +133,10 @@ GtLWorkSessionStatusExamples >> portsTakenByAnotherWorkSessionAreNoConflict [
 			intersection: (aSecond services collect: [ :each | each port ]).
 	self assert: theSharedPorts notEmpty.
 	aWorkbench monitor probe: aFirst.
-	self assert: aFirst facts listeningPorts asSet equals: theSharedPorts asSet.
-	self assert: aFirst facts foreignPorts isEmpty.
+	self
+		assert: aFirst latestProbe listeningPorts asSet
+		equals: theSharedPorts asSet.
+	self assert: aFirst latestProbe foreignPorts isEmpty.
 	self assert: aFirst status state equals: GtLWorkSessionState stopped.
 	^ aFirst
 ]
@@ -185,12 +189,13 @@ GtLWorkSessionStatusExamples >> resourcesMeasuredByTheMonitor [
 	| aWorkSession aMonitor aProcessService |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aMonitor := aWorkSession workbench monitor.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aMonitor measureResources.
 	self assert: aWorkSession resources rssText equals: '512 MB'.
 	self assert: aWorkSession resources diskKilobytes isNil.
 	self
-		assert: (aProcessService commands anySatisfy: [ :each | each executable = '/usr/bin/du' ]).
+		assert: (aProcessService commands
+				anySatisfy: [ :each | each executable = '/usr/bin/du' ]).
 	self assert: aMonitor isResourceMeasureDue not.
 	aMonitor measureResources.
 	self assert: aWorkSession resources diskText equals: '600 MB'.
@@ -206,12 +211,13 @@ GtLWorkSessionStatusExamples >> reusedPidIsNotAlive [
 	<gtLRequirement: 'agent-workbench/rule-10 identity is pid + start time: a reused pid is another process'>
 	| aWorkSession aProcessService aPid |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	aPid := aWorkSession currentRun identity pid.
-	aProcessService crash: aWorkSession currentRun identity.
+	aProcessService := aWorkSession system host processes.
+	aPid := aWorkSession agent currentRun identity pid.
+	aProcessService crash: aWorkSession agent currentRun identity.
 	aProcessService reusePid: aPid.
 	self assert: (aProcessService identityOf: aPid) notNil.
-	self assert: (aWorkSession currentRun identity isAliveIn: aProcessService) not.
+	self
+		assert: (aWorkSession agent currentRun identity isAliveIn: aProcessService) not.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status agentState equals: #ended.
 	^ aWorkSession
@@ -229,7 +235,7 @@ GtLWorkSessionStatusExamples >> startImageWhileRunningIsRefused [
 		assert: (anOperation summary
 				includesSubstring: 'Start image needs Stopped or Image down, agent alive (now Running').
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	^ anOperation
 ]

@@ -1,9 +1,9 @@
 "
 I find the class that reads a persisted typed record of a role.
 
-{{gtMethod:GtLRecordTypes>>#recordFrom:role:}} reads a record: its class is the one subclass of {{gtClass:GtLTypedRecord}} in the role that names the record's type or an alias of it, or, for a record without a type, the class its class key names or the role's untyped root. A record no class reads, or that its class fails to read, of a newer type version or of a type that two classes name, is kept verbatim with the reason ({{gtClass:GtLUnresolvedRecord}}), never read as whichever class comes first.
+{{gtMethod:GtLRecordTypes>>#recordFrom:role:}} reads a record: its class is the one subclass of {{gtClass:GtLTypedRecord}} in the role whose type is the record's type, or, for a record without a type, the class its class key names or the role's untyped root. A record no class reads, or that its class fails to read, of a newer type version or of a type that two classes name, is kept verbatim with the reason ({{gtClass:GtLUnresolvedRecord}}), never read as whichever class comes first.
 
-My Types and Problems views list every name a record of a role can have and what is wrong with the declarations (a name two classes use, a type without a vendor.name namespace outside the packages named built in). {{gtMethod:GtLRecordTypes class>>#on:}} gives a registry of chosen classes, as examples use; I am made for one read, so there is no cache to forget when a class changes.
+My Types and Problems views list every name a record of a role can have and what is wrong with the declarations (a type two classes name, a type without a vendor.name namespace outside the packages named built in). {{gtMethod:GtLRecordTypes class>>#on:}} gives a registry of chosen classes, as examples use; I am made for one read, so there is no cache to forget when a class changes.
 "
 Class {
 	#name : 'GtLRecordTypes',
@@ -90,15 +90,6 @@ GtLRecordTypes >> classNamed: aName role: aRole ifNone: aBlock [
 	^ aClass
 ]
 
-{ #category : 'resolving' }
-GtLRecordTypes >> classOfType: aType in: aRole [
-	"The one class of aRole that names aType, or nil. A type that two classes name is refused: its record never reads as whichever class comes first."
-
-	| theClasses |
-	theClasses := self classesOfType: aType in: aRole.
-	^ theClasses size = 1 ifTrue: [ theClasses first ] ifFalse: [ nil ]
-]
-
 { #category : 'accessing' }
 GtLRecordTypes >> classesIn: aRole [
 	^ (classesByRole ifNil: [ classesByRole := Dictionary new ])
@@ -108,10 +99,9 @@ GtLRecordTypes >> classesIn: aRole [
 
 { #category : 'resolving' }
 GtLRecordTypes >> classesOfType: aType in: aRole [
-	"Every class of aRole that names aType, as its type or as an alias."
+	"Every class of aRole that names aType as its type."
 
-	^ (self typedClassesIn: aRole)
-		select: [ :each | each jsonType = aType or: [ each jsonTypeAliases includes: aType ] ]
+	^ (self typedClassesIn: aRole) select: [ :each | each jsonType = aType ]
 ]
 
 { #category : 'gt-extensions' }
@@ -130,7 +120,7 @@ GtLRecordTypes >> gtTypesFor: aView [
 	^ aView columnedList
 		title: 'Types';
 		priority: 10;
-		question: 'Which name does each persisted typed record have in the files, and which older names does it still read?';
+		question: 'Which name and version does each persisted typed record have in the files?';
 		items: [ self rows ];
 		column: 'Role' text: [ :each | each key ];
 		column: 'Type'
@@ -138,7 +128,6 @@ GtLRecordTypes >> gtTypesFor: aView [
 				each value jsonType
 					ifNil: [ '(no type: the role''s only kind)' asRopedText foreground: Color gray ] ];
 		column: 'Class' text: [ :each | each value name ];
-		column: 'Aliases' text: [ :each | ', ' join: each value jsonTypeAliases ];
 		column: 'Version'
 			text: [ :each | each value jsonTypeVersion printString ]
 			width: 60
@@ -152,25 +141,25 @@ GtLRecordTypes >> isBuiltInClass: aClass [
 
 { #category : 'validating' }
 GtLRecordTypes >> nameProblemsIn: aRole [
-	"A name (type or alias) of two classes of a role, and a type without a vendor.name namespace of a class outside the built-in packages."
+	"A type of two classes of a role, and a type without a vendor.name namespace of a class outside the built-in packages."
 
 	| theProblems theNames |
 	theProblems := OrderedCollection new.
 	theNames := Dictionary new.
 	(self typedClassesIn: aRole)
 		do: [ :aClass | 
-			{aClass jsonType} , aClass jsonTypeAliases
-				do: [ :aName | 
-					(theNames at: aName ifAbsent: [ nil ])
-						ifNil: [ theNames at: aName put: aClass ]
-						ifNotNil: [ :anOther | 
-							theProblems
-								add: aRole asString , ': ' , aName printString , ' names both ' , anOther name
-										, ' and ' , aClass name ].
-					((aName includes: $.) or: [ self isBuiltInClass: aClass ])
-						ifFalse: [ theProblems
-								add: aRole asString , ': ' , aClass name , ' is a client class: its type '
-										, aName printString , ' needs a vendor.name namespace' ] ] ].
+			| aName |
+			aName := aClass jsonType.
+			(theNames at: aName ifAbsent: [ nil ])
+				ifNil: [ theNames at: aName put: aClass ]
+				ifNotNil: [ :anOther | 
+					theProblems
+						add: aRole asString , ': ' , aName printString , ' names both ' , anOther name
+								, ' and ' , aClass name ].
+			((aName includes: $.) or: [ self isBuiltInClass: aClass ])
+				ifFalse: [ theProblems
+						add: aRole asString , ': ' , aClass name , ' is a client class: its type '
+								, aName printString , ' needs a vendor.name namespace' ] ].
 	^ theProblems asArray
 ]
 
@@ -227,6 +216,15 @@ GtLRecordTypes >> recordFrom: aDictionary role: aRole [
 				reason: #unreadable)
 				readError: anError messageText;
 				yourself ]
+]
+
+{ #category : 'reading' }
+GtLRecordTypes >> recordsFrom: theDictionaries role: aRole [
+	"The strategies of a list of a spec, each read as recordFrom:role: reads one; nil is an empty list."
+
+	^ (theDictionaries ifNil: [ #() ])
+		collect: [ :each | self recordFrom: each role: aRole ]
+		as: OrderedCollection
 ]
 
 { #category : 'accessing' }

@@ -1,5 +1,5 @@
 "
-I am the planner of an operation kind on the workbench target ({{gtClass:GtLWorkbenchTarget}}), not on one work session: Stop all, Delete unused, Change a setting.
+I am the planner of an operation kind on the workbench target ({{gtClass:GtLWorkbenchOperationTarget}}), not on one work session: Stop all, Delete unused, Change a setting.
 
 My gate is the workbench's own ({{gtMethod:GtLWorkbench>>#refusalOfWorkbenchOperation:}}), asked when the plan is made and again at its admission: the lease, and while the workbench is being disabled only the kinds of its quit policy. My kinds are marked {{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}, so the operation environment finds a planner of mine by its kind ({{gtMethod:GtLWorkbench>>#workbenchPlannerAt:}}) and an interrupted workbench operation can be planned again.
 

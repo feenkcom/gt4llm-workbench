@@ -1,5 +1,5 @@
 "
-I stand for the GtLStartupRun class of an agent image whose workbench code has no code version, as code from before code versions.
+I stand for the {{gtClass:GtLAgentImageStartup}} class of an agent image whose workbench code names no code version.
 
 I answer only loadedCodeDigest: nil for the image's own code ({{gtMethod:GtLFakeImageRunClass class>>#ownCode}}), the digest of the code it loaded from a workbench image otherwise ({{gtMethod:GtLFakeImageRunClass class>>#loadedWithDigest:}}). A code policy's load decision, which asks the image's run class respondsTo: #codeVersion, counts me as code version 0. My subclass {{gtClass:GtLFakeVersionedImageRunClass}} adds a code version.
 

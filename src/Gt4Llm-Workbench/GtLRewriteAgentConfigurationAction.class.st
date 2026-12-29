@@ -1,7 +1,7 @@
 "
 I am a step of Refresh configuration that asks the running agent image to write its agent configuration again, from the file just rendered.
 
-I evaluate {{gtMethod:GtLStartupRun>>#rewriteAgentConfigurationDryRun:causedBy:}} in the agent image through the control channel. Refresh configuration has two of me ({{gtMethod:GtLRewriteAgentConfigurationAction class>>#dryRun:}}):
+I evaluate {{gtMethod:GtLAgentImageStartup>>#rewriteAgentConfigurationDryRun:causedBy:}} in the agent image through the control channel. Refresh configuration has two of me ({{gtMethod:GtLRewriteAgentConfigurationAction class>>#dryRun:}}):
 - the dry run only answers the rows the image would write, so the change shows when the operation runs;
 - the run writes them, also the keys and list elements the user removed since the image wrote them, which a start leaves removed.
 
@@ -9,7 +9,7 @@ Both answer the rows as JSON text, my output value, and my message lists the row
 "
 Class {
 	#name : 'GtLRewriteAgentConfigurationAction',
-	#superclass : 'GtLImageEvaluateAction',
+	#superclass : 'GtLEvaluateInImageAction',
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
@@ -35,7 +35,7 @@ GtLRewriteAgentConfigurationAction class >> jsonType [
 { #category : 'declaring' }
 GtLRewriteAgentConfigurationAction class >> parameters [
 	^ super parameters
-		, {(GtLParameter named: #dryRun kind: #boolean) default: false}
+		, {(GtLActionParameter named: #dryRun kind: #boolean) default: false}
 ]
 
 { #category : 'accessing' }
@@ -51,22 +51,24 @@ GtLRewriteAgentConfigurationAction >> isDryRun [
 ]
 
 { #category : 'running' }
-GtLRewriteAgentConfigurationAction >> performIn: aStep [
+GtLRewriteAgentConfigurationAction >> performIn: aContext [
 	| aValue theRows |
-	aValue := (self endpointIn: aStep) evaluate: (self sourceIn: aStep) in: aStep.
-	theRows := (GtLAtomicFile jsonFromString: aValue)
+	aValue := (self controllerIn: aContext)
+			evaluate: (self sourceIn: aContext)
+			in: aContext.
+	theRows := (GtLCanonicalJson read: aValue)
 			collect: [ :each | GtLAgentConfigurationRow fromDictionary: each ].
-	aStep output: 'value' put: aValue.
-	aStep message: (self summaryOf: theRows)
+	aContext output: 'value' put: aValue.
+	aContext message: (self summaryOf: theRows)
 ]
 
 { #category : 'running' }
-GtLRewriteAgentConfigurationAction >> sourceIn: aStep [
-	"The agent image's Refresh configuration, caused by my step (GtLStartupRun>>#rewriteAgentConfigurationDryRun:causedBy:)."
+GtLRewriteAgentConfigurationAction >> sourceIn: aContext [
+	"The agent image's Refresh configuration, caused by my step (GtLAgentImageStartup>>#rewriteAgentConfigurationDryRun:causedBy:)."
 
-	^ GtLStartupRun
-		sourceToRewriteAgentConfigurationDryRun: self isDryRun
-		causedBy: (self causeIn: aStep)
+	^ GtLAgentImageStartup
+		rewriteAgentConfigurationDryRunSource: self isDryRun
+		causedBy: (self causeIn: aContext)
 ]
 
 { #category : 'private' }

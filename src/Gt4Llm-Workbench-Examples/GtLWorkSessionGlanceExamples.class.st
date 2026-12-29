@@ -1,10 +1,10 @@
 "
-I test what a user sees of a work session at a glance: its glance status, its row and category in the Sessions list, its header, Overview and playground.
+I test what a user sees of a work session at a glance: its status badge, its row and category in the Sessions list, its header, Overview and playground.
 
 The UI examples host the elements in a scripter as GT hosts them, with the helpers of {{gtClass:GtLWorkbenchScripterExamples}}. They cover:
-- every state of the table has its glance status badge ({{gtClass:GtLGlanceStatus}}), and the badge follows the agent and the image ({{gtMethod:GtLWorkSessionGlanceExamples>>#everyStateOfTheTableHasItsBadge}})
+- every state of the table has its status badge ({{gtClass:GtLStatusBadge}}), and the badge follows the agent and the image ({{gtMethod:GtLWorkSessionGlanceExamples>>#everyStateOfTheTableHasItsBadge}})
 - an agent running a question tool shows Asked you, and an unknown liveness is not Not responding
-- each glance status has a reserved colour that no session colour comes near ({{gtMethod:GtLWorkSessionGlanceExamples>>#glanceStatusesHaveReservedColours}})
+- each status badge has a reserved colour that no session colour comes near ({{gtMethod:GtLWorkSessionGlanceExamples>>#statusBadgesHaveReservedColours}})
 - each row of the Sessions list starts with the session's colour bar and shows the badge, and an empty value shows a dash or a phrase, never a blank ({{gtMethod:GtLWorkSessionGlanceExamples>>#sessionsListShowsTheSessionBarAndTheStatusBadge}})
 - the categories ({{gtClass:GtLWorkSessionCategories}}) group the rows, a drop moves a session, and the header menu renames and removes a category
 - a removed category moves its sessions to Uncategorised, folds survive a rename, and a `categories.json` that does not read keeps the list and is not written over ({{gtMethod:GtLWorkSessionGlanceExamples>>#categoriesAreWorkbenchDataAndARemovedOneMovesItsSessionsToUncategorised}})
@@ -15,7 +15,7 @@ The UI examples host the elements in a scripter as GT hosts them, with the helpe
 - a new session id carries its creation minute ({{gtMethod:GtLWorkSessionGlanceExamples>>#newSessionIdsCarryTheCreationMinute}})
 - the playground evaluates in the agent image in the background, keeps a failure as a result, and answers at once for an image that does not respond ({{gtMethod:GtLWorkSessionGlanceExamples>>#playgroundEvaluatesInTheAgentImage}})
 
-{{gtExample:GtLWorkSessionGlanceExamples>>#workbenchWithAParserCategory|codeExpanded=false|previewExpanded=true|previewHeight=250}}
+[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkSessionGlanceExamples',
@@ -24,6 +24,18 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'Status'
 }
+
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> aChannelCallThatFailsWithoutAMessageSaysWhatFailed [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.9 a call of the control channel that fails in the workbench image with an error without a message text (a ZeroDivide) is a failed result that says which error it was'>
+	| aWorkSession aResult |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aResult := aWorkSession imageController controlChannel resultOf: [ 1 / 0 ].
+	self assert: aResult isSuccess not.
+	self assert: aResult errorText equals: 'ZeroDivide'.
+	^ aResult
+]
 
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> aCollapsedCategoryStaysCollapsedInANewListAndAcrossARename [
@@ -56,7 +68,7 @@ GtLWorkSessionGlanceExamples >> aCollapsedCategoryStaysCollapsedInANewListAndAcr
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> aCreatePlanRunsOnlyThroughTheWorkbench [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.8 a Create operation shown as a plan offers no Run of its own (a work session queue cannot add the session to the workbench); its Create plan runs it once, a second Run is refused'>
+	<gtLRequirement: 'agent-workbench/request-4.8 a Create operation shown as a plan offers no Run of its own (the submissions of a work session cannot add the session to the workbench); its Create plan runs it once, a second Run is refused'>
 	| aWorkbench aPlan aSecond |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aPlan := (aWorkbench newRequest
@@ -123,7 +135,7 @@ GtLWorkSessionGlanceExamples >> aQuestionToolIsAskedYou [
 						at: 'name' put: 'AskUserQuestion';
 						yourself)).
 	self
-		assert: (GtLGlanceStatus fromStatus: aWorkSession status activity: anActivity) key
+		assert: (GtLStatusBadge fromStatus: aWorkSession status activity: anActivity) key
 		equals: #asked.
 	anActivity
 		addToolCall: (GtLAgentToolCall
@@ -131,9 +143,9 @@ GtLWorkSessionGlanceExamples >> aQuestionToolIsAskedYou [
 						at: 'name' put: 'Bash';
 						yourself)).
 	self
-		assert: (GtLGlanceStatus fromStatus: aWorkSession status activity: anActivity) key
+		assert: (GtLStatusBadge fromStatus: aWorkSession status activity: anActivity) key
 		equals: #working.
-	^ GtLGlanceStatus fromStatus: aWorkSession status activity: anActivity
+	^ GtLStatusBadge fromStatus: aWorkSession status activity: anActivity
 ]
 
 { #category : 'examples - categories' }
@@ -239,6 +251,55 @@ GtLWorkSessionGlanceExamples >> addCategory: aName in: aScripter [
 	aScripter pulseUntilReady
 ]
 
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> anEvaluationThatFailsWithoutAMessageSaysWhatFailed [
+	"An error while the workbench image asks the agent image (here a ZeroDivide, whose message text is empty) is the evaluation's failed result, by the error's description."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.9 an evaluation that fails in the workbench image with an error without a message text (a ZeroDivide) says which error it was'>
+	| aWorkSession anEvaluation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkSession system host processes
+		answer: [ :aSource | 1 / 0 ]
+		toEvaluationsIncluding: '3 + 4'.
+	anEvaluation := (GtLImageEvaluation workSession: aWorkSession source: '3 + 4')
+			start.
+	self assert: anEvaluation result isSuccess not.
+	self assert: (anEvaluation result errorText includesSubstring: 'ZeroDivide').
+	^ anEvaluation
+]
+
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> anEvaluationWhoseEndBlockFailsEndsOnce [
+	"The answer of an evaluation is a GT promise settled once: a then: block that fails runs once, the evaluation keeps the agent image's answer, and the block's error is its end problem, which its Result view shows."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.9 an evaluation ends once: an end block that fails runs once, the evaluation keeps the answer of the agent image, and the error of the end block is shown on the evaluation'>
+	| aWorkSession theCalls anEvaluation theRows |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkSession system host processes
+		answer: [ :aSource | 7 ]
+		toEvaluationsIncluding: '3 + 4'.
+	theCalls := OrderedCollection new.
+	anEvaluation := (GtLImageEvaluation workSession: aWorkSession source: '3 + 4')
+			start.
+	anEvaluation
+		then: [ :each | 
+			theCalls add: each result.
+			1 / 0 ].
+	self assert: theCalls size equals: 1.
+	self assert: anEvaluation promise isFulfilled.
+	self assert: anEvaluation result isSuccess.
+	self assert: anEvaluation object equals: 7.
+	self assert: anEvaluation endProblem equals: 'the end block failed: ZeroDivide'.
+	theRows := (anEvaluation gtResultFor: GtPhlowEmptyView new)
+			itemsProviderComputation value.
+	self
+		assert: theRows last
+		equals: 'End block' -> 'the end block failed: ZeroDivide'.
+	^ anEvaluation
+]
+
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> categoriesAreWorkbenchDataAndARemovedOneMovesItsSessionsToUncategorised [
 	<gtExample>
@@ -261,8 +322,7 @@ GtLWorkSessionGlanceExamples >> categoriesAreWorkbenchDataAndARemovedOneMovesIts
 		equals: {'Debugger' -> {aDebugger}.
 				'Parser' -> {aParser}.
 				'Uncategorised' -> #()}.
-	aJson := (GtLAtomicFile on: aWorkbench layout root / 'categories.json')
-			readJson.
+	aJson := GtLCanonicalJson readFile: aWorkbench layout root / 'categories.json'.
 	self assert: (aJson at: 'categories') asArray equals: #('Debugger' 'Parser').
 	self assert: ((aJson at: 'assignments') at: aParser name) equals: 'Parser'.
 	self assert: (aWorkbench categories problemsWithName: 'Uncategorised') notEmpty.
@@ -277,7 +337,7 @@ GtLWorkSessionGlanceExamples >> categoriesAreWorkbenchDataAndARemovedOneMovesIts
 
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> categoriesFileOf: aWorkbench [
-	^ (GtLAtomicFile on: aWorkbench layout root / 'categories.json') readJson
+	^ GtLCanonicalJson readFile: aWorkbench layout root / 'categories.json'
 ]
 
 { #category : 'examples - categories' }
@@ -287,12 +347,13 @@ GtLWorkSessionGlanceExamples >> categoriesFileWithoutCollapsedReadsAllExpanded [
 	| aWorkbench aFile aJson |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
 	aFile := aWorkbench layout root / 'categories.json'.
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'categories' put: #('Parser');
 				at: 'assignments' put: Dictionary new;
 				at: 'fromANewerWorkbenchImage' put: 'kept';
-				yourself).
+				yourself)
+		toFile: aFile.
 	self assert: aWorkbench categories collapsedNames isEmpty.
 	self assert: (aWorkbench toggleCategory: 'Parser') isNil.
 	aJson := self categoriesFileOf: aWorkbench.
@@ -398,10 +459,11 @@ GtLWorkSessionGlanceExamples >> collapsedNamesOfRemovedCategoriesAreIgnored [
 	| aWorkbench aJson |
 	aWorkbench := self workbenchWithAParserCategory.
 	aJson := self categoriesFileOf: aWorkbench.
-	(GtLAtomicFile on: aWorkbench layout root / 'categories.json')
-		writeJson: (aJson
+	GtLCanonicalJson
+		write: (aJson
 				at: 'collapsed' put: #('Gone' 'Parser');
-				yourself).
+				yourself)
+		toFile: aWorkbench layout root / 'categories.json'.
 	self assert: aWorkbench categories collapsedNames equals: #('Parser').
 	self assert: (aWorkbench addCategory: 'Memory') isNil.
 	self
@@ -514,7 +576,7 @@ GtLWorkSessionGlanceExamples >> deletingWhileTheUserChangesCategoriesLosesNoChan
 	isInside wait.
 	[ aDelete := aParserSession delete.
 	theDone signal ] fork.
-	(GtLWaiter new pollInterval: 10 milliSeconds; yourself)
+	(GtLConditionPoller new pollInterval: 10 milliSeconds; yourself)
 		waitUntil: [ (aWorkbench workSessions includes: aParserSession) not ]
 		timeout: 5 seconds.
 	isGoneMeanwhile := (aWorkbench workSessions includes: aParserSession) not.
@@ -581,7 +643,7 @@ GtLWorkSessionGlanceExamples >> emptyValuesShowADashOrAPhrase [
 	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Now of a session whose agent has not started a turn, the Table''s activity columns before an activity, any Overview or Details row without a text'>
 	| aStopped |
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
-	self assert: aStopped nowText isEmpty.
+	self assert: aStopped chat nowText isEmpty.
 	self assert: aStopped nowDisplayText equals: '—'.
 	self
 		assert: (GtLWorkbenchExamples new tableCell: 'Output tokens' of: aStopped)
@@ -595,7 +657,7 @@ GtLWorkSessionGlanceExamples >> emptyValuesShowADashOrAPhrase [
 	^ aStopped
 ]
 
-{ #category : 'examples - glance status' }
+{ #category : 'examples - status badge' }
 GtLWorkSessionGlanceExamples >> everyStateOfTheTableHasItsBadge [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.4 every state of the state table has its badge: Starting its own, the problem states Failed, Incomplete its own amber badge, Not responding its own, a live image the agent''s badge, Stopped grey; a crash is Failed with the crash reason, a quit by itself stays Stopped'>
@@ -628,6 +690,7 @@ GtLWorkSessionGlanceExamples >> everyStateOfTheTableHasItsBadge [
 		assert: (GtLWorkSessionState all collect: [ :each | each key ]) asSet
 		equals: (theExpected keys asSet
 				add: #unknown;
+				add: #deleted;
 				yourself).
 	self
 		assert: (self
@@ -655,15 +718,15 @@ GtLWorkSessionGlanceExamples >> everyStateOfTheTableHasItsBadge [
 
 { #category : 'support' }
 GtLWorkSessionGlanceExamples >> glanceOf: aWorkSession inState: aStateKey imageAlive: isAlive changing: aBlock [
-	"The badge of a status in the state aStateKey, its facts those of aWorkSession with the image alive or not, changed by aBlock."
+	"The badge of a status in the state aStateKey, its probe that of aWorkSession with the image alive or not, changed by aBlock."
 
-	| theFacts aStatus |
-	theFacts := aWorkSession facts copy
+	| theProbe aStatus |
+	theProbe := aWorkSession latestProbe copy
 			imageAlive: isAlive;
 			yourself.
-	aBlock value: theFacts.
+	aBlock value: theProbe.
 	aStatus := GtLWorkSessionStatus
-			facts: theFacts
+			probe: theProbe
 			busy: (aStateKey = #busy
 					ifTrue: [ aWorkSession newOperation: #stopImage with: nil ])
 			capabilities: aWorkSession capabilities
@@ -671,76 +734,26 @@ GtLWorkSessionGlanceExamples >> glanceOf: aWorkSession inState: aStateKey imageA
 	aStatus
 		state: (GtLWorkSessionState perform: aStateKey)
 		reason: 'the reason of ' , aStateKey.
-	^ GtLGlanceStatus fromStatus: aStatus activity: aWorkSession activity
+	^ GtLStatusBadge fromStatus: aStatus activity: aWorkSession activity
 ]
 
 { #category : 'support' }
 GtLWorkSessionGlanceExamples >> glanceOf: aWorkSession withEvent: aKind [
-	"The glance status the work session would show after its agent reported an event of aKind."
+	"The status badge the work session would show after its agent reported an event of aKind."
 
-	| theFacts |
-	theFacts := aWorkSession facts
+	| theProbe |
+	theProbe := aWorkSession latestProbe
 			withLatestAgentEvent: (GtLAgentEvent
 					launchId: 'launch-1'
 					kind: aKind
 					time: aWorkSession now).
-	^ GtLGlanceStatus
+	^ GtLStatusBadge
 		fromStatus: (GtLWorkSessionStatus
-				facts: theFacts
+				probe: theProbe
 				busy: nil
 				capabilities: aWorkSession capabilities
 				registry: aWorkSession workbench registry)
 		activity: aWorkSession activity
-]
-
-{ #category : 'examples' }
-GtLWorkSessionGlanceExamples >> glanceStatusFollowsTheAgentAndTheImage [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 the glance status says working, ready for input, asked you, done or stopped, derived from the hook events, the agent run and the image facts the monitor has'>
-	| aWorkSession |
-	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self assert: aWorkSession glanceStatus key equals: #working.
-	self
-		assert: (self glanceOf: aWorkSession withEvent: #turnEnded) key
-		equals: #readyForInput.
-	self
-		assert: (self glanceOf: aWorkSession withEvent: #needsPermission) key
-		equals: #asked.
-	self assert: aWorkSession stopAgent isDone.
-	self assert: aWorkSession glanceStatus key equals: #done.
-	self assert: aWorkSession stopImage isDone.
-	self assert: aWorkSession glanceStatus key equals: #stopped.
-	self
-		assert: aWorkSession glanceStatus color
-		equals: GtLGlanceStatus stopped color.
-	^ aWorkSession glanceStatus
-]
-
-{ #category : 'examples' }
-GtLWorkSessionGlanceExamples >> glanceStatusesHaveReservedColours [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.4 every glance status has a reserved colour that no session colour of the palette uses and that is far from every session colour and every other status colour'>
-	| theMarkers theStatuses |
-	theMarkers := GtLWorkSessionColorPalette default appearances
-			collect: [ :each | each marker ].
-	theStatuses := GtLGlanceStatus all.
-	self
-		assert: (theStatuses collect: [ :each | each key ]) asSet size
-		equals: theStatuses size.
-	theStatuses
-		do: [ :aStatus | 
-			self assert: aStatus builtFrom notEmpty.
-			theMarkers
-				do: [ :aMarker | 
-					self
-						assert: (self distanceFrom: aStatus color to: aMarker) >= self minimumDistance
-						description: [ aStatus label , ' is too close to a session colour' ] ].
-			(theStatuses copyWithout: aStatus)
-				do: [ :anOther | 
-					self
-						assert: (self distanceFrom: aStatus color to: anOther color) >= self minimumDistance
-						description: [ aStatus label , ' is too close to ' , anOther label ] ] ].
-	^ theStatuses
 ]
 
 { #category : 'examples' }
@@ -770,7 +783,7 @@ GtLWorkSessionGlanceExamples >> headerDetailsExpandToRowsThatOpenTheirObjects [
 	self assert: aScripter element pages size equals: 2.
 	self
 		assert: (aScripter element pages last contentElement query // GtInspector) anyOne
-				objectHolder object == aWorkSession currentConversation.
+				objectHolder object == aWorkSession agent currentConversation.
 	^ aScripter
 ]
 
@@ -804,7 +817,7 @@ GtLWorkSessionGlanceExamples >> headerSaysTheRunningToolOnce [
 	| aWorkSession aDetails |
 	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
 	self
-		assert: aWorkSession glanceStatus reason
+		assert: aWorkSession statusBadge reason
 		equals: 'running gt-image: examplesInClassesRun'.
 	aDetails := GtLWorkSessionDetailsExpander new workSession: aWorkSession.
 	self
@@ -881,7 +894,7 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 		equals: #('Image' 'Processes' 'Installation' 'Removal').
 	self
 		assert: (theGroups at: 'Image') asArray
-		equals: #(#'work-session-action-startImage' #'work-session-action-startWithWindow' #'work-session-action-stopImage' #'work-session-action-stopImageWithoutSaving' #'work-session-action-killImage' #'work-session-action-shutdown').
+		equals: #(#'work-session-action-startImage' #'work-session-action-startWithAGtWindow' #'work-session-action-stopImage' #'work-session-action-stopWithoutSaving' #'work-session-action-killImage' #'work-session-action-shutdown').
 	self
 		assert: (theGroups at: 'Processes') asArray
 		equals: #(#'work-session-action-interruptImage' #'work-session-action-suspendRestoredProcesses').
@@ -898,10 +911,10 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 			aStep
 				label: 'Hover Stop without saving';
 				onSpaceRoot;
-				id: #'work-session-action-stopImageWithoutSaving' ].
+				id: #'work-session-action-stopWithoutSaving' ].
 	aScripter pulseUntilReady.
 	aSubmenu := (aScripter space root query // GtLWorkSessionActionPlanElement) all
-			detect: [ :each | each plan kindKey = #stopImageWithoutSaving ].
+			detect: [ :each | each plan kindKey = #stopWithoutSaving ].
 	self
 		assert: (aSubmenu plan steps collect: [ :each | each label ]) asArray
 		equals: #('Quit image' 'Wait until the image process ended' 'Keep the unsaved work').
@@ -965,7 +978,7 @@ GtLWorkSessionGlanceExamples >> newSessionDropdownInspectsTheCreatePlanAndRunsIt
 	self assert: aWorkbench workSessions size equals: 3.
 	aWorkSession := aWorkbench workSessions last.
 	self assert: aWorkSession == aPreview workSession.
-	self assert: aWorkSession queue lastOperation == aPreview.
+	self assert: aWorkSession submissions lastOperation == aPreview.
 	self assert: aPreview isDone description: [ aPreview summary ].
 	self assert: aPreview requestedBy equals: 'create plan'.
 	self
@@ -982,7 +995,7 @@ GtLWorkSessionGlanceExamples >> newSessionIdsCarryTheCreationMinute [
 	anOld := GtLWorkbenchExamples new createdWorkSession.
 	self assert: anOld name equals: 'session-0001'.
 	aWorkbench := anOld workbench.
-	aWorkbench environment idGenerator: GtLIdGenerator new.
+	aWorkbench system idGenerator: GtLIdGenerator new.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aNew := (aWorkbench create: aRequest) workSession.
 	self assert: (aNew name matchesRegex: 'session-20261202-1000-[0-9a-z]{4}').
@@ -999,7 +1012,7 @@ GtLWorkSessionGlanceExamples >> newSessionIdsCarryTheCreationMinute [
 { #category : 'examples - overview' }
 GtLWorkSessionGlanceExamples >> overviewOfAnImageOnlySessionHasNoAgentRows [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.10 the Overview shows no empty agent rows: without activity no Now, Context size, Tokens, Tool calls or Sub-agents; without an agent no Conversations, Resume in a terminal or Agent folder'>
+	<gtLRequirement: 'agent-workbench/request-4.10 the Overview shows no empty agent rows: without activity no Now, Context size, Tokens, Tool calls or Subagents; without an agent no Conversations, Resume in a terminal or Agent folder'>
 	| aWorkbench aWorkSession theLabels |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := (GtLWorkSessionRequest
@@ -1009,7 +1022,7 @@ GtLWorkSessionGlanceExamples >> overviewOfAnImageOnlySessionHasNoAgentRows [
 	theLabels := aWorkSession overviewRows collect: [ :each | each label ].
 	self
 		assert: (theLabels
-				includesAny: #('Agent' 'Now' 'Context size' 'Tokens' 'Tool calls' 'Sub-agents' 'Conversations' 'Resume in a terminal' 'Agent folder'))
+				includesAny: #('Agent' 'Now' 'Context size' 'Tokens' 'Tool calls' 'Subagents' 'Conversations' 'Resume in a terminal' 'Agent folder'))
 				not.
 	self assert: (theLabels includes: 'Image').
 	self
@@ -1030,10 +1043,10 @@ GtLWorkSessionGlanceExamples >> overviewResumeRowOpensTheResumeCommandThatRuns [
 			detect: [ :each | each label = 'Resume in a terminal' ].
 	aCommand := aView transformation transformedValueFrom: anItem selection: #(9).
 	self assert: aCommand class equals: GtLResumeCommand.
-	self assert: aCommand line equals: aWorkSession resumeLine.
+	self assert: aCommand line equals: aWorkSession agent resumeLine.
 	self assert: aCommand directory equals: aWorkSession agentFolder directory.
 	self assert: (aCommand environmentNames includes: 'HOME').
-	self assert: aCommand action key equals: #resumeAgent.
+	self assert: aCommand action key equals: #continueConversation.
 	aScripter := GtLWorkbenchScripterExamples new
 			scripterOn: (GtInspectorTool forObject: aCommand)
 			model: aWorkSession.
@@ -1043,8 +1056,8 @@ GtLWorkSessionGlanceExamples >> overviewResumeRowOpensTheResumeCommandThatRuns [
 				label: 'Run the resume command';
 				id: #'resume-command-run' ].
 	aScripter pulseUntilReady.
-	anOperation := aWorkSession queue lastOperation.
-	self assert: anOperation kindKey equals: #resumeAgent.
+	anOperation := aWorkSession submissions lastOperation.
+	self assert: anOperation kindKey equals: #continueConversation.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: anOperation requestedBy equals: 'resume command'.
 	self assert: anOperation steps notEmpty.
@@ -1055,7 +1068,7 @@ GtLWorkSessionGlanceExamples >> overviewResumeRowOpensTheResumeCommandThatRuns [
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> overviewRowsOpenTheirObjects [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.10 every row of the Overview carries the object it opens (status, activity, agent, services, installation, folders, spec, the latest operation), never its text; Tool calls opens the tool calls, Context size the context samples, Sub-agents the sub-agents'>
+	<gtLRequirement: 'agent-workbench/request-4.10 every row of the Overview carries the object it opens (status, activity, agent, services, installation, folders, spec, the latest operation), never its text; Tool calls opens the tool calls, Context size the context samples, Subagents the subagents'>
 	| aWorkSession aView theObjects |
 	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
 	aView := aWorkSession gtOverviewFor: GtPhlowEmptyView new.
@@ -1071,7 +1084,7 @@ GtLWorkSessionGlanceExamples >> overviewRowsOpenTheirObjects [
 	self assert: (theObjects at: 'Conversations') == aWorkSession agent.
 	self assert: (theObjects at: 'Profile') == aWorkSession spec.
 	self
-		assert: (theObjects at: 'Last outcome') == aWorkSession queue lastOperation.
+		assert: (theObjects at: 'Last outcome') == aWorkSession submissions lastOperation.
 	self assert: (theObjects at: 'Tool calls') size equals: 6.
 	self
 		assert: ((theObjects at: 'Tool calls')
@@ -1091,14 +1104,15 @@ GtLWorkSessionGlanceExamples >> playgroundEvaluatesInTheAgentImage [
 	<gtLRequirement: 'agent-workbench/request-4.9 a work session opens a playground on its image: the code goes through the control channel to the agent image and the answer (a remote proxy or a printed value) is what the user inspects'>
 	| aWorkSession aPlayground anEvaluation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 7 ]
 		toEvaluationsIncluding: '3 + 4'.
 	aPlayground := aWorkSession imagePlayground.
 	anEvaluation := aPlayground evaluate: '3 + 4'.
 	self assert: anEvaluation result isSuccess.
 	self assert: anEvaluation object equals: 7.
-	self assert: (aWorkSession controlChannel evaluations includes: '3 + 4').
+	self
+		assert: (aWorkSession imageController controlChannel evaluations includes: '3 + 4').
 	self assert: aPlayground results first == anEvaluation.
 	self assert: aPlayground source equals: '3 + 4'.
 	^ aPlayground
@@ -1112,11 +1126,11 @@ GtLWorkSessionGlanceExamples >> playgroundEvaluatesInTheBackgroundAndShowsItPend
 	<gtLRequirement: 'agent-workbench/request-4.9 Do it does not wait for the agent image: the evaluation runs in the background and is pending in Results until the image answers'>
 	| aWorkSession anAnswer aDone aPlayground anEvaluation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession controlChannel timeout: 10 seconds.
-	aWorkSession environment scheduler: GtLBackgroundScheduler new.
+	aWorkSession imageController controlChannel timeout: 10 seconds.
+	aWorkSession system scheduler: GtLForkingScheduler new.
 	anAnswer := Semaphore new.
 	aDone := Semaphore new.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			anAnswer waitTimeoutSeconds: 5.
 			7 ]
@@ -1139,7 +1153,7 @@ GtLWorkSessionGlanceExamples >> playgroundKeepsAFailureAsAResult [
 	<gtLRequirement: 'agent-workbench/request-4.9 code that fails in the agent image comes back as a failed result to inspect, never as a debugger in the workbench image; a stopped image answers a failed result too'>
 	| aWorkSession aPlayground aFailure aStopped |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 
 			PharoLinkRemoteError new
 				errorMessage: 'ZeroDivide';
@@ -1173,8 +1187,8 @@ GtLWorkSessionGlanceExamples >> playgroundOnAnUnresponsiveImageAnswersAtOnce [
 		for: aWorkSession.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession status state equals: GtLWorkSessionState unresponsive.
-	(aWorkSession environment host processes processes
-		detect: [ :each | each identity isSameProcessAs: aWorkSession imageIdentity ])
+	(aWorkSession system host processes processes
+		detect: [ :each | each identity isSameProcessAs: aWorkSession imageController identity ])
 		beHanging.
 	aDuration := Time
 			millisecondsToRun: [ anEvaluation := aWorkSession imagePlayground evaluate: '3 + 4' ].
@@ -1183,25 +1197,30 @@ GtLWorkSessionGlanceExamples >> playgroundOnAnUnresponsiveImageAnswersAtOnce [
 	self
 		assert: (anEvaluation result errorText
 				beginsWith: 'the image does not respond: no pulse').
-	self assert: (aWorkSession controlChannel evaluations includes: '3 + 4') not.
+	self
+		assert: (aWorkSession imageController controlChannel evaluations includes: '3 + 4') not.
 	^ anEvaluation
 ]
 
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> readOnlyWorkbenchImageCannotChangeCategories [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.12 agent-workbench/rule-3 only the lease holder writes categories.json: a second workbench image on the same root refuses to add a category with the lease as its reason, shows that reason above its Sessions list, disables its labelled Add category button, and leaves the file as it was'>
+	<gtLRequirement: 'agent-workbench/request-4.12 agent-workbench/rule-3 only the lease holder writes categories.json: a second workbench image on the same root refuses to add a category with the lease as its reason, shows above its Sessions list only that the categories cannot change while read-only (the note under the header of the Workbench tool says why, once), disables its labelled Add category button, and leaves the file as it was'>
 	| aFirst aSecond aRefusal aScripter aList |
 	aFirst := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
 	self assert: aFirst lease acquire.
 	self assert: (aFirst addCategory: 'Parser') isNil.
 	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOn: aFirst.
 	aRefusal := aSecond addCategory: 'Mine'.
-	self assert: (aRefusal includesSubstring: 'another GT image manages these sessions').
+	self
+		assert: (aRefusal includesSubstring: 'another GT image manages these work sessions').
 	self assert: aSecond categories names asArray equals: #('Parser').
 	aScripter := GtLWorkbenchScripterExamples new listScripterOn: aSecond.
 	aList := GtLWorkbenchScripterExamples new listElementIn: aScripter.
-	self assert: aList categoriesProblemText equals: aRefusal.
+	self assert: (aRefusal beginsWith: 'read-only: ').
+	self
+		assert: aList categoriesProblemText
+		equals: 'categories cannot change: read-only'.
 	self
 		assert: (aList query // #'category-new') anyOne label asString
 		equals: 'Add category'.
@@ -1232,7 +1251,8 @@ GtLWorkSessionGlanceExamples >> readOnlyWorkbenchImageFoldsInMemory [
 		equals: #(true true).
 	self assert: aList rows isEmpty.
 	aRefusal := aSecond toggleCategory: 'Parser'.
-	self assert: (aRefusal includesSubstring: 'another GT image manages these sessions').
+	self
+		assert: (aRefusal includesSubstring: 'another GT image manages these work sessions').
 	self assert: (aSecond isCategoryCollapsed: 'Parser') not.
 	self assert: (aFirst layout root / 'categories.json') contents equals: aBefore.
 	self assert: (aFirst isCategoryCollapsed: 'Parser').
@@ -1264,7 +1284,7 @@ GtLWorkSessionGlanceExamples >> resumeCommandRunsThePlanItShows [
 	self assert: aCommand plan == aShown.
 	anOperation := aCommand runFrom: BlElement new.
 	self assert: anOperation == aShown.
-	self assert: aWorkSession queue lastOperation == aShown.
+	self assert: aWorkSession submissions lastOperation == aShown.
 	self assert: aShown isDone description: [ aShown summary ].
 	^ aCommand
 ]
@@ -1275,7 +1295,7 @@ GtLWorkSessionGlanceExamples >> servicesViewOpensThePlaygroundThatEvaluatesAndSp
 	<gtLRequirement: 'agent-workbench/request-4.9 the Services view (and the work session''s actions) open the playground; its Do it evaluates the edited code in the agent image and opens the answer in the next pane'>
 	| aWorkSession aScripter aPlayground theExamples |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | 'the agent image' ]
 		toEvaluationsIncluding: 'Smalltalk imagePath'.
 	theExamples := GtLWorkbenchScripterExamples new.
@@ -1352,11 +1372,61 @@ GtLWorkSessionGlanceExamples >> sessionsListShowsTheSessionBarAndTheStatusBadge 
 			self assert: aRow bar width equals: 4.
 			self assert: aRow bar height > (aRow height * 0.7).
 			self assert: aRow bar boundsInSpace left < aRow titleLabel boundsInSpace left.
-			self assert: aRow badge badgeColor equals: GtLGlanceStatus working color.
+			self assert: aRow badge badgeColor equals: GtLStatusBadge working color.
 			self assert: aRow badge labelText equals: 'Working'.
 			self assert: aRow badge isVisibleInSpace ].
 	self assert: theRows first bar barColor ~= theRows second bar barColor.
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> statusBadgeFollowsTheAgentAndTheImage [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.4 the status badge says working, ready for input, asked you, done or stopped, derived from the hook events, the agent run and the image facts the monitor has'>
+	| aWorkSession |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	self assert: aWorkSession statusBadge key equals: #working.
+	self
+		assert: (self glanceOf: aWorkSession withEvent: #turnEnded) key
+		equals: #readyForInput.
+	self
+		assert: (self glanceOf: aWorkSession withEvent: #needsPermission) key
+		equals: #asked.
+	self assert: aWorkSession stopAgent isDone.
+	self assert: aWorkSession statusBadge key equals: #done.
+	self assert: aWorkSession stopImage isDone.
+	self assert: aWorkSession statusBadge key equals: #stopped.
+	self
+		assert: aWorkSession statusBadge color
+		equals: GtLStatusBadge stopped color.
+	^ aWorkSession statusBadge
+]
+
+{ #category : 'examples' }
+GtLWorkSessionGlanceExamples >> statusBadgesHaveReservedColours [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.4 every status badge has a reserved colour that no session colour of the palette uses and that is far from every session colour and every other status colour'>
+	| theMarkers theStatuses |
+	theMarkers := GtLWorkSessionColorPalette default appearances
+			collect: [ :each | each marker ].
+	theStatuses := GtLStatusBadge all.
+	self
+		assert: (theStatuses collect: [ :each | each key ]) asSet size
+		equals: theStatuses size.
+	theStatuses
+		do: [ :aStatus | 
+			self assert: aStatus builtFrom notEmpty.
+			theMarkers
+				do: [ :aMarker | 
+					self
+						assert: (self distanceFrom: aStatus color to: aMarker) >= self minimumDistance
+						description: [ aStatus label , ' is too close to a session colour' ] ].
+			(theStatuses copyWithout: aStatus)
+				do: [ :anOther | 
+					self
+						assert: (self distanceFrom: aStatus color to: anOther color) >= self minimumDistance
+						description: [ aStatus label , ' is too close to ' , anOther label ] ] ].
+	^ theStatuses
 ]
 
 { #category : 'examples - categories' }
@@ -1395,7 +1465,7 @@ GtLWorkSessionGlanceExamples >> theSelectionFollowsItsSessionWhenRowsAndHeadersA
 	^ aScripter
 ]
 
-{ #category : 'examples - glance status' }
+{ #category : 'examples - status badge' }
 GtLWorkSessionGlanceExamples >> unknownAgentLivenessIsNotNotResponding [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.4 one name per condition: the state of an image that does not respond is labelled Not responding, like its badge; an agent whose liveness the monitor cannot tell gets its own grey Agent unknown badge, not Not responding'>
@@ -1408,10 +1478,10 @@ GtLWorkSessionGlanceExamples >> unknownAgentLivenessIsNotNotResponding [
 			changing: [ :theFacts | theFacts agentLiveness: GtLAgentLiveness unknown ].
 	self assert: aBadge key equals: #agentUnknown.
 	self assert: aBadge label equals: 'Agent unknown'.
-	self assert: aBadge color ~= GtLGlanceStatus notResponding color.
+	self assert: aBadge color ~= GtLStatusBadge notResponding color.
 	self
 		assert: GtLWorkSessionState unresponsive label
-		equals: GtLGlanceStatus notResponding label.
+		equals: GtLStatusBadge notResponding label.
 	^ aBadge
 ]
 

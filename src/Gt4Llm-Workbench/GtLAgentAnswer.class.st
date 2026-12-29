@@ -1,7 +1,7 @@
 "
 I am the agent's last answer in a conversation: its Markdown text, when it was written, and the turn it ends.
 
-The conversation decides me ({{gtMethod:GtLAgentConversation>>#lastAnswer}}), and the work session answers me as its last answer ({{gtMethod:GtLWorkSession>>#lastAnswer}}). I am the one source for the Last answer view, the card, the Chat and the workbench tools. My turn is nil when the answer comes from the run's event (a Stop hook, an ACP turn end) before the transcript shows it. An answer without text ({{gtMethod:GtLAgentAnswer class>>#none}}) says that the agent has not answered yet.
+The conversation decides me ({{gtMethod:GtLAgentConversation>>#lastAnswer}}), and the work session answers me as its last answer ({{gtMethod:GtLWorkSession>>#lastAnswer}}). I am the one source for the Last answer view, the card, the Chat and the workbench MCP tools. My turn is nil when the answer comes from the run's event (a Stop hook, an ACP turn end) before the transcript shows it. An answer without text ({{gtMethod:GtLAgentAnswer class>>#none}}) says that the agent has not answered yet.
 
 My class side turns Markdown into one line of plain text for previews and comparisons ({{gtMethod:GtLAgentAnswer class>>#plainTextOf:}}).
 "
@@ -148,11 +148,11 @@ GtLAgentAnswer >> styledText [
 	| aText |
 	self hasText
 		ifFalse: [ ^ 'No answer yet: the agent has not finished a turn.' asRopedText italic
-				foreground: Color gray ].
+				foreground: GtLTextStyles hintColor ].
 	aText := GtLAnswerStyler
 			styledTextOf: self headerText , String cr , String cr , self text.
 	(aText from: 1 to: self headerText size)
-		foreground: Color gray;
+		foreground: GtLTextStyles hintColor;
 		fontSize: 11.
 	^ aText
 ]

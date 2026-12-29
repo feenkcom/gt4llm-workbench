@@ -1,7 +1,7 @@
 "
 I am the type of the setting that lists which setup types a workbench offers for one agent kind.
 
-The settings are the Claude settings types of Claude Code (claudeSignInTypes) and the sign-in types of Codex (codexSignInTypes).
+The settings are the Claude settings types of Claude Code (claudeSetupTypes) and the sign-in types of Codex (codexSetupTypes).
 
 My value is the types' form choice names, such as none or bedrock, in the order of the offer: the first is the type of a new request. Each name counts once. A typed name the kind does not know is refused, and so is a list with no type the kind knows; a name read from `settings.json` that the kind does not know (written by a newer workbench) is kept and ignored ({{gtMethod:GtLSetupTypesSettingType>>#valueFrom:keeping:}}). The kind names its types in my texts. The Settings view shows me as one checkbox per type the kind knows ({{gtClass:GtLSetupTypesEditorElement}}).
 "

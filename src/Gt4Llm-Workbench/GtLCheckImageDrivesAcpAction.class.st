@@ -1,7 +1,7 @@
 "
 I am the guard of an ACP launch: I fail it, before the ACP session is started, when the agent image cannot drive the agent kind through ACP.
 
-The agent image needs {{gtPackage:Gt4Llm-ACP}} with the ACP client of the agent kind (an older GT has none, or none for Codex), and an ACP driver that starts more than Claude Code (an image that keeps older workbench code starts Claude Code for every request). {{gtMethod:GtLAcpLaunchMode>>#checkImageCanDriveAcpIn:}} asks the image through the control channel, and my failure says what is missing and what to do.
+The agent image needs {{gtPackage:Gt4Llm-ACP}} with the ACP client of the agent kind (an older GT has none, or none for Codex), and an ACP driver that starts more than Claude Code (an image that keeps older workbench code starts Claude Code for every request). {{gtMethod:GtLAcpRunMode>>#checkImageCanDriveAcpIn:}} asks the image through the control channel, and my failure says what is missing and what to do.
 
 I come after the adapter is provisioned and before {{gtClass:GtLStartAcpSessionAction}}, so an image that cannot drive ACP never gets a start request.
 "
@@ -29,8 +29,8 @@ GtLCheckImageDrivesAcpAction >> label [
 ]
 
 { #category : 'running' }
-GtLCheckImageDrivesAcpAction >> performIn: aStep [
-	aStep
-		message: ((self launchModeIn: aStep)
-				checkImageCanDriveAcpIn: (self workSessionIn: aStep))
+GtLCheckImageDrivesAcpAction >> performIn: aContext [
+	aContext
+		message: ((self runModeIn: aContext)
+				checkImageCanDriveAcpIn: (self workSessionIn: aContext))
 ]

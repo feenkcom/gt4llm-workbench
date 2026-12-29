@@ -22,7 +22,7 @@ GtLRegisterInPlaceAction >> intent [
 ]
 
 { #category : 'running' }
-GtLRegisterInPlaceAction >> performIn: aStep [
-	^ aStep
-		message: (self imageSource) path , ' (never deleted with the work session)'
+GtLRegisterInPlaceAction >> performIn: aContext [
+	^ aContext
+		message: self imageSource path , ' (never deleted with the work session)'
 ]

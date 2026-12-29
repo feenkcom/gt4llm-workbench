@@ -52,7 +52,7 @@ GtLClaudeFolder class >> slugOf: aFolder [
 
 { #category : 'file names' }
 GtLClaudeFolder class >> slugOfPath: aString [
-	"Claude Code's project folder name, as gt4llm's session layer makes it; the host keeps the same rule for images without the layer (GtLAgentConventions>>claudeSlugOfPath:)."
+	"Claude Code's project folder name, as gt4llm's session layer makes it."
 
 	^ GtLClaudeCodeSessionStore slugOfPath: aString
 ]
@@ -133,6 +133,24 @@ GtLClaudeFolder >> filesOf: aSidecar missingIn: aTargetSidecar [
 			aCopy exists
 				and: [ aCopy binaryContents = each binaryContents
 						or: [ self error: 'another file is at ' , aCopy fullName , ': nothing was copied' ] ] ]
+]
+
+{ #category : 'views' }
+GtLClaudeFolder >> gtFolderFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Claude folder';
+		priority: 5;
+		question: 'Where is this Claude folder, is Claude Code logged in there, and where are its conversations?';
+		items: [ {'Folder' -> directory.
+				'Logged in (.claude.json)' -> self hasLogin.
+				'User settings' -> (directory / 'settings.json').
+				'Conversations (projects)' -> self projectsDirectory} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'testing' }

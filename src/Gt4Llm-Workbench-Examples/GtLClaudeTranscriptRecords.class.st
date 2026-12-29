@@ -4,10 +4,10 @@ I build the records of Claude Code transcripts for the workbench examples: each 
 The examples write my lines to a transcript file of a work session, which the workbench reads as it reads a real one ({{gtClass:GtLTranscript}}, with gt4llm's session reading layer), and check what the Chat, the activity and the views make of them. The times agree with the examples' clock ({{gtMethod:GtLFakeClock class>>#utcStampAt:}}) in every time zone.
 
 My main methods, grouped:
-- Whole conversations: {{gtMethod:GtLClaudeTranscriptRecords>>#threeTurnsFrom:}} (a listing and a read answered in Markdown; a compile, a sub-agent and a failed Bash call answered with a code block; a third turn still running a tool), and two in literal JSON: twoTurnsTheSecondRunning and {{gtMethod:GtLClaudeTranscriptRecords>>#oneTurnWithASubAgentAndATitle}} (with an AI title and a record type the reader does not know).
+- Whole conversations: {{gtMethod:GtLClaudeTranscriptRecords>>#threeTurnsFrom:}} (a listing and a read answered in Markdown; a compile, a subagent and a failed Bash call answered with a code block; a third turn still running a tool), and two in literal JSON: twoTurnsTheSecondRunning and {{gtMethod:GtLClaudeTranscriptRecords>>#oneTurnWithASubAgentAndATitle}} (with an AI title and a record type the reader does not know).
 - Single records, to build other conversations: {{gtMethod:GtLClaudeTranscriptRecords>>#user:at:}} (a prompt or tool results), {{gtMethod:GtLClaudeTranscriptRecords>>#assistant:content:context:output:at:}} (one record per content block, each repeating the message's usage, as Claude Code writes them), {{gtMethod:GtLClaudeTranscriptRecords>>#result:content:failed:at:}}, and the blocks text: and tool:id:input:.
 
-Used by {{gtClass:GtLConversationChatExamples}}, {{gtClass:GtLWorkSessionViewsExamples}}, {{gtClass:GtLWorkbenchAcpExamples}}, {{gtClass:GtLWorkbenchExamples}} (its {{gtMethod:GtLWorkbenchExamples>>#workSessionWithConversation}}, which many example classes share), GtLWorkbenchContinueConversationExamples, GtLWorkbenchOperationExamples and GtLWorkbenchScripterExamples. A change to a record or a time can change the turns, states and token counts all of them check.
+Used by {{gtClass:GtLConversationChatExamples}}, {{gtClass:GtLWorkSessionViewsExamples}}, {{gtClass:GtLWorkbenchAcpExamples}}, {{gtClass:GtLWorkbenchExamples}} (its {{gtMethod:GtLWorkbenchExamples>>#workSessionWithConversation}}, which many example classes share), {{gtClass:GtLWorkbenchContinueConversationExamples}}, {{gtClass:GtLWorkbenchOperationExamples}} and {{gtClass:GtLWorkbenchScripterExamples}}. A change to a record or a time can change the turns, states and token counts all of them check.
 "
 Class {
 	#name : 'GtLClaudeTranscriptRecords',
@@ -111,7 +111,7 @@ GtLClaudeTranscriptRecords >> text: aString [
 
 { #category : 'three turns' }
 GtLClaudeTranscriptRecords >> threeTurnsFrom: aDateAndTime [
-	"Three turns as Claude Code writes them: a listing and a read answered in Markdown; a compile, a sub-agent and a failed Bash call answered with a code block; a third turn still running a Glob."
+	"Three turns as Claude Code writes them: a listing and a read answered in Markdown; a compile, a subagent and a failed Bash call answered with a code block; a third turn still running a Glob."
 
 	| at |
 	at := [ :aSecond | aDateAndTime + aSecond seconds ].

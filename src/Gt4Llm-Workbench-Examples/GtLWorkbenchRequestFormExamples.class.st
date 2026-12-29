@@ -238,9 +238,10 @@ GtLWorkbenchRequestFormExamples >> conversationComesFirstAndTheFolderNameIsInThe
 	aContinuing
 		continueConversation: (aContinuing continuableConversations conversationWithId: aResume conversationId).
 	aForm := GtLWorkSessionRequestElement new request: aContinuing.
-	self assert: aForm isClearConversationShown.
+	self assert: aForm conversationField isClearConversationShown.
 	self
-		assert: (aForm conversationText beginsWith: 'Continues Debugger stack filter').
+		assert: (aForm conversationField conversationText
+				beginsWith: 'Continues Debugger stack filter').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -248,7 +249,7 @@ GtLWorkbenchRequestFormExamples >> conversationComesFirstAndTheFolderNameIsInThe
 { #category : 'examples' }
 GtLWorkbenchRequestFormExamples >> conversationFoundInTheSpotterFillsTheRequest [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the form starts with a new conversation; its Continue a conversation… opens the Spotter of the conversations the agent can continue, the latest first, searched as the user types; acting on one fills the request (the conversation line and the title) and closes the Spotter; Clear goes back to a new conversation and empties the title it gave; Terminal offers no Keep the other transcripts'>
+	<gtLRequirement: 'agent-workbench/request-9.11 agent-workbench/request-11.1 the form starts with a new conversation; its Continue in a new work session… opens the Spotter of the conversations the agent can continue, the latest first, searched as the user types; acting on one fills the request (the conversation line and the title) and closes the Spotter; Clear goes back to a new conversation and empties the title it gave; Terminal offers no Keep the other transcripts'>
 	| aRequest aResume aScripter aForm anId theScripting |
 	aRequest := self request.
 	aRequest title: ''.
@@ -258,8 +259,10 @@ GtLWorkbenchRequestFormExamples >> conversationFoundInTheSpotterFillsTheRequest 
 	theScripting := GtLWorkbenchScripterExamples new.
 	aScripter := self scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
-	self assert: aForm conversationText equals: 'New conversation'.
-	self assert: aForm isClearConversationShown not.
+	self
+		assert: aForm conversationField conversationText
+		equals: 'New conversation'.
+	self assert: aForm conversationField isClearConversationShown not.
 	self click: #continueConversationSearch in: aScripter.
 	self assert: (theScripting spotterIn: aScripter) notNil.
 	self
@@ -285,7 +288,7 @@ GtLWorkbenchRequestFormExamples >> conversationFoundInTheSpotterFillsTheRequest 
 				pulse: aScripter
 				until: [ (theScripting spotterIn: aScripter) isNil ]).
 	self
-		assert: aForm conversationText
+		assert: aForm conversationField conversationText
 		equals: 'Continues Debugger stack filter (' , anId , ') · folder '
 				, aResume deletedFolderPath , ' (folder deleted)'.
 	self
@@ -293,13 +296,15 @@ GtLWorkbenchRequestFormExamples >> conversationFoundInTheSpotterFillsTheRequest 
 		equals: 'Debugger stack filter'.
 	self assert: aForm problemTexts isEmpty.
 	self assert: aForm isCreateEnabled.
-	self assert: aForm isClearConversationShown.
+	self assert: aForm conversationField isClearConversationShown.
 	self assert: (self isShown: #keepOtherTranscripts in: aScripter) not.
 	self click: #clearConversation in: aScripter.
 	self assert: aRequest conversationToContinue isNil.
 	self assert: aRequest isContinuingAConversation not.
-	self assert: aForm conversationText equals: 'New conversation'.
-	self assert: aForm isClearConversationShown not.
+	self
+		assert: aForm conversationField conversationText
+		equals: 'New conversation'.
+	self assert: aForm conversationField isClearConversationShown not.
 	self
 		assert: (aScripter element query // #title) anyOne text asString
 		equals: ''.
@@ -355,7 +360,8 @@ GtLWorkbenchRequestFormExamples >> exampleExtensionsAreOfferedOnlyOnExampleWorkb
 				asArray
 		equals: #(#none #bedrock).
 	anExampleWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	anExampleWorkbench exampleFormChoiceClasses: {GtLExampleGatewayClaudeSetup}.
+	anExampleWorkbench system
+		exampleFormChoiceClasses: {GtLExampleGatewayClaudeSetup}.
 	self
 		assert: ((anExampleWorkbench formChoicesUnder: GtLClaudeSetup)
 				collect: [ :each | each key ]) asArray
@@ -396,7 +402,9 @@ GtLWorkbenchRequestFormExamples >> formChoosesTheClaudeSetupAndItsFolder [
 		equals: ''.
 	self assert: (self isShown: #'claude-aws-profile' in: aScripter) not.
 	self assert: (self isShown: #'claude-login' in: aScripter).
-	self assert: (aForm summaryOf: #claude) equals: '~/.claude · no settings written'.
+	self
+		assert: (aForm summaryOf: #claude)
+		equals: '~/.claude · no settings written'.
 	GtLWorkbenchScripterExamples new
 		type: '/Users/someone/.claude-work'
 		into: #'claude-folder'
@@ -404,10 +412,10 @@ GtLWorkbenchRequestFormExamples >> formChoosesTheClaudeSetupAndItsFolder [
 	self
 		assert: aRequest spec agentKind setup claudeFolder
 		equals: '/Users/someone/.claude-work'.
-	aCount := aRequest workbench environment host processes commands size.
+	aCount := aRequest workbench system host processes commands size.
 	self click: #'claude-login' in: aScripter.
 	self
-		assert: aRequest workbench environment host processes commands size
+		assert: aRequest workbench system host processes commands size
 		equals: aCount + 1.
 	self click: #'claude-setup-bedrock' in: aScripter.
 	GtLWorkbenchScripterExamples new
@@ -470,16 +478,18 @@ GtLWorkbenchRequestFormExamples >> formCreatesTheInstructionsPageAndOpensIt [
 	self
 		assert: (aForm summaryOf: #instructions)
 		equals: 'page Agent Workbench session instructions (not created yet: the text is used) · links 2 pages'.
-	self assert: (aScripter element query // #openInstructionsPage) anyOne visibility isGone.
+	self
+		assert: (aScripter element query // #openInstructionsPage) anyOne visibility isGone.
 	self click: #createInstructionsPage in: aScripter.
 	self assert: aRequest instructionsPage exists.
 	self
 		assert: (aForm summaryOf: #instructions)
 		equals: 'page Agent Workbench session instructions · links 2 pages'.
 	self
-		assert: (aForm instructionsStatusString
+		assert: (aForm instructionsField statusString
 				endsWith: 'not found: Rules for Moldable Development for Glamorous Toolkit, Rules for styling replies').
-	self assert: (aScripter element query // #instructions) anyOne parent visibility isGone.
+	self
+		assert: (aScripter element query // #instructions) anyOne parent visibility isGone.
 	self click: #openInstructionsPage in: aScripter.
 	self assert: aScripter element pages size equals: 2.
 	self
@@ -488,7 +498,6 @@ GtLWorkbenchRequestFormExamples >> formCreatesTheInstructionsPageAndOpensIt [
 		equals: aRequest instructionsPage page.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
-
 ]
 
 { #category : 'examples' }
@@ -499,7 +508,7 @@ GtLWorkbenchRequestFormExamples >> formListsTheKnownMcpServers [
 	aFresh := GtLWorkbenchExamples new memoryWorkbench.
 	self assert: aFresh knownMcpServers isEmpty.
 	anExampleWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	anExampleWorkbench exampleFormChoiceClasses: {GtLExampleClientMcpServer}.
+	anExampleWorkbench system exampleFormChoiceClasses: {GtLExampleClientMcpServer}.
 	self
 		assert: (anExampleWorkbench knownMcpServers collect: [ :each | each name ]) asArray
 		equals: #('docs-example').
@@ -609,7 +618,7 @@ GtLWorkbenchRequestFormExamples >> formSelectsTheMcpServersOfTheNewSession [
 	<gtLRequirement: 'agent-workbench/request-6.12 the New session form selects which MCP servers the session gets, several and of any registered kind: it adds another server of the image and an HTTP server through the Add dropdown, takes an image server away from the agent and ticks a known server'>
 	| aWorkbench aRequest aScripter aForm aWorkSession |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench exampleFormChoiceClasses: {GtLExampleClientMcpServer}.
+	aWorkbench system exampleFormChoiceClasses: {GtLExampleClientMcpServer}.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aScripter := self scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
@@ -651,7 +660,7 @@ GtLWorkbenchRequestFormExamples >> formSelectsTheMcpServersOfTheNewSession [
 		assert: (aWorkSession offeredMcpServices collect: [ :each | each name ]) asArray
 		equals: #('mcp').
 	self
-		assert: aWorkSession currentRun mcpServiceNames asArray
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
 		equals: #('mcp' 'docs' 'docs-example').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -791,10 +800,10 @@ GtLWorkbenchRequestFormExamples >> pastedIdContinuesAConversationTheListDoesNotH
 	self assert: aRequest conversationToContinue conversationId equals: anId.
 	self assert: aRequest conversationToContinue title equals: 'Written since'.
 	self
-		assert: aForm conversationText
+		assert: aForm conversationField conversationText
 		equals: 'Continues Written since (' , anId
 				, ') · folder /workbench/agents/gone-too (folder deleted)'.
-	self assert: aForm isClearConversationShown.
+	self assert: aForm conversationField isClearConversationShown.
 	self assert: (self isShown: #keepOtherTranscripts in: aScripter).
 	self click: #keepOtherTranscripts in: aScripter.
 	self assert: aRequest keepsOriginalTranscript.
@@ -823,7 +832,7 @@ GtLWorkbenchRequestFormExamples >> portCaptionsNameTheRangeOfTheirKind [
 	<gtLRequirement: 'agent-workbench/request-9.12 the New session form says which range an empty port is taken from: the control port from the control range, an MCP server of the image from the MCP range, as the settings have them now'>
 	| aRequest aScripter |
 	aRequest := self request.
-	aRequest workbench settings controlPortRange: #(9310 9319).
+	aRequest workbench settings at: #controlPortRange put: #(9310 9319).
 	aScripter := self scripterOnFormOf: aRequest.
 	self
 		assert: (aScripter element query // #'section-image' // #controlPortCaption) anyOne text
@@ -952,26 +961,26 @@ GtLWorkbenchRequestFormExamples >> windowChoiceSetsTheVmAndTheWorldsAndSaysWhatE
 	aRequest := self request.
 	aScripter := self scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
-	self assert: aForm windowChoice equals: #gtWindow.
+	self assert: aForm imageField windowChoice equals: #gtWindow.
 	self
-		assert: aForm windowCaptionText
+		assert: aForm imageField windowCaptionText
 		equals: 'The image opens one GT window, marked with the session''s title and colour.'.
 	self click: #windowLater in: aScripter.
 	self assert: aRequest spec vmMode equals: #interactive.
 	self assert: aRequest spec initialWorlds equals: #none.
 	self
-		assert: (aForm windowCaptionText
+		assert: (aForm imageField windowCaptionText
 				includesSubstring: 'Open a GT window opens one when you need it').
 	self
 		assert: ((aForm summaryOf: #image)
 				includesSubstring: 'no window yet (Open a GT window later)').
 	self click: #'run-mode-acp' in: aScripter.
-	self assert: aForm windowChoice equals: #windowLater.
+	self assert: aForm imageField windowChoice equals: #windowLater.
 	self click: #headless in: aScripter.
 	self assert: aRequest spec vmMode equals: #headless.
 	self assert: aRequest spec initialWorlds equals: #none.
 	self
-		assert: (aForm windowCaptionText includesSubstring: 'Start with a GT window').
+		assert: (aForm imageField windowCaptionText includesSubstring: 'Start with a GT window').
 	self click: #gtWindow in: aScripter.
 	self assert: aRequest spec vmMode equals: #interactive.
 	self assert: aRequest spec initialWorlds equals: #oneMarkedWorld.
@@ -982,7 +991,7 @@ GtLWorkbenchRequestFormExamples >> windowChoiceSetsTheVmAndTheWorldsAndSaysWhatE
 	self assert: anOlder windowChoice equals: GtLWindowChoice headless.
 	self
 		assert: ((self scripterOnFormOf: anOlder) element query // GtLWorkSessionRequestElement)
-				anyOne windowChoice
+				anyOne imageField windowChoice
 		equals: #headless.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter

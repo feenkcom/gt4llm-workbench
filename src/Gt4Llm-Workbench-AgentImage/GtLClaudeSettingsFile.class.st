@@ -201,7 +201,7 @@ GtLClaudeSettingsFile >> readJson [
 	aFile := self file.
 	aFile exists ifFalse: [ ^ OrderedDictionary new ].
 	aFile contents trimBoth ifEmpty: [ ^ OrderedDictionary new ].
-	aJson := [ (GtLAtomicFile on: aFile) readJson ]
+	aJson := [ GtLCanonicalJson readFile: aFile ]
 			on: Error
 			do: [ :anError | 
 				self
@@ -311,7 +311,7 @@ GtLClaudeSettingsFile >> save [
 		ifTrue: [ aFile ensureDelete.
 			agentFolder forgetSettingsFile: path ]
 		ifFalse: [ aFile exists ifFalse: [ agentFolder noteCreatedSettingsFile: path ].
-			(GtLAtomicFile on: aFile) writeJson: json.
+			GtLCanonicalJson writeInGivenOrder: json toFile: aFile.
 			agentFolder ownedFiles at: path put: 'merged' ].
 	isChanged := false.
 	^ true

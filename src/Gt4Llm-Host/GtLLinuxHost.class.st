@@ -1,7 +1,7 @@
 "
 I am Linux as a host.
 
-I am chosen for a Unix that has a Linux /proc ({{gtMethod:GtLLinuxHost class>>#runsOn:}}); a BSD has none and gets an unknown host rather than one whose every process looks dead. My file system is case sensitive. My services: {{gtClass:GtLLinuxProcesses}} (processes from /proc), {{gtClass:GtLLinuxFiles}} (bsdtar or unzip, cp --reflink=auto, sha256sum, curl or wget), {{gtClass:GtLLinuxLayout}} (the VM in bin/), the account's home read at the Linux place in the user database, and no default terminal, so a launch in a terminal must name one.
+I am chosen for a Unix that has a Linux /proc ({{gtMethod:GtLLinuxHost class>>#runsOn:}}); a BSD has none and gets an unknown host rather than one whose every process looks dead. My file system is case sensitive. My services: {{gtClass:GtLLinuxProcesses}} (processes from /proc), {{gtClass:GtLLinuxFiles}} (bsdtar or unzip, cp --reflink=auto, curl or wget), {{gtClass:GtLLinuxLayout}} (the VM in bin/) and the account's home read at the Linux place in the user database.
 
 The examples check me on fakes (a /proc in memory, fake hosts); I am not checked on a Linux machine.
 "

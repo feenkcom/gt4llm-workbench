@@ -3,7 +3,7 @@ I am ""resume in a terminal"" of a work session, as an object.
 
 I hold the resume line of its current conversation, the agent folder it runs in, the names of the environment variables it gets (never their values, which can be secrets), and the operation the workbench runs for it.
 
-The Overview row Resume in a terminal opens me. Copy gives the line to run by hand. Run does it the workbench's way, as an operation with its steps and trace: Continue the conversation in a running image, else Start and continue when the image is stopped ({{gtMethod:GtLResumeCommand>>#chooseAction}}). I make that plan once, when I am made, so my Plan view shows the plan Run submits, and the queue refuses it when another operation made it stale.
+The Overview row Resume in a terminal opens me. Copy gives the line to run by hand. Run does it the workbench's way, as an operation with its steps and trace: Continue the conversation in a running image, else Start and continue when the image is stopped ({{gtMethod:GtLResumeCommand>>#chooseAction}}). I make that plan once, when I am made, so my Plan view shows the plan Run submits, and the submissions refuse it when another operation made it stale.
 "
 Class {
 	#name : 'GtLResumeCommand',
@@ -20,7 +20,7 @@ Class {
 
 { #category : 'accessing' }
 GtLResumeCommand class >> runKinds [
-	^ #(#resumeAgent #continueFromStopped)
+	^ #(#continueConversation #startAndContinue)
 ]
 
 { #category : 'instance creation' }
@@ -47,7 +47,7 @@ GtLResumeCommand >> chooseAction [
 
 { #category : 'accessing' }
 GtLResumeCommand >> conversation [
-	^ workSession currentConversation
+	^ workSession agent currentConversation
 ]
 
 { #category : 'accessing' }
@@ -120,7 +120,7 @@ GtLResumeCommand >> gtRunActionFor: anAction [
 
 { #category : 'accessing' }
 GtLResumeCommand >> line [
-	^ workSession resumeLine
+	^ workSession agent resumeLine
 ]
 
 { #category : 'accessing' }
@@ -139,7 +139,7 @@ GtLResumeCommand >> printOn: aStream [
 GtLResumeCommand >> runFrom: anElement [
 	"Submits the plan shown; a plan that needs confirmation opens with its Run instead."
 
-	plan needsConfirmation
+	plan plan needsConfirmation
 		ifTrue: [ anElement phlow spawnObject: plan.
 			^ plan ].
 	^ action submitPlan: plan from: anElement
@@ -147,7 +147,7 @@ GtLResumeCommand >> runFrom: anElement [
 
 { #category : 'initialization' }
 GtLResumeCommand >> setWorkSession: aWorkSession [
-	"The action and its plan are decided once: the Plan tab shows the plan Run submits, and a plan made stale by another operation is refused by the queue."
+	"The action and its plan are decided once: the Plan tab shows the plan Run submits, and a plan made stale by another operation is refused by the submissions."
 
 	workSession := aWorkSession.
 	action := self chooseAction.

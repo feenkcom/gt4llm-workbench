@@ -18,6 +18,16 @@ GtLModelIdsSettingType >> name [
 	^ 'model ids'
 ]
 
+{ #category : 'converting' }
+GtLModelIdsSettingType >> problemOfJson: anObject [
+	(anObject isNil
+		or: [ anObject isDictionary
+				and: [ anObject associations
+						allSatisfy: [ :each | each key isString and: [ each value isString ] ] ] ])
+		ifTrue: [ ^ nil ].
+	^ 'not a model id for each model family'
+]
+
 { #category : 'printing' }
 GtLModelIdsSettingType >> textOf: aDictionary [
 	^ GtLBedrockClaudeSetup textOfModelIds: aDictionary

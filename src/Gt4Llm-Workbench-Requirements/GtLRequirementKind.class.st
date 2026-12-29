@@ -45,6 +45,20 @@ GtLRequirementKind >> coverageTitleIn: aCoverage [
 	^ requirements size printString , ' entries'
 ]
 
+{ #category : 'views' }
+GtLRequirementKind >> gtRequirementsFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Requirements';
+		priority: 5;
+		question: 'Which requirements of this kind are there, with their titles?';
+		items: [ requirements asArray ];
+		column: 'Id'
+			text: [ :each | each id ]
+			width: 260;
+		column: 'Title' text: [ :each | each title ifNil: [ '' ] ]
+]
+
 { #category : 'accessing' }
 GtLRequirementKind >> kindName [
 	^ kindName

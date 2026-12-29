@@ -15,9 +15,9 @@ Where the baseline is not loaded, as in an agent image, the baseline and package
 Class {
 	#name : 'GtLWorkbenchRepositoryExamples',
 	#superclass : 'Object',
-	#category : 'Gt4Llm-Workbench-Examples-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-Examples-McpTools',
 	#package : 'Gt4Llm-Workbench-Examples',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'fixtures' }
@@ -404,6 +404,28 @@ GtLWorkbenchRepositoryExamples >> stopMonitorsOf: aLogicalDatabase [
 	self
 		assert: (aLogicalDatabase databases
 				noneSatisfy: [ :each | each hasMonitor and: [ each monitor isRunning ] ])
+]
+
+{ #category : 'examples' }
+GtLWorkbenchRepositoryExamples >> theWorkbenchTextsTakeTheirGreyFromTheTextStyles [
+	"A grey text of the workbench's elements and views, a hint, a note, a caption or a detail, takes its colour from GtLTextStyles (hintColor, detailColor or an aptitude), so that one change of a look reaches all of them: no method gives a foreground a grey of its own, and no method but GtLTextStyles's answers one, as a helper that picks a text's colour would. Greys that are no text look stay: a background, a border, a bar of a chart, the colour of a state. The packages below the workbench (Host, Operations, the agent image's package) cannot send to GtLTextStyles and keep their own."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.14 the workbench''s small texts are readable and have one place for their looks'>
+	| theRegexes theOwnGreys |
+	theRegexes := {'foreground\:[^.;]*Color (gray|darkGray)' asRegex.
+			'\^ *Color (gray|darkGray)' asRegex}.
+	theOwnGreys := ((PackageOrganizer default packageNamed: 'Gt4Llm-Workbench')
+			methods
+			select: [ :each | 
+				each methodClass instanceSide ~~ GtLTextStyles
+					and: [ theRegexes anySatisfy: [ :aRegex | aRegex search: each sourceCode ] ] ])
+			collect: [ :each | each printString ].
+	self
+		assert: theOwnGreys isEmpty
+		description: [ 'texts with a grey of their own: '
+				, (', ' join: theOwnGreys asSortedCollection) ].
+	^ theOwnGreys
 ]
 
 { #category : 'fixtures' }

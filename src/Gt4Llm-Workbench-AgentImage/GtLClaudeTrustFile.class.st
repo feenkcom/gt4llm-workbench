@@ -1,7 +1,7 @@
 "
 I am Claude Code's .claude.json as far as trusting a folder goes: the key `projects.<folder>.hasTrustDialogAccepted`.
 
-Claude Code starts without asking in a folder it trusts. {{gtMethod:GtLClaudeTrustFile>>#trustKey:}} sets that key, and {{gtMethod:GtLClaudeTrustFile>>#untrustKey:}} removes the folder's whole entry, since Claude Code adds keys of its own to it after the first run; every other key of the file, and the order of the keys, stay. The key of a folder is the path as Claude Code writes it on the host ({{gtMethod:GtLAgentConventions>>#claudeTrustKeyFor:}}). Which .claude.json it is depends on the Claude setup (inside CLAUDE_CONFIG_DIR when that is set, else in the agent's home): the one who makes me gives me the file.
+Claude Code starts without asking in a folder it trusts. {{gtMethod:GtLClaudeTrustFile>>#trustKey:}} sets that key, and {{gtMethod:GtLClaudeTrustFile>>#untrustKey:}} removes the folder's whole entry, since Claude Code adds keys of its own to it after the first run; every other key of the file, and the order of the keys, stay. The key of a folder is the path as Claude Code writes it on the host (the workbench image's agent kind computes it: {{gtMethod:GtLAgentKind>>#trustKeyOf:in:}}). Which .claude.json it is depends on the Claude setup (inside CLAUDE_CONFIG_DIR when that is set, else in the agent's home): the one who makes me gives me the file.
 
 Claude Code rewrites the file while it runs, so I write only when the file is unchanged since I read it (its size and modification time), atomically ({{gtClass:GtLAtomicFile}}); otherwise I read it again and retry, and fail after three tries.
 "
@@ -29,13 +29,13 @@ GtLClaudeTrustFile >> change: aBlock ifUnchanged: aString [
 		timesRepeat: [ | aStamp aDictionary aMessage |
 			aStamp := self stamp.
 			aDictionary := file exists
-					ifTrue: [ (GtLAtomicFile on: file) readJson ]
+					ifTrue: [ GtLCanonicalJson readFile: file ]
 					ifFalse: [ OrderedDictionary new ].
 			aMessage := aBlock
 					value: (aDictionary at: 'projects' ifAbsentPut: [ OrderedDictionary new ]).
 			aMessage ifNil: [ ^ aString ].
 			aStamp = self stamp
-				ifTrue: [ (GtLAtomicFile on: file) writeJson: aDictionary.
+				ifTrue: [ GtLCanonicalJson writeInGivenOrder: aDictionary toFile: file.
 					^ aMessage ] ].
 	self error: file fullName , ' kept changing; the trust entry was not updated'
 ]
@@ -55,7 +55,7 @@ GtLClaudeTrustFile >> isTrusted: aFolder [
 { #category : 'accessing' }
 GtLClaudeTrustFile >> projects [
 	file exists ifFalse: [ ^ OrderedDictionary new ].
-	^ (GtLAtomicFile on: file) readJson
+	^ (GtLCanonicalJson readFile: file)
 		at: 'projects'
 		ifAbsent: [ OrderedDictionary new ]
 ]
@@ -78,7 +78,7 @@ GtLClaudeTrustFile >> trust: aFolder [
 
 { #category : 'changing' }
 GtLClaudeTrustFile >> trustKey: aKey [
-	"aKey is a folder's key as Claude writes it on the host (GtLAgentConventions>>claudeTrustKeyFor:)."
+	"aKey is a folder's key as Claude writes it on the host (GtLAgentKind>>#trustKeyOf:in:)."
 
 	^ self
 		change: [ :theProjects | 

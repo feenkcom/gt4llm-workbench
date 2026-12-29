@@ -71,6 +71,6 @@ GtLAgentEnvironmentFile >> write [
 	file fileSystem store gtlMakeOwnerOnly: file path.
 	file
 		writeStreamDo: [ :aStream | aStream nextPutAll: (shell environmentFileContentsOf: variables) ].
-	GtLCurrentStepRecord value
+	GtLCurrentStepTrace value
 		ifNotNil: [ :aRecord | aRecord changedFile: file by: #written ]
 ]

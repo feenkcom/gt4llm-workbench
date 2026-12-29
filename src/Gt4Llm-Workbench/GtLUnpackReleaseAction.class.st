@@ -1,9 +1,9 @@
 "
 I am the step of a release image source that unpacks the downloaded release into the installation folder.
 
-I am the unpack of Gt4Llm-Operations-Images ({{gtClass:GtLUnpackAction}}: the folder marker, its check and the unpack as a long command), with my archive, folder and exit file found from the image source: the release's zip in the release cache, the installation my step provisions and logs/unpack.exit of the session folder. I need the host intent of my superclass, #unpackArchive.
+I am a {{gtClass:GtLUnpackAction}} of Gt4Llm-Operations-Images, which gives me the folder marker, its check, the unpack as a long command, and the host intent #unpackArchive. The image source gives my archive (the release's zip in the release cache), my folder (the installation my step provisions) and my exit file (logs/unpack.exit of the session folder).
 
-I have no undo of my own ({{gtMethod:GtLUnpackReleaseAction>>#compensationIn:}}). In a Refresh image or Update image my folder is `image.new`, which the undo of the provisioning removes ({{gtClass:GtLRemoveImageNewAction}}); in a Create the folder step is a commit point before me, so a Create cut here leaves an incomplete work session that Retry or Delete repairs. My persisted type is release.unpack.
+I have no undo of my own ({{gtMethod:GtLUnpackReleaseAction>>#undoActionIn:}}). In a Refresh image or Update image my folder is `image.new`, which the undo of the provisioning removes ({{gtClass:GtLRemoveImageNewAction}}); in a Create the folder step is a commit point before me, so a Create cut here leaves an incomplete work session that Retry or Delete repairs. My persisted type is release.unpack.
 "
 Class {
 	#name : 'GtLUnpackReleaseAction',
@@ -21,23 +21,18 @@ GtLUnpackReleaseAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLUnpackReleaseAction >> archiveIn: aStep [
-	^ (self imageSource) cachedZipIn: (self workSessionIn: aStep) workbench
+GtLUnpackReleaseAction >> archiveIn: aContext [
+	^ self imageSource cachedZipIn: (self workSessionIn: aContext) workbench
 ]
 
 { #category : 'running' }
-GtLUnpackReleaseAction >> compensationIn: aStep [
-	^ nil
+GtLUnpackReleaseAction >> exitFileIn: aContext [
+	^ (self workSessionIn: aContext) directory / 'logs' / 'unpack.exit'
 ]
 
 { #category : 'running' }
-GtLUnpackReleaseAction >> exitFileIn: aStep [
-	^ (self workSessionIn: aStep) directory / 'logs' / 'unpack.exit'
-]
-
-{ #category : 'running' }
-GtLUnpackReleaseAction >> folderIn: aStep [
-	^ ((self workSessionIn: aStep) installationIn: aStep) directory
+GtLUnpackReleaseAction >> folderIn: aContext [
+	^ ((self workSessionIn: aContext) installationIn: aContext) directory
 ]
 
 { #category : 'accessing' }
@@ -50,4 +45,9 @@ GtLUnpackReleaseAction >> folderLocation [
 { #category : 'accessing' }
 GtLUnpackReleaseAction >> intent [
 	^ 'unpacks the release into the installation folder, under a marker of its own'
+]
+
+{ #category : 'running' }
+GtLUnpackReleaseAction >> undoActionIn: aContext [
+	^ nil
 ]

@@ -1,7 +1,5 @@
 "
-I am the Chat tab of a work session ({{gtMethod:GtLWorkSession>>#gtChatFor:}}): the conversation with its agent.
-
-Under it, the composer sends the agent a prompt ({{gtClass:GtLAgentComposerElement}}).
+I am the Chat tab of a work session ({{gtMethod:GtLWorkSession>>#gtChatFor:}}): the conversation with its agent, above the composer that sends the agent a prompt ({{gtClass:GtLAgentComposerElement}}).
 
 I show the work session's chat model ({{gtMethod:GtLWorkSession>>#chat}}, a {{gtClass:GtLConversationChat}}) in one of two modes: the full chat ({{gtClass:GtLFullChatElement}}), with the prompts, answers and tool calls, or the condensed chat ({{gtClass:GtLCondensedChatElement}}), a bar per message by its length. The tab's Condensed toggle switches the mode.
 

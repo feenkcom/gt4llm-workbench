@@ -41,7 +41,7 @@ GtLBedrockClaudeSetup class >> claudeSettingsIn: aFileOrFolder [
 		do: [ :aFile | 
 			(aFile exists and: [ aFile contents trimBoth notEmpty ])
 				ifTrue: [ | aJson |
-					aJson := (GtLAtomicFile on: aFile) readJson.
+					aJson := GtLCanonicalJson readFile: aFile.
 					aJson isDictionary
 						ifTrue: [ (aJson at: 'env' ifAbsent: [ nil ])
 								ifNotNil: [ :anEnvironment | 
@@ -448,7 +448,7 @@ GtLBedrockClaudeSetup >> userSettingsIn: aWorkbench [
 			ifNil: [ GtLClaudeFolder defaultDirectoryIn: aWorkbench agentHome ]
 			ifNotNil: [ :aPath | aWorkbench agentHome fileSystem referenceTo: aPath ])
 			/ 'settings.json'.
-	^ [ (GtLAtomicFile on: aFile) readJson ifNil: [ Dictionary new ] ]
+	^ [ (GtLCanonicalJson readFile: aFile) ifNil: [ Dictionary new ] ]
 		on: Error
 		do: [ :anError | Dictionary new ]
 ]

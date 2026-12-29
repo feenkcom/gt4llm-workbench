@@ -1,9 +1,9 @@
 "
-I am the step of a copy of an installation that copies the copied entries of the copy plan into the installation folder.
+I am the step of a copy of an installation that copies the entries the copy plan marks copied into the installation folder; the installation to copy is only read.
 
-I am the copy of a folder tree of Gt4Llm-Operations-Images ({{gtClass:GtLCopyTreeAction}}: the folder marker, a file in the folder it creates that says whether the copy is in progress or complete ({{gtClass:GtLFolderMarker}}), its check, a clone where the volume can and a plain copy otherwise), on the installation to copy, which is only read. My entries are the output of the plan step ({{gtClass:GtLPlanCopyAction}}); I copy only those it marks copied ({{gtMethod:GtLCopyEntriesAction>>#entryPathsIn:}}), and the links are the next step's ({{gtClass:GtLLinkSharedEntriesAction}}). My timeout is the image source's.
+I am a {{gtClass:GtLCopyTreeAction}} of Gt4Llm-Operations-Images, which gives me the folder marker that says whether the copy is in progress or complete ({{gtClass:GtLFolderMarker}}), its check, and a clone where the volume can, a plain copy otherwise. My entries are the output of the plan step ({{gtClass:GtLPlanCopyAction}}); I copy only those marked copied ({{gtMethod:GtLCopyEntriesAction>>#entryPathsIn:}}), and the next step links the others ({{gtClass:GtLLinkSharedEntriesAction}}). My timeout is the image source's.
 
-As the unpack of a release ({{gtClass:GtLUnpackReleaseAction}}), I have no undo of my own: in a Refresh or Update my folder is `image.new`, which the provisioning's undo removes; in a Create, a copy cut here leaves an incomplete work session that Retry or Delete repairs. My persisted type is copyInstallation.copyEntries.
+Like the unpack of a release ({{gtClass:GtLUnpackReleaseAction}}), I have no undo of my own: in a Refresh or Update my folder is `image.new`, which the provisioning's undo removes ({{gtClass:GtLRemoveImageNewAction}}); in a Create, a copy cut here leaves an incomplete work session that Retry or Delete repairs. My persisted type is copyInstallation.copyEntries.
 "
 Class {
 	#name : 'GtLCopyEntriesAction',
@@ -32,42 +32,35 @@ GtLCopyEntriesAction class >> label: aLabel imageSource: anImageSource entries: 
 
 { #category : 'declaring' }
 GtLCopyEntriesAction class >> parameters [
-	^ {GtLParameter named: #label kind: #string.
-		GtLParameter named: #imageSource kind: #json.
-		GtLParameter named: #entries kind: #json}
+	^ {GtLActionParameter named: #label kind: #string.
+		GtLActionParameter named: #imageSource kind: #json.
+		GtLActionParameter named: #entries kind: #json}
 ]
 
 { #category : 'running' }
-GtLCopyEntriesAction >> compensationIn: aStep [
-	"As the unpack of a release (GtLUnpackReleaseAction): in a Refresh the installation is image.new, which the provisioning's undo removes; in a Create, Retry or Delete repairs."
-
-	^ nil
+GtLCopyEntriesAction >> copyTimeoutIn: aContext [
+	^ self imageSource timeout
 ]
 
 { #category : 'running' }
-GtLCopyEntriesAction >> copyTimeoutIn: aStep [
-	^ (self imageSource) timeout
-]
-
-{ #category : 'running' }
-GtLCopyEntriesAction >> entryPathsIn: aStep [
+GtLCopyEntriesAction >> entryPathsIn: aContext [
 	"The entries the copy plan's step copies (its output entries), not the ones it links."
 
-	^ ((self imageSource)
-		entriesOf: (self valueOf: #entries in: aStep)
-		for: (self workSessionIn: aStep))
+	^ (self imageSource
+		entriesOf: (self valueOf: #entries in: aContext)
+		for: (self workSessionIn: aContext))
 		select: [ :each | each isCopied ]
 		thenCollect: [ :each | each relativePath ]
 ]
 
 { #category : 'running' }
-GtLCopyEntriesAction >> exitFileIn: aStep [
-	^ (self workSessionIn: aStep) directory / 'logs' / 'copy.exit'
+GtLCopyEntriesAction >> exitFileIn: aContext [
+	^ (self workSessionIn: aContext) directory / 'logs' / 'copy.exit'
 ]
 
 { #category : 'running' }
-GtLCopyEntriesAction >> folderIn: aStep [
-	^ ((self workSessionIn: aStep) installationIn: aStep) directory
+GtLCopyEntriesAction >> folderIn: aContext [
+	^ ((self workSessionIn: aContext) installationIn: aContext) directory
 ]
 
 { #category : 'accessing' }
@@ -83,11 +76,18 @@ GtLCopyEntriesAction >> intent [
 ]
 
 { #category : 'running' }
-GtLCopyEntriesAction >> sourceIn: aStep [
-	^ (self imageSource) sourceDirectoryFor: (self workSessionIn: aStep)
+GtLCopyEntriesAction >> sourceIn: aContext [
+	^ self imageSource sourceDirectoryFor: (self workSessionIn: aContext)
 ]
 
 { #category : 'accessing' }
 GtLCopyEntriesAction >> sourceName [
 	^ (self imageSource) path
+]
+
+{ #category : 'running' }
+GtLCopyEntriesAction >> undoActionIn: aContext [
+	"As the unpack of a release (GtLUnpackReleaseAction): in a Refresh the installation is image.new, which the provisioning's undo removes; in a Create, Retry or Delete repairs."
+
+	^ nil
 ]

@@ -7,7 +7,7 @@ GtLAgentFolder >> prepareFor: aWorkSession [
 	| isNew |
 	self rereadManifest.
 	isNew := directory exists not.
-	aWorkSession environment host ensureFolder: directory.
+	aWorkSession system host ensureFolder: directory.
 	isNew ifTrue: [ self manifest at: 'createdByWorkbench' put: true ].
 	(isNew not and: [ self configurationOwnerRecord notNil ])
 		ifTrue: [ ^ 'reused, configured by ' , self configurationOwner ].
@@ -45,17 +45,18 @@ GtLAgentFolder >> removeWorkbenchFilesFor: aWorkSession [
 					theTouched
 						add: 'kept the files of ' , aRecord writtenByText , ' (' , anError messageText , ')' ] ].
 	(self imageManifest exists and: [ self imageManifest readOnlyProblem isNil ])
-		ifTrue: [ aWorkSession environment host deleteTree: self imageManifest file.
+		ifTrue: [ aWorkSession system host deleteTree: self imageManifest file.
 			theTouched add: GtLImageAgentFolderRecord fileName ].
 	aConfiguration ownedFiles copy
 		keysAndValuesDo: [ :aPath :aDigest | 
 			| aFile |
 			aFile := directory resolveString: aPath.
 			(aDigest ~= 'merged'
-				and: [ aFile exists and: [ (GtLAtomicFile digestOf: aFile contents) = aDigest ] ])
-				ifTrue: [ aWorkSession environment host deleteTree: aFile.
+				and: [ aFile exists
+						and: [ (GtLCanonicalJson digestOfText: aFile contents) = aDigest ] ])
+				ifTrue: [ aWorkSession system host deleteTree: aFile.
 					theTouched add: aPath ] ].
-	aWorkSession environment host deleteTree: self manifestFile.
+	aWorkSession system host deleteTree: self manifestFile.
 	self rereadManifest.
 	theTouched add: self manifestFile basename.
 	^ theTouched asSet asArray

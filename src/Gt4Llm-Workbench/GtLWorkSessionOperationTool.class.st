@@ -1,19 +1,19 @@
 "
-I am a workbench tool that submits one kind of operation to one work session: stopAgent, startWorkSession, updateImage or stopImage.
+I am a workbench MCP tool that submits one kind of operation to one work session: stopAgent, startImage, updateImage or stopImage.
 
-My class side makes one instance per kind ({{gtMethod:GtLWorkSessionOperationTool class>>#stopAgent}}, {{gtMethod:GtLWorkSessionOperationTool class>>#startWorkSession}}, {{gtMethod:GtLWorkSessionOperationTool class>>#updateImage}}, {{gtMethod:GtLWorkSessionOperationTool class>>#stopImage}}), with its tool name, the key of the kind in the workbench's registry, and its description. I submit the kind as the work session's action does, but without a confirmation ({{gtMethod:GtLWorkSession>>#submitWithoutConfirmation:}}): a plan that needs one is refused with what it would lose. I answer the work session's summary with the outcome, or an error with the reason. My subclass {{gtClass:GtLDeleteWorkSessionTool}} is deleteWorkSession.
+My class side makes one instance per kind ({{gtMethod:GtLWorkSessionOperationTool class>>#stopAgent}}, {{gtMethod:GtLWorkSessionOperationTool class>>#startImage}}, {{gtMethod:GtLWorkSessionOperationTool class>>#updateImage}}, {{gtMethod:GtLWorkSessionOperationTool class>>#stopImage}}), with its tool name, the key of the kind in the workbench's registry, and its description. I submit the kind as the work session's action does, but with no person confirming it ({{gtMethod:GtLWorkSession>>#submitOperation:}}): the runner's confirmation rule refuses a plan that needs one, with what it would lose. I answer the work session's summary with the outcome, or an error with the reason. My subclass {{gtClass:GtLDeleteWorkSessionTool}} is deleteWorkSession.
 "
 Class {
 	#name : 'GtLWorkSessionOperationTool',
-	#superclass : 'GtLWorkbenchTool',
+	#superclass : 'GtLWorkbenchMcpTool',
 	#instVars : [
 		'kindKey',
 		'toolName',
 		'toolDescription'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -25,11 +25,11 @@ GtLWorkSessionOperationTool class >> kindKey: aSymbol name: aName description: a
 ]
 
 { #category : 'instance creation' }
-GtLWorkSessionOperationTool class >> startWorkSession [
+GtLWorkSessionOperationTool class >> startImage [
 	^ self
 		kindKey: #startImage
-		name: 'startWorkSession'
-		description: 'Starts the image of a stopped work session (its MCP server and control channel); the agent does not start: when the session is running (waitUntilWorkSession state running), give it a prompt with sendPrompt. Answers the summary with the outcome, or an error with the reason when the start is refused (not stopped, busy, capacity, ...).'
+		name: 'startImage'
+		description: 'Starts only the image of a stopped work session (its MCP server and control channel), not its agent: when the session is running (waitUntilWorkSession state running), give it a prompt with sendPrompt. Answers the summary with the outcome, or an error with the reason when the start is refused (not stopped, busy, running limit, ...).'
 ]
 
 { #category : 'instance creation' }
@@ -45,7 +45,7 @@ GtLWorkSessionOperationTool class >> stopImage [
 	^ self
 		kindKey: #stopImage
 		name: 'stopImage'
-		description: 'Stops only the image of a work session: Save and quit, or Quit keeping the unsaved work for the next start when the image cannot save. A plan that would lose work is refused, and the error says what would be lost.'
+		description: 'Stops only the image of a work session: Save and quit, or Quit keeping the unsaved work for the next start when the image cannot save. A plan that would lose work is refused, and the error says what would be lost. An agent that runs in a terminal keeps running without its image (state imageDownAgentAlive): shutdownWorkSessions stops both.'
 ]
 
 { #category : 'instance creation' }
@@ -53,7 +53,7 @@ GtLWorkSessionOperationTool class >> updateImage [
 	^ self
 		kindKey: #updateImage
 		name: 'updateImage'
-		description: 'Replaces the image of a stopped work session with a fresh one of its image source and carries the session''s own work into it. Answers the summary with the outcome, or an error with the reason when Update is refused (the image runs, the session does not own its image, ...) or fails.'
+		description: 'Replaces the image of a stopped work session with a fresh one of its image source and carries the work session''s own work into it. Answers the summary with the outcome, or an error with the reason when Update is refused (the image runs, the session does not own its image, ...) or fails.'
 ]
 
 { #category : 'accessing' }
@@ -87,7 +87,7 @@ GtLWorkSessionOperationTool >> setKindKey: aSymbol name: aName description: aDes
 
 { #category : 'private' }
 GtLWorkSessionOperationTool >> submitTo: aWorkSession [
-	^ aWorkSession submitWithoutConfirmation: kindKey
+	^ aWorkSession submitOperation: kindKey
 ]
 
 { #category : 'accessing' }

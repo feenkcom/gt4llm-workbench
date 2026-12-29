@@ -1,7 +1,7 @@
 "
 I am a scheduler for examples that holds back background work until the example lets it run.
 
-Like {{gtClass:GtLRecordingScheduler}} I run operations at once and record the background processes, but the work of a background process waits until {{gtMethod:GtLDeferringScheduler>>#runPending}}: the process I answer from {{gtMethod:GtLDeferringScheduler>>#newProcessFor:named:priority:}} does nothing. So an example acts while a background read or probe is still to run, as a user who clicks Refresh during a read. Used by GtLWorkbenchContinueConversationExamples, GtLWorkbenchEnablementExamples and GtLWorkbenchRequestExamples.
+Like {{gtClass:GtLRecordingScheduler}} I run operations at once and record the background processes, but the work of a background process waits until {{gtMethod:GtLDeferringScheduler>>#runPending}}: the process I answer from {{gtMethod:GtLDeferringScheduler>>#backgroundProcessFor:named:}} does nothing. So an example acts while a background read or probe is still to run, as a user who clicks Refresh during a read. Used by {{gtClass:GtLWorkbenchContinueConversationExamples}}, {{gtClass:GtLWorkbenchEnablementExamples}} and {{gtClass:GtLWorkbenchRequestExamples}}.
 "
 Class {
 	#name : 'GtLDeferringScheduler',
@@ -15,13 +15,10 @@ Class {
 }
 
 { #category : 'scheduling' }
-GtLDeferringScheduler >> newProcessFor: aBlock named: aName priority: aPriority [
+GtLDeferringScheduler >> backgroundProcessFor: aBlock named: aName [
 	"The caller resumes the process I answer; it does nothing, and the work waits for runPending."
 
-	super
-		newProcessFor: aBlock
-		named: aName
-		priority: aPriority.
+	super backgroundProcessFor: aBlock named: aName.
 	self pendingBlocks add: aBlock.
 	^ [  ] newProcess
 ]

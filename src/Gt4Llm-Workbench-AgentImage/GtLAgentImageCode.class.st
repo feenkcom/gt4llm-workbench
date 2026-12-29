@@ -1,9 +1,9 @@
 "
 I am what the workbench image knows of the workbench code of one agent image.
 
-I say whether the image has workbench code at all (yes, no or unknown), its code version when known ({{gtMethod:GtLStartupRun class>>#codeVersion}} of that code), the digest of the code it loaded from a workbench image (none for the image's own code), and how this is known (the origin, such as the image's release or the status of its last start). Before the first start the workbench image makes me from what it knows of the image's source ({{gtMethod:GtLAgentImageCode class>>#version:origin:}}, {{gtMethod:GtLAgentImageCode class>>#none:}}, {{gtMethod:GtLAgentImageCode class>>#unknown:}}); after a start, from the image's status ({{gtMethod:GtLAgentImageCode class>>#fromStatus:}}), with the image's contract.
+I say whether the image has workbench code at all (yes, no or unknown), its code version when known ({{gtMethod:GtLAgentImageStartup class>>#codeVersion}} of that code), the digest of the code it loaded from a workbench image (none for the image's own code), and how this is known (the origin, such as the image's release or the status of its last start). Before the first start the workbench image makes me from what it knows of the image's source ({{gtMethod:GtLAgentImageCode class>>#version:origin:}}, {{gtMethod:GtLAgentImageCode class>>#none:}}, {{gtMethod:GtLAgentImageCode class>>#unknown:}}); after a start, from the image's status ({{gtMethod:GtLAgentImageCode class>>#fromStatus:}}), with the image's contract.
 
-I exist so that the workbench image can say before a start what a {{gtClass:GtLCodePolicy}} will do: its load decision is evaluated with me standing for the image's GtLStartupRun class ({{gtMethod:GtLAgentImageCode>>#asImagesRunClass}}), since I answer codeVersion and loadedCodeDigest as that class does. When I know too little ({{gtMethod:GtLAgentImageCode>>#isKnownEnoughForALoadDecision}}), the start decides. My Code view explains what a code version is ({{gtMethod:GtLAgentImageCode class>>#codeVersionExplanation}}).
+I exist so that the workbench image can say before a start what a {{gtClass:GtLCodePolicy}} will do: its load decision is evaluated with me standing for the image's {{gtClass:GtLAgentImageStartup}} class ({{gtMethod:GtLAgentImageCode>>#asImagesRunClass}}), since I answer codeVersion and loadedCodeDigest as that class does. When I know too little ({{gtMethod:GtLAgentImageCode>>#isKnownEnoughForALoadDecision}}), the start decides. My Code view explains what a code version is ({{gtMethod:GtLAgentImageCode class>>#codeVersionExplanation}}).
 "
 Class {
 	#name : 'GtLAgentImageCode',
@@ -22,20 +22,20 @@ Class {
 
 { #category : 'explaining' }
 GtLAgentImageCode class >> codeVersionExplanation [
-	^ 'A code version numbers the workbench code an image carries (GtLStartupRun class>>#codeVersion). It counts what the workbench image relies on in the image: the session.json it reads, the status and the files it writes, the code the workbench image evaluates there. It is raised when that changes, not at every change of the code; the digest of the loaded code tells two loads of one version apart. Take it if newer compares code versions, and code from before them counts as 0; Keep its own code needs code version '
+	^ 'A code version numbers the workbench code an image carries (GtLAgentImageStartup class>>#codeVersion). It counts what the workbench image relies on in the image: the session.json it reads, the status and the files it writes, the code the workbench image evaluates there. It is raised when that changes, not at every change of the code; the digest of the loaded code tells two loads of one version apart. Take it if newer compares code versions, and code that names no code version counts as 0; Keep its own code needs code version '
 		, GtLOwnCodePolicy oldestOwnCodeVersion printString
 		, ' or above. The choice is about the workbench packages that agent images run, not about all the code of the workbench image: the client packages of the work session load wherever the image lacks them, and gt4llm and the user''s own code never move.'
 ]
 
 { #category : 'instance creation' }
-GtLAgentImageCode class >> fromStatus: anImageStatus [
-	"The code a start ran with: its status is written by the workbench code of the image, so the image has some; a status without a code version is of code from before code versions (0)."
+GtLAgentImageCode class >> fromStatus: aStartupStatus [
+	"The code a start ran with: its status is written by the workbench code of the image, so the image has some; a status without a code version is of code that names none, which counts as 0."
 
 	^ (self
-		version: (anImageStatus codeVersion ifNil: [ 0 ])
+		version: (aStartupStatus codeVersion ifNil: [ 0 ])
 		origin: 'the status of its last start')
-		codeDigest: anImageStatus codeDigest;
-		contract: (GtLImageContract fromStatus: anImageStatus);
+		codeDigest: aStartupStatus codeDigest;
+		contract: (GtLImageContract fromStatus: aStartupStatus);
 		yourself
 ]
 
@@ -67,7 +67,7 @@ GtLAgentImageCode class >> version: anIntegerOrNil origin: anOrigin [
 
 { #category : 'load decision' }
 GtLAgentImageCode >> asImagesRunClass [
-	"What a code policy's load decision gets for the image's GtLStartupRun class: nil for an image without workbench code, else I, who answer codeVersion and loadedCodeDigest as that class does."
+	"What a code policy's load decision gets for the image's GtLAgentImageStartup class: nil for an image without workbench code, else I, who answer codeVersion and loadedCodeDigest as that class does."
 
 	^ self isKnownWithoutWorkbenchCode ifTrue: [ nil ] ifFalse: [ self ]
 ]
@@ -136,7 +136,7 @@ GtLAgentImageCode >> gtFactsFor: aView [
 				'Code version of the image'
 					-> (codeVersion ifNil: [ 'unknown' ] ifNotNil: [ :aVersion | aVersion printString ]).
 				'Code version of this workbench image'
-					-> GtLStartupRun codeVersion printString.
+					-> GtLAgentImageStartup codeVersion printString.
 				'Loaded digest' -> (codeDigest ifNil: [ 'none: the image''s own code' ]).
 				'Known from' -> origin.
 				'What a code version is' -> self class codeVersionExplanation} ];

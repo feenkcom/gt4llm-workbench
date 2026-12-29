@@ -102,7 +102,7 @@ name: agent-workbench-controlling-work-sessions-skill
 description: "Controls the workbench: use it only when \"asked\"."
 ---
 
-# Control work sessions with the workbench tools
+# Control work sessions with the workbench MCP tools
 
 Launch with `launchWorkSession`, then wait with `waitUntilWorkSession`. See [[Workbench architecture]] and [[Workbench scripts]].
 
@@ -217,7 +217,7 @@ GtLWorkbenchSkillPartExamples >> skillPageDatabase [
 	aDatabase := LeDatabase new.
 	aPage := LePage named: GtLWorkbenchSettings defaultWorkbenchAgentSkillPageTitle.
 	aPage
-		addSnippet: (LeTextSnippet string: '# Control work sessions with the workbench tools').
+		addSnippet: (LeTextSnippet string: '# Control work sessions with the workbench MCP tools').
 	aPage
 		addSnippet: (LeTextSnippet
 				string: 'Launch with `launchWorkSession`, then wait with `waitUntilWorkSession`. See [[Workbench architecture]] and [[Workbench scripts]].').
@@ -242,12 +242,10 @@ GtLWorkbenchSkillPartExamples >> skillPagesSettingRoundTripsThroughSettingsJson 
 				to: 'Agent Workbench: controlling work sessions (skill)' , String cr
 						, ' Workbench scripts ' , String cr) isNil.
 	self
-		assert: ((GtLAtomicFile on: aWorkbench layout settingsFile) readJson
+		assert: ((GtLCanonicalJson readFile: aWorkbench layout settingsFile)
 				at: 'workbenchAgentSkillPages')
 		equals: #('Agent Workbench: controlling work sessions (skill)' 'Workbench scripts').
-	aRead := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aRead := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	self
 		assert: aRead settings workbenchAgentSkillPages
 		equals: #('Agent Workbench: controlling work sessions (skill)' 'Workbench scripts').
@@ -255,10 +253,12 @@ GtLWorkbenchSkillPartExamples >> skillPagesSettingRoundTripsThroughSettingsJson 
 		assert: (aWorkbench changeSettingAt: #workbenchAgentSkillPages to: '  ') isNil.
 	self assert: aWorkbench settings workbenchAgentSkillPages equals: #().
 	self
-		assert: ((GtLAtomicFile on: aWorkbench layout settingsFile) readJson
+		assert: ((GtLCanonicalJson readFile: aWorkbench layout settingsFile)
 				at: 'workbenchAgentSkillPages')
 		equals: #().
-	aSetting := GtLWorkbenchSettings named: #workbenchAgentSkillPages ifNone: [ nil ].
+	aSetting := GtLWorkbenchSettings
+			named: #workbenchAgentSkillPages
+			ifNone: [ nil ].
 	self
 		assert: aSetting defaultText
 		equals: GtLWorkbenchSettings defaultWorkbenchAgentSkillPageTitle.
@@ -270,9 +270,33 @@ GtLWorkbenchSkillPartExamples >> skillPagesSettingRoundTripsThroughSettingsJson 
 		assert: aRead settings workbenchAgentSkillPages
 		equals: {GtLWorkbenchSettings defaultWorkbenchAgentSkillPageTitle}.
 	self
-		assert: ((aRead settings refusedValueOf: #workbenchAgentSkillPages)
+		assert: ((aRead settingsFile refusedValueOf: #workbenchAgentSkillPages)
 				includesSubstring: 'not a list of page titles').
 	^ aWorkbench settings
+]
+
+{ #category : 'examples' }
+GtLWorkbenchSkillPartExamples >> theSkillPagesSettingTakesOnlyAListOfTitles [
+	"The setting workbenchAgentSkillPages takes a list of page titles, in its order: a Dictionary or a Set is not one, and neither is a single title or a list of other values."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-11.4 a setting refuses a value of the wrong type, with the reason'>
+	| aWorkbench aProblemOf |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aProblemOf := [ :aValue | aWorkbench problemOfSettings: {#workbenchAgentSkillPages -> aValue} asDictionary ].
+	self assert: (aProblemOf value: (OrderedCollection with: 'Page A')) isNil.
+	self assert: (aProblemOf value: #('Page A' 'Page B')) isNil.
+	{Dictionary new
+			at: 1 put: 'Page A';
+			yourself.
+		Set with: 'Page A'.
+		1 to: 3}
+		do: [ :aValue | 
+			self
+				assert: (((aProblemOf value: aValue) ifNil: [ '' ]) asString
+						includesSubstring: 'not a list of page titles')
+				description: [ aValue printString ] ].
+	^ aWorkbench
 ]
 
 { #category : 'examples' }
@@ -299,7 +323,7 @@ GtLWorkbenchSkillPartExamples >> workSessionGetsTheSkillOfItsProfile [
 { #category : 'examples - workbench agent' }
 GtLWorkbenchSkillPartExamples >> workbenchAgentFolderGetsTheWorkbenchSkillByDefault [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.15 by default the workbench agent''s folder gets the workbench''s skill page as a Claude Code skill when the workbench tools are served; its description says to use it only when the user explicitly asks to use the Agent Workbench; the workbench tools service''s Agent folder view names it'>
+	<gtLRequirement: 'agent-workbench/request-10.15 by default the workbench agent''s folder gets the workbench''s skill page as a Claude Code skill when the workbench MCP tools are served; its description says to use it only when the user explicitly asks to use the Agent Workbench; the workbench MCP tools service''s Agent folder view names it'>
 	| aWorkbench aFolder aSkill aRow |
 	aWorkbench := self workbenchWithTheSkillPage.
 	self
@@ -324,7 +348,7 @@ GtLWorkbenchSkillPartExamples >> workbenchAgentFolderGetsTheWorkbenchSkillByDefa
 		assert: (aFolder groupNamed: GtLWorkbenchAgent skillsGroupName) ownedFiles keys asSet
 		equals: #('.claude/skills/agent-workbench-controlling-work-sessions-skill/SKILL.md' '.claude/skills/agent-workbench-controlling-work-sessions-skill/workbench-architecture.md')
 				asSet.
-	aRow := (aWorkbench workbenchToolsService gtAgentFolderFor: GtPhlowEmptyView new)
+	aRow := (aWorkbench workbenchMcpToolsService gtAgentFolderFor: GtPhlowEmptyView new)
 			itemsProviderComputation value detect: [ :each | each key = 'Skills' ].
 	self
 		assert: aRow value
@@ -335,7 +359,7 @@ GtLWorkbenchSkillPartExamples >> workbenchAgentFolderGetsTheWorkbenchSkillByDefa
 { #category : 'examples - workbench agent' }
 GtLWorkbenchSkillPartExamples >> workbenchAgentKeepsAnEditedSkillAndDropsAnUnchangedOne [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.15 serving the workbench tools again keeps a SKILL.md of the workbench agent that the user edited, and the Agent folder view says so; with no skill page in the setting, the files the user did not change go'>
+	<gtLRequirement: 'agent-workbench/request-10.15 serving the workbench MCP tools again keeps a SKILL.md of the workbench agent that the user edited, and the Agent folder view says so; with no skill page in the setting, the files the user did not change go'>
 	| aWorkbench aDirectory aSkill aNote |
 	aWorkbench := self workbenchAgentFolderGetsTheWorkbenchSkillByDefault.
 	aDirectory := aWorkbench workbenchAgentFolder.
@@ -366,14 +390,14 @@ GtLWorkbenchSkillPartExamples >> workbenchAgentKeepsAnEditedSkillAndDropsAnUncha
 { #category : 'examples - workbench agent' }
 GtLWorkbenchSkillPartExamples >> workbenchAgentRulesUseTheWorkbenchOnlyWhenTheUserAsks [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.15 the workbench agent''s rules file says to use the workbench tools when the user asks for work sessions or sub-agents in their own images, or to inspect or debug them, and never to create work sessions on its own initiative, as the skill''s description says for the other agents; with skill pages it names the folder''s skills, without them it names none'>
+	<gtLRequirement: 'agent-workbench/request-10.15 the workbench agent''s rules file says to use the workbench MCP tools when the user asks for work sessions or subagents in their own images, or to inspect or debug them, and never to create work sessions on its own initiative, as the skill''s description says for the other agents; with skill pages it names the folder''s skills, without them it names none'>
 	| aWorkbench aRules |
 	aWorkbench := self workbenchAgentFolderGetsTheWorkbenchSkillByDefault.
-	aRules := (aWorkbench workbenchAgentFolder / '.claude' / 'rules' / 'workbench.md')
-			contents.
+	aRules := (aWorkbench workbenchAgentFolder / '.claude' / 'rules'
+			/ 'workbench.md') contents.
 	self
 		assert: (aRules
-				includesSubstring: 'You control the Agent Workbench through these tools when the user asks you to: to create work sessions or sub-agents in their own images, or to inspect or debug them. Do not create work sessions on your own initiative.').
+				includesSubstring: 'You control the Agent Workbench through these tools when the user asks you to: to create work sessions or subagents in their own images, or to inspect or debug them. Do not create work sessions on your own initiative.').
 	self assert: (aRules includesSubstring: 'every request of the user') not.
 	self
 		assert: (aRules
@@ -381,7 +405,7 @@ GtLWorkbenchSkillPartExamples >> workbenchAgentRulesUseTheWorkbenchOnlyWhenTheUs
 	self
 		assert: (GtLWorkbenchAgent skillDescription
 				includesSubstring: 'Use it only when the user explicitly asks to use the Agent Workbench').
-	aWorkbench settings workbenchAgentSkillPages: #().
+	aWorkbench settings at: #workbenchAgentSkillPages put: #().
 	self
 		assert: (aWorkbench workbenchAgent instructions includesSubstring: '.claude/skills') not.
 	^ aRules
@@ -390,7 +414,7 @@ GtLWorkbenchSkillPartExamples >> workbenchAgentRulesUseTheWorkbenchOnlyWhenTheUs
 { #category : 'examples - workbench agent' }
 GtLWorkbenchSkillPartExamples >> workbenchAgentWithoutTheSkillPageGetsNoSkillAndANote [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.15 agent-workbench/request-14.8 while the Lepiter database has no page of the workbench agent''s skill title, Serve writes no skill and the workbench tools service''s Agent folder view says why, naming the expression that registers the workbench''s pages in every image that has the workbench'>
+	<gtLRequirement: 'agent-workbench/request-10.15 agent-workbench/request-14.8 while the Lepiter database has no page of the workbench agent''s skill title, Serve writes no skill and the workbench MCP tools service''s Agent folder view says why, naming the expression that registers the workbench''s pages in every image that has the workbench'>
 	| aWorkbench aFolder |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aFolder := aWorkbench workbenchAgent prepareFolderForMcpPort: 8399.

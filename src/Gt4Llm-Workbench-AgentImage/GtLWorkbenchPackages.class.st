@@ -1,9 +1,8 @@
 "
-I am the one place that says which packages are the workbench's, as its baseline BaselineOfGt4LlmWorkbench lists them.
+I am the one place that says which packages are the workbench's, as its baseline {{gtClass:BaselineOfGt4LlmWorkbench}} lists them.
 
-- {{gtMethod:GtLWorkbenchPackages class>>#packageNames}}: the baseline's packages, less the example client package.
+- {{gtMethod:GtLWorkbenchPackages class>>#packageNames}}: the baseline's packages, less the example client package; they follow an agent image's code policy together.
 - {{gtMethod:GtLWorkbenchPackages class>>#agentImagePackageNames}}: what an agent image may load of the workbench: Gt4Llm-Host, Gt4Llm-Operations and Gt4Llm-Workbench-AgentImage, plus Gt4Llm-Operations-Beacon, an optional package ({{gtMethod:GtLWorkbenchPackages class>>#optionalAgentImagePackages}}) that the startup script loads only when the image has GT's Beacon classes. Never the packages only the workbench image runs (Gt4Llm-Operations-Images, Gt4Llm-Workbench, Gt4Llm-Workbench-Requirements) or an examples package.
-- {{gtMethod:GtLWorkbenchPackages class>>#workbenchPackageNames}}: the packages that follow an agent image's code policy together, the baseline's and the former ones that a load of the workbench code empties.
 
 I read the baseline by name ({{gtMethod:GtLWorkbenchPackages class>>#baseline}}), because an agent image may have the packages without it; there, asking me fails with a message that says so, and {{gtMethod:GtLWorkbenchPackages class>>#hasBaseline}} tells beforehand.
 "
@@ -64,13 +63,6 @@ GtLWorkbenchPackages class >> baselinePackageSpecs [
 	^ self baseline project version packages
 ]
 
-{ #category : 'accessing' }
-GtLWorkbenchPackages class >> formerPackageNames [
-	"The packages of earlier versions that a load of the workbench code empties: Gt4Llm-Workbench-Session became the agent-image package."
-
-	^ #('Gt4Llm-Workbench-Session')
-]
-
 { #category : 'testing' }
 GtLWorkbenchPackages class >> hasBaseline [
 	"Whether this image has the workbench's baseline: a workbench image loaded with it, and an agent image made from a copy of its installation; not an agent image that loaded only the agent-image packages."
@@ -97,11 +89,4 @@ GtLWorkbenchPackages class >> packageNames [
 	^ (self baselinePackageSpecs
 		collect: [ :each | each name ]
 		thenReject: [ :each | theExampleClientNames includes: each ]) asArray
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchPackages class >> workbenchPackageNames [
-	"The packages that follow the agent image code policy together: the baseline's and the former ones."
-
-	^ self packageNames , self formerPackageNames
 ]

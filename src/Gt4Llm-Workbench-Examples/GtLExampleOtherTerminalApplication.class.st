@@ -18,7 +18,7 @@ GtLExampleOtherTerminalApplication class >> jsonType [
 
 { #category : 'launching' }
 GtLExampleOtherTerminalApplication >> commandToOpen: aScriptFile titled: aTitle colored: anAppearance in: aWorkSession [
-	^ aWorkSession environment host shell commandToRun: aScriptFile
+	^ aWorkSession system host shell commandToRun: aScriptFile
 ]
 
 { #category : 'accessing' }

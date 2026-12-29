@@ -1,7 +1,7 @@
 "
 I tell which repositories of an image hold work that exists nowhere else: uncommitted changes, commits on no remote, stashes.
 
-I run git when asked, on fresh state, never from the monitor's facts ({{gtClass:GtLWorkSession}}).
+I run git when asked, on fresh state, never from the monitor's latest probe ({{gtClass:GtLWorkSession}}).
 
 Refresh and Delete ask me ({{gtMethod:GtLRepositoryWork>>#lostWorkIn:}}) before they remove an image, so they show or refuse the loss. I look at the repositories under the installation's `pharo-local/iceberg`; a linked iceberg folder belongs to another installation and is not looked at. Unpushed means HEAD and every branch not on a remote, so a commit on a detached HEAD and a branch without upstream count. A git call that fails is work that cannot be checked, never ""no work"".
 "

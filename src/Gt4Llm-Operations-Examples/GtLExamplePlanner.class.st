@@ -3,7 +3,7 @@ I am the planner of the examples: I turn a request dictionary into a plan of exa
 
 My kind is example. {{gtMethod:GtLExamplePlanner>>#addStepsTo:for:from:}} reads the request's keys: gate (wait at a gate first), settings (one {{gtClass:GtLExampleSettingAction}} per triple of key, from and to), spawn (a {{gtClass:GtLExampleSpawnAction}}), spawnWhenOpen (a spawn only when a gate is open), gateAfter (wait at a gate after the settings), failUntilOpen (fail until a gate opens, then a satisfied step) and fail (fail at the end). With holdGateUntil my refusal check, which runs outside the runner's lock, waits until that gate opens (at most 3 s), so an example can hold a submit in the planner's gate ({{gtMethod:GtLExamplePlanner>>#refusalOf:from:}}).
 
-{{gtMethod:GtLOperationExampleFixtures>>#environment}} registers me, and {{gtMethod:GtLOperationExampleFixtures>>#plan:on:}} and {{gtMethod:GtLOperationExampleFixtures>>#planOn:with:}} make plans of my kind. The example classes here, the invariant checker and the examples of a consumer use me.
+{{gtMethod:GtLOperationExampleFixtures>>#environment}} registers me, and {{gtMethod:GtLOperationExampleFixtures>>#plan:on:}} and {{gtMethod:GtLOperationExampleFixtures>>#planOn:with:}} make plans of my kind. The example classes here, the invariant checker and the examples of a client use me.
 "
 Class {
 	#name : 'GtLExamplePlanner',

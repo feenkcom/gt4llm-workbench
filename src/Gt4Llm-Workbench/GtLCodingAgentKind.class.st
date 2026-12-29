@@ -116,14 +116,14 @@ GtLCodingAgentKind >> formSectionsFor: aForm [
 	"The summaries ask the request's kind: a form keeps its sections while the agent stays of my kind, through another profile too."
 
 	| aField |
-	aField := self formFieldClass onChange: [ aForm refresh ].
-	^ {GtLAgentFormSection
+	aField := self formFieldClass on: aForm.
+	^ {GtLFormSection
 			id: self formSectionId
 			title: self label
 			content: aField
 			field: aField
 			summary: [ :aRequest | aRequest agentKind setupFormSummaryOf: aRequest ].
-		GtLAgentFormSection
+		GtLFormSection
 			id: #model
 			title: 'Model'
 			content: aField settingsPane
@@ -138,6 +138,15 @@ GtLCodingAgentKind >> inspectableSetupFor: aSpec in: aWorkbench [
 	^ setup
 ]
 
+{ #category : 'views' }
+GtLCodingAgentKind >> kindFacts [
+	^ super kindFacts
+		, {'Runs through ACP' -> self runsThroughAcp.
+				'Settings' -> settings.
+				'Setup' -> setup.
+				'MCP delivery' -> self mcpDelivery}
+]
+
 { #category : 'accessing' }
 GtLCodingAgentKind >> mcpDelivery [
 	"How the run's MCP servers reach my agent (GtLMcpDelivery), a default of my kind unless chosen."
@@ -146,10 +155,10 @@ GtLCodingAgentKind >> mcpDelivery [
 ]
 
 { #category : 'mcp' }
-GtLCodingAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
-	"The deliveries made for my agent, as aLaunchMode tells them apart."
+GtLCodingAgentKind >> mcpDeliveryChoicesIn: aRunMode [
+	"The deliveries made for my agent, as aRunMode tells them apart."
 
-	^ aLaunchMode
+	^ aRunMode
 		mcpDeliveryChoicesFrom: (self mcpDeliveryClasses
 				collect: [ :each | each new formChoice -> each formLabel ])
 ]

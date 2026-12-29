@@ -49,7 +49,7 @@ GtLAgentLaunch >> chosenImageServiceNamesIn: aWorkSession [
 				ifNil: [ self error: 'no MCP service named ' , mcpServiceName ].
 			^ {mcpServiceName} ].
 	isContinuation
-		ifTrue: [ (aWorkSession currentConversation lastMcpServiceNames
+		ifTrue: [ (aWorkSession agent currentConversation lastMcpServiceNames
 				select: [ :each | (aWorkSession mcpServiceNamed: each) notNil ])
 				ifNotEmpty: [ :theNames | ^ theNames asArray ] ].
 	^ aWorkSession spec agentMcpServiceName
@@ -59,8 +59,8 @@ GtLAgentLaunch >> chosenImageServiceNamesIn: aWorkSession [
 
 { #category : 'accessing' }
 GtLAgentLaunch >> id [
-	isContinuation ifTrue: [ ^ #resumeAgent ].
-	^ ('launchAgent-' , (mcpServiceName ifNil: [ 'default' ])) asSymbol
+	isContinuation ifTrue: [ ^ #continueConversation ].
+	^ ('newConversation-' , (mcpServiceName ifNil: [ 'default' ])) asSymbol
 ]
 
 { #category : 'resolving' }
@@ -113,7 +113,7 @@ GtLAgentLaunch >> onMcpServiceNamed: aName [
 
 { #category : 'accessing' }
 GtLAgentLaunch >> operationKind [
-	^ isContinuation ifTrue: [ #resumeAgent ] ifFalse: [ #launchAgent ]
+	^ isContinuation ifTrue: [ #continueConversation ] ifFalse: [ #newConversation ]
 ]
 
 { #category : 'printing' }

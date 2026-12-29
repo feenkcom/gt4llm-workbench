@@ -1,7 +1,7 @@
 "
 I am the answer chosen for a pending permission request: the request ({{gtClass:GtLPendingPermission}}) and the id of the chosen option.
 
-The Permissions page hands me to the Answer permission operation, whose step ({{gtClass:GtLAnswerAgentAction}}) keeps only my literals: the run's launch id, the driver message that carries me with its selector (driverMessage, driverSelector), and my print as the answer. The run mode sends that message to the agent image's ACP driver for the run that asked ({{gtMethod:GtLAcpLaunchMode>>#answerLaunch:driverMessage:selector:answer:in:}}); a request that is no longer pending, or a run that has ended, fails the step with the reason.
+The Requests page hands me to the Answer the agent operation, whose step ({{gtClass:GtLAnswerAgentAction}}) keeps only my literals: the run's launch id, the driver source that carries me (driverSource), and my print as the answer. The run mode evaluates that source in the agent image, where it answers the ACP driver of the run that asked ({{gtMethod:GtLAcpRunMode>>#answerLaunch:driverSource:answer:in:}}); a request that is no longer pending, or a run that has ended, fails the step with the reason.
 "
 Class {
 	#name : 'GtLPermissionAnswer',
@@ -20,17 +20,14 @@ GtLPermissionAnswer class >> permission: aPendingPermission optionId: anOptionId
 	^ self new setPermission: aPendingPermission optionId: anOptionId
 ]
 
-{ #category : 'driver' }
-GtLPermissionAnswer >> driverMessage [
-	"Literals only, as the control channel takes them."
+{ #category : 'accessing' }
+GtLPermissionAnswer >> driverSource [
+	"The source of my answer for the ACP session driver of the agent image: literals only, as the control channel takes them."
 
-	^ 'answerPermission: ' , self requestId storeString , ' with: '
-		, optionId storeString , ' of: ' , self launchId printString
-]
-
-{ #category : 'driver' }
-GtLPermissionAnswer >> driverSelector [
-	^ #answerPermission:with:of:
+	^ GtLAcpSessionDriver
+		answerPermissionSource: self requestId
+		with: optionId
+		of: self launchId
 ]
 
 { #category : 'accessing' }

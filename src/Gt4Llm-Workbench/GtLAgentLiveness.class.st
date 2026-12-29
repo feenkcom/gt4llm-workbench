@@ -1,7 +1,7 @@
 "
 I am what a probe of an agent run found: alive, gone or unknown.
 
-The run mode probes ({{gtMethod:GtLAgentLaunchMode>>#livenessOf:in:}}) and the agent kind may complete what it found ({{gtMethod:GtLAgentKind>>#liveness:of:in:}}). Only gone ends a run; unknown, such as an agent image whose channel is not verified or does not answer, keeps it.
+The run mode probes ({{gtMethod:GtLAgentRunMode>>#livenessOf:in:}}) and the agent kind may complete what it found ({{gtMethod:GtLAgentKind>>#liveness:of:in:}}). Only gone ends a run; unknown, such as an agent image whose channel is not verified or does not answer, keeps it.
 
 When the run mode can tell, as an ACP session in the agent image can, I also say whether the agent waits for a permission answer, whether it works on a prompt or waits for one (#isWorking; nil otherwise, and the hook records decide), the context it uses, and how many of its prompts ended with the stop reason of the latest.
 "
@@ -47,14 +47,14 @@ GtLAgentLiveness class >> unknown [
 
 { #category : 'accessing' }
 GtLAgentLiveness >> completedPrompts [
-	"How many prompts of the run ended, when its launch mode counts them (an ACP session of a newer agent image); nil otherwise."
+	"How many prompts of the run ended, when its run mode counts them (an ACP session of a newer agent image); nil otherwise."
 
 	^ completedPrompts
 ]
 
 { #category : 'accessing' }
 GtLAgentLiveness >> contextUsage [
-	"The context an ACP session reports; nil when the launch mode cannot tell."
+	"The context an ACP session reports; nil when the run mode cannot tell."
 
 	^ contextUsage
 ]
@@ -83,7 +83,7 @@ GtLAgentLiveness >> isUnknown [
 
 { #category : 'testing' }
 GtLAgentLiveness >> isWorking [
-	"True while the agent works on a prompt, false while it waits for one, nil when the launch mode cannot tell."
+	"True while the agent works on a prompt, false while it waits for one, nil when the run mode cannot tell."
 
 	^ working
 

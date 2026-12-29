@@ -23,14 +23,14 @@ GtLExampleDeleteFileAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleDeleteFileAction class >> parameters [
-	^ {GtLParameter named: #file kind: #location}
+	^ {GtLActionParameter named: #file kind: #location}
 ]
 
 { #category : 'running' }
-GtLExampleDeleteFileAction >> checkIn: aStep [
-	^ (aStep host exists: (aStep fileAt: (self at: #file)))
-		ifTrue: [ GtLCheck needed: 'it exists' ]
-		ifFalse: [ GtLCheck satisfied: 'it is absent' ]
+GtLExampleDeleteFileAction >> checkIn: aContext [
+	^ (aContext host exists: (aContext fileAt: (self at: #file)))
+		ifTrue: [ GtLCheckResult needed: 'it exists' ]
+		ifFalse: [ GtLCheckResult satisfied: 'it is absent' ]
 ]
 
 { #category : 'accessing' }
@@ -39,6 +39,6 @@ GtLExampleDeleteFileAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleDeleteFileAction >> performIn: aStep [
-	aStep host deleteTree: (aStep fileAt: (self at: #file))
+GtLExampleDeleteFileAction >> performIn: aContext [
+	aContext host deleteTree: (aContext fileAt: (self at: #file))
 ]

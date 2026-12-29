@@ -6,11 +6,10 @@ The cards are those of every card method of the image ({{gtMethod:GtLWorkSession
 Class {
 	#name : 'GtLWorkSessionCardsElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
-		'flow'
+		'flow',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -20,7 +19,7 @@ Class {
 { #category : 'initialization' }
 GtLWorkSessionCardsElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateCards.
 	self matchParent.
 	flow := BlElement new
 			layout: BlFlowLayout horizontal;
@@ -39,14 +38,9 @@ GtLWorkSessionCardsElement >> updateCards [
 				collect: [ :each | GtLWorkSessionCardElement new card: each ])
 ]
 
-{ #category : 'updating' }
-GtLWorkSessionCardsElement >> updateFor: theAspects [
-	self updateCards
-]
-
 { #category : 'accessing' }
 GtLWorkSessionCardsElement >> workSession: aWorkSession [
 	workSession := aWorkSession.
-	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	updater follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateCards
 ]

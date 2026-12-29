@@ -1,7 +1,7 @@
 "
 I am an image source given as the Smalltalk source of a block that provides the installation: a client's own mechanism, or fake installations in examples.
 
-The block takes the image folder and the step: `[ :anImageDirectory :aStep | ... ]`.
+The block takes the image folder and the step's context: `[ :anImageDirectory :aContext | ... ]`.
 
 My plan fragment is one step ({{gtClass:GtLBlockImageSourceAction}}) that compiles the block when it runs and values it with the installation folder and the step. My record keeps the label, the version and the block's source, so a spec and a plan that hold me stay data. My persisted type is block; the request form does not edit me: a profile names me, and the form keeps me as the profile's image.
 "

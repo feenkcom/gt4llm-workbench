@@ -75,7 +75,7 @@ GtLClaudeCodeAgentKind class >> setupTypesSettingDescription [
 
 { #category : 'setup types' }
 GtLClaudeCodeAgentKind class >> setupTypesSettingKey [
-	^ #claudeSignInTypes
+	^ #claudeSetupTypes
 ]
 
 { #category : 'tools' }
@@ -170,7 +170,7 @@ GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: a
 		prompt: (aPrompt
 				ifEmpty: [ nil ]
 				ifNotEmpty: [ aWorkSession promptFileOf: aRun ])
-		shell: aWorkSession environment host shell
+		shell: aWorkSession system host shell
 ]
 
 { #category : 'configuration' }
@@ -362,7 +362,7 @@ GtLClaudeCodeAgentKind >> importConversation: aConversationToContinue into: aWor
 			copyTranscript: aSource
 			of: anId
 			into: aDirectory
-			through: aWorkSession environment host.
+			through: aWorkSession system host.
 	theSetAside := (self
 			setsAsideOtherTranscriptsOf: aConversationToContinue
 			in: aWorkSession)
@@ -370,7 +370,7 @@ GtLClaudeCodeAgentKind >> importConversation: aConversationToContinue into: aWor
 					setAsideTranscriptsOf: anId
 					besides: aTarget
 					at: aWorkSession now
-					through: aWorkSession environment host ]
+					through: aWorkSession system host ]
 			ifFalse: [ #() ].
 	^ (GtLAgentConversation
 		id: anId
@@ -492,7 +492,7 @@ GtLClaudeCodeAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 	aJsonFile := (aFolder / '.claude.json') exists
 			ifTrue: [ aFolder / '.claude.json' ]
 			ifFalse: [ aFolder parent / '.claude.json' ].
-	aJson := [ STONJSON fromString: aJsonFile contents ]
+	aJson := [ GtLCanonicalJson readFile: aJsonFile ]
 			on: Error
 			do: [ :anError | anError return: nil ].
 	aJson isDictionary
@@ -518,7 +518,7 @@ GtLClaudeCodeAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 	aMcpJson := aWorkSession agentFolder directory / '.mcp.json'.
 	((aWorkSession agentFolder configuration ownsFile: '.mcp.json') not
 		and: [ aMcpJson exists ])
-		ifTrue: [ ([ STONJSON fromString: aMcpJson contents ]
+		ifTrue: [ ([ GtLCanonicalJson readFile: aMcpJson ]
 				on: Error
 				do: [ :anError | anError return: nil ])
 				ifNotNil: [ :aDictionary | 
@@ -577,7 +577,7 @@ GtLClaudeCodeAgentKind >> setsAgentColor: aBoolean [
 { #category : 'conversations' }
 GtLClaudeCodeAgentKind >> setsAsideOtherTranscriptsOf: aConversationToContinue in: aWorkSession [
 	^ aConversationToContinue keepsOriginalTranscript not
-		and: [ aWorkSession launchMode setsAsideOtherTranscriptsOfAContinuedConversation ]
+		and: [ aWorkSession runMode setsAsideOtherTranscriptsOfAContinuedConversation ]
 ]
 
 { #category : 'accessing' }
@@ -625,6 +625,11 @@ GtLClaudeCodeAgentKind >> skillsFolder [
 	^ '.claude/skills'
 ]
 
+{ #category : 'transcript' }
+GtLClaudeCodeAgentKind >> storedSessionOn: aFile [
+	^ GtLClaudeCodeStoredSession on: aFile
+]
+
 { #category : 'configuration' }
 GtLClaudeCodeAgentKind >> subAgentsFolder [
 	^ '.claude/agents'
@@ -653,7 +658,7 @@ GtLClaudeCodeAgentKind >> transcriptsPlaceText [
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> trust: aFolder in: aWorkSession [
 	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		trustKey: (aWorkSession environment host agents claudeTrustKeyFor: aFolder)
+		trustKey: (self trustKeyOf: aFolder in: aWorkSession)
 ]
 
 { #category : 'data locations' }
@@ -666,11 +671,11 @@ GtLClaudeCodeAgentKind >> trustFileIn: aWorkSession [
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> untrust: aFolder in: aWorkSession [
 	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		untrustKey: (aWorkSession environment host agents claudeTrustKeyFor: aFolder)
+		untrustKey: (self trustKeyOf: aFolder in: aWorkSession)
 ]
 
 { #category : 'mcp' }
-GtLClaudeCodeAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
+GtLClaudeCodeAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aRunMode [
 	(theOfferedChoices anySatisfy: [ :each | each key = aChoice ])
 		ifFalse: [ ^ GtLFormChoices
 				refusalOf: aChoice

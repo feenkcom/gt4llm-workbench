@@ -38,7 +38,7 @@ GtLInvariantCheckedJournal >> checker: aChecker writer: aVmSession name: aName [
 
 { #category : 'writing' }
 GtLInvariantCheckedJournal >> fileEndsWith: theBytes [
-	^ [ file exists and: [ (self bytesOfFile: file) endsWith: theBytes ] ]
+	^ [ file exists and: [ (rotation bytesOfFile: file) endsWith: theBytes ] ]
 		on: Error
 		do: [ :anError | anError return: false ]
 ]
@@ -65,7 +65,7 @@ GtLInvariantCheckedJournal >> write: theBytes [
 			isWritten := true ]
 				ensure: [ (isWritten or: [ self fileEndsWith: theBytes ])
 						ifTrue: [ checker
-								wrote: (GtLJson read: theBytes utf8Decoded trimBoth)
+								wrote: (GtLCanonicalJson read: theBytes utf8Decoded trimBoth)
 								by: writer
 								allowedUnder: allowedLease
 								in: name ] ] ]

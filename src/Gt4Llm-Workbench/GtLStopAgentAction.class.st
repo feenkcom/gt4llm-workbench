@@ -1,5 +1,5 @@
 "
-I am the step that stops the live run of a work session's agent, through its run mode ({{gtMethod:GtLAgentLaunchMode>>#stop:in:}}).
+I am the step that stops the live run of a work session's agent, through its run mode ({{gtMethod:GtLAgentRunMode>>#stop:in:}}).
 
 - {{gtMethod:GtLStopAgentAction class>>#liveRun}} is the step of Stop agent, its commit point ({{gtMethod:GtLPlanStep>>#beCommitPoint}}, the step past which the operation goes forward, not back): my check is impossible when no run is alive.
 - {{gtMethod:GtLStopAgentAction class>>#ifAlive}} is the first step of Shut down: a run that is not alive is nothing to stop, and my step says so instead of failing.
@@ -33,18 +33,19 @@ GtLStopAgentAction class >> liveRun [
 
 { #category : 'declaring' }
 GtLStopAgentAction class >> parameters [
-	^ {GtLParameter named: #ifAlive kind: #boolean}
+	^ {GtLActionParameter named: #ifAlive kind: #boolean}
 ]
 
 { #category : 'running' }
-GtLStopAgentAction >> checkIn: aStep [
+GtLStopAgentAction >> checkIn: aContext [
 	"Whether a run is alive is asked again when the step runs (and by Check now): Stop agent cannot stop a run that is not alive; for Shut down that is nothing to stop, which the step notes."
 
-	(self workSessionIn: aStep) isAgentRunAlive
-		ifTrue: [ ^ GtLCheck needed: 'an agent run is alive' ].
+	(self workSessionIn: aContext) agent isRunAlive
+		ifTrue: [ ^ GtLCheckResult needed: 'an agent run is alive' ].
 	^ (self at: #ifAlive) = true
-		ifTrue: [ GtLCheck needed: 'no agent run is alive: the step notes that there is nothing to stop' ]
-		ifFalse: [ GtLCheck impossible: 'no agent run is alive' ]
+		ifTrue: [ GtLCheckResult
+				needed: 'no agent run is alive: the step notes that there is nothing to stop' ]
+		ifFalse: [ GtLCheckResult impossible: 'no agent run is alive' ]
 ]
 
 { #category : 'accessing' }
@@ -60,14 +61,13 @@ GtLStopAgentAction >> label [
 ]
 
 { #category : 'running' }
-GtLStopAgentAction >> performIn: aStep [
+GtLStopAgentAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
-	aWorkSession isAgentRunAlive
-		ifFalse: [ (self at: #ifAlive) = true
-				ifFalse: [ ^ self error: 'no agent run is alive' ].
-			^ aStep decided: 'no agent run is alive: nothing to stop' ].
-	aStep
-		message: (aWorkSession spec launchMode stop: aWorkSession currentRun in: aWorkSession)
+	aWorkSession := self workSessionIn: aContext.
+	aWorkSession agent isRunAlive
+		ifFalse: [ (self at: #ifAlive) = true ifFalse: [ ^ self error: 'no agent run is alive' ].
+			^ aContext decided: 'no agent run is alive: nothing to stop' ].
+	aContext
+		message: (aWorkSession spec runMode stop: aWorkSession agent currentRun in: aWorkSession)
 				asString
 ]

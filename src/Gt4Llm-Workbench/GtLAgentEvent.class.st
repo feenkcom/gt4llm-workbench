@@ -27,7 +27,7 @@ Class {
 
 { #category : 'record files' }
 GtLAgentEvent class >> dataOfFile: aFile [
-	^ [ (GtLAtomicFile on: aFile) readJson ]
+	^ [ GtLCanonicalJson readFile: aFile ]
 		on: Error
 		do: [ :anError | Dictionary new ]
 ]

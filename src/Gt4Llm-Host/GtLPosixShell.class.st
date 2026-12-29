@@ -186,7 +186,7 @@ GtLPosixShell >> readAndDeleteLinesOf: aFile [
 
 { #category : 'hooks' }
 GtLPosixShell >> registryHookCommandFor: anEventName registry: aRegistryPath [
-	"The registry path is written for the double quotes of the inner script, then for the single quotes of the outer one, so that a path holding a quote, a dollar sign, a backtick or a backslash reaches the inner shell as it is."
+	"The registry path is quoted for the inner script, then for the outer one, so a path with a quote, a dollar sign, a backtick or a backslash reaches the inner shell as it is."
 
 	| aPath |
 	aPath := self insideSingleQuotes: (self insideDoubleQuotes: aRegistryPath).

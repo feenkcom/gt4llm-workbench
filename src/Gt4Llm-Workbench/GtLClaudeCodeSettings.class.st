@@ -1,5 +1,5 @@
 "
-I am the settings Claude Code starts with in a work session.
+I am the choices Claude Code starts with in a work session (model, effort, permission mode, language): the work session's own, passed at each launch, not a settings file of the agent folder.
 
 They are the model, the context size (the model's default, 1M or 200K), the effort, ultracode, the permission mode ({{gtClass:GtLClaudePermissionMode}}, auto by default) and the language it answers in (English by default).
 
@@ -139,7 +139,7 @@ GtLClaudeCodeSettings >> commandLineArgumentsFor: aSetup [
 		ifNotEmpty: [ :aDictionary | 
 			theArguments
 				add: '--settings';
-				add: (NeoJSONWriter toString: aDictionary) ].
+				add: (GtLCanonicalJson lineOf: aDictionary) ].
 	^ theArguments asArray
 ]
 

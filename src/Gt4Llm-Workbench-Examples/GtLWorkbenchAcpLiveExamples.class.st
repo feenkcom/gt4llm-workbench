@@ -34,7 +34,7 @@ GtLWorkbenchAcpLiveExamples >> liveAcpProfile [
 	<noTest>
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeThroughAcp template snapshot.
-	aSpec agentEnvironment: GtLWorkbenchLiveExamples new bedrockAgentEnvironment.
+	aSpec agent environment: GtLWorkbenchLiveExamples new bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	^ GtLWorkbenchProfile
 		name: 'Live: GT release + Claude (Bedrock) through ACP'

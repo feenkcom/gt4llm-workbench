@@ -1,5 +1,5 @@
 "
-I am the guard of Refresh image and Update image: on fresh state (read when I run, not the monitor's facts), I refuse before anything is removed.
+I am the guard of Refresh image and Update image: on fresh state (read when I run, not the monitor's latest probe), I refuse before anything is removed.
 
 I refuse unless the installation is the session's own image folder, no image runs from it, no other work session links into it, the agent folder is not inside it, the image source can provide a new one, and no repository that the refresh does not keep has work that exists nowhere else ({{gtMethod:GtLImageRefresh>>#checkGuardsIn:}}). I change nothing. My host intent is #refreshImage, so a host that cannot replace an image refuses the plan when it is made. {{gtClass:GtLRefreshImagePlanner}} adds me.
 "
@@ -34,7 +34,7 @@ GtLCheckRefreshableAction >> label [
 ]
 
 { #category : 'running' }
-GtLCheckRefreshableAction >> performIn: aStep [
-	(GtLImageRefresh workSession: (self workSessionIn: aStep) step: aStep)
-		checkGuardsIn: aStep
+GtLCheckRefreshableAction >> performIn: aContext [
+	(GtLImageRefresh workSession: (self workSessionIn: aContext) step: aContext)
+		checkGuardsIn: aContext
 ]

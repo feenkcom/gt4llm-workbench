@@ -14,6 +14,12 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'form' }
+GtLExistingAgentFolderPolicy class >> formLabel [
+	<gtLWorkbenchFormChoice: 30>
+	^ 'Existing folder'
+]
+
 { #category : 'persistence' }
 GtLExistingAgentFolderPolicy class >> jsonType [
 	^ 'existing'
@@ -22,6 +28,11 @@ GtLExistingAgentFolderPolicy class >> jsonType [
 { #category : 'instance creation' }
 GtLExistingAgentFolderPolicy class >> path: aPathString [
 	^ self new path: aPathString
+]
+
+{ #category : 'form' }
+GtLExistingAgentFolderPolicy class >> useFormText: aString in: aRequest [
+	aRequest useExistingAgentFolder: aString
 ]
 
 { #category : 'accessing' }
@@ -42,6 +53,11 @@ GtLExistingAgentFolderPolicy >> formChoice [
 { #category : 'form' }
 GtLExistingAgentFolderPolicy >> formText [
 	^ path ifNil: [ '' ]
+]
+
+{ #category : 'form' }
+GtLExistingAgentFolderPolicy >> hasFormText [
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -72,6 +88,11 @@ GtLExistingAgentFolderPolicy >> problemsFor: aRequest [
 { #category : 'converting' }
 GtLExistingAgentFolderPolicy >> readSpecParameters: aDictionary [
 	path := aDictionary at: 'path' ifAbsent: [ nil ]
+]
+
+{ #category : 'form' }
+GtLExistingAgentFolderPolicy >> summaryText [
+	^ 'folder ' , self formText
 ]
 
 { #category : 'converting' }

@@ -53,10 +53,7 @@ GtLRenderedAgentConfiguration class >> imageMcpServerRecordOf: aServiceName entr
 { #category : 'accessing' }
 GtLRenderedAgentConfiguration class >> jsonFormat [
 	<gtLJsonFormat: #record>
-	^ GtLFileFormat
-		named: self fileName
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: self fileName version: 1
 ]
 
 { #category : 'instance creation' }
@@ -224,7 +221,7 @@ GtLRenderedAgentConfiguration >> setWorkSessionName: aName agentKind: aType reco
 	records := theRecords.
 	renderedAt := aDateAndTime.
 	renderedBy := aDictionary.
-	digest := GtLAtomicFile digestOf: (GtLAtomicFile jsonStringOf: theRecords)
+	digest := GtLCanonicalJson digestOf: theRecords
 ]
 
 { #category : 'accessing' }
@@ -236,6 +233,7 @@ GtLRenderedAgentConfiguration >> workSessionName [
 GtLRenderedAgentConfiguration >> writeIn: aSessionDirectory [
 	"Whole and atomically, next to session.json."
 
-	(GtLAtomicFile on: aSessionDirectory / self class fileName)
-		writeJson: self asDictionary
+	GtLCanonicalJson
+		write: self asDictionary
+		toFile: aSessionDirectory / self class fileName
 ]

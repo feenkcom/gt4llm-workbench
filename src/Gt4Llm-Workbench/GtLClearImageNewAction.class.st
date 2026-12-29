@@ -21,13 +21,6 @@ GtLClearImageNewAction class >> jsonType [
 	^ 'session.clearImageNew'
 ]
 
-{ #category : 'running' }
-GtLClearImageNewAction >> compensationIn: aStep [
-	"image.new is the work session's by its place and only this operation uses it: its undo removes it (GtLRemoveImageNewAction), also after a restart, where no end action ran."
-
-	^ GtLRemoveImageNewAction new
-]
-
 { #category : 'accessing' }
 GtLClearImageNewAction >> intent [
 	^ 'the new image is provisioned beside the old one, in image.new'
@@ -39,7 +32,14 @@ GtLClearImageNewAction >> label [
 ]
 
 { #category : 'running' }
-GtLClearImageNewAction >> performIn: aStep [
-	(GtLImageRefresh workSession: (self workSessionIn: aStep) step: aStep)
-		beginProvisioningIn: aStep
+GtLClearImageNewAction >> performIn: aContext [
+	(GtLImageRefresh workSession: (self workSessionIn: aContext) step: aContext)
+		beginProvisioningIn: aContext
+]
+
+{ #category : 'running' }
+GtLClearImageNewAction >> undoActionIn: aContext [
+	"image.new is the work session's by its place and only this operation uses it: its undo removes it (GtLRemoveImageNewAction), also after a restart, where no end action ran."
+
+	^ GtLRemoveImageNewAction new
 ]

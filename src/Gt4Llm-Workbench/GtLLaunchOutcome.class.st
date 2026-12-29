@@ -61,10 +61,12 @@ GtLLaunchOutcome class >> kinds [
 
 { #category : 'instance creation' }
 GtLLaunchOutcome class >> started: anIdentity [
+	"The message is the identity, pid N (started T): the view that shows the outcome says started first."
+
 	^ self new
 		setKind: #started
 		identity: anIdentity
-		message: 'started ' , anIdentity printString
+		message: anIdentity printString
 ]
 
 { #category : 'instance creation' }

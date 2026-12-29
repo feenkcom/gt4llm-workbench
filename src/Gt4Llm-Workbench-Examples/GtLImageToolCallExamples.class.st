@@ -5,7 +5,7 @@ A work session of the example workbench gets a transcript with one call to the a
 
 They cover:
 - finding the call: by its tool use id, or else by its tool, arguments and time; its tool message opens, also for a failed call ({{gtMethod:GtLImageToolCallExamples>>#imageToolCallOpensTheRemoteObject}})
-- why a call cannot be found: it is a built-in tool, the image is not running or does not respond, or it has an older agent-image package ({{gtMethod:GtLImageToolCallExamples>>#imageToolCallSaysWhyItCannotBeFound}}); or the call is of an earlier run of the image, or one the image did not keep
+- why a call cannot be found: it is a built-in tool, the image is not running or does not respond ({{gtMethod:GtLImageToolCallExamples>>#imageToolCallSaysWhyItCannotBeFound}}), the call is of an earlier run of the image, or one the image did not keep
 - MCP tools whose server name has underscores or dots ({{gtMethod:GtLImageToolCallExamples>>#toolNamesWithUnderscoresKeepTheirServer}})
 - where the link opens: the Chat's inspect button, the Timeline, the overview, and the ACP tool call of an ACP run ({{gtMethod:GtLImageToolCallExamples>>#toolCallOpensItsImageToolCallFromEveryView}})
 
@@ -26,11 +26,11 @@ GtLImageToolCallExamples >> acpImageToolCallOpensTheAcpToolCall [
 	| theAcpExamples aWorkSession aTranscript aToolCall anImageToolCall anAcpToolCall aScripter |
 	theAcpExamples := GtLWorkbenchAcpExamples new.
 	aWorkSession := theAcpExamples acpLaunchCapturesTheIdentity.
-	aTranscript := aWorkSession currentConversation transcriptFile.
+	aTranscript := aWorkSession agent currentConversation transcriptFile.
 	aTranscript parent ensureCreateDirectory.
 	aTranscript
 		writeStreamDo: [ :aStream | 
-			(self transcriptLinesFrom: aWorkSession currentRun startedAt + 2 seconds)
+			(self transcriptLinesFrom: aWorkSession agent currentRun startedAt + 2 seconds)
 				do: [ :each | 
 					aStream
 						nextPutAll: each;
@@ -42,7 +42,7 @@ GtLImageToolCallExamples >> acpImageToolCallOpensTheAcpToolCall [
 	self
 		assert: anImageToolCall acpToolCallSource
 		equals: 'GtLAcpSessionDriver current toolCallWithId: ''' , self toolUseId , ''' of: '''
-				, aWorkSession currentRun launchId , ''''.
+				, aWorkSession agent currentRun launchId , ''''.
 	aScripter := self scripterOn: anImageToolCall.
 	GtLWorkbenchScripterExamples new click: #'image-tool-call-acp' in: aScripter.
 	self assert: aScripter element pages size equals: 2.
@@ -50,14 +50,18 @@ GtLImageToolCallExamples >> acpImageToolCallOpensTheAcpToolCall [
 	self assert: anAcpToolCall class equals: GtLACPToolCall.
 	self assert: anAcpToolCall id equals: self toolUseId.
 	self assert: anImageToolCall acpProblem isNil.
-	(theAcpExamples acpImageOf: aWorkSession workbench) beOlderDriver.
+	(theAcpExamples acpImageOf: aWorkSession workbench)
+		failToolCallsWith: 'the ACP session of the run has ended'.
 	anImageToolCall
 		acpToolCallThen: [ :anObject | self assert: anObject == anImageToolCall ].
 	self
 		assert: (anImageToolCall acpProblem
-				beginsWith: 'this agent image cannot look up ACP tool calls').
+				beginsWith: 'the look-up of the ACP tool call failed: ').
 	self
-		assert: (GtLWorkbenchExamples new createdWorkSession spec launchMode
+		assert: (anImageToolCall acpProblem
+				includesSubstring: 'the ACP session of the run has ended').
+	self
+		assert: (GtLWorkbenchExamples new createdWorkSession spec runMode
 				acpToolCallSourceFor: self toolUseId
 				in: nil) isNil.
 	self assertNoRenderingErrorsIn: aScripter.
@@ -68,7 +72,7 @@ GtLImageToolCallExamples >> acpImageToolCallOpensTheAcpToolCall [
 GtLImageToolCallExamples >> answerAsTheImageIn: aWorkSession with: anExecutedToolCall [
 	"The fake image finds anExecutedToolCall, or nothing, and answers what the source then asks of it. A remote image answers a PharoLink proxy instead of an object."
 
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | anExecutedToolCall ifNotNil: [ self answerOf: aSource for: anExecutedToolCall ] ]
 		toEvaluationsIncluding: 'detectId:'
 ]
@@ -201,7 +205,7 @@ GtLImageToolCallExamples >> imageToolCallLookedUpWithoutItsIdSaysWhy [
 	self answerAsTheImageIn: aWorkSession with: nil.
 	self
 		assert: aCallWithoutId imageToolCall refresh reason
-		equals: 'the transcript has no tool use id for the call, and the MCP servers of the agent image have no call of the same tool with the same arguments at that time (an older agent-image package cannot look it up)'.
+		equals: 'the transcript has no tool use id for the call, and the MCP servers of the agent image have no call of the same tool with the same arguments at that time'.
 	^ anImageToolCall
 ]
 
@@ -250,7 +254,7 @@ GtLImageToolCallExamples >> imageToolCallOpensTheRemoteObject [
 	self assert: (anImageToolCall facts at: 'port') equals: 8300.
 	self
 		assert: anImageToolCall vmSessionId
-		equals: aWorkSession controlChannel remoteVmSessionId.
+		equals: aWorkSession imageController controlChannel remoteVmSessionId.
 	self
 		assert: (anImageToolCall evaluation source
 				includesSubstring: 'detectId: ''' , self toolUseId , ''' name: ''smalltalkCodeEvaluation''').
@@ -279,7 +283,7 @@ GtLImageToolCallExamples >> imageToolCallOpensTheRemoteObject [
 { #category : 'examples' }
 GtLImageToolCallExamples >> imageToolCallSaysWhyItCannotBeFound [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-6.14 a tool call that cannot be inspected in the agent image says why: a built-in tool, an image that is not running or does not respond, a call of an earlier run of the image, or a call the image has not kept; an image with an older agent-image package is searched with gt4llm alone'>
+	<gtLRequirement: 'agent-workbench/request-6.14 a tool call that cannot be inspected in the agent image says why: a built-in tool, an image that is not running or does not respond, a call of an earlier run of the image, or a call the image has not kept'>
 	| aWorkSession theCalls aBash anImageToolCall anEarlierCall theResilience |
 	aWorkSession := self workSessionWithAnImageToolCall.
 	theCalls := aWorkSession activity allToolCalls.
@@ -295,16 +299,12 @@ GtLImageToolCallExamples >> imageToolCallSaysWhyItCannotBeFound [
 	self assert: anImageToolCall state equals: #notFound.
 	self
 		assert: anImageToolCall reason
-		equals: 'the MCP servers of the agent image have no call with this tool use id, nor one of the same tool with the same arguments at that time (an older agent-image package looks only for the id, on its current MCP server)'.
+		equals: 'the MCP servers of the agent image have no call with this tool use id, nor one of the same tool with the same arguments at that time'.
 	self
 		assert: (anImageToolCall evaluation source
-				includesSubstring: 'ifNil: [ (GtLMcpServer current ifNotNil: [ :aServer | aServer historySnapshot detect: [ :each | each toolCall id = '''
-						, self toolUseId).
+				beginsWith: '(GtLExecutedToolCalls inImage detectId: ''' , self toolUseId).
 	self
 		assert: (Smalltalk compiler evaluate: anImageToolCall evaluation source) isNil.
-	self
-		assert: (Smalltalk compiler evaluate: (anImageToolCall olderLookupSourceAnswering: true))
-				isNil.
 	anEarlierCall := (GtLAgentToolCall
 			fromDictionary: (Dictionary new
 					at: 'id' put: 'toolu_bdrk_00Earlier';
@@ -393,7 +393,7 @@ GtLImageToolCallExamples >> toolNamesWithUnderscoresKeepTheirServer [
 	<gtLRequirement: 'agent-workbench/request-6.14 an MCP tool keeps its server when the server name has underscores, and it is matched to the work session''s MCP server by the tool prefix Claude Code builds from the server name'>
 	| aWorkSession aDocsTool anImageTool |
 	aWorkSession := self workSessionWithAnImageToolCall.
-	aWorkSession spec
+	aWorkSession spec agent
 		mcpServers: {GtLHttpMcpServer new
 					name: 'docs.example';
 					url: 'https://docs.example.com/mcp';
@@ -505,13 +505,13 @@ GtLImageToolCallExamples >> workSessionWithAnImageToolCall [
 	| aWorkSession aTranscript theCalls |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aTranscript := GtLWorkSessionViewsExamples new
-			write: (self transcriptLinesFrom: aWorkSession currentRun startedAt + 2 seconds)
+			write: (self transcriptLinesFrom: aWorkSession agent currentRun startedAt + 2 seconds)
 			intoTranscriptOf: aWorkSession.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	aWorkSession workbench monitor tick.

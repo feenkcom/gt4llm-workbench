@@ -125,9 +125,7 @@ GtLOperationProgressElement >> newStepRowFor: aStep [
 		ifNotNil: [ :aFraction | aRow addChild: (self newBarFor: aFraction) ].
 	aRow
 		addChild: (BrLabel new
-				aptitude: (BrGlamorousLabelAptitude new
-						fontSize: 11;
-						foreground: Color gray);
+				aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 11);
 				hMatchParent;
 				text: (aStep message ifNil: [ aStep progressText ])).
 	^ self make: aRow spawn: [ aStep ]

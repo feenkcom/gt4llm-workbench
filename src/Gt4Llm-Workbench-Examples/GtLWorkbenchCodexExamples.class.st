@@ -82,10 +82,12 @@ Answer in one sentence.
 	self assert: (aFolder / 'CLAUDE.md') exists not.
 	self assert: (aFolder / '.claude') exists not.
 	self
-		assert: (aWorkSession mcpConfigurationFileOf: aWorkSession currentRun) exists not.
-	self assert: aWorkSession currentRun outcome isStarted.
-	self assert: aWorkSession currentConversation conversationId isNil.
-	self assert: aWorkSession currentConversation identityMode equals: #captured.
+		assert: (aWorkSession mcpConfigurationFileOf: aWorkSession agent currentRun) exists not.
+	self assert: aWorkSession agent currentRun outcome isStarted.
+	self assert: aWorkSession agent currentConversation conversationId isNil.
+	self
+		assert: aWorkSession agent currentConversation identityMode
+		equals: #captured.
 	^ aWorkSession agentFolder
 ]
 
@@ -96,9 +98,9 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 	| aWorkSession aKind aRun aConversation aPrompt aShell aLine aFolder |
 	aWorkSession := self codexWorkSession.
 	aKind := aWorkSession spec agentKind.
-	aRun := aWorkSession currentRun.
-	aConversation := aWorkSession currentConversation.
-	aShell := aWorkSession environment host shell.
+	aRun := aWorkSession agent currentRun.
+	aConversation := aWorkSession agent currentConversation.
+	aShell := aWorkSession system host shell.
 	aFolder := aWorkSession agentFolder directory.
 	aPrompt := (aWorkSession fileNamed: 'prompt-' , aRun launchId , '.md') fullName.
 	self
@@ -170,10 +172,12 @@ GtLWorkbenchCodexExamples >> codexDeliveryThatKeepsItsOwnServers [
 	aRequest useMcpDeliveryChoice: #codexConfig.
 	self assert: aRequest lastRefusal isNil.
 	aWorkSession := self createdWorkSessionOf: aRequest.
-	self assert: aWorkSession currentRun ownMcpServers servers size equals: 3.
+	self
+		assert: aWorkSession agent currentRun mcpServers ownServers servers size
+		equals: 3.
 	aLine := aWorkSession spec agentKind
-			commandLineFor: aWorkSession currentRun
-			conversation: aWorkSession currentConversation
+			commandLineFor: aWorkSession agent currentRun
+			conversation: aWorkSession agent currentConversation
 			in: aWorkSession
 			continuing: false.
 	self assert: (aLine includesSubstring: 'mcp_servers') not.
@@ -187,27 +191,27 @@ GtLWorkbenchCodexExamples >> codexFilesFollowTheRunModeAtRefresh [
 	| aWorkSession aFolder aRefresh |
 	aWorkSession := self
 			answeringRefreshes: (self
-					codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ]).
+					codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ]).
 	aFolder := aWorkSession agentFolder directory / '.codex'.
 	self
 		assert: (aFolder children collect: [ :each | each basename ]) asSet
 		equals: #('config.toml' 'hooks.json') asSet.
-	aWorkSession spec launchMode: GtLAcpLaunchMode new.
+	aWorkSession spec agent runMode: GtLAcpRunMode new.
 	self
 		assert: (aWorkSession spec agentKind
-				prepareAgentFolderFor: aWorkSession currentRun
+				prepareAgentFolderFor: aWorkSession agent currentRun
 				in: aWorkSession)
 		equals: ''.
 	aRefresh := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
 	aRefresh confirm: aRefresh plan.
 	self assert: (aFolder / 'hooks.json') exists not.
-	aWorkSession spec launchMode: GtLTerminalLaunchMode new.
+	aWorkSession spec agent runMode: GtLTerminalRunMode new.
 	aRefresh := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
 	aRefresh confirm: aRefresh plan.
 	self assert: (aFolder / 'hooks.json') exists.
 	self
 		assert: (aWorkSession spec agentKind
-				prepareAgentFolderFor: aWorkSession currentRun
+				prepareAgentFolderFor: aWorkSession agent currentRun
 				in: aWorkSession)
 		equals: 'wrote .codex/config.toml'.
 	^ aWorkSession
@@ -222,7 +226,7 @@ GtLWorkbenchCodexExamples >> codexFolderServersCountBeforeTheFirstLaunchTrustsTh
 	| aWorkSession aKind aFile theServers |
 	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: '[]').
 	aKind := aWorkSession spec agentKind.
-	self assert: aWorkSession launchMode trustsTheAgentFolder.
+	self assert: aWorkSession runMode trustsTheAgentFolder.
 	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
 	aFile
 		writeStreamDo: [ :aStream | 
@@ -245,31 +249,32 @@ GtLWorkbenchCodexExamples >> codexHomeServersAreTurnedOffInTerminal [
 	| aRequest aWorkSession aRun theLabels aLine theServers |
 	aRequest := self codexRequestListing: self codexListing.
 	aWorkSession := self createdWorkSessionOf: aRequest.
-	theLabels := (aWorkSession operations last steps collect: [ :each | each label ]) asArray.
+	theLabels := (aWorkSession operations last steps
+			collect: [ :each | each label ]) asArray.
 	self
 		assert: (theLabels indexOf: 'Read the agent''s own MCP servers') + 1
 		equals: (theLabels indexOf: 'Prepare launch').
-	aRun := aWorkSession currentRun.
-	theServers := aRun ownMcpServers servers.
+	aRun := aWorkSession agent currentRun.
+	theServers := aRun mcpServers ownServers servers.
 	self
 		assert: (theServers collect: [ :each | each name -> each source ]) asArray
 		equals: {'docs' -> 'the Codex home''s config.toml'.
 				'files' -> 'another layer of Codex'.
 				'old' -> 'another layer of Codex'}.
-	self assert: aRun givenMcpServerNames asArray equals: #('gtoolkit').
+	self assert: aRun mcpServers givenNames asArray equals: #('gtoolkit').
 	aLine := aWorkSession spec agentKind
 			commandLineFor: aRun
-			conversation: aWorkSession currentConversation
+			conversation: aWorkSession agent currentConversation
 			in: aWorkSession
 			continuing: false.
 	self assert: (aLine includesSubstring: self turnOffOfDocsAndFiles).
 	self
-		assert: ((aWorkSession spec launchMode
-				resumeLineFor: aWorkSession currentConversation
+		assert: ((aWorkSession spec runMode
+				resumeLineFor: aWorkSession agent currentConversation
 				in: aWorkSession) includesSubstring: self turnOffOfDocsAndFiles).
 	self
-		assert: ((GtLAgentRun fromDictionary: aRun writtenDictionary) ownMcpServers servers
-				collect: [ :each | each name ]) asArray
+		assert: ((GtLAgentRun fromDictionary: aRun writtenDictionary) mcpServers ownServers
+				servers collect: [ :each | each name ]) asArray
 		equals: #('docs' 'files' 'old').
 	^ aWorkSession
 ]
@@ -281,9 +286,9 @@ GtLWorkbenchCodexExamples >> codexHooksAreWrittenOnlyWhenChosen [
 	| aDefault aWritten aBypassed theLines |
 	aDefault := self codexWorkSessionWithSettings: [ :theSettings |  ].
 	aWritten := self
-			codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ].
+			codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ].
 	aBypassed := self
-			codexWorkSessionWithSettings: [ :theSettings | theSettings codexBypassesHookTrust: true ].
+			codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexBypassesHookTrust put: true ].
 	self
 		assert: ({aDefault.
 				aWritten.
@@ -297,8 +302,8 @@ GtLWorkbenchCodexExamples >> codexHooksAreWrittenOnlyWhenChosen [
 			aBypassed}
 			collect: [ :each | 
 				each spec agentKind
-					commandLineFor: each currentRun
-					conversation: each currentConversation
+					commandLineFor: each agent currentRun
+					conversation: each agent currentConversation
 					in: each
 					continuing: false ].
 	self
@@ -309,10 +314,10 @@ GtLWorkbenchCodexExamples >> codexHooksAreWrittenOnlyWhenChosen [
 				true}.
 	self
 		assert: (aWritten agentFolder directory / '.codex' / 'hooks.json') contents
-		equals: (GtLCodexAgentKind new hooksFileTextFor: aWritten environment host shell).
+		equals: (GtLCodexAgentKind new hooksFileTextFor: aWritten system host shell).
 	self
 		assert: (aBypassed spec agentKind settings asSpecDictionary at: 'bypassesHookTrust').
-	aDefault workbench settings codexWritesHooks: true.
+	aDefault workbench settings at: #codexWritesHooks put: true.
 	self assert: aDefault spec agentKind settings writesHooks not.
 	self
 		assert: (((GtLAgentConfigurationRenderer workSession: aDefault) render records
@@ -327,7 +332,7 @@ GtLWorkbenchCodexExamples >> codexHooksAreWrittenOnlyWhenChosen [
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexIsAnAgentKindWithItsOwnSignInTypes [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.5 Codex is offered as an agent after Claude Code, runs in a Terminal and through ACP, where it takes its own adapter (codex-acp); the Codex sign-in types are those of the setting codexSignInTypes, plain and codexHome by default; a new request takes the first, with the user''s ~/.codex as its Codex home'>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.5 Codex is offered as an agent after Claude Code, runs in a Terminal and through ACP, where it takes its own adapter (codex-acp); the Codex sign-in types are those of the setting codexSetupTypes, plain and codexHome by default; a new request takes the first, with the user''s ~/.codex as its Codex home'>
 	| aRequest aKind |
 	aRequest := GtLWorkbenchExamples new
 			requestIn: GtLWorkbenchExamples new memoryWorkbench.
@@ -339,7 +344,7 @@ GtLWorkbenchCodexExamples >> codexIsAnAgentKindWithItsOwnSignInTypes [
 	self assert: aRequest lastRefusal isNil.
 	aKind := aRequest agentKind.
 	self assert: aKind label equals: 'Codex'.
-	self assert: aRequest spec launchMode class equals: GtLTerminalLaunchMode.
+	self assert: aRequest spec runMode class equals: GtLTerminalRunMode.
 	self
 		assert: ((aRequest offeredChoicesOf: #codexSetup) collect: [ :each | each key ]) asArray
 		equals: #(#plain #codexHome).
@@ -349,15 +354,15 @@ GtLWorkbenchCodexExamples >> codexIsAnAgentKindWithItsOwnSignInTypes [
 		equals: (aRequest workbench agentHome / '.codex') fullName.
 	self
 		assert: ((GtLWorkbenchSettings all collect: [ :each | each key ])
-				includesAll: #(#codexSignInTypes #codexBypassesHookTrust)).
+				includesAll: #(#codexSetupTypes #codexBypassesHookTrust)).
 	self assert: aRequest workbench settings codexBypassesHookTrust not.
 	aRequest useClaudeThroughAcp.
 	aRequest useAgentKindChoice: #codex.
 	self assert: aRequest lastRefusal isNil.
 	self assert: aRequest agentKind label equals: 'Codex'.
-	self assert: aRequest spec launchMode class equals: GtLAcpLaunchMode.
+	self assert: aRequest spec runMode class equals: GtLAcpRunMode.
 	self
-		assert: (aRequest spec launchMode adapterFor: aRequest agentKind) packageName
+		assert: (aRequest spec runMode adapterFor: aRequest agentKind) packageName
 		equals: '@agentclientprotocol/codex-acp'.
 	self assert: aKind canRunTheWorkbenchAgent not.
 	self assert: aKind subAgentsFolder isNil.
@@ -376,8 +381,9 @@ GtLWorkbenchCodexExamples >> codexListingThatTimesOutFallsBackToTheConfigFiles [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.3 a listing that does not end within 15 seconds is given up: the Codex home''s config.toml is read as text instead, with a note, and its servers are turned off as the listing''s would be'>
 	| aWorkSession theServers |
-	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: #neverEnds).
-	theServers := aWorkSession currentRun ownMcpServers.
+	aWorkSession := self
+			createdWorkSessionOf: (self codexRequestListing: #neverEnds).
+	theServers := aWorkSession agent currentRun mcpServers ownServers.
 	self
 		assert: (theServers servers collect: [ :each | each name -> each source ]) asArray
 		equals: {'docs' -> 'the Codex home''s config.toml'}.
@@ -387,8 +393,8 @@ GtLWorkbenchCodexExamples >> codexListingThatTimesOutFallsBackToTheConfigFiles [
 		equals: 'the listing did not end within 15 seconds: the configuration files were read instead'.
 	self
 		assert: ((aWorkSession spec agentKind
-				commandLineFor: aWorkSession currentRun
-				conversation: aWorkSession currentConversation
+				commandLineFor: aWorkSession agent currentRun
+				conversation: aWorkSession agent currentConversation
 				in: aWorkSession
 				continuing: false)
 				includesSubstring: '-c ''mcp_servers={docs={enabled=false, url="http://127.0.0.1:9/"}}''').
@@ -455,7 +461,7 @@ GtLWorkbenchCodexExamples >> codexMcpEntriesAreExactOrRefusedWithTheReason [
 						aRenamed.
 						anHttp.
 						aPartialHeader}
-				in: GtLTerminalLaunchMode new) size
+				in: GtLTerminalRunMode new) size
 		equals: 2.
 	^ aRenamed
 ]
@@ -471,7 +477,7 @@ GtLWorkbenchCodexExamples >> codexMcpServersAreApprovedWhenTheRunActsWithoutAski
 	self
 		assert: (aFile contents includesSubstring: 'default_tools_approval_mode') not.
 	aKind settings approvalPolicy: 'never'.
-	aKind prepareAgentFolderFor: aWorkSession currentRun in: aWorkSession.
+	aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession.
 	self
 		assert: (aFile contents lines reject: [ :each | each beginsWith: '#' ])
 		equals: #('' '[mcp_servers.gtoolkit]' 'url = "http://127.0.0.1:8300/"' 'default_tools_approval_mode = "approve"').
@@ -492,7 +498,7 @@ GtLWorkbenchCodexExamples >> codexNotesAndProblems [
 					, ' (no auth.json): Log in runs codex login there once'}.
 	(aHome / 'auth.json') ensureCreateFile.
 	self assert: aRequest notes isEmpty.
-	aWorkbench environment inheritedEnvironment
+	aWorkbench system inheritedEnvironment
 		at: 'PATH'
 		put: '/usr/bin:/opt/codex/bin'.
 	self
@@ -505,15 +511,18 @@ GtLWorkbenchCodexExamples >> codexNotesAndProblems [
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: #('the Codex executable /opt/missing/codex does not exist').
 	aRequest agentKind executable: nil.
-	aLogin := (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench) open.
+	aLogin := (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench)
+			open.
 	self
 		assert: aLogin scriptText lines last
 		equals: 'exec env CODEX_HOME=''' , aHome fullName , ''' ''codex'' login'.
 	self assert: aLogin scriptFile exists.
 	aRequest agentKind executable: '/opt/tools/codex-beta'.
 	self
-		assert: (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench) scriptText lines last
-		equals: 'exec env CODEX_HOME=''' , aHome fullName , ''' ''/opt/tools/codex-beta'' login'.
+		assert: (aRequest agentKind setup loginFor: aRequest spec in: aWorkbench) scriptText
+				lines last
+		equals: 'exec env CODEX_HOME=''' , aHome fullName
+				, ''' ''/opt/tools/codex-beta'' login'.
 	aRequest agentKind executable: nil.
 	aRequest useCodexSetupChoice: #codexHome.
 	self assert: aRequest lastRefusal isNil.
@@ -541,7 +550,7 @@ GtLWorkbenchCodexExamples >> codexProfilesCreateASpec [
 				aSpec := (GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
 						spec.
 				self assert: aSpec agentKind class equals: GtLCodexAgentKind.
-				self assert: aSpec launchMode class equals: GtLTerminalLaunchMode.
+				self assert: aSpec runMode class equals: GtLTerminalRunMode.
 				self assert: aSpec agentKind setup class equals: GtLPlainCodexSetup.
 				self
 					assert: (aSpec configurationParts anySatisfy: [ :each | each isInstructions ]).
@@ -567,8 +576,8 @@ GtLWorkbenchCodexExamples >> codexPromptGoesAfterTheEndOfTheOptions [
 		equals: '"--" (Get-Content -Raw -LiteralPath "/prompt-run002.md")'.
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aClaudeLine := aWorkSession spec agentKind
-			commandLineFor: aWorkSession currentRun
-			conversation: aWorkSession currentConversation
+			commandLineFor: aWorkSession agent currentRun
+			conversation: aWorkSession agent currentConversation
 			in: aWorkSession
 			continuing: false.
 	self assert: (aClaudeLine includesSubstring: ' -- ') not.
@@ -643,10 +652,11 @@ GtLWorkbenchCodexExamples >> codexRequestListing: aListingString [
 
 	| aRequest |
 	aRequest := self codexRequest.
-	aRequest workbench environment host processes
+	aRequest workbench system host processes
 		answer: aListingString
 		toShortCommandsIncluding: 'mcp list --json'.
-	((aRequest agentKind codexHomeFor: aRequest spec in: aRequest workbench) / 'config.toml')
+	((aRequest agentKind codexHomeFor: aRequest spec in: aRequest workbench)
+		/ 'config.toml')
 		ensureCreateFile;
 		writeStreamDo: [ :aStream | 
 			aStream
@@ -664,7 +674,8 @@ GtLWorkbenchCodexExamples >> codexServerOfTheSessionsNameIsRefused [
 	| aRequest anOperation |
 	aRequest := self
 			codexRequestListing: '[{"name":"gtoolkit","enabled":true,"transport":{"type":"streamable_http","url":"http://127.0.0.1:8123/"}}]'.
-	((aRequest agentKind codexHomeFor: aRequest spec in: aRequest workbench) / 'config.toml')
+	(aRequest agentKind codexHomeFor: aRequest spec in: aRequest workbench)
+		/ 'config.toml'
 		writeStreamDo: [ :aStream | aStream nextPutAll: '[mcp_servers.gtoolkit]' ].
 	anOperation := aRequest workbench create: aRequest.
 	self assert: anOperation isDone not.
@@ -672,8 +683,8 @@ GtLWorkbenchCodexExamples >> codexServerOfTheSessionsNameIsRefused [
 		assert: anOperation summary
 		equals: 'Create failed at Read the agent''s own MCP servers: the Codex configuration (the Codex home''s config.toml) defines an MCP server named gtoolkit, which would replace this work session''s server: rename it in /home/.codex/config.toml, name this work session''s server with its port (the server name option with <port>), or use another Codex home; the agent image keeps running: start a New conversation once it is fixed'.
 	self
-		assert: (anOperation workSession currentRun isNil
-				or: [ anOperation workSession currentRun ownMcpServers isNil ]).
+		assert: (anOperation workSession agent currentRun isNil
+				or: [ anOperation workSession agent currentRun mcpServers ownServers isNil ]).
 	^ anOperation
 ]
 
@@ -739,7 +750,7 @@ GtLWorkbenchCodexExamples >> codexUserProjectServerIsTurnedOffAndItsCollisionRef
 	| aWorkSession aKind aFile theServers |
 	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: '[]').
 	aKind := aWorkSession spec agentKind.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: '[{"name":"gtoolkit","enabled":true,"transport":{"type":"streamable_http","url":"http://127.0.0.1:8123/"}}]'
 		toShortCommandsIncluding: 'mcp list --json'.
 	theServers := aKind ownMcpServersFor: nil in: aWorkSession.
@@ -752,7 +763,7 @@ GtLWorkbenchCodexExamples >> codexUserProjectServerIsTurnedOffAndItsCollisionRef
 				lf;
 				nextPutAll: 'url = "http://127.0.0.1:8123/"';
 				lf ].
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: '[{"name":"gtoolkit","enabled":true,"transport":{"type":"streamable_http","url":"http://127.0.0.1:8123/"}},{"name":"proj","enabled":true,"transport":{"type":"stdio","command":"proj-server"}}]'
 		toShortCommandsIncluding: 'mcp list --json'.
 	theServers := aKind ownMcpServersFor: nil in: aWorkSession.
@@ -823,7 +834,7 @@ GtLWorkbenchCodexExamples >> editedCodexHooksFileIsNoted [
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-9.18 .codex/hooks.json is the agent image''s (its record of the work session and the built-in writer) and .codex/config.toml the launch''s (the folder''s configuration record): an edit of the hooks file is noted, kept as it is, and the workbench no longer writes it'>
 	| aWorkSession aKind aFolder aFile theNotes |
 	aWorkSession := self
-			codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ].
+			codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ].
 	aKind := aWorkSession spec agentKind.
 	aFolder := aWorkSession agentFolder.
 	aFile := aFolder directory / '.codex' / 'hooks.json'.
@@ -852,7 +863,7 @@ GtLWorkbenchCodexExamples >> editedProjectConfigurationIsKeptWithANote [
 	aFolder := aWorkSession agentFolder.
 	aFile := aFolder directory / '.codex' / 'config.toml'.
 	self
-		assert: (aKind prepareAgentFolderFor: aWorkSession currentRun in: aWorkSession)
+		assert: (aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession)
 		equals: 'wrote .codex/config.toml'.
 	self
 		assert: ((aKind notesIn: aWorkSession workbench folder: aFolder)
@@ -860,7 +871,7 @@ GtLWorkbenchCodexExamples >> editedProjectConfigurationIsKeptWithANote [
 	anEdited := aFile contents , 'model = "mine"' , String lf.
 	aFile ensureDelete writeStreamDo: [ :aStream | aStream nextPutAll: anEdited ].
 	self
-		assert: (aKind prepareAgentFolderFor: aWorkSession currentRun in: aWorkSession)
+		assert: (aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession)
 		equals: 'kept .codex/config.toml: edited since the workbench wrote it'.
 	self assert: aFile contents equals: anEdited.
 	self
@@ -960,7 +971,7 @@ GtLWorkbenchCodexExamples >> hookSettingsChangedWhileTheFormIsOpenAreTakenAtCrea
 	self
 		assert: (aDraft draftSpec agentKind settings asSpecDictionary includesKey: 'writesHooks')
 				not.
-	aWorkbench settings codexWritesHooks: true.
+	aWorkbench settings at: #codexWritesHooks put: true.
 	aWorkSession := (aWorkbench create: aDraft) workSession.
 	self assert: aWorkSession spec agentKind settings writesHooks.
 	self
@@ -976,7 +987,7 @@ GtLWorkbenchCodexExamples >> hooksFileIsTheSameInEveryAgentFolder [
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/rule-1 the hooks of .codex/hooks.json, when chosen (codexWritesHooks), have one command text in every agent folder and every workbench: the registry and the launch id come from the variables the wrapper exports, so hooks a user trusted once in /hooks are the same hooks everywhere'>
 	| aFirst aSecond aRequest anOperation aHooks aWrapper |
 	aFirst := self
-			codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ].
+			codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ].
 	aRequest := GtLWorkbenchExamples new requestIn: aFirst workbench.
 	aRequest useCodexInTerminal.
 	anOperation := aFirst workbench create: aRequest.
@@ -995,15 +1006,15 @@ GtLWorkbenchCodexExamples >> hooksFileIsTheSameInEveryAgentFolder [
 		aFirst agentFolder directory fullName.
 		aSecond agentFolder directory fullName}
 		do: [ :each | self assert: (aHooks includesSubstring: each) not ].
-	aWrapper := (aSecond fileNamed: 'launch-' , aSecond currentRun launchId , '.sh')
-			contents.
+	aWrapper := (aSecond
+			fileNamed: 'launch-' , aSecond agent currentRun launchId , '.sh') contents.
 	self
 		assert: (aWrapper lines
 				includes: 'export GTL_WORKBENCH_REGISTRY='''
 						, aSecond workbench layout registryDirectory fullName , '''').
 	self
 		assert: (aWrapper lines
-				includes: 'export GTL_WORKBENCH_LAUNCH_ID=''' , aSecond currentRun launchId , '''').
+				includes: 'export GTL_WORKBENCH_LAUNCH_ID=''' , aSecond agent currentRun launchId , '''').
 	^ aHooks
 ]
 
@@ -1014,7 +1025,7 @@ GtLWorkbenchCodexExamples >> hooksFileNoLongerChosenIsRemovedAtRefresh [
 	| aWorkSession aHooks anAction aPlan |
 	aWorkSession := self
 			answeringRefreshes: (self
-					codexWorkSessionWithSettings: [ :theSettings | theSettings codexWritesHooks: true ]).
+					codexWorkSessionWithSettings: [ :theSettings | theSettings at: #codexWritesHooks put: true ]).
 	aHooks := aWorkSession agentFolder directory / '.codex' / 'hooks.json'.
 	self assert: aHooks exists.
 	aWorkSession spec agentKind settings writesHooks: false.
@@ -1035,14 +1046,16 @@ GtLWorkbenchCodexExamples >> listingKeepsNoSecretValues [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.3 the listing of Codex''s own servers is parsed in memory and keeps only names, transports, host:port or the command''s basename, enabled and sources: no header, URL query, argument or environment value reaches the run record, the step''s message or the trace'>
 	| aWorkSession aRecord aStep |
-	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: self codexListing).
-	aRecord := STON toString: aWorkSession currentRun writtenDictionary.
+	aWorkSession := self
+			createdWorkSessionOf: (self codexRequestListing: self codexListing).
+	aRecord := STON toString: aWorkSession agent currentRun writtenDictionary.
 	aStep := aWorkSession operations last steps
 			detect: [ :each | each label = 'Read the agent''s own MCP servers' ].
 	{aRecord.
 		aStep message.
 		self traceTextOf: aWorkSession operations last}
-		, (((aWorkSession fileNamed: 'x') parent allFiles , aWorkSession agentFolder directory allFiles)
+		, ((aWorkSession fileNamed: 'x') parent allFiles
+				, aWorkSession agentFolder directory allFiles
 				collect: [ :each | each contents ])
 		do: [ :aText | 
 			#('q-secret' 'h-secret' 'a-secret' 'e-secret' 'DOCS_TOKEN' 'FILES_SECRET' '/opt/tools')
@@ -1051,7 +1064,7 @@ GtLWorkbenchCodexExamples >> listingKeepsNoSecretValues [
 						assert: (aText includesSubstring: aSecret) not
 						description: [ aSecret , ' is kept' ] ] ].
 	self
-		assert: (aWorkSession currentRun ownMcpServers servers
+		assert: (aWorkSession agent currentRun mcpServers ownServers servers
 				collect: [ :each | each where ]) asArray
 		equals: #('127.0.0.1:7777' 'files-server' 'old-server').
 	^ aWorkSession

@@ -1,10 +1,10 @@
 "
-I test the atomic writes and the owned locks of the host on the real disk, in temporary folders that each example deletes.
+I test the atomic writes and the lock files of the host on the real disk, in temporary folders that each example deletes.
 
 They need the disk because what they check is what its system calls do: a rename over a file, an exclusive create, a file the system refuses to change. They cover:
 - replacing a file with {{gtClass:GtLAtomicFile}}: it works in a folder whose name is not ASCII, a replace the system refuses signals and keeps what the file held, and a write cut before its rename deletes its temporary file ({{gtMethod:GtLAtomicFileExamples>>#aWriteCutBeforeItsRenameLeavesNoTemporaryFile}})
 - appending to a file that another image moves away between the check and the open: the file is made again with the new bytes only ({{gtMethod:GtLAtomicFileExamples>>#anAppendCreatesAFileMovedAwayBeforeItsOpen}}, with {{gtClass:GtLExampleVanishingFile}})
-- owned locks ({{gtClass:GtLOwnedLock}}): a renewal the system refuses answers false, the owner's release keeps a lock a waiter made meanwhile ({{gtMethod:GtLAtomicFileExamples>>#anOwnersReleaseKeepsALockAWaiterMadeMeanwhile}}), and a lock gone during its release is released
+- lock files ({{gtClass:GtLLockFile}}): a renewal the system refuses answers false, the owner's release keeps a lock a waiter made meanwhile ({{gtMethod:GtLAtomicFileExamples>>#anOwnersReleaseKeepsALockAWaiterMadeMeanwhile}}), and a lock gone during its release is released
 
 Every example leaves no temporary file behind. Together they show that a write either lands whole or fails with an error: a file is never lost or half-written without the caller knowing.
 "
@@ -22,7 +22,7 @@ GtLAtomicFileExamples >> aLockGoneDuringItsReleaseIsReleased [
 	<gtLRequirement: 'agent-workbench/rule-27 a lock that goes away while its owner releases it is released without an error (on the real disk)'>
 	| aFolder aLock theMine |
 	aFolder := self newFolderNamed: 'gtl-lock-gone'.
-	aLock := GtLOwnedLock on: aFolder / 'x.lock'.
+	aLock := GtLLockFile on: aFolder / 'x.lock'.
 	theMine := OrderedDictionary new
 			at: 'owner' put: 'mine';
 			yourself.
@@ -38,12 +38,44 @@ GtLAtomicFileExamples >> aLockGoneDuringItsReleaseIsReleased [
 ]
 
 { #category : 'examples' }
+GtLAtomicFileExamples >> aLockPutBackNeverReplacesALockCreatedMeanwhile [
+	"An image that took a lock by mistake (the taken file no longer held what it judged stale) puts it back, while the lock's name is free. A lock another image creates at that moment wins: the put-back is one link of the system, which fails on a name that exists, and the taken file is removed. A check that the name was free, then a rename, replaced the new lock."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-3 the holder''s renewal keeps the lock in place; only a takeover renames it away'>
+	| aDirectory aStore aLock aTaken aNewcomer theContents theNames |
+	aDirectory := (FileLocator temp / ('gtl-lock-put-back-' , UUID new asString36))
+			asFileReference ensureCreateDirectory.
+	[ aStore := GtLExampleInterruptedDiskStore new.
+	aLock := GtLLockFile
+			on: ((FileSystem store: aStore) referenceTo: (aDirectory / 'lease.lock') path).
+	aTaken := aLock file parent / 'lease.lock.taken-1'.
+	GtLCanonicalJson
+		write: (OrderedDictionary new
+				at: 'holderId' put: 'renewed meanwhile';
+				yourself)
+		toFile: aTaken.
+	aNewcomer := OrderedDictionary new
+			at: 'holderId' put: 'newcomer';
+			yourself.
+	aStore
+		beforeRenameOrLink: [ (GtLLockFile on: aDirectory / 'lease.lock') createWith: aNewcomer ].
+	aLock putBack: aTaken.
+	theContents := (GtLLockFile on: aDirectory / 'lease.lock') contents.
+	theNames := aDirectory children collect: [ :each | each basename ] ]
+		ensure: [ aDirectory ensureDeleteAll ].
+	self assert: theContents equals: aNewcomer.
+	self assert: theNames asArray equals: #('lease.lock').
+	^ theContents
+]
+
+{ #category : 'examples' }
 GtLAtomicFileExamples >> aRenewalTheSystemRefusesAnswersFalse [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-27 the holder''s renewal of its lock answers false when the system refused to write it (the lock file is locked): a holder never believes in a renewal that did not happen (on the real disk)'>
 	| aFolder aLock theContents aRenewed |
 	aFolder := self newFolderNamed: 'gtl-atomic-renewal'.
-	aLock := GtLOwnedLock on: aFolder / 'lease.lock'.
+	aLock := GtLLockFile on: aFolder / 'lease.lock'.
 	self
 		assert: (aLock
 				createWith: (OrderedDictionary new
@@ -78,23 +110,23 @@ GtLAtomicFileExamples >> aReplaceInAFolderWhoseNameIsNotAsciiWritesTheFile [
 	| aFolder aFile anExclusive theRead |
 	aFolder := self newFolderNamed: 'gtl-atomic-café-日本'.
 	[ aFile := aFolder / 'settings.json'.
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'a' put: 1;
-				yourself).
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
+				yourself)
+		toFile: aFile.
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'a' put: 2;
-				yourself).
+				yourself)
+		toFile: aFile.
 	anExclusive := aFolder / 'lock.json'.
 	self
 		assert: ((GtLAtomicFile on: anExclusive)
-				writeJsonExclusively: (OrderedDictionary new
-						at: 'b' put: 3;
-						yourself)).
-	theRead := (GtLAtomicFile on: aFile) readJson.
+				writeExclusively: (GtLCanonicalJson textOf: {'b' -> 3} asOrderedDictionary)).
+	theRead := GtLCanonicalJson readFile: aFile.
 	self assert: (theRead at: 'a') equals: 2.
-	self assert: ((GtLAtomicFile on: anExclusive) readJson at: 'b') equals: 3.
+	self assert: ((GtLCanonicalJson readFile: anExclusive) at: 'b') equals: 3.
 	self assert: (self temporaryFilesIn: aFolder) isEmpty ]
 		ensure: [ aFolder ensureDeleteAll ].
 	^ theRead
@@ -107,21 +139,23 @@ GtLAtomicFileExamples >> aReplaceTheSystemRefusesSignalsAndKeepsTheFile [
 	| aFolder aFile aFailure |
 	aFolder := self newFolderNamed: 'gtl-atomic-refused'.
 	aFile := aFolder / 'session.json'.
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'a' put: 0;
-				yourself).
+				yourself)
+		toFile: aFile.
 	[ self lock: aFile.
-	aFailure := [ (GtLAtomicFile on: aFile)
-			writeJson: (OrderedDictionary new
+	aFailure := [ GtLCanonicalJson
+			write: (OrderedDictionary new
 					at: 'a' put: 1;
-					yourself).
+					yourself)
+			toFile: aFile.
 		nil ] on: Error do: [ :anError | anError return: anError messageText ].
 	self assert: aFailure notNil.
 	self assert: (aFailure includesSubstring: 'refused').
 	self assert: (self temporaryFilesIn: aFolder) isEmpty.
 	(self isLocked: aFile)
-		ifTrue: [ self assert: ((GtLAtomicFile on: aFile) readJson at: 'a') equals: 0 ] ]
+		ifTrue: [ self assert: ((GtLCanonicalJson readFile: aFile) at: 'a') equals: 0 ] ]
 		ensure: [ self unlock: aFile.
 			aFolder ensureDeleteAll ].
 	^ aFailure
@@ -170,7 +204,7 @@ GtLAtomicFileExamples >> anOwnersReleaseKeepsALockAWaiterMadeMeanwhile [
 	<gtLRequirement: 'agent-workbench/rule-27 the owner''s release of its lock never removes a lock another owner made meanwhile: the lock is renamed to a name of its own, checked there, and put back when it is not the owner''s (on the real disk)'>
 	| aFolder aLock theMine theWaiters aReleased |
 	aFolder := self newFolderNamed: 'gtl-lock-release'.
-	aLock := GtLOwnedLock on: aFolder / 'x.lock'.
+	aLock := GtLLockFile on: aFolder / 'x.lock'.
 	theMine := OrderedDictionary new
 			at: 'owner' put: 'mine';
 			yourself.
@@ -181,7 +215,7 @@ GtLAtomicFileExamples >> anOwnersReleaseKeepsALockAWaiterMadeMeanwhile [
 	aReleased := aLock
 			deleteIf: [ :theContents | 
 				theContents = theMine
-					ifTrue: [ (GtLAtomicFile on: aLock file) writeJson: theWaiters ].
+					ifTrue: [ GtLCanonicalJson write: theWaiters toFile: aLock file ].
 				theContents = theMine ].
 	self assert: aReleased not.
 	self assert: aLock contents equals: theWaiters.

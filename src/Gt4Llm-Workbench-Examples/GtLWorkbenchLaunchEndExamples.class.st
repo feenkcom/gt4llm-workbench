@@ -3,7 +3,7 @@ I test how a run mode ends a launch whose run did not start.
 
 The run did not start because the agent ended at once, the launch was cancelled right after the step that starts something outside the operation, or it timed out.
 
-- on each of these ends the core calls the mode's {{gtMethod:GtLAgentLaunchMode>>#abandon:in:after:}}; a Terminal or detached launch writes the cancelled marker, so a wrapper that starts late exits and an agent that already started is stopped ({{gtMethod:GtLTerminalLaunchMode>>#refuseLateStartOf:in:}}): no agent runs without an owner
+- on each of these ends the core calls the mode's {{gtMethod:GtLAgentRunMode>>#abandon:in:after:}}; a Terminal or detached launch writes the cancelled marker, so a wrapper that starts late exits and an agent that already started is stopped ({{gtMethod:GtLTerminalRunMode>>#refuseLateStartOf:in:}}): no agent runs without an owner
 - a detached launch records its agent's process as soon as it spawns it, and its start step says that it opens no terminal
 - every run mode implements the end protocol (abandon:in:after:, stop:in:, isRunning:in:, startStepLabel, addStartActionsTo:launchStep:host:), and a second cancel of an operation does nothing
 
@@ -43,15 +43,15 @@ GtLWorkbenchLaunchEndExamples >> cancelOfAnOperationIsIdempotent [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchLaunchEndExamples >> cancelledLaunchWith: aLaunchMode [
+GtLWorkbenchLaunchEndExamples >> cancelledLaunchWith: aRunMode [
 	| aWorkSession aProcessService anOperation aRun |
-	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aLaunchMode.
-	aProcessService := aWorkSession environment host processes.
+	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aRunMode.
+	aProcessService := aWorkSession system host processes.
 	aProcessService agentBehavior: #late.
 	anOperation := self
 			launchIn: aWorkSession
-			cancellingAfter: aLaunchMode startStepLabel.
-	aRun := aWorkSession latestRun.
+			cancellingAfter: aRunMode startStepLabel.
+	aRun := aWorkSession agent latestRun.
 	self assert: anOperation isCancelled.
 	self assert: aRun outcome kind equals: #cancelled.
 	self assert: (aWorkSession fileNamed: 'cancelled-' , aRun launchId) exists.
@@ -68,7 +68,7 @@ GtLWorkbenchLaunchEndExamples >> cancelledLaunchWith: aLaunchMode [
 GtLWorkbenchLaunchEndExamples >> detachedLaunchCancelledAfterTheProcessStartLeavesNoAgentWithoutAnOwner [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 a detached launch cancelled between Start agent process and the wait leaves no agent that nobody owns'>
-	^ self cancelledLaunchWith: GtLDetachedLaunchMode new
+	^ self cancelledLaunchWith: GtLDetachedRunMode new
 ]
 
 { #category : 'examples' }
@@ -79,32 +79,33 @@ GtLWorkbenchLaunchEndExamples >> detachedLaunchRecordsItsAgentWhenItStartsThePro
 	<gtLRequirement: 'agent-workbench/rule-7 a detached launch records its agent''s process at Start agent process, so a launch cut before the wait still knows its agent'>
 	| aWorkSession aSnapshot aSubscription anOperation aRun aRunBack anIdentity |
 	aWorkSession := self
-			workSessionWithAnEndedRunLaunchingWith: GtLDetachedLaunchMode new.
+			workSessionWithAnEndedRunLaunchingWith: GtLDetachedRunMode new.
 	aSubscription := aWorkSession announcer
 			when: GtLWorkSessionChanged
 			send: #value:
 			to: [ :anAnnouncement | 
-				(aSnapshot isNil and: [ aWorkSession queue current notNil ])
+				(aSnapshot isNil and: [ aWorkSession submissions current notNil ])
 					ifTrue: [ | theSteps |
-						theSteps := aWorkSession queue current steps.
+						theSteps := aWorkSession submissions current steps.
 						((theSteps
 							anySatisfy: [ :each | each label = 'Start agent process' and: [ each state = #done ] ])
 							and: [ theSteps
 									noneSatisfy: [ :each | each label = 'Wait for the agent process' and: [ each state = #done ] ] ])
 							ifTrue: [ aSnapshot := STONJSON
 										fromString: (aWorkSession fileNamed: 'session.json') contents ] ] ].
-	anOperation := [ aWorkSession launchAgent: 'Another question' ]
+	anOperation := [ aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Another question') ]
 			ensure: [ aWorkSession announcer removeSubscription: aSubscription ].
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: aSnapshot notNil.
-	aRun := aWorkSession latestRun.
+	aRun := aWorkSession agent latestRun.
 	aRunBack := ((aSnapshot at: 'conversations')
 			flatCollect: [ :each | each at: 'runs' ])
 			detect: [ :each | (each at: 'launchId') = aRun launchId ].
 	self assert: (aRunBack at: 'outcome') isNil.
 	anIdentity := GtLProcessIdentity fromDictionary: (aRunBack at: 'identity').
 	self assert: anIdentity pid equals: aRun identity pid.
-	self assert: (anIdentity isAliveIn: aWorkSession environment host processes).
+	self assert: (anIdentity isAliveIn: aWorkSession system host processes).
 	^ aRunBack
 ]
 
@@ -112,14 +113,14 @@ GtLWorkbenchLaunchEndExamples >> detachedLaunchRecordsItsAgentWhenItStartsThePro
 GtLWorkbenchLaunchEndExamples >> detachedLaunchThatTimedOutLeavesNoAgentWithoutAnOwner [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 a detached launch that timed out is abandoned through the hook'>
-	^ self timedOutLaunchWith: GtLDetachedLaunchMode new
+	^ self timedOutLaunchWith: GtLDetachedRunMode new
 ]
 
 { #category : 'examples' }
 GtLWorkbenchLaunchEndExamples >> detachedLaunchWhoseAgentEndedAtOnceIsAbandoned [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 a failed detached launch is abandoned through the hook'>
-	^ self failedLaunchWith: GtLDetachedLaunchMode new
+	^ self failedLaunchWith: GtLDetachedRunMode new
 ]
 
 { #category : 'examples' }
@@ -131,8 +132,9 @@ GtLWorkbenchLaunchEndExamples >> detachedStartSaysItOpensNoTerminal [
 	<gtLRequirement: 'agent-workbench/rule-7 the start step of a detached launch says that it starts the agent''s process without a terminal'>
 	| aWorkSession anOperation aStart |
 	aWorkSession := self
-			workSessionWithAnEndedRunLaunchingWith: GtLDetachedLaunchMode new.
-	anOperation := aWorkSession launchAgent: 'Another question'.
+			workSessionWithAnEndedRunLaunchingWith: GtLDetachedRunMode new.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Another question').
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aStart := (anOperation plan steps
 			detect: [ :each | each action isKindOf: GtLStartAgentProcessAction ]) action.
@@ -141,41 +143,45 @@ GtLWorkbenchLaunchEndExamples >> detachedStartSaysItOpensNoTerminal [
 		assert: aStart intent
 		equals: 'starts the agent''s process without a terminal; from here stopping means stopping the agent'.
 	self
-		assert: (GtLStartAgentProcessAction launchStep: 1 label: 'Open terminal' hostIntent: #terminalLaunch) intent
+		assert: (GtLStartAgentProcessAction
+				launchStep: 1
+				label: 'Open terminal'
+				hostIntent: #terminalLaunch) intent
 		equals: 'opens the terminal that runs the agent; from here stopping means stopping the agent'.
 	^ anOperation
 ]
 
 { #category : 'examples' }
-GtLWorkbenchLaunchEndExamples >> everyLaunchModeImplementsTheEndProtocol [
+GtLWorkbenchLaunchEndExamples >> everyRunModeImplementsTheEndProtocol [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-7 agent-workbench/rule-9 the hook protocol of a launch mode is explicit; every concrete launch mode implements abandon:in:after: stop:in: isRunning:in: startStepLabel and addStartActionsTo:launchStep:host: itself or through a concrete superclass'>
+	<gtLRequirement: 'agent-workbench/rule-7 agent-workbench/rule-9 the hook protocol of a run mode is explicit; every concrete run mode implements abandon:in:after: stop:in: isRunning:in: startStepLabel and addStartActionsTo:launchStep:host: itself or through a concrete superclass'>
 	| theProtocol theMissing |
 	theProtocol := #(#addStartActionsTo:launchStep:host: #abandon:in:after: #stop:in: #isRunning:in: #startStepLabel).
 	self
 		assert: (theProtocol
-				allSatisfy: [ :each | (GtLAgentLaunchMode >> each) isSubclassResponsibility ]).
-	theMissing := GtLAgentLaunchMode allSubclasses
+				allSatisfy: [ :each | (GtLAgentRunMode >> each) isSubclassResponsibility ]).
+	theMissing := GtLAgentRunMode allSubclasses
 			flatCollect: [ :aClass | 
 				(theProtocol
-					reject: [ :each | (aClass lookupSelector: each) methodClass ~~ GtLAgentLaunchMode ])
+					reject: [ :each | (aClass lookupSelector: each) methodClass ~~ GtLAgentRunMode ])
 					collect: [ :each | aClass name , '>>' , each ] ].
 	self assert: theMissing isEmpty description: [ theMissing printString ].
 	self
-		assert: (GtLNoAgentLaunchMode new
+		assert: (GtLNoAgentRunMode new
 				abandon: nil
 				in: nil
 				after: nil) isNil.
-	^ GtLAgentLaunchMode allSubclasses
+	^ GtLAgentRunMode allSubclasses
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchLaunchEndExamples >> failedLaunchWith: aLaunchMode [
+GtLWorkbenchLaunchEndExamples >> failedLaunchWith: aRunMode [
 	| aWorkSession anOperation aRun |
-	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aLaunchMode.
-	aWorkSession environment host processes agentBehavior: #exitsAtOnce.
-	anOperation := aWorkSession launchAgent: 'Another question'.
-	aRun := aWorkSession latestRun.
+	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aRunMode.
+	aWorkSession system host processes agentBehavior: #exitsAtOnce.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Another question').
+	aRun := aWorkSession agent latestRun.
 	self assert: anOperation isFailed.
 	self assert: aRun outcome kind equals: #failed.
 	self assert: (aWorkSession fileNamed: 'cancelled-' , aRun launchId) exists.
@@ -191,11 +197,11 @@ GtLWorkbenchLaunchEndExamples >> lateTerminalAgentOfAGivenUpLaunchNeverRunsWitho
 	<gtLRequirement: 'agent-workbench/rule-7 agent-workbench/rule-9 a terminal agent that starts after its launch timed out never runs without an owner: the wrapper writes its pid file, then exits when the cancelled marker exists; an agent whose pid file is there when the launch gives up is stopped'>
 	| aRequest aProcessService anOperation aWorkSession aRun theLines theLate aProcess aStopped |
 	aRequest := GtLWorkbenchExamples new request.
-	aProcessService := aRequest workbench environment host processes.
+	aProcessService := aRequest workbench system host processes.
 	aProcessService agentBehavior: #late.
 	anOperation := aRequest workbench create: aRequest.
 	aWorkSession := anOperation workSession.
-	aRun := aWorkSession latestRun.
+	aRun := aWorkSession agent latestRun.
 	theLines := (aWorkSession fileNamed: 'launch-' , aRun launchId , '.sh')
 			contents lines.
 	theLate := aProcessService startLateAgents.
@@ -205,7 +211,7 @@ GtLWorkbenchLaunchEndExamples >> lateTerminalAgentOfAGivenUpLaunchNeverRunsWitho
 	(aWorkSession fileNamed: 'run-' , aRun launchId , '.pid')
 		ensureDelete;
 		writeStreamDo: [ :aStream | aStream nextPutAll: aProcess pid printString ].
-	aStopped := GtLTerminalLaunchMode new refuseLateStartOf: aRun in: aWorkSession.
+	aStopped := GtLTerminalRunMode new refuseLateStartOf: aRun in: aWorkSession.
 	self
 		assert: {anOperation isFailed.
 				(aWorkSession fileNamed: 'cancelled-' , aRun launchId) exists.
@@ -235,13 +241,14 @@ GtLWorkbenchLaunchEndExamples >> launchIn: aWorkSession cancellingAfter: aStepLa
 			when: GtLWorkSessionChanged
 			send: #value:
 			to: [ :anAnnouncement | 
-				aWorkSession queue current
+				aWorkSession submissions current
 					ifNotNil: [ :anOperation | 
 						(anOperation isCancelRequested not
 							and: [ anOperation steps
 									anySatisfy: [ :each | each label = aStepLabel and: [ each state = #done ] ] ])
 							ifTrue: [ anOperation cancel ] ] ].
-	^ [ aWorkSession launchAgent: 'Another question' ]
+	^ [ aWorkSession
+		launch: (GtLAgentLaunch newConversationWith: 'Another question') ]
 		ensure: [ aWorkSession announcer removeSubscription: aSubscription ]
 ]
 
@@ -250,31 +257,32 @@ GtLWorkbenchLaunchEndExamples >> terminalLaunchCancelledAfterOpenTerminalLeavesN
 	<gtExample>
 	<return: #GtLWorkSessionOperation>
 	<gtLRequirement: 'agent-workbench/rule-7 a launch cancelled between Open terminal and the wait leaves no Claude that nobody owns: the hook writes the cancelled marker, the wrapper that starts late exits, the run ends and the cancelled step says so'>
-	^ self cancelledLaunchWith: GtLTerminalLaunchMode new
+	^ self cancelledLaunchWith: GtLTerminalRunMode new
 ]
 
 { #category : 'examples' }
 GtLWorkbenchLaunchEndExamples >> terminalLaunchThatTimedOutLeavesNoAgentWithoutAnOwner [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 a terminal launch that timed out is abandoned through the hook: a wrapper that starts late exits and the run ends'>
-	^ self timedOutLaunchWith: GtLTerminalLaunchMode new
+	^ self timedOutLaunchWith: GtLTerminalRunMode new
 ]
 
 { #category : 'examples' }
 GtLWorkbenchLaunchEndExamples >> terminalLaunchWhoseAgentEndedAtOnceIsAbandoned [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-7 a failed terminal launch (the agent ended at once) is abandoned through the hook: the marker is written and the run ends'>
-	^ self failedLaunchWith: GtLTerminalLaunchMode new
+	^ self failedLaunchWith: GtLTerminalRunMode new
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchLaunchEndExamples >> timedOutLaunchWith: aLaunchMode [
+GtLWorkbenchLaunchEndExamples >> timedOutLaunchWith: aRunMode [
 	| aWorkSession aProcessService anOperation aRun |
-	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aLaunchMode.
-	aProcessService := aWorkSession environment host processes.
+	aWorkSession := self workSessionWithAnEndedRunLaunchingWith: aRunMode.
+	aProcessService := aWorkSession system host processes.
 	aProcessService agentBehavior: #late.
-	anOperation := aWorkSession launchAgent: 'Another question'.
-	aRun := aWorkSession latestRun.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Another question').
+	aRun := aWorkSession agent latestRun.
 	self assert: anOperation isFailed.
 	self assert: aRun outcome kind equals: #timedOut.
 	self assert: aProcessService startLateAgents isEmpty.
@@ -285,10 +293,10 @@ GtLWorkbenchLaunchEndExamples >> timedOutLaunchWith: aLaunchMode [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchLaunchEndExamples >> workSessionWithAnEndedRunLaunchingWith: aLaunchMode [
+GtLWorkbenchLaunchEndExamples >> workSessionWithAnEndedRunLaunchingWith: aRunMode [
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self assert: aWorkSession stopAgent isDone.
-	aWorkSession spec launchMode: aLaunchMode.
+	aWorkSession spec agent runMode: aRunMode.
 	^ aWorkSession
 ]

@@ -1,7 +1,7 @@
 "
-I am the planner of the example launcher's Install image: what a consumer writes for a kind of operation of its own.
+I am the planner of the example launcher's Install image: what a client writes for a kind of operation of its own.
 
-For a request (a release and a name), I plan, from the facts of the release: the room check of the images root, a guard ({{gtClass:GtLCheckDiskSpaceAction}}), the download of the release with its sha256 ({{gtClass:GtLDownloadAction}}), the check that no image of the installation runs ({{gtClass:GtLImageCheckNoLiveImageAction}}), the unpack into `<images>/<name>` ({{gtClass:GtLUnpackAction}}) and the launcher's own record of the installation ({{gtClass:GtLExampleRecordInstallationAction}}). {{gtClass:GtLInstallReleaseExampleFixtures}} registers me in its environments, so every example of this package can plan with me.
+For a request (a release and a name), I plan, from the facts of the release: the room check of the images root, a guard ({{gtClass:GtLCheckDiskSpaceAction}}), the download of the release with its sha256 ({{gtClass:GtLDownloadAction}}), the check that no image of the installation runs ({{gtClass:GtLCheckNoLiveImageAction}}), the unpack into `<images>/<name>` ({{gtClass:GtLUnpackAction}}) and the launcher's own record of the installation ({{gtClass:GtLExampleRecordInstallationAction}}). {{gtClass:GtLInstallReleaseExampleFixtures}} registers me in its environments, so every example of this package can plan with me.
 "
 Class {
 	#name : 'GtLExampleLauncherPlanner',
@@ -29,7 +29,7 @@ GtLExampleLauncherPlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 				url: (aRelease at: 'url')
 				sha256: (aRelease at: 'sha256')
 				file: anArchive).
-	aPlan add: GtLImageCheckNoLiveImageAction new.
+	aPlan add: GtLCheckNoLiveImageAction new.
 	aPlan add: (GtLUnpackAction archive: anArchive folder: aFolder).
 	aPlan
 		add: (GtLExampleRecordInstallationAction

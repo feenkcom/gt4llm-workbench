@@ -3,7 +3,7 @@ I am the connection from the workbench image to one agent image, through which t
 
 {{gtMethod:GtLControlChannel>>#evaluate:}} sends a source and answers a {{gtClass:GtLRemoteResult}}. The call runs in a protected process with a time-out, so a hanging image never blocks the caller: a time-out, an error here and a failure in the agent image are failed results, never a debugger. Inside an operation's step the call is traced in the step's record.
 
-After connecting I read the agent image's folder and VM session id; {{gtMethod:GtLControlChannel>>#verifyIdentityFor:}} then checks that I reach the image of the work session's installation, and only a verified channel is used to ask the image anything ({{gtMethod:GtLImageController>>#mayAskTheImage}}). My kind ({{gtClass:GtLControlChannelKind}}) makes me; {{gtClass:GtLPharoLinkControlChannel}} is the one in use.
+After connecting I read the agent image's folder and VM session id; {{gtMethod:GtLControlChannel>>#verifyIdentityFor:}} then checks that I reach the image of the work session's installation, and only a verified channel is used to ask the image anything ({{gtMethod:GtLWorkSessionImageController>>#mayAskTheImage}}). My kind ({{gtClass:GtLControlChannelKind}}) makes me; {{gtClass:GtLPharoLinkControlChannel}} is the one in use.
 "
 Class {
 	#name : 'GtLControlChannel',
@@ -36,8 +36,7 @@ GtLControlChannel >> connect [
 	state := #connecting.
 	aResult := self
 			within: [ self open.
-				self
-					primitiveEvaluate: 'Smalltalk session id asString , ''|'' , Smalltalk imageDirectory fullName' ].
+				self primitiveEvaluate: GtLAgentImageStartup vmSessionAndImageDirectorySource ].
 	aResult isSuccess
 		ifFalse: [ lastError := aResult errorText.
 			self releaseConnection.
@@ -52,7 +51,7 @@ GtLControlChannel >> evaluate: aSourceString [
 	| aRecord |
 	self isConnected
 		ifFalse: [ ^ GtLRemoteResult error: 'the control channel is ' , self state ].
-	aRecord := GtLCurrentStepRecord value.
+	aRecord := GtLCurrentStepTrace value.
 	aRecord ifNil: [ ^ self within: [ self primitiveEvaluate: aSourceString ] ].
 	^ self traced: aSourceString in: aRecord
 ]
@@ -166,10 +165,10 @@ GtLControlChannel >> resultOf: aBlock [
 		on: PharoLinkRemoteError
 		do: [ :aRemoteFailure | 
 			GtLRemoteResult
-				error: 'the image failed: '
+				error: 'failed in the image: '
 						, (aRemoteFailure errorMessage ifNil: [ 'without a message' ]) asString ] ]
 		on: Error
-		do: [ :anError | GtLRemoteResult error: anError messageText ]
+		do: [ :anError | GtLRemoteResult error: (anError messageText ifEmpty: [ anError description ]) ]
 ]
 
 { #category : 'accessing' }
@@ -216,7 +215,7 @@ GtLControlChannel >> within: aBlock [
 			forkAt: Processor userBackgroundPriority
 			named: 'GtL control channel ' , port printString.
 	(aSemaphore waitTimeoutMilliseconds: self timeout asMilliSeconds)
-		ifTrue: [ GtLOperation terminateProcess: aProcess.
+		ifTrue: [ GtLProcessTerminator terminate: aProcess.
 			^ GtLRemoteResult timedOut ].
 	^ aResult
 ]

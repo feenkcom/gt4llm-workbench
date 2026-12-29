@@ -5,7 +5,7 @@ I hold the tool and its input and, once its result is in, whether it failed and 
 
 - An MCP tool is named `mcp__<server>__<tool>`, and I show it as `<server>: <tool>` ({{gtMethod:GtLAgentToolCall>>#shortName}}).
 - When I come from a work session's transcript, I know the work session. So a call to the agent image's MCP server links to the call the image ran ({{gtMethod:GtLAgentToolCall>>#imageToolCall}}, a {{gtClass:GtLImageToolCall}}). A call to a server that the run did not give the agent is flagged ({{gtMethod:GtLAgentToolCall>>#isOfAnOutsideServer}}).
-- An Agent or Task call starts one sub-agent, and a Workflow call starts several. I show what they did, through the transcript I was read from ({{gtMethod:GtLAgentToolCall>>#subagentEntries}}): from their own files, or from the inline side chain of an older transcript. I also show what Claude Code reports of the sub-agent ({{gtClass:GtLSubagentUsage}}).
+- An Agent or Task call starts one subagent, and a Workflow call starts several. I show what they did, through the transcript I was read from ({{gtMethod:GtLAgentToolCall>>#subagentEntries}}): from their own files, or from the inline side chain of an older transcript. I also show what Claude Code reports of the subagent ({{gtClass:GtLSubagentUsage}}).
 "
 Class {
 	#name : 'GtLAgentToolCall',
@@ -112,9 +112,9 @@ GtLAgentToolCall >> gtSubagentFor: aView [
 	<gtView>
 	self startsSubagents ifFalse: [ ^ aView empty ].
 	^ aView columnedList
-		title: 'Sub-agent';
+		title: 'Subagent';
 		priority: 15;
-		question: 'What did the sub-agents of this call do (an Agent call''s one, a workflow''s several), as their own conversations show it, and which sub-agent wrote each entry?';
+		question: 'What did the subagents of this call do (an Agent call''s one, a workflow''s several), as their own conversations show it, and which subagent wrote each entry?';
 		items: [ self subagentEntriesByAgent asArray ];
 		column: 'Agent'
 			text: [ :each | each key ifNil: [ '' ] ifNotNil: [ :aSession | aSession agentId ifNil: [ '' ] ] ]
@@ -138,9 +138,9 @@ GtLAgentToolCall >> gtSubagentUsageFor: aView [
 	<gtView>
 	self startsSubagents ifFalse: [ ^ aView empty ].
 	^ aView columnedList
-		title: 'Sub-agent usage';
+		title: 'Subagent usage';
 		priority: 16;
-		question: 'What does Claude Code report of this sub-agent (its tool uses, its final context and its duration), which files hold its conversation, and how many tokens did it use?';
+		question: 'What does Claude Code report of this subagent (its tool uses, its final context and its duration), which files hold its conversation, and how many tokens did it use?';
 		items: [ self subagentUsageRows ];
 		column: 'Property'
 			text: [ :each | each key ]
@@ -177,13 +177,12 @@ GtLAgentToolCall >> isFailed [
 
 { #category : 'testing' }
 GtLAgentToolCall >> isOfAnOutsideServer [
-	"Whether my MCP server is none of the servers the run live at my start gave the agent, names compared after rewriting every character outside [A-Za-z0-9] to _; a call no run holds, or of a run that did not record its servers, is not flagged."
+	"Whether my MCP server is none of the servers the run live at my start gave the agent, names compared after rewriting every character outside [A-Za-z0-9] to _; a call no run holds is not flagged."
 
 	| aRun theNames |
 	(self serverName isNil or: [ workSession isNil ]) ifTrue: [ ^ false ].
-	aRun := workSession runAt: startedAt.
-	(aRun isNil or: [ aRun hasRecordedItsMcpServers not ]) ifTrue: [ ^ false ].
-	theNames := aRun givenMcpServerNames
+	aRun := (workSession runAt: startedAt) ifNil: [ ^ false ].
+	theNames := aRun mcpServers givenNames
 			collect: [ :each | GtLAgentOwnMcpServer normalizedName: each ].
 	^ (theNames includes: (GtLAgentOwnMcpServer normalizedName: self serverName))
 		not
@@ -198,7 +197,7 @@ GtLAgentToolCall >> isServedByTheAgentImage [
 
 { #category : 'testing' }
 GtLAgentToolCall >> isSubagent [
-	"Whether I am a sub-agent call (Agent, Task), as the activity's sub-agents and the card count them; a Workflow call starts sub-agents too (startsSubagents), but is no sub-agent itself."
+	"Whether I am a subagent call (Agent, Task), as the activity's subagents and the card count them; a Workflow call starts subagents too (startsSubagents), but is no subagent itself."
 
 	^ #('Task' 'Agent') includes: name
 ]
@@ -290,7 +289,7 @@ GtLAgentToolCall >> startedAt: aDateAndTime [
 
 { #category : 'testing' }
 GtLAgentToolCall >> startsSubagents [
-	"Whether I start sub-agents, whose content I then show: an Agent or Task call starts one, a Workflow call several."
+	"Whether I start subagents, whose content I then show: an Agent or Task call starts one, a Workflow call several."
 
 	^ #('Task' 'Agent' 'Workflow') includes: name
 ]
@@ -311,7 +310,7 @@ GtLAgentToolCall >> statusText [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> subagentEntries [
-	"What my sub-agents did: the entries of their own conversations, read from their files, or from my inline side chain in an older transcript; empty for a call that starts no sub-agent."
+	"What my subagents did: the entries of their own conversations, read from their files, or from my inline side chain in an older transcript; empty for a call that starts no subagent."
 
 	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
 	^ transcript subagentEntriesOfCall: id
@@ -319,7 +318,7 @@ GtLAgentToolCall >> subagentEntries [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> subagentEntriesByAgent [
-	"subagentEntries with the sub-agent file that wrote each (nil for an inline side chain), for a workflow whose several sub-agents write in turn."
+	"subagentEntries with the subagent file that wrote each (nil for an inline side chain), for a workflow whose several subagents write in turn."
 
 	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
 	^ transcript subagentEntriesByAgentOfCall: id
@@ -327,7 +326,7 @@ GtLAgentToolCall >> subagentEntriesByAgent [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> subagentSessions [
-	"The files of my sub-agents (gt4llm's GtLClaudeCodeSubagentSession: one for an Agent call, several for a workflow), empty when it ran inline, its files are gone, or I start no sub-agent."
+	"The files of my subagents (gt4llm's GtLClaudeCodeSubagentSession: one for an Agent call, several for a workflow), empty when it ran inline, its files are gone, or I start no subagent."
 
 	(self startsSubagents and: [ transcript notNil ]) ifFalse: [ ^ #() ].
 	^ transcript subagentSessionsOfCall: id
@@ -335,7 +334,7 @@ GtLAgentToolCall >> subagentSessions [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> subagentUsage [
-	"What Claude Code reports of my sub-agent (a GtLSubagentUsage), once my result or my task notification gave it; nil before, and for any other call."
+	"What Claude Code reports of my subagent (a GtLSubagentUsage), once my result or my task notification gave it; nil before, and for any other call."
 
 	^ subagentUsage
 ]
@@ -357,7 +356,7 @@ GtLAgentToolCall >> subagentUsageRows [
 		, (theSessions
 				ifEmpty: [ {'Its file' -> 'none: it ran inline, or its file is gone'} ]
 				ifNotEmpty: [ theSessions asArray collect: [ :each | 'Its file' -> each ] ])
-		, {'Tokens it used, with its sub-agents'
+		, {'Tokens it used, with its subagents'
 					-> (theSessions
 							ifEmpty: [ nil ]
 							ifNotEmpty: [ theSessions
@@ -367,7 +366,7 @@ GtLAgentToolCall >> subagentUsageRows [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> subagentUsageText [
-	"Claude Code's line for my sub-agent (5 tool uses · 1.2k tokens · 1.0 s), empty when it is not known."
+	"Claude Code's line for my subagent (5 tool uses · 1.2k tokens · 1.0 s), empty when it is not known."
 
 	^ subagentUsage ifNil: [ '' ] ifNotNil: [ :aUsage | aUsage printString ]
 ]
@@ -397,7 +396,7 @@ GtLAgentToolCall >> toolName [
 
 { #category : 'accessing' }
 GtLAgentToolCall >> transcript: aTranscript [
-	"The transcript I was read from (GtLTranscript): a sub-agent call reaches its sub-agent's content through it."
+	"The transcript I was read from (GtLTranscript): a subagent call reaches its subagent's content through it."
 
 	transcript := aTranscript
 ]

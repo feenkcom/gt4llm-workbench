@@ -1,20 +1,18 @@
 "
 I am the fake operating system of the workbench examples: they start agent images, agents and commands through me instead of real processes.
 
-I stand for {{gtClass:GtLPosixProcesses}}, the processes service of a {{gtClass:GtLHost}}. {{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:on:}} puts me in a {{gtClass:GtLFakeHost}} of a macOS, Linux or Windows host, so every ps, lsof, kill or spawn a step asks for comes to me; the environment's port probe ({{gtClass:GtLFakePortProbe}}) and channel connector ({{gtClass:GtLFakeChannelConnector}}) ask me which ports are held. An example reaches me as `anEnvironment host processes`.
+I stand for {{gtClass:GtLPosixProcesses}}, the processes service of a {{gtClass:GtLHost}}. {{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:on:}} puts me in a {{gtClass:GtLFakeHost}} of a macOS, Linux or Windows host, so every ps, lsof, kill or spawn a step asks for comes to me, and the environment's port probe ({{gtClass:GtLFakePortProbe}}) and channel connector ({{gtClass:GtLFakeChannelConnector}}) ask me which ports are held. An example reaches me as `anEnvironment host processes`; each process I start is a {{gtClass:GtLFakeProcess}}.
 
-What I simulate, by the kind of command:
-- agent images: {{gtMethod:GtLFakeWorkbenchProcesses>>#startImage:}} checks the VM as exec would, then runs the agent image's real startup ({{gtClass:GtLStartupRun}}) in this image with a fake agent image environment (statusOfImage:startedFrom:, startupRunOf:in:); it writes the status file, and its servers are recorded, not opened;
-- agents: {{gtMethod:GtLFakeWorkbenchProcesses>>#startAgent:command:}} plays the wrapper a terminal or a detached launch runs and writes its pid file; startLateAgents runs the wrappers a terminal ran late;
-- long commands (unpack, du, copy, download): I write their exit file at once, or hand the command to a fake program ({{gtClass:GtLFakeProgram}}, addProgram:);
-- short commands and evaluations on an image's control channel: {{gtMethod:GtLFakeWorkbenchProcesses>>#answer:toEvaluationsIncluding:}} and answer:toShortCommandsIncluding: set what they answer;
+What I play:
+- agent images: {{gtMethod:GtLFakeWorkbenchProcesses>>#startImage:}} checks the VM as exec would, then runs the agent image's real startup ({{gtClass:GtLAgentImageStartup}}) in this image; it writes the status file, and its servers are recorded, not opened;
+- agents: {{gtMethod:GtLFakeWorkbenchProcesses>>#startAgent:command:}} plays the wrapper a terminal or a detached launch runs and writes its pid file;
+- long commands (unpack, du, copy, download): I write their exit file at once, or hand them to a fake program ({{gtClass:GtLFakeProgram}}, addProgram:);
+- short commands and evaluations on an image's control channel: they answer what {{gtMethod:GtLFakeWorkbenchProcesses>>#answer:toEvaluationsIncluding:}} and answer:toShortCommandsIncluding: set;
 - signals: TERM and KILL end a process and its tree by identity, as the real service does; crash: ends one without a signal.
 
-An example makes things go wrong with {{gtMethod:GtLFakeWorkbenchProcesses>>#imageBehavior:}} (an image that fails its startup, never gets ready, hangs, exits at once…), agentBehavior: (an agent that writes no pid file, starts late, exits at once, or `#real`, where the wrapper runs as a real process), longBehavior:, imageRunClass: and beNewerAgentImage (the workbench code an image already has). It reads what happened in commands and {{gtMethod:GtLFakeWorkbenchProcesses>>#processesOfKind:}}.
+An example makes things go wrong with {{gtMethod:GtLFakeWorkbenchProcesses>>#imageBehavior:}} (an image that fails its startup, never gets ready, hangs, exits at once), agentBehavior: (`#real` runs the wrapper as a real process) and longBehavior:, and gives the spawned images workbench code of their own with imageRunClass:, or a newer code version with beNewerAgentImage. It reads what happened in commands and {{gtMethod:GtLFakeWorkbenchProcesses>>#processesOfKind:}}. Only links (ln, realpath, in a temporary disk folder) and the `#real` agents run real commands; createInstallationIn:on: (class side) lays out a fake GT installation.
 
-Real commands run only where an example checks the real thing: links (ln, realpath) in a disk temp folder, and the processes of the `#real` agent behaviour. createInstallationIn:on: (class side) makes the fake GT installation that an image source or an unpack lays out.
-
-Almost every example class of the workbench uses me, through the environment of {{gtClass:GtLWorkbenchExamples}}; {{gtClass:GtLExampleOtherProcesses}} specialises me for another host, and the fake programs, {{gtClass:GtLFakeAcpImage}} and {{gtClass:GtLFakeProcess}} work with me. A change to what I answer by default changes what most workbench examples see.
+Almost every workbench example uses me, so a change to what I answer by default changes what most of them see.
 "
 Class {
 	#name : 'GtLFakeWorkbenchProcesses',
@@ -41,7 +39,7 @@ Class {
 		'imagePackageNames',
 		'loadedPackageNames',
 		'termHooks',
-		'startupRuns',
+		'agentImageStartups',
 		'agentImagesWriteBeaconLogs'
 	],
 	#category : 'Gt4Llm-Workbench-Examples-Support',
@@ -87,6 +85,36 @@ GtLFakeWorkbenchProcesses >> agentBehavior: aSymbol [
 	agentBehavior := aSymbol
 ]
 
+{ #category : 'images' }
+GtLFakeWorkbenchProcesses >> agentImageStartupOf: aProcess in: aSessionDirectory [
+	"The agent image's startup of this process's VM session, on my host and a fake agent image environment: its servers are recorded, not opened; its Epicea log is off, so it records no baseline of its own (the examples of the session's own work write theirs) and its status begins with the row that says so; it writes its Beacon file only when agentImagesWriteBeaconLogs was asked. Each image's startups are its own, apart from the image's own and from those of my other images (agentImageStartups)."
+
+	^ self agentImageStartups
+		add: (GtLAgentImageStartup new
+				descriptor: (GtLWorkSessionDescriptor readFromDirectory: aSessionDirectory);
+				sessionDirectory: aSessionDirectory;
+				vmSessionId: aProcess identity vmSessionId;
+				processIdentity: aProcess identity;
+				host: self host;
+				imageEnvironment: (GtLFakeAgentImageEnvironment new
+						epiceaLogAccess: (GtLFakeEpiceaLogAccess new
+								beOff;
+								yourself);
+						beaconEmitterClass: (agentImagesWriteBeaconLogs == true
+								ifTrue: [ Smalltalk globals at: #GtLBeaconEmitter ifAbsent: [ nil ] ]
+								ifFalse: [ nil ]);
+						yourself);
+				scope: GtLStartupScope new;
+				yourself)
+]
+
+{ #category : 'image behaviour' }
+GtLFakeWorkbenchProcesses >> agentImageStartups [
+	"The startups of the images I spawned, each with startups of its own (a GtLStartupScope), as a separate image has."
+
+	^ agentImageStartups ifNil: [ agentImageStartups := OrderedCollection new ]
+]
+
 { #category : 'behaviours' }
 GtLFakeWorkbenchProcesses >> agentImagesWriteBeaconLogs [
 	"The images I start have Beacon: their startup writes logs/beacon-agent-<VM session>.jsonl, as a real agent image with Beacon does."
@@ -110,7 +138,7 @@ GtLFakeWorkbenchProcesses >> answer: anOutputString toShortCommandsIncluding: an
 
 { #category : 'image behaviour' }
 GtLFakeWorkbenchProcesses >> answerRestoredProcessRequestsIn: aSessionDirectory [
-	"Plays the image's startup run: each request moves the restored processes from one state to the next in the status file."
+	"Plays the image's startup: each request moves the restored processes from one state to the next in the status file."
 
 	#(#('suspendRestoredProcesses' 'running' 'suspended') #('resumeRestoredProcesses' 'suspended' 'running') #('terminateRestoredProcesses' 'suspended' 'terminated'))
 		do: [ :each | 
@@ -132,9 +160,9 @@ GtLFakeWorkbenchProcesses >> applyCodePolicyTo: aStatus in: aSessionDirectory [
 			value: imageRunClass
 			value: [ :aName | self imagePackageNames includes: aName ].
 	loadedPackageNames := theNames asArray.
-	(theNames includes: GtLStartupRun package name asString)
+	(theNames includes: GtLAgentImageStartup package name asString)
 		ifTrue: [ ^ aStatus
-				codeVersion: GtLStartupRun codeVersion;
+				codeVersion: GtLAgentImageStartup codeVersion;
 				codeDigest: (self exportDigestIn: aSessionDirectory) ].
 	aStatus
 		codeVersion: ((imageRunClass respondsTo: #codeVersion)
@@ -152,7 +180,7 @@ GtLFakeWorkbenchProcesses >> basicRun: aCommand [
 	(#('/bin/ln' '/bin/realpath') includes: aCommand executable)
 		ifTrue: [ ^ (FileSystem disk referenceTo: aCommand arguments last) parent exists
 				ifTrue: [ realProcesses runShort: aCommand ]
-				ifFalse: [ GtLProcessResult
+				ifFalse: [ GtLCommandResult
 						exitCode: 1
 						output: ''
 						errorOutput: 'not on the disk: a memory file system has no links' ] ].
@@ -160,11 +188,11 @@ GtLFakeWorkbenchProcesses >> basicRun: aCommand [
 	self shortOutputs
 		keysAndValuesDo: [ :aKey :anOutput | 
 			(theArguments includesSubstring: aKey)
-				ifTrue: [ ^ GtLProcessResult
+				ifTrue: [ ^ GtLCommandResult
 						exitCode: 0
 						output: anOutput
 						errorOutput: '' ] ].
-	^ GtLProcessResult
+	^ GtLCommandResult
 		exitCode: 0
 		output: ((aCommand arguments includes: 'rss=')
 				ifTrue: [ '524288' ]
@@ -190,7 +218,7 @@ GtLFakeWorkbenchProcesses >> basicRunCapturing: aCommand timeout: aDuration [
 		and: [ self shortOutputs keys
 				noneSatisfy: [ :aKey | theArguments includesSubstring: aKey ] ])
 		ifTrue: [ commands add: aCommand.
-			^ GtLProcessResult
+			^ GtLCommandResult
 				exitCode: 0
 				output: '[]'
 				errorOutput: '' ].
@@ -203,7 +231,7 @@ GtLFakeWorkbenchProcesses >> basicSignal: aSignalName pid: aPid [
 
 	| aProcess |
 	(realPids includes: aPid)
-		ifTrue: [ ^ realProcesses signal: aSignalName pid: aPid ].
+		ifTrue: [ ^ realProcesses basicSignal: aSignalName pid: aPid ].
 	aProcess := processes at: aPid ifAbsent: [ ^ self ].
 	aProcess signals add: aSignalName.
 	aSignalName = 'TERM' ifTrue: [ self termReached: aProcess ].
@@ -278,13 +306,13 @@ GtLFakeWorkbenchProcesses >> beNewerAgentImage [
 	"The spawned images are of a newer GT release with newer workbench code of their own: their code version is one above the workbench image's, and their status and agent folder manifest are of newer formats with additive keys only (rewriteAsANewerImageIn:)."
 
 	imageRunClass := GtLFakeVersionedImageRunClass
-			version: GtLStartupRun codeVersion + 1.
+			version: GtLAgentImageStartup codeVersion + 1.
 	writesNewerFiles := true
 ]
 
 { #category : 'images' }
 GtLFakeWorkbenchProcesses >> blockedEvaluationDescription [
-	"As a saved image's startup run describes a channel request that waited on a semaphore when the image was saved."
+	"As a saved image's startup describes a channel request that waited on a semaphore when the image was saved."
 
 	^ OrderedDictionary new
 		at: 'name' put: 'agent request';
@@ -343,7 +371,7 @@ GtLFakeWorkbenchProcesses >> endProcess: aFakeProcess [
 
 { #category : 'simulation' }
 GtLFakeWorkbenchProcesses >> evaluationResultFor: aSourceString [
-	"An answer may be a block: it plays the image's side with the source it got. A source that image.evaluate wrapped (GtLImageController class>>#plainValueSourceOf:) gets its answer as the image's writer gives it, as JSON, unless the answer already is that JSON (a block that evaluates the whole source)."
+	"An answer may be a block: it plays the image's side with the source it got. A source that image.evaluate wrapped (GtLWorkSessionImageController class>>#plainValueSourceOf:) gets its answer as the image's writer gives it, as JSON, unless the answer already is that JSON (a block that evaluates the whole source)."
 
 	| anAnswer |
 	anAnswer := self registeredAnswerFor: aSourceString.
@@ -385,7 +413,7 @@ GtLFakeWorkbenchProcesses >> exportDigestIn: aSessionDirectory [
 GtLFakeWorkbenchProcesses >> failedLoadStatusOf: aProcess message: aString causedBy: anOperationId [
 	"The status the startup script's failure handler writes when it cannot load or keep the workbench code: no start time, and the descriptor's startOperation as its cause."
 
-	^ GtLImageStatus new
+	^ GtLStartupStatus new
 		identity: (GtLProcessIdentity pid: aProcess pid startTime: nil);
 		step: 'Load the workbench code'
 			state: #failed
@@ -498,7 +526,7 @@ GtLFakeWorkbenchProcesses >> imagePackageNames: aCollection [
 
 { #category : 'behaviours' }
 GtLFakeWorkbenchProcesses >> imageRunClass: aFakeRunClassOrNil [
-	"The workbench code the spawned images have before their startup script runs, as the GtLStartupRun class they hold (GtLFakeImageRunClass); nil, the default, is an image without workbench code, as a GT release from before the workbench."
+	"The workbench code the spawned images have before their startup script runs, as the GtLAgentImageStartup class they hold (GtLFakeImageRunClass); nil, the default, is an image without workbench code, as a GT release from before the workbench."
 
 	imageRunClass := aFakeRunClassOrNil
 ]
@@ -654,7 +682,7 @@ GtLFakeWorkbenchProcesses >> registeredAnswerFor: aSourceString [
 { #category : 'image behaviour' }
 GtLFakeWorkbenchProcesses >> restoredProcessesIn: aSessionDirectory from: aState to: aNewState [
 	| aStatus theNames |
-	aStatus := GtLImageStatus readFromDirectory: aSessionDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aSessionDirectory.
 	theNames := (aStatus restoredProcesses
 			select: [ :each | (each at: 'state') = aState ])
 			collect: [ :each | 
@@ -679,34 +707,33 @@ GtLFakeWorkbenchProcesses >> reusePid: aPid [
 
 { #category : 'simulation' }
 GtLFakeWorkbenchProcesses >> rewriteAsANewerImageIn: aSessionDirectory [
-	"What a newer image writes for the workbench image, under the contract's rule: newer formats, additive keys, no shape changed; its agent folder manifest says that format 1 readers may write it."
+	"What a newer image writes for the workbench image, under the contract's rule: newer formats, additive keys, no shape changed."
 
 	| aStatusFile aStatus theContract aSpec aManifestFile aManifest |
-	aStatusFile := aSessionDirectory / GtLImageStatus fileName.
-	aStatus := (GtLAtomicFile on: aStatusFile) readJson.
+	aStatusFile := aSessionDirectory / GtLStartupStatus fileName.
+	aStatus := GtLCanonicalJson readFile: aStatusFile.
 	theContract := GtLImageContract current statusDictionary.
 	theContract
 		keysAndValuesDo: [ :aKey :aVersion | theContract at: aKey put: aVersion + 1 ].
 	theContract at: 'telemetry' put: 1.
 	aStatus
-		at: 'protocolVersion' put: GtLImageStatus protocolVersion + 1;
+		at: 'protocolVersion' put: GtLStartupStatus protocolVersion + 1;
 		at: 'descriptorFormat' put: GtLWorkSessionDescriptor currentFormatVersion + 1;
 		at: 'contract' put: theContract;
 		at: 'newerImageNote' put: 'kept'.
 	(aStatus at: 'steps') do: [ :each | each at: 'newerStepKey' put: 'kept' ].
-	(GtLAtomicFile on: aStatusFile) writeJson: aStatus.
+	GtLCanonicalJson write: aStatus toFile: aStatusFile.
 	aSpec := (GtLWorkSessionDescriptor readFromDirectory: aSessionDirectory) spec.
 	aSpec agentFolder ifNil: [ ^ self ].
 	aManifestFile := (aSessionDirectory fileSystem referenceTo: aSpec agentFolder)
 			/ GtLImageAgentFolderRecord fileName.
 	aManifestFile exists ifFalse: [ ^ self ].
-	aManifest := (GtLAtomicFile on: aManifestFile) readJson.
+	aManifest := GtLCanonicalJson readFile: aManifestFile.
 	aManifest
 		at: 'formatVersion' put: GtLImageAgentFolderRecord jsonFormat version + 1;
-		at: 'compatibleFormat' put: GtLImageAgentFolderRecord jsonFormat version;
 		at: 'newerImageNote' put: 'kept'.
 	(aManifest at: 'records') do: [ :each | each at: 'newerRecordKey' put: 'kept' ].
-	(GtLAtomicFile on: aManifestFile) writeJson: aManifest
+	GtLCanonicalJson write: aManifest toFile: aManifestFile
 ]
 
 { #category : 'simulation' }
@@ -810,38 +837,8 @@ GtLFakeWorkbenchProcesses >> startTimeOf: aPid [
 ]
 
 { #category : 'images' }
-GtLFakeWorkbenchProcesses >> startupRunOf: aProcess in: aSessionDirectory [
-	"The agent image's startup of this process's VM session, on my host and a fake agent image environment: its servers are recorded, not opened; its Epicea log is off, so it records no baseline of its own (the examples of the session's own work write theirs) and its status begins with the row that says so; it writes its Beacon file only when agentImagesWriteBeaconLogs was asked. Each image's startups are its own, apart from the image's own and from those of my other images (startupRuns)."
-
-	^ self startupRuns
-		add: (GtLStartupRun new
-				descriptor: (GtLWorkSessionDescriptor readFromDirectory: aSessionDirectory);
-				sessionDirectory: aSessionDirectory;
-				vmSessionId: aProcess identity vmSessionId;
-				processIdentity: aProcess identity;
-				host: self host;
-				imageEnvironment: (GtLFakeAgentImageEnvironment new
-						epiceaLogAccess: (GtLFakeEpiceaLogAccess new
-								beOff;
-								yourself);
-						beaconObserverClass: (agentImagesWriteBeaconLogs == true
-								ifTrue: [ Smalltalk globals at: #GtLBeaconObserver ifAbsent: [ nil ] ]
-								ifFalse: [ nil ]);
-						yourself);
-				scope: GtLStartupScope new;
-				yourself)
-]
-
-{ #category : 'image behaviour' }
-GtLFakeWorkbenchProcesses >> startupRuns [
-	"The startups of the images I spawned, each with startups of its own (a GtLStartupScope), as a separate image has."
-
-	^ startupRuns ifNil: [ startupRuns := OrderedCollection new ]
-]
-
-{ #category : 'images' }
 GtLFakeWorkbenchProcesses >> statusOfImage: aProcess startedFrom: aSessionDirectory [
-	"The status the agent image writes: the code policy block of its startup.st decides which code it runs (applyCodePolicyTo:in:), then the agent image's own startup runs, as an operation of the agent image with a fake image environment (startupRunOf:in:), so every example that starts an image goes through it: its steps, its agent configuration writer, its journal and its status, whose cause is the descriptor's startOperation. Image behaviours change the status afterwards: #reportsAnEarlierStart leaves the ready status of an earlier Start of this very process, #failsStartup fails the first step."
+	"The status the agent image writes: the code policy block of its startup.st decides which code it runs (applyCodePolicyTo:in:), then the agent image's own startup runs, as an operation of the agent image with a fake image environment (agentImageStartupOf:in:), so every example that starts an image goes through it: its steps, its agent configuration writer, its journal and its status, whose cause is the descriptor's startOperation. Image behaviours change the status afterwards: #reportsAnEarlierStart leaves the ready status of an earlier Start of this very process, #failsStartup fails the first step."
 
 	| aDescriptor aCause aCode aRun aStatus |
 	aDescriptor := GtLWorkSessionDescriptor readFromDirectory: aSessionDirectory.
@@ -851,7 +848,7 @@ GtLFakeWorkbenchProcesses >> statusOfImage: aProcess startedFrom: aSessionDirect
 				failedLoadStatusOf: aProcess
 				message: 'simulated load failure'
 				causedBy: aCause ].
-	aCode := GtLImageStatus new.
+	aCode := GtLStartupStatus new.
 	[ self applyCodePolicyTo: aCode in: aSessionDirectory ]
 		on: Error
 		do: [ :anError | 
@@ -859,7 +856,7 @@ GtLFakeWorkbenchProcesses >> statusOfImage: aProcess startedFrom: aSessionDirect
 				failedLoadStatusOf: aProcess
 				message: anError messageText
 				causedBy: aCause ].
-	aRun := self startupRunOf: aProcess in: aSessionDirectory.
+	aRun := self agentImageStartupOf: aProcess in: aSessionDirectory.
 	aRun runOnce.
 	aStatus := aRun status.
 	aStatus

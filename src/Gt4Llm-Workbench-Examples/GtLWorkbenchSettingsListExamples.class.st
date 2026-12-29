@@ -43,7 +43,7 @@ GtLWorkbenchSettingsListExamples >> aStaleManifestIsNeverSavedOver [
 		assert: (GtLAgentFolder directory: aDirectory) groupNames
 		equals: #('first' 'second').
 	self
-		assert: ((((GtLAtomicFile on: aDirectory / '.mcp.json') readJson at: 'mcpServers')
+		assert: ((((GtLCanonicalJson readFile: aDirectory / '.mcp.json') at: 'mcpServers')
 				at: 'client') at: 'url')
 		equals: 'http://localhost:8302/'.
 	^ aStale
@@ -114,8 +114,9 @@ GtLWorkbenchSettingsListExamples >> elementTheUserRemovedComesBackOnlyWhenRestor
 	aFolder writeSettingsEntries: {anEntry}.
 	aJson := self localSettingsOf: aFolder.
 	(aJson at: 'permissions') at: 'allow' put: #('mcp__gt__*').
-	(GtLAtomicFile on: aFolder directory / '.claude' / 'settings.local.json')
-		writeJson: aJson.
+	GtLCanonicalJson
+		write: aJson
+		toFile: aFolder directory / '.claude' / 'settings.local.json'.
 	aFolder writeSettingsEntries: {anEntry}.
 	self
 		assert: (((self localSettingsOf: aFolder) at: 'permissions') at: 'allow') asArray
@@ -139,8 +140,9 @@ GtLWorkbenchSettingsListExamples >> folderWithLocal: aDictionary [
 	| aDirectory |
 	aDirectory := (FileSystem memory / 'agent') ensureCreateDirectory.
 	(aDirectory / '.claude') ensureCreateDirectory.
-	(GtLAtomicFile on: aDirectory / '.claude' / 'settings.local.json')
-		writeJson: aDictionary.
+	GtLCanonicalJson
+		write: aDictionary
+		toFile: aDirectory / '.claude' / 'settings.local.json'.
 	^ GtLAgentFolder directory: aDirectory
 ]
 
@@ -162,11 +164,11 @@ GtLWorkbenchSettingsListExamples >> groupAndConfigurationKeepEachOthersKeys [
 					value: '1'
 					from: 'an example part'}.
 	aFolder saveManifest.
-	theEnabled := [ ((GtLAtomicFile
-			on: aFolder directory / '.claude' / 'settings.local.json') readJson
+	theEnabled := [ ((GtLCanonicalJson
+			readFile: aFolder directory / '.claude' / 'settings.local.json')
 			at: 'enabledMcpjsonServers'
 			ifAbsent: [ #() ]) asArray ].
-	theServers := [ ((GtLAtomicFile on: aFolder directory / '.mcp.json') readJson
+	theServers := [ ((GtLCanonicalJson readFile: aFolder directory / '.mcp.json')
 			at: 'mcpServers') keys asArray ].
 	self assert: theServers value equals: #('client' 'other').
 	self assert: theEnabled value equals: #('client' 'other').
@@ -221,8 +223,9 @@ GtLWorkbenchSettingsListExamples >> listEntryRemovesOnlyItsOwnElements [
 	(aJson at: 'permissions')
 		at: 'allow'
 		put: ((aJson at: 'permissions') at: 'allow') , #('Read').
-	(GtLAtomicFile on: aFolder directory / '.claude' / 'settings.local.json')
-		writeJson: aJson.
+	GtLCanonicalJson
+		write: aJson
+		toFile: aFolder directory / '.claude' / 'settings.local.json'.
 	aFolder writeSettingsEntries: #().
 	self
 		assert: (((self localSettingsOf: aFolder) at: 'permissions') at: 'allow') asArray
@@ -257,8 +260,8 @@ GtLWorkbenchSettingsListExamples >> listOfAnotherKindIsKept [
 
 { #category : 'fixtures' }
 GtLWorkbenchSettingsListExamples >> localSettingsOf: anAgentFolder [
-	^ (GtLAtomicFile
-		on: anAgentFolder directory / '.claude' / 'settings.local.json') readJson
+	^ GtLCanonicalJson
+		readFile: anAgentFolder directory / '.claude' / 'settings.local.json'
 ]
 
 { #category : 'examples' }
@@ -274,9 +277,9 @@ GtLWorkbenchSettingsListExamples >> refreshRestoresAnElementTheUserRemoved [
 	aWorkSession := GtLWorkbenchAgentImageConfigurationExamples new
 			answeringRefreshes: (GtLWorkbenchClaudeSettingsExamples new create: aRequest).
 	aFile := aWorkSession agentFolder directory / '.claude' / 'settings.json'.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	(aJson at: 'permissions') at: 'allow' put: #().
-	(GtLAtomicFile on: aFile) writeJson: aJson.
+	GtLCanonicalJson write: aJson toFile: aFile.
 	aRefresh := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
 	aPlan := aRefresh plan.
 	aRefresh confirm: aPlan.
@@ -284,7 +287,7 @@ GtLWorkbenchSettingsListExamples >> refreshRestoresAnElementTheUserRemoved [
 	self
 		assert: (aPlan steps second message includesSubstring: 'permissions.allow').
 	self
-		assert: (((GtLAtomicFile on: aFile) readJson at: 'permissions') at: 'allow') asArray
+		assert: (((GtLCanonicalJson readFile: aFile) at: 'permissions') at: 'allow') asArray
 		equals: #('mcp__client__*').
 	^ aWorkSession
 ]
@@ -317,13 +320,14 @@ GtLWorkbenchSettingsListExamples >> settingsPartListsJoinTheUsersFolderElementBy
 	(aFolder / '.claude') ensureCreateDirectory.
 	aUserHook := self commandHook: 'echo user'.
 	aClientHook := self commandHook: 'client-start.sh'.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-		writeJson: ((self allow: #('Bash(git:*)'))
+	GtLCanonicalJson
+		write: ((self allow: #('Bash(git:*)'))
 				at: 'hooks'
 					put: (OrderedDictionary new
 							at: 'SessionStart' put: {aUserHook};
 							yourself);
-				yourself).
+				yourself)
+		toFile: aFolder / '.claude' / 'settings.json'.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	aRequest draftSpec configurationParts
@@ -335,7 +339,7 @@ GtLWorkbenchSettingsListExamples >> settingsPartListsJoinTheUsersFolderElementBy
 									yourself);
 						yourself)).
 	aWorkSession := GtLWorkbenchClaudeSettingsExamples new create: aRequest.
-	aJson := (GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson.
+	aJson := GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json'.
 	self
 		assert: ((aJson at: 'permissions') at: 'allow') asArray
 		equals: #('Bash(git:*)' 'mcp__client__*').
@@ -346,7 +350,7 @@ GtLWorkbenchSettingsListExamples >> settingsPartListsJoinTheUsersFolderElementBy
 	self assert: aWorkSession stopImage isDone.
 	self assert: aWorkSession delete isDone.
 	self
-		assert: (GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson
+		assert: (GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json')
 		equals: ((self allow: #('Bash(git:*)'))
 				at: 'hooks'
 					put: (OrderedDictionary new

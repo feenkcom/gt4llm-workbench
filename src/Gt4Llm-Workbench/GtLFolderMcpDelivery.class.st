@@ -2,10 +2,9 @@
 I am the MCP delivery of Claude Code through the agent folder's .mcp.json.
 
 The command line has no MCP flag and the ACP request no server, as Claude Code and the ACP adapter read that file themselves.
-
 - The agent image writes its own MCP server there at every start, with the name and the port it bound, and enables it ({{gtMethod:GtLFolderMcpDelivery>>#imageContributionsIn:}}); a launch never writes it. A folder without it is the Agent configuration problem of the work session ({{gtMethod:GtLFolderMcpDelivery>>#imageServerProblemIn:}}).
 - Before each launch the workbench writes the run's other servers as keys of .mcp.json and enables them in .claude/settings.local.json, so that Claude in Terminal does not ask to approve them ({{gtMethod:GtLFolderMcpDelivery>>#prepareAgentFolderFor:in:}}). They are written again at every launch, also when the user removed them; a server name the folder sets itself is kept as the folder has it.
-- What I write belongs to the work session's own group of the folder (`mcpDelivery/<work session>`), so work sessions that share a folder do not remove each other's servers, and Delete removes only the work session's own. Two work sessions cannot both write a server name without its port into one folder.
+- What I write belongs to the work session's own group of the folder (`mcpDelivery/<work session>`), so work sessions that share a folder do not remove each other's servers, and Delete removes only the work session's own. Two such work sessions cannot both write a server whose name has no port, since one key would point both agents at one image: the request refuses it ({{gtMethod:GtLWorkSessionRequest>>#sharedFolderServerProblemsFor:in:}}).
 - A launch on another MCP service of the image is refused ({{gtMethod:GtLFolderMcpDelivery>>#refusalOfImageServices:in:}}): the image writes only the service the agents get by default.
 "
 Class {

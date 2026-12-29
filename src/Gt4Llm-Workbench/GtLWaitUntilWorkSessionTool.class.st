@@ -5,10 +5,10 @@ I wait at most a timeout, for a state of the work session, an agentState of its 
 "
 Class {
 	#name : 'GtLWaitUntilWorkSessionTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'accessing' }
@@ -36,7 +36,7 @@ GtLWaitUntilWorkSessionTool >> description [
 		, (', ' join: self class stateKeys)
 		, '; running also matches a running adopted image) and/or its agent in the given agentState (one of '
 		, (', ' join: self class agentStateKeys)
-		, '), at most timeoutSeconds (by default the image start timeout of the workbench settings). It first waits for the operation in flight, or else the last one submitted if it has not ended yet, to end and its effect to be probed, so it never answers from the state before the operation you just started; an operation that ended before the wait, refused or failed, does not decide it. Answers the summary when reached: an agent that finished its task is waitingForYou with its lastAnswer. Answers an error at once when the target can no longer be reached (the operation it follows failed or was refused, the work session is stopped, incomplete, failed at startup, or its agent ended, or it has no agent), with the reason; and an error when the time is out, with the state it is in and the last outcome.'
+		, '), at most timeoutSeconds (by default the image start timeout of the workbench settings). It first waits for the operation in flight, or else the last one submitted if it has not ended yet, to end and its effect to be probed, so it never answers from the state before the operation you just started; an operation that ended before the wait, refused or failed, does not decide it. Answers the summary when reached: an agent that finished its task is waitingForYou with its lastAnswer. Answers an error at once when the target can no longer be reached (the operation it follows failed or was refused, the work session is stopped, incomplete, failed at startup or deleted, or its agent ended, or it has no agent), with the reason; and an error when the time is out, with the state it is in and the last outcome.'
 ]
 
 { #category : 'accessing' }
@@ -72,7 +72,7 @@ GtLWaitUntilWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anEx
 						untilState: aStateKey
 						agentState: anAgentState
 						timeout: aTimeout ]
-				ifNotNil: [ :aReason | GtLWorkbenchToolProblem workSession: aWorkSession reason: aReason ] ]
+				ifNotNil: [ :aReason | GtLWorkbenchMcpToolProblem workSession: aWorkSession reason: aReason ] ]
 ]
 
 { #category : 'private' }
@@ -126,7 +126,7 @@ GtLWaitUntilWorkSessionTool >> wait: aWorkSession untilState: aStateKey agentSta
 		within: aTimeout.
 	GtLWorkSessionSummary of: aWorkSession ]
 		on: GtLWaitFailed
-		do: [ :aFailure | GtLWorkbenchToolProblem workSession: aWorkSession reason: aFailure messageText ]
+		do: [ :aFailure | GtLWorkbenchMcpToolProblem workSession: aWorkSession reason: aFailure messageText ]
 ]
 
 { #category : 'magritte' }

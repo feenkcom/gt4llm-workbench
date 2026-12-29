@@ -1,9 +1,9 @@
 "
 I am what the workbench image knows of the GT it runs on: its release (a tag such as v1.1.733) and whether GT's own baselines load the workbench.
 
-This tells which GT releases carry workbench code while the setting First GT release with the workbench is empty: when GT's baselines do not load the workbench, it was loaded on top of GT, so no release up to this one carries it ({{gtMethod:GtLWorkbenchImageGtBase>>#agentImageCodeOfRelease:}}). Without BaselineOfGToolkit whether GT ships the workbench is unknown, and then I tell nothing.
+I answer one question while the setting First GT release with the workbench is empty: which GT releases carry no workbench code ({{gtMethod:GtLWorkbenchImageGtBase>>#agentImageCodeOfRelease:}}). When GT's baselines do not load the workbench, it was loaded on top of this GT, so this release and every older one carry none; otherwise, and without BaselineOfGToolkit (whether GT ships the workbench is then unknown), the code of a release is unknown.
 
-{{gtMethod:GtLWorkbenchImageGtBase class>>#current}} reads the running image; the environment holds me ({{gtMethod:GtLWorkbenchEnvironment>>#workbenchImageGtBase}}), and examples give me as facts ({{gtMethod:GtLWorkbenchImageGtBase class>>#version:shipsTheWorkbench:}}).
+{{gtMethod:GtLWorkbenchImageGtBase class>>#current}} reads the running image; the workbench system holds me ({{gtMethod:GtLWorkbenchSystem>>#workbenchImageGtBase}}), and examples give me as facts ({{gtMethod:GtLWorkbenchImageGtBase class>>#version:shipsTheWorkbench:}}).
 "
 Class {
 	#name : 'GtLWorkbenchImageGtBase',
@@ -97,9 +97,9 @@ GtLWorkbenchImageGtBase class >> version: aTagOrNil shipsTheWorkbench: aBooleanO
 
 { #category : 'accessing' }
 GtLWorkbenchImageGtBase class >> workbenchNames [
-	"The workbench's baseline project and its packages, as a baseline names them: the baseline's and the former ones (GtLWorkbenchPackages)."
+	"The workbench's baseline project and its packages, as a baseline names them (GtLWorkbenchPackages class>>#packageNames)."
 
-	^ GtLWorkbenchPackages workbenchPackageNames copyWith: 'Gt4LlmWorkbench'
+	^ GtLWorkbenchPackages packageNames copyWith: 'Gt4LlmWorkbench'
 ]
 
 { #category : 'code policy' }

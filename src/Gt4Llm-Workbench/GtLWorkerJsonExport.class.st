@@ -9,9 +9,9 @@ Class {
 	#instVars : [
 		'directory'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -24,10 +24,7 @@ GtLWorkerJsonExport class >> jsonFormat [
 	"The file per ready worker that the controlling agent reads; no code of the workbench reads it."
 
 	<gtLJsonFormat: #record>
-	^ GtLFileFormat
-		named: 'agent-<port>.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'agent-<port>.json' version: 1
 ]
 
 { #category : 'accessing' }
@@ -68,8 +65,7 @@ GtLWorkerJsonExport >> writeWorkers: theWorkSessions [
 	directory ensureCreateDirectory.
 	^ theWorkSessions
 		collect: [ :each | 
-			(GtLAtomicFile
-				on: directory / ('agent-' , each mcpService port printString , '.json'))
-				writeJson: (self exportOf: each);
-				file ]
+			GtLCanonicalJson
+				write: (self exportOf: each)
+				toFile: directory / ('agent-' , each mcpService port printString , '.json') ]
 ]

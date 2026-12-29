@@ -17,16 +17,16 @@ GtLRemoveCreatedFolderAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLRemoveCreatedFolderAction >> checkIn: aStep [
+GtLRemoveCreatedFolderAction >> checkIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aWorkSession folderBeingMade exists
-		ifTrue: [ ^ GtLCheck
+		ifTrue: [ ^ GtLCheckResult
 				needed: 'the folder creating/' , aWorkSession name , ' that Create made is left' ].
 	(aWorkSession hasOwnFolder and: [ aWorkSession directory exists ])
-		ifFalse: [ ^ GtLCheck
+		ifFalse: [ ^ GtLCheckResult
 				satisfied: 'the work session holds no folder of its own: nothing to remove' ].
-	^ GtLCheck
+	^ GtLCheckResult
 		needed: 'the session folder ' , aWorkSession directory basename , ' exists'
 ]
 
@@ -41,23 +41,23 @@ GtLRemoveCreatedFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLRemoveCreatedFolderAction >> performIn: aStep [
+GtLRemoveCreatedFolderAction >> performIn: aContext [
 	"Keeps the Beacon files of my work session's folder, then removes that folder: the one in creating until Create renamed it to its place (GtLWorkSession>>#createFolderIn:), never a folder of the work session's name that it does not hold."
 
 	| aWorkSession aDirectory theKept |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aWorkSession imageController myLiveClaims
 		ifNotEmpty: [ :theClaims | 
 			self
 				error: 'the image process ' , theClaims first value pid printString
 						, ' of the work session is alive: stop or kill it first' ].
 	aDirectory := aWorkSession directory ifNil: [ aWorkSession folderBeingMade ].
-	theKept := aWorkSession workbench
-			keepBeaconFilesInFolder: aDirectory
+	theKept := aWorkSession workbench beaconLog
+			keepFilesInFolder: aDirectory
 			named: aWorkSession name asString.
-	aStep host deleteTree: aDirectory.
+	aContext host deleteTree: aDirectory.
 	aWorkSession workbench removeWorkSession: aWorkSession.
-	aStep
+	aContext
 		message: 'removed ' , aDirectory basename , '; kept ' , theKept size printString
 				, (theKept size = 1 ifTrue: [ ' Beacon file' ] ifFalse: [ ' Beacon files' ])
 				, ' under logs/sessions/' , aWorkSession name asString

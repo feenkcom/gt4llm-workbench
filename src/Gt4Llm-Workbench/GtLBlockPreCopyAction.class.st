@@ -1,9 +1,7 @@
 "
-I am the action of a block pre-copy hook ({{gtClass:GtLBlockPreCopyHook}}).
+I am the step that runs the block of a block pre-copy hook ({{gtClass:GtLBlockPreCopyHook}}) before an installation is copied: I compile the block's source and value it with the installation to copy and my step.
 
-Before an installation is copied, I compile the block's source and evaluate it with the installation to copy and my step.
-
-My record keeps the label, the block's source and the installation's path, so a plan that holds me is data. I have neither a check nor an undo, so my step always acts and cannot be repeated safely after a cut. My persisted type is preCopyHook.block.
+My record keeps the label, the block's source and the installation's path, so a plan that holds me is data. I have neither a check nor an undo: every plan that holds me runs the block, a Retry after a cut too, so a block must be safe to run again. My persisted type is preCopyHook.block.
 "
 Class {
 	#name : 'GtLBlockPreCopyAction',
@@ -30,9 +28,9 @@ GtLBlockPreCopyAction class >> label: aLabel source: aBlockSource installation: 
 
 { #category : 'declaring' }
 GtLBlockPreCopyAction class >> parameters [
-	^ {GtLParameter named: #label kind: #string.
-		GtLParameter named: #source kind: #string.
-		GtLParameter named: #installation kind: #string}
+	^ {GtLActionParameter named: #label kind: #string.
+		GtLActionParameter named: #source kind: #string.
+		GtLActionParameter named: #installation kind: #string}
 ]
 
 { #category : 'accessing' }
@@ -46,8 +44,9 @@ GtLBlockPreCopyAction >> label [
 ]
 
 { #category : 'running' }
-GtLBlockPreCopyAction >> performIn: aStep [
+GtLBlockPreCopyAction >> performIn: aContext [
 	^ (Smalltalk compiler evaluate: (self at: #source))
-		value: ((self workSessionIn: aStep) workbench layout fileAt: (self at: #installation))
-		value: aStep
+		value: ((self workSessionIn: aContext) workbench layout
+				fileAt: (self at: #installation))
+		value: aContext
 ]

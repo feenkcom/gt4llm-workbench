@@ -1,7 +1,7 @@
 "
 I am a parameter value that a step reads from the output of an earlier step of the same plan.
 
-A planner puts me where a value is known only once an earlier step ran, such as the ports a start bound ({{gtMethod:GtLOutputReference class>>#step:key:}}). The plan holds me as data, and the step that reads me resolves me when it runs ({{gtMethod:GtLAction>>#valueOf:in:}}); its journal line has the value, or only my name when the output is secret. I name an earlier step of the same plan only ({{gtMethod:GtLPlan>>#add:}}): a value that crosses operations is a fact.
+A planner puts me where a value is known only once an earlier step ran, such as the ports a start bound ({{gtMethod:GtLOutputReference class>>#step:key:}}). The plan holds me as data, and the step that reads me resolves me when it runs ({{gtMethod:GtLAction>>#valueOf:in:}}); its journal line has the value. I name an earlier step of the same plan only ({{gtMethod:GtLPlan>>#add:}}): a value that crosses operations is a fact.
 "
 Class {
 	#name : 'GtLOutputReference',

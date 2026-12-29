@@ -1,12 +1,12 @@
 "
-I am the status of a work session: its state, its agent's state and which operations it allows, derived from the monitor's last facts.
+I am the status of a work session: its state, its agent's state and which operations it allows, derived from the monitor's latest probe.
 
-I am made from the facts ({{gtClass:GtLWorkSessionFacts}}), the operation that holds the work session, the spec's capabilities and the operation registry ({{gtMethod:GtLWorkSession>>#status}}), so that every view, gate and workbench tool reads the same answer. I hold:
-- the state ({{gtClass:GtLWorkSessionState}}) with its reason;
+I am made from the latest probe ({{gtClass:GtLWorkSessionProbe}}), the operation that holds the work session, the spec's capabilities and the operation registry ({{gtMethod:GtLWorkSession>>#status}}), so that every view, gate and workbench MCP tool reads the same answer. I hold:
+- the state ({{gtClass:GtLWorkSessionState}}) with its reason, and the problem notes of the work session that change no state ({{gtMethod:GtLWorkSessionStatus>>#problemNotes}}, after the reason in my label);
 - the agent state: #none, #working, #needsPermission, #waitingForYou, #unknown, #launchFailed or #ended ({{gtMethod:GtLWorkSessionStatus>>#deriveAgentState}});
 - the gates: which operation kinds are allowed and why the others are refused ({{gtMethod:GtLWorkSessionStatus>>#allows:}}, my Gates view).
 
-Scripts compare me with the keys the waits take: {{gtMethod:GtLWorkSessionStatus>>#isInState:}}, isInAgentState: and isInState:agentState:, as {{gtMethod:GtLWorkSession>>#waitUntilState:within:}} does. When the last probe failed my facts are older than they look: {{gtMethod:GtLWorkSessionStatus>>#isStale}} says so and staleReason says why. The badge a user sees at a glance ({{gtClass:GtLGlanceStatus}}) is derived from me.
+Scripts compare me with the keys the waits take: {{gtMethod:GtLWorkSessionStatus>>#isInState:}}, isInAgentState: and isInState:agentState:, as {{gtMethod:GtLWorkSession>>#waitUntilState:within:}} does. When the last probe failed my probe is older than it looks: {{gtMethod:GtLWorkSessionStatus>>#isStale}} says so and staleReason says why. The badge a user sees at a glance ({{gtClass:GtLStatusBadge}}) is derived from me.
 "
 Class {
 	#name : 'GtLWorkSessionStatus',
@@ -16,7 +16,7 @@ Class {
 		'reason',
 		'agentState',
 		'busyOperation',
-		'facts',
+		'probe',
 		'capabilities',
 		'registry',
 		'staleReason'
@@ -34,9 +34,9 @@ GtLWorkSessionStatus class >> agentStateKeys [
 ]
 
 { #category : 'instance creation' }
-GtLWorkSessionStatus class >> facts: aFacts busy: anOperation capabilities: aCapabilities registry: anOperationRegistry [
+GtLWorkSessionStatus class >> probe: aProbe busy: anOperation capabilities: aCapabilities registry: anOperationRegistry [
 	^ self new
-		setFacts: aFacts
+		setProbe: aProbe
 		busy: anOperation
 		capabilities: aCapabilities
 		registry: anOperationRegistry
@@ -82,7 +82,7 @@ GtLWorkSessionStatus >> allows: anOperationKind [
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> busyReason [
-	"Busy comes first: a work session being created has no facts yet, and its running step is the best now line. An operation read back from another workbench image runs there, or may: the runner's words."
+	"Busy comes first: a work session being created has no probe yet, and its running step is the best now line. An operation read back from another workbench image runs there, or may: the runner's words."
 
 	busyOperation state = #runningElsewhere
 		ifTrue: [ ^ busyOperation label , ' still runs in another workbench image ('
@@ -119,13 +119,13 @@ GtLWorkSessionStatus >> continueRefusal [
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> deriveAgentState [
-	"An alive run: first what the launch mode reports of the agent (an ACP session says whether it is prompting), then whether the user interrupted the turn of the latest prompt (Claude Code runs no hook on an interrupt), then the latest hook event. At a start the agent waits for a prompt when the run has none, or when it ended a turn or the conversation since its latest prompt (it went back to an earlier conversation, GtLAgentRun>>#waitsForAPromptAfterStart); after the agent ended its conversation (/clear) it waits until the next one starts."
+	"An alive run: first what the run mode reports of the agent (an ACP session says whether it is prompting), then whether the user interrupted the turn of the latest prompt (Claude Code runs no hook on an interrupt), then the latest hook event. At a start the agent waits for a prompt when the run has none, or when it ended a turn or the conversation since its latest prompt (it went back to an earlier conversation, GtLAgentRun>>#waitsForAPromptAfterStart); after the agent ended its conversation (/clear) it waits until the next one starts."
 
 	| anEvent aLiveness |
-	facts ifNil: [ ^ #none ].
-	anEvent := facts latestAgentEvent.
-	aLiveness := facts agentLiveness.
-	facts agentRunAlive
+	probe ifNil: [ ^ #none ].
+	anEvent := probe latestAgentEvent.
+	aLiveness := probe agentLiveness.
+	probe agentRunAlive
 		ifTrue: [ aLiveness isUnknown ifTrue: [ ^ #unknown ].
 			aLiveness needsPermission ifTrue: [ ^ #needsPermission ].
 			aLiveness isWorking
@@ -147,53 +147,48 @@ GtLWorkSessionStatus >> deriveAgentState [
 
 { #category : 'deriving' }
 GtLWorkSessionStatus >> deriveState [
-	"The rows with a live image identity come before Incomplete: a live image always offers Stop and Kill."
+	"The rows with a live image identity come before Incomplete: a live image always offers Stop and Kill. A deleted work session (isDeleted) is Deleted whatever its last probe saw, once no operation holds it."
 
 	busyOperation
 		ifNotNil: [ ^ self state: GtLWorkSessionState busy reason: self busyReason ].
-	facts
+	(self capability: #isDeleted)
+		ifTrue: [ ^ self state: GtLWorkSessionState deleted reason: GtLWorkSession deletedText ].
+	probe
 		ifNil: [ ^ self state: GtLWorkSessionState unknown reason: 'not probed yet' ].
-	facts descriptorProblems
+	probe problems blocking
 		ifNotEmpty: [ :theProblems | ^ self state: GtLWorkSessionState descriptorProblem reason: theProblems first ].
-	facts isStartupFailed
+	probe isStartupFailed
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState startupFailed
 				reason: 'the image process is alive, its startup failed' ].
-	facts isImageStarting
+	probe isImageStarting
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState starting
 				reason: 'the image process is alive and has not reported ready' ].
-	facts isNotResponding
+	probe isNotResponding
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState unresponsive
-				reason: facts notRespondingReason ].
-	facts isImageRunning
+				reason: probe notRespondingReason ].
+	probe isImageRunning
 		ifTrue: [ ^ self
-				state: (facts startedOutside
+				state: (probe startedOutside
 						ifTrue: [ GtLWorkSessionState adopted ]
 						ifFalse: [ GtLWorkSessionState running ])
 				reason: self agentLabel ].
-	facts installationComplete
-		ifFalse: [ ^ self
-				state: GtLWorkSessionState incomplete
-				reason: self incompleteReason ].
-	facts foreignPorts
+	probe installationComplete
+		ifFalse: [ ^ self state: GtLWorkSessionState incomplete reason: self incompleteReason ].
+	probe foreignPorts
 		ifNotEmpty: [ :thePorts | 
 			^ self
 				state: GtLWorkSessionState conflict
 				reason: 'port ' , thePorts first printString , ' is held by an unverified process' ].
-	facts agentRunAlive
+	probe agentRunAlive
 		ifTrue: [ ^ self
 				state: GtLWorkSessionState imageDownAgentAlive
-				reason: (facts crash
+				reason: (probe crash
 						ifNil: [ 'no image process, but the agent run is alive' ]
 						ifNotNil: [ :aCrash | aCrash reason , '; the agent run is alive' ]) ].
-	self state: GtLWorkSessionState stopped reason: facts stoppedReason
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionStatus >> facts [
-	^ facts
+	self state: GtLWorkSessionState stopped reason: probe stoppedReason
 ]
 
 { #category : 'gates' }
@@ -221,7 +216,28 @@ GtLWorkSessionStatus >> gtGatesFor: aView [
 		column: 'Why not'
 			text: [ :each | (each refusalReasonIn: self) ifNil: [ '' ] ];
 		column: 'Gate'
-			text: [ :each | each gateText asRopedText foreground: Color gray ]
+			text: [ :each | each gateText asRopedText foreground: GtLTextStyles hintColor ]
+]
+
+{ #category : 'views' }
+GtLWorkSessionStatus >> gtStatusFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Status';
+		priority: 5;
+		question: 'Which state is the work session in and why, what does its agent do, is this status older than it looks, and which operation holds the work session?';
+		items: [ {'State' -> state label.
+				'Reason' -> reason.
+				'Agent' -> self agentStateLabel.
+				'Stale' -> (self isStale ifTrue: [ staleReason ] ifFalse: [ false ]).
+				'Busy with' -> busyOperation.
+				'Problem notes' -> self problemNotes.
+				'Probe' -> probe} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'accessing' }
@@ -243,13 +259,12 @@ GtLWorkSessionStatus >> incompleteReason [
 
 { #category : 'gates' }
 GtLWorkSessionStatus >> isAgentRunAlive [
-	^ facts notNil and: [ facts agentRunAlive ]
+	^ probe notNil and: [ probe agentRunAlive ]
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionStatus >> isAgentWaitingForYou [
 	^ agentState = #waitingForYou
-
 ]
 
 { #category : 'testing' }
@@ -266,7 +281,7 @@ GtLWorkSessionStatus >> isBusy [
 
 { #category : 'gates' }
 GtLWorkSessionStatus >> isImageAlive [
-	^ facts notNil and: [ facts imageAlive ]
+	^ probe notNil and: [ probe imageAlive ]
 ]
 
 { #category : 'testing' }
@@ -294,7 +309,7 @@ GtLWorkSessionStatus >> isInState: aStateKeyOrNil agentState: anAgentStateOrNil 
 
 { #category : 'testing' }
 GtLWorkSessionStatus >> isStale [
-	"Whether my facts are older than the last probe, which failed: they may not show the end of the last operation yet (staleReason)."
+	"Whether the last probe failed, so my probe is an older one: it may not show the end of the last operation yet (staleReason)."
 
 	^ staleReason notNil
 ]
@@ -307,7 +322,7 @@ GtLWorkSessionStatus >> label [
 				nextPutAll: state label;
 				nextPutAll: ' · ';
 				nextPutAll: reason.
-			self rowProblems
+			self problemNotes
 				do: [ :each | 
 					aStream
 						nextPutAll: ' · ';
@@ -331,6 +346,18 @@ GtLWorkSessionStatus >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionStatus >> probe [
+	^ probe
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionStatus >> problemNotes [
+	"The notes of the work session's problems at the probe: shown on the row, they change no state."
+
+	^ probe ifNil: [ #() ] ifNotNil: [ probe problems notes ]
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionStatus >> reason [
 	^ reason
 ]
@@ -346,17 +373,11 @@ GtLWorkSessionStatus >> refusalReasonFor: anOperationKey [
 { #category : 'gates' }
 GtLWorkSessionStatus >> refusalToContinueTheConversation [
 	^ self continueRefusal ifNotNil: [ :aPair | aPair first ]
-
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionStatus >> rowProblems [
-	^ facts ifNil: [ #() ] ifNotNil: [ facts rowProblems ]
 ]
 
 { #category : 'initialization' }
-GtLWorkSessionStatus >> setFacts: aFacts busy: anOperation capabilities: aCapabilities registry: anOperationRegistry [
-	facts := aFacts.
+GtLWorkSessionStatus >> setProbe: aProbe busy: anOperation capabilities: aCapabilities registry: anOperationRegistry [
+	probe := aProbe.
 	busyOperation := anOperation.
 	capabilities := aCapabilities.
 	registry := anOperationRegistry.
@@ -367,7 +388,6 @@ GtLWorkSessionStatus >> setFacts: aFacts busy: anOperation capabilities: aCapabi
 { #category : 'gates' }
 GtLWorkSessionStatus >> shortRefusalToContinueTheConversation [
 	^ self continueRefusal ifNotNil: [ :aPair | aPair last ]
-
 ]
 
 { #category : 'private' }
@@ -378,7 +398,7 @@ GtLWorkSessionStatus >> staleBecause: aProbeFailureOrNil [
 
 { #category : 'accessing' }
 GtLWorkSessionStatus >> staleReason [
-	"Why my facts were not refreshed, or nil."
+	"Why my probe was not refreshed, or nil."
 
 	^ staleReason
 ]
@@ -397,7 +417,7 @@ GtLWorkSessionStatus >> state: aState reason: aString [
 { #category : 'accessing' }
 GtLWorkSessionStatus >> withoutBusyOperation [
 	^ self class
-		facts: facts
+		probe: probe
 		busy: nil
 		capabilities: capabilities
 		registry: registry

@@ -1,5 +1,5 @@
 "
-I am the Claude settings files of one agent folder as one writer sees them, deciding for each key the writer wants whether it is written.
+I am the Claude Code settings files of one agent folder (.claude/settings.local.json and .claude/settings.json) as one writer sees them: for each key the writer wants ({{gtClass:GtLClaudeSettingsEntry}}) I decide whether it is written.
 
 Claude Code reads .claude/settings.local.json before .claude/settings.json, so a value in either can win over what a writer puts. For each entry ({{gtClass:GtLClaudeSettingsEntry}}) {{gtMethod:GtLClaudeFolderSettings>>#decisionFor:}} answers, with the writer's record:
 - #write when nothing in the folder decides otherwise;
@@ -59,13 +59,13 @@ GtLClaudeFolderSettings >> conflictsWith: theEntries [
 				ifTrue: [ theTexts
 						add: 'the agent folder sets ' , anEntry keyText , ' to '
 								, (self describe: (self overridingValueOf: anEntry))
-								, ', but the Claude setup needs ' , anEntry valueText
-								, ': remove it from the folder, or choose another setup or folder' ].
+								, ', but the Claude settings type needs ' , anEntry valueText
+								, ': remove it from the folder, or choose another Claude settings type or folder' ].
 			aDecision = #blocked
 				ifTrue: [ theTexts
 						add: 'the agent folder''s ' , (self fileOf: anEntry) fileName
 								, ' gives a parent key of ' , anEntry keyText
-								, ' another kind of value, so the Claude setup cannot set it' ].
+								, ' another kind of value, so the Claude settings type cannot set it' ].
 			theTexts ]
 ]
 

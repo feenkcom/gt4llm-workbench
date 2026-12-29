@@ -23,7 +23,7 @@ GtLAddMcpServiceAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLAddMcpServiceAction class >> parameters [
-	^ {GtLParameter named: #service kind: #string}
+	^ {GtLActionParameter named: #service kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -35,16 +35,12 @@ GtLAddMcpServiceAction class >> service: aName [
 ]
 
 { #category : 'running' }
-GtLAddMcpServiceAction >> checkIn: aStep [
-	((self workSessionIn: aStep) spec serviceNamed: (self at: #service))
-		ifNotNil: [ ^ GtLCheck
+GtLAddMcpServiceAction >> checkIn: aContext [
+	((self workSessionIn: aContext) spec serviceNamed: (self at: #service))
+		ifNotNil: [ ^ GtLCheckResult
 				satisfied: 'the work session has the service ' , (self at: #service) , ' already' ].
-	^ GtLCheck needed: 'the work session has no service ' , (self at: #service)
-]
-
-{ #category : 'running' }
-GtLAddMcpServiceAction >> compensationIn: aStep [
-	^ GtLRemoveMcpServiceAction service: (self at: #service)
+	^ GtLCheckResult
+		needed: 'the work session has no service ' , (self at: #service)
 ]
 
 { #category : 'accessing' }
@@ -59,8 +55,13 @@ GtLAddMcpServiceAction >> label [
 ]
 
 { #category : 'running' }
-GtLAddMcpServiceAction >> performIn: aStep [
-	aStep
-		message: ((self workSessionIn: aStep) addMcpServiceNamed: (self at: #service))
+GtLAddMcpServiceAction >> performIn: aContext [
+	aContext
+		message: ((self workSessionIn: aContext) addMcpServiceNamed: (self at: #service))
 				printString
+]
+
+{ #category : 'running' }
+GtLAddMcpServiceAction >> undoActionIn: aContext [
+	^ GtLRemoveMcpServiceAction service: (self at: #service)
 ]

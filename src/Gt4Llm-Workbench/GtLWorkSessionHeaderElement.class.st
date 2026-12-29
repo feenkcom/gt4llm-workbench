@@ -2,7 +2,7 @@
 I am the header of the work session tool: the work session at a glance, and the operations it allows now.
 
 My title row holds, from the left:
-- the work session's colour bar ({{gtClass:GtLWorkSessionBarElement}}), its title and its status badge ({{gtClass:GtLGlanceStatusBadgeElement}});
+- the work session's colour bar ({{gtClass:GtLWorkSessionBarElement}}), its title and its status badge ({{gtClass:GtLStatusBadgeElement}});
 - the words the badge does not say (the running tool, waiting for your prompt, a failure, or why the workbench is deactivated), and the context the conversation uses (a click opens it);
 - on the right, the buttons of the operations a user asks for often ({{gtMethod:GtLWorkSession>>#frequentMenuItems}}), the Lifecycle dropdown and the Actions dropdown.
 
@@ -10,14 +10,12 @@ The two dropdowns are the work session's own actions ({{gtMethod:GtLWorkSession>
 
 - My background is the work session's world tint, the tint of its agent image's worlds.
 - Words beside the badge that do not fit whole are hidden rather than cut, and the Details line says them ({{gtMethod:GtLWorkSessionHeaderElement>>#updateStateReasonVisibility}}).
-- I follow the work session's changes and the workbench's activation and deactivation, with at most one update waiting however many changes come ({{gtClass:TGtLUpdatesOnAnnouncements}}).
+- I follow the work session's changes and the workbench's activation and deactivation, with at most one update waiting however many changes come ({{gtClass:GtLAnnouncementUpdater}}).
 - The agent is prompted from the Chat tab's composer, not from me.
 "
 Class {
 	#name : 'GtLWorkSessionHeaderElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'bar',
@@ -31,7 +29,7 @@ Class {
 		'details',
 		'agentProperties',
 		'progress',
-		'repaints'
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -50,9 +48,11 @@ GtLWorkSessionHeaderElement >> badge [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> colorOfContextLevel: aSymbol [
+	"The colour of the context label's text. Critical and warning are states, with their own colours; a normal level is no state, so the label is a hint and takes the hint's grey."
+
 	aSymbol = #critical ifTrue: [ ^ Color red darker ].
 	aSymbol = #warning ifTrue: [ ^ Color orange darker ].
-	^ Color gray
+	^ GtLTextStyles hintColor
 ]
 
 { #category : 'accessing' }
@@ -74,8 +74,7 @@ GtLWorkSessionHeaderElement >> details [
 GtLWorkSessionHeaderElement >> initialize [
 	| aReasonPane |
 	super initialize.
-	self initializePendingUpdates.
-	repaints := 0.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateContent.
 	self
 		hMatchParent;
 		vFitContent;
@@ -88,12 +87,10 @@ GtLWorkSessionHeaderElement >> initialize [
 			hFitContentLimited;
 			constraintsDo: [ :c | c minWidth: 120 ];
 			text: ''.
-	badge := GtLGlanceStatusBadgeElement new margin: (BlInsets left: 10 right: 6).
+	badge := GtLStatusBadgeElement new margin: (BlInsets left: 10 right: 6).
 	stateReasonLabel := BrLabel new
 			id: #'header-state-reason';
-			aptitude: (BrGlamorousLabelAptitude new
-					fontSize: 12;
-					foreground: Color gray);
+			aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 12);
 			fitContent;
 			text: ''.
 	stateReasonLabel
@@ -205,21 +202,11 @@ GtLWorkSessionHeaderElement >> newLifecycleDropdown [
 ]
 
 { #category : 'updating' }
-GtLWorkSessionHeaderElement >> onWorkbenchStateChanged: anAnnouncement [
-	self queueUpdateFor: #workbench
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionHeaderElement >> repaints [
-	^ repaints
-]
-
-{ #category : 'updating' }
 GtLWorkSessionHeaderElement >> shownOperation [
 	"The running operation, or the last one when it ended without doing what was asked, so its failure stays visible until the next operation."
 
-	^ workSession queue current
-		ifNil: [ workSession queue lastOperation
+	^ workSession submissions current
+		ifNil: [ workSession submissions lastOperation
 				ifNotNil: [ :anOperation | anOperation endedWithoutDoingIt ifTrue: [ anOperation ] ifFalse: [ nil ] ] ]
 ]
 
@@ -261,14 +248,13 @@ GtLWorkSessionHeaderElement >> toolbarIds [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateContent [
-	repaints := repaints + 1.
 	self background: workSession appearance tint.
 	bar appearance: workSession appearance.
 	titleLabel text: workSession title.
-	badge status: workSession glanceStatus.
+	badge status: workSession statusBadge.
 	stateReasonLabel
 		text: (workSession workbench deactivationReason
-				ifNil: [ workSession glanceStatus reason ]).
+				ifNil: [ workSession statusBadge reason ]).
 	self updateStateReasonVisibility.
 	self updateContextUsage.
 	details update.
@@ -279,17 +265,12 @@ GtLWorkSessionHeaderElement >> updateContent [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateContextUsage [
-	contextUsage := workSession contextUsage.
+	contextUsage := workSession agent contextUsage.
 	contextUsage ifNil: [ ^ contextLabel visibility: BlVisibility gone ].
 	contextLabel
 		visibility: BlVisibility visible;
 		text: (contextUsage labelText asRopedText
 				foreground: (self colorOfContextLevel: contextUsage level))
-]
-
-{ #category : 'updating' }
-GtLWorkSessionHeaderElement >> updateFor: theAspects [
-	self updateContent
 ]
 
 { #category : 'updating' }
@@ -307,9 +288,17 @@ GtLWorkSessionHeaderElement >> updateStateReasonVisibility [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateToolbar [
+	"A deleted work session offers no action, since each would be refused: no buttons, and its two menus are hidden."
+
 	toolbar removeAllItems.
 	workSession frequentMenuItems
-		do: [ :each | toolbar addItem: (self newButtonFor: each) ]
+		do: [ :each | toolbar addItem: (self newButtonFor: each) ].
+	(titleRow children asArray allButFirst: (titleRow children indexOf: toolbar))
+		do: [ :each | 
+			each
+				visibility: ((workSession status isInState: #deleted)
+						ifTrue: [ BlVisibility gone ]
+						ifFalse: [ BlVisibility visible ]) ]
 ]
 
 { #category : 'accessing' }
@@ -319,14 +308,11 @@ GtLWorkSessionHeaderElement >> workSession [
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> workSession: aWorkSession [
-	workSession ifNotNil: [ workSession workbench announcer unsubscribe: self ].
 	workSession := aWorkSession.
-	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
-	aWorkSession workbench announcer weak
-		when: GtLWorkbenchDeactivated , GtLWorkbenchDeactivationLifted
-				, GtLWorkbenchActivated
-		send: #onWorkbenchStateChanged:
-		to: self.
+	updater
+		follow: aWorkSession announcer on: GtLWorkSessionChanged;
+		alsoFollow: aWorkSession workbench announcer
+			on: GtLWorkbenchDeactivated , GtLWorkbenchDeactivationLifted , GtLWorkbenchActivated.
 	details workSession: aWorkSession.
 	agentProperties workSession: aWorkSession.
 	titleRow

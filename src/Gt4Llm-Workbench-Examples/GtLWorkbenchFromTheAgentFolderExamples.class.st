@@ -62,10 +62,10 @@ GtLWorkbenchFromTheAgentFolderExamples >> folderSetupWritesAndPassesNothing [
 	self assert: aSetup settingsEntries isEmpty.
 	self assert: aSetup removedVariableNames isEmpty.
 	self assert: aSetup literalEntries isEmpty.
-	self assert: (aSetup asSpecDictionary at: 'type') equals: 'agentFolder'.
+	self assert: (aSetup asSpecDictionary at: 'type') equals: 'none'.
 	self assert: (aFolder / '.claude' / 'settings.local.json') exists not.
 	self
-		assert: ((GtLAtomicFile on: aFolder / '.claude' / 'settings.json') readJson at: 'env')
+		assert: ((GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json') at: 'env')
 		equals: (self bedrockProjectSettings at: 'env').
 	self
 		assert: (aWorkSession resolvedAgentEnvironment includesKey: 'AWS_PROFILE') not.
@@ -236,11 +236,11 @@ GtLWorkbenchFromTheAgentFolderExamples >> settingsPartWritesTheLocalFile [
 	aWorkSession := GtLWorkbenchClaudeSettingsExamples new create: aRequest.
 	aDirectory := aWorkSession agentFolder directory.
 	self
-		assert: ((GtLAtomicFile on: aDirectory / '.claude' / 'settings.local.json') readJson
+		assert: ((GtLCanonicalJson readFile: aDirectory / '.claude' / 'settings.local.json')
 				at: 'effortLevel')
 		equals: 'high'.
 	self
-		assert: ((GtLAtomicFile on: aDirectory / '.claude' / 'settings.json') readJson
+		assert: ((GtLCanonicalJson readFile: aDirectory / '.claude' / 'settings.json')
 				includesKey: 'effortLevel') not.
 	^ aWorkSession
 ]

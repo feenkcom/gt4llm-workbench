@@ -1,7 +1,7 @@
 "
 I check the image sources live: a real local build and a real copy of it, each started as a headless agent image.
 
-I am marked `<noTest>`, so CI and the run tools leave me out. I run gt-installer local-build (it takes minutes and downloads from GitHub), copy an installation with APFS clones and start images without an agent, on the ports 8400-8419, in the workbench root image-sources of {{gtMethod:GtLWorkbenchLiveExamples class>>#root}} (set it with root: before running me). An example answers at once with the Create to watch, which runs in the background; a protected watcher writes its steps to live-progress.txt in that root.
+My examples are marked `<noTest>`, so CI and the run tools leave them out. I run gt-installer local-build (it takes minutes and downloads from GitHub), copy an installation with APFS clones and start images without an agent, on the ports 8400-8419, in the workbench root image-sources of {{gtMethod:GtLWorkbenchLiveExamples class>>#root}} (set it with root: before running me). An example answers at once with the Create to watch, which runs in the background; a protected watcher writes its steps to live-progress.txt in that root.
 - {{gtMethod:GtLWorkbenchAgentImageSourceLiveExamples>>#createLocalBuild}}: a local build through the workbench
 - {{gtMethod:GtLWorkbenchAgentImageSourceLiveExamples>>#createCopyOfLocalBuild}}: a copy of that stopped local build, its package cache linked
 - {{gtMethod:GtLWorkbenchAgentImageSourceLiveExamples>>#createLocalBuildToCancel}}: a local build to cancel by hand while the build VM runs, which must leave no installer process behind
@@ -87,13 +87,11 @@ GtLWorkbenchAgentImageSourceLiveExamples >> liveWorkbench [
 	<gtExample>
 	<noTest>
 	| aWorkbench |
-	aWorkbench := GtLWorkbench
-			root: self liveRoot
-			environment: GtLWorkbenchEnvironment new.
+	aWorkbench := GtLWorkbench root: self liveRoot system: GtLWorkbenchSystem new.
 	aWorkbench settings
-		mcpPortRange: #(8400 8409);
-		controlPortRange: #(8410 8414);
-		otherPortRange: #(8415 8419).
+		at: #mcpPortRange put: #(8400 8409);
+		at: #controlPortRange put: #(8410 8414);
+		at: #otherPortRange put: #(8415 8419).
 	aWorkbench saveSettings.
 	aWorkbench refresh.
 	^ aWorkbench

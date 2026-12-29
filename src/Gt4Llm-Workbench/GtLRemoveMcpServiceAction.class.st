@@ -23,7 +23,7 @@ GtLRemoveMcpServiceAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLRemoveMcpServiceAction class >> parameters [
-	^ {GtLParameter named: #service kind: #string}
+	^ {GtLActionParameter named: #service kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -35,10 +35,12 @@ GtLRemoveMcpServiceAction class >> service: aName [
 ]
 
 { #category : 'running' }
-GtLRemoveMcpServiceAction >> checkIn: aStep [
-	((self workSessionIn: aStep) spec serviceNamed: (self at: #service))
-		ifNil: [ ^ GtLCheck satisfied: 'the work session has no service ' , (self at: #service) ].
-	^ GtLCheck needed: 'the work session has the service ' , (self at: #service)
+GtLRemoveMcpServiceAction >> checkIn: aContext [
+	((self workSessionIn: aContext) spec serviceNamed: (self at: #service))
+		ifNil: [ ^ GtLCheckResult
+				satisfied: 'the work session has no service ' , (self at: #service) ].
+	^ GtLCheckResult
+		needed: 'the work session has the service ' , (self at: #service)
 ]
 
 { #category : 'accessing' }
@@ -53,7 +55,7 @@ GtLRemoveMcpServiceAction >> label [
 ]
 
 { #category : 'running' }
-GtLRemoveMcpServiceAction >> performIn: aStep [
-	(self workSessionIn: aStep) removeMcpServiceNamed: (self at: #service).
-	aStep message: 'removed ' , (self at: #service)
+GtLRemoveMcpServiceAction >> performIn: aContext [
+	(self workSessionIn: aContext) removeMcpServiceNamed: (self at: #service).
+	aContext message: 'removed ' , (self at: #service)
 ]

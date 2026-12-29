@@ -28,20 +28,21 @@ GtLImportConversationAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLImportConversationAction class >> parameters [
-	^ {GtLParameter named: #conversation kind: #json}
+	^ {GtLActionParameter named: #conversation kind: #json}
 ]
 
 { #category : 'running' }
-GtLImportConversationAction >> checkIn: aStep [
+GtLImportConversationAction >> checkIn: aContext [
 	| aWorkSession aConversation anId |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aConversation := self conversationIn: aWorkSession.
 	anId := aConversation conversationId.
 	(aWorkSession agent notNil
 		and: [ aWorkSession agent conversations
 				anySatisfy: [ :each | each conversationId = anId and: [ each isAwaitingImport not ] ] ])
-		ifTrue: [ ^ GtLCheck satisfied: 'the conversation ' , anId , ' is in the agent folder already' ].
-	^ GtLCheck needed: 'the conversation ' , anId , ' is not brought in yet'
+		ifTrue: [ ^ GtLCheckResult
+				satisfied: 'the conversation ' , anId , ' is in the agent folder already' ].
+	^ GtLCheckResult needed: 'the conversation ' , anId , ' is not brought in yet'
 ]
 
 { #category : 'running' }
@@ -68,11 +69,11 @@ GtLImportConversationAction >> label [
 ]
 
 { #category : 'running' }
-GtLImportConversationAction >> performIn: aStep [
+GtLImportConversationAction >> performIn: aContext [
 	"The conversation is recorded, still to bring in, before the copy: a Retry after a failed copy brings it in."
 
 	| aWorkSession aConversation anImported |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aConversation := self conversationIn: aWorkSession.
 	aWorkSession agent
 		awaitImportOf: aConversation
@@ -84,6 +85,7 @@ GtLImportConversationAction >> performIn: aStep [
 	aWorkSession agent addContinued: anImported.
 	aWorkSession writeDescriptor.
 	aWorkSession workbench refreshContinuableConversations.
-	aStep
-		message: anImported origin transferText , ' · transcript ' , anImported transcriptFile fullName
+	aContext
+		message: anImported origin transferText , ' · transcript '
+				, anImported transcriptFile fullName
 ]

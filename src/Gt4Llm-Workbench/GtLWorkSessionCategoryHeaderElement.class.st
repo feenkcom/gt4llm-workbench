@@ -58,9 +58,7 @@ GtLWorkSessionCategoryHeaderElement >> initialize [
 			margin: (BlInsets right: 4);
 			toggleAction: [ self foldCategory: toggle isExpanded not ].
 	label := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new
-					bold;
-					foreground: Color gray);
+			aptitude: GtLTextStyles greyHeadingAptitude;
 			hMatchParent.
 	label
 		when: BlClickEvent

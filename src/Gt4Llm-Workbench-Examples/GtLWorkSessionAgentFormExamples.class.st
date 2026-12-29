@@ -209,7 +209,7 @@ GtLWorkSessionAgentFormExamples >> launchWorkSessionReadsAgentAndRunModeAsTheToo
 	<gtLRequirement: 'agent-workbench/request-12.4 launchWorkSession lists the values of agent and runMode in its schema (enum), the agent kinds the tools offer and the run modes, takes them only as named there, refuses a run mode that is not terminal or acp with the values it takes, and refuses agent or runMode together with noAgent true, creating nothing'>
 	| aWorkbench aTool theProperties aRequest aCall theTools |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	theTools := GtLWorkbenchToolsExamples new.
+	theTools := GtLWorkbenchMcpToolsExamples new.
 	aTool := GtLLaunchWorkSessionTool new workbench: aWorkbench.
 	theProperties := aTool parametersJsonSchemaDictionary at: 'properties'.
 	self
@@ -254,14 +254,14 @@ GtLWorkSessionAgentFormExamples >> launchWorkSessionTakesTheAgentAndTheRunMode [
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 launchWorkSession takes agent (claude, codex) and runMode (terminal, acp) and applies them after the profile through the request API: agent codex on a Claude Code profile gives a Codex work session, which listWorkSessions and listProfiles name as launchWorkSession takes them (codex, terminal); codex with acp gives Codex through ACP; an unknown agent is refused by the schema with the values it takes and creates nothing'>
 	| aWorkbench theTools aWorkSession theRows aTool aRequest aCall theProfiles |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	theTools := GtLWorkbenchToolsExamples new.
+	theTools := GtLWorkbenchMcpToolsExamples new.
 	theTools
 		call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
 		with: {'prompt' -> 'Reply with the word READY and nothing else.'.
 				'agent' -> 'codex'} asDictionary.
 	aWorkSession := aWorkbench workSessions first.
 	self assert: aWorkSession spec agentKind class equals: GtLCodexAgentKind.
-	self assert: aWorkSession spec launchMode formChoice equals: #terminal.
+	self assert: aWorkSession spec runMode formChoice equals: #terminal.
 	theRows := (theTools
 			jsonOf: (theTools
 					call: (GtLListWorkSessionsTool new workbench: aWorkbench)

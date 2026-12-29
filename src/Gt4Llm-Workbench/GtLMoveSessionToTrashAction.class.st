@@ -37,20 +37,13 @@ GtLMoveSessionToTrashAction class >> of: aWorkSession withAgentFolder: aBoolean 
 
 { #category : 'declaring' }
 GtLMoveSessionToTrashAction class >> parameters [
-	^ super parameters , {GtLParameter named: #withAgentFolder kind: #boolean}
+	^ super parameters , {GtLActionParameter named: #withAgentFolder kind: #boolean}
 ]
 
 { #category : 'running' }
-GtLMoveSessionToTrashAction >> compensationIn: aStep [
-	"The commit point of a Delete: after it a Delete only finishes, so the folder is never moved back."
-
-	^ nil
-]
-
-{ #category : 'running' }
-GtLMoveSessionToTrashAction >> deletionIn: aStep [
+GtLMoveSessionToTrashAction >> deletionIn: aContext [
 	^ GtLWorkSessionDeletion
-		workSession: (self workSessionIn: aStep)
+		workSession: (self workSessionIn: aContext)
 		withAgentFolder: self withAgentFolder
 ]
 
@@ -60,11 +53,18 @@ GtLMoveSessionToTrashAction >> label [
 ]
 
 { #category : 'running' }
-GtLMoveSessionToTrashAction >> move: aFolder to: aTrashedFolder in: aStep [
-	^ (self deletionIn: aStep)
+GtLMoveSessionToTrashAction >> move: aFolder to: aTrashedFolder in: aContext [
+	^ (self deletionIn: aContext)
 		move: aFolder
 		toTrash: aTrashedFolder
-		step: aStep
+		step: aContext
+]
+
+{ #category : 'running' }
+GtLMoveSessionToTrashAction >> undoActionIn: aContext [
+	"The commit point of a Delete: after it a Delete only finishes, so the folder is never moved back."
+
+	^ nil
 ]
 
 { #category : 'accessing' }

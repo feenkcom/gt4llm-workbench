@@ -1,9 +1,9 @@
 "
 I am an Epicea log in memory, standing for the image's own ({{gtClass:GtLEpiceaLogAccess}}) so that a replay changes nothing in the image.
 
-{{gtMethod:GtLFakeEpiceaLogAccess>>#add:}} puts a change into my log, as a change made in the image would. {{gtMethod:GtLFakeEpiceaLogAccess>>#apply:}} only records the change in {{gtMethod:GtLFakeEpiceaLogAccess>>#applied}} and logs it, as Epicea logs an applied change in a real image. An example can make me fail on chosen method selectors (failOnSelectors:), lack chosen classes (missingBehaviorNames:), or give no baseline, as an image whose Epicea log is off (beOff).
+{{gtMethod:GtLFakeEpiceaLogAccess>>#add:}} puts a change into my log, as a change made in the image would. {{gtMethod:GtLFakeEpiceaLogAccess>>#apply:}} only records the change in {{gtMethod:GtLFakeEpiceaLogAccess>>#applied}} and logs it, as Epicea logs an applied change in a real image. An example can make me fail on chosen method selectors ({{gtMethod:GtLFakeEpiceaLogAccess>>#failOnSelectors:}}), lack chosen classes ({{gtMethod:GtLFakeEpiceaLogAccess>>#missingBehaviorNames:}}), or give no baseline, as an image whose Epicea log is off ({{gtMethod:GtLFakeEpiceaLogAccess>>#beOff}}).
 
-{{gtClass:GtLOwnWorkReplaySessionExamples}} uses me, and {{gtClass:GtLFakeAgentImageEnvironment}} gives me to the startup runs of the examples; in Gt4Llm-Workbench-Examples, the fake processes and the lifecycle, bridge and stop planner examples use me too. A change to me can change their results.
+{{gtClass:GtLOwnWorkReplaySessionExamples}} uses me, and {{gtClass:GtLFakeAgentImageEnvironment}} gives me to the startups of the examples; in Gt4Llm-Workbench-Examples, the fake processes and the lifecycle, bridge and stop planner examples use me too. A change to me can change their results.
 "
 Class {
 	#name : 'GtLFakeEpiceaLogAccess',

@@ -1,7 +1,7 @@
 "
 I am the end of an agent image that quit by itself while no operation stopped it: the Quit of its GT window, or a snapshot-and-quit sent by the agent.
 
-The agent image writes the state quitting into its status file when it shuts down; when that status names the ended image process, the monitor makes me instead of a {{gtClass:GtLImageCrash}} ({{gtMethod:GtLImageController>>#noteCrashAt:after:}}). The Stopped row shows my reason until the next start, and the journal keeps one quitByItself line.
+The agent image writes the state quitting into its status file when it shuts down; when that status names the ended image process, the monitor makes me instead of a {{gtClass:GtLImageCrash}} ({{gtMethod:GtLWorkSessionImageController>>#noteCrashAt:after:}}). The Stopped row shows my reason until the next start, and the journal keeps one quitByItself line.
 "
 Class {
 	#name : 'GtLImageQuit',

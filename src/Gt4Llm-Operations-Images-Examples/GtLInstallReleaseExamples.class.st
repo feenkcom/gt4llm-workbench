@@ -7,7 +7,7 @@ The plan checks the room ({{gtClass:GtLCheckDiskSpaceAction}}), downloads the re
 - staleness: a plan is stale once another operation ran since it was made or a fact it read changed, and the refusal names that fact ({{gtMethod:GtLInstallReleaseExamples>>#aPlanIsStaleWhenAFactItReadChanged}})
 - a plan runs once: its admission is atomic, and after a restart it is not run again ({{gtMethod:GtLInstallReleaseExamples>>#admissionIsAtomicSoTheSamePlanRunsOnce}})
 - cancels, terminates and the lease: a cancel is idempotent, a terminated operation keeps its undo, and an image that lost the lease leaves the undo to the new holder ({{gtMethod:GtLInstallReleaseExamples>>#anImageThatLostTheLeaseLeavesTheUndoToTheNewHolder}})
-- the rest of the core works on this plan too: child operations, waits, failing subscribers and observers, two readers of one journal, and a missing fact
+- the rest of the core works on this plan too: child operations, waits, failing subscribers, two readers of one journal, and a missing fact
 - the same plan runs on macOS and Linux, and Windows refuses it in the plan, before anything runs ({{gtMethod:GtLInstallReleaseExamples>>#theSamePlanRunsOnMacOSAndLinuxAndWindowsRefusesItInThePlan}})
 
 {{gtExample:GtLInstallReleaseExamples>>#installRunsEachStepAfterItsCheckWithItsUndoJournaledFirst|codeExpanded=false|previewExpanded=true|previewShow=#gtStepsFor:|previewHeight=250}}
@@ -41,7 +41,7 @@ GtLInstallReleaseExamples >> aFactThatChangesWhileThePlanIsJudgedMakesItStale [
 		at: 'neededBytes'
 		put: [ isJudging
 				ifTrue: [ isJudging := false.
-					aTarget noteFactsChanged ].
+					aTarget noteFactsChanged: nil ].
 			1024 * 1024 * 1024 ].
 	anOperation := anEnvironment runner submit: aPlan.
 	self assert: anOperation isRefused.
@@ -53,12 +53,12 @@ GtLInstallReleaseExamples >> aFactThatChangesWhileThePlanIsJudgedMakesItStale [
 ]
 
 { #category : 'examples - subscribers' }
-GtLInstallReleaseExamples >> aFailingSubscriberOrObserverDoesNotAbortTheRun [
+GtLInstallReleaseExamples >> aFailingSubscriberDoesNotAbortTheRun [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-24 a failing subscriber or observer does not abort the run'>
+	<gtLRequirement: 'agent-workbench/rule-24 a failing subscriber does not abort the run'>
 	| anEnvironment aTarget aPlan anOperation |
 	anEnvironment := self environment.
-	anEnvironment addObserver: GtLRecordingObserver new beFailing.
+	anEnvironment subscribe: GtLRecordingSubscriber new beFailing.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aPlan := self installPlanOn: aTarget.
 	anOperation := GtLOperation
@@ -76,7 +76,7 @@ GtLInstallReleaseExamples >> aFailingSubscriberOrObserverDoesNotAbortTheRun [
 		assert: (anOperation problems
 				allSatisfy: [ :each | each beginsWith: 'a subscriber failed' ]).
 	self assert: anOperation problems notEmpty.
-	self assert: anEnvironment observerProblems notEmpty.
+	self assert: anEnvironment subscriberProblems notEmpty.
 	self assert: (aTarget journal operationAt: anOperation id) state equals: #done.
 	^ anOperation
 ]
@@ -112,7 +112,7 @@ GtLInstallReleaseExamples >> aParentRunsEachChildOnItsOwnTargetAndTheirJournalsL
 					planOn: aWorkbench
 					with: (#('gt-1' 'gt-2')
 							collect: [ :each | 
-								GtLRunChildAction
+								GtLExampleRunChildAction
 									kind: 'installImage'
 									target: 'installation:' , each
 									request: (self installRequest: each) ])).
@@ -126,14 +126,15 @@ GtLInstallReleaseExamples >> aParentRunsEachChildOnItsOwnTargetAndTheirJournalsL
 				allSatisfy: [ :each | each isDone and: [ each parentId = aParent id ] ]).
 	self
 		assert: (aParent stepRuns
-				allSatisfy: [ :each | each outputs keys asSet = GtLRunChildAction outputs asSet ]).
+				allSatisfy: [ :each | each outputs keys asSet = GtLExampleRunChildAction outputs asSet ]).
 	self
 		assert: (aParent stepRuns collect: [ :each | each outputs at: 'childOperation' ])
 				asArray
 		equals: (theChildren collect: [ :each | each id ]) asArray.
 	self
-		assert: (((anEnvironment targetAt: 'installation:gt-2') journal
-				operationsCausedBy: aParent id) collect: [ :each | each id ]) asArray
+		assert: (((anEnvironment targetAt: 'installation:gt-2') journal operations
+				select: [ :each | each causeId = aParent id ]) collect: [ :each | each id ])
+				asArray
 		equals: {theChildren last id}.
 	self assert: (aWorkbench journal operationAt: aParent id) isDone.
 	^ aParent
@@ -190,7 +191,8 @@ GtLInstallReleaseExamples >> aPlanReadBackFromItsRecordIsSubmittedThroughItsKind
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aPlan := GtLPlan
-			fromRecord: (GtLJson read: (GtLJson write: (self installPlanOn: aTarget) asRecord)).
+			fromRecord: (GtLCanonicalJson
+					read: (GtLCanonicalJson lineOf: (self installPlanOn: aTarget) asRecord)).
 	self assert: aPlan planner isNil.
 	anOperation := anEnvironment runner submit: aPlan.
 	self assert: anOperation isDone.
@@ -231,7 +233,7 @@ GtLInstallReleaseExamples >> aTerminatedOperationEndsAbandonedReleasesAndKeepsIt
 	<gtLRequirement: 'agent-workbench/rule-7 a terminated operation ends abandoned releases and keeps its undo'>
 	| anEnvironment aTarget aGate anOperation |
 	anEnvironment := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	anEnvironment host unpackGate: aGate.
@@ -243,14 +245,14 @@ GtLInstallReleaseExamples >> aTerminatedOperationEndsAbandonedReleasesAndKeepsIt
 				fileAt: (GtLLocation root: 'images' path: 'gt-1/GlamorousToolkit.changes'))
 				exists ].
 	anOperation terminate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self
 		assert: anOperation states
 		equals: #(#done #skipped #done #interrupted #notRun).
 	self waitUntil: [ anEnvironment runner holders isEmpty ].
 	self
-		assert: (anOperation pendingCompensations collect: [ :each | each value label ]) asArray
+		assert: (anOperation pendingUndo actions collect: [ :each | each value label ]) asArray
 		equals: #('Delete <images>/gt-1').
 	self
 		assert: (aTarget journal operationAt: anOperation id) state
@@ -266,7 +268,7 @@ GtLInstallReleaseExamples >> aWaitAnswersTheOutcomeTimesOutOrRefusesAtOnce [
 	<gtLRequirement: 'agent-workbench/rule-24 a wait answers the outcome, times out with GtLWaitTimedOut or refuses at once with GtLWaitFailed'>
 	| anEnvironment aTarget aGate aHeld aTimedOut aReadBack aRefusal aDone |
 	anEnvironment := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aDone := anEnvironment runner submit: (self plan: Dictionary new on: aTarget).
@@ -280,7 +282,7 @@ GtLInstallReleaseExamples >> aWaitAnswersTheOutcomeTimesOutOrRefusesAtOnce [
 		assert: (GtLOperationEnvironment
 				role: 'launcher'
 				vmSession: 'vm9'
-				host: (GtLFakeHost on: GtLHost macOS)) waiter pollInterval
+				host: (GtLFakeHost on: GtLHost macOS)) poller pollInterval
 		equals: 200 milliSeconds.
 	aGate := self gate.
 	aHeld := anEnvironment runner
@@ -352,7 +354,6 @@ GtLInstallReleaseExamples >> afterARestartTheSamePlanIsNotRunAgain [
 	| anInterrupted aTarget aRestored |
 	anInterrupted := self interruptedInstallReadBackAfterARestart.
 	aTarget := anInterrupted value.
-	aTarget environment runner restoreFrom: aTarget journal.
 	aRestored := aTarget environment runner
 			submit: (GtLPlan fromRecord: anInterrupted key plan asRecord).
 	self assert: aRestored isRefused.
@@ -365,6 +366,34 @@ GtLInstallReleaseExamples >> afterARestartTheSamePlanIsNotRunAgain [
 		assert: (aTarget journal events select: [ :each | each name = #started ]) size
 		equals: 1.
 	^ aRestored
+]
+
+{ #category : 'examples - end' }
+GtLInstallReleaseExamples >> anEndWhoseOutcomeFailsIsSettledAllTheSame [
+	"The end of an operation is settled even when its outcome cannot be computed: the promise is fulfilled with an outcome that says why, which is one of the operation's problems, so a wait for its end ends and its whenEnded: blocks run."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 the end of every operation is settled once, so every wait for it ends'>
+	| anEnvironment aPlan anOperation aSeen |
+	anEnvironment := self environment.
+	aPlan := self
+			plan: Dictionary new
+			on: (self installation: 'gt-1' in: anEnvironment).
+	anOperation := GtLExampleFailingOutcomeOperation
+			plan: aPlan
+			target: nil
+			environment: anEnvironment.
+	anOperation whenEnded: [ :anEnded | aSeen := anEnded ].
+	anOperation settleEnd.
+	self assert: anOperation isEndSettled.
+	self assert: aSeen == anOperation.
+	self
+		assert: (anOperation problems
+				anySatisfy: [ :each | each beginsWith: 'its outcome could not be computed: ' ]).
+	self
+		assert: ((anOperation waitWithin: 1 second) reason
+				beginsWith: 'its outcome could not be computed: ').
+	^ anOperation
 ]
 
 { #category : 'examples' }
@@ -392,7 +421,7 @@ GtLInstallReleaseExamples >> anImageThatLostTheLeaseLeavesTheUndoToTheNewHolder 
 	aFirst noteLeaseHolder: 'vm2'.
 	aFirst host unpackGate: nil.
 	aGate signal.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: anOperation reason equals: 'this image lost the lease to vm2'.
 	self assert: (aFirst host exists: aFolder).
@@ -400,9 +429,9 @@ GtLInstallReleaseExamples >> anImageThatLostTheLeaseLeavesTheUndoToTheNewHolder 
 	aReadBack := aRestarted journal operationAt: anOperation id.
 	self assert: aReadBack state equals: #interrupted.
 	self
-		assert: (self labelsOf: aReadBack pendingCompensations)
+		assert: (self labelsOf: aReadBack pendingUndo actions)
 		equals: #('Delete <images>/gt-1').
-	anUndo := aSecond runner submit: (aReadBack undoPlanOn: aRestarted).
+	anUndo := aSecond runner submit: (aReadBack planUndoOn: aRestarted).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self deny: (aFirst host exists: aFolder).
 	^ anUndo
@@ -416,7 +445,7 @@ GtLInstallReleaseExamples >> anOperationRunsElsewhereOnlyWhileItsImageHoldsTheLe
 	<gtLRequirement: 'agent-workbench/rule-10 an operation runs elsewhere only while its image holds the lease'>
 	| aFirst aTarget aGate anOperation aSecond aRestarted aReadBack aRefused aBusy |
 	aFirst := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	aFirst host unpackGate: aGate.
@@ -437,7 +466,7 @@ GtLInstallReleaseExamples >> anOperationRunsElsewhereOnlyWhileItsImageHoldsTheLe
 				, anOperation id , '): the lease holder is not known yet'.
 	aSecond noteLeaseHolder: aFirst ids vmSession.
 	self assert: aReadBack state equals: #runningElsewhere.
-	aRefused := aSecond runner submit: (aReadBack undoPlanOn: aRestarted).
+	aRefused := aSecond runner submit: (aReadBack planUndoOn: aRestarted).
 	self
 		assert: aRefused reason
 		equals: aReadBack label , ' still runs in another image (' , anOperation id , ')'.
@@ -446,7 +475,7 @@ GtLInstallReleaseExamples >> anOperationRunsElsewhereOnlyWhileItsImageHoldsTheLe
 		assert: aBusy reason
 		equals: 'only the lease holder runs operations, and ' , aFirst ids vmSession
 				, ' holds the lease'.
-	aSecond noteLease: (GtLLeaseFact holder: aFirst ids vmSession stale: true).
+	aSecond noteLease: (GtLLeaseReading holder: aFirst ids vmSession stale: true).
 	self assert: aReadBack state equals: #interrupted.
 	aSecond noteLeaseHolder: 'vm2'.
 	self assert: aReadBack state equals: #interrupted.
@@ -454,7 +483,7 @@ GtLInstallReleaseExamples >> anOperationRunsElsewhereOnlyWhileItsImageHoldsTheLe
 	aFirst noteLeaseHolder: 'vm2'.
 	aFirst host unpackGate: nil.
 	aGate signal.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: anOperation reason equals: 'this image lost the lease to vm2'.
 	aRestarted journal
@@ -509,7 +538,7 @@ GtLInstallReleaseExamples >> checksAndUndoAreDecidedOnAReadOnlyHost [
 	self
 		should: [ anEnvironment host asReadOnly
 				deleteTree: (GtLLocation root: 'images' path: 'gt-1') ]
-		raise: GtLSideEffectWhilePlanning.
+		raise: GtLReadOnlyHostRefusal.
 	^ anOperation
 ]
 
@@ -543,11 +572,12 @@ GtLInstallReleaseExamples >> installPlanIsDataAndPlanningChangesNothing [
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aPlan := self installPlanOn: aTarget.
 	self
-		assert: aPlan types
+		assert: (aPlan steps collect: [ :each | each action class jsonType ]) asArray
 		equals: #('host.checkDiskSpace' 'installation.download' 'image.checkNoLiveImage' 'installation.unpack' 'launcher.recordInstallation').
 	self assert: anEnvironment host calls isEmpty.
-	self assert: aPlan id equals: 'launcher-vm1-1'.
-	aCopy := GtLPlan fromRecord: (GtLJson read: (GtLJson write: aPlan asRecord)).
+	self assert: aPlan id equals: 'launcher-vm1-t1-1'.
+	aCopy := GtLPlan
+			fromRecord: (GtLCanonicalJson read: (GtLCanonicalJson lineOf: aPlan asRecord)).
 	self assert: aCopy digest equals: aPlan digest.
 	self
 		assert: (aCopy steps collect: [ :each | each action ]) asArray
@@ -568,7 +598,7 @@ GtLInstallReleaseExamples >> installRunsEachStepAfterItsCheckWithItsUndoJournale
 	theNames := (anOperation events collect: [ :each | each name ]) asArray.
 	self
 		assert: theNames
-		equals: #(#started #stepChecked #stepStarted #stepEnded #stepChecked #stepStarted #compensationRecorded #compensated #stepEnded #stepChecked #stepStarted #stepEnded #stepChecked #compensationRecorded #stepStarted #compensationRecorded #compensated #stepEnded #stepChecked #stepStarted #stepEnded #ended).
+		equals: #(#started #stepChecked #stepStarted #stepEnded #stepChecked #stepStarted #undoRecorded #undoEnded #stepEnded #stepChecked #stepStarted #stepEnded #stepChecked #undoRecorded #stepStarted #undoRecorded #undoEnded #stepEnded #stepChecked #stepStarted #stepEnded #ended).
 	aReadBack := aTarget journal operationAt: anOperation id.
 	self assert: aReadBack states equals: anOperation states.
 	self
@@ -576,11 +606,55 @@ GtLInstallReleaseExamples >> installRunsEachStepAfterItsCheckWithItsUndoJournale
 		equals: theNames.
 	self
 		assert: (((((aReadBack events select: [ :each | each name = #stepEnded ]) second data
-				at: 'record') at: 'entries')
+				at: 'trace') at: 'entries')
 				collect: [ :each | each at: 'text' ifAbsent: [ nil ] ])
 				includes: 'verified ' , self archiveSha).
 	self assert: aTarget lastOutcome equals: 'Install v1.1.84 as gt-1 done'.
 	^ aReadBack
+]
+
+{ #category : 'examples - running' }
+GtLInstallReleaseExamples >> theEndOfAnOperationIsOnePromiseSettledOnce [
+	"An operation's end is one GT promise, settled once with its outcome. The whenEnded: blocks given before the end run when it is settled, in the order they were given, in the process that settles it (here the operation's own); one given after runs at once in the caller's process. A block that fails is a problem of the operation and changes neither its outcome nor the blocks after it, and a second settle changes nothing."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 a block given to whenEnded: runs once, however and whenever the operation ends, and one that fails is a problem of the operation'>
+	| anEnvironment aTarget aGate anOperation theTold theProcesses |
+	anEnvironment := self environment
+			scheduler: GtLForkingScheduler new;
+			yourself.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	aGate := self gate.
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleGateAction gate: aGate}).
+	theTold := OrderedCollection new.
+	theProcesses := OrderedCollection new.
+	anOperation
+		whenEnded: [ :each | 
+			theTold add: #first.
+			theProcesses add: Processor activeProcess ];
+		whenEnded: [ :each | 1 / 0 ];
+		whenEnded: [ :each | theTold add: #third ].
+	self assert: anOperation endPromise isPending.
+	self assert: theTold isEmpty.
+	GtLExampleGateAction open: aGate.
+	self assert: (anOperation waitWithin: 3 seconds) isDone.
+	self assert: anOperation endPromise isFulfilled.
+	self assert: theTold asArray equals: #(#first #third).
+	self assert: theProcesses first ~~ Processor activeProcess.
+	self
+		assert: anOperation problems asArray
+		equals: #('a whenEnded: block failed: ZeroDivide').
+	anOperation
+		whenEnded: [ :each | 
+			theTold add: #late.
+			theProcesses add: Processor activeProcess ].
+	self assert: theTold asArray equals: #(#first #third #late).
+	self assert: theProcesses last == Processor activeProcess.
+	anOperation settleEnd.
+	self assert: theTold size equals: 3.
+	self assert: anOperation isDone.
+	^ anOperation
 ]
 
 { #category : 'examples - platform' }

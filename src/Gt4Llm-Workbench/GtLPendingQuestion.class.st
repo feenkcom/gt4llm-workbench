@@ -1,5 +1,5 @@
 "
-I am a question that the agent of a live ACP run, or one of its sub-agents, waits for.
+I am a question that the agent of a live ACP run, or one of its subagents, waits for.
 
 It is a form to fill (as Claude Code's AskUserQuestion asks), with its message and its fields ({{gtClass:GtLQuestionField}}).
 
@@ -35,7 +35,7 @@ GtLPendingQuestion class >> fromDictionary: aDictionary launchId: aLaunchId [
 
 { #category : 'accessing' }
 GtLPendingQuestion >> agentName [
-	"The sub-agent that asks, or nil for the run's own agent."
+	"The subagent that asks, or nil for the run's own agent."
 
 	^ agentName
 ]
@@ -44,12 +44,12 @@ GtLPendingQuestion >> agentName [
 GtLPendingQuestion >> askedBy [
 	^ agentName
 		ifNil: [ 'the agent' ]
-		ifNotNil: [ :aName | 'the sub-agent ' , aName ]
+		ifNotNil: [ :aName | 'the subagent ' , aName ]
 ]
 
 { #category : 'views' }
-GtLPendingQuestion >> elementIn: aPermissionsPage [
-	^ aPermissionsPage questionElementFor: self
+GtLPendingQuestion >> elementIn: aPendingAgentRequestsElement [
+	^ aPendingAgentRequestsElement questionElementFor: self
 ]
 
 { #category : 'accessing' }

@@ -32,15 +32,15 @@ GtLAgentConfigurationContext class >> descriptor: aDescriptor sessionDirectory: 
 ]
 
 { #category : 'instance creation' }
-GtLAgentConfigurationContext class >> run: aStartupRun [
+GtLAgentConfigurationContext class >> run: anAgentImageStartup [
 	"The ports are those the run bound so far: a writer step runs after the services it names."
 
 	^ (self
-		descriptor: aStartupRun descriptor
-		sessionDirectory: aStartupRun sessionDirectory
-		boundPorts: aStartupRun status boundPorts copy
-		vmSessionId: aStartupRun vmSessionId)
-		host: aStartupRun host;
+		descriptor: anAgentImageStartup descriptor
+		sessionDirectory: anAgentImageStartup sessionDirectory
+		boundPorts: anAgentImageStartup status boundPorts copy
+		vmSessionId: anAgentImageStartup vmSessionId)
+		host: anAgentImageStartup host;
 		yourself
 ]
 
@@ -128,7 +128,7 @@ GtLAgentConfigurationContext >> hookRegistryDirectory [
 
 { #category : 'accessing' }
 GtLAgentConfigurationContext >> host [
-	"The host the configuration is written on: the workbench image's, or the agent image's (GtLStartupRun>>host)."
+	"The host the configuration is written on: the workbench image's, or the agent image's (GtLAgentImageStartup>>host)."
 
 	^ host ifNil: [ host := GtLHost current ]
 ]

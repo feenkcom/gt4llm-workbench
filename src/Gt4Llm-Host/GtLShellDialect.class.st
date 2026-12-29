@@ -130,7 +130,7 @@ GtLShellDialect >> registryHookCommandFor: anEventName registry: aRegistryPath [
 
 { #category : 'hooks' }
 GtLShellDialect >> registryHookCommandFromEnvironmentFor: anEventName [
-	"Like registryHookCommandFor:registry:, with the registry of the variable registryVariableName and the launch id of GTL_WORKBENCH_LAUNCH_ID, so that the command text is the same in every agent folder and every workbench; without the registry variable (the agent runs outside the workbench) it reads its input and writes nothing."
+	"As registryHookCommandFor:registry:, with the registry and the launch id read from the environment, so the command text is the same in every agent folder; without the registry variable it reads its input and writes nothing."
 
 	^ self subclassResponsibility
 ]

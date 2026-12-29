@@ -1,8 +1,8 @@
 Extension { #name : 'GtLWorkSessionSpec' }
 
 { #category : '*Gt4Llm-Workbench' }
-GtLWorkSessionSpec >> launchModeOrNoAgent [
-	"My launch mode, or the null object GtLNoAgentLaunchMode when I have none (a descriptor or profile written before profiles without an agent used it)."
+GtLWorkSessionSpec >> runModeOrNoAgent [
+	"My run mode, or the null object GtLNoAgentRunMode when I have none (a profile without an agent)."
 
-	^ launchMode ifNil: [ GtLNoAgentLaunchMode new ]
+	^ self runMode ifNil: [ GtLNoAgentRunMode new ]
 ]

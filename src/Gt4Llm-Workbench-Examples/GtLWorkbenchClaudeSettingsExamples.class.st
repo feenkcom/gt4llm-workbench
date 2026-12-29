@@ -104,17 +104,18 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockNeedsARegion [
 	<gtLRequirement: 'agent-workbench/request-7.1 agent-workbench/request-7.7 Claude Code needs an AWS region for Bedrock: a request without one, neither set nor in an existing agent folder nor in the user settings of the agent''s Claude folder, is refused with what to do, and so is the workbench agent, whose folder then gets no Bedrock settings; a workbench agent folder that turns Bedrock off refuses it too; a missing profile is only a note'>
 	| aWorkbench aRequest aUserSettings aFolder anExisting |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings bedrockAwsRegion: nil.
+	aWorkbench settings at: #bedrockAwsRegion put: nil.
 	aRequest := self requestIn: aWorkbench.
 	self
 		assert: (aRequest validate
 				anySatisfy: [ :each | each text includesSubstring: 'needs an AWS region' ]).
 	self
 		assert: (aRequest notes anySatisfy: [ :each | each includesSubstring: 'no AWS profile' ]).
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8349.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8349.
 	self
-		assert: (aWorkbench workbenchAgent refusalReason includesSubstring: 'needs an AWS region').
+		assert: (aWorkbench workbenchAgent refusalReason
+				includesSubstring: 'needs an AWS region').
 	self
 		assert: (aWorkbench workbenchAgentFolder / '.claude' / 'settings.local.json') exists not.
 	aFolder := self
@@ -125,14 +126,15 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockNeedsARegion [
 	self assert: anExisting validate isEmpty.
 	aUserSettings := (aWorkbench agentHome / '.claude') ensureCreateDirectory
 			/ 'settings.json'.
-	(GtLAtomicFile on: aUserSettings)
-		writeJson: (self env: {'AWS_REGION' -> 'eu-west-1'}).
+	GtLCanonicalJson
+		write: (self env: {'AWS_REGION' -> 'eu-west-1'})
+		toFile: aUserSettings.
 	self assert: aRequest validate isEmpty.
 	self assert: aWorkbench workbenchAgent refusalReason isNil.
-	(GtLAtomicFile
-		on: (aWorkbench workbenchAgentFolder / '.claude') ensureCreateDirectory
-				/ 'settings.local.json')
-		writeJson: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'}).
+	GtLCanonicalJson
+		write: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'})
+		toFile: (aWorkbench workbenchAgentFolder / '.claude') ensureCreateDirectory
+				/ 'settings.local.json'.
 	self
 		assert: (aWorkbench workbenchAgent refusalReason
 				includesSubstring: 'sets env.CLAUDE_CODE_USE_BEDROCK to 0').
@@ -160,7 +162,7 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSessionWithAnotherClaudeFolder [
 		assert: (((self localSettingsOf: aWorkSession) at: 'env') at: 'CLAUDE_CODE_USE_BEDROCK')
 		equals: '1'.
 	self
-		assert: (aWorkSession currentConversation transcriptFile fullName
+		assert: (aWorkSession agent currentConversation transcriptFile fullName
 				beginsWith: aFolderPath , '/projects/').
 	^ aWorkSession
 ]
@@ -171,11 +173,11 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSessionWritesItsSettingsIntoTheAgen
 	<gtLRequirement: 'agent-workbench/request-7.1 agent-workbench/request-7.6 a Bedrock session gets its Bedrock settings in the agent folder''s .claude/settings.local.json (CLAUDE_CODE_USE_BEDROCK, AWS profile and region, model ids, awsAuthRefresh): none of the workbench image''s Bedrock variables is passed (the Environment view names them as read from the folder''s settings), nothing is unset, and Claude''s folder is the account''s ~/.claude with its trust file'>
 	| aWorkbench aWorkSession aJson aSetup |
 	aWorkbench := self bedrockWorkbench.
-	aWorkbench environment inheritedEnvironment
+	aWorkbench system inheritedEnvironment
 		at: 'CLAUDE_CODE_USE_BEDROCK' put: '1';
 		at: 'AWS_REGION' put: 'us-east-1'.
 	self
-		assert: (aWorkbench environment inheritedEnvironment includesKey: 'AWS_PROFILE').
+		assert: (aWorkbench system inheritedEnvironment includesKey: 'AWS_PROFILE').
 	aWorkSession := self create: (self requestIn: aWorkbench).
 	aJson := self localSettingsOf: aWorkSession.
 	self
@@ -218,8 +220,8 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSettingsAreImportedFromAClaudeFolde
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aFolder := aWorkbench layout root fileSystem / 'Claude-8083'.
 	(aFolder / '.claude') ensureCreateDirectory.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'env'
 					put: (OrderedDictionary new
 							at: 'CLAUDE_CODE_USE_BEDROCK' put: '1';
@@ -230,15 +232,17 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSettingsAreImportedFromAClaudeFolde
 							yourself);
 				at: 'awsAuthRefresh' put: 'aws sso login --profile gt-dev';
 				at: 'model' put: 'eu.anthropic.claude-opus-5-5';
-				yourself).
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: (OrderedDictionary new
+				yourself)
+		toFile: aFolder / '.claude' / 'settings.json'.
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'env'
 					put: (OrderedDictionary new
 							at: 'AWS_REGION' put: 'eu-west-1';
 							yourself);
 				at: 'effortLevel' put: 'high';
-				yourself).
+				yourself)
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	self assert: (aWorkbench importBedrockSettingsFrom: aFolder) isNil.
 	self assert: aWorkbench settings bedrockAwsProfile equals: 'gt-dev'.
 	self assert: aWorkbench settings bedrockAwsRegion equals: 'eu-west-1'.
@@ -261,8 +265,9 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSettingsAreImportedFromAClaudeFolde
 	self
 		assert: ((aWorkbench importBedrockSettingsFrom: anEmpty)
 				includesSubstring: 'no Bedrock settings').
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'}).
+	GtLCanonicalJson
+		write: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'})
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	self
 		assert: ((aWorkbench importBedrockSettingsFrom: aFolder)
 				includesSubstring: 'turn Bedrock off').
@@ -278,18 +283,19 @@ GtLWorkbenchClaudeSettingsExamples >> bedrockSettingsCanGoIntoTheProjectFile [
 	aRequest := self requestIn: self bedrockWorkbench.
 	aSetup := aRequest claudeAgentKind setup.
 	self
-		assert: (aRequest bedrockSettingsFile: GtLClaudeSettingsEntry projectFile) lastRefusal isNil.
+		assert: (aRequest bedrockSettingsFile: GtLClaudeSettingsEntry projectFile) lastRefusal
+				isNil.
 	self assert: aRequest validate isEmpty.
 	aWorkSession := self create: aRequest.
-	aJson := (GtLAtomicFile
-			on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-			readJson.
+	aJson := GtLCanonicalJson
+			readFile: aWorkSession agentFolder directory / '.claude' / 'settings.json'.
 	self assert: ((aJson at: 'env') at: 'AWS_PROFILE') equals: 'gt-dev'.
 	self assert: (aJson includesKey: 'hooks').
 	self
 		assert: (aWorkSession agentFolder directory / '.claude' / 'settings.local.json') exists
 				not.
-	self assert: (aRequest bedrockSettingsFile: '.claude/other.json') lastRefusal isNil.
+	self
+		assert: (aRequest bedrockSettingsFile: '.claude/other.json') lastRefusal isNil.
 	self
 		assert: (aRequest validate
 				anySatisfy: [ :each | each text includesSubstring: 'the Bedrock settings go into one of' ]).
@@ -342,10 +348,10 @@ GtLWorkbenchClaudeSettingsExamples >> claudeSettingsViewSaysWhatTheFolderHolds [
 				, (aWorkSession spec agentKind installedHookEvents
 						collect: [ :each | 'hooks.' , each , ' (list)' ]) asSet.
 	aFile := aWorkSession agentFolder directory / '.claude' / 'settings.local.json'.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	(aJson at: 'env') at: 'AWS_REGION' put: 'us-east-1'.
 	(aJson at: 'env') removeKey: 'AWS_PROFILE'.
-	(GtLAtomicFile on: aFile) writeJson: aJson.
+	GtLCanonicalJson write: aJson toFile: aFile.
 	theStates := self statesOf: aWorkSession.
 	self
 		assert: (theStates at: 'env.AWS_REGION')
@@ -359,24 +365,23 @@ GtLWorkbenchClaudeSettingsExamples >> claudeSettingsViewSaysWhatTheFolderHolds [
 		assert: (aPlan steps anySatisfy: [ :each | each label = 'Rewrite in the agent image' ]).
 	anAction confirm: aPlan.
 	self assert: aPlan isDone description: [ aPlan summary ].
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	self assert: ((aJson at: 'env') at: 'AWS_PROFILE') equals: 'gt-dev'.
 	self assert: ((aJson at: 'env') at: 'AWS_REGION') equals: 'us-east-1'.
-	(GtLAtomicFile
-		on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-		writeJson: ((GtLAtomicFile
-				on: aWorkSession agentFolder directory / '.claude' / 'settings.json')
-				readJson
+	GtLCanonicalJson
+		write: ((GtLCanonicalJson
+				readFile: aWorkSession agentFolder directory / '.claude' / 'settings.json')
 				at: 'env'
 					put: (OrderedDictionary new
 							at: 'AWS_PROFILE' put: 'team';
 							yourself);
-				yourself).
+				yourself)
+		toFile: aWorkSession agentFolder directory / '.claude' / 'settings.json'.
 	aPlan := (GtLWorkbenchExamples new refreshActionOf: aWorkSession) plan.
 	anAction confirm: aPlan.
 	self assert: aPlan isDone description: [ aPlan summary ].
 	self
-		assert: (((GtLAtomicFile on: aFile) readJson at: 'env') includesKey: 'AWS_PROFILE') not.
+		assert: (((GtLCanonicalJson readFile: aFile) at: 'env') includesKey: 'AWS_PROFILE') not.
 	self
 		assert: ((self statesOf: aWorkSession) at: 'env.AWS_PROFILE')
 		equals: 'kept: the folder sets team in settings.json'.
@@ -435,8 +440,9 @@ GtLWorkbenchClaudeSettingsExamples >> existingFolderKeepsItsOwnValuesAndLosesOnl
 					at: 'effortLevel' put: 'high';
 					yourself)
 			in: aWorkbench.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-		writeJson: (self env: {'AWS_PROFILE' -> 'team'}).
+	GtLCanonicalJson
+		write: (self env: {'AWS_PROFILE' -> 'team'})
+		toFile: aFolder / '.claude' / 'settings.json'.
 	aRequest := self requestIn: aWorkbench.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	self assert: aRequest validate isEmpty.
@@ -452,14 +458,15 @@ GtLWorkbenchClaudeSettingsExamples >> existingFolderKeepsItsOwnValuesAndLosesOnl
 		assert: ((self statesOf: aWorkSession) at: 'env.AWS_PROFILE')
 		equals: 'kept: the folder sets team in settings.json'.
 	(aJson at: 'env') at: 'AWS_REGION' put: 'eu-west-1'.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: aJson.
+	GtLCanonicalJson
+		write: aJson
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	self assert: aWorkSession stopAgent isDone.
 	self assert: aWorkSession stopImage isDone.
 	aDelete := aWorkSession delete.
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self
-		assert: (GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json') readJson
+		assert: (GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.local.json')
 		equals: (OrderedDictionary new
 				at: 'effortLevel' put: 'high';
 				at: 'env'
@@ -494,15 +501,16 @@ GtLWorkbenchClaudeSettingsExamples >> folderSettingsSayTheStateOfEachKey [
 			from: 'example'.
 	self assert: (aFolder stateOfSettingsEntry: aProfile) equals: 'not written yet'.
 	self assert: (aFolder manifest includesKey: 'settingsKeys') not.
-	(GtLAtomicFile
-		on: (aFolder directory / '.claude') ensureCreateDirectory / 'settings.json')
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'env'
 					put: (OrderedDictionary new
 							at: 'AWS_REGION' put: 'eu-central-1';
 							yourself);
 				at: 'model' put: 'sonnet';
-				yourself).
+				yourself)
+		toFile: (aFolder directory / '.claude') ensureCreateDirectory
+				/ 'settings.json'.
 	aFolder
 		writeSettingsEntries: {aProfile.
 				aRegion.
@@ -526,15 +534,16 @@ GtLWorkbenchClaudeSettingsExamples >> folderSettingsSayTheStateOfEachKey [
 		equals: 'written by the workbench for another configuration'.
 	aSettings := aFolder claudeSettings.
 	self assert: (aSettings decisionFor: aModel) equals: #keep.
-	(GtLAtomicFile on: aFolder directory / '.claude' / 'settings.json')
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'env'
 					put: (OrderedDictionary new
 							at: 'AWS_REGION' put: 'eu-central-1';
 							at: 'AWS_PROFILE' put: 'team';
 							yourself);
 				at: 'model' put: 'sonnet';
-				yourself).
+				yourself)
+		toFile: aFolder directory / '.claude' / 'settings.json'.
 	self
 		assert: (aFolder stateOfSettingsEntry: aProfile)
 		equals: 'the workbench''s value still wins over team in settings.json: Refresh configuration removes it'.
@@ -562,11 +571,13 @@ GtLWorkbenchClaudeSettingsExamples >> folderThatContradictsTheProviderIsRefused 
 	aRequest := self requestIn: aWorkbench.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	self assert: aRequest validate isEmpty.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> 'true'}).
+	GtLCanonicalJson
+		write: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> 'true'})
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	self assert: aRequest validate isEmpty.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'}).
+	GtLCanonicalJson
+		write: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '0'})
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	theProblems := aRequest validate collect: [ :each | each text ].
 	self
 		assert: (theProblems
@@ -597,8 +608,9 @@ GtLWorkbenchClaudeSettingsExamples >> folderWithLocalSettings: aDictionary in: a
 	| aFolder |
 	aFolder := aWorkbench layout root fileSystem / 'projects' / 'my-agent'.
 	(aFolder / '.claude') ensureCreateDirectory.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.local.json')
-		writeJson: aDictionary.
+	GtLCanonicalJson
+		write: aDictionary
+		toFile: aFolder / '.claude' / 'settings.local.json'.
 	^ aFolder
 ]
 
@@ -710,11 +722,12 @@ GtLWorkbenchClaudeSettingsExamples >> formMakesItsBedrockValuesTheWorkbenchSetti
 		equals: 'gt-other'.
 	aFolder := aWorkbench layout root fileSystem / 'Claude-bedrock'.
 	(aFolder / '.claude') ensureCreateDirectory.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-		writeJson: (self
+	GtLCanonicalJson
+		write: (self
 				env: {'CLAUDE_CODE_USE_BEDROCK' -> '1'.
 						'AWS_PROFILE' -> 'gt-imported'.
-						'AWS_REGION' -> 'eu-north-1'}).
+						'AWS_REGION' -> 'eu-north-1'})
+		toFile: aFolder / '.claude' / 'settings.json'.
 	self
 		type: aFolder fullName
 		into: #'claude-bedrock-import-path'
@@ -839,21 +852,23 @@ GtLWorkbenchClaudeSettingsExamples >> imageSourceValueIsShownWithItsChoice [
 	aScripter := aForms scripterOnFormOf: aRequest.
 	aForm := (aScripter element query // GtLWorkSessionRequestElement) anyOne.
 	self assert: aRequest draftSpec imageSource formChoice equals: #profile.
-	self assert: (aForm imageCaptionText beginsWith: 'The profile''s image: ').
+	self
+		assert: (aForm imageField imageCaptionText beginsWith: 'The profile''s image: ').
 	self assert: (aForms isShown: #imageValue in: aScripter) not.
 	aForms click: #release in: aScripter.
 	self assert: (aForms isShown: #imageSourcePane in: aScripter).
-	self assert: aForm imageCaptionText equals: 'GT release: Release tag'.
-	self assert: aForm imageText equals: 'v1.1.721'.
+	self
+		assert: aForm imageField imageCaptionText
+		equals: 'GT release: Release tag'.
+	self assert: aForm imageField imageText equals: 'v1.1.721'.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
 
 { #category : 'fixtures' }
 GtLWorkbenchClaudeSettingsExamples >> localSettingsOf: aWorkSession [
-	^ (GtLAtomicFile
-		on: aWorkSession agentFolder directory / '.claude' / 'settings.local.json')
-		readJson
+	^ GtLCanonicalJson
+		readFile: aWorkSession agentFolder directory / '.claude' / 'settings.local.json'
 ]
 
 { #category : 'examples' }
@@ -878,9 +893,10 @@ GtLWorkbenchClaudeSettingsExamples >> modelIdsFollowTheRegion [
 		equals: 'global.anthropic.claude-opus-5-5'.
 	self assert: (GtLBedrockClaudeSetup modelIdsForRegion: nil) isEmpty.
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings bedrockAwsRegion: 'us-east-2'.
+	aWorkbench settings at: #bedrockAwsRegion put: 'us-east-2'.
 	aWorkbench settings
-		bedrockModelIds: (Dictionary new
+		at: #bedrockModelIds
+		put: (Dictionary new
 				at: 'opus' put: 'arn:aws:bedrock:opus';
 				yourself).
 	aSetup := aWorkbench bedrockSetup.
@@ -910,8 +926,9 @@ GtLWorkbenchClaudeSettingsExamples >> noneLeavesTheProviderToTheFoldersSettings 
 	| aWorkbench aFolder aRequest aWorkSession |
 	aWorkbench := self bedrockWorkbench.
 	aFolder := self folderWithLocalSettings: OrderedDictionary new in: aWorkbench.
-	(GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-		writeJson: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '1'}).
+	GtLCanonicalJson
+		write: (self env: {'CLAUDE_CODE_USE_BEDROCK' -> '1'})
+		toFile: aFolder / '.claude' / 'settings.json'.
 	aRequest := self requestIn: aWorkbench.
 	aRequest useExistingAgentFolder: aFolder fullName.
 	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
@@ -984,7 +1001,7 @@ GtLWorkbenchClaudeSettingsExamples >> workbenchAgentFolderGetsTheBedrockSettings
 	aWorkbench := self bedrockWorkbench.
 	aFolder := aWorkbench workbenchAgent prepareFolderForMcpPort: 8399.
 	aFile := aFolder directory / '.claude' / 'settings.local.json'.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	anEnvironment := aJson at: 'env'.
 	self assert: (anEnvironment at: 'AWS_PROFILE') equals: 'gt-dev'.
 	self
@@ -992,17 +1009,17 @@ GtLWorkbenchClaudeSettingsExamples >> workbenchAgentFolderGetsTheBedrockSettings
 		equals: 'eu.anthropic.claude-sonnet-5-5'.
 	anEnvironment at: 'AWS_REGION' put: 'us-east-1'.
 	aJson removeKey: 'awsAuthRefresh'.
-	(GtLAtomicFile on: aFile) writeJson: aJson.
+	GtLCanonicalJson write: aJson toFile: aFile.
 	self
 		assert: (aWorkbench changeSettingAt: #bedrockAwsProfile to: 'gt-prod') isNil.
 	self
 		assert: (aWorkbench
 				changeSettingAt: #bedrockModelIds
 				to: 'opus=eu.anthropic.claude-opus-5-5') isNil.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService startOnPort: 8399.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
+	aWorkbench workbenchMcpToolsService startOnPort: 8399.
 	aWorkbench workbenchAgent open.
-	aJson := (GtLAtomicFile on: aFile) readJson.
+	aJson := GtLCanonicalJson readFile: aFile.
 	anEnvironment := aJson at: 'env'.
 	self assert: (anEnvironment at: 'AWS_PROFILE') equals: 'gt-prod'.
 	self
@@ -1020,15 +1037,13 @@ GtLWorkbenchClaudeSettingsExamples >> workbenchBedrockSettingsAreWhereNewSession
 	<gtLRequirement: 'agent-workbench/request-7.7 the workbench''s Bedrock settings (AWS profile, region, model ids, login refresh) are one setup kept in settings.json and read back by the next workbench image; every new Bedrock setup of a request starts from them; edits are refused with the reason for a text that is not family=id pairs, an unknown family, setup choice or setting, or a read-only workbench image; one family''s id can be edited alone'>
 	| aWorkbench aJson aSecond aRequest aSetup |
 	aWorkbench := self bedrockWorkbench.
-	aJson := (GtLAtomicFile on: aWorkbench layout settingsFile) readJson.
+	aJson := GtLCanonicalJson readFile: aWorkbench layout settingsFile.
 	self assert: (aJson at: 'bedrockAwsProfile') equals: 'gt-dev'.
 	self
 		assert: ((aJson at: 'bedrockModelIds') at: 'opus')
 		equals: 'eu.anthropic.claude-opus-5-5'.
 	self assert: aWorkbench lease acquire.
-	aSecond := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aSecond := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	self
 		assert: aSecond bedrockSetup asSpecDictionary
 		equals: aWorkbench bedrockSetup asSpecDictionary.
@@ -1062,7 +1077,8 @@ GtLWorkbenchClaudeSettingsExamples >> workbenchBedrockSettingsAreWhereNewSession
 	self assert: aRequest claudeAgentKind setup modelIds size equals: 4.
 	self assert: (aRequest importBedrockSettingsFrom: '  ') notNil.
 	self
-		assert: (aRequest bedrockModelId: 'eu.anthropic.claude-haiku-5-5' for: 'haiku') lastRefusal isNil.
+		assert: (aRequest bedrockModelId: 'eu.anthropic.claude-haiku-5-5' for: 'haiku')
+				lastRefusal isNil.
 	self assert: (aRequest bedrockModelId: nil for: 'sonnet') lastRefusal isNil.
 	self
 		assert: aRequest claudeAgentKind setup modelIds keys asArray
@@ -1081,7 +1097,7 @@ GtLWorkbenchClaudeSettingsExamples >> workbenchWithAwsConfiguration [
 
 	| aWorkbench |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings bedrockAwsRegion: nil.
+	aWorkbench settings at: #bedrockAwsRegion put: nil.
 	(aWorkbench agentHome / '.aws') ensureCreateDirectory / 'config'
 		writeStreamDo: [ :aStream | aStream nextPutAll: self awsConfigurationText ].
 	^ aWorkbench

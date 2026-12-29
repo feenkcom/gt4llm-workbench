@@ -18,7 +18,7 @@ GtLExampleFailAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLExampleFailAction class >> parameters [
-	^ {GtLParameter named: #reason kind: #string}
+	^ {GtLActionParameter named: #reason kind: #string}
 ]
 
 { #category : 'instance creation' }
@@ -27,6 +27,6 @@ GtLExampleFailAction class >> reason: aString [
 ]
 
 { #category : 'running' }
-GtLExampleFailAction >> performIn: aStep [
-	aStep failWith: (self at: #reason)
+GtLExampleFailAction >> performIn: aContext [
+	aContext failWith: (self at: #reason)
 ]

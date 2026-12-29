@@ -1,13 +1,13 @@
 "
 I am what an agent image knows about its own work session: its title, id, folders, bound ports, agent and startup state.
 
-I read it all from the image's {{gtClass:GtLStartupRun}}: its descriptor and the status the image wrote. {{gtClass:GtLWorldMarking}} shows me in the dropdown of the label on the top bar of the image's worlds, with the actions that make sense inside the agent image: my methods marked {{gtPragma:gtAgentImageAction}} ({{gtMethod:GtLAgentImageInfo>>#imageActions}}), which open the session folder or the agent folder, copy the id, or inspect me or the startup run in a window of their own.
+I read it all from the image's {{gtClass:GtLAgentImageStartup}}: its descriptor and the status the image wrote. {{gtClass:GtLWorldMarking}} shows me in the dropdown of the label on the top bar of the image's worlds, with the actions that make sense inside the agent image: my methods marked {{gtPragma:gtAgentImageAction}} ({{gtMethod:GtLAgentImageInfo>>#imageActions}}), which open the session folder or the agent folder, copy the id, or inspect me or the startup in a window of their own.
 "
 Class {
 	#name : 'GtLAgentImageInfo',
 	#superclass : 'Object',
 	#instVars : [
-		'startupRun'
+		'agentImageStartup'
 	],
 	#category : 'Gt4Llm-Workbench-AgentImage-Image',
 	#package : 'Gt4Llm-Workbench-AgentImage',
@@ -15,13 +15,18 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLAgentImageInfo class >> startupRun: aStartupRun [
-	^ self new setStartupRun: aStartupRun
+GtLAgentImageInfo class >> agentImageStartup: anAgentImageStartup [
+	^ self new setAgentImageStartup: anAgentImageStartup
 ]
 
 { #category : 'accessing' }
 GtLAgentImageInfo >> agentFolder [
 	^ self descriptor spec agentFolder ifNotNil: [ :aPath | aPath asFileReference ]
+]
+
+{ #category : 'accessing' }
+GtLAgentImageInfo >> agentImageStartup [
+	^ agentImageStartup
 ]
 
 { #category : 'accessing' }
@@ -35,12 +40,12 @@ GtLAgentImageInfo >> agentText [
 
 { #category : 'accessing' }
 GtLAgentImageInfo >> descriptor [
-	^ startupRun descriptor
+	^ agentImageStartup descriptor
 ]
 
 { #category : 'accessing' }
 GtLAgentImageInfo >> directory [
-	^ startupRun sessionDirectory
+	^ agentImageStartup sessionDirectory
 ]
 
 { #category : 'actions' }
@@ -88,7 +93,7 @@ GtLAgentImageInfo >> gtInspectServicesActionFor: anAction [
 		icon: BrGlamorousVectorIcons inspect;
 		id: #'agent-image-inspect-startup';
 		priority: 4;
-		action: [ :aButton | self open: startupRun from: aButton ]
+		action: [ :aButton | self open: agentImageStartup from: aButton ]
 ]
 
 { #category : 'actions' }
@@ -135,7 +140,7 @@ GtLAgentImageInfo >> open: anObject from: anElement [
 { #category : 'accessing' }
 GtLAgentImageInfo >> portsText [
 	| thePorts |
-	thePorts := startupRun status boundPorts associations
+	thePorts := agentImageStartup status boundPorts associations
 			sorted: [ :a :b | a value <= b value ].
 	thePorts ifEmpty: [ ^ 'none bound yet' ].
 	^ ', '
@@ -167,18 +172,13 @@ GtLAgentImageInfo >> sessionId [
 ]
 
 { #category : 'initialization' }
-GtLAgentImageInfo >> setStartupRun: aStartupRun [
-	startupRun := aStartupRun
-]
-
-{ #category : 'accessing' }
-GtLAgentImageInfo >> startupRun [
-	^ startupRun
+GtLAgentImageInfo >> setAgentImageStartup: anAgentImageStartup [
+	agentImageStartup := anAgentImageStartup
 ]
 
 { #category : 'accessing' }
 GtLAgentImageInfo >> stateText [
-	^ startupRun status state asString
+	^ agentImageStartup status state asString
 ]
 
 { #category : 'accessing' }

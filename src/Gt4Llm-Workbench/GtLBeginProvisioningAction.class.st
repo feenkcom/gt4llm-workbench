@@ -27,6 +27,6 @@ GtLBeginProvisioningAction >> label [
 ]
 
 { #category : 'running' }
-GtLBeginProvisioningAction >> performIn: aStep [
-	^ (self workSessionIn: aStep) beginProvisioning: aStep
+GtLBeginProvisioningAction >> performIn: aContext [
+	^ (self workSessionIn: aContext) beginProvisioning: aContext
 ]

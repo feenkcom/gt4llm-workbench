@@ -22,21 +22,18 @@ GtLCreateFolderAction class >> outputs [
 ]
 
 { #category : 'running' }
-GtLCreateFolderAction >> checkIn: aStep [
+GtLCreateFolderAction >> checkIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	^ aWorkSession isPersisted
-		ifTrue: [ GtLCheck
-				satisfied: 'the work session has its folder ' , aWorkSession directory basename , ' with its session.json'
+		ifTrue: [ GtLCheckResult
+				satisfied: 'the work session has its folder ' , aWorkSession directory basename
+						, ' with its session.json'
 				outputs: (Dictionary new
 						at: 'workSession' put: aWorkSession id;
 						yourself) ]
-		ifFalse: [ GtLCheck needed: 'the work session has no folder with a session.json yet' ]
-]
-
-{ #category : 'running' }
-GtLCreateFolderAction >> compensationIn: aStep [
-	^ GtLRemoveCreatedFolderAction new
+		ifFalse: [ GtLCheckResult
+				needed: 'the work session has no folder with a session.json yet' ]
 ]
 
 { #category : 'accessing' }
@@ -50,9 +47,14 @@ GtLCreateFolderAction >> label [
 ]
 
 { #category : 'running' }
-GtLCreateFolderAction >> performIn: aStep [
+GtLCreateFolderAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
-	aWorkSession createFolderIn: aStep.
-	aStep output: 'workSession' put: aWorkSession id
+	aWorkSession := self workSessionIn: aContext.
+	aWorkSession createFolderIn: aContext.
+	aContext output: 'workSession' put: aWorkSession id
+]
+
+{ #category : 'running' }
+GtLCreateFolderAction >> undoActionIn: aContext [
+	^ GtLRemoveCreatedFolderAction new
 ]

@@ -1,7 +1,7 @@
 "
 I am the Details expander of the work session header ({{gtClass:GtLWorkSessionHeaderElement}}): what a user looks up now and then.
 
-Collapsed, I am one line with what the title row does not say: the row problems, what the agent does now, and the state's reason when the header hid it because it did not fit ({{gtMethod:GtLWorkSessionDetailsExpander>>#reasonHiddenInHeader:}}), each said once. Expanded, I have one row each for Image, Agent, Now, Ports, Installation, Agent folder, Conversation and Session folder, with a dash for an empty value; a click on a row opens its object. The header updates me on each change of the work session.
+Collapsed, I am one line with what the title row does not say: the problem notes of the work session, what the agent does now, and the state's reason when the header hid it because it did not fit ({{gtMethod:GtLWorkSessionDetailsExpander>>#reasonHiddenInHeader:}}), each said once. Expanded, I have one row each for Image, Agent, Now, Ports, Installation, Agent folder, Conversation and Session folder, with a dash for an empty value; a click on a row opens its object. The header updates me on each change of the work session.
 "
 Class {
 	#name : 'GtLWorkSessionDetailsExpander',
@@ -60,8 +60,8 @@ GtLWorkSessionDetailsExpander >> detailRowsFor: aStatus [
 			value: [ workSession agentFolder ].
 		aRow
 			value: 'Conversation'
-			value: workSession currentConversation printString
-			value: [ workSession currentConversation ].
+			value: workSession agent currentConversation printString
+			value: [ workSession agent currentConversation ].
 		aRow
 			value: 'Session folder'
 			value: (workSession directory
@@ -83,7 +83,7 @@ GtLWorkSessionDetailsExpander >> initialize [
 			id: #'header-details-summary';
 			aptitude: (BrGlamorousLabelAptitude new
 					fontSize: 12;
-					foreground: Color darkGray);
+					foreground: GtLTextStyles detailColor);
 			hMatchParent;
 			text: ''.
 	rowsPane := BrVerticalPane new
@@ -111,7 +111,7 @@ GtLWorkSessionDetailsExpander >> installationText [
 	theParts := OrderedCollection new.
 	workSession installation
 		ifNotNil: [ :anInstallation | theParts add: anInstallation printString ].
-	workSession imageProcess
+	workSession imageController imageProcess
 		ifNotNil: [ :aProcess | theParts add: aProcess printString ].
 	^ theParts ifEmpty: [ 'no installation' ] ifNotEmpty: [ ' · ' join: theParts ]
 ]
@@ -125,9 +125,7 @@ GtLWorkSessionDetailsExpander >> newRowFor: anOverviewRow [
 			id: ('header-detail-' , anOverviewRow label asLowercase asCamelCase) asSymbol;
 			padding: (BlInsets top: 1 bottom: 1);
 			addChildren: {BrLabel new
-						aptitude: (BrGlamorousLabelAptitude new
-								fontSize: 12;
-								foreground: Color gray);
+						aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 12);
 						hExact: 110;
 						text: anOverviewRow label.
 					BrLabel new
@@ -164,17 +162,17 @@ GtLWorkSessionDetailsExpander >> summaryText [
 
 { #category : 'updating' }
 GtLWorkSessionDetailsExpander >> update [
-	"The state and its reason are in the header's title row; the collapsed line adds the reason when the header hides it (reasonHiddenInHeader:), the row problems and what the agent does now, each once and unless the header's reason says it already (GtLGlanceStatus>>#textBesideReason:: the running tool), or else names what the rows show."
+	"The state and its reason are in the header's title row; the collapsed line adds the reason when the header hides it (reasonHiddenInHeader:), the problem notes and what the agent does now, each once and unless the header's reason says it already (GtLStatusBadge>>#textBesideReason:: the running tool), or else names what the rows show."
 
-	| aStatus aGlanceStatus theParts |
+	| aStatus aStatusBadge theParts |
 	aStatus := workSession status.
-	aGlanceStatus := workSession glanceStatus.
+	aStatusBadge := workSession statusBadge.
 	theParts := OrderedCollection new.
 	hiddenReason ifNotNil: [ theParts add: hiddenReason ].
-	(aStatus rowProblems asArray copyWith: workSession nowText)
+	(aStatus problemNotes asArray copyWith: workSession chat nowText)
 		do: [ :each | 
 			| aPart |
-			aPart := aGlanceStatus textBesideReason: each.
+			aPart := aStatusBadge textBesideReason: each.
 			(aPart isEmpty or: [ theParts includes: aPart ])
 				ifFalse: [ theParts add: aPart ] ].
 	summaryLabel

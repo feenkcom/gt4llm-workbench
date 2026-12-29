@@ -93,7 +93,7 @@ GtLCopyInstallationImageSource >> agentImageCodeIn: aWorkbench [
 
 	self copiesThisWorkbenchImage ifFalse: [ ^ super agentImageCodeIn: aWorkbench ].
 	^ GtLAgentImageCode
-		version: GtLStartupRun codeVersion
+		version: GtLAgentImageStartup codeVersion
 		origin: 'a copy of this workbench image, as last saved'
 ]
 
@@ -151,8 +151,8 @@ GtLCopyInstallationImageSource >> formText [
 GtLCopyInstallationImageSource >> freshRunningImageProblemIn: aSourceDirectory for: aWorkSession [
 	^ self
 		freshRunningImageProblemIn: aSourceDirectory
-		with: aWorkSession environment host processes
-		exceptPid: aWorkSession environment host processes currentProcessId
+		with: aWorkSession system host processes
+		exceptPid: aWorkSession system host processes currentProcessId
 ]
 
 { #category : 'provisioning' }
@@ -208,10 +208,10 @@ GtLCopyInstallationImageSource >> label [
 ]
 
 { #category : 'provisioning' }
-GtLCopyInstallationImageSource >> link: theEntries for: aWorkSession step: aStep [
+GtLCopyInstallationImageSource >> link: theEntries for: aWorkSession step: aContext [
 	| aLinkMaker aTarget theLinked thePerFile aFileCount |
 	aLinkMaker := GtLLinkMaker new.
-	aTarget := (aWorkSession installationIn: aStep) directory.
+	aTarget := (aWorkSession installationIn: aContext) directory.
 	theLinked := theEntries select: [ :each | each isLinked ].
 	thePerFile := theEntries select: [ :each | each isLinkedPerFile ].
 	theLinked
@@ -228,11 +228,11 @@ GtLCopyInstallationImageSource >> link: theEntries for: aWorkSession step: aStep
 							linkFilesOf: each
 							into: aTarget
 							for: aWorkSession) ].
-	aStep
+	aContext
 		progress: theLinked size + thePerFile size
 		of: theLinked size + thePerFile size
 		unit: #entries.
-	aStep
+	aContext
 		message: theLinked size printString , ' linked, ' , aFileCount printString
 				, ' files linked one by one'
 ]
@@ -273,17 +273,17 @@ GtLCopyInstallationImageSource >> plan: aCopyPlan [
 ]
 
 { #category : 'provisioning' }
-GtLCopyInstallationImageSource >> planCopyFor: aWorkSession step: aStep [
+GtLCopyInstallationImageSource >> planCopyFor: aWorkSession step: aContext [
 	"Fresh precondition: the source has no running image now, and the target starts empty (a retry or refresh replaces a partial copy). In a Refresh or Update the parts it keeps from the image it replaces are not copied."
 
 	| aSource theKept theEntries |
 	aSource := self sourceDirectoryFor: aWorkSession.
 	(self freshRunningImageProblemIn: aSource for: aWorkSession)
 		ifNotNil: [ :aProblem | self error: aProblem ].
-	aStep host deleteTree: (aWorkSession installationIn: aStep) directory.
-	theKept := self pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession.
+	aContext host deleteTree: (aWorkSession installationIn: aContext) directory.
+	theKept := self pathsKeptFromTheImageReplacedBy: aContext of: aWorkSession.
 	theEntries := plan entriesFrom: aSource leavingOut: theKept.
-	aStep
+	aContext
 		message: (theEntries select: [ :each | each isCopied ]) size printString , ' copied, '
 				, (theEntries select: [ :each | each isLinked ]) size printString
 				, ' linked, '
@@ -329,19 +329,19 @@ GtLCopyInstallationImageSource >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'provisioning' }
-GtLCopyInstallationImageSource >> recordVersionOf: aWorkSession step: aStep [
+GtLCopyInstallationImageSource >> recordVersionOf: aWorkSession step: aContext [
 	"In a Refresh or Update the copy left out the parts it keeps from the image it replaces (pathsKeptFromTheImageReplacedBy:of:): the version reads them in that image, where they are until the swap moves them in."
 
 	| anInstallation theKept aVersion |
-	anInstallation := aWorkSession installationIn: aStep.
-	theKept := self pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession.
+	anInstallation := aWorkSession installationIn: aContext.
+	theKept := self pathsKeptFromTheImageReplacedBy: aContext of: aWorkSession.
 	aVersion := GtLInstallationVersion of: anInstallation directory.
 	theKept
 		ifNotEmpty: [ aVersion readKept: theKept from: aWorkSession installation directory ].
 	anInstallation
 		version: (aVersion versionWith: nil);
 		commit: aVersion commit.
-	aStep message: 'copy of ' , path , ': ' , aVersion summary
+	aContext message: 'copy of ' , path , ': ' , aVersion summary
 ]
 
 { #category : 'validation' }
@@ -367,13 +367,13 @@ GtLCopyInstallationImageSource >> runningImageProblemIn: aSourceDirectory of: aW
 		detect: [ :each | 
 			each installation notNil
 				and: [ each installation directory = aSourceDirectory
-						and: [ each facts notNil and: [ each facts imageAlive ] ] ] ]
+						and: [ each latestProbe notNil and: [ each latestProbe imageAlive ] ] ] ]
 		ifNone: [ nil ])
 		ifNotNil: [ :aWorkSession | 
 			^ 'the image of ' , aWorkSession name , ' runs from '
 				, aSourceDirectory fullName , ': stop it, then copy' ].
 	((aWorkbench monitor imagesRunningFrom: aSourceDirectory) ifNil: [ #() ])
-		reject: [ :each | each value pid = aWorkbench environment host processes currentProcessId ]
+		reject: [ :each | each value pid = aWorkbench system host processes currentProcessId ]
 		thenDo: [ :aClaim | 
 			^ 'an image runs from ' , aSourceDirectory fullName , ': '
 				, aClaim value printString , ' (from ' , aClaim key

@@ -24,7 +24,7 @@ GtLWorkbenchDownloadExamples >> aCancelledDownloadLeavesNoPartFile [
 	<gtLRequirement: 'agent-workbench/rule-15 agent-workbench/client-3.8 a download cancelled once its part file was written leaves neither the part file nor the lock: the release cache holds only the published checksum'>
 	| aWorkbench anOperation aZip |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes downloadProgram
+	aWorkbench system host processes downloadProgram
 		checksumBehavior: #cancelledInTheDownload.
 	anOperation := self releaseCreateIn: aWorkbench.
 	self assert: anOperation summary equals: 'Create cancelled'.
@@ -42,8 +42,7 @@ GtLWorkbenchDownloadExamples >> aChecksumThatIsNotPublishedIsAWarning [
 	<gtLRequirement: 'agent-workbench/rule-15 a release whose checksum is not published is downloaded with a warning, and the cache reuses it'>
 	| aWorkbench anOperation aStep aSecond |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes downloadProgram
-		checksumBehavior: #missing.
+	aWorkbench system host processes downloadProgram checksumBehavior: #missing.
 	anOperation := self releaseCreateIn: aWorkbench.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aStep := anOperation steps
@@ -63,8 +62,7 @@ GtLWorkbenchDownloadExamples >> cancelWhileVerifyingIsACancelNotAWarning [
 	<gtLRequirement: 'agent-workbench/client-3.8 agent-workbench/rule-15 GtLOperationCancelled is an Error; a checksum that is not published is a warning, a cancel while its checksum is fetched cancels the operation'>
 	| aWorkbench anOperation aStep |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes downloadProgram
-		checksumBehavior: #cancelled.
+	aWorkbench system host processes downloadProgram checksumBehavior: #cancelled.
 	anOperation := self releaseCreateIn: aWorkbench.
 	self assert: anOperation summary equals: 'Create cancelled'.
 	aStep := anOperation steps
@@ -81,7 +79,7 @@ GtLWorkbenchDownloadExamples >> checksumMismatchLeavesNoFile [
 	<gtLRequirement: 'agent-workbench/rule-15 agent-workbench/request-1.11 the download is verified as its part file and only then renamed; a mismatch deletes the part file and nothing ever had the final name'>
 	| aWorkbench aZip anOperation |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes downloadProgram checksumBehavior: #wrong.
+	aWorkbench system host processes downloadProgram checksumBehavior: #wrong.
 	anOperation := self releaseCreateIn: aWorkbench.
 	self assert: anOperation isFailed.
 	self
@@ -102,7 +100,7 @@ GtLWorkbenchDownloadExamples >> downloadLockOfTheLeaseHolderIsWaitedFor [
 	self assert: aWorkbench lease acquire.
 	aZip := self zipIn: aWorkbench.
 	aZip parent ensureCreateDirectory.
-	(GtLOwnedLock on: aZip parent / (aZip basename , '.lock'))
+	(GtLLockFile on: aZip parent / (aZip basename , '.lock'))
 		createWith: (OrderedDictionary new
 				at: 'holderId' put: aWorkbench lease holderId;
 				at: 'token' put: 'the other create';
@@ -110,7 +108,7 @@ GtLWorkbenchDownloadExamples >> downloadLockOfTheLeaseHolderIsWaitedFor [
 	anOperation := self releaseCreateIn: aWorkbench.
 	self assert: anOperation isFailed.
 	self assert: (anOperation reason includesSubstring: 'did not finish').
-	self assert: aWorkbench environment host processes downloadProgram urls isEmpty.
+	self assert: aWorkbench system host processes downloadProgram urls isEmpty.
 	self assert: (aZip parent / (aZip basename , '.lock')) exists.
 	^ anOperation
 ]
@@ -134,7 +132,7 @@ GtLWorkbenchDownloadExamples >> staleDownloadLockIsTakenOver [
 	self assert: aWorkbench lease acquire.
 	aZip := self zipIn: aWorkbench.
 	aZip parent ensureCreateDirectory.
-	(GtLOwnedLock on: aZip parent / (aZip basename , '.lock'))
+	(GtLLockFile on: aZip parent / (aZip basename , '.lock'))
 		createWith: (OrderedDictionary new
 				at: 'vmSessionId' put: 'a workbench image that died';
 				at: 'pid' put: 999999;
@@ -146,7 +144,7 @@ GtLWorkbenchDownloadExamples >> staleDownloadLockIsTakenOver [
 	self assert: aZip exists.
 	self assert: (aZip parent / (aZip basename , '.lock')) exists not.
 	self
-		assert: aWorkbench environment host processes downloadProgram urls size
+		assert: aWorkbench system host processes downloadProgram urls size
 		equals: 2.
 	^ anOperation
 ]

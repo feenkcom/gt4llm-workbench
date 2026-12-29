@@ -1,7 +1,7 @@
 "
 I am the files service of Linux.
 
-Where a distribution may lack a tool I take a fallback, and without one I say what to install: bsdtar unpacks a release, else unzip (both keep the Unix modes a release zip stores), and curl downloads, else wget. cp --reflink=auto clones where the file system can and copies where it cannot, du --apparent-size measures a folder, and sha256sum hashes a download, else the image does. The rest is {{gtClass:GtLPosixFiles}}.
+Where a distribution may lack a tool I take a fallback, and without one I say what to install: bsdtar unpacks a release, else unzip (both keep the Unix modes a release zip stores), and curl downloads, else wget. cp --reflink=auto clones where the file system can and copies where it cannot and du --apparent-size measures a folder. The rest is {{gtClass:GtLPosixFiles}}.
 "
 Class {
 	#name : 'GtLLinuxFiles',
@@ -19,16 +19,6 @@ GtLLinuxFiles >> apparentSizeCommandOf: aDirectory [
 				'-k'.
 				'--apparent-size'.
 				self nativePathOf: aDirectory}
-]
-
-{ #category : 'commands' }
-GtLLinuxFiles >> cloneCommandOf: aSource to: aTarget [
-	^ GtLCommand
-		executable: '/bin/cp'
-		arguments: {'--reflink=auto'.
-				'-R'.
-				(self nativePathOf: aSource).
-				(self nativePathOf: aTarget)}
 ]
 
 { #category : 'commands' }
@@ -55,13 +45,6 @@ GtLLinuxFiles >> downloadCommandOf: aUrl to: aFile [
 				'-O'.
 				self nativePathOf: aFile.
 				aUrl}
-]
-
-{ #category : 'commands' }
-GtLLinuxFiles >> sha256CommandOf: aFile [
-	^ GtLCommand
-		executable: '/usr/bin/sha256sum'
-		arguments: {(self nativePathOf: aFile)}
 ]
 
 { #category : 'commands' }

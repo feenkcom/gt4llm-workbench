@@ -16,17 +16,20 @@ Class {
 
 { #category : 'actions' }
 GtLSetupTypesEditorElement >> check: aName offered: aBoolean [
-	"A type checked goes last, so the first offered one stays the type of a new request; a name the kind does not know stays."
+	"A type checked goes last, so the first offered one stays the type of a new request; a name the kind does not know stays. The boxes follow the setting once the change ended."
 
-	| theOffered theNames |
+	| theOffered theNames anOperation |
 	theOffered := setting valueIn: workbench settings.
 	(theOffered includes: aName) = aBoolean ifTrue: [ ^ self ].
 	theNames := aBoolean
 			ifTrue: [ theOffered , {aName} ]
 			ifFalse: [ theOffered copyWithout: aName ].
-	self
-		showReason: (workbench change: setting to: (setting type textOf: theNames)).
-	self showChecked
+	anOperation := workbench change: setting to: (setting type textOf: theNames).
+	self showEndOf: anOperation.
+	anOperation isEndSettled
+		ifTrue: [ self showChecked ]
+		ifFalse: [ anOperation
+				whenEnded: [ :anEnded | self enqueueTask: (BlTaskAction new action: [ self showChecked ]) ] ]
 ]
 
 { #category : 'initialization' }
@@ -69,7 +72,7 @@ GtLSetupTypesEditorElement >> setSetting: aSetting workbench: aWorkbench [
 									text: aClass formLabel , ' (' , aPair key , ')'} ]).
 	self addChild: reasonLabel.
 	self showChecked.
-	self showReason: (aWorkbench settings refusedValueOf: aSetting key)
+	self showReason: (aWorkbench settingsFile refusedValueOf: aSetting key)
 ]
 
 { #category : 'updating' }

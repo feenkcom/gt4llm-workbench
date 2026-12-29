@@ -120,6 +120,25 @@ GtLAgentFolderRecord >> forgetSharesOfKey: aKeyText in: aRelativePath except: aD
 					theKeys ifEmpty: [ each settingsKeys removeKey: aRelativePath ] ] ]
 ]
 
+{ #category : 'views' }
+GtLAgentFolderRecord >> gtOwnedFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Owned';
+		priority: 5;
+		question: 'Which files and Claude settings keys does this writer own in the agent folder, and what is each now?';
+		items: [ (self changeRows
+				collect: [ :each | each first -> (each second , ', ' , (GtLViewText of: each third)) ])
+				, (self settingsKeys associations
+						collect: [ :each | 
+							each key
+								-> ('keys ' , (', ' join: (each value keys collect: [ :aKey | aKey asString ]))) ]) ];
+		column: 'File'
+			text: [ :each | each key ]
+			width: 240;
+		column: 'Owned' text: [ :each | each value ]
+]
+
 { #category : 'sharing' }
 GtLAgentFolderRecord >> handOverCreatedSettingsFiles [
 	"I am done while records I share with stay: a settings file I created that is still there becomes created by one of them, so that it still goes when it ends empty."
@@ -151,7 +170,8 @@ GtLAgentFolderRecord >> isEditedFile: aRelativePath [
 	aDigest := self ownedFiles at: aRelativePath ifAbsent: [ ^ false ].
 	aDigest = 'merged' ifTrue: [ ^ false ].
 	aFile := self directory resolveString: aRelativePath.
-	^ aFile exists and: [ (GtLAtomicFile digestOf: aFile contents) ~= aDigest ]
+	^ aFile exists
+		and: [ (GtLCanonicalJson digestOfText: aFile contents) ~= aDigest ]
 ]
 
 { #category : 'testing' }
@@ -271,7 +291,8 @@ GtLAgentFolderRecord >> releaseOwnedFile: aRelativePath [
 	| aFile isDeleted |
 	aFile := self directory resolveString: aRelativePath.
 	isDeleted := (aFile exists
-			and: [ (GtLAtomicFile digestOf: aFile contents) = (self ownedFiles at: aRelativePath) ])
+			and: [ (GtLCanonicalJson digestOfText: aFile contents)
+					= (self ownedFiles at: aRelativePath) ])
 			and: [ (self isSharedFile: aRelativePath) not ].
 	isDeleted ifTrue: [ aFile delete ].
 	self ownedFiles removeKey: aRelativePath.
@@ -297,14 +318,14 @@ GtLAgentFolderRecord >> replaceJsonAt: theKeys in: aRelativePath with: aValue [
 	| aFile aJson |
 	aFile := self directory resolveString: aRelativePath.
 	aJson := aFile exists
-			ifTrue: [ (GtLAtomicFile on: aFile) readJson ]
+			ifTrue: [ GtLCanonicalJson readFile: aFile ]
 			ifFalse: [ OrderedDictionary new ].
 	(GtLClaudeSettingsEntry
 		inFile: aRelativePath
 		keys: theKeys
 		value: aValue
 		from: 'the workbench') putInto: aJson.
-	(GtLAtomicFile on: aFile) writeJson: aJson.
+	GtLCanonicalJson writeInGivenOrder: aJson toFile: aFile.
 	self ownedFiles at: aRelativePath put: 'merged'.
 	^ aFile
 ]
@@ -366,7 +387,8 @@ GtLAgentFolderRecord >> sharingOwnerOfFile: aRelativePath digest: aDigest [
 
 	| aFile |
 	aFile := self directory resolveString: aRelativePath.
-	(aFile exists and: [ (GtLAtomicFile digestOf: aFile contents) = aDigest ])
+	(aFile exists
+		and: [ (GtLCanonicalJson digestOfText: aFile contents) = aDigest ])
 		ifFalse: [ ^ nil ].
 	^ self sharingRecords
 		detect: [ :each | 
@@ -399,7 +421,7 @@ GtLAgentFolderRecord >> stateOfOwnedFile: aRelativePath [
 	aFile exists ifFalse: [ ^ 'missing' ].
 	aDigest := self ownedFiles at: aRelativePath.
 	aDigest = 'merged' ifTrue: [ ^ 'present' ].
-	^ (GtLAtomicFile digestOf: aFile contents) = aDigest
+	^ (GtLCanonicalJson digestOfText: aFile contents) = aDigest
 		ifTrue: [ 'as ' , self writerName , ' wrote it' ]
 		ifFalse: [ 'changed since ' , self writerName , ' wrote it' ]
 ]
@@ -417,7 +439,7 @@ GtLAgentFolderRecord >> writeOwnedFile: aRelativePath contents: aString [
 	aFile := self directory resolveString: aRelativePath.
 	(aFile exists and: [ (self ownedFiles includesKey: aRelativePath) not ])
 		ifTrue: [ ^ nil ].
-	aDigest := GtLAtomicFile digestOf: aString withUnixLineEndings.
+	aDigest := GtLCanonicalJson digestOfText: aString withUnixLineEndings.
 	(GtLAtomicFile on: aFile) write: aString withUnixLineEndings.
 	self ownedFiles at: aRelativePath put: aDigest.
 	self forgetSharesOfFile: aRelativePath except: aDigest.

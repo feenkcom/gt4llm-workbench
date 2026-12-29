@@ -22,10 +22,10 @@ GtLCheckImageCodeAction class >> olderCodeText [
 ]
 
 { #category : 'running' }
-GtLCheckImageCodeAction >> checkIn: aStep [
-	(self workSessionIn: aStep) runsOlderWorkbenchCode
-		ifTrue: [ ^ GtLCheck impossible: self class olderCodeText ].
-	^ GtLCheck needed: 'the image reads this descriptor'
+GtLCheckImageCodeAction >> checkIn: aContext [
+	(self workSessionIn: aContext) runsOlderWorkbenchCode
+		ifTrue: [ ^ GtLCheckResult impossible: self class olderCodeText ].
+	^ GtLCheckResult needed: 'the image reads this descriptor'
 ]
 
 { #category : 'accessing' }
@@ -39,8 +39,8 @@ GtLCheckImageCodeAction >> label [
 ]
 
 { #category : 'running' }
-GtLCheckImageCodeAction >> performIn: aStep [
-	(self workSessionIn: aStep) runsOlderWorkbenchCode
+GtLCheckImageCodeAction >> performIn: aContext [
+	(self workSessionIn: aContext) runsOlderWorkbenchCode
 		ifTrue: [ ^ self error: self class olderCodeText ].
-	aStep message: 'the image reads this descriptor'
+	aContext message: 'the image reads this descriptor'
 ]

@@ -1,9 +1,9 @@
 "
 I am the files service of a host: what the system tells about files, and the commands that change whole trees of files.
 
-I answer real and native paths ({{gtMethod:GtLFileService>>#realPathOf:}}, {{gtMethod:GtLFileService>>#nativePathOf:}}), whether two paths name one file, the target of a link, a checksum ({{gtMethod:GtLFileService>>#sha256Of:}}), the bytes of a tree ({{gtMethod:GtLFileService>>#bytesIn:}}) and the free space of a volume. The changes of trees are commands, values ({{gtClass:GtLCommand}}) that a step runs through the host's processes service, so a plan can show them before they run: unpack an archive ({{gtMethod:GtLFileService>>#unpackCommandOf:into:}}), clone a tree ({{gtMethod:GtLFileService>>#cloneCommandOf:to:}}), download a file, make a link, make a file executable, measure a folder.
+I answer real and native paths ({{gtMethod:GtLFileService>>#realPathOf:}}, {{gtMethod:GtLFileService>>#nativePathOf:}}), whether two paths name one file, the target of a link, the sha256 of a file, computed in the image ({{gtMethod:GtLFileService>>#sha256Of:}}), the bytes of a tree ({{gtMethod:GtLFileService>>#bytesIn:}}) and the free space of a volume. The changes of trees are commands, values ({{gtClass:GtLCommand}}) that a step runs through the host's processes service, so a plan can show them before they run: unpack an archive ({{gtMethod:GtLFileService>>#unpackCommandOf:into:}}), clone entries into a folder ({{gtMethod:GtLFileService>>#cloneCommandOfEntries:into:}}), download a file, make a link, make a file executable, measure a folder.
 
-Here paths, checksums and sizes are read in the image, and the free space and every command refuse with the host's reason, as on a system that has not built them; {{gtClass:GtLPosixFiles}} and {{gtClass:GtLLinuxFiles}} use the system's tools. Changes of a single file are no commands: {{gtClass:GtLAtomicFile}}, {{gtClass:GtLOwnedLock}} and {{gtClass:GtLSafeDeletion}} make them through the file store's own extensions (rename, exclusive create, append), and a host's simple changes use them ({{gtMethod:GtLHost>>#write:to:}}).
+Here paths, checksums and sizes are read in the image, and the free space and every command refuse with the host's reason, as on a system that has not built them; {{gtClass:GtLPosixFiles}} and {{gtClass:GtLLinuxFiles}} use the system's tools. Changes of a single file are no commands: {{gtClass:GtLAtomicFile}}, {{gtClass:GtLLockFile}} and {{gtClass:GtLSafeDeletion}} make them through the file store's own extensions (rename, exclusive create, append), and a host's simple changes use them ({{gtMethod:GtLHost>>#write:to:}}).
 "
 Class {
 	#name : 'GtLFileService',
@@ -13,6 +13,11 @@ Class {
 	#tag : 'Files'
 }
 
+{ #category : 'accessing' }
+GtLFileService class >> sha256ChunkSize [
+	^ 1024 * 1024
+]
+
 { #category : 'reading' }
 GtLFileService >> bytesIn: aFile [
 	"The bytes of the files of a file or of a folder tree, read in the image: where the system has no tool for it (slower than one for a large tree). A link counts nothing and is never followed, a missing file counts nothing."
@@ -21,13 +26,6 @@ GtLFileService >> bytesIn: aFile [
 	aFile isDirectory
 		ifTrue: [ ^ aFile children inject: 0 into: [ :aSum :each | aSum + (self bytesIn: each) ] ].
 	^ aFile isFile ifTrue: [ aFile size ] ifFalse: [ 0 ]
-]
-
-{ #category : 'commands' }
-GtLFileService >> cloneCommandOf: aSource to: aTarget [
-	"The command that clones a tree without copying its blocks where the file system can; it fails where it cannot, and the copy then copies."
-
-	^ self refused: #cloneTree
 ]
 
 { #category : 'commands' }
@@ -100,9 +98,29 @@ GtLFileService >> realPathOf: aFile [
 
 { #category : 'reading' }
 GtLFileService >> sha256Of: aFile [
-	"The SHA-256 of the file, as hex, read in the image in blocks and closed after: where the system has no tool for it (slower than a tool for a release zip)."
+	"The SHA-256 of the file as hex, computed in the image by GT's OpenSSL binding (LcEvpSHA256), 1 MB at a time: the same on every system, with no tool to install. Refused for anything but a regular file (a folder's reads answer no bytes and never reach its end); a read that answers no bytes ends the file."
 
-	^ aFile binaryReadStreamDo: [ :aStream | (SHA256 new hashStream: aStream) hex ]
+	| aDigest aBuffer |
+	aFile isFile
+		ifFalse: [ ^ self error: aFile fullName , ' is not a regular file: it has no sha256' ].
+	aDigest := LcEvpSHA256 new.
+	aDigest digestInit.
+	aBuffer := ByteArray new: self class sha256ChunkSize.
+	aFile
+		binaryReadStreamDo: [ :aStream | 
+			| aCount |
+			aCount := nil.
+			[ aCount = 0 or: [ aStream atEnd ] ]
+				whileFalse: [ aCount := aStream
+							readInto: aBuffer
+							startingAt: 1
+							count: aBuffer size.
+					aCount > 0
+						ifTrue: [ aDigest
+								digestUpdate: (aCount = aBuffer size
+										ifTrue: [ aBuffer ]
+										ifFalse: [ aBuffer copyFrom: 1 to: aCount ]) ] ] ].
+	^ aDigest digestFinal hex
 ]
 
 { #category : 'commands' }

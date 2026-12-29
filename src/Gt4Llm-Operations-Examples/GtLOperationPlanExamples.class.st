@@ -5,7 +5,7 @@ They cover:
 - confirmation: a destructive plan, or one that loses work, runs only when that plan's digest is confirmed ({{gtMethod:GtLOperationPlanExamples>>#aPlanThatLosesWorkRunsOnlyWhenThatPlanIsConfirmed}})
 - staleness across a restart: a plan shown before another operation ran is stale, also in the next VM session
 - facts: a value made by one operation reaches the next as a fact, while an output reference names an earlier step of the same plan only ({{gtMethod:GtLOperationPlanExamples>>#aValueThatCrossesOperationsIsAFact}})
-- typed records: a record reads back by its type per role, with type versions, migrations and aliases, and keeps a key its class does not read
+- typed records: a record reads back by its type per role, with its type version, and keeps a key its class does not read
 - unknown records: a record that names a class but no type, or a type no loaded class has, reads back unresolved and never runs ({{gtMethod:GtLOperationPlanExamples>>#anUnknownActionReadsBackUnresolvedAndDoesNotRun}})
 - a client's type needs a vendor.name namespace
 
@@ -43,6 +43,52 @@ GtLOperationPlanExamples >> aDestructivePlanNeedsAConfirmation [
 	^ anOperation
 ]
 
+{ #category : 'examples' }
+GtLOperationPlanExamples >> aLossIsTheWorkOfATargetAndAProcessWhateverItsText [
+	"What a step loses is a value (GtLLoss): the work, the target and the process (pid and start time) it is of. Two losses are the same when those are; their texts may differ. A plan lists each loss once, and the digest of the plan covers them."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a loss is what is lost, of which target and process: compared by those, shown once'>
+	| aLoss theSame anotherProcess anotherTarget aPlan aTarget |
+	aLoss := GtLLoss
+			what: 'unsaved work'
+			of: 'workSession:a'
+			process: (GtLProcessIdentity pid: 101 startTime: 'Mon 09:00')
+			text: 'the unsaved work of the image of A (pid 101)'.
+	theSame := GtLLoss
+			what: 'unsaved work'
+			of: 'workSession:a'
+			process: (GtLProcessIdentity pid: 101 startTime: 'Mon 09:00')
+			text: 'what A has not saved'.
+	anotherProcess := GtLLoss
+			what: 'unsaved work'
+			of: 'workSession:a'
+			process: (GtLProcessIdentity pid: 101 startTime: 'Mon 10:00')
+			text: aLoss text.
+	anotherTarget := GtLLoss
+			what: 'unsaved work'
+			of: 'workSession:b'
+			process: (GtLProcessIdentity pid: 101 startTime: 'Mon 09:00')
+			text: aLoss text.
+	self assert: aLoss equals: theSame.
+	self assert: aLoss hash equals: theSame hash.
+	self deny: aLoss = anotherProcess.
+	self deny: aLoss = anotherTarget.
+	self assert: (GtLLoss fromRecord: aLoss asRecord) equals: aLoss.
+	self assert: (GtLLoss fromRecord: aLoss asRecord) text equals: aLoss text.
+	aTarget := self installation: 'gt-1' in: self environment.
+	aPlan := self
+			planOn: aTarget
+			with: {GtLExampleSatisfiedAction new.
+					GtLExampleSatisfiedAction new}.
+	aPlan steps first beLosing: aLoss.
+	aPlan steps second beLosing: theSame.
+	self assert: aPlan losses equals: {aLoss}.
+	self assert: aPlan needsConfirmation.
+	self assert: (GtLPlan fromRecord: aPlan asRecord) losses equals: {aLoss}.
+	^ aLoss
+]
+
 { #category : 'examples - restart' }
 GtLOperationPlanExamples >> aPlanStaleInOneVmSessionIsStaleInTheNext [
 	<gtExample>
@@ -51,9 +97,10 @@ GtLOperationPlanExamples >> aPlanStaleInOneVmSessionIsStaleInTheNext [
 	aFirst := self environment.
 	aTarget := self installation: 'gt-1' in: aFirst.
 	aPlan := self planOn: aTarget with: {GtLExampleSatisfiedAction new}.
-	anOther := aFirst runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	anOther := aFirst runner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	self assert: anOther isDone.
-	aSecond := (self exampleEnvironmentOn: aFirst host vmSession: 'vm2').
+	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
 	aSecond register: GtLExamplePlanner new.
 	aRestarted := self installation: 'gt-1' in: aSecond.
@@ -62,7 +109,7 @@ GtLOperationPlanExamples >> aPlanStaleInOneVmSessionIsStaleInTheNext [
 	self assert: aRefused isRefused.
 	self
 		assert: aRefused reason
-		equals: 'the plan is stale: ' , anOther label , ' ran after it was shown; show the plan again'.
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
 	^ aRefused
 ]
 
@@ -79,7 +126,8 @@ GtLOperationPlanExamples >> aPlanThatLosesWorkRunsOnlyWhenThatPlanIsConfirmed [
 	aRefused := anEnvironment runner submit: aPlan.
 	self
 		assert: aRefused reason
-		equals: 'Example needs a confirmation: ' , aPlan steps first label , ' 2 commits not pushed in gt4llm'.
+		equals: 'Example needs a confirmation: ' , aPlan steps first label
+				, ': 2 commits not pushed in gt4llm'.
 	self assert: aRefused outcome kind equals: #refused.
 	self assert: aRefused outcome reason equals: aRefused reason.
 	anOperation := anEnvironment runner
@@ -100,9 +148,12 @@ GtLOperationPlanExamples >> aRecordWithAClassButNoTypeReadsBackUnresolved [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a record with a class but no type reads back unresolved'>
 	| anAction |
-	anAction := GtLAction fromRecord: (GtLJson read: '{"class":"GtLExampleFailAction","message":"x"}').
+	anAction := GtLAction
+			fromRecord: (GtLCanonicalJson read: '{"class":"GtLExampleFailAction","message":"x"}').
 	self assert: anAction class equals: GtLUnresolvedAction.
-	self assert: anAction recordLine equals: '{"class":"GtLExampleFailAction","message":"x"}'.
+	self
+		assert: anAction recordLine
+		equals: '{"class":"GtLExampleFailAction","message":"x"}'.
 	^ anAction
 ]
 
@@ -167,7 +218,8 @@ GtLOperationPlanExamples >> anUnknownActionIsOneUnresolvedActionOnBothReadPaths 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 a record of an action role that no class reads is one unresolved action on every read path: it keeps its record verbatim, says why and never runs'>
 	| aRecord theReads |
-	aRecord := GtLJson read: '{"type":"vendor.snapshotVm","parameters":{"vm":"a"}}'.
+	aRecord := GtLCanonicalJson
+			read: '{"type":"vendor.snapshotVm","parameters":{"vm":"a"}}'.
 	theReads := {GtLAction fromRecord: aRecord.
 			GtLRecordTypes new recordFrom: aRecord role: #action.
 			GtLAction fromSpecDictionary: aRecord role: #action}.
@@ -190,12 +242,14 @@ GtLOperationPlanExamples >> anUnknownActionReadsBackUnresolvedAndDoesNotRun [
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	anAction := GtLAction
-			fromRecord: (GtLJson read: '{"type":"vendor.snapshotVm","version":1,"parameters":{"vm":"a"}}').
+			fromRecord: (GtLCanonicalJson
+					read: '{"type":"vendor.snapshotVm","version":1,"parameters":{"vm":"a"}}').
 	self assert: anAction class equals: GtLUnresolvedAction.
 	self
 		assert: anAction recordLine
 		equals: '{"parameters":{"vm":"a"},"type":"vendor.snapshotVm","version":1}'.
-	anOperation := anEnvironment runner submit: (self planOn: aTarget with: {anAction}).
+	anOperation := anEnvironment runner
+			submit: (self planOn: aTarget with: {anAction}).
 	self assert: anOperation state equals: #failed.
 	self
 		assert: anOperation stepRuns first message
@@ -212,7 +266,6 @@ GtLOperationPlanExamples >> anUnknownKeyOfARecordIsKept [
 	| aRecord anAction |
 	aRecord := OrderedDictionary new
 			at: 'type' put: 'example.copyFile';
-			at: 'typeVersion' put: 2;
 			at: 'source' put: 'a.txt';
 			at: 'version' put: '1.2';
 			at: 'futureKey' put: 42;
@@ -220,30 +273,53 @@ GtLOperationPlanExamples >> anUnknownKeyOfARecordIsKept [
 	anAction := GtLAction fromRecord: aRecord.
 	self assert: anAction class equals: GtLExampleCopyAction.
 	self assert: (anAction asRecord at: 'futureKey') equals: 42.
-	self assert: (GtLJson write: anAction asRecord) equals: (GtLJson write: (GtLJson canonical: aRecord)).
+	self
+		assert: (GtLCanonicalJson lineOf: anAction asRecord)
+		equals: (GtLCanonicalJson lineOf: (GtLCanonicalJson canonical: aRecord)).
 	^ anAction
 ]
 
 { #category : 'examples' }
-GtLOperationPlanExamples >> recordsAreTypedPerRoleWithTypeVersionsMigrationsAndAliases [
-	"Records are typed records: types per role, typeVersion (so a parameter may be named version), migrations through GtLFileFormat, aliases for older type names, a newer typeVersion unresolved."
+GtLOperationPlanExamples >> recordsAreTypedPerRoleWithTypeVersions [
+	"Records are typed records: types per role, a typeVersion key (so a parameter may be named version) written only above version 1, a newer typeVersion unresolved."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 records are typed per role with type versions migrations and aliases'>
-	| anAction aRecord anOld aNewer |
-	self assert: (GtLRecordTypes new classOfType: 'block' in: #exampleHook) equals: GtLExampleOtherRoleBlockAction.
-	self assert: (GtLRecordTypes new classOfType: 'block' in: #action) isNil.
-	anAction := GtLExampleCopyAction with: (Dictionary new at: 'source' put: 'a.txt'; at: 'version' put: '1.2'; yourself).
+	<gtLRequirement: 'agent-workbench/request-9.10 records are typed per role with type versions; a record of a newer type version is unresolved'>
+	| anAction aRecord aNewer |
+	self
+		assert: (GtLRecordTypes new
+				classFor: {'type' -> 'block'} asDictionary
+				role: #exampleHook
+				ifNone: [ :aReason | nil ])
+		equals: GtLExampleOtherRoleBlockAction.
+	self
+		assert: (GtLRecordTypes new
+				classFor: {'type' -> 'block'} asDictionary
+				role: #action
+				ifNone: [ :aReason | nil ]) isNil.
+	anAction := GtLExampleCopyAction
+			with: (Dictionary new
+					at: 'source' put: 'a.txt';
+					at: 'version' put: '1.2';
+					yourself).
 	aRecord := anAction asRecord.
-	self assert: (aRecord at: 'typeVersion') equals: 2.
+	self assert: (aRecord includesKey: 'typeVersion') not.
 	self assert: (aRecord at: 'version') equals: '1.2'.
 	self assert: (GtLAction fromRecord: aRecord) equals: anAction.
-	anOld := GtLAction
-			fromRecord: (Dictionary new at: 'type' put: 'example.copy'; at: 'from' put: 'a.txt'; at: 'version' put: '1.2'; yourself).
-	self assert: anOld equals: anAction.
-	aNewer := GtLAction fromRecord: (aRecord copy at: 'typeVersion' put: 3; yourself).
+	self
+		assert: (GtLAction
+				fromRecord: (aRecord copy
+						at: 'typeVersion' put: 1;
+						yourself))
+		equals: anAction.
+	aNewer := GtLAction
+			fromRecord: (aRecord copy
+					at: 'typeVersion' put: 2;
+					yourself).
 	self assert: aNewer class equals: GtLUnresolvedAction.
 	self assert: (GtLExampleCopyAction jsonTypeFormat isKindOf: GtLFileFormat).
-	self assert: GtLExampleCopyAction jsonTypeFormat versionKey equals: GtLTypedRecord jsonTypeFormat versionKey.
+	self
+		assert: GtLExampleCopyAction jsonTypeFormat versionKey
+		equals: GtLTypedRecord jsonTypeFormat versionKey.
 	^ aRecord
 ]

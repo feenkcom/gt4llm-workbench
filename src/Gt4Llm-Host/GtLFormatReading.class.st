@@ -1,10 +1,7 @@
 "
-I am the result of reading one file through its format.
+I am the result of reading one file through its format: the version found on disk and the file's dictionary.
 
-I hold the version found on disk, the dictionary in the current format (for a newer file, the file's own) and the steps that brought it there ({{gtMethod:GtLFormatReading>>#appliedMigrations}}), which my Steps view lists. I tell the file's owner what it may do:
-- a migrated file ({{gtMethod:GtLFormatReading>>#isMigrated}}) is written back by its owner in the current format
-- a newer file that does not say it is compatible with this format ({{gtMethod:GtLFormatReading>>#isIncompatibleNewer}}) is my one problem and must not be written over ({{gtMethod:GtLFormatReading>>#readOnlyProblem}})
-- a compatible newer file is read and written with its newer keys kept
+I tell the file's owner what it may do: a newer file ({{gtMethod:GtLFormatReading>>#isNewer}}), one written by a newer or an unreleased workbench, is my one problem and must not be written over ({{gtMethod:GtLFormatReading>>#readOnlyProblem}}).
 
 {{gtClass:GtLFileFormat}} makes me; {{gtClass:GtLJsonFile}} keeps the last one.
 "
@@ -14,8 +11,7 @@ Class {
 	#instVars : [
 		'format',
 		'fileVersion',
-		'dictionary',
-		'appliedMigrations'
+		'dictionary'
 	],
 	#category : 'Gt4Llm-Host-Formats',
 	#package : 'Gt4Llm-Host',
@@ -23,44 +19,18 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLFormatReading class >> format: aFileFormat fileVersion: anInteger dictionary: aDictionary migrations: theMigrations [
+GtLFormatReading class >> format: aFileFormat fileVersion: anInteger dictionary: aDictionary [
 	^ self new
 		setFormat: aFileFormat
 		fileVersion: anInteger
 		dictionary: aDictionary
-		migrations: theMigrations
-]
-
-{ #category : 'accessing' }
-GtLFormatReading >> appliedMigrations [
-	^ appliedMigrations
-]
-
-{ #category : 'accessing' }
-GtLFormatReading >> compatibilityNote [
-	"What a compatible newer file means for its readers, or nil."
-
-	self isCompatibleNewer ifFalse: [ ^ nil ].
-	^ format name , ' format ' , fileVersion printString , ' is newer than '
-		, format version printString , ' but compatible with format '
-		, self fileCompatibleVersion printString
-		, ': read and written, its newer keys kept'
 ]
 
 { #category : 'accessing' }
 GtLFormatReading >> dictionary [
-	"The file's dictionary in the current format; for a newer file, the file's own."
+	"The file's dictionary as parsed."
 
 	^ dictionary
-]
-
-{ #category : 'accessing' }
-GtLFormatReading >> fileCompatibleVersion [
-	"The oldest format the file says it is compatible with: its own format unless its writer said an older one."
-
-	| aVersion |
-	aVersion := dictionary at: format compatibleVersionKey ifAbsent: [ nil ].
-	^ aVersion isInteger ifTrue: [ aVersion ] ifFalse: [ fileVersion ]
 ]
 
 { #category : 'accessing' }
@@ -79,47 +49,29 @@ GtLFormatReading >> gtJsonFor: aView [
 	^ aView textEditor
 		title: 'JSON';
 		priority: 20;
-		question: 'What does the file say in the current format?';
+		question: 'What does the file say?';
 		aptitude: BrGlamorousCodeEditorAptitude;
-		text: [ GtLAtomicFile jsonStringOf: dictionary ]
+		text: [ GtLCanonicalJson textOf: dictionary ]
 ]
 
 { #category : 'gt-extensions' }
-GtLFormatReading >> gtStepsFor: aView [
+GtLFormatReading >> gtReadingFor: aView [
 	<gtView>
 	^ aView columnedList
-		title: 'Steps';
+		title: 'Reading';
 		priority: 10;
-		question: 'Which format was on disk, and which steps brought it to the current one?';
-		items: [ appliedMigrations ];
-		column: 'From'
-			text: [ :each | each fromVersion printString ]
-			width: 50;
-		column: 'To'
-			text: [ :each | each toVersion printString ]
-			width: 50;
-		column: 'What changed' text: [ :each | each description ]
-]
-
-{ #category : 'testing' }
-GtLFormatReading >> isCompatibleNewer [
-	"A newer file whose writer says that readers of this format may read and write it: its newer keys are additive and kept."
-
-	^ self isNewer and: [ self fileCompatibleVersion <= format version ]
-]
-
-{ #category : 'testing' }
-GtLFormatReading >> isIncompatibleNewer [
-	"A newer file whose writer did not say that readers of this format may write it: the one case of a problem, and of a durable file that is not written over."
-
-	^ self isNewer and: [ self isCompatibleNewer not ]
-]
-
-{ #category : 'testing' }
-GtLFormatReading >> isMigrated [
-	"Steps changed what the file holds: its owner writes it back in the current format."
-
-	^ appliedMigrations notEmpty
+		question: 'Which format version was the file in, which version does this code read, and may the file be written over?';
+		items: [ {'Format' -> format name.
+				'File version' -> fileVersion printString.
+				'This code reads' -> format version printString.
+				'Written over'
+					-> (self readOnlyProblem
+							ifNil: [ 'yes' ]
+							ifNotNil: [ :aProblem | 'no: ' , aProblem ])} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value' text: [ :each | each value ]
 ]
 
 { #category : 'testing' }
@@ -129,13 +81,16 @@ GtLFormatReading >> isNewer [
 
 { #category : 'testing' }
 GtLFormatReading >> isReadOnly [
-	^ self isIncompatibleNewer
+	"A newer file must not be written over: its writer may have meant something this code does not know."
+
+	^ self isNewer
 ]
 
 { #category : 'accessing' }
 GtLFormatReading >> newerProblem [
-	^ format name , ' format ' , fileVersion printString , ' is newer than '
-		, format version printString , ': read-only'
+	^ format name , ' format ' , fileVersion printString
+		, ' was written by a newer or an unreleased workbench (this one reads format '
+		, format version printString , '): read-only'
 ]
 
 { #category : 'printing' }
@@ -148,23 +103,22 @@ GtLFormatReading >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLFormatReading >> problems [
-	self isIncompatibleNewer ifFalse: [ ^ #() ].
+	self isNewer ifFalse: [ ^ #() ].
 	^ {self newerProblem}
 ]
 
 { #category : 'accessing' }
 GtLFormatReading >> readOnlyProblem [
-	"Why the file must not be written over, or nil: a durable file of a newer format that is not compatible."
+	"Why the file must not be written over, or nil: a durable file of a newer format."
 
 	^ self isReadOnly ifTrue: [ self newerProblem ] ifFalse: [ nil ]
 ]
 
 { #category : 'initialization' }
-GtLFormatReading >> setFormat: aFileFormat fileVersion: anInteger dictionary: aDictionary migrations: theMigrations [
+GtLFormatReading >> setFormat: aFileFormat fileVersion: anInteger dictionary: aDictionary [
 	format := aFileFormat.
 	fileVersion := anInteger.
-	dictionary := aDictionary.
-	appliedMigrations := theMigrations asArray
+	dictionary := aDictionary
 ]
 
 { #category : 'accessing' }
@@ -174,20 +128,6 @@ GtLFormatReading >> summary [
 			aStream
 				nextPutAll: 'format ';
 				print: fileVersion.
-			self isMigrated
-				ifTrue: [ aStream nextPutAll: ', migrated by: '.
-					appliedMigrations
-						do: [ :each | 
-							aStream
-								nextPutAll: format name;
-								space;
-								print: each ]
-						separatedBy: [ aStream nextPutAll: '; ' ] ].
-			self compatibilityNote
-				ifNotNil: [ :aNote | 
-					aStream
-						nextPutAll: ', ';
-						nextPutAll: aNote ].
 			self problems
 				do: [ :each | 
 					aStream

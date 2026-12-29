@@ -33,8 +33,8 @@ GtLReallocatePortsAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLReallocatePortsAction class >> parameters [
-	^ {(GtLParameter named: #from kind: #json) default: nil.
-		(GtLParameter named: #to kind: #json) default: nil}
+	^ {(GtLActionParameter named: #from kind: #json) default: nil.
+		(GtLActionParameter named: #to kind: #json) default: nil}
 ]
 
 { #category : 'instance creation' }
@@ -46,26 +46,18 @@ GtLReallocatePortsAction class >> to: thePorts [
 ]
 
 { #category : 'running' }
-GtLReallocatePortsAction >> checkIn: aStep [
+GtLReallocatePortsAction >> checkIn: aContext [
 	| thePorts |
-	thePorts := (self workSessionIn: aStep) servicePorts.
+	thePorts := (self workSessionIn: aContext) servicePorts.
 	(self at: #to)
 		ifNotNil: [ :theTarget | 
 			^ thePorts = theTarget asDictionary
-				ifTrue: [ GtLCheck satisfied: 'the services have these ports already' ]
-				ifFalse: [ GtLCheck needed: 'the services have other ports now' ] ].
+				ifTrue: [ GtLCheckResult satisfied: 'the services have these ports already' ]
+				ifFalse: [ GtLCheckResult needed: 'the services have other ports now' ] ].
 	thePorts = (self at: #from) asDictionary
-		ifTrue: [ ^ GtLCheck needed: 'the services have the ports of the plan' ].
-	^ GtLCheck
+		ifTrue: [ ^ GtLCheckResult needed: 'the services have the ports of the plan' ].
+	^ GtLCheckResult
 		impossible: 'the ports changed since the plan was made: show it again'
-]
-
-{ #category : 'running' }
-GtLReallocatePortsAction >> compensationIn: aStep [
-	"A reallocation is undone by setting the ports it started from again; setting given ports (to:) is itself such an undo, and has none."
-
-	(self at: #to) ifNotNil: [ ^ nil ].
-	^ self class to: (self at: #from)
 ]
 
 { #category : 'accessing' }
@@ -83,11 +75,19 @@ GtLReallocatePortsAction >> label [
 ]
 
 { #category : 'running' }
-GtLReallocatePortsAction >> performIn: aStep [
+GtLReallocatePortsAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	(self at: #to)
 		ifNil: [ aWorkSession reallocateServicePorts ]
 		ifNotNil: [ :thePorts | aWorkSession setServicePorts: thePorts ].
-	aStep message: aWorkSession portsText
+	aContext message: aWorkSession portsText
+]
+
+{ #category : 'running' }
+GtLReallocatePortsAction >> undoActionIn: aContext [
+	"A reallocation is undone by setting the ports it started from again; setting given ports (to:) is itself such an undo, and has none."
+
+	(self at: #to) ifNotNil: [ ^ nil ].
+	^ self class to: (self at: #from)
 ]

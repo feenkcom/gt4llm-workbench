@@ -27,6 +27,6 @@ GtLMarkWorldsStartupAction >> label [
 ]
 
 { #category : 'running' }
-GtLMarkWorldsStartupAction >> runIn: aStartupRun [
-	aStartupRun imageEnvironment markWorldsFor: aStartupRun
+GtLMarkWorldsStartupAction >> runIn: anAgentImageStartup [
+	anAgentImageStartup imageEnvironment markWorldsFor: anAgentImageStartup
 ]

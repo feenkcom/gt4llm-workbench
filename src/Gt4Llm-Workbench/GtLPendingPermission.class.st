@@ -1,7 +1,7 @@
 "
-I am a permission request that the agent of a live ACP run, or one of its sub-agents, waits for: the tool call it asks for and the options it offers ({{gtClass:GtLPermissionOption}}).
+I am a permission request that the agent of a live ACP run, or one of its subagents, waits for: the tool call it asks for and the options it offers ({{gtClass:GtLPermissionOption}}).
 
-The workbench lists me from the agent image through the control channel ({{gtMethod:GtLWorkSession>>#pendingRequestsThen:}}), so that a request can be answered also when nobody sees the ACP tab, as in a headless image. The Permissions page ({{gtClass:GtLPermissionsPage}}) shows me with a button per option, and {{gtMethod:GtLPendingPermission>>#answerWith:}} makes the answer ({{gtClass:GtLPermissionAnswer}}). I keep the run that asked (launchId): the answer goes to that run only, and fails once that run has ended.
+The workbench lists me from the agent image through the control channel ({{gtMethod:GtLWorkSession>>#pendingRequestsThen:}}), so that a request can be answered also when nobody sees the ACP tab, as in a headless image. The Requests page ({{gtClass:GtLPendingAgentRequestsElement}}) shows me with a button per option, and {{gtMethod:GtLPendingPermission>>#answerWith:}} makes the answer ({{gtClass:GtLPermissionAnswer}}). I keep the run that asked (launchId): the answer goes to that run only, and fails once that run has ended.
 "
 Class {
 	#name : 'GtLPendingPermission',
@@ -31,7 +31,7 @@ GtLPendingPermission class >> fromDictionary: aDictionary launchId: aLaunchId [
 
 { #category : 'accessing' }
 GtLPendingPermission >> agentName [
-	"The sub-agent that asks, or nil for the run's own agent."
+	"The subagent that asks, or nil for the run's own agent."
 
 	^ agentName
 ]
@@ -45,12 +45,12 @@ GtLPendingPermission >> answerWith: anOptionId [
 GtLPendingPermission >> askedBy [
 	^ agentName
 		ifNil: [ 'the agent' ]
-		ifNotNil: [ :aName | 'the sub-agent ' , aName ]
+		ifNotNil: [ :aName | 'the subagent ' , aName ]
 ]
 
 { #category : 'views' }
-GtLPendingPermission >> elementIn: aPermissionsPage [
-	^ aPermissionsPage permissionElementFor: self
+GtLPendingPermission >> elementIn: aPendingAgentRequestsElement [
+	^ aPendingAgentRequestsElement permissionElementFor: self
 ]
 
 { #category : 'views' }

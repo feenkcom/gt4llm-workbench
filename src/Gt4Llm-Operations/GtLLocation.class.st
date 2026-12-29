@@ -1,7 +1,7 @@
 "
 I am a place on a host as records hold it: a root name and a relative path with slashes.
 
-Records, plans and journals never hold machine paths, so a plan reads the same on another machine and after a move. An empty path names the root itself; {{gtMethod:GtLLocation>>#/}} goes one level down. The operation environment resolves me to a file ({{gtMethod:GtLOperationEnvironment>>#fileAt:}}): the folder a root of its own names, else the host's named roots ({{gtMethod:GtLHost>>#resolve:in:}}); a step resolves me through it ({{gtMethod:GtLOperationStep>>#fileAt:}}). The host's canonical key of the file ({{gtMethod:GtLHost>>#canonicalKeyOf:}}) is the resource key two operations conflict on.
+Records, plans and journals never hold machine paths, so a plan reads the same on another machine and after a move. An empty path names the root itself; {{gtMethod:GtLLocation>>#/}} goes one level down. Only the operation environment turns me into a file ({{gtMethod:GtLOperationEnvironment>>#fileAt:}}, which a step reaches through {{gtMethod:GtLStepContext>>#fileAt:}}): it names the folder of my root, and the host resolves my path under it ({{gtMethod:GtLHost>>#resolve:in:}}); a root the environment does not name is refused. The host's canonical key of the file ({{gtMethod:GtLHost>>#canonicalKeyOf:}}) is the resource key that steps claim one at a time ({{gtMethod:GtLOperationRunner>>#critical:during:}}).
 "
 Class {
 	#name : 'GtLLocation',

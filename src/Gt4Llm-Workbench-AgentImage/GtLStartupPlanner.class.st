@@ -1,9 +1,9 @@
 "
 I plan the startup of an agent image: one action per startup step of the work session's spec.
 
-{{gtMethod:GtLStartupPlanner>>#addStepsTo:for:from:}} reads the startup steps from the fact startupSteps of {{gtClass:GtLAgentImageTarget}}, the step that writes the agent configuration included. Each record becomes the {{gtClass:GtLStartupAction}} of its type; a step that is not fatal is best effort, so its failure does not stop the startup. A record of a type this image does not read is unresolved: its step is impossible, labelled with why, and fails the startup.
+{{gtMethod:GtLStartupPlanner>>#addStepsTo:for:from:}} reads the startup steps from the fact startupSteps of {{gtClass:GtLAgentImageOperationTarget}}, the step that writes the agent configuration included. Each record becomes the {{gtClass:GtLStartupAction}} of its type; a step that is not fatal is best effort, so its failure does not stop the startup. A record of a type this image does not read is unresolved: its step is impossible, labelled with why, and fails the startup.
 
-A request that names one step as single ({{gtMethod:GtLStartupRun>>#runSingle:causedBy:}}) plans that step alone, never as best effort: the workbench image asked for it, so its failure is the answer.
+A request that names one step as single ({{gtMethod:GtLAgentImageStartup>>#runSingle:causedBy:}}) plans that step alone, never as best effort: the workbench image asked for it, so its failure is the answer.
 "
 Class {
 	#name : 'GtLStartupPlanner',

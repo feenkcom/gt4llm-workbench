@@ -1,7 +1,7 @@
 "
 I am interrupt-report.json, the watchdog's answer to a request to interrupt an agent image that does not respond.
 
-When the workbench image asks, the {{gtClass:GtLImageWatchdog}} suspends the process that keeps the image busy and writes me: its name, priority and frames, when, and in which VM session. Without a process I say that nothing was busy when the request came ({{gtMethod:GtLInterruptedProcess>>#hasProcess}}). The workbench image reads me ({{gtMethod:GtLInterruptedProcess class>>#readFromDirectory:}}) to show the process and to offer to resume or terminate it.
+When the workbench image asks, the {{gtClass:GtLImageWatchdog}} suspends the process that keeps the image busy and writes me: its name, priority and frames, when, and in which VM session. Without a process I say that nothing was busy when the request came ({{gtMethod:GtLInterruptedProcess>>#hasProcess}}). The workbench image reads me ({{gtMethod:GtLInterruptedProcess class>>#readFromDirectory:}}) to show the process and to offer to resume or terminate it. My file is a record ({{gtMethod:GtLInterruptedProcess class>>#jsonFormat}}): a report of a newer format is left out.
 "
 Class {
 	#name : 'GtLInterruptedProcess',
@@ -29,12 +29,24 @@ GtLInterruptedProcess class >> fileName [
 	^ 'interrupt-report.json'
 ]
 
-{ #category : 'reading' }
+{ #category : 'accessing' }
+GtLInterruptedProcess class >> jsonFormat [
+	"Written by the image's watchdog, read by the workbench image's interrupt; a report of a newer format is left out."
+
+	<gtLJsonFormat: #record>
+	^ GtLFileFormat named: self fileName version: 1
+]
+
+{ #category : 'instance creation' }
 GtLInterruptedProcess class >> readFromDirectory: aSessionDirectory [
-	| aFile |
+	"The report in the folder, or nil when there is none or it is of a newer format."
+
+	| aFile aReading |
 	aFile := aSessionDirectory / self fileName.
 	aFile exists ifFalse: [ ^ nil ].
-	^ self new readFrom: (GtLAtomicFile on: aFile) readJson
+	aReading := self jsonFormat readFile: aFile.
+	aReading isNewer ifTrue: [ ^ nil ].
+	^ self new readFrom: aReading dictionary
 ]
 
 { #category : 'writing' }
@@ -125,6 +137,7 @@ GtLInterruptedProcess >> vmSessionId [
 
 { #category : 'writing' }
 GtLInterruptedProcess >> writeToDirectory: aSessionDirectory [
-	(GtLAtomicFile on: aSessionDirectory / self class fileName)
-		writeJson: self asDictionary
+	self class jsonFormat
+		write: self asDictionary
+		toFile: aSessionDirectory / self class fileName
 ]

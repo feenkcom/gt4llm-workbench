@@ -1,7 +1,7 @@
 "
 I am signalled by a wait for something that cannot come.
 
-{{gtMethod:GtLOperation>>#waitWithin:}} signals me at once when the operation can never end here (it was read back from a journal and runs in another image or ran in an earlier start) or when the active process must not block ({{gtMethod:GtLOperationEnvironment>>#waitRefusal:}}; {{gtMethod:GtLWaitFailed class>>#refusalInTheActiveProcess}} refuses a wait in the UI process). A consumer's waits signal me too, for their own reasons. My messageText says why; {{gtMethod:GtLWaitFailed>>#lastSeen}} is what the wait saw last.
+{{gtMethod:GtLOperation>>#waitWithin:}} signals me at once when the operation can never end here (it was read back from a journal and runs in another image or ran in an earlier start) or when the active process must not block ({{gtMethod:GtLOperationEnvironment>>#waitRefusal:}}; {{gtMethod:GtLWaitFailed class>>#refusalInTheActiveProcess}} refuses a wait in the UI process, as {{gtClass:GtLUiProcess}} tells it). A client's waits signal me too, for their own reasons. My messageText says why; {{gtMethod:GtLWaitFailed>>#lastSeen}} is what the wait saw last.
 "
 Class {
 	#name : 'GtLWaitFailed',
@@ -15,16 +15,10 @@ Class {
 }
 
 { #category : 'testing' }
-GtLWaitFailed class >> isUIProcess [
-	^ BlHostPulseLoopMarker isUIProcess
-		or: [ Processor activeProcess == UIManager default uiProcess ]
-]
-
-{ #category : 'testing' }
 GtLWaitFailed class >> refusalInTheActiveProcess [
 	"A wait blocks the process that calls it: in the UI process it would freeze GT, and a step that needs the UI could not run."
 
-	^ self isUIProcess
+	^ GtLUiProcess isTheActiveProcess
 		ifTrue: [ 'a wait blocks the UI process, which a step may need: react with whenEnded: instead, or wait in a process of your own that handles Error' ]
 		ifFalse: [ nil ]
 ]

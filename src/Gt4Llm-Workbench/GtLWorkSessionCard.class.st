@@ -124,8 +124,8 @@ GtLWorkSessionCard class >> conversationsCardFor: aWorkSession [
 		ifFalse: [ ^ nil ].
 	^ self
 		title: 'Conversations'
-		figure: aWorkSession conversations size printString
-		detail: aWorkSession conversationsText
+		figure: aWorkSession agent conversations size printString
+		detail: aWorkSession agent conversationsText
 		target: aWorkSession agent
 ]
 
@@ -176,7 +176,7 @@ GtLWorkSessionCard class >> operationsCardFor: aWorkSession [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> subagentsCardFor: aWorkSession [
-	"None for an agent kind without sub-agents (no sub-agents folder, as Codex)."
+	"None for an agent kind without subagents (no subagents folder, as Codex)."
 
 	<gtLWorkSessionCard: 25>
 	(aWorkSession spec agentKind
@@ -187,7 +187,7 @@ GtLWorkSessionCard class >> subagentsCardFor: aWorkSession [
 			| theCalls |
 			theCalls := anActivity allToolCalls select: [ :each | each isSubagent ].
 			self
-				title: 'Sub-agents'
+				title: 'Subagents'
 				figure: theCalls size printString
 				detail: (', ' join: (theCalls collect: [ :each | each summary ]))
 				target: theCalls asArray ]

@@ -2,10 +2,10 @@
 I test the versioned contract between an agent image and its workbench image ({{gtClass:GtLImageContract}}) and how a reader treats a file of a newer format.
 
 They cover:
-- the contract: an agent image's startup writes it into its status, and a status that names none reads as older code ({{gtMethod:GtLImageContractExamples>>#statusNamesTheImagesContract}})
+- the contract: an agent image's startup writes it into its status, and a status that names none leaves the versions unknown ({{gtMethod:GtLImageContractExamples>>#statusNamesTheImagesContract}})
 - one place per version: the status's own keys give its protocol, the session.json format it reads and the code version, and its contract dictionary gives the others ({{gtMethod:GtLImageContractExamples>>#contractTakesEachVersionFromOnePlace}})
 - against a newer image's contract, how each side reads the other's files, part by part ({{gtMethod:GtLImageContractExamples>>#newerContractSaysHowTheWorkbenchImageReadsEachPart}})
-- a durable file of a newer format is read and written back when it says it is compatible with the reader's format, and read-only with a problem otherwise ({{gtMethod:GtLImageContractExamples>>#compatibleNewerFileIsReadAndWrittenBack}})
+- a file of a newer format is read-only with a problem, by one rule ({{gtMethod:GtLImageContractExamples>>#readOnlyFileAndItsProblemAgree}})
 
 The startup runs on a memory file system with the fixtures of {{gtClass:GtLAgentImagePackageExamples}}.
 
@@ -20,52 +20,11 @@ Class {
 }
 
 { #category : 'examples' }
-GtLImageContractExamples >> compatibleNewerFileIsReadAndWrittenBack [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 a durable file of a newer format whose writer says that readers of this format may write it (compatibleFormat) is read without a problem and written back with its version, its compatibility and its newer keys; one that says a newer compatibility stays read-only'>
-	| aFormat aFile aJsonFile aWritten anIncompatible |
-	aFormat := GtLFileFormatExamples new threeVersionFormat.
-	aFile := FileSystem memory root / 'example.json'.
-	(GtLAtomicFile on: aFile)
-		writeJson: (OrderedDictionary new
-				at: 'formatVersion' put: 4;
-				at: 'compatibleFormat' put: 3;
-				at: 'appearance' put: (OrderedDictionary with: 'colour' -> 'blue');
-				at: 'pattern' put: 'stripes';
-				yourself).
-	aJsonFile := GtLJsonFile on: aFile format: aFormat.
-	aJsonFile read.
-	self assert: aJsonFile reading isNewer.
-	self assert: aJsonFile reading isCompatibleNewer.
-	self assert: aJsonFile reading isReadOnly not.
-	self assert: aJsonFile reading problems isEmpty.
-	self
-		assert: aJsonFile reading compatibilityNote
-		equals: 'example.json format 4 is newer than 3 but compatible with format 3: read and written, its newer keys kept'.
-	aJsonFile
-		write: (OrderedDictionary new
-				at: 'appearance' put: (OrderedDictionary with: 'colour' -> 'green');
-				yourself).
-	aWritten := (GtLAtomicFile on: aFile) readJson.
-	self assert: (aWritten at: 'formatVersion') equals: 4.
-	self assert: (aWritten at: 'compatibleFormat') equals: 3.
-	self assert: (aWritten at: 'pattern') equals: 'stripes'.
-	self assert: ((aWritten at: 'appearance') at: 'colour') equals: 'green'.
-	anIncompatible := aFormat
-			read: (OrderedDictionary new
-					at: 'formatVersion' put: 5;
-					at: 'compatibleFormat' put: 4;
-					yourself).
-	self assert: anIncompatible isReadOnly.
-	^ aWritten
-]
-
-{ #category : 'examples' }
 GtLImageContractExamples >> contractTakesEachVersionFromOnePlace [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.10 the contract carries no copy of a status key: the code version, the status protocol and the session.json format the image reads come from the status''s own keys, also when a status names them again in its contract (code of the first contract), so the Code and Contract views of a work session say the same'>
 	| aStatus aContract aCode |
-	aStatus := GtLImageStatus
+	aStatus := GtLStartupStatus
 			fromDictionary: (OrderedDictionary new
 					at: 'state' put: 'ready';
 					at: 'protocolVersion' put: 1;
@@ -89,14 +48,14 @@ GtLImageContractExamples >> contractTakesEachVersionFromOnePlace [
 	self assert: aCode codeVersion equals: (aCode contract versionOf: 'code').
 	self
 		assert: GtLImageContract current statusDictionary keys asArray
-		equals: #('hookRecords' 'imageManifest' 'acpRequestRead' 'agentConfigurationRead').
+		equals: #('hookRecords' 'imageManifest' 'acpRequestRead' 'agentConfigurationRead' 'pulse' 'interruptReport' 'epiceaBaselines' 'changesApplyReports' 'sentChangesRead' 'interruptRequestRead').
 	^ aContract
 ]
 
 { #category : 'examples' }
 GtLImageContractExamples >> newerContractSaysHowTheWorkbenchImageReadsEachPart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 against a newer image''s contract the workbench image says, per part, how each side reads the other''s files, as the part''s declared format reads them: a newer status and newer hook records leniently, a newer manifest written over only when compatible, a request of this workbench image left out by an older image''s driver; newer code is the code policy''s decision, and a part it does not know is ignored'>
+	<gtLRequirement: 'agent-workbench/request-9.10 against a newer image''s contract the workbench image says, per part, how each side reads the other''s files, as the part''s declared format reads them: a newer status and newer hook records leniently, a newer manifest never written over, a request of this workbench image left out by an older image''s driver; newer code is the code policy''s decision, and a part it does not know is ignored'>
 	| theVersions aNewer anOlder aWorkbenchImages |
 	theVersions := GtLImageContract current versions copy.
 	theVersions
@@ -106,7 +65,7 @@ GtLImageContractExamples >> newerContractSaysHowTheWorkbenchImageReadsEachPart [
 	aWorkbenchImages := GtLImageContract current.
 	self
 		assert: ((aNewer partsAgainst: aWorkbenchImages) collect: [ :each | each key ])
-		equals: #('status' 'hookRecords' 'imageManifest' 'descriptorRead' 'acpRequestRead' 'agentConfigurationRead' 'code' 'telemetry').
+		equals: #('status' 'hookRecords' 'imageManifest' 'descriptorRead' 'acpRequestRead' 'agentConfigurationRead' 'pulse' 'interruptReport' 'epiceaBaselines' 'changesApplyReports' 'sentChangesRead' 'interruptRequestRead' 'code' 'telemetry').
 	self
 		assert: (GtLImageContract partNamed: 'status') format kind
 		equals: #lenient.
@@ -119,7 +78,17 @@ GtLImageContractExamples >> newerContractSaysHowTheWorkbenchImageReadsEachPart [
 		assert: (aNewer
 				verdictOf: (GtLImageContract partNamed: 'imageManifest')
 				against: aWorkbenchImages)
-		equals: 'newer: the workbench image reads it: read, not written over unless it says it is compatible'.
+		equals: 'newer: the workbench image reads it: read, not written over'.
+	self
+		assert: (aNewer
+				verdictOf: (GtLImageContract partNamed: 'pulse')
+				against: aWorkbenchImages)
+		equals: 'newer: the workbench image reads it: read leniently, with a problem'.
+	self
+		assert: (aNewer
+				verdictOf: (GtLImageContract partNamed: 'sentChangesRead')
+				against: aWorkbenchImages)
+		equals: 'newer: the image reads the workbench image''s: not read, an older format has no reading in this code'.
 	self
 		assert: (aNewer
 				verdictOf: (GtLImageContract partNamed: 'code')
@@ -145,24 +114,18 @@ GtLImageContractExamples >> newerContractSaysHowTheWorkbenchImageReadsEachPart [
 { #category : 'examples' }
 GtLImageContractExamples >> readOnlyFileAndItsProblemAgree [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 one rule says when a newer file is a problem and when a durable one is not written over: only a newer file that does not say it is compatible; its read-only problem is its own text, among the reading''s problems'>
+	<gtLRequirement: 'agent-workbench/request-9.10 one rule says when a file is a problem and when a durable one is not written over: only a newer file; its read-only problem is its own text, among the reading''s problems'>
 	| aFormat theReadings |
-	aFormat := GtLFileFormatExamples new threeVersionFormat.
-	theReadings := {#(3 nil).
-			#(4 3).
-			#(5 4).
-			#(4 nil)}
-			collect: [ :aPair | 
+	aFormat := GtLFileFormatExamples new exampleFormat.
+	theReadings := #(1 nil 2 3)
+			collect: [ :aVersion | 
 				| aDictionary |
-				aDictionary := OrderedDictionary new
-						at: 'formatVersion' put: aPair first;
-						yourself.
-				aPair second
-					ifNotNil: [ :aCompatible | aDictionary at: 'compatibleFormat' put: aCompatible ].
+				aDictionary := OrderedDictionary new.
+				aVersion ifNotNil: [ aDictionary at: 'formatVersion' put: aVersion ].
 				aFormat read: aDictionary ].
 	theReadings
 		do: [ :each | 
-			self assert: each isReadOnly equals: each isIncompatibleNewer.
+			self assert: each isReadOnly equals: each isNewer.
 			self assert: each readOnlyProblem notNil equals: each isReadOnly.
 			each readOnlyProblem
 				ifNotNil: [ :aProblem | self assert: (each problems includes: aProblem) ] ].
@@ -171,50 +134,44 @@ GtLImageContractExamples >> readOnlyFileAndItsProblemAgree [
 		equals: #(false false true true).
 	self
 		assert: theReadings last readOnlyProblem
-		equals: 'example.json format 4 is newer than 3: read-only'.
+		equals: 'example.json format 3 was written by a newer or an unreleased workbench (this one reads format 1): read-only'.
 	^ theReadings
 ]
 
 { #category : 'examples' }
 GtLImageContractExamples >> statusNamesTheImagesContract [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 the agent image writes its contract into its status: the formats of its hook records and agent folder manifest under contract, while the status''s own keys say its protocol, the session.json format it reads and its code version; a status that names none of these versions is read as code older than every one of them'>
+	<gtLRequirement: 'agent-workbench/request-9.10 the agent image writes its contract into its status: the formats of the files it writes for the workbench image and of those it reads from it under contract, while the status''s own keys say its protocol, the session.json format it reads and its code version; a status that names none of these versions leaves them unknown'>
 	| aDirectory aStatus aContract anOlder aWorkbenchImages |
 	aDirectory := GtLAgentImagePackageExamples new descriptorDirectory.
 	(GtLAgentImagePackageExamples new
-		startupRunOn: aDirectory
+		agentImageStartupOn: aDirectory
 		environment: GtLFakeAgentImageEnvironment new) runOnce.
 	self
-		assert: ((GtLAtomicFile on: aDirectory / GtLImageStatus fileName) readJson
+		assert: ((GtLCanonicalJson readFile: aDirectory / GtLStartupStatus fileName)
 				at: 'contract') keys asArray
-		equals: #('hookRecords' 'imageManifest' 'acpRequestRead' 'agentConfigurationRead').
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+		equals: #('acpRequestRead' 'agentConfigurationRead' 'changesApplyReports' 'epiceaBaselines' 'hookRecords' 'imageManifest' 'interruptReport' 'interruptRequestRead' 'pulse' 'sentChangesRead').
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	aContract := GtLImageContract fromStatus: aStatus.
 	aWorkbenchImages := GtLImageContract current.
 	self assert: aContract versions equals: aWorkbenchImages versions.
 	self
 		assert: aContract versions keys asArray
-		equals: #('status' 'hookRecords' 'imageManifest' 'descriptorRead' 'acpRequestRead' 'agentConfigurationRead' 'code').
+		equals: #('status' 'hookRecords' 'imageManifest' 'descriptorRead' 'acpRequestRead' 'agentConfigurationRead' 'pulse' 'interruptReport' 'epiceaBaselines' 'changesApplyReports' 'sentChangesRead' 'interruptRequestRead' 'code').
 	self
 		assert: ((aContract partsAgainst: aWorkbenchImages)
 				collect: [ :each | aContract verdictOf: each against: aWorkbenchImages ])
 				asSet asArray
 		equals: #('the same').
 	anOlder := GtLImageContract
-			fromStatus: (GtLImageStatus
+			fromStatus: (GtLStartupStatus
 					fromDictionary: (aStatus asDictionary
 							removeKey: 'contract';
 							removeKey: 'codeVersion';
 							removeKey: 'descriptorFormat';
 							yourself)).
-	self assert: (anOlder versionOf: 'code') equals: 0.
-	self assert: (anOlder versionOf: 'descriptorRead') equals: 0.
-	self
-		assert: (anOlder
-				verdictOf: (GtLImageContract partNamed: 'descriptorRead')
-				against: aWorkbenchImages)
-		equals: 'older: the image reads the workbench image''s: '
-				, (GtLImageContract partNamed: 'descriptorRead') format newerFilePolicy.
-	self assert: (anOlder versionOf: 'acpRequestRead') equals: 1.
+	self assert: (anOlder versionOf: 'code') isNil.
+	self assert: (anOlder versionOf: 'descriptorRead') isNil.
+	self assert: (anOlder versionOf: 'acpRequestRead') isNil.
 	^ aContract
 ]

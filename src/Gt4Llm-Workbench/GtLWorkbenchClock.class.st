@@ -1,7 +1,7 @@
 "
 I am the clock of a workbench: the current time its operations, journal lines and records are stamped with.
 
-The environment holds me ({{gtClass:GtLWorkbenchEnvironment}}), so examples put a fake clock in my place. Waits do not use me: they use the environment's waiter and real time.
+The workbench system holds me ({{gtClass:GtLWorkbenchSystem}}), so examples put a fake clock in my place. Waits do not use me: they use the environment's poller and real time.
 "
 Class {
 	#name : 'GtLWorkbenchClock',

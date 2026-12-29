@@ -7,7 +7,7 @@ They cover:
 - deletes that stop half way, at a locked file, at a crash or on a full volume, stay marked and are finished by the next Undo or Plan again; a folder that cannot be marked is not deleted ({{gtMethod:GtLInstallReleaseRepairExamples>>#anUndoStoppedByALockedFileFinishesOnceTheFileCanGo}})
 - the trash: a move never copies, a trashed folder is never moved back over a folder in its place, and once its delete from the trash started it is finished, never moved back ({{gtMethod:GtLInstallReleaseRepairExamples>>#aDeleteFromTheTrashThatFailedIsFinishedNeverMovedBack}})
 - the download: it checks its sha256, keeps its checksum and cleans up its part, exit and process files, and it uses wget on a Linux without curl
-- one download of a file at a time ({{gtClass:GtLSingleFlight}}): a waiter can be cancelled, and the command a gone owner left running is stopped, nothing else ({{gtMethod:GtLInstallReleaseRepairExamples>>#aDownloadStopsTheCommandAGoneOwnerLeftRunning}})
+- one download of a file at a time ({{gtClass:GtLMakeOnce}}): a waiter can be cancelled, and the command a gone owner left running is stopped, nothing else ({{gtMethod:GtLInstallReleaseRepairExamples>>#aDownloadStopsTheCommandAGoneOwnerLeftRunning}})
 - the room check fails before anything changes
 - repairs after a restart: the pending undo is read back from the journal, Plan again cleans up and finishes, and an Undo removes the half-unpacked folder once ({{gtMethod:GtLInstallReleaseRepairExamples>>#afterARestartPlanAgainCleansUpAndFinishes}})
 
@@ -35,14 +35,14 @@ GtLInstallReleaseRepairExamples >> aCancelEndsTheWaitForAnotherDownload [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aLock := self holdTheDownloadLockOn: anEnvironment as: 'another runner'.
-	GtLSingleFlight
+	GtLMakeOnce
 		running: 'another runner'
 		during: [ anOperation := anEnvironment runner submit: (self installPlanOn: aTarget).
 			self
 				waitUntil: [ anOperation stepRuns second message
 						= 'another download of v1.1.84.zip is running' ].
 			anOperation cancel.
-			self waitUntilToldEnded: anOperation ].
+			self waitForTheEndOf: anOperation ].
 	self assert: anOperation state equals: #cancelled.
 	self
 		deny: (anEnvironment host changes
@@ -60,7 +60,7 @@ GtLInstallReleaseRepairExamples >> aCancelWhileACopyMeasuresItsSourceStartsNoCom
 	| aTarget anEnvironment aHost aGate isMeasuring anOperation |
 	aTarget := self interruptingEnvironment.
 	anEnvironment := aTarget environment.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aHost := anEnvironment host.
 	aGate := Semaphore new.
 	isMeasuring := false.
@@ -77,7 +77,7 @@ GtLInstallReleaseRepairExamples >> aCancelWhileACopyMeasuresItsSourceStartsNoCom
 	aHost whenMeasuring: nil.
 	anOperation cancel.
 	aGate signal.
-	self waitUntilToldEnded: anOperation ] ensure: [ aGate signal ].
+	self waitForTheEndOf: anOperation ] ensure: [ aGate signal ].
 	self assert: anOperation state equals: #cancelled.
 	self
 		deny: (aHost processes commands anySatisfy: [ :each | each executable = '/bin/cp' ]).
@@ -95,7 +95,7 @@ GtLInstallReleaseRepairExamples >> aCancelledChecksumFetchLeavesNoFile [
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aUrl := 'https://example.org/probe.zip'.
 	aDownloads := GtLLocation root: 'downloads' path: ''.
@@ -111,7 +111,7 @@ GtLInstallReleaseRepairExamples >> aCancelledChecksumFetchLeavesNoFile [
 		fileAt: aDownloads / ('probe.zip.sha256.part-' , anOperation id))
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'half a che' ].
 	anOperation cancel.
-	self waitUntilToldEnded: anOperation ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	self assert: anOperation state equals: #cancelled.
 	self
 		assert: ((anEnvironment host childNamesOf: aDownloads)
@@ -178,7 +178,7 @@ GtLInstallReleaseRepairExamples >> aCleanupOfAnInterruptedCopyCutHalfWayStaysMar
 	aMarker := GtLFolderMarker in: (aHost fileAt: aCopy) on: aHost.
 	self assert: aMarker isDeleting.
 	self assert: aMarker operationId equals: anOperation id.
-	anUndo := aTarget environment runner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aTarget environment runner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self deny: (aHost exists: aCopy).
 	^ anUndo
@@ -279,7 +279,7 @@ GtLInstallReleaseRepairExamples >> aDeleteFromTheTrashCutHalfWayIsFinishedByPlan
 	aReadBack := self readBack: anOperation afterACutOf: aTarget.
 	self assert: aReadBack key isInterrupted.
 	anUndo := aReadBack value environment runner
-			submit: (aReadBack key undoPlanOn: aReadBack value).
+			submit: (aReadBack key planUndoOn: aReadBack value).
 	self assert: anUndo isRefused.
 	self
 		assert: anUndo reason
@@ -311,7 +311,7 @@ GtLInstallReleaseRepairExamples >> aDeleteFromTheTrashThatFailedIsFinishedNeverM
 		assert: anOperation stepRuns first undoText
 		equals: 'Move <images>/gt-1-copy back from the trash (impossible)'.
 	self
-		assert: (anOperation undoPlanOn: aTarget) refusal
+		assert: (anOperation planUndoOn: aTarget) refusal
 		equals: 'nothing of ' , anOperation label , ' can be undone: <images>/trash/gt-1-copy-'
 				, anOperation id
 				, ' is being deleted from the trash: its delete can only be finished'.
@@ -376,8 +376,8 @@ GtLInstallReleaseRepairExamples >> aDoneOperationHasNothingToUndo [
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	anOperation := anEnvironment runner submit: (self installPlanOn: aTarget).
 	self assert: anOperation isDone.
-	self assert: anOperation pendingCompensations isEmpty.
-	aRefused := anEnvironment runner submit: (anOperation undoPlanOn: aTarget).
+	self assert: anOperation pendingUndo actions isEmpty.
+	aRefused := anEnvironment runner submit: (anOperation planUndoOn: aTarget).
 	self assert: aRefused isRefused.
 	self
 		assert: aRefused reason
@@ -398,7 +398,7 @@ GtLInstallReleaseRepairExamples >> aDownloadCutWhileItsCommandRunsLeavesTheProce
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aDownloads := GtLLocation root: 'downloads' path: ''.
 	anOperation := anEnvironment runner
@@ -414,7 +414,7 @@ GtLInstallReleaseRepairExamples >> aDownloadCutWhileItsCommandRunsLeavesTheProce
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation keepOwnedProcesses.
 	anOperation terminate.
-	self waitUntil: [ anOperation isEnded ] ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	aWrapper := anEnvironment host processes runningProcesses first.
 	aRecord := anEnvironment host readJson: aProcessFile.
 	anEnvironment host processes runningProcesses do: [ :each | each kill ].
@@ -459,7 +459,7 @@ GtLInstallReleaseRepairExamples >> aDownloadLockOfAnImageThatIsGoneIsTakenOver [
 	| anEnvironment aTarget aLock anOperation |
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
-	aLock := GtLOwnedLock
+	aLock := GtLLockFile
 			on: (anEnvironment host
 					fileAt: (GtLLocation root: 'downloads' path: 'v1.1.84.zip.lock')).
 	aLock file parent ensureCreateDirectory.
@@ -697,15 +697,15 @@ GtLInstallReleaseRepairExamples >> aFailedUndoStaysPending [
 				at: 'state' put: 'complete';
 				yourself)
 		to: (GtLLocation root: 'images' path: 'gt-1/' , GtLFolderMarker fileName).
-	anUndo := aTarget environment runner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aTarget environment runner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo state equals: #failed.
 	aReadBack := self readBack: anOperation on: aTarget.
 	self assert: aReadBack repairedBy isNil.
 	self
-		assert: (aReadBack pendingCompensations collect: [ :each | each value label ]) asArray
+		assert: (aReadBack pendingUndo actions collect: [ :each | each value label ]) asArray
 		equals: #('Delete <images>/gt-1').
 	self
-		assert: (aTarget environment runner submit: (anOperation undoPlanOn: aTarget)) isRefused
+		assert: (aTarget environment runner submit: (anOperation planUndoOn: aTarget)) isRefused
 				not.
 	^ aReadBack
 ]
@@ -746,14 +746,14 @@ GtLInstallReleaseRepairExamples >> aFlightsOwnNewLockIsNeverJudgedStaleInThisIma
 			fileAt: (GtLLocation root: 'downloads' path: 'v1.1.84.zip.lock').
 	aFile parent ensureCreateDirectory.
 	theJudgements := OrderedCollection new.
-	anotherFlight := GtLSingleFlight
-			lock: (GtLOwnedLock on: aFile)
+	anotherFlight := GtLMakeOnce
+			lock: (GtLLockFile on: aFile)
 			host: anEnvironment host
 			subject: 'download of v1.1.84.zip'.
 	aLock := GtLExampleJudgedLock
 			on: aFile
 			judgedBy: [ :theContents | theJudgements add: (anotherFlight isStale: theContents) ].
-	aFlight := GtLSingleFlight
+	aFlight := GtLMakeOnce
 			lock: aLock
 			host: anEnvironment host
 			subject: 'download of v1.1.84.zip'.
@@ -868,7 +868,7 @@ GtLInstallReleaseRepairExamples >> aLiveUnpackOfAnotherOperationIsNeverCleanedUp
 	<gtLRequirement: 'agent-workbench/rule-14 a live unpack of another operation is never cleaned up'>
 	| anEnvironment aTarget aGate anOperation anOther aPlan aSecond |
 	anEnvironment := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	anEnvironment host unpackGate: aGate.
@@ -878,7 +878,7 @@ GtLInstallReleaseRepairExamples >> aLiveUnpackOfAnotherOperationIsNeverCleanedUp
 		waitUntil: [ (anEnvironment host
 				fileAt: (GtLLocation root: 'images' path: 'gt-1/GlamorousToolkit.changes'))
 				exists ].
-	anOther := GtLImageTarget
+	anOther := GtLImageOperationTarget
 			id: 'workSession:shares-gt-1'
 			environment: anEnvironment
 			journal: (GtLJournal
@@ -886,7 +886,9 @@ GtLInstallReleaseRepairExamples >> aLiveUnpackOfAnotherOperationIsNeverCleanedUp
 							fileAt: (GtLLocation root: 'journals' path: 'shares-gt-1.jsonl')))
 			factSource: (self factSourceIn: anEnvironment).
 	anOther
-		imageEndpoint: (GtLExampleLauncherEndpoint folder: (GtLLocation root: 'images' path: 'gt-1') environment: anEnvironment).
+		imageController: (GtLExampleLauncherImageController
+				folder: (GtLLocation root: 'images' path: 'gt-1')
+				environment: anEnvironment).
 	aPlan := GtLExampleLauncherPlanner new
 			planFor: (self installRequest: 'gt-1')
 			on: anOther.
@@ -895,13 +897,36 @@ GtLInstallReleaseRepairExamples >> aLiveUnpackOfAnotherOperationIsNeverCleanedUp
 	self assert: aSecond state equals: #failed.
 	self
 		assert: aSecond reason
-		equals: 'Unpack v1.1.84.zip into <images>/gt-1: gt-1 is being unpacked by '
-				, anOperation id , ', which still runs'.
+		equals: 'gt-1 is being unpacked by ' , anOperation id , ', which still runs'.
 	anEnvironment host unpackGate: nil.
 	aGate signal.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone.
 	^ aSecond
+]
+
+{ #category : 'examples - markers' }
+GtLInstallReleaseRepairExamples >> aMarkerOfANewerFormatLeavesItsFolderUnmarked [
+	"A marker is written with its format's version; one that a newer workbench wrote is no marker for this one, so its folder counts as unmarked: it is never deleted nor overwritten, and the marker is left in place."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.10 every JSON file the workbench writes declares its format: a folder marker carries its version, and a marker of a newer format leaves its folder unmarked'>
+	| aTarget aHost aFolder aRecord |
+	aTarget := self installedImage.
+	aHost := aTarget environment host.
+	aFolder := aHost fileAt: (GtLLocation root: 'images' path: 'gt-1').
+	(GtLFolderMarker complete: 'installation.unpack' operation: 'launcher-vm0-7')
+		writeIn: aFolder
+		on: aHost.
+	aRecord := aHost readJson: aFolder / GtLFolderMarker fileName.
+	self assert: (aRecord at: 'formatVersion') equals: 1.
+	self
+		assert: ((GtLFolderMarker in: aFolder on: aHost) isOf: 'installation.unpack').
+	aRecord at: 'formatVersion' put: 2.
+	aHost writeJson: aRecord to: aFolder / GtLFolderMarker fileName.
+	self assert: (GtLFolderMarker in: aFolder on: aHost) isNil.
+	self assert: (aHost exists: aFolder / GtLFolderMarker fileName).
+	^ aRecord
 ]
 
 { #category : 'examples - trash' }
@@ -976,7 +1001,7 @@ GtLInstallReleaseRepairExamples >> aRunningDownloadShowsTheMegabytesItGotSoFar [
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aDownloads := GtLLocation root: 'downloads' path: ''.
 	anOperation := anEnvironment runner
@@ -992,7 +1017,7 @@ GtLInstallReleaseRepairExamples >> aRunningDownloadShowsTheMegabytesItGotSoFar [
 		writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 3 * 1048576 withAll: $z) ].
 	self waitUntil: [ aStep progressText = '3 MB' ] ]
 		ensure: [ anOperation cancel.
-			self waitUntilToldEnded: anOperation ].
+			self waitForTheEndOf: anOperation ].
 	^ anOperation
 ]
 
@@ -1031,13 +1056,13 @@ GtLInstallReleaseRepairExamples >> aTrashedFolderIsNeverMovedBackOverAFolderInIt
 				exists: (GtLLocation
 						root: 'images'
 						path: 'trash/gt-1-' , anOperation id , '/GlamorousToolkit.image')).
-	self assert: anOperation pendingCompensations size equals: 1.
+	self assert: anOperation pendingUndo actions size equals: 1.
 	^ anOperation
 ]
 
 { #category : 'examples - download' }
 GtLInstallReleaseRepairExamples >> aWaitForADownloadEndsWhenItsOwnerIsGone [
-	"The owner of a download's lock went away without removing it (its image died during the wait): the waiter judges the lock again about once a second, finds its owner stale, takes the lock over and downloads, without waiting for the timeout."
+	"The owner of a download's lock went away without removing it (its image died during the wait): the poller judges the lock again about once a second, finds its owner stale, takes the lock over and downloads, without waiting for the timeout."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 a download that waits for another download of the file takes the lock over once its owner is gone'>
@@ -1045,13 +1070,13 @@ GtLInstallReleaseRepairExamples >> aWaitForADownloadEndsWhenItsOwnerIsGone [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aLock := self holdTheDownloadLockOn: anEnvironment as: 'a runner that stops'.
-	[ GtLSingleFlight
+	[ GtLMakeOnce
 		running: 'a runner that stops'
 		during: [ anOperation := anEnvironment runner submit: (self installPlanOn: aTarget).
 			self
 				waitUntil: [ anOperation stepRuns second message
 						= 'another download of v1.1.84.zip is running' ] ].
-	self waitUntilToldEnded: anOperation ]
+	self waitForTheEndOf: anOperation ]
 		ifCurtailed: [ anOperation ifNotNil: [ anOperation cancel ] ].
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self deny: aLock exists.
@@ -1098,8 +1123,10 @@ GtLInstallReleaseRepairExamples >> afterARestartUndoRemovesTheHalfUnpackedFolder
 	| anInterrupted aTarget anUndoPlan anUndo |
 	anInterrupted := self interruptedInstallReadBackAfterARestart.
 	aTarget := anInterrupted value.
-	anUndoPlan := anInterrupted key undoPlanOn: aTarget.
-	self assert: anUndoPlan labels equals: #('Undo: Delete <images>/gt-1').
+	anUndoPlan := anInterrupted key planUndoOn: aTarget.
+	self
+		assert: (anUndoPlan steps collect: [ :each | each label ]) asArray
+		equals: #('Undo: Delete <images>/gt-1').
 	anUndo := aTarget environment runner submit: anUndoPlan.
 	self assert: anUndo isDone.
 	self assert: anUndo states equals: #(#done).
@@ -1140,7 +1167,7 @@ GtLInstallReleaseRepairExamples >> anUndoCutWhileItDeletesIsFinishedAfterARestar
 		equals: {GtLFolderMarker fileName.
 				'GlamorousToolkit.image'}.
 	anUndo := aReadBack value environment runner
-			submit: (aReadBack key undoPlanOn: aReadBack value).
+			submit: (aReadBack key planUndoOn: aReadBack value).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self deny: (aHost exists: aCopy).
 	^ anUndo
@@ -1154,7 +1181,7 @@ GtLInstallReleaseRepairExamples >> anUndoNeverDeletesAFolderUnpackedAgainByAnoth
 	anInterrupted := self interruptedInstallReadBackAfterARestart.
 	aTarget := anInterrupted value.
 	anOperation := anInterrupted key.
-	theUndo := anOperation pendingCompensations
+	theUndo := anOperation pendingUndo actions
 			collect: [ :each | each value ]
 			thenSelect: [ :each | each class = GtLDeleteMarkedFolderAction ].
 	aRepair := aTarget environment runner
@@ -1182,17 +1209,17 @@ GtLInstallReleaseRepairExamples >> anUndoRunsOnceAndIsNotUndone [
 	anInterrupted := self interruptedInstallReadBackAfterARestart.
 	aTarget := anInterrupted value.
 	anOperation := anInterrupted key.
-	anUndo := aTarget environment runner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := aTarget environment runner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo isDone.
 	self assert: anUndo plan repairs equals: anOperation id.
 	self
-		assert: (self readBack: anOperation on: aTarget) pendingCompensations isEmpty.
-	aSecond := aTarget environment runner submit: (anOperation undoPlanOn: aTarget).
+		assert: (self readBack: anOperation on: aTarget) pendingUndo actions isEmpty.
+	aSecond := aTarget environment runner submit: (anOperation planUndoOn: aTarget).
 	self
 		assert: aSecond reason
 		equals: anOperation label , ' was repaired by ' , anUndo label , ' (' , anUndo id , ')'.
 	anUndoOfTheUndo := aTarget environment runner
-			submit: (anUndo undoPlanOn: aTarget).
+			submit: (anUndo planUndoOn: aTarget).
 	self
 		assert: anUndoOfTheUndo reason
 		equals: anUndo label , ' is a repair: repair ' , anOperation label , ' instead'.
@@ -1227,21 +1254,13 @@ GtLInstallReleaseRepairExamples >> anUndoStoppedByALockedFileFinishesOnceTheFile
 	self assert: aMarker isDeleting.
 	self assert: aMarker operationId equals: anOperation id.
 	aHost refuse: nil then: nil.
-	anUndo := anEnvironment runner submit: (anOperation undoPlanOn: aTarget).
+	anUndo := anEnvironment runner submit: (anOperation planUndoOn: aTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self deny: (aHost exists: aCopy).
 	self
 		assert: (aHost
 				exists: (GtLLocation root: 'images' path: 'gt-1-copy/GlamorousToolkit.image')).
 	^ anUndo
-]
-
-{ #category : 'private' }
-GtLInstallReleaseRepairExamples >> compensationsOf: anOperation inTheJournalOf: aTarget [
-	"How many compensationRecorded lines of anOperation the journal file of aTarget holds: what a restart reads back."
-
-	^ aTarget journal events
-		count: [ :each | each operationId = anOperation id and: [ each name = #compensationRecorded ] ]
 ]
 
 { #category : 'fixtures' }
@@ -1266,7 +1285,7 @@ GtLInstallReleaseRepairExamples >> interruptedOperationReadBackShowsItsPendingUn
 		assert: anOperation states
 		equals: #(#done #skipped #done #interrupted #notRun).
 	self
-		assert: (anOperation pendingCompensations collect: [ :each | each value class ]) asArray
+		assert: (anOperation pendingUndo actions collect: [ :each | each value class ]) asArray
 		equals: {GtLDeleteMarkedFolderAction}.
 	^ anOperation
 ]
@@ -1301,7 +1320,7 @@ GtLInstallReleaseRepairExamples >> interruptingEnvironment [
 
 { #category : 'examples - marker rule' }
 GtLInstallReleaseRepairExamples >> oneDownloadOfAFileRunsAtATime [
-	"While another runner of this image holds the download of the file (the single flight on its lock), the download step waits; it then finds the file verified and downloads nothing."
+	"While another runner of this image holds the download of the file (the make-once on its lock), the download step waits; it then finds the file verified and downloads nothing."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 one download of a file runs at a time across the runners and images that share its folder: a download that waited for another finds the file verified and downloads nothing'>
@@ -1309,7 +1328,7 @@ GtLInstallReleaseRepairExamples >> oneDownloadOfAFileRunsAtATime [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aLock := self holdTheDownloadLockOn: anEnvironment as: 'another runner'.
-	GtLSingleFlight
+	GtLMakeOnce
 		running: 'another runner'
 		during: [ anOperation := anEnvironment runner submit: (self installPlanOn: aTarget).
 			self
@@ -1317,7 +1336,7 @@ GtLInstallReleaseRepairExamples >> oneDownloadOfAFileRunsAtATime [
 						= 'another download of v1.1.84.zip is running' ].
 			self cacheTheReleaseOn: anEnvironment host.
 			aLock deleteIf: [ :theOwner | true ] ].
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		deny: (anEnvironment host changes
@@ -1360,9 +1379,9 @@ GtLInstallReleaseRepairExamples >> planAgainRepairsSoUndoIsRefused [
 	self assert: aRepair isDone.
 	aReadBack := self readBack: anOperation on: aTarget.
 	self assert: aReadBack repairedBy id equals: aRepair id.
-	self assert: aReadBack pendingCompensations isEmpty.
+	self assert: aReadBack pendingUndo actions isEmpty.
 	aRefused := aTarget environment runner
-			submit: (anOperation undoPlanOn: aTarget).
+			submit: (anOperation planUndoOn: aTarget).
 	self assert: aRefused isRefused.
 	self
 		assert: aRefused reason
@@ -1395,7 +1414,7 @@ GtLInstallReleaseRepairExamples >> readBackOf: anAction cutWhileItsCommandRuns: 
 			environmentOn: GtLHost macOS
 			processes: GtLFakeProcesses new
 			vmSession: 'vm1'.
-	anEnvironment beForking.
+	anEnvironment scheduler: GtLForkingScheduler new.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	(anEnvironment host fileAt: (GtLLocation root: 'images' path: 'gt-1'))
 		ensureCreateDirectory.
@@ -1405,13 +1424,13 @@ GtLInstallReleaseRepairExamples >> readBackOf: anAction cutWhileItsCommandRuns: 
 	anOperation := anEnvironment runner
 			submit: (self planOn: aTarget with: {anAction}).
 	[ self
-		waitUntil: [ (anOperation ownPendingCompensations
+		waitUntil: [ (anOperation pendingUndo ownActions
 				anySatisfy: [ :each | each value stopsProcessTree ])
-				and: [ (self compensationsOf: anOperation inTheJournalOf: aTarget)
-						= (anOperation events count: [ :each | each name = #compensationRecorded ]) ] ].
+				and: [ (self undosOf: anOperation inTheJournalOf: aTarget)
+						= (anOperation events count: [ :each | each name = #undoRecorded ]) ] ].
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation terminate.
-	self waitUntil: [ anOperation isEnded ] ] ifCurtailed: [ anOperation cancel ].
+	self waitForTheEndOf: anOperation ] ifCurtailed: [ anOperation cancel ].
 	aBlock value: anEnvironment host value: anOperation.
 	anEnvironment host processes runningProcesses do: [ :each | each kill ].
 	^ self readBack: anOperation afterACutOf: aTarget
@@ -1431,13 +1450,13 @@ GtLInstallReleaseRepairExamples >> theUndoOfACommandReadBackAfterARestartNeverSi
 					target: aCopy)
 			cutWhileItsCommandRuns: [ :theHost :anOperation | (theHost fileAt: aCopy) ensureCreateDirectory ].
 	aHost := aReadBack value environment host.
-	aStop := (aReadBack key pendingCompensations
+	aStop := (aReadBack key pendingUndo actions
 			detect: [ :each | each value stopsProcessTree ]) value.
 	anOther := (aHost processes add: 'mds' arguments: '/usr/libexec/mds')
 			processGroup: aStop pid;
 			yourself.
 	anUndo := aReadBack value environment runner
-			submit: (aReadBack key undoPlanOn: aReadBack value).
+			submit: (aReadBack key planUndoOn: aReadBack value).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self assert: anOther signals isEmpty.
 	self assert: anOther isRunning.
@@ -1464,7 +1483,7 @@ GtLInstallReleaseRepairExamples >> theUndoOfACopyCutWhileItRanDeletesTheCopyAndI
 					writeStreamDo: [ :aStream | aStream print: 0 ] ].
 	aHost := aReadBack value environment host.
 	anUndo := aReadBack value environment runner
-			submit: (aReadBack key undoPlanOn: aReadBack value).
+			submit: (aReadBack key planUndoOn: aReadBack value).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self
 		assert: (aHost childNamesOf: (GtLLocation root: 'images' path: ''))
@@ -1532,7 +1551,7 @@ GtLInstallReleaseRepairExamples >> theUndoOfADownloadCutWhileItRanDeletesItsPart
 	aHost := aReadBack value environment host.
 	self assert: aReadBack key isInterrupted.
 	anUndo := aReadBack value environment runner
-			submit: (aReadBack key undoPlanOn: aReadBack value).
+			submit: (aReadBack key planUndoOn: aReadBack value).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self
 		assert: ((aHost childNamesOf: aDownloads)
@@ -1566,4 +1585,12 @@ GtLInstallReleaseRepairExamples >> tooLittleRoomFailsTheGuardBeforeAnythingChang
 	self
 		assert: (anEnvironment host childNamesOf: (GtLLocation root: 'images' path: '')) isEmpty.
 	^ anOperation
+]
+
+{ #category : 'private' }
+GtLInstallReleaseRepairExamples >> undosOf: anOperation inTheJournalOf: aTarget [
+	"How many undoRecorded lines of anOperation the journal file of aTarget holds: what a restart reads back."
+
+	^ aTarget journal events
+		count: [ :each | each operationId = anOperation id and: [ each name = #undoRecorded ] ]
 ]

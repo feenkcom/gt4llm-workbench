@@ -1,9 +1,9 @@
 "
 I am the step of a workbench operation that runs one operation of a work session as its child: a Shut down of Stop all, a Delete of Delete unused.
 
-When my step runs, the work session's plan is made from fresh facts and submitted through its queue with my operation as its parent ({{gtMethod:GtLWorkSession>>#submitChild:of:confirmed:}}); I find the work session by its id. I wait for the child's end, at most my timeout, then cancel it, unless I am told not to wait: Stop all's first pass submits every Shut down and waits for them together in its next step.
+When my step runs I find the work session by its id, plan its operation from fresh facts and submit it with my operation as its parent ({{gtMethod:GtLWorkSession>>#submitChild:of:losingAtMost:}}). My parameter losing is what my step showed the child would lose: the child runs with its parent's confirmation only when its fresh plan loses no more, and is refused, with what it would lose beyond it, otherwise; a step that showed no loss submits its child unconfirmed. I wait for the child's end at most my timeout, then cancel it, unless told not to wait (Stop all's first pass, whose next step waits for all its Shut downs together).
 
-I do not wait for a busy work session: my step fails and the work session is kept. Delete unused keeps a work session used since the plan's time (unusedSince). My check is satisfied when the work session is gone, or, for a Shut down, when it has no live image or agent and no operation. My outputs name the child operation and how it ended. {{gtClass:GtLStopAllPlanner}} and {{gtClass:GtLDeleteUnusedPlanner}} add me.
+My step fails, and the work session is kept, when the work session is busy, runs an operation in another workbench image, or, for Delete unused, was used since the date the request names (unusedSince). My check is satisfied when the work session is gone, or, for a Shut down, when it has no live image or agent and no operation. My outputs name the child operation and how it ended. {{gtClass:GtLStopAllPlanner}} and {{gtClass:GtLDeleteUnusedPlanner}} add me.
 "
 Class {
 	#name : 'GtLRunWorkSessionChildAction',
@@ -21,14 +21,19 @@ GtLRunWorkSessionChildAction class >> jsonType [
 ]
 
 { #category : 'instance creation' }
-GtLRunWorkSessionChildAction class >> kind: aKindKey of: aWorkSession confirmed: aBoolean preview: aString timeout: aDurationOrNil [
+GtLRunWorkSessionChildAction class >> kind: aKindKey of: aWorkSession losing: theLosses preview: aString timeout: aDurationOrNil [
+	"theLosses are what the child's plan loses as its parent's plan shows it (GtLPlan>>#losses, empty when the parent shows none): the step loses that work, so the parent's plan needs a confirmation, and the child runs only when its fresh plan loses no more."
+
 	| aDictionary |
 	aDictionary := Dictionary new
 			at: 'kind' put: aKindKey asString;
 			at: 'workSession' put: aWorkSession id;
 			at: 'title' put: aWorkSession title;
-			at: 'confirmed' put: aBoolean;
 			yourself.
+	theLosses
+		ifNotEmpty: [ aDictionary
+				at: 'losing'
+				put: (theLosses collect: [ :each | each asRecord ]) asArray ].
 	(aWorkSession workbench registry kindAt: aKindKey ifAbsent: [ nil ])
 		ifNotNil: [ :aKind | aDictionary at: 'kindLabel' put: aKind label ].
 	aString ifNotNil: [ aDictionary at: 'preview' put: aString ].
@@ -38,13 +43,13 @@ GtLRunWorkSessionChildAction class >> kind: aKindKey of: aWorkSession confirmed:
 ]
 
 { #category : 'instance creation' }
-GtLRunWorkSessionChildAction class >> kind: aKindKey of: aWorkSession confirmed: aBoolean preview: aString timeout: aDurationOrNil waits: aWaitsBoolean [
+GtLRunWorkSessionChildAction class >> kind: aKindKey of: aWorkSession losing: theLosses preview: aString timeout: aDurationOrNil waits: aWaitsBoolean [
 	"Without waiting, my step ends once the child is submitted (Stop all's first pass submits every Shut down, and its next step waits for them together)."
 
 	^ (self
 		kind: aKindKey
 		of: aWorkSession
-		confirmed: aBoolean
+		losing: theLosses
 		preview: aString
 		timeout: aDurationOrNil)
 		at: #waitsForTheChild put: aWaitsBoolean;
@@ -58,21 +63,21 @@ GtLRunWorkSessionChildAction class >> outputs [
 
 { #category : 'declaring' }
 GtLRunWorkSessionChildAction class >> parameters [
-	^ {GtLParameter named: #kind kind: #string.
-		(GtLParameter named: #kindLabel kind: #string) default: nil.
-		GtLParameter named: #workSession kind: #string.
-		GtLParameter named: #title kind: #string.
-		GtLParameter named: #confirmed kind: #boolean.
-		(GtLParameter named: #preview kind: #string) default: nil.
-		(GtLParameter named: #timeoutMilliseconds kind: #integer) default: nil.
-		(GtLParameter named: #waitsForTheChild kind: #boolean) default: true.
-		(GtLParameter named: #unusedSince kind: #string) default: nil}
+	^ {GtLActionParameter named: #kind kind: #string.
+		(GtLActionParameter named: #kindLabel kind: #string) default: nil.
+		GtLActionParameter named: #workSession kind: #string.
+		GtLActionParameter named: #title kind: #string.
+		(GtLActionParameter named: #losing kind: #json) default: #().
+		(GtLActionParameter named: #preview kind: #string) default: nil.
+		(GtLActionParameter named: #timeoutMilliseconds kind: #integer) default: nil.
+		(GtLActionParameter named: #waitsForTheChild kind: #boolean) default: true.
+		(GtLActionParameter named: #unusedSince kind: #string) default: nil}
 ]
 
 { #category : 'running' }
 GtLRunWorkSessionChildAction >> busyTextOf: aWorkSession [
 	^ (self at: #title) , ' is still busy with '
-		, (aWorkSession queue current
+		, (aWorkSession submissions current
 				ifNil: [ 'an operation' ]
 				ifNotNil: [ :anOperation | anOperation label ])
 		, ((self at: #waitsForTheChild) = false
@@ -81,16 +86,16 @@ GtLRunWorkSessionChildAction >> busyTextOf: aWorkSession [
 ]
 
 { #category : 'running' }
-GtLRunWorkSessionChildAction >> checkIn: aStep [
+GtLRunWorkSessionChildAction >> checkIn: aContext [
 	"Satisfied when there is nothing left to do: the work session is gone, or a Shut down finds no live image or agent and no operation."
 
 	| aWorkSession |
-	aWorkSession := (self childWorkSessionIn: aStep)
-			ifNil: [ ^ GtLCheck satisfied: (self at: #title) , ' is gone' ].
+	aWorkSession := (self childWorkSessionIn: aContext)
+			ifNil: [ ^ GtLCheckResult satisfied: (self at: #title) , ' is gone' ].
 	((self at: #kind) = 'shutdown'
 		and: [ aWorkSession isBusy not and: [ (aWorkSession status allows: #shutdown) not ] ])
-		ifTrue: [ ^ GtLCheck satisfied: (self at: #title) , ' has no live image or agent' ].
-	^ GtLCheck needed: (self at: #title) , ' is ' , aWorkSession status label
+		ifTrue: [ ^ GtLCheckResult satisfied: (self at: #title) , ' has no live image or agent' ].
+	^ GtLCheckResult needed: (self at: #title) , ' is ' , aWorkSession status label
 ]
 
 { #category : 'accessing' }
@@ -101,10 +106,10 @@ GtLRunWorkSessionChildAction >> childTextOf: aChild [
 ]
 
 { #category : 'running' }
-GtLRunWorkSessionChildAction >> childWorkSessionIn: aStep [
+GtLRunWorkSessionChildAction >> childWorkSessionIn: aContext [
 	"The work session my child runs on, found by its id; my step's target is the workbench."
 
-	^ (self workbenchIn: aStep)
+	^ (self workbenchIn: aContext)
 		workSessionWithId: (self at: #workSession)
 		ifNone: [ nil ]
 ]
@@ -127,49 +132,57 @@ GtLRunWorkSessionChildAction >> label [
 	^ self kindLabel , ' ' , (self at: #title)
 ]
 
+{ #category : 'accessing' }
+GtLRunWorkSessionChildAction >> losses [
+	"What the child's plan lost when my parent's plan was made (GtLLoss), as that plan shows it; empty when it shows none."
+
+	^ ((self at: #losing) ifNil: [ #() ])
+		collect: [ :each | GtLLoss fromRecord: each ]
+]
+
 { #category : 'running' }
-GtLRunWorkSessionChildAction >> performIn: aStep [
-	"A work session still busy is not waited for: Stop all's first step already waited for the operations it cancelled, all together, and its second pass shuts down those that ended since; Delete unused keeps a busy work session, which is in use. So my step never holds the workbench target while a work session is busy."
+GtLRunWorkSessionChildAction >> performIn: aContext [
+	"A work session still busy is not waited for: Stop all's first step already waited for the operations it cancelled, all together, and its second pass shuts down those that ended since; Delete unused keeps a busy work session, which is in use. So my step never holds the workbench target while a work session is busy. My child loses no more than my step showed (losses)."
 
 	| aWorkSession aChild |
-	aWorkSession := (self childWorkSessionIn: aStep)
-			ifNil: [ ^ aStep message: (self at: #title) , ' is gone' ].
-	aStep output: 'workSession' put: aWorkSession id.
+	aWorkSession := (self childWorkSessionIn: aContext)
+			ifNil: [ ^ aContext message: (self at: #title) , ' is gone' ].
+	aContext output: 'workSession' put: aWorkSession id.
 	aWorkSession operationTarget runningElsewhere
 		ifNotNil: [ :anOther | 
-			^ aStep
+			^ aContext
 				failWith: (self at: #title) , ' runs ' , anOther label , ' in another workbench image' ].
 	aWorkSession isBusy
-		ifTrue: [ ^ aStep failWith: (self busyTextOf: aWorkSession) ].
+		ifTrue: [ ^ aContext failWith: (self busyTextOf: aWorkSession) ].
 	(self usedSinceRefusalOf: aWorkSession)
-		ifNotNil: [ :aReason | ^ aStep failWith: aReason ].
+		ifNotNil: [ :aReason | ^ aContext failWith: aReason ].
 	aChild := aWorkSession
 			submitChild: (self at: #kind) asSymbol
-			of: aStep operation
-			confirmed: (self at: #confirmed) = true.
-	aStep
+			of: aContext operation
+			losingAtMost: self losses.
+	aContext
 		output: 'childOperation' put: aChild id;
 		output: 'childState' put: aChild state asString.
 	aChild isRefused
-		ifTrue: [ aStep output: 'childOutcome' put: aChild summary.
-			^ aStep failWith: aChild summary ].
-	aStep message: 'runs ' , (self childTextOf: aChild).
+		ifTrue: [ aContext output: 'childOutcome' put: aChild summary.
+			^ aContext failWith: aChild summary ].
+	aContext message: 'runs ' , (self childTextOf: aChild).
 	(self at: #waitsForTheChild) = false ifTrue: [ ^ self ].
-	(aStep
+	(aContext
 		waitFor: (self childTextOf: aChild)
-		until: [ aChild isEnded ]
+		until: [ {aChild} allSatisfy: [ :each | each isEndSettled ] ]
 		timeout: self timeout)
 		ifFalse: [ aChild cancel.
-			aStep output: 'childOutcome' put: aChild summary.
-			^ aStep
+			aContext output: 'childOutcome' put: aChild summary.
+			^ aContext
 				failWith: (self childTextOf: aChild) , ' did not end within '
 						, (GtLWaitFailed textOf: self timeout) , ': it is cancelled' ].
-	aStep checkCancel.
-	aStep
+	aContext checkCancel.
+	aContext
 		output: 'childState' put: aChild state asString;
 		output: 'childOutcome' put: aChild summary.
-	aChild isDone ifFalse: [ ^ aStep failWith: aChild summary ].
-	aStep message: aChild summary
+	aChild isDone ifFalse: [ ^ aContext failWith: aChild summary ].
+	aContext message: aChild summary
 ]
 
 { #category : 'accessing' }
@@ -180,7 +193,7 @@ GtLRunWorkSessionChildAction >> progressTextOf: aStepRun [
 	aWorkSession := aStepRun operation environment workbench
 			workSessionWithId: (self at: #workSession)
 			ifNone: [ ^ '' ].
-	aChild := aWorkSession queue history
+	aChild := aWorkSession submissions history
 			detect: [ :each | each parentId = aStepRun operation id ]
 			ifNone: [ ^ '' ].
 	aChild plan ifNil: [ ^ '' ].

@@ -1,9 +1,9 @@
 "
-I am one durable JSON file, read and written through its format so that it keeps working across format versions.
+I am one durable JSON file, read and written through its format.
 
-{{gtMethod:GtLJsonFile>>#read}} parses the file into a {{gtClass:GtLFormatReading}} in the current format. {{gtMethod:GtLJsonFile>>#write:}} writes a dictionary atomically ({{gtClass:GtLAtomicFile}}): the version first, then its keys, then the top-level keys of the file as read that the writer does not write ({{gtClass:GtLPersistedKeys}}), so a key of a newer program or of another consumer survives.
+{{gtMethod:GtLJsonFile>>#read}} parses the file into a {{gtClass:GtLFormatReading}}. {{gtMethod:GtLJsonFile>>#write:}} writes a dictionary atomically and canonically ({{gtClass:GtLCanonicalJson}}): its keys, the version, and the top-level keys of the file as read that the writer does not write ({{gtClass:GtLUnknownKeys}}), so a key of a newer program or of another client survives.
 
-I never write over a file read in a newer format that is not compatible with mine (write: signals instead), and a compatible newer file keeps its version. Before I first write over a file of an older format I copy it once to my backup file, when one is given ({{gtMethod:GtLJsonFile>>#backupFile:}}).
+I never write over a file read in a newer format (write: signals instead).
 "
 Class {
 	#name : 'GtLJsonFile',
@@ -11,8 +11,7 @@ Class {
 	#instVars : [
 		'file',
 		'format',
-		'reading',
-		'backupFile'
+		'reading'
 	],
 	#category : 'Gt4Llm-Host-Formats',
 	#package : 'Gt4Llm-Host',
@@ -24,43 +23,20 @@ GtLJsonFile class >> on: aFileReference format: aFileFormat [
 	^ self new setFile: aFileReference format: aFileFormat
 ]
 
-{ #category : 'private' }
-GtLJsonFile >> backUpOlderFileThan: aVersion [
-	"The file as read is copied once before it is first written in a newer format than its own."
+{ #category : 'writing' }
+GtLJsonFile >> contentsToWrite: aDictionary [
+	"What write: writes for aDictionary, for a writer that writes the file itself (through a host, GtLTrashEntry>>#writeMarker:): its keys, my version, and the top-level keys of the file as read (reading) that it does not write. A file read as read-only (a newer one) is never written over: this signals instead."
 
-	(backupFile notNil
-		and: [ reading notNil
-				and: [ reading fileVersion < aVersion
-						and: [ file exists and: [ backupFile exists not ] ] ] ])
-		ifFalse: [ ^ self ].
-	backupFile parent ensureCreateDirectory.
-	file copyTo: backupFile
-]
-
-{ #category : 'accessing' }
-GtLJsonFile >> backupFile: aFileReference [
-	"Where the file of an older format is copied once, before it is first written in the current format; nil keeps no copy."
-
-	backupFile := aFileReference
-]
-
-{ #category : 'private' }
-GtLJsonFile >> currentFormatOf: aDictionary [
-	| aWritten aVersion aCompatible |
-	aVersion := self writtenVersion.
-	aCompatible := self writtenCompatibleVersion.
+	| aWritten |
+	self readProblem
+		ifNotNil: [ :aProblem | ^ self error: file basename , ' is not written over: ' , aProblem ].
 	aWritten := OrderedDictionary new.
-	aWritten at: format versionKey put: aVersion.
-	aCompatible < aVersion
-		ifTrue: [ aWritten at: format compatibleVersionKey put: aCompatible ].
+	aWritten at: format versionKey put: format version.
 	aDictionary
-		keysAndValuesDo: [ :aKey :aValue | 
-			({format versionKey.
-				format compatibleVersionKey} includes: aKey)
-				ifFalse: [ aWritten at: aKey put: aValue ] ].
+		keysAndValuesDo: [ :aKey :aValue | aKey = format versionKey ifFalse: [ aWritten at: aKey put: aValue ] ].
 	reading
-		ifNotNil: [ GtLPersistedKeys
-				add: (GtLPersistedKeys unknownIn: reading dictionary besides: aWritten)
+		ifNotNil: [ GtLUnknownKeys
+				add: (GtLUnknownKeys unknownIn: reading dictionary besides: aWritten)
 				to: aWritten ].
 	^ aWritten
 ]
@@ -86,11 +62,10 @@ GtLJsonFile >> gtReadingFor: aView [
 	^ aView columnedList
 		title: 'File';
 		priority: 10;
-		question: 'Which file is this, in which format was it read, and where does an older one go before it is written in the current format?';
+		question: 'Which file is this, and in which format was it read?';
 		items: [ {'File' -> file.
 				'Format' -> format.
-				'Read' -> (reading ifNil: [ 'not read yet' ]).
-				'Backup of an older format' -> (backupFile ifNil: [ 'none' ])} ];
+				'Read' -> (reading ifNil: [ 'not read yet' ])} ];
 		column: 'Fact'
 			text: [ :each | each key ]
 			width: 180;
@@ -112,7 +87,7 @@ GtLJsonFile >> printOn: aStream [
 GtLJsonFile >> read [
 	"The file through its format; a file that does not parse raises."
 
-	^ reading := format read: (GtLAtomicFile on: file) readJson in: file parent
+	^ reading := format read: (GtLCanonicalJson readFile: file)
 ]
 
 { #category : 'accessing' }
@@ -124,7 +99,7 @@ GtLJsonFile >> readProblem [
 
 { #category : 'accessing' }
 GtLJsonFile >> reading [
-	"How the file was last read or written: its version on disk, its dictionary in the current format and the steps that brought it there; nil before."
+	"How the file was last read or written: its version on disk and its dictionary; nil before."
 
 	^ reading
 ]
@@ -144,34 +119,14 @@ GtLJsonFile >> setFile: aFileReference format: aFileFormat [
 
 { #category : 'writing' }
 GtLJsonFile >> write: aDictionary [
-	"Writes aDictionary in the current format: the version first, then its keys, then the top-level keys of the file as read that it does not write. A file read as read-only is never written over; one of an older format is first copied to its backup, once; a compatible newer one keeps its version."
+	"Writes aDictionary in my format, as contentsToWrite: says, atomically. A file read as read-only (a newer one) is never written over."
 
 	| aWritten |
-	self readProblem
-		ifNotNil: [ :aProblem | ^ self error: file basename , ' is not written over: ' , aProblem ].
-	aWritten := self currentFormatOf: aDictionary.
-	self backUpOlderFileThan: (aWritten at: format versionKey).
-	(GtLAtomicFile on: file) writeJson: aWritten.
+	aWritten := self contentsToWrite: aDictionary.
+	GtLCanonicalJson write: aWritten toFile: file.
 	reading := GtLFormatReading
 			format: format
-			fileVersion: (aWritten at: format versionKey)
-			dictionary: aWritten
-			migrations: #().
+			fileVersion: format version
+			dictionary: aWritten.
 	^ file
-]
-
-{ #category : 'private' }
-GtLJsonFile >> writtenCompatibleVersion [
-	^ (reading notNil and: [ reading isCompatibleNewer ])
-		ifTrue: [ reading fileCompatibleVersion ]
-		ifFalse: [ format compatibleVersion ]
-]
-
-{ #category : 'private' }
-GtLJsonFile >> writtenVersion [
-	"A compatible newer file keeps its format: its writer's additive keys stay its own."
-
-	^ (reading notNil and: [ reading isCompatibleNewer ])
-		ifTrue: [ reading fileVersion ]
-		ifFalse: [ format version ]
 ]

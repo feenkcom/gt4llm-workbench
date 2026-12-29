@@ -1,7 +1,7 @@
 "
 I am the planner of the kinds that end a work session's agent image: Stop image, Stop without saving, Kill image, and the image part of Shut down.
 
-I plan from the facts of the work session ({{gtClass:GtLWorkSessionFactSource}}): the image process the plan is for, by pid and start time (imageIdentity), whether it is alive, why it cannot save (saveRefusal) and whether its unsaved work can be read (unsavedWorkReadable). A plan shown before one of them changed is stale, and the stop actions act only on that process.
+I plan from the facts of the work session ({{gtClass:GtLWorkSessionFactSource}}): the image process the plan is for, by pid and start time (imageIdentity), whether it is alive, why it cannot save (saveRefusal) and whether its unsaved work can be read (unsavedWorkReadable). A plan shown before one of them changed is stale, and the stop actions act only on that process; the image part of Shut down names none and finds the process when its step runs ({{gtClass:GtLShutdownImagePlanner}}).
 
 What my subclasses share: a quit without saving or a kill is the commit point, followed by a wait for the process to exit and a last step that keeps the session's own work since its latest start for its next start ({{gtClass:GtLKeepUnsavedWorkAction}}). When that work cannot be read, the quit or the kill is marked as losing it, so its plan needs a confirmation.
 "
@@ -32,7 +32,7 @@ GtLEndImagePlanner >> addQuitKeepingTheWorkTo: aPlan because: aReasonOrNil for: 
 
 	| aQuit |
 	aQuit := self
-			add: (GtLImageQuitAction identity: anIdentityOrNil reason: aReasonOrNil)
+			add: (GtLQuitImageAction identity: anIdentityOrNil reason: aReasonOrNil)
 			to: aPlan
 			from: aFacts.
 	aQuit beCommitPoint.
@@ -45,7 +45,7 @@ GtLEndImagePlanner >> addQuitKeepingTheWorkTo: aPlan because: aReasonOrNil for: 
 				intent: 'the image quits without saving (through the control channel, else TERM to its process tree): its unsaved work is lost ('
 						, (self unsavedChangesTextFrom: aFacts)
 						, '), and all else that changed in it since its latest save';
-				beLosingWork: aQuit label ].
+				beLosing: (self unsavedWorkLossOf: anIdentityOrNil from: aFacts) ].
 	self
 		addWaitForExitTo: aPlan
 		for: anIdentityOrNil
@@ -56,7 +56,7 @@ GtLEndImagePlanner >> addQuitKeepingTheWorkTo: aPlan because: aReasonOrNil for: 
 { #category : 'planning' }
 GtLEndImagePlanner >> addWaitForExitTo: aPlan for: anIdentityOrNil from: aFacts [
 	^ self
-		add: (GtLImageWaitForExitAction identity: anIdentityOrNil)
+		add: (GtLWaitForImageExitAction identity: anIdentityOrNil)
 		to: aPlan
 		from: aFacts
 ]
@@ -79,5 +79,21 @@ GtLEndImagePlanner >> quitWithoutSavingReasonFrom: aFacts [
 GtLEndImagePlanner >> unsavedChangesTextFrom: aFacts [
 	"For the plan's words only: the count of the own changes is no fact, so a change made while the plan is shown does not make it stale."
 
-	^ aFacts target imageEndpoint unsavedChangesText
+	^ aFacts target imageController unsavedChangesText
+]
+
+{ #category : 'planning' }
+GtLEndImagePlanner >> unsavedWorkLossOf: anIdentityOrNil from: aFacts [
+	"What a quit or a kill that cannot keep the image's unsaved work loses: that work, of this work session's image process (the plan's, else the one its facts name)."
+
+	| anIdentity |
+	anIdentity := anIdentityOrNil ifNil: [ self identityFrom: aFacts ].
+	^ GtLLoss
+		what: 'unsaved work'
+		of: aFacts target id
+		process: anIdentity
+		text: 'the unsaved work of the image of ' , aFacts target workSession title
+				, (anIdentity
+						ifNil: [ '' ]
+						ifNotNil: [ ' (pid ' , anIdentity pid printString , ')' ])
 ]

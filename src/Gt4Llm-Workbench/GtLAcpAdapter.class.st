@@ -3,9 +3,9 @@ I am the ACP adapter that an ACP launch runs: an npm package at a pinned version
 
 I am claude-agent-acp for Claude Code ({{gtMethod:GtLAcpAdapter class>>#claudeAgentAcp}}) or codex-acp for Codex ({{gtMethod:GtLAcpAdapter class>>#codexAcp}}).
 
-I am installed once per version for all work sessions of a workbench, under `downloads/acp/<package>@<version>` of its root; nothing of me is in an agent folder. {{gtMethod:GtLAcpAdapter>>#provisionIn:step:}} installs me as a single flight: one operation installs under an owned lock, the others wait and check again, and the lock of an install that died is taken over. npm writes into a .partial directory, which gets its completion marker last and is then renamed into place, so a partial install is never taken for an installed one. The install times out after the workbench setting adapterInstallTimeout.
+I am installed once per version for all work sessions of a workbench, under `downloads/acp/<package>@<version>` of its root; nothing of me is in an agent folder. {{gtMethod:GtLAcpAdapter>>#provisionIn:step:}} installs me as a make-once: one operation installs under a lock file, the others wait and check again, and the lock of an install that died is taken over. npm writes into a .partial directory, which gets its completion marker last and is then renamed into place, so a partial install is never taken for an installed one. The install times out after the workbench setting adapterInstallTimeout.
 
-The agent kind names its pin ({{gtMethod:GtLAgentKind>>#acpAdapter}}), and a work session keeps the version of its first launch ({{gtMethod:GtLAcpLaunchMode>>#adapterFor:}}). I am not {{gtClass:GtLACPAdapter}} of Gt4Llm-ACP, which describes how the agent image starts an adapter.
+The agent kind names its pin ({{gtMethod:GtLAgentKind>>#acpAdapter}}), and a work session keeps the version of its first launch ({{gtMethod:GtLAcpRunMode>>#adapterFor:}}). I am not {{gtClass:GtLACPAdapter}} of Gt4Llm-ACP, which describes how the agent image starts an adapter.
 "
 Class {
 	#name : 'GtLAcpAdapter',
@@ -77,17 +77,17 @@ GtLAcpAdapter >> installCommandInto: aDirectory [
 ]
 
 { #category : 'installing' }
-GtLAcpAdapter >> installIn: aWorkSession step: aStep [
+GtLAcpAdapter >> installIn: aWorkSession step: aContext [
 	"npm installs into a partial directory; it is verified, gets its marker last and is renamed into place."
 
 	| aPartial |
 	aPartial := self partialDirectoryIn: aWorkSession.
-	aStep host
+	aContext host
 		deleteTree: aPartial;
 		ensureFolder: aPartial;
 		deleteTree: (self directoryIn: aWorkSession).
-	aStep message: 'npm install ' , self installName.
-	aStep
+	aContext message: 'npm install ' , self installName.
+	aContext
 		runLongOrFail: (self installCommandInto: aPartial)
 		exitCodeFile: aPartial / 'install.exit'
 		timeout: aWorkSession workbench settings adapterInstallTimeout
@@ -96,10 +96,10 @@ GtLAcpAdapter >> installIn: aWorkSession step: aStep [
 	((self installedVersionUnder: aPartial) = version
 		and: [ (self executableUnder: aPartial) exists ])
 		ifFalse: [ self error: 'npm did not install ' , self installName ].
-	aStep host
+	aContext host
 		write: version to: aPartial / self markerName;
 		rename: aPartial to: (self directoryIn: aWorkSession).
-	aStep message: 'installed ' , (self directoryIn: aWorkSession) fullName
+	aContext message: 'installed ' , (self directoryIn: aWorkSession) fullName
 ]
 
 { #category : 'accessing' }
@@ -113,7 +113,7 @@ GtLAcpAdapter >> installedVersionUnder: aDirectory [
 	aFile := (aDirectory / 'node_modules' resolveString: packageName)
 			/ 'package.json'.
 	aFile exists ifFalse: [ ^ nil ].
-	^ (STONJSON fromString: aFile contents) at: 'version' ifAbsent: [ nil ]
+	^ (GtLCanonicalJson readFile: aFile) at: 'version' ifAbsent: [ nil ]
 ]
 
 { #category : 'accessing' }
@@ -156,21 +156,23 @@ GtLAcpAdapter >> printOn: aStream [
 ]
 
 { #category : 'provisioning' }
-GtLAcpAdapter >> provisionIn: aWorkSession step: aStep [
-	"Single flight per version: one owner installs, the others wait for the lock to go and check the marker again; the lock of a dead install is taken over."
+GtLAcpAdapter >> provisionIn: aWorkSession step: aContext [
+	"Make-once per version: one owner installs, the others wait for the lock to go and check the marker again; the lock of a dead install is taken over."
 
 	(self isInstalledIn: aWorkSession)
-		ifTrue: [ aStep message: 'shared install ' , (self directoryIn: aWorkSession) fullName.
+		ifTrue: [ aContext
+				message: 'shared install ' , (self directoryIn: aWorkSession) fullName.
 			^ version ].
-	aStep host ensureFolder: (self directoryIn: aWorkSession) parent.
-	((aWorkSession workbench
-		singleFlightOn: (GtLOwnedLock on: (self lockFileIn: aWorkSession))
+	aContext host ensureFolder: (self directoryIn: aWorkSession) parent.
+	((GtLMakeOnce
+		lock: (GtLLockFile on: (self lockFileIn: aWorkSession))
+		host: aContext host
 		subject: 'install of ' , self installName)
-		run: [ self installIn: aWorkSession step: aStep ]
+		run: [ self installIn: aWorkSession step: aContext ]
 		unless: [ self isInstalledIn: aWorkSession ]
-		step: aStep
+		step: aContext
 		timeout: aWorkSession workbench settings adapterInstallTimeout)
-		ifFalse: [ aStep message: 'installed by another operation' ].
+		ifFalse: [ aContext message: 'installed by another operation' ].
 	^ version
 ]
 

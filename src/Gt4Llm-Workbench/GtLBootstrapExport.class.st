@@ -41,7 +41,7 @@ GtLBootstrapExport >> directory [
 
 { #category : 'exporting' }
 GtLBootstrapExport >> ensureExported [
-	"Exports are immutable and named by the digest of their contents: an image that starts later never sees a half-written or changed export. The exporter keeps the files of unchanged code in memory, so an export that is there already costs nothing."
+	"Exports are immutable and named by the digest of their contents: an image that starts later never sees a half-written or changed export. The exporter keeps the files of unchanged code in memory, so an export that is there already costs nothing. A rename that fails because another image renamed its export of the same digest first is that export; any other failure is an error."
 
 	| theExport aTemporary |
 	theExport := exporter exportOf: packageNames.
@@ -56,7 +56,9 @@ GtLBootstrapExport >> ensureExported [
 			^ self directory ].
 	[ host rename: aTemporary to: self directory ]
 		on: Error
-		do: [ :anError | host deleteTree: aTemporary ].
+		do: [ :anError | 
+			host deleteTree: aTemporary.
+			self directory exists ifFalse: [ anError pass ] ].
 	^ self directory
 ]
 

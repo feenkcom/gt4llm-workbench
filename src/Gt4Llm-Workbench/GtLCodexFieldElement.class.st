@@ -196,5 +196,5 @@ GtLCodexFieldElement >> useSetupChoice: aKey [
 GtLCodexFieldElement >> webSearchChanged: aBoolean [
 	suppressed ifTrue: [ ^ self ].
 	request codexWebSearch: aBoolean.
-	self settingChanged
+	self refreshForm
 ]

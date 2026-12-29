@@ -27,7 +27,7 @@ GtLWriteStartupScriptAction >> label [
 ]
 
 { #category : 'running' }
-GtLWriteStartupScriptAction >> performIn: aStep [
-	aStep
-		message: (GtLStartupScript workSession: (self workSessionIn: aStep)) write fullName
+GtLWriteStartupScriptAction >> performIn: aContext [
+	aContext
+		message: (GtLStartupScript workSession: (self workSessionIn: aContext)) write fullName
 ]

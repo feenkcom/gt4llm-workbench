@@ -7,7 +7,7 @@ They cover:
 - its reader is tolerant: a torn, orphan, repeated or odd line, or one of a newer format, is a problem of the reader, and the journal stays writable ({{gtMethod:GtLOperationJournalExamples>>#theJournalReadsTornOrphanAndDuplicateLines}})
 - a journal that cannot be read refuses operations until it reads
 - writes on a disk: several writers append to one file without losing a line, an append survives another image moving the file away, and a failed append leaves no file open
-- its rotation: it keeps the lines of every open operation and the epochs of the targets ({{gtMethod:GtLOperationJournalExamples>>#aRotationKeepsTheEpochAndTheLinesOfWhatDidNotEnd}})
+- its rotation: it keeps the lines of every open operation ({{gtMethod:GtLOperationJournalExamples>>#aRotationKeepsTheEpochAndTheLinesOfWhatDidNotEnd}}), and a plan of an earlier lease tenure is stale whatever epoch the journals still tell, after a restart ({{gtMethod:GtLOperationJournalExamples>>#aPlanOfAnEarlierVmSessionIsStale}}) and after another image held the lease ({{gtMethod:GtLOperationJournalExamples>>#aPlanShownBeforeAnotherImageRanIsStaleAfterARotation}})
 - a rotation cut at any point, or racing a rotation of another image, loses no open line
 - a restore reads the journal back, and an older read is discarded
 
@@ -30,7 +30,7 @@ GtLOperationJournalExamples >> aCreateJournalsInTheParentJournalBeforeTheTargets
 	| anEnvironment aWorkbench aTarget aPlan anOperation |
 	anEnvironment := self environment.
 	aWorkbench := self workbenchTargetIn: anEnvironment.
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'workSession:new-1'
 			environment: anEnvironment
 			journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'sessions' path: 'new-1/logs/operations.jsonl')))
@@ -49,95 +49,54 @@ GtLOperationJournalExamples >> aCreateJournalsInTheParentJournalBeforeTheTargets
 	^ anOperation
 ]
 
-{ #category : 'examples' }
-GtLOperationJournalExamples >> aFailureAfterTheJournalClosedReopensIt [
-	"Closing the target's journal (before a move) has an undo: a Delete that fails after it leaves a journal that is written again."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.3 a failure after the journal closed reopens it'>
-	| anEnvironment aWorkbench aTarget aPlan aDelete aNext |
-	anEnvironment := self environment.
-	aWorkbench := self workbenchTargetIn: anEnvironment.
-	anEnvironment host ensureFolder: (GtLLocation root: 'sessions' path: 'old-1/logs').
-	aTarget := GtLTarget
-			id: 'workSession:old-1'
-			environment: anEnvironment
-			journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'sessions' path: 'old-1/logs/operations.jsonl')))
-			factSource: GtLBlockFactSource new.
-	aTarget parentJournal: aWorkbench journal.
-	aPlan := self
-			planOn: aTarget
-			with: {GtLCloseJournalAction new.
-					GtLExampleFailAction reason: 'the folder is in use by another program'}.
-	aPlan journalsInParent: true.
-	aDelete := anEnvironment runner submit: aPlan.
-	self assert: aDelete state equals: #failed.
-	self deny: aTarget journal isClosed.
-	aNext := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
-	self assert: aNext isDone.
-	self assert: (aTarget journal operationAt: aNext id) isDone.
-	^ aNext
-]
-
 { #category : 'examples - rotation' }
 GtLOperationJournalExamples >> aFirstRotationCutWhileWritingItsGenerationLeavesNoProblem [
 	"A first rotation was cut while it wrote its new generation: there is no generation yet, the set-aside file holds every line, and journal.1.jsonl.new ends in a torn line. A reader reads the new generation in place of the missing one without its torn tail, so it reads every line once and has no problem."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.3 a rotation keeps the epoch and the lines of what did not end'>
+	<gtLRequirement: 'agent-workbench/request-17.3 a rotation keeps the lines of what did not end'>
 	| aFolder aJournal theLines aTime theRead |
 	aFolder := FileSystem memory / 'root'.
 	aFolder ensureCreateDirectory.
 	aJournal := GtLJournal file: aFolder / 'journal.jsonl'.
 	aJournal otherEvents: #(#observation).
-	aTime := DateAndTime year: 2026 month: 12 day: 20 hour: 10 minute: 0 second: 0.
+	aTime := DateAndTime
+			year: 2026
+			month: 12
+			day: 20
+			hour: 10
+			minute: 0
+			second: 0.
 	theLines := (1 to: 3)
 			collect: [ :each | 
-				GtLJson
-					write: (GtLJournal
+				GtLCanonicalJson
+					lineOf: (GtLJournal
 							otherLine: #observation
 							time: aTime + each minutes
-							data: (OrderedDictionary new at: 'from' put: 'stopped'; at: 'to' put: each printString; yourself)) ].
-	aJournal rotatingFile writeStreamDo: [ :aStream | theLines do: [ :each | aStream nextPutAll: each; lf ] ].
-	aJournal newRotatedFile
+							data: (OrderedDictionary new
+									at: 'from' put: 'stopped';
+									at: 'to' put: each printString;
+									yourself)) ].
+	aJournal rotation rotatingFile
+		writeStreamDo: [ :aStream | 
+			theLines
+				do: [ :each | 
+					aStream
+						nextPutAll: each;
+						lf ] ].
+	aJournal rotation newRotatedFile
 		writeStreamDo: [ :aStream | 
 			aStream
-				nextPutAll: (GtLJson write: (GtLJournal otherLine: #epochsCarried time: aTime data: (OrderedDictionary new at: 'epochs' put: Dictionary new; yourself)));
-				lf;
 				nextPutAll: theLines first;
 				lf;
 				nextPutAll: (theLines second first: 20) ].
-	self assert: aJournal rotatedFile exists not.
+	self assert: aJournal rotation rotatedFile exists not.
 	theRead := aJournal read.
 	self assert: theRead problems isEmpty.
-	self assert: (theRead otherLines select: [ :each | (each at: 'event') = 'observation' ]) size equals: 3.
+	self
+		assert: (theRead otherLines select: [ :each | (each at: 'event') = 'observation' ]) size
+		equals: 3.
 	^ theRead
-]
-
-{ #category : 'examples - rotation' }
-GtLOperationJournalExamples >> aGenerationOfOnlyRefusalsKeepsTheEpoch [
-	"Run h, seed 6759: after two rotations both files held only refused lines, which carry no epoch, so a restore read epoch 0 below the epoch of the operations that ran. A rotation that drops the lines with a target's highest epoch keeps it in an epochsCarried line, and a restore reads it."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.3 a generation of only refusals keeps the epoch'>
-	| anEnvironment aTarget anEpoch aReader aRestarted |
-	anEnvironment := self environment.
-	aTarget := self installation: 'gt-1' in: anEnvironment.
-	3 timesRepeat: [ self assert: (anEnvironment runner submit: (self plan: Dictionary new on: aTarget)) state equals: #done ].
-	anEpoch := aTarget epoch.
-	self assert: anEpoch equals: 6.
-	aTarget journal rotateBytes: 1500.
-	30 timesRepeat: [ | aPlan |
-		aPlan := self plan: {'settings' -> #(#('s' 'v0' 'v1'))} on: aTarget.
-		aPlan steps first beLosingWork: 'the old value of s'.
-		self assert: (anEnvironment runner submit: aPlan) isRefused ].
-	aReader := GtLJournal file: aTarget journal file.
-	self assert: aReader rotatedFile exists.
-	self assert: (aReader operations allSatisfy: [ :each | each isRefused ]).
-	self assert: (aReader carriedEpochOf: aTarget id) equals: anEpoch.
-	aRestarted := self installation: 'gt-1' in: (self secondLeaseHolderOn: anEnvironment).
-	self assert: aRestarted epoch equals: anEpoch.
-	^ aRestarted
 ]
 
 { #category : 'examples - journal' }
@@ -147,9 +106,8 @@ GtLOperationJournalExamples >> aJournalFileAnotherImageCreatedMeanwhileKeepsItsL
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 a missing journal file is created without emptying the file another image created meanwhile'>
 	| aDirectory aFile isCreated theEvents theNames aMissing aRefusal |
-	aDirectory := (FileLocator temp
-			/ ('gtl-journal-create-' , UUID new asString36)) asFileReference
-			ensureCreateDirectory.
+	aDirectory := (FileLocator temp / ('gtl-journal-create-' , UUID new asString36))
+			asFileReference ensureCreateDirectory.
 	aFile := aDirectory / 'journal.jsonl'.
 	aMissing := aDirectory / 'deleted' / 'journal.jsonl'.
 	[ self deny: aFile exists.
@@ -163,7 +121,7 @@ GtLOperationJournalExamples >> aJournalFileAnotherImageCreatedMeanwhileKeepsItsL
 		time: DateAndTime now
 		data: Dictionary new.
 	theEvents := aFile contents lines
-			collect: [ :each | (GtLJson read: each) at: 'event' ].
+			collect: [ :each | (GtLCanonicalJson read: each) at: 'event' ].
 	aRefusal := [ aMissing fileSystem store gtlAppend: #[10] to: aMissing.
 		nil ] on: Error do: [ :anError | anError return: anError messageText ].
 	theNames := aDirectory children collect: [ :each | each basename ] ]
@@ -182,14 +140,20 @@ GtLOperationJournalExamples >> aJournalRotatesAndIsReadAcrossBothFiles [
 	| anEnvironment aTarget aFirst aSecond theOperations |
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
-	aFirst := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
-	aTarget journal rotateBytes: aTarget journal file size + 1.
-	aSecond := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
-	self assert: aTarget journal rotatedFile exists.
-	self assert: (aTarget journal rotatedFile contents includesSubstring: aSecond id).
+	aFirst := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aTarget journal rotation rotateBytes: aTarget journal file size + 1.
+	aSecond := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	self assert: aTarget journal rotation rotatedFile exists.
+	self
+		assert: (aTarget journal rotation rotatedFile contents includesSubstring: aSecond id).
 	self assert: (aTarget journal file contents includesSubstring: aSecond id).
 	theOperations := aTarget journal operations.
-	self assert: (theOperations collect: [ :each | each id ]) asArray equals: {aFirst id. aSecond id}.
+	self
+		assert: (theOperations collect: [ :each | each id ]) asArray
+		equals: {aFirst id.
+				aSecond id}.
 	self assert: (theOperations allSatisfy: [ :each | each isDone ]).
 	self assert: aTarget journal readProblems isEmpty.
 	^ theOperations
@@ -201,20 +165,23 @@ GtLOperationJournalExamples >> aJournalThatCannotBeReadRefusesUntilItReads [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 a journal that cannot be read refuses until it reads'>
-	| aFirst aTarget aPlan aSecond aRestarted aJournalFile aRefused anOperation |
+	| aFirst aJournalFile aSecond aRestarted aPlan aRefused anOperation |
 	aFirst := self environment.
-	aTarget := self installation: 'gt-1' in: aFirst.
-	aPlan := self planOn: aTarget with: {GtLExampleSatisfiedAction new}.
-	aJournalFile := aTarget journal file.
+	aJournalFile := (self installation: 'gt-1' in: aFirst) journal file.
 	aJournalFile ensureCreateDirectory.
-	aSecond := (self exampleEnvironmentOn: aFirst host vmSession: 'vm2').
+	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
 	aSecond register: GtLExamplePlanner new.
 	aRestarted := self installation: 'gt-1' in: aSecond.
+	aPlan := self planOn: aRestarted with: {GtLExampleSatisfiedAction new}.
 	aRefused := aSecond runner submit: (GtLPlan fromRecord: aPlan asRecord).
 	self assert: aRefused isRefused.
-	self assert: (aRefused reason beginsWith: 'the journal of ' , aRestarted id , ' cannot be read: ').
-	self assert: (GtLExamplePlanner new planFor: nil on: aRestarted) refusal equals: aRefused reason.
+	self
+		assert: (aRefused reason
+				beginsWith: 'the journal of ' , aRestarted id , ' cannot be read: ').
+	self
+		assert: (GtLExamplePlanner new planFor: nil on: aRestarted) refusal
+		equals: aRefused reason.
 	self assert: aRestarted journal operations isEmpty.
 	self assert: aRestarted journal unreadableFiles size equals: 1.
 	aJournalFile ensureDeleteAll.
@@ -235,18 +202,26 @@ GtLOperationJournalExamples >> aJournalThatCannotBeWrittenLaterIsFlagged [
 	aPlan := self
 			planOn: aTarget
 			with: {GtLBlockAction
-						label: 'Close the journal'
-						do: [ :aStep | aTarget journal close ].
-					GtLExampleWriteJsonAction file: (GtLLocation root: 'images' path: 'gt-1.json') contents: Dictionary new}.
+						label: 'Delete the target'
+						do: [ :aStep | aTarget journal targetDeleted ].
+					GtLExampleWriteJsonAction
+						file: (GtLLocation root: 'images' path: 'gt-1.json')
+						contents: Dictionary new}.
 	anOperation := anEnvironment runner submit: aPlan.
 	self assert: anOperation state equals: #failed.
-	self assert: (anOperation reason includesSubstring: 'its undo could not be journaled: the journal is closed while its folder is moved').
-	self deny: (anEnvironment host exists: (GtLLocation root: 'images' path: 'gt-1.json')).
+	self
+		assert: (anOperation reason
+				includesSubstring: 'its undo could not be journaled: its target was deleted: the journal is never written again').
+	self
+		deny: (anEnvironment host exists: (GtLLocation root: 'images' path: 'gt-1.json')).
 	self deny: anOperation isJournalComplete.
 	self
 		assert: anOperation journalProblems first
-		equals: 'stepEnded: the journal is closed while its folder is moved'.
-	self assert: (aTarget journal operationAt: anOperation id) state equals: #interrupted.
+		equals: 'stepEnded: its target was deleted: the journal is never written again'.
+	self assert: (GtLJournal file: aTarget journal file) readProblems isEmpty.
+	self
+		assert: ((GtLJournal file: aTarget journal file) operationAt: anOperation id) state
+		equals: #interrupted.
 	^ anOperation
 ]
 
@@ -314,8 +289,58 @@ GtLOperationJournalExamples >> aJournalWithATornUtf8TailAndLinesOfOtherShapesSta
 ]
 
 { #category : 'examples - journal' }
+GtLOperationJournalExamples >> aLineAppendedWhileAnotherWriterRotatesIsKept [
+	"Two journal objects on one file on disk, as an image that froze inside an append and the image that holds the lease now. The first has opened the current file to append its line when the second rotates: the rotation sets that file aside, carries it into the next generation and removes it, and only then the first writes. Its write went to the removed file, so it appends the line again to the file now at the path (GtLAtomicFile>>#append:): every line is read back, once."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 two journal objects that append to one file at once lose no line and write none inside another'>
+	| aDirectory aStore aFirst aSecond aLineOf theLines |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
+	aDirectory := (FileLocator temp
+			/ ('gtl-journal-rotation-' , UUID new asString36)) asFileReference
+			ensureCreateDirectory.
+	aLineOf := [ :aJournal :aWriter :anIndex | 
+		aJournal
+			appendOther: 'appended'
+			time: DateAndTime now
+			data: (OrderedDictionary new
+					at: 'writer' put: aWriter;
+					at: 'line' put: anIndex;
+					yourself) ].
+	[ aStore := GtLExampleInterruptedDiskStore new.
+	aFirst := GtLJournal
+			file: ((FileSystem store: aStore) referenceTo: (aDirectory / 'gt-1.jsonl') path).
+	aSecond := GtLJournal file: aDirectory / 'gt-1.jsonl'.
+	aSecond rotation rotateBytes: 1.
+	aLineOf
+		value: aSecond
+		value: 'second'
+		value: 1.
+	aStore
+		whenAppendOpened: [ aLineOf
+				value: aSecond
+				value: 'second'
+				value: 2 ].
+	aLineOf
+		value: aFirst
+		value: 'first'
+		value: 1.
+	theLines := (GtLJournal file: aDirectory / 'gt-1.jsonl') lines
+			collect: [ :each | 
+				(each value at: 'data')
+					in: [ :aData | (aData at: 'writer') -> (aData at: 'line') ] ] ]
+		ensure: [ aDirectory ensureDeleteAll ].
+	self
+		assert: theLines asArray
+		equals: {'second' -> 1.
+				'second' -> 2.
+				'first' -> 1}.
+	^ theLines
+]
+
+{ #category : 'examples - journal' }
 GtLOperationJournalExamples >> aLineOfANewerFormatIsLeftOutAsAProblem [
-	"A line carries a top-level version only above version 1 of the journal's line format. A reader of version 1 leaves out a line of a newer version as a problem, an operation's line or one of no operation alike, and reads the others; a version that is not an integer is left out as a problem of its own."
+	"A line carries a top-level version only above version 1 of the journal's line format. A reader of version 1 leaves out a line of a newer version as a problem, an operation's line or one of no operation alike, and reads the others; a version that is not an integer is left out as a problem of its own. The declared line format reads the same key."
 
 	<gtExample>
 	<return: #GtLJournalReading>
@@ -347,6 +372,11 @@ GtLOperationJournalExamples >> aLineOfANewerFormatIsLeftOutAsAProblem [
 		assert: aReading problems asArray
 		equals: #('a line of a newer format (version 2) is left out' 'a line of a newer format (version 2) is left out' 'a line whose version is not an integer (1.0) is left out').
 	self assert: GtLJournal lineFormat version equals: 1.
+	self
+		assert: (GtLJournal lineFormat
+				read: (GtLCanonicalJson read: '{"event":"started","operation":"newer-1","version":2}'))
+				problems
+		equals: #('journal.jsonl (one line) format 2 was written by a newer or an unreleased workbench (this one reads format 1): read-only').
 	^ aReading
 ]
 
@@ -389,18 +419,18 @@ GtLOperationJournalExamples >> aLineOfValuesOfAnotherTypeIsAProblemAndTheJournal
 	aDone := aRunner
 			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	anOpen := self failedChangeOf: #('b') on: aTarget.
-	thePending := self labelsOf: anOpen pendingCompensations.
+	thePending := self labelsOf: anOpen pendingUndo actions.
 	self assert: thePending notEmpty.
 	aTime := DateAndTime now printString.
 	aStarted := aTarget journal lines
 			detect: [ :each | 
 				(each at: 'operation' ifAbsent: [ nil ]) = anOpen id
 					and: [ (each at: 'event') = 'started' ] ].
-	aBadStep := GtLJson read: (GtLJson write: aStarted).
+	aBadStep := GtLCanonicalJson read: (GtLCanonicalJson lineOf: aStarted).
 	aBadStep at: 'operation' put: 'bad-step'.
-	aBadUndo := GtLJson read: (GtLJson write: aStarted).
+	aBadUndo := GtLCanonicalJson read: (GtLCanonicalJson lineOf: aStarted).
 	aBadUndo at: 'operation' put: 'bad-undo'.
-	(aBadUndo at: 'data') at: 'plan' put: (anOpen undoPlanOn: aTarget) asRecord.
+	(aBadUndo at: 'data') at: 'plan' put: (anOpen planUndoOn: aTarget) asRecord.
 	aTarget journal file
 		binaryWriteStreamDo: [ :s | 
 			s setToEnd.
@@ -415,10 +445,10 @@ GtLOperationJournalExamples >> aLineOfValuesOfAnotherTypeIsAProblemAndTheJournal
 					, aTime , '"}'.
 				'{"data":null,"event":"ended","operation":"bad-null","seq":1,"step":null,"time":"'
 					, aTime , '"}'.
-				GtLJson write: aBadStep.
+				GtLCanonicalJson lineOf: aBadStep.
 				'{"data":{"state":5},"event":"stepEnded","operation":"bad-step","seq":2,"step":1,"time":"'
 					, aTime , '"}'.
-				GtLJson write: aBadUndo.
+				GtLCanonicalJson lineOf: aBadUndo.
 				'{"data":{"state":5},"event":"stepEnded","operation":"bad-undo","seq":2,"step":1,"time":"'
 					, aTime , '"}'}
 				do: [ :each | 
@@ -432,8 +462,8 @@ GtLOperationJournalExamples >> aLineOfValuesOfAnotherTypeIsAProblemAndTheJournal
 						anOpen id}).
 	self
 		assert: (self
-				labelsOf: (aReading operations detect: [ :each | each id = anOpen id ])
-						pendingCompensations)
+				labelsOf: (aReading operations detect: [ :each | each id = anOpen id ]) pendingUndo
+						actions)
 		equals: thePending.
 	self
 		assert: (aReading problems
@@ -460,17 +490,17 @@ GtLOperationJournalExamples >> aLineOfValuesOfAnotherTypeIsAProblemAndTheJournal
 		assert: (aReading problems
 				anySatisfy: [ :each | each beginsWith: 'the operation bad-undo cannot be read back' ]).
 	self
-		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingCompensations)
+		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingUndo actions)
 		equals: thePending.
 	self
-		assert: ((aTarget journal operationAt: anOpen id) undoPlanOn: aTarget) steps notEmpty.
-	aTarget journal rotateBytes: 1.
+		assert: ((aTarget journal operationAt: anOpen id) planUndoOn: aTarget) steps notEmpty.
+	aTarget journal rotation rotateBytes: 1.
 	theAfter := (1 to: 2)
 			collect: [ :each | aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
 	self assert: (theAfter allSatisfy: [ :each | each isDone ]).
-	self assert: aTarget journal rotatedFile exists.
+	self assert: aTarget journal rotation rotatedFile exists.
 	self
-		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingCompensations)
+		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingUndo actions)
 		equals: thePending.
 	self
 		assert: (aTarget journal readProblems
@@ -479,32 +509,83 @@ GtLOperationJournalExamples >> aLineOfValuesOfAnotherTypeIsAProblemAndTheJournal
 	^ aTarget journal
 ]
 
-{ #category : 'examples - rotation' }
-GtLOperationJournalExamples >> aNewGenerationAlwaysLeadsWithTheEpochsCarried [
-	"A rotation of a journal that holds only lines of no operation still writes its new generation led by an epochsCarried line, of the shape of every line, at the time of the last line it set aside, so a reader always finds where a generation begins."
+{ #category : 'examples' }
+GtLOperationJournalExamples >> aPlanOfAnEarlierVmSessionIsStale [
+	"A plan shown before the image restarted is stale, whatever epoch the journals still tell. A rotation may drop the lines with a target's highest epoch: here the kept lines are refusals, which carry none, so the restarted target counts a lower epoch than the plan's; the plan is refused all the same."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.3 a new generation of a journal is always led by an epochsCarried line'>
-	| aFolder aJournal theLines |
-	aFolder := FileSystem memory / 'root'.
-	aFolder ensureCreateDirectory.
-	aJournal := GtLJournal file: aFolder / 'journal.jsonl'.
-	aJournal otherEvents: #(#observation).
-	aJournal rotateBytes: 300.
-	1 to: 8 do: [ :each | 
-		aJournal
-			appendOther: #observation
-			time: (DateAndTime year: 2026 month: 12 day: 20 hour: 10 minute: each second: 0)
-			data: (OrderedDictionary new at: 'from' put: 'stopped'; at: 'to' put: 'running'; yourself) ].
-	self assert: (aFolder / 'journal.1.jsonl') exists.
-	theLines := (aFolder / 'journal.1.jsonl') contents lines.
-	self assert: ((GtLJson read: theLines first) at: 'event') equals: 'epochsCarried'.
-	self assert: (GtLJson read: theLines first) keys asSortedCollection asArray equals: #('data' 'event' 'operation' 'seq' 'step' 'time').
-	self assert: ((GtLJson read: theLines first) at: 'time') equals: ((GtLJson read: theLines last) at: 'time').
-	self assert: ((GtLJson read: theLines first) at: 'data') equals: (Dictionary new at: 'epochs' put: Dictionary new; yourself).
-	self assert: aJournal read problems isEmpty.
-	self assert: ((GtLJson read: theLines second) at: 'event') equals: 'observation'.
-	^ aJournal
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before the image restarted is stale'>
+	| anEnvironment aTarget aShown aSecond aRestarted aRefused |
+	anEnvironment := self environment.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	3
+		timesRepeat: [ self
+				assert: (anEnvironment runner submit: (self plan: Dictionary new on: aTarget)) state
+				equals: #done ].
+	aShown := self plan: Dictionary new on: aTarget.
+	self assert: aShown epoch equals: 6.
+	aTarget journal rotation rotateBytes: 1500.
+	30
+		timesRepeat: [ | aPlan |
+			aPlan := self plan: {'settings' -> #(#('s' 'v0' 'v1'))} on: aTarget.
+			aPlan steps first beLosingWork: 'the old value of s'.
+			self assert: (anEnvironment runner submit: aPlan) isRefused ].
+	self
+		assert: ((GtLJournal file: aTarget journal file) operations
+				allSatisfy: [ :each | each isRefused ]).
+	aSecond := self secondLeaseHolderOn: anEnvironment.
+	aRestarted := self installation: 'gt-1' in: aSecond.
+	aRestarted ensureRestored.
+	self assert: aRestarted epoch < aShown epoch.
+	aRefused := aSecond runner submit: (GtLPlan fromRecord: aShown asRecord).
+	self assert: aRefused isRefused.
+	self
+		assert: aRefused reason
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
+	self
+		assert: (aSecond runner submit: (self plan: Dictionary new on: aRestarted)) isDone.
+	^ aRefused
+]
+
+{ #category : 'examples - journal' }
+GtLOperationJournalExamples >> aPlanShownBeforeAnotherImageRanIsStaleAfterARotation [
+	"vm1 shows a plan, vm2 takes the lease and runs an operation on the same target, and refused submits rotate vm2's lines away, so the journal holds only refusals and the target's epoch does not tell that vm2 ran. vm1 takes the lease again: the plan is refused by its lease tenure all the same."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again, also when a rotation dropped the lines of what the other image ran'>
+	| anEnvironment aTarget aShown aSecond aTargetOfTheSecond anOther aRefused |
+	anEnvironment := self environment.
+	aTarget := self installation: 'gt-1' in: anEnvironment.
+	3
+		timesRepeat: [ self
+				assert: (anEnvironment runner submit: (self plan: Dictionary new on: aTarget)) isDone ].
+	aShown := self plan: Dictionary new on: aTarget.
+	self assert: aShown epoch equals: 6.
+	aSecond := self secondLeaseHolderOn: anEnvironment.
+	anEnvironment noteLeaseHolder: 'vm2'.
+	aTargetOfTheSecond := self installation: 'gt-1' in: aSecond.
+	anOther := aSecond runner
+			submit: (self plan: Dictionary new on: aTargetOfTheSecond).
+	self assert: anOther isDone.
+	aTargetOfTheSecond journal rotation rotateBytes: 1500.
+	30
+		timesRepeat: [ | aPlan |
+			aPlan := self
+					plan: {'settings' -> #(#('s' 'v0' 'v1'))}
+					on: aTargetOfTheSecond.
+			aPlan steps first beLosingWork: 'the old value of s'.
+			self assert: (aSecond runner submit: aPlan) isRefused ].
+	self
+		assert: ((GtLJournal file: aTargetOfTheSecond journal file) operations
+				allSatisfy: [ :each | each isRefused ]).
+	aSecond noteLeaseHolder: 'vm1'.
+	anEnvironment noteLeaseHolder: 'vm1'.
+	aRefused := anEnvironment runner submit: aShown.
+	self assert: aRefused isRefused.
+	self
+		assert: aRefused reason
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
+	^ aRefused
 ]
 
 { #category : 'examples - journal' }
@@ -517,7 +598,10 @@ GtLOperationJournalExamples >> aRefusedThenAdmittedIdSurvivesTwoRotations [
 	anEnvironment := self forkingEnvironment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
 	aGate := self gate.
-	aPlan := self plan: {'settings' -> #(#('s' 'v0' 'v1')). 'gateAfter' -> aGate} on: aTarget.
+	aPlan := self
+			plan: {'settings' -> #(#('s' 'v0' 'v1')).
+					'gateAfter' -> aGate}
+			on: aTarget.
 	aPlan steps first beLosingWork: 'the old value of s'.
 	aRefused := anEnvironment runner submit: aPlan.
 	self assert: aRefused isRefused.
@@ -527,19 +611,24 @@ GtLOperationJournalExamples >> aRefusedThenAdmittedIdSurvivesTwoRotations [
 			requester: 'example'
 			cause: nil
 			parent: nil.
-	self waitUntil: [ anOperation stepRuns size >= 2 and: [ (anOperation stepRuns at: 2) state = #running ] ].
-	aTarget journal rotateBytes: 2500.
-	60 timesRepeat: [ anEnvironment runner submit: (self plan: Dictionary new on: aTarget) ].
-	self assert: aTarget journal rotatedFile exists.
+	self
+		waitUntil: [ anOperation stepRuns size >= 2
+				and: [ (anOperation stepRuns at: 2) state = #running ] ].
+	aTarget journal rotation rotateBytes: 2500.
+	60
+		timesRepeat: [ anEnvironment runner submit: (self plan: Dictionary new on: aTarget) ].
+	self assert: aTarget journal rotation rotatedFile exists.
 	aReader := GtLJournal file: aTarget journal file.
 	aBefore := aReader operationAt: anOperation id.
 	self assert: aBefore notNil.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	aReader := GtLJournal file: aTarget journal file.
 	anAfter := aReader operationAt: anOperation id.
 	self assert: anAfter state equals: #done.
-	self assert: (aReader readProblems select: [ :each | each includesSubstring: anOperation id ]) isEmpty.
+	self
+		assert: (aReader readProblems select: [ :each | each includesSubstring: anOperation id ])
+				isEmpty.
 	^ anAfter
 ]
 
@@ -554,18 +643,21 @@ GtLOperationJournalExamples >> aRotationAfterOneCutBeforeItsRenameKeepsTheOpenLi
 	aRunner := aTarget environment runner.
 	anOpen := self failedChangeOf: #('b') on: aTarget.
 	aJournal := aTarget journal.
-	aJournal rotateBytes: 1500.
-	10 timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
-	self assert: aJournal rotatedFile exists.
-	aNew := aJournal newRotatedFile.
-	aJournal rotatedFile copyTo: aNew.
-	aJournal rotatedFile delete.
-	20 timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
-	self assert: aJournal rotatedFile exists.
+	aJournal rotation rotateBytes: 1500.
+	10
+		timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
+	self assert: aJournal rotation rotatedFile exists.
+	aNew := aJournal rotation newRotatedFile.
+	aJournal rotation rotatedFile copyTo: aNew.
+	aJournal rotation rotatedFile delete.
+	20
+		timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
+	self assert: aJournal rotation rotatedFile exists.
 	self deny: aNew exists.
 	aReader := GtLJournal file: aJournal file.
 	self
-		assert: ((aReader operationAt: anOpen id) ifNotNil: [ :anOperation | self labelsOf: anOperation pendingCompensations ])
+		assert: ((aReader operationAt: anOpen id)
+				ifNotNil: [ :anOperation | self labelsOf: anOperation pendingUndo actions ])
 		equals: #('Restore b').
 	^ aReader
 ]
@@ -581,13 +673,18 @@ GtLOperationJournalExamples >> aRotationCutBeforeItsRenameLosesNoLine [
 	aRunner := aTarget environment runner.
 	anOpen := self failedChangeOf: #('b') on: aTarget.
 	aJournal := aTarget journal.
-	aJournal rotateBytes: 1500.
-	10 timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
-	self assert: aJournal rotatedFile exists.
-	aNew := aJournal rotatedFile parent / (aJournal rotatedFile basename , '.new').
-	aJournal rotatedFile copyTo: aNew.
-	aJournal rotatedFile delete.
-	self assert: ((aJournal operationAt: anOpen id) ifNotNil: [ :anOperation | self labelsOf: anOperation pendingCompensations ]) equals: #('Restore b').
+	aJournal rotation rotateBytes: 1500.
+	10
+		timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
+	self assert: aJournal rotation rotatedFile exists.
+	aNew := aJournal rotation rotatedFile parent
+			/ (aJournal rotation rotatedFile basename , '.new').
+	aJournal rotation rotatedFile copyTo: aNew.
+	aJournal rotation rotatedFile delete.
+	self
+		assert: ((aJournal operationAt: anOpen id)
+				ifNotNil: [ :anOperation | self labelsOf: anOperation pendingUndo actions ])
+		equals: #('Restore b').
 	^ aJournal
 ]
 
@@ -603,18 +700,22 @@ GtLOperationJournalExamples >> aRotationKeepsARunningRepairAndItsOperation [
 	aRunner := anEnvironment runner.
 	aFailing := self gate.
 	aHeld := self gate.
-	anOperation := aRunner submit: (self plan: {'settings' -> #(#('s' 'v0' 'v1')). 'failUntilOpen' -> aFailing} on: aTarget).
+	anOperation := aRunner
+			submit: (self
+					plan: {'settings' -> #(#('s' 'v0' 'v1')).
+							'failUntilOpen' -> aFailing}
+					on: aTarget).
 	anOperation waitWithin: 3 seconds.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	GtLExampleGateAction open: aFailing.
 	aPlan := (anOperation planAgainOn: aTarget)
 			add: (GtLExampleGateAction gate: aHeld);
 			yourself.
 	aPlanAgain := aRunner submit: aPlan.
 	self waitUntil: [ aPlanAgain stepRuns last state = #running ].
-	aTarget journal rotateBytes: 3000.
+	aTarget journal rotation rotateBytes: 3000.
 	40 timesRepeat: [ aRunner submit: (self plan: Dictionary new on: aTarget) ].
-	self assert: aTarget journal rotatedFile exists.
+	self assert: aTarget journal rotation rotatedFile exists.
 	theIds := (aTarget journal operations collect: [ :each | each id ]) asSet.
 	self assert: (theIds includes: anOperation id).
 	self assert: (theIds includes: aPlanAgain id).
@@ -622,9 +723,10 @@ GtLOperationJournalExamples >> aRotationKeepsARunningRepairAndItsOperation [
 	aPlanAgain waitWithin: 3 seconds.
 	self assert: aPlanAgain isDone.
 	self assert: (aTarget journal operationAt: aPlanAgain id) state equals: #done.
-	self assert: (aTarget journal readProblems noneSatisfy: [ :each | each includesSubstring: aPlanAgain id ]).
+	self
+		assert: (aTarget journal readProblems
+				noneSatisfy: [ :each | each includesSubstring: aPlanAgain id ]).
 	^ aPlanAgain
-
 ]
 
 { #category : 'examples' }
@@ -637,29 +739,30 @@ GtLOperationJournalExamples >> aRotationKeepsOnlyOpenOperations [
 	aTarget := self installation.
 	aRunner := aTarget environment runner.
 	theRefused := (1 to: 3)
-			collect: [ :each |
+			collect: [ :each | 
 				aRunner
 					submit: ((self planOn: aTarget with: {GtLExampleSatisfiedAction new})
 							refusal: 'refused for the example';
 							yourself) ].
 	anAccepted := self failedChangeOf: #('a') on: aTarget.
-	self assert: (aRunner submit: (anAccepted acceptAsIsPlanOn: aTarget)) isDone.
+	self assert: (aRunner submit: (anAccepted planAcceptAsIsOn: aTarget)) isDone.
 	anOpen := self failedChangeOf: #('b' 'c') on: aTarget.
 	aTarget environment host deleteTree: (self blocker: 'b').
-	aFailedUndo := aRunner submit: (anOpen undoPlanOn: aTarget).
+	aFailedUndo := aRunner submit: (anOpen planUndoOn: aTarget).
 	self assert: aFailedUndo state equals: #failed.
-	thePending := self labelsOf: anOpen pendingCompensations.
+	thePending := self labelsOf: anOpen pendingUndo actions.
 	self assert: thePending equals: #('Restore c').
-	aTarget journal rotateBytes: 3000.
-	40 timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
-	self assert: aTarget journal rotatedFile exists.
+	aTarget journal rotation rotateBytes: 3000.
+	40
+		timesRepeat: [ aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
+	self assert: aTarget journal rotation rotatedFile exists.
 	theIds := (aTarget journal operations collect: [ :each | each id ]) asSet.
 	self assert: (theRefused noneSatisfy: [ :each | theIds includes: each id ]).
 	self deny: (theIds includes: anAccepted id).
 	self assert: (theIds includes: anOpen id).
 	self assert: (theIds includes: aFailedUndo id).
 	self
-		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingCompensations)
+		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingUndo actions)
 		equals: thePending.
 	^ theIds
 ]
@@ -671,37 +774,61 @@ GtLOperationJournalExamples >> aRotationKeepsTheEpochAndTheLinesOfWhatDidNotEnd 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 a rotation keeps the epoch and the lines of what did not end'>
 	| aFirst aWorkbench aLongTarget aShortTarget aGate aLong theShort aSecond aRestartedWorkbench aRestarted aReadBack |
-	aFirst := self environment beForking; yourself.
+	aFirst := self environment
+			scheduler: GtLForkingScheduler new;
+			yourself.
 	aWorkbench := self workbenchTargetIn: aFirst.
-	aWorkbench journal rotateBytes: 3000.
-	aLongTarget := self session: 'long-1' in: aFirst parent: aWorkbench.
-	aShortTarget := self session: 'short-1' in: aFirst parent: aWorkbench.
+	aWorkbench journal rotation rotateBytes: 3000.
+	aLongTarget := self
+			session: 'long-1'
+			in: aFirst
+			parent: aWorkbench.
+	aShortTarget := self
+			session: 'short-1'
+			in: aFirst
+			parent: aWorkbench.
 	aGate := 'n8-' , (UUID new asString first: 8).
-	aLong := aFirst runner submit: ((self planOn: aLongTarget with: {GtLExampleGateAction gate: aGate}) journalsInParent: true; yourself).
+	aLong := aFirst runner
+			submit: ((self planOn: aLongTarget with: {GtLExampleGateAction gate: aGate})
+					journalsInParent: true;
+					yourself).
 	self waitUntil: [ aLong stepRuns first state = #running ].
 	theShort := (1 to: 12)
 			collect: [ :each | 
 				| anOperation |
-				anOperation := aFirst runner submit: ((self planOn: aShortTarget with: {GtLExampleSatisfiedAction new}) journalsInParent: true; yourself).
+				anOperation := aFirst runner
+						submit: ((self planOn: aShortTarget with: {GtLExampleSatisfiedAction new})
+								journalsInParent: true;
+								yourself).
 				anOperation waitWithin: 3 seconds.
 				anOperation ].
 	self assert: (theShort allSatisfy: [ :each | each isDone ]).
-	self deny: (aWorkbench journal operations anySatisfy: [ :each | each id = theShort first id ]).
+	self
+		deny: (aWorkbench journal operations
+				anySatisfy: [ :each | each id = theShort first id ]).
 	GtLExampleGateAction open: aGate.
 	aLong waitWithin: 3 seconds.
 	self assert: aLong isDone.
-	aSecond := (self exampleEnvironmentOn: aFirst host vmSession: 'vm2').
+	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
 	aRestartedWorkbench := self workbenchTargetIn: aSecond.
-	aReadBack := (self session: 'long-1' in: aSecond parent: aRestartedWorkbench) operations detect: [ :each | each id = aLong id ].
+	aReadBack := (self
+			session: 'long-1'
+			in: aSecond
+			parent: aRestartedWorkbench) operations
+			detect: [ :each | each id = aLong id ].
 	self assert: aReadBack plan notNil.
 	self assert: aReadBack isDone.
-	self deny: (aRestartedWorkbench journal readProblems anySatisfy: [ :each | each includesSubstring: aLong id ]).
-	aRestarted := self session: 'short-1' in: aSecond parent: aRestartedWorkbench.
+	self
+		deny: (aRestartedWorkbench journal readProblems
+				anySatisfy: [ :each | each includesSubstring: aLong id ]).
+	aRestarted := self
+			session: 'short-1'
+			in: aSecond
+			parent: aRestartedWorkbench.
 	self assert: aRestarted epoch equals: aShortTarget epoch.
 	self assert: aRestarted epoch equals: 24.
 	^ aReadBack
-
 ]
 
 { #category : 'examples - rotation' }
@@ -717,8 +844,8 @@ GtLOperationJournalExamples >> aRotationLockFromTheFutureBlocksRotationOnlyUpToT
 		appendOther: 'leaseTaken'
 		time: DateAndTime now
 		data: Dictionary new.
-	aJournal rotateBytes: 1.
-	aLock := GtLOwnedLock on: aJournal rotationLockFile.
+	aJournal rotation rotateBytes: 1.
+	aLock := GtLLockFile on: aJournal rotation rotationLockFile.
 	aLock
 		createWith: (OrderedDictionary new
 				at: 'rotation' put: 'of an image whose clock is a minute ahead';
@@ -728,20 +855,20 @@ GtLOperationJournalExamples >> aRotationLockFromTheFutureBlocksRotationOnlyUpToT
 		appendOther: 'leaseNoted'
 		time: DateAndTime now
 		data: Dictionary new.
-	self assert: aJournal rotatedFile exists not.
-	aJournal rotationLockFile ensureDelete.
+	self assert: aJournal rotation rotatedFile exists not.
+	aJournal rotation rotationLockFile ensureDelete.
 	aLock
 		createWith: (OrderedDictionary new
 				at: 'rotation' put: 'of an image whose clock is a day ahead';
 				at: 'since'
-					put: (DateAndTime now + GtLJournal rotationLockStaleAge + 1 day) printString;
+					put: (DateAndTime now + GtLJournalRotation rotationLockStaleAge + 1 day) printString;
 				yourself).
 	aJournal
 		appendOther: 'leaseNoted'
 		time: DateAndTime now
 		data: Dictionary new.
-	self assert: aJournal rotatedFile exists.
-	self assert: aJournal rotationLockFile exists not.
+	self assert: aJournal rotation rotatedFile exists.
+	self assert: aJournal rotation rotationLockFile exists not.
 	self assert: aJournal writeProblems isEmpty.
 	^ aJournal
 ]
@@ -761,7 +888,7 @@ GtLOperationJournalExamples >> aRotationNeverMakesTheFolderOfItsJournalAgain [
 		appendOther: 'leaseTaken'
 		time: DateAndTime now
 		data: Dictionary new.
-	aJournal rotateBytes: 1.
+	aJournal rotation rotateBytes: 1.
 	aJournal hold: #lock in: nil.
 	anAppender := self
 			fork: [ anAnswer := [ aJournal
@@ -788,12 +915,12 @@ GtLOperationJournalExamples >> aRotationOfTheOldHolderKeepsTheNewHoldersLines [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 a rotation of the old holder keeps the new holders lines'>
-	| anEnvironment aHost aHolder aSecond aFile aFirstJournal aSecondJournal aFirstTarget aSecondTarget aSubmitter aGate aY aReader aKey |
+	| anEnvironment aHost aHolder aSecond aFile aFirstJournal aSecondJournal aFirstTarget aSecondTarget aSubmitter aGate aY aReader |
 	anEnvironment := self forkingEnvironment.
 	aHost := anEnvironment host.
 	aSecond := self exampleEnvironmentOn: aHost vmSession: 'vm2'.
 	aSecond
-		beForking;
+		scheduler: GtLForkingScheduler new;
 		register: GtLExamplePlanner new.
 	aHolder := 'vm1'.
 	aSecond noteLeaseHolder: 'vm1'.
@@ -804,19 +931,16 @@ GtLOperationJournalExamples >> aRotationOfTheOldHolderKeepsTheNewHoldersLines [
 	aSecondJournal := GtLJournal file: aFile.
 	aSecondJournal
 		writePolicy: [ aHolder = 'vm2' ifTrue: [ nil ] ifFalse: [ aHolder , ' holds the lease' ] ].
-	aKey := aHost canonicalKeyOf: (GtLLocation root: 'images' path: 'gt-1').
-	aFirstTarget := GtLTarget
+	aFirstTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: anEnvironment
 			journal: aFirstJournal
 			factSource: (self factSourceIn: anEnvironment).
-	aFirstTarget resources: {aKey}.
-	aSecondTarget := GtLTarget
+	aSecondTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: aSecond
 			journal: aSecondJournal
 			factSource: (self factSourceIn: aSecond).
-	aSecondTarget resources: {aKey}.
 	1
 		to: 10
 		do: [ :each | 
@@ -829,9 +953,9 @@ GtLOperationJournalExamples >> aRotationOfTheOldHolderKeepsTheNewHoldersLines [
 															(self value: 'a' on: aHost) ifNil: [ 'v0' ].
 															'x'}}}
 									on: aFirstTarget).
-					self waitUntilToldEnded: anOperation ] ].
+					self waitForTheEndOf: anOperation ] ].
 	self assert: aFile size > 700.
-	aFirstJournal rotateBytes: aFile size + 1.
+	aFirstJournal rotation rotateBytes: aFile size + 1.
 	aFirstJournal hold: #removal in: nil.
 	aSubmitter := self
 			fork: [ anEnvironment runner
@@ -853,10 +977,10 @@ GtLOperationJournalExamples >> aRotationOfTheOldHolderKeepsTheNewHoldersLines [
 	aReader := GtLJournal file: aFile.
 	self
 		assert: ((aReader operationAt: aY id)
-				ifNotNil: [ :anOperation | anOperation pendingCompensations size ])
+				ifNotNil: [ :anOperation | anOperation pendingUndo actions size ])
 		equals: 1.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: aY.
+	self waitForTheEndOf: aY.
 	aReader := GtLJournal file: aFile.
 	self assert: (aReader operationAt: aY id) state equals: #done.
 	self
@@ -874,19 +998,18 @@ GtLOperationJournalExamples >> aRotationThatCannotWorkOutWhatToKeepCarriesTheGen
 	aTarget := self faultyTarget: 'gt-1' in: self environment.
 	aRunner := aTarget environment runner.
 	anOpen := self failedChangeOf: #('b') on: aTarget.
-	thePending := self labelsOf: anOpen pendingCompensations.
-	aTarget journal
-		rotateBytes: 1;
-		failCarrying.
+	thePending := self labelsOf: anOpen pendingUndo actions.
+	aTarget journal rotation rotateBytes: 1.
+	aTarget journal failCarrying.
 	theAfter := (1 to: 3)
 			collect: [ :each | aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}) ].
 	self
 		assert: (theAfter collect: [ :each | each state ]) asArray
 		equals: #(#done #done #done).
 	self assert: aTarget journal writeProblems isEmpty.
-	self assert: aTarget journal rotatedFile exists.
+	self assert: aTarget journal rotation rotatedFile exists.
 	self
-		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingCompensations)
+		assert: (self labelsOf: (aTarget journal operationAt: anOpen id) pendingUndo actions)
 		equals: thePending.
 	^ aTarget journal
 ]
@@ -901,29 +1024,34 @@ GtLOperationJournalExamples >> aRotationWaitsWhileAnotherImageRotates [
 	aTarget := self faultyTarget: 'gt-1' in: self environment.
 	aRunner := aTarget environment runner.
 	aJournal := aTarget journal.
-	aFirst := aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
-	aLock := GtLOwnedLock on: aJournal rotationLockFile.
+	aFirst := aRunner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aLock := GtLLockFile on: aJournal rotation rotationLockFile.
 	aLock
 		createWith: (OrderedDictionary new
 				at: 'rotation' put: 'of another image';
 				at: 'since' put: DateAndTime now printString;
 				yourself).
-	aJournal rotateBytes: 1.
-	aSecond := aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aJournal rotation rotateBytes: 1.
+	aSecond := aRunner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	self assert: aSecond state equals: #done.
-	self assert: aJournal rotatedFile exists not.
-	self assert: aJournal rotatingFile exists not.
+	self assert: aJournal rotation rotatedFile exists not.
+	self assert: aJournal rotation rotatingFile exists not.
 	self assert: (aLock contents at: 'rotation') equals: 'of another image'.
-	aJournal rotationLockFile ensureDelete.
+	aJournal rotation rotationLockFile ensureDelete.
 	aLock
 		createWith: (OrderedDictionary new
 				at: 'rotation' put: 'of an image that quit';
-				at: 'since' put: (DateAndTime now - GtLJournal rotationLockStaleAge - 1 minute) printString;
+				at: 'since'
+					put: (DateAndTime now - GtLJournalRotation rotationLockStaleAge - 1 minute)
+							printString;
 				yourself).
-	aThird := aRunner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aThird := aRunner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	self assert: aThird state equals: #done.
-	self assert: aJournal rotatedFile exists.
-	self assert: aJournal rotationLockFile exists not.
+	self assert: aJournal rotation rotatedFile exists.
+	self assert: aJournal rotation rotationLockFile exists not.
 	self assert: aJournal writeProblems isEmpty.
 	self assert: (aJournal operationAt: aThird id) state equals: #done.
 	^ aJournal
@@ -943,7 +1071,7 @@ GtLOperationJournalExamples >> aRotationWhoseLockIsTakenOverBeforeItsFirstRename
 		appendOther: 'leaseTaken'
 		time: DateAndTime now
 		data: Dictionary new.
-	aJournal rotateBytes: 1.
+	aJournal rotation rotateBytes: 1.
 	aJournal hold: #locked in: nil.
 	anAppender := self
 			fork: [ aJournal
@@ -953,21 +1081,22 @@ GtLOperationJournalExamples >> aRotationWhoseLockIsTakenOverBeforeItsFirstRename
 			at: Processor activePriority - 1.
 	anAppender resume.
 	self waitUntil: [ aJournal isHolding ].
-	(GtLAtomicFile on: aJournal rotationLockFile)
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'rotation' put: 'of another image';
 				at: 'since' put: DateAndTime now printString;
-				yourself).
+				yourself)
+		toFile: aJournal rotation rotationLockFile.
 	aJournal releaseHold.
 	self waitUntil: [ anAppender isTerminated ].
-	self assert: aJournal rotatingFile exists not.
-	self assert: aJournal rotatedFile exists not.
+	self assert: aJournal rotation rotatingFile exists not.
+	self assert: aJournal rotation rotatedFile exists not.
 	self
 		assert: (aJournal file contents lines
-				collect: [ :each | (GtLJson read: each) at: 'event' ]) asArray
+				collect: [ :each | (GtLCanonicalJson read: each) at: 'event' ]) asArray
 		equals: #('leaseTaken' 'leaseNoted').
 	self
-		assert: ((GtLOwnedLock on: aJournal rotationLockFile) contents at: 'rotation')
+		assert: ((GtLLockFile on: aJournal rotation rotationLockFile) contents at: 'rotation')
 		equals: 'of another image'.
 	^ aJournal
 ]
@@ -982,19 +1111,30 @@ GtLOperationJournalExamples >> aStepThatNeverStartedIsDroppedByTheRotation [
 	anEnvironment := self environment.
 	aTarget := self faultyTarget: 'gt-1' in: anEnvironment.
 	aJournal := aTarget journal.
-	aJournal rotateBytes: 1200.
-	GtLExampleHookAction hook: 'never-started-do' do: [ :aStep | ].
-	GtLExampleHookAction hook: 'never-started-undo' do: [ :aStep | ].
+	aJournal rotation rotateBytes: 1200.
+	GtLExampleHookAction hook: 'never-started-do' do: [ :aStep |  ].
+	GtLExampleHookAction hook: 'never-started-undo' do: [ :aStep |  ].
 	aJournal fail: 'stepStarted' after: 0.
 	anOperation := anEnvironment runner
-			submit: (self planOn: aTarget with: {self hook: 'never-started-do' undo: 'never-started-undo'}).
+			submit: (self
+					planOn: aTarget
+					with: {self hook: 'never-started-do' undo: 'never-started-undo'}).
 	self assert: anOperation state equals: #failed.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	self assert: (self countOf: 'never-started-do') equals: 0.
 	self assert: (self countOf: 'never-started-undo') equals: 0.
-	1 to: 25 do: [ :each | anEnvironment runner submit: (self plan: {'settings' -> {{'b'. (self value: 'b' on: anEnvironment host) ifNil: [ 'v0' ]. 'w' , each printString}}} on: aTarget) ].
+	1
+		to: 25
+		do: [ :each | 
+			anEnvironment runner
+				submit: (self
+						plan: {'settings'
+									-> {{'b'.
+												(self value: 'b' on: anEnvironment host) ifNil: [ 'v0' ].
+												'w' , each printString}}}
+						on: aTarget) ].
 	aReader := GtLJournal file: aJournal file.
-	self assert: aJournal rotatedFile exists.
+	self assert: aJournal rotation rotatedFile exists.
 	self assert: (aReader operationAt: anOperation id) isNil.
 	^ aReader
 ]
@@ -1005,9 +1145,10 @@ GtLOperationJournalExamples >> aTargetsJournalIsRequiredAndNeverRecreatesItsFold
 	<gtLRequirement: 'agent-workbench/request-17.3 a targets journal is required and never recreates its folder'>
 	| anEnvironment aFolder aJournal aTarget aPlan anOperation |
 	anEnvironment := self environment.
-	aFolder := anEnvironment host fileAt: (GtLLocation root: 'sessions' path: 'deleted-session').
+	aFolder := anEnvironment host
+			fileAt: (GtLLocation root: 'sessions' path: 'deleted-session').
 	aJournal := GtLJournal file: aFolder / 'journal.jsonl'.
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'workSession:deleted-session'
 			environment: anEnvironment
 			journal: aJournal
@@ -1021,16 +1162,14 @@ GtLOperationJournalExamples >> aTargetsJournalIsRequiredAndNeverRecreatesItsFold
 	self deny: aFolder exists.
 	self assert: anEnvironment runner holders isEmpty.
 	aFolder ensureCreateDirectory.
-	aJournal close.
-	self
-		assert: (anEnvironment runner submit: aPlan) reason
-		equals: 'the journal cannot be written: the journal is closed while its folder is moved'.
-	aJournal reopen.
 	anOperation := anEnvironment runner submit: aPlan.
 	self assert: anOperation isDone.
 	aJournal targetDeleted.
 	aFolder ensureDeleteAll.
-	self assert: (anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new})) isRefused.
+	self
+		assert: (anEnvironment runner
+				submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}))
+				isRefused.
 	self deny: aFolder exists.
 	^ anOperation
 ]
@@ -1082,6 +1221,7 @@ GtLOperationJournalExamples >> anAppendThatFailsAfterItsOpenLeavesNoDescriptorOp
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 an append that fails after it opened its file leaves no descriptor open'>
 	| aDirectory aFile theDescriptors aBefore anAfter theFailures |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
 	aDirectory := (FileLocator temp
 			/ ('gtl-journal-descriptors-' , UUID new asString36)) asFileReference
 			ensureCreateDirectory.
@@ -1119,11 +1259,11 @@ GtLOperationJournalExamples >> anEndedLineWithNoReasonOrAReasonOfAnotherTypeStil
 		with: #('{"state":"failed"}' '{"reason":5,"state":"failed"}')
 		do: [ :anId :aData | 
 			| aLine |
-			aLine := GtLJson read: (GtLJson write: aStarted).
+			aLine := GtLCanonicalJson read: (GtLCanonicalJson lineOf: aStarted).
 			aLine at: 'operation' put: anId.
 			((aLine at: 'data') at: 'plan') at: 'id' put: anId.
 			theLines
-				add: (GtLJson write: aLine);
+				add: (GtLCanonicalJson lineOf: aLine);
 				add: '{"data":' , aData , ',"event":"ended","operation":"' , anId
 						, '","seq":2,"step":null,"time":"' , aTime , '"}' ].
 	aTarget journal file
@@ -1154,29 +1294,40 @@ GtLOperationJournalExamples >> anOlderRestoreThatWouldMergeLastIsReadAgain [
 	anEnvironment := self forkingEnvironment.
 	aFirstTarget := self installation: 'gt-1' in: anEnvironment.
 	aSecond := (self secondLeaseHolderOn: anEnvironment)
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			noteLeaseHolder: 'vm1';
 			yourself.
 	aJournal := GtLExampleFaultyJournal file: aFirstTarget journal file.
-	aSecondTarget := GtLExampleBlockingTarget
+	aSecondTarget := GtLExampleBlockingOperationTarget
 			id: 'installation:gt-1'
 			environment: aSecond
 			journal: aJournal
 			factSource: (self factSourceIn: aSecond).
-	aSecondTarget resources: aFirstTarget resources.
 	aGate := self gate.
-	anOperation := anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1')). 'gateAfter' -> aGate} on: aFirstTarget).
-	self waitUntil: [ anOperation stepRuns size >= 2 and: [ (anOperation stepRuns at: 2) state = #running ] ].
+	anOperation := anEnvironment runner
+			submit: (self
+					plan: {'settings' -> #(#('a' 'v0' 'v1')).
+							'gateAfter' -> aGate}
+					on: aFirstTarget).
+	self
+		waitUntil: [ anOperation stepRuns size >= 2
+				and: [ (anOperation stepRuns at: 2) state = #running ] ].
 	theEnded := Set new.
-	aFirstRestore := self fork: [ aSecondTarget ensureRestored. theEnded add: #first ] at: 30.
+	aFirstRestore := self
+			fork: [ aSecondTarget ensureRestored.
+				theEnded add: #first ]
+			at: 30.
 	aJournal hold: #lines in: aFirstRestore.
 	aFirstRestore resume.
 	self waitUntil: [ aJournal isHolding ].
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	anEnvironment noteLeaseHolder: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.
-	aSecondRestore := self fork: [ aSecondTarget ensureRestored. theEnded add: #second ] at: 25.
+	aSecondRestore := self
+			fork: [ aSecondTarget ensureRestored.
+				theEnded add: #second ]
+			at: 25.
 	aSecondTarget
 		restoreHook: [ Processor activeProcess == aSecondRestore
 				ifTrue: [ aSecondTarget restoreHook: nil.
@@ -1186,7 +1337,9 @@ GtLOperationJournalExamples >> anOlderRestoreThatWouldMergeLastIsReadAgain [
 	self assert: aSecondTarget isRestored.
 	aCopy := aSecond runner operationAt: anOperation id.
 	self assert: aCopy state equals: #done.
-	self assert: ((GtLJournal file: aJournal file) operationAt: anOperation id) state equals: #done.
+	self
+		assert: ((GtLJournal file: aJournal file) operationAt: anOperation id) state
+		equals: #done.
 	^ aCopy
 ]
 
@@ -1226,9 +1379,9 @@ GtLOperationJournalExamples >> journalObjectsAppendingToOneFileAtOnceLoseNoLine 
 	theWriters do: [ :each | each resume ].
 	self waitUntil: [ theWriters allSatisfy: [ :each | each isTerminated ] ].
 	theLines := aFile contents lines
-			collect: [ :each | (GtLJson read: each) at: 'data' ] ]
+			collect: [ :each | (GtLCanonicalJson read: each) at: 'data' ] ]
 		ensure: [ isStopping := true.
-			theWriters do: [ :each | GtLOperation terminateProcess: each ].
+			theWriters do: [ :each | GtLProcessTerminator terminate: each ].
 			aDirectory ensureDeleteAll ].
 	self assert: theLines size equals: 900.
 	self
@@ -1247,16 +1400,34 @@ GtLOperationJournalExamples >> theJournalReadsTornOrphanAndDuplicateLines [
 	| anEnvironment aTarget aFirst aSecond aFile theOperations |
 	anEnvironment := self environment.
 	aTarget := self installation: 'gt-1' in: anEnvironment.
-	aFirst := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aFirst := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	aFile := aTarget journal file.
-	aFile writeStreamDo: [ :s | s setToEnd; nextPutAll: '{"operation":"launcher-vm1-9","seq":1,"ev' ].
-	aSecond := anEnvironment runner submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
+	aFile
+		writeStreamDo: [ :s | 
+			s
+				setToEnd;
+				nextPutAll: '{"operation":"launcher-vm1-9","seq":1,"ev' ].
+	aSecond := anEnvironment runner
+			submit: (self planOn: aTarget with: {GtLExampleSatisfiedAction new}).
 	aFile
 		writeStreamDo: [ :s | 
 			s setToEnd.
-			s nextPutAll: (GtLJson write: (aFirst events last asDictionary copy at: 'operation' put: 'launcher-vm0-7'; yourself)); lf.
-			s nextPutAll: (GtLJson write: (aFirst events first asDictionary copy at: 'time' put: (DateAndTime now + 1 hour) printString; yourself)); lf.
-			s nextPutAll: (GtLJson write: aSecond events last asDictionary); lf ].
+			s
+				nextPutAll: (GtLCanonicalJson
+						lineOf: (aFirst events last asDictionary copy
+								at: 'operation' put: 'launcher-vm0-7';
+								yourself));
+				lf.
+			s
+				nextPutAll: (GtLCanonicalJson
+						lineOf: (aFirst events first asDictionary copy
+								at: 'time' put: (DateAndTime now + 1 hour) printString;
+								yourself));
+				lf.
+			s
+				nextPutAll: (GtLCanonicalJson lineOf: aSecond events last asDictionary);
+				lf ].
 	theOperations := aTarget journal operations.
 	self
 		assert: (theOperations collect: [ :each | each state ]) asArray
@@ -1264,7 +1435,8 @@ GtLOperationJournalExamples >> theJournalReadsTornOrphanAndDuplicateLines [
 	self
 		assert: aTarget journal readProblems asArray
 		equals: {'line ' , (aFirst events size + 1) printString , ' is not JSON (a torn line?)'.
-				'the id ' , aFirst id , ' was used again: its second operation is read apart'.
+				'the id ' , aFirst id
+					, ' was used again: its second operation is read apart'.
 				'the operation launcher-vm0-7 has events but no started line: its plan is unknown'}.
 	^ theOperations
 ]
@@ -1275,12 +1447,12 @@ GtLOperationJournalExamples >> twoImagesNeverRotateOneJournalAtOnce [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.3 two images never rotate one journal at once'>
-	| anEnvironment aHost aHolder aSecond aFile aFirstJournal aSecondJournal aFirstTarget aSecondTarget aKey aZ aSubmitter aGate aY aReader |
+	| anEnvironment aHost aHolder aSecond aFile aFirstJournal aSecondJournal aFirstTarget aSecondTarget aZ aSubmitter aGate aY aReader |
 	anEnvironment := self forkingEnvironment.
 	aHost := anEnvironment host.
 	aSecond := self exampleEnvironmentOn: aHost vmSession: 'vm2'.
 	aSecond
-		beForking;
+		scheduler: GtLForkingScheduler new;
 		register: GtLExamplePlanner new.
 	aHolder := 'vm1'.
 	aSecond noteLeaseHolder: 'vm1'.
@@ -1291,26 +1463,25 @@ GtLOperationJournalExamples >> twoImagesNeverRotateOneJournalAtOnce [
 	aSecondJournal := GtLJournal file: aFile.
 	aSecondJournal
 		writePolicy: [ aHolder = 'vm2' ifTrue: [ nil ] ifFalse: [ aHolder , ' holds the lease' ] ].
-	aKey := aHost canonicalKeyOf: (GtLLocation root: 'images' path: 'gt-1').
-	aFirstTarget := GtLTarget
+	aFirstTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: anEnvironment
 			journal: aFirstJournal
 			factSource: (self factSourceIn: anEnvironment).
-	aFirstTarget resources: {aKey}.
-	aSecondTarget := GtLTarget
+	aSecondTarget := GtLOperationTarget
 			id: 'installation:gt-1'
 			environment: aSecond
 			journal: aSecondJournal
 			factSource: (self factSourceIn: aSecond).
-	aSecondTarget resources: {aKey}.
 	self
-		waitUntilToldEnded: (anEnvironment runner submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1'))} on: aFirstTarget)).
-	aFirstJournal rotateBytes: aFile size + 1.
-	aSecondJournal rotateBytes: 300.
+		waitForTheEndOf: (anEnvironment runner
+				submit: (self plan: {'settings' -> #(#('a' 'v0' 'v1'))} on: aFirstTarget)).
+	aFirstJournal rotation rotateBytes: aFile size + 1.
+	aSecondJournal rotation rotateBytes: 300.
 	aFirstJournal hold: #carried in: nil.
 	aSubmitter := self
-			fork: [ aZ := anEnvironment runner submit: (self plan: {'settings' -> #(#('b' 'v0' 'v2'))} on: aFirstTarget) ]
+			fork: [ aZ := anEnvironment runner
+						submit: (self plan: {'settings' -> #(#('b' 'v0' 'v2'))} on: aFirstTarget) ]
 			at: 30.
 	aSubmitter resume.
 	self waitUntil: [ aFirstJournal isHolding ].
@@ -1324,16 +1495,18 @@ GtLOperationJournalExamples >> twoImagesNeverRotateOneJournalAtOnce [
 					on: aSecondTarget).
 	self waitUntil: [ aY stepRuns last state = #running ].
 	aFirstJournal releaseHold.
-	self waitUntil: [ aSubmitter isTerminated and: [ aZ notNil and: [ aZ isEnded ] ] ].
+	self
+		waitUntil: [ aSubmitter isTerminated and: [ aZ notNil and: [ aZ isEnded ] ] ].
 	aReader := GtLJournal file: aFile.
 	self
-		assert: ((aReader operationAt: aY id) ifNotNil: [ :anOperation | anOperation pendingCompensations size ])
+		assert: ((aReader operationAt: aY id)
+				ifNotNil: [ :anOperation | anOperation pendingUndo actions size ])
 		equals: 1.
 	self assert: (aReader operationAt: aZ id) notNil.
 	GtLExampleGateAction open: aGate.
-	self waitUntilToldEnded: aY.
+	self waitForTheEndOf: aY.
 	aReader := GtLJournal file: aFile.
 	self assert: (aReader operationAt: aY id) state equals: #done.
-	self assert: aFirstJournal rotationLockFile exists not.
+	self assert: aFirstJournal rotation rotationLockFile exists not.
 	^ aReader
 ]

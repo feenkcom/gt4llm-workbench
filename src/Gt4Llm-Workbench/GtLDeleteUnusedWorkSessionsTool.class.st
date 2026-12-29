@@ -5,10 +5,10 @@ I submit one Delete unused operation ({{gtMethod:GtLWorkbench>>#deleteUnusedSinc
 "
 Class {
 	#name : 'GtLDeleteUnusedWorkSessionsTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'magritte' }
@@ -38,13 +38,13 @@ GtLDeleteUnusedWorkSessionsTool >> privatePerformToolCall: aToolCall inContext: 
 	aDateAndTime := [ DateAndTime fromString: (aToolCall arguments at: 'since') ]
 			on: Error
 			do: [ :anError | 
-				^ GtLWorkbenchToolProblem new
+				^ GtLWorkbenchMcpToolProblem new
 					errorMessage: 'since is not a date and time (ISO 8601, e.g. 2026-12-01T00:00:00): '
 							, (aToolCall arguments at: 'since') printString;
 					yourself ].
 	anOperation := self workbench deleteUnusedSince: aDateAndTime.
 	anOperation isRefused
-		ifTrue: [ ^ GtLWorkbenchToolProblem new
+		ifTrue: [ ^ GtLWorkbenchMcpToolProblem new
 				errorMessage: anOperation summary;
 				yourself ].
 	(aToolCall arguments at: 'blocking' ifAbsent: [ false ]) = true
@@ -72,7 +72,7 @@ GtLDeleteUnusedWorkSessionsTool >> summariesOfTheChildrenOf: anOperation [
 	^ (anOperation plan steps
 		withIndexCollect: [ :aStep :anIndex | 
 			| theOutputs aChild |
-			theOutputs := anOperation outputs at: anIndex ifAbsent: [ Dictionary new ].
+			theOutputs := anOperation outputsOfStep: anIndex.
 			aChild := theChildren
 					detect: [ :each | each id = (theOutputs at: 'childOperation' ifAbsent: [ nil ]) ]
 					ifNone: [ nil ].

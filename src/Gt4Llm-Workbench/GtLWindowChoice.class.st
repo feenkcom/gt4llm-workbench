@@ -1,7 +1,7 @@
 "
 I am one choice of the Window setting of a work session: A GT window, No window (open one later) or Headless (never a window).
 
-I stand for two fields of the spec, the VM mode and the initial worlds ({{gtMethod:GtLWindowChoice>>#applyTo:}}), with the label, caption and summary the New session form shows. My class side is a closed list ({{gtMethod:GtLWindowChoice class>>#all}}, named:, and {{gtMethod:GtLWindowChoice class>>#closestTo:}}, which reads the choice back from a spec), not a registry a client extends, so a wording or a new choice changes in one place for the form, the request and the ACP launch mode. My Settings view shows what I persist.
+I stand for two fields of the agent image half of the spec, the VM mode and the initial worlds, which I set on a request or on that half ({{gtMethod:GtLWindowChoice>>#applyTo:}}), with the label, caption and summary the New session form shows. My class side is a closed list ({{gtMethod:GtLWindowChoice class>>#all}}, named:, and {{gtMethod:GtLWindowChoice class>>#closestTo:}}, which reads the choice back from a spec), not a registry a client extends, so a wording or a new choice changes in one place for the form, the request and the ACP run mode. My Settings view shows what I persist.
 "
 Class {
 	#name : 'GtLWindowChoice',
@@ -98,8 +98,10 @@ GtLWindowChoice >> = anObject [
 ]
 
 { #category : 'applying' }
-GtLWindowChoice >> applyTo: aSpecOrRequest [
-	aSpecOrRequest
+GtLWindowChoice >> applyTo: aRequestOrImageSpec [
+	"A request (GtLWorkSessionRequest>>#useWindowChoice:) or the image half of a spec (GtLAgentImageSpec) takes my VM mode and initial worlds."
+
+	aRequestOrImageSpec
 		vmMode: vmMode;
 		initialWorlds: initialWorlds
 ]

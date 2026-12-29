@@ -1,5 +1,5 @@
 "
-I am one part of the configuration a work session writes into its agent folder: its instructions, rules, skills, sub-agents or settings.
+I am one part of the configuration a work session writes into its agent folder: its instructions, rules, skills, subagents or settings.
 
 A profile or a request lists its parts ({{gtMethod:GtLWorkSessionRequest>>#addConfigurationPart:}}), and the spec ({{gtClass:GtLWorkSessionSpec}}) records them at Create. A part does not know the agent: it asks the agent kind where its files go (CLAUDE.md and .claude/ for Claude Code, AGENTS.md and .agents/skills for Codex) and writes nothing for a kind that reads none of them, which the New session form tells as a note ({{gtMethod:GtLAgentConfigurationPart>>#notesFor:}}). A part that takes its content from a Lepiter page reads the page again in {{gtMethod:GtLAgentConfigurationPart>>#resolvedIn:}}, so an edit of the page reaches the agent folder at the next start or Refresh configuration.
 
@@ -65,7 +65,7 @@ GtLAgentConfigurationPart >> ownInstructionsFileNotesFor: aRequest [
 	aPath := aRequest agentKind instructionsFileName.
 	aFile := aFolder directory resolveString: aPath.
 	aFile exists ifFalse: [ ^ #() ].
-	aDigest := GtLAtomicFile digestOf: aFile contents.
+	aDigest := GtLCanonicalJson digestOfText: aFile contents.
 	(aFolder imageRecords
 		anySatisfy: [ :each | 
 			((each dictionary at: 'files' ifAbsent: [ Dictionary new ])

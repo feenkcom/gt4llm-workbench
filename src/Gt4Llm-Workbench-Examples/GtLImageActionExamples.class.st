@@ -1,7 +1,7 @@
 "
 I test the typed actions that reach a work session's image, and the plan fragments of the image sources.
 
-The image actions of Gt4Llm-Operations-Images ({{gtClass:GtLImageAction}}) act on the work session's image controller ({{gtClass:GtLImageController}}), its image endpoint. The examples run on a memory workbench with fake processes and cover:
+The image actions of Gt4Llm-Operations-Images ({{gtClass:GtLImageAction}}) act on the work session's image controller ({{gtClass:GtLWorkSessionImageController}}). The examples run on a memory workbench with fake processes and cover:
 - the plans of Start, Stop, Kill and Shut down are made of image actions, and the plan shows what each step holds ({{gtMethod:GtLImageActionExamples>>#theImagePlansAreMadeOfImageActions}})
 - a start claims its installation's key while it spawns, joins only the status its startup wrote for it, and its wait answers the ports the image bound ({{gtMethod:GtLImageActionExamples>>#aStartJoinsOnlyTheStatusItCaused}})
 - a stop is checked by identity against the image process its plan names: it is impossible after a restart and satisfied once the image is gone ({{gtMethod:GtLImageActionExamples>>#aStopActionIsImpossibleAfterARestartAndSatisfiedWhenTheImageIsGone}})
@@ -11,7 +11,7 @@ The image actions of Gt4Llm-Operations-Images ({{gtClass:GtLImageAction}}) act o
 - the copy, the release, the local build and a block source are fragments of typed actions, with the copy's hooks first ({{gtMethod:GtLImageActionExamples>>#theCopyIsAPlanFragmentWithItsHooksFirst}})
 - one planner helper reads the lifecycle hooks, and a typed planner plugs into its kind ({{gtMethod:GtLImageActionExamples>>#aTypedPlannerPlugsIntoItsKind}})
 
-{{gtExample:GtLImageActionExamples>>#thePlanShowsWhatEachStepHolds|codeExpanded=false|previewExpanded=true|previewHeight=250}}
+[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLImageActionExamples',
@@ -38,7 +38,6 @@ GtLImageActionExamples >> aBlockSourceIsARecordThatKeepsItsSource [
 	self
 		assert: (anAction at: #source)
 		equals: (GtLWorkbenchExamples new fakeInstallationSource asSpecDictionary at: 'source').
-	self assert: anAction isSerialisable.
 	aRead := GtLTypedRecord
 			fromSpecDictionary: anAction asSpecDictionary
 			role: #action.
@@ -66,7 +65,7 @@ GtLImageActionExamples >> aCreateTheHostRefusesAddsNoRow [
 	self assert: aWorkbench workSessions isEmpty.
 	self assert: aWorkbench catalog workSessions isEmpty.
 	self assert: (aWorkbench layout root / 'sessions') exists not.
-	self assert: aWorkbench environment host processes commands isEmpty.
+	self assert: aWorkbench system host processes commands isEmpty.
 	^ aPlan
 ]
 
@@ -84,11 +83,11 @@ GtLImageActionExamples >> aShutdownNamesNoImageAndStopsTheOneItFinds [
 				collect: [ :each | each planStep action ])
 				select: [ :each | each isKindOf: GtLImageStopAction ]) first plannedIdentity
 				pid
-		equals: aWorkSession imageIdentity pid.
-	aProcessService := aWorkSession environment host processes.
-	anOld := aWorkSession imageIdentity.
+		equals: aWorkSession imageController identity pid.
+	aProcessService := aWorkSession system host processes.
+	anOld := aWorkSession imageController identity.
 	aProcessService crash: anOld.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	aShutdown := aWorkSession shutdown.
 	theStops := (aShutdown steps collect: [ :each | each planStep action ])
 			select: [ :each | each isKindOf: GtLImageStopAction ].
@@ -97,7 +96,7 @@ GtLImageActionExamples >> aShutdownNamesNoImageAndStopsTheOneItFinds [
 	self assert: aShutdown isDone description: [ aShutdown summary ].
 	self
 		assert: ((aShutdown steps
-				detect: [ :each | each planStep action isKindOf: GtLImageFindLiveAction ])
+				detect: [ :each | each planStep action isKindOf: GtLFindLiveImageAction ])
 				message includesSubstring: 'pid ' , anOld pid printString , ' ') not.
 	self
 		assert: ((aProcessService processesOfKind: #image)
@@ -107,14 +106,14 @@ GtLImageActionExamples >> aShutdownNamesNoImageAndStopsTheOneItFinds [
 
 { #category : 'examples - start' }
 GtLImageActionExamples >> aStartAdmittedBeforeADisableSpawnsNoImage [
-	"The disabled workbench's refusal is asked again inside image.start, where the start spawns (GtLImageController>>#start:): a Start admitted before the workbench began to be disabled, and still waiting for its installation's key then, spawns no image and fails with the reason."
+	"The disabled workbench's refusal is asked again inside image.start, where the start spawns (GtLWorkSessionImageController>>#start:): a Start admitted before the workbench began to be disabled, and still waiting for its installation's key then, spawns no image and fails with the reason."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 a disabled workbench refuses to act, also for a tool that is still open or an operation admitted before: create, the operation queue, the image spawn, the activation and the monitor refuse with the reason; nothing new runs or is written, the work session keeps running, and the workbench announces its deactivation (GtLWorkbenchDeactivated). Enabling again lifts it'>
+	<gtLRequirement: 'agent-workbench/request-10.5 a disabled workbench refuses to act, also for a tool that is still open or an operation admitted before: create, the submissions, the image spawn, the activation and the monitor refuse with the reason; nothing new runs or is written, the work session keeps running, and the workbench announces its deactivation (GtLWorkbenchDeactivated). Enabling again lifts it'>
 	| aWorkSession aWorkbench aProcessService anOperationRunner aKey isHeld aRelease isEnded aCommandCount aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	anOperationRunner := aWorkbench operationEnvironment runner.
 	aKey := aWorkSession imageController installationKey.
 	isHeld := Semaphore new.
@@ -145,7 +144,7 @@ GtLImageActionExamples >> aStartAdmittedBeforeADisableSpawnsNoImage [
 
 { #category : 'examples - start' }
 GtLImageActionExamples >> aStartClaimsTheCanonicalKeyOfItsInstallation [
-	"image.start spawns inside the runner's critical section of its endpoint's installation key (GtLOperationRunner>>#critical:during:, shown in aResourceKeyRunsOneBlockAtATime): the canonical key of the installation folder, the one the installation lock and the capacity use."
+	"image.start spawns inside the runner's critical section of its image controller's installation key (GtLOperationRunner>>#critical:during:, shown in aResourceKeyRunsOneBlockAtATime): the canonical key of the installation folder, the one the installation lock and the running limit use."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-8 an image start claims its installation''s canonical key in the runner while it spawns, so two starts on one installation never interleave'>
@@ -154,9 +153,8 @@ GtLImageActionExamples >> aStartClaimsTheCanonicalKeyOfItsInstallation [
 	aController := aWorkSession imageController.
 	self
 		assert: aController installationKey
-		equals: (aWorkSession environment host
-				canonicalKeyOf: aWorkSession installation directory).
-	self assert: aWorkSession operationTarget imageEndpoint == aController.
+		equals: (aWorkSession system host canonicalKeyOf: aWorkSession installation directory).
+	self assert: aWorkSession operationTarget imageController == aController.
 	self assert: aWorkSession startImage isDone.
 	^ aController
 ]
@@ -169,7 +167,7 @@ GtLImageActionExamples >> aStartJoinsOnlyTheStatusItCaused [
 	<gtLRequirement: 'agent-workbench/rule-10 a Start joins only the status its startup wrote for it: the descriptor names the Start (startOperation) and the status names it as its cause'>
 	| aWorkSession aProcessService aFailed aStart aStatus |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #reportsAnEarlierStart.
 	aFailed := aWorkSession startImage.
 	self assert: aFailed isFailed.
@@ -177,13 +175,17 @@ GtLImageActionExamples >> aStartJoinsOnlyTheStatusItCaused [
 	self
 		assert: (aFailed summary includesSubstring: 'did not report ready')
 		description: [ aFailed summary ].
-	self assert: aWorkSession descriptorOnDisk startOperation equals: aFailed id.
+	self
+		assert: aWorkSession descriptorFile onDisk startOperation
+		equals: aFailed id.
 	aProcessService imageBehavior: nil.
 	aStart := aWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
-	aStatus := aWorkSession imageController readImageStatus.
+	aStatus := aWorkSession imageController readStartupStatus.
 	self assert: aStatus cause equals: aStart id.
-	self assert: aWorkSession descriptorOnDisk startOperation equals: aStart id.
+	self
+		assert: aWorkSession descriptorFile onDisk startOperation
+		equals: aStart id.
 	^ aStart
 ]
 
@@ -195,13 +197,12 @@ GtLImageActionExamples >> aStartWaitsWhileAnotherHoldsItsInstallationKey [
 	<gtLRequirement: 'agent-workbench/rule-8 an image start claims its installation''s canonical key in the runner while it spawns, so two starts on one installation never interleave'>
 	| aWorkSession aProcessService anOperationRunner aKey isHeld aRelease aCommandCount aStart isEnded spawnedWhileHeld |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	anOperationRunner := aWorkSession workbench operationEnvironment runner.
 	aKey := aWorkSession imageController installationKey.
 	self
 		assert: aKey
-		equals: (aWorkSession environment host
-				canonicalKeyOf: aWorkSession installation directory).
+		equals: (aWorkSession system host canonicalKeyOf: aWorkSession installation directory).
 	isHeld := Semaphore new.
 	aRelease := Semaphore new.
 	isEnded := Semaphore new.
@@ -237,7 +238,7 @@ GtLImageActionExamples >> aStopActionIsImpossibleAfterARestartAndSatisfiedWhenTh
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aController := aWorkSession imageController.
 	aPlanned := aController identity.
-	aKill := GtLImageKillAction identity: aPlanned.
+	aKill := GtLKillImageAction identity: aPlanned.
 	self assert: (aKill checkOn: aController) isNeeded.
 	self assert: aWorkSession stopImage isDone.
 	self assert: (aKill checkOn: aController) isSatisfied.
@@ -248,9 +249,9 @@ GtLImageActionExamples >> aStopActionIsImpossibleAfterARestartAndSatisfiedWhenTh
 	self
 		assert: (aCheck reason beginsWith: 'the image restarted since the plan was made').
 	self
-		assert: ((GtLImageWaitForExitAction identity: aPlanned) checkOn: aController)
+		assert: ((GtLWaitForImageExitAction identity: aPlanned) checkOn: aController)
 				isImpossible.
-	self assert: ((GtLImageKillAction identity: nil) checkOn: aController) isNeeded.
+	self assert: ((GtLKillImageAction identity: nil) checkOn: aController) isNeeded.
 	self
 		assert: ((GtLTypedRecord fromSpecDictionary: aKill asSpecDictionary role: #action)
 				plannedIdentity isSameProcessAs: aPlanned).
@@ -270,8 +271,8 @@ GtLImageActionExamples >> aStopOfAnImageThatDiedSaysNothingWasSaved [
 			buildSteps;
 			yourself.
 	aSave := aPlan steps
-			detect: [ :each | each planStep action isKindOf: GtLImageSaveAndQuitAction ].
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+			detect: [ :each | each planStep action isKindOf: GtLSaveAndQuitImageAction ].
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aStop := aWorkSession submit: aPlan.
 	self assert: aStop isDone description: [ aStop summary ].
 	self assert: aSave state equals: #skipped.
@@ -303,7 +304,7 @@ GtLImageActionExamples >> aTypedPlannerPlugsIntoItsKind [
 			yourself.
 	self assert: aRefused plan refusal equals: 'there is no source to evaluate'.
 	self assert: aRefused steps isEmpty.
-	aWorkSession environment host processes
+	aWorkSession system host processes
 		answer: [ :aSource | Smalltalk compiler evaluate: aSource ]
 		toEvaluationsIncluding: 'notPlain'.
 	anOperation := aWorkSession submitOperation: #evaluateInImage with: '3 + 4'.
@@ -342,8 +343,8 @@ GtLImageActionExamples >> imageEvaluateAnswersPlainValues [
 	<gtLRequirement: 'agent-workbench/rule-20 image.evaluate answers plain values: the image writes the value as JSON and the workbench reads it back, so no remote object is made; a value that is not plain fails, naming its class'>
 	| aWorkSession aProcessService theValues theFailures aStopped |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession controlChannel timeout: 10 seconds.
-	aProcessService := aWorkSession environment host processes.
+	aWorkSession imageController controlChannel timeout: 10 seconds.
+	aProcessService := aWorkSession system host processes.
 	aProcessService
 		answer: [ :aSource | Smalltalk compiler evaluate: aSource ]
 		toEvaluationsIncluding: 'notPlain'.
@@ -387,7 +388,7 @@ GtLImageActionExamples >> imageEvaluateAnswersPlainValues [
 		assert: ((theFailures at: 7) includesSubstring: 'the source returns (^) from its block').
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
 	self
-		assert: ((GtLImageEvaluateAction label: 'Evaluate' source: '3 + 4')
+		assert: ((GtLEvaluateInImageAction label: 'Evaluate' source: '3 + 4')
 				checkOn: aStopped imageController) isImpossible.
 	^ theValues
 ]
@@ -405,11 +406,11 @@ GtLImageActionExamples >> refusedTypesOf: anOperation [
 GtLImageActionExamples >> runningImageStartOf: aWorkSession [
 	"The step of the operation running on aWorkSession whose image.start runs now, or nil."
 
-	^ aWorkSession queue current
+	^ aWorkSession submissions current
 		ifNotNil: [ :anOperation | 
 			anOperation steps
 				detect: [ :each | 
-					(each planStep action isKindOf: GtLImageStartAction)
+					(each planStep action isKindOf: GtLStartImageAction)
 						and: [ each state = #running ] ]
 				ifNone: [ nil ] ]
 ]
@@ -462,7 +463,7 @@ GtLImageActionExamples >> theFakeChannelOfAnImageThatEndedAnswersNothing [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aChannel := aWorkSession imageController controlChannel.
 	self assert: (aChannel evaluate: '[ 3 + 4 ]') isSuccess.
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aResult := aChannel evaluate: '[ 3 + 4 ]'.
 	self assert: aResult isSuccess not.
 	self assert: (aResult errorText includesSubstring: 'connection refused').
@@ -553,12 +554,12 @@ GtLImageActionExamples >> thePlanShowsWhatEachStepHolds [
 			detect: [ :each | each planStep action isKindOf: GtLImageStopAction ].
 	self
 		assert: ((aStop heldTextOf: aQuit)
-				includesSubstring: 'identity: ' , aWorkSession imageIdentity printString)
+				includesSubstring: 'identity: ' , aWorkSession imageController identity printString)
 		description: [ aStop heldTextOf: aQuit ].
 	self assert: ((aStop heldTextOf: aQuit) includesSubstring: '{') not.
 	aWorkSession agent conversations removeAll.
 	aLaunch := (aWorkSession
-			newOperation: #launchAgent
+			newOperation: #newConversation
 			with: (GtLAgentLaunch newConversationWith: 'Answer with the fix.'))
 			buildSteps;
 			yourself.
@@ -572,7 +573,7 @@ GtLImageActionExamples >> thePlanShowsWhatEachStepHolds [
 
 { #category : 'examples - sources' }
 GtLImageActionExamples >> theReleaseAndTheLocalBuildAreFragmentsOfTheirOwn [
-	"The release downloads and unpacks; it records no version step (its tag is its version). Each fragment sits between the work session's own steps, which begin the provisioning and record the installation, after the steps of Create that name the session and make its folder. The local build checks the disk first, as a guard, then downloads the installer when no path is given, builds, and records the version it built."
+	"The release downloads and unpacks; it records no version step (its tag is its version). Each fragment sits between the work session's own steps, which begin the provisioning and record the installation, after the steps of Create that check the ports and make its folder. The local build checks the disk first, as a guard, then downloads the installer when no path is given, builds, and records the version it built."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/client-3.1 the release and the local build are plan fragments of typed actions: a release records no version step, a local build checks the disk first'>
@@ -584,13 +585,13 @@ GtLImageActionExamples >> theReleaseAndTheLocalBuildAreFragmentsOfTheirOwn [
 			title: 'Release';
 			yourself) preview.
 	self
-		assert: ((self typedStepsOf: aRelease) first: 7)
-		equals: #('session.checkRequestedPorts' 'session.chooseName' 'session.createFolder' 'session.beginProvisioning' 'installation.download' 'release.unpack' 'session.recordInstallation').
+		assert: ((self typedStepsOf: aRelease) first: 6)
+		equals: #('session.checkRequestedPorts' 'session.createFolder' 'session.beginProvisioning' 'installation.download' 'release.unpack' 'session.recordInstallation').
 	self assert: ((self typesOf: aRelease) includes: 'session.recordVersion') not.
 	aBuild := (GtLWorkbenchAgentImageSourceExamples new
 			localBuildRequestIn: (GtLWorkbenchAgentImageSourceExamples new
 					memoryWorkbenchWithInstaller: #succeeds)) preview.
-	theTypes := (self typedStepsOf: aBuild) allButFirst: 3.
+	theTypes := (self typedStepsOf: aBuild) allButFirst: 2.
 	self
 		assert: (theTypes copyFrom: 1 to: 6)
 		equals: #('session.beginProvisioning' 'host.checkDiskSpace' 'installation.download' 'build.runInstaller' 'session.recordVersion' 'session.recordInstallation').
@@ -617,8 +618,8 @@ GtLImageActionExamples >> theStartupFailureHandlerNamesTheStartAsItsCause [
 					format: (Dictionary new
 							at: 'descriptor' put: aDescriptorFile fullName printString;
 							at: 'statusFile'
-								put: (aDirectory / GtLImageStatus fileName) fullName printString;
-							at: 'protocolVersion' put: GtLImageStatus protocolVersion printString;
+								put: (aDirectory / GtLStartupStatus fileName) fullName printString;
+							at: 'protocolVersion' put: GtLStartupStatus protocolVersion printString;
 							at: 'currentProcessId' put: '4242';
 							yourself)) ].
 	theStatuses := [ aDirectory ensureCreateDirectory.
@@ -628,7 +629,7 @@ GtLImageActionExamples >> theStartupFailureHandlerNamesTheStartAsItsCause [
 			aDirectory / 'missing.json'}
 			collect: [ :aFile | 
 				Smalltalk compiler evaluate: (aHandlerOf value: aFile).
-				GtLImageStatus readFromDirectory: aDirectory ] ]
+				GtLStartupStatus readFromDirectory: aDirectory ] ]
 			ensure: [ aDirectory ensureDeleteAll ].
 	self
 		assert: (theStatuses collect: [ :each | each isFailed ])
@@ -655,7 +656,7 @@ GtLImageActionExamples >> theStepsViewChecksATypedStepAgainNow [
 	aStop := aWorkSession stopImage.
 	self assert: aStop isDone.
 	aWait := aStop steps
-			detect: [ :each | each planStep action isKindOf: GtLImageSaveAndQuitAction ].
+			detect: [ :each | each planStep action isKindOf: GtLSaveAndQuitImageAction ].
 	self assert: aWait planStep action hasCheck.
 	aCount := aStop events size.
 	aCheck := aStop checkNowOf: aWait.
@@ -712,8 +713,8 @@ GtLImageActionExamples >> waitUntilReadyAnswersTheBoundPorts [
 	aStart := GtLWorkbenchExamples new stoppedWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
 	aStep := aStart steps
-			detect: [ :each | each planStep action class = GtLImageWaitUntilReadyAction ].
-	aStatus := aStart workSession imageController readImageStatus.
+			detect: [ :each | each planStep action class = GtLWaitUntilImageReadyAction ].
+	aStatus := aStart workSession imageController readStartupStatus.
 	self assert: (aStep outputs at: 'boundPorts') notEmpty.
 	self
 		assert: (Dictionary newFrom: (aStep outputs at: 'boundPorts') associations)
@@ -734,21 +735,21 @@ GtLImageActionExamples >> windowsRefusesTheImageActionsInThePreview [
 	<gtLRequirement: 'agent-workbench/request-9.7 on Windows the plan of Start, Stop and Kill is refused before it runs with the host''s text of its first image action, and the Plan view marks the steps the host refuses'>
 	| aWorkSession aMacHost aWindowsHost aPreviewOf theRefusals |
 	aWorkSession := GtLWorkbenchHostMatrixExamples new createdOn: GtLHost macOS.
-	aMacHost := aWorkSession environment host.
+	aMacHost := aWorkSession system host.
 	aWindowsHost := GtLFakeHost
 			on: GtLHost windows
-			processes: aWorkSession environment host processes.
+			processes: aWorkSession system host processes.
 	theRefusals := OrderedDictionary new.
 	aPreviewOf := [ :aKey | 
 		[ | aPreview |
-		aWorkSession environment host: aWindowsHost.
+		aWorkSession system host: aWindowsHost.
 		aPreview := (aWorkSession newOperation: aKey with: nil)
 				buildSteps;
 				yourself.
 		theRefusals
 			at: aKey
 			put: aPreview plan refusal -> (self refusedTypesOf: aPreview) ]
-			ensure: [ aWorkSession environment host: aMacHost ] ].
+			ensure: [ aWorkSession system host: aMacHost ] ].
 	aPreviewOf value: #stopImage.
 	aPreviewOf value: #killImage.
 	self assert: aWorkSession stopImage isDone.

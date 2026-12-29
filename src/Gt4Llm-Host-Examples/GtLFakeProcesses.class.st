@@ -1,14 +1,14 @@
 "
 I am the processes service of a fake host: fake processes on which the rules of the real processes service run.
 
-My leaves answer from my {{gtClass:GtLFakeHostProcess}} objects (identities, listings, argument lines, open files, working directories, process groups), so what {{gtClass:GtLProcessService}} decides from them (whether a process is still the one named, its tree, the image processes of an installation) runs as it runs on a real system.
+I am the only fake of processes: a fake host sends its process calls to me as a real host does. My leaves answer from my {{gtClass:GtLFakeHostProcess}} objects (identities, listings, argument lines, open files, working directories, process groups), so what {{gtClass:GtLProcessService}} decides from them (whether a process is still the one named, its tree, the image processes of an installation) runs as it runs on a real system.
 
 How an example uses me:
 - {{gtMethod:GtLFakeProcesses>>#add:arguments:}} adds a process that started outside the host, such as a VM started by hand or Spotlight's mds; {{gtMethod:GtLFakeProcesses>>#reusePid:name:}} gives the pid of an ended process to another one
-- a short command is recorded ({{gtMethod:GtLFakeProcesses>>#commands}}) and answers exit code 0 with no output; a spawned command becomes a fake process, which ends at once when the host lacks its program
+- a short command is recorded ({{gtMethod:GtLFakeProcesses>>#commands}}) and answers exit code 0 with no output; a spawned command becomes a fake process, which ends at once when the host lacks its program, and the host answers that process itself ({{gtMethod:GtLFakeProcesses>>#hostProcessOf:name:on:}}), so an example can script it; a liveness read of its identity is a read of the process ({{gtMethod:GtLFakeProcesses>>#isAlive:}})
 - after {{gtMethod:GtLFakeProcesses>>#playFileCommands}} my long commands that unpack, clone or download are played on the fake host's memory files, so a plan of installation actions runs whole
 
-The examples of the packages built on this one use me through {{gtClass:GtLFakeHost}}, and some subclass me to fake other failures; a consumer may fake processes its own way instead.
+The examples of the packages built on this one use me through {{gtClass:GtLFakeHost}}, and some subclass me to fake other failures; a client may fake processes its own way instead.
 "
 Class {
 	#name : 'GtLFakeProcesses',
@@ -53,7 +53,7 @@ GtLFakeProcesses >> argumentLineOf: aProcess [
 { #category : 'running' }
 GtLFakeProcesses >> basicRun: aCommand [
 	self commands add: aCommand.
-	^ GtLProcessResult
+	^ GtLCommandResult
 		exitCode: 0
 		output: ''
 		errorOutput: ''
@@ -152,6 +152,17 @@ GtLFakeProcesses >> holdsFilesOf: aFileSystem [
 ]
 
 { #category : 'processes' }
+GtLFakeProcesses >> hostProcessOf: anIdentity name: aName on: aHost [
+	"My own fake process, so an example can script it (signals, pollsAfterTerm:), or a host process of the identity when it ended at once."
+
+	^ (self processOfIdentity: anIdentity)
+		ifNil: [ super
+				hostProcessOf: anIdentity
+				name: aName
+				on: aHost ]
+]
+
+{ #category : 'processes' }
 GtLFakeProcesses >> hostProcessWithPid: anInteger on: aHost [
 	"My own fake process, so an example can script it (signals, pollsAfterTerm:)."
 
@@ -165,19 +176,27 @@ GtLFakeProcesses >> identityOf: aPid [
 
 { #category : 'testing' }
 GtLFakeProcesses >> isAlive: aProcessOrIdentity [
-	(aProcessOrIdentity isKindOf: GtLFakeHostProcess)
-		ifTrue: [ ^ aProcessOrIdentity isAlive ].
-	^ super isAlive: aProcessOrIdentity
+	"A fake process answers itself, counting the read (GtLFakeHostProcess>>#isAlive); an identity asks the fake process it still names, so every liveness read, through the host or not, is one of the process."
+
+	| aProcess |
+	aProcess := (aProcessOrIdentity isKindOf: GtLFakeHostProcess)
+			ifTrue: [ aProcessOrIdentity ]
+			ifFalse: [ self processOfIdentity: aProcessOrIdentity ].
+	^ aProcess
+		ifNil: [ super isAlive: aProcessOrIdentity ]
+		ifNotNil: [ aProcess isAlive ]
 ]
 
 { #category : 'scripting' }
 GtLFakeProcesses >> newProcessNamed: aName [
+	"A start time as ps prints it, one second after the start of the one before, so that an identity reads as a real one and two processes never share it."
+
 	| aProcess |
 	nextPid := (nextPid ifNil: [ 1000 ]) + 1.
 	aProcess := GtLFakeHostProcess
 			pid: nextPid
 			name: aName
-			startTime: 'started ' , nextPid printString , '.' , self processes size printString.
+			startTime: (self startTimeTextAfter: self processes size).
 	self processes add: aProcess.
 	^ aProcess
 ]
@@ -224,6 +243,15 @@ GtLFakeProcesses >> processListing [
 	^ theListing
 ]
 
+{ #category : 'accessing' }
+GtLFakeProcesses >> processOfIdentity: anIdentity [
+	"The fake process anIdentity names, while it holds the pid with the same start time."
+
+	^ self processes
+		detect: [ :each | each pid = anIdentity pid and: [ each startTime = anIdentity startTime ] ]
+		ifNone: [ nil ]
+]
+
 { #category : 'processes' }
 GtLFakeProcesses >> processWithPid: anInteger [
 	"The running process with that pid now: after a restart it may be another process than the one that had it."
@@ -266,6 +294,31 @@ GtLFakeProcesses >> startTimeOf: aPid [
 
 	aPid = self currentProcessId ifTrue: [ ^ 'image started' ].
 	^ super startTimeOf: aPid
+]
+
+{ #category : 'scripting' }
+GtLFakeProcesses >> startTimeTextAfter: aNumberOfSeconds [
+	| aTime |
+	aTime := (DateAndTime
+			year: 2026
+			month: 12
+			day: 29
+			hour: 10
+			minute: 0
+			second: 0) + aNumberOfSeconds seconds.
+	^ String
+		streamContents: [ :aStream | 
+			aStream
+				nextPutAll: aTime dayOfWeekAbbreviation;
+				space;
+				nextPutAll: aTime monthAbbreviation;
+				space;
+				print: aTime dayOfMonth;
+				space.
+			aTime asTime print24: true on: aStream.
+			aStream
+				space;
+				print: aTime year ]
 ]
 
 { #category : 'querying' }

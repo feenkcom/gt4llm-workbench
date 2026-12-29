@@ -5,10 +5,10 @@ A client is a package that extends the workbench; the client-shaped classes of t
 
 With me the examples show that the workbench takes everything that depends on the system from its host. I am a {{gtClass:GtLHost}} whose services all differ from the macOS host's:
 - a PowerShell-like shell ({{gtClass:GtLExampleOtherShell}}) and a terminal that runs it, not Terminal.app ({{gtClass:GtLExampleOtherTerminalApplication}}), so no script names /bin/;
-- native paths with `C:` and backslashes ({{gtClass:GtLExampleOtherFiles}}), Windows download names ({{gtClass:GtLExampleOtherLayout}}), Claude trust keys of my own ({{gtClass:GtLExampleOtherConventions}}), a private folder name that does not depend on the user ({{gtClass:GtLExampleOtherAccount}}) and file names that are not case sensitive;
+- native paths with `C:` and backslashes ({{gtClass:GtLExampleOtherFiles}}), Windows download names ({{gtClass:GtLExampleOtherLayout}}), a private folder name that does not depend on the user ({{gtClass:GtLExampleOtherAccount}}) and file names that are not case sensitive;
 - fake processes with a process id of my own that count how often the workbench asks for it ({{gtClass:GtLExampleOtherProcesses}}, {{gtMethod:GtLExampleOtherHost>>#pidQuestions}}).
 
-My VM path is macOS's, because the examples' fake installations are laid out as macOS's. A client gives its host to the workbench image through the workbench's environment, and to an agent image through {{gtMethod:GtLHost class>>#current:}}. Used by {{gtClass:GtLWorkbenchHostExamples}}, for instance {{gtMethod:GtLWorkbenchHostExamples>>#createAndLaunchOnAnotherHostWriteNoPosixScript}}.
+My VM path is macOS's, because the examples' fake installations are laid out as macOS's. A client gives its host to the workbench image through the workbench system, and to an agent image through {{gtMethod:GtLHost class>>#current:}}. Used by {{gtClass:GtLWorkbenchHostExamples}}, for instance {{gtMethod:GtLWorkbenchHostExamples>>#createAndLaunchOnAnotherHostWriteNoPosixScript}}.
 "
 Class {
 	#name : 'GtLExampleOtherHost',
@@ -17,11 +17,6 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'Support'
 }
-
-{ #category : 'services' }
-GtLExampleOtherHost >> agents [
-	^ self service: #agents ifAbsent: [ GtLExampleOtherConventions new ]
-]
 
 { #category : 'capabilities' }
 GtLExampleOtherHost >> capabilities [

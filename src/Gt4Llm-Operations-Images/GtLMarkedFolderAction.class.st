@@ -31,45 +31,36 @@ GtLMarkedFolderAction >> busyText [
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> checkIn: aStep [
+GtLMarkedFolderAction >> checkIn: aContext [
 	| aFolder aMarker anId |
-	(self checkSourceIn: aStep) ifNotNil: [ :aCheck | ^ aCheck ].
-	aFolder := self folderIn: aStep.
-	(aStep host exists: aFolder)
-		ifFalse: [ ^ GtLCheck needed: aFolder basename , ' does not exist' ].
-	(aStep host childNamesOf: aFolder)
-		ifEmpty: [ ^ GtLCheck needed: aFolder basename , ' is empty' ].
-	aMarker := GtLFolderMarker in: aFolder on: aStep host.
+	(self checkSourceIn: aContext) ifNotNil: [ :aCheck | ^ aCheck ].
+	aFolder := self folderIn: aContext.
+	(aContext host exists: aFolder)
+		ifFalse: [ ^ GtLCheckResult needed: aFolder basename , ' does not exist' ].
+	(aContext host childNamesOf: aFolder)
+		ifEmpty: [ ^ GtLCheckResult needed: aFolder basename , ' is empty' ].
+	aMarker := GtLFolderMarker in: aFolder on: aContext host.
 	(aMarker notNil and: [ aMarker isOf: self key ])
-		ifFalse: [ ^ GtLCheck
+		ifFalse: [ ^ GtLCheckResult
 				impossible: aFolder basename , ' exists and was not ' , self doneText
 						, ': it is never overwritten' ].
-	aMarker isComplete ifTrue: [ ^ GtLCheck satisfied: self doneText , ' already' ].
+	aMarker isComplete
+		ifTrue: [ ^ GtLCheckResult satisfied: self doneText , ' already' ].
 	anId := aMarker operationId.
 	(anId notNil
-		and: [ anId ~= aStep operation id and: [ aStep environment runner isRunning: anId ] ])
-		ifTrue: [ ^ GtLCheck
+		and: [ anId ~= aContext operation id
+				and: [ aContext environment runner isRunning: anId ] ])
+		ifTrue: [ ^ GtLCheckResult
 				impossible: aFolder basename , ' is ' , self busyText , ' by ' , anId , ', which still runs' ].
-	^ GtLCheck
+	^ GtLCheckResult
 		needed: self runText , ' was interrupted: it is cleaned up and done again'
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> checkSourceIn: aStep [
+GtLMarkedFolderAction >> checkSourceIn: aContext [
 	"A check that fails before the folder is looked at (a missing source), or nil."
 
 	^ nil
-]
-
-{ #category : 'running' }
-GtLMarkedFolderAction >> compensationIn: aStep [
-	"From the state before: only a folder that is absent or holds my own marker becomes mine to delete, with the exit file of my long command."
-
-	^ GtLDeleteMarkedFolderAction
-		folder: self folderLocation
-		key: self key
-		operation: aStep operation id
-		exitFile: self exitFileLocation
 ]
 
 { #category : 'accessing' }
@@ -80,10 +71,10 @@ GtLMarkedFolderAction >> doneText [
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> exitFileIn: aStep [
+GtLMarkedFolderAction >> exitFileIn: aContext [
 	"My exit file (exitFileLocation) as my step resolves it."
 
-	^ aStep fileAt: self exitFileLocation
+	^ aContext fileAt: self exitFileLocation
 ]
 
 { #category : 'running' }
@@ -97,17 +88,17 @@ GtLMarkedFolderAction >> exitFileLocation [
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> fill: aFolder in: aStep [
+GtLMarkedFolderAction >> fill: aFolder in: aContext [
 	"Makes the contents of aFolder, which exists and holds my in-progress marker; fails when it cannot."
 
 	^ self subclassResponsibility
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> folderIn: aStep [
+GtLMarkedFolderAction >> folderIn: aContext [
 	"The folder I create, as my step resolves it."
 
-	^ aStep fileAt: self folderLocation
+	^ aContext fileAt: self folderLocation
 ]
 
 { #category : 'accessing' }
@@ -118,25 +109,26 @@ GtLMarkedFolderAction >> folderLocation [
 ]
 
 { #category : 'running' }
-GtLMarkedFolderAction >> performIn: aStep [
+GtLMarkedFolderAction >> performIn: aContext [
 	"An interrupted run is cleaned up as my undo deletes, marked as deleting by this operation until its last entry (GtLFolderMarker>>#deleteFolder:on:), so a cut cleanup is finished by this operation's undo or by the next run."
 
 	| aFolder |
-	aFolder := self folderIn: aStep.
-	(aStep host childNamesOf: aFolder)
-		ifNotEmpty: [ aStep decided: 'cleaned up after ' , self runText , ', which was interrupted'.
-			(GtLFolderMarker deleting: self key operation: aStep operation id)
+	aFolder := self folderIn: aContext.
+	(aContext host childNamesOf: aFolder)
+		ifNotEmpty: [ aContext
+				decided: 'cleaned up after ' , self runText , ', which was interrupted'.
+			(GtLFolderMarker deleting: self key operation: aContext operation id)
 				deleteFolder: aFolder
-				on: aStep host ].
-	aStep host ensureFolder: aFolder.
-	(GtLFolderMarker inProgress: self key operation: aStep operation id)
+				on: aContext host ].
+	aContext host ensureFolder: aFolder.
+	(GtLFolderMarker inProgress: self key operation: aContext operation id)
 		writeIn: aFolder
-		on: aStep host.
-	self fill: aFolder in: aStep.
-	(GtLFolderMarker complete: self key operation: aStep operation id)
+		on: aContext host.
+	self fill: aFolder in: aContext.
+	(GtLFolderMarker complete: self key operation: aContext operation id)
 		writeIn: aFolder
-		on: aStep host.
-	aStep message: self doneText , ' into ' , aFolder fullName
+		on: aContext host.
+	aContext message: self doneText , ' into ' , aFolder fullName
 ]
 
 { #category : 'accessing' }
@@ -144,4 +136,15 @@ GtLMarkedFolderAction >> runText [
 	"One run of mine, as a check names an interrupted one: 'an unpack of this archive'."
 
 	^ self subclassResponsibility
+]
+
+{ #category : 'running' }
+GtLMarkedFolderAction >> undoActionIn: aContext [
+	"From the state before: only a folder that is absent or holds my own marker becomes mine to delete, with the exit file of my long command."
+
+	^ GtLDeleteMarkedFolderAction
+		folder: self folderLocation
+		key: self key
+		operation: aContext operation id
+		exitFile: self exitFileLocation
 ]

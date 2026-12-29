@@ -1,18 +1,17 @@
 "
 I test how a work session's operations run: where their steps are planned, what they own, how they share state, and how a failure is shown.
 
-The examples run on a memory workbench with fake processes ({{gtClass:GtLWorkSessionOperation}}, {{gtClass:GtLOperationQueue}}) and cover:
+The operations ({{gtClass:GtLWorkSessionOperation}}) and the submissions that keep them ({{gtClass:GtLWorkSessionSubmissions}}) run on a memory workbench with fake processes. The examples cover:
 - the steps are planned inside the operation, so a planner that fails fails the operation, never the caller ({{gtMethod:GtLWorkbenchOperationExamples>>#stepsAreBuiltInsideTheOperation}})
 - an operation owns what it spawned: a Start that timed out stops its VM ({{gtMethod:GtLWorkbenchOperationExamples>>#timedOutStartLeavesNoImage}})
 - an installation runs one image: a start on stale facts or a second work session on the same installation makes no second image ({{gtMethod:GtLWorkbenchOperationExamples>>#twoWorkSessionsOnOneInstallationNeverRunTwoImages}})
-- the capacity of running images counts the starts in flight ({{gtMethod:GtLWorkbenchOperationExamples>>#capacityCountsStartsInFlight}})
+- the running limit of images counts the starts in flight ({{gtMethod:GtLWorkbenchOperationExamples>>#runningLimitCountsStartsInFlight}})
 - shared state is locked, so two port allocations never get the same port ({{gtMethod:GtLWorkbenchOperationExamples>>#parallelAllocationsNeverGetTheSamePort}})
 - operations and probes run below the MCP server and the UI ({{gtMethod:GtLWorkbenchOperationExamples>>#backgroundWorkRunsBelowMcpAndUi}})
-- the Failure view leads with the failed step and a readable stack, a failing end action is shown on the operation, and the failure context is kept only while the queue keeps the operation ({{gtMethod:GtLWorkbenchOperationExamples>>#failingEndActionIsShownOnTheOperation}})
-- a code check over the workbench packages finds that every terminate of a process goes through the guard ({{gtMethod:GtLOperation class>>#terminateProcess:}})
-- a code check finds no branch on the kind of file system ({{gtMethod:GtLWorkbenchOperationExamples>>#noBranchOnTheKindOfFileSystem}})
+- the Failure view leads with the failed step and a readable stack, a failing end action is shown on the operation, and the failure context is kept only while the submissions keep the operation ({{gtMethod:GtLWorkbenchOperationExamples>>#failingEndActionIsShownOnTheOperation}})
+- code checks over the workbench packages: every terminate of a process goes through the guard {{gtMethod:GtLProcessTerminator class>>#terminate:}} ({{gtMethod:GtLWorkbenchOperationExamples>>#everyTerminateOfAProcessGoesThroughTheGuard}}), no code branches on the kind of file system ({{gtMethod:GtLWorkbenchOperationExamples>>#noBranchOnTheKindOfFileSystem}}), and every undo of the production code is of a listed class with a check of its own ({{gtMethod:GtLWorkbenchOperationExamples>>#everyProductionUndoIsOfAListedClassWithACheckOfItsOwn}})
 
-{{gtExample:GtLWorkbenchOperationExamples>>#failureViewShowsTheFailedStepAReadableStackAndADebugThatDebugs|codeExpanded=false|previewExpanded=true|previewHeight=250}}
+[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkbenchOperationExamples',
@@ -22,52 +21,199 @@ Class {
 	#tag : 'Operations'
 }
 
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> aFailingBlockOfBackgroundWorkIsAMonitorError [
+	"The workbench's background work (a read, a settling, an enabling, Stop all) is a promise of its scheduler: its then: block gets the work's value, and an error of the work or of the then: block is one of the monitor's errors, never lost, with the text its caller gives and not the name of its process."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-11 background work is a promise; an error of it or of its then: block is one of the monitor''s errors'>
+	| aWorkbench theValues aPromise |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	theValues := OrderedCollection new.
+	aPromise := aWorkbench
+			inBackground: [ 3 + 4 ]
+			named: 'GtL example work'
+			noting: 'example work: '
+			then: [ :aValue | 
+				theValues add: aValue.
+				1 / 0 ].
+	self assert: aPromise isFulfilled.
+	self assert: theValues asArray equals: #(7).
+	aWorkbench
+		inBackground: [ nil foo ]
+		named: 'GtL example read'
+		noting: 'reading the example: '
+		then: [ :aValue | theValues add: aValue ].
+	self assert: theValues asArray equals: #(7).
+	self
+		assert: (aWorkbench monitor errors collect: [ :each | each value ]) asArray
+		equals: #('reading the example: #foo was sent to nil' 'example work: ZeroDivide').
+	^ aWorkbench monitor
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> aPlannerThatFailsAtTheSubmitEndsTheOperationWithoutRunningIt [
+	"A work session operation's steps are planned once, before its admission. A planner that fails there ends the operation failed at once with why: it is not asked again, nothing runs and nothing is journaled, and the failure can still be debugged."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-5 the steps are planned once before the submit: a planner that raises fails the operation, never the caller, and no operation runs or is journaled without its steps'>
+	| aWorkSession theCalls anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	theCalls := 0.
+	anOperation := GtLExampleStepsPlanner
+			submit: #stopAgent
+			in: aWorkSession
+			steps: [ :aPlanner | 
+				theCalls := theCalls + 1.
+				theCalls = 1 ifTrue: [ self error: 'the planner fails once' ].
+				aPlanner
+					addStep: 'A step planned later'
+					do: [ :aStep | aStep message: 'ran' ] ].
+	self assert: anOperation isFailed.
+	self assert: anOperation reason equals: 'the planner fails once'.
+	self assert: theCalls equals: 1.
+	self assert: anOperation steps isEmpty.
+	self assert: anOperation canDebugFailure.
+	self
+		assert: (aWorkSession operationTarget journal operations
+				noneSatisfy: [ :each | each id = anOperation id ]).
+	self assert: aWorkSession isBusy not.
+	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> aPlannerThatRaisesOnABusyWorkSessionIsRefusedUnjournaled [
+	"A planner that raises on a work session that another operation holds: the busy rule refuses the operation, which journals nothing, since its plan has no steps. A planner that raises on a free work session fails its operation, unjournaled too (stepsAreBuiltInsideTheOperation)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-5 the steps are built by the operation before its admission: a planner that raises fails the operation, or a rule refuses it first, never the caller (a UI or MCP request), and nothing of it is journaled'>
+	| aWorkSession anEnvironment aScheduler aBusy anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	anEnvironment := aWorkSession workbench system.
+	aScheduler := GtLSteppedScheduler new.
+	anEnvironment scheduler: aScheduler.
+	aBusy := GtLExampleStepsPlanner
+			submit: #refreshConfiguration
+			in: aWorkSession
+			steps: [ :aPlanner | aPlanner addStep: 'Render' do: [ :aStep | aStep message: 'rendered' ] ].
+	self assert: aWorkSession isBusy.
+	anOperation := GtLExampleStepsPlanner
+			submit: #stopAgent
+			in: aWorkSession
+			steps: [ :aPlanner | self error: 'the planner broke' ].
+	self assert: anOperation isRefused.
+	self
+		assert: anOperation refusingRuleName
+		equals: GtLOperationAdmission busyRuleName.
+	self assert: anOperation buildProblem notNil.
+	self
+		assert: (aWorkSession operationTarget journal operations
+				noneSatisfy: [ :each | each id = anOperation id ]).
+	aScheduler runNext.
+	self assert: aBusy isDone.
+	^ anOperation
+]
+
+{ #category : 'examples - threading' }
+GtLWorkbenchOperationExamples >> anErrorThatEscapesAnOperationIsAMonitorError [
+	"An error that escapes an operation's run in the workbench's forking scheduler ends the operation failed, once, and is one of the monitor's errors, with the error's description when its text cannot be read."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-11 an error that escapes an operation''s process ends it failed and is one of the monitor''s errors'>
+	| aWorkbench anEnvironment aTarget anOperation |
+	aWorkbench := GtLWorkbenchExamples new createdWorkSession workbench.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: (GtLConditionPoller new
+				pollInterval: 10 milliSeconds;
+				yourself).
+	anEnvironment := aWorkbench operationEnvironment
+			register: GtLExamplePlanner new;
+			yourself.
+	aTarget := anEnvironment workbenchTarget.
+	anOperation := GtLExampleEscapingErrorOperation
+			plan: (GtLPlan new
+					id: anEnvironment ids next;
+					kindKey: 'example';
+					label: 'Example';
+					targetId: aTarget id;
+					epoch: aTarget epoch;
+					yourself)
+			target: aTarget
+			environment: anEnvironment.
+	anEnvironment runner submitOperation: anOperation confirmed: nil.
+	self assert: (anOperation waitWithin: 5 seconds) kind equals: #failed.
+	self
+		assert: (aWorkbench monitor errors collect: [ :each | each value ]) asArray
+		equals: #('Example: its process failed: an error whose text cannot be read').
+	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> anOperationRunWithoutItsStepsBuiltRunsNoneAndFails [
+	"A work session's operation builds its steps once, before its submit (prepareToSubmit). One run without that runs no step: it fails and says why."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-4 an operation is planned once, before its admission, and never runs without its steps'>
+	| aWorkSession aRan anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aRan := false.
+	anOperation := GtLExampleStepsPlanner
+			operationOf: #refreshConfiguration
+			in: aWorkSession
+			steps: [ :aPlanner | aPlanner addStep: 'Note' do: [ :aStep | aRan := true ] ].
+	anOperation run.
+	self assert: aRan not.
+	self assert: anOperation state equals: #failed.
+	self
+		assert: anOperation reason
+		equals: 'its steps were not built: it runs only once prepared to submit (prepareToSubmit)'.
+	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> anOwnedProcessThatSurvivesAnEndStaysANoteUntilItIsGone [
+	"A failed operation stops what it still owns at its end. A process that survives, here a build whose liveness cannot be read, is a note of the work session's problems, also after another operation ended, until a later end or probe finds it gone."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-7 an operation that did not end done stops at its end what it still owns'>
+	| aWorkSession aFailed aRoot aNote |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aFailed := GtLOperationCancelExamples new
+			anEndRunsItsEndActionsWhenItsProcessesCannotBeStopped.
+	aRoot := aFailed ownedProcesses survivors first.
+	aWorkSession problems noteEndOf: aFailed.
+	aNote := aFailed label , ': owned process still alive: ' , aRoot printString.
+	self assert: (aWorkSession problems notes includes: aNote) not.
+	self
+		assert: (GtLExampleStepsPlanner
+				submit: #refreshConfiguration
+				in: aWorkSession
+				steps: [ :aPlanner | aPlanner addStep: 'Nothing' do: [ :aStep |  ] ]) isDone.
+	self assert: (aWorkSession problems notes includes: aNote).
+	aRoot
+		failLivenessReads: 0;
+		kill.
+	aWorkSession problems forgetGoneSurvivors.
+	self assert: (aWorkSession problems notes includes: aNote) not.
+	^ aWorkSession
+]
+
 { #category : 'examples - threading' }
 GtLWorkbenchOperationExamples >> backgroundWorkRunsBelowMcpAndUi [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-11 operations and probes run below the MCP server (24) and the UI (40), at the background priority of the settings'>
-	| aSettings aProcess |
+	| aSettings aScheduler aProcess |
 	aSettings := GtLWorkbenchSettings new.
 	self assert: aSettings backgroundPriority < 24.
-	aProcess := GtLBackgroundScheduler new
-			newProcessFor: [ nil ]
-			named: 'GtL probe example'
-			priority: aSettings backgroundPriority.
+	aScheduler := GtLForkingScheduler new
+			priority: [ aSettings backgroundPriority ].
+	aProcess := aScheduler backgroundProcessFor: [ nil ] named: 'GtL probe example'.
 	self assert: aProcess priority equals: aSettings backgroundPriority.
-	GtLOperation terminateProcess: aProcess.
+	GtLProcessTerminator terminate: aProcess.
 	self
-		assert: (GtLSynchronousScheduler new
-				newProcessFor: [ nil ]
-				named: 'inline'
-				priority: aSettings backgroundPriority) isNil.
+		assert: (GtLInlineScheduler new backgroundProcessFor: [ nil ] named: 'inline') isNil.
 	^ aSettings
-]
-
-{ #category : 'examples - locked shared state' }
-GtLWorkbenchOperationExamples >> capacityCountsStartsInFlight [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-12 maxRunningImages is counted at admission, with the starts and creates in flight: a second start while the first has not run is refused'>
-	| aFirst aSecond aWorkbench aScheduler aStart aRefused |
-	aFirst := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkbench := aFirst workbench.
-	aSecond := (aWorkbench
-			create: ((GtLWorkbenchExamples new requestIn: aWorkbench) title: 'Second one'))
-			workSession.
-	self assert: aSecond stopAgent isDone.
-	self assert: aSecond stopImage isDone.
-	aWorkbench settings maxRunningImages: 1.
-	aScheduler := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aScheduler.
-	aStart := aFirst startImage.
-	self assert: aStart isRefused not.
-	aRefused := aSecond startImage.
-	self assert: aRefused isRefused.
-	self assert: (aRefused summary includesSubstring: 'the limit is 1').
-	aScheduler runNext.
-	self assert: aStart isDone description: [ aStart summary ].
-	self assert: aWorkbench capacity admitted isEmpty.
-	self assert: aSecond startImage isRefused.
-	^ aRefused
 ]
 
 { #category : 'fixtures' }
@@ -75,7 +221,7 @@ GtLWorkbenchOperationExamples >> directTerminateSites [
 	"The sites that send terminate to a process directly: the guard, the proxy that stands for a process in an example of the guard (the guard sends it), the error handlers that end their own process unless it is terminating already, and the selectors the guard looks for."
 
 	^ Dictionary new
-		at: 'GtLOperation class>>#terminateProcess:' put: 'the guard';
+		at: 'GtLProcessTerminator class>>#terminate:' put: 'the guard';
 		at: 'GtLExampleProcessProxy>>#terminate'
 			put: 'the process it stands for, sent by the guard';
 		at: 'GtLExampleErrorRecorder>>#handleError:'
@@ -87,12 +233,78 @@ GtLWorkbenchOperationExamples >> directTerminateSites [
 		yourself
 ]
 
-{ #category : 'examples - threading' }
-GtLWorkbenchOperationExamples >> everyTerminateOfAProcessGoesThroughTheGuard [
-	"A terminate waits for the unwinding of the process it terminates, and a second terminate of a process that is terminating cuts that unwinding short (its waits end at once) or fails at its bottom, which quits a headless image. So a process is terminated only through the guard, GtLOperation class>>#terminateProcess:, which claims it once, and an operation through GtLOperation>>#terminate, which uses the guard. Every method of the workbench packages that sends a terminate selector (isTerminateOutsideTheGuard:) is a known site, whatever its variables are named: operationTerminateSites terminate an operation, and directTerminateSites are the guard itself and the few that end their own process or stand for one. In a load of every package of packageNames each known site is looked for, so one whose class was renamed or removed is reported; in a load of only some groups, a known site of a class that is not loaded is not."
+{ #category : 'examples' }
+GtLWorkbenchOperationExamples >> everyProductionUndoIsOfAListedClassWithACheckOfItsOwn [
+	"An undo whose start is journaled and whose end is not runs again at the next Undo, so its check must tell whether it already ran. The undo classes of the production code are listed here: every production undoActionIn: answers an instance of one of them or nil, every production sender of addUndo: in the workbench packages adds one of them (GT's refactoring change managers have an addUndo: of their own), and each of them has a check of its own (checkIn:). A new undo class, or an undo made in a helper method, fails this example until it is listed; whether its check tells that it ran is for its author to show."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-7 a process is terminated only through the guard, GtLOperation class>>#terminateProcess:, an operation through GtLOperation>>#terminate; the only other terminates in the workbench packages are the guard''s own and those of a process that ends itself'>
+	<gtLRequirement: 'agent-workbench/request-17.2 every undo checks whether it ran, so an Undo after an interrupted undo runs it again only when needed'>
+	| theListed isProduction theFound theNilOnes |
+	theListed := {GtLChangeCodePolicyAction.
+			GtLChangeSettingAction.
+			GtLDeleteMarkedFolderAction.
+			GtLForgetCarriedWorkAction.
+			GtLMoveBackFromTrashAction.
+			GtLReallocatePortsAction.
+			GtLRemoveCreatedFolderAction.
+			GtLRemoveImageNewAction.
+			GtLRemoveMcpServiceAction.
+			GtLRenameWorkSessionAction.
+			GtLStopProcessTreeAction} asSet.
+	isProduction := [ :aMethod | 
+		(GtLWorkbenchPackages packageNames includes: aMethod package name)
+			and: [ (aMethod package name endsWith: '-Examples') not ] ].
+	theFound := Set new.
+	theNilOnes := OrderedCollection new.
+	GtLAction allSubclasses
+		do: [ :aClass | 
+			(aClass compiledMethodAt: #undoActionIn: ifAbsent: [ nil ])
+				ifNotNil: [ :aMethod | 
+					(isProduction value: aMethod)
+						ifTrue: [ | theClasses |
+							theClasses := (aMethod referencedClasses
+									select: [ :each | each inheritsFrom: GtLAction ]) asSet.
+							(aMethod sendsSelector: #class) ifTrue: [ theClasses add: aClass ].
+							theClasses
+								ifEmpty: [ self
+										assert: (aMethod ast allChildren
+												select: [ :each | each isReturn ]
+												thenCollect: [ :each | each value ]) asArray
+										equals: {RBLiteralValueNode value: nil}.
+									theNilOnes add: aClass ]
+								ifNotEmpty: [ self
+										assert: (theClasses difference: theListed) isEmpty
+										description: [ aMethod printString , ' answers an undo that is not listed' ].
+									theFound addAll: theClasses ] ] ] ].
+	(SystemNavigation default allSendersOf: #addUndo:)
+		do: [ :aReference | 
+			(isProduction value: aReference compiledMethod)
+				ifTrue: [ | theClasses |
+					theClasses := (aReference compiledMethod referencedClasses
+							select: [ :each | each inheritsFrom: GtLAction ]) asSet.
+					self assert: theClasses notEmpty.
+					self
+						assert: (theClasses difference: theListed) isEmpty
+						description: [ aReference printString , ' adds an undo that is not listed' ].
+					theFound addAll: theClasses ] ].
+	self assert: theFound equals: theListed.
+	self
+		assert: (theListed
+				select: [ :each | (each lookupSelector: #checkIn:) methodClass == GtLAction ])
+				isEmpty.
+	^ OrderedDictionary new
+		at: 'undo classes' put: (theListed asArray sort: [ :a :b | a name < b name ]);
+		at: 'actions whose undoActionIn: answers nil'
+			put: (theNilOnes asArray sort: [ :a :b | a name < b name ]);
+		yourself
+]
+
+{ #category : 'examples - threading' }
+GtLWorkbenchOperationExamples >> everyTerminateOfAProcessGoesThroughTheGuard [
+	"A terminate waits for the unwinding of the process it terminates, and a second terminate of a process that is terminating cuts that unwinding short (its waits end at once) or fails at its bottom, which quits a headless image. So a process is terminated only through the guard, GtLProcessTerminator class>>#terminate:, which claims it once, and an operation through GtLOperation>>#terminate, which uses the guard. Every method of the workbench packages that sends a terminate selector (isTerminateOutsideTheGuard:) is a known site, whatever its variables are named: operationTerminateSites terminate an operation, and directTerminateSites are the guard itself and the few that end their own process or stand for one. In a load of every package of packageNames each known site is looked for, so one whose class was renamed or removed is reported; in a load of only some groups, a known site of a class that is not loaded is not."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-7 a process is terminated only through the guard, GtLProcessTerminator class>>#terminate:, an operation through GtLOperation>>#terminate; the only other terminates in the workbench packages are the guard''s own and those of a process that ends itself'>
 	| isAFullLoad theSites theUnknown theGone |
 	isAFullLoad := GtLWorkbenchPackages loadedPackages size
 			= GtLWorkbenchPackages packageNames size.
@@ -146,31 +358,31 @@ GtLWorkbenchOperationExamples >> failingEndActionIsShownOnTheOperation [
 			detect: [ :each | each id = anOperation id ].
 	self assert: aRestored isDone.
 	self
-		assert: (((GtLJson read: (aWorkSession directory / 'session.json') contents)
+		assert: (((GtLCanonicalJson read: (aWorkSession directory / 'session.json') contents)
 				at: 'lastOutcome') at: 'summary')
 		equals: aWorkSession lastOutcome.
 	^ anOperation
 ]
 
 { #category : 'examples' }
-GtLWorkbenchOperationExamples >> failureContextIsKeptOnlyWhileTheQueueKeepsTheOperation [
-	"A failed Start keeps the context of its failure for the debugger while its queue keeps it; once the bounded history forgets it, the context and its stack are let go. Its summary stays."
+GtLWorkbenchOperationExamples >> failureContextIsKeptOnlyWhileTheSubmissionsKeepTheOperation [
+	"A failed Start keeps the context of its failure for the debugger while its submissions keeps it; once the bounded history forgets it, the context and its stack are let go. Its summary stays."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-3.8 failureContext is kept only while the operation is in a bounded history'>
-	| aWorkSession aQueue aStart |
+	| aWorkSession theSubmissions aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aQueue := aWorkSession queue.
-	aWorkSession environment host processes imageBehavior: #exitsAtOnce.
+	theSubmissions := aWorkSession submissions.
+	aWorkSession system host processes imageBehavior: #exitsAtOnce.
 	aStart := aWorkSession submitOperation: #startImage.
 	self assert: aStart isFailed.
 	self assert: aStart failureContext notNil.
-	aQueue historyLimit: 1.
+	theSubmissions historyLimit: 1.
 	GtLExampleStepsPlanner
 		submit: #stopAgent
 		in: aWorkSession
 		steps: [ :aPlanner | aPlanner addStep: 'Nothing to do' do: [ :aStep |  ] ].
-	self assert: (aQueue history includes: aStart) not.
+	self assert: (theSubmissions history includes: aStart) not.
 	self assert: aStart failureContext isNil.
 	self
 		assert: (aStart summary
@@ -216,7 +428,7 @@ GtLWorkbenchOperationExamples >> failureViewShowsTheFailedStepAReadableStackAndA
 
 { #category : 'fixtures' }
 GtLWorkbenchOperationExamples >> isSiteOfALoadedClass: aSite [
-	"aSite names a method, as 'GtLOperation class>>#terminateProcess:' does."
+	"aSite names a method, as 'GtLProcessTerminator class>>#terminate:' does."
 
 	^ Smalltalk globals includesKey: (aSite substrings: ' >') first asSymbol
 ]
@@ -248,24 +460,24 @@ GtLWorkbenchOperationExamples >> noBranchOnTheKindOfFileSystem [
 	aDirectory := FileSystem memory root / 'once'.
 	self assert: (GtLWorkbenchLayout new createExclusively: aDirectory).
 	self assert: (GtLWorkbenchLayout new createExclusively: aDirectory) not.
-	(GtLAtomicFile on: aDirectory / 'a.json') writeJson: #(1).
-	(GtLAtomicFile on: aDirectory / 'a.json') writeJson: #(2).
-	self assert: (GtLAtomicFile on: aDirectory / 'a.json') readJson equals: #(2).
+	GtLCanonicalJson write: #(1) toFile: aDirectory / 'a.json'.
+	GtLCanonicalJson write: #(2) toFile: aDirectory / 'a.json'.
+	self assert: (GtLCanonicalJson readFile: aDirectory / 'a.json') equals: #(2).
 	self assert: aDirectory children size equals: 1.
 	^ theSenders
 ]
 
 { #category : 'examples' }
 GtLWorkbenchOperationExamples >> operationHistoryIsBoundedAndAPlanShownBeforeALaterOperationStaysStale [
-	"The queue keeps the last operations only; whether a plan is stale is counted over every admitted operation, not over those it still keeps."
+	"The submissions keep the last operations only; whether a plan is stale is counted over every admitted operation, not over those it still keeps."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-3 the queue history is bounded, with its own count of admitted operations for the stale-plan check'>
-	| aWorkSession aQueue anAction aPlan aConfirmed aBefore |
+	<gtLRequirement: 'agent-workbench/rule-3 the submissions history is bounded, with its own count of admitted operations for the stale-plan check'>
+	| aWorkSession theSubmissions anAction aPlan aConfirmed aBefore |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aQueue := aWorkSession queue.
-	aQueue historyLimit: 3.
-	aBefore := aQueue admittedCount.
+	theSubmissions := aWorkSession submissions.
+	theSubmissions historyLimit: 3.
+	aBefore := theSubmissions admittedCount.
 	5
 		timesRepeat: [ GtLExampleStepsPlanner
 				submit: #stopAgent
@@ -280,12 +492,12 @@ GtLWorkbenchOperationExamples >> operationHistoryIsBoundedAndAPlanShownBeforeALa
 		in: aWorkSession
 		steps: [ :aPlanner | aPlanner addStep: 'Nothing to do' do: [ :aStep |  ] ].
 	aConfirmed := anAction confirm: aPlan.
-	self assert: aQueue history size equals: 3.
-	self assert: aQueue admittedCount - aBefore equals: 6.
+	self assert: theSubmissions history size equals: 3.
+	self assert: theSubmissions admittedCount - aBefore equals: 6.
 	self
 		assert: ((aConfirmed refusalReason ifNil: [ '' ]) beginsWith: 'the plan is stale')
 		description: [ aConfirmed summary ].
-	^ aQueue
+	^ theSubmissions
 ]
 
 { #category : 'fixtures' }
@@ -300,9 +512,13 @@ GtLWorkbenchOperationExamples >> operationTerminateSites [
 			put: 'the operations of the image that restarts';
 		at: 'GtLInstallReleaseExamples>>#aTerminatedOperationEndsAbandonedReleasesAndKeepsItsUndo'
 			put: 'the operation of the example';
+		at: 'GtLOperationCancelExamples>>#anAbandonedOperationStopsWhatItStillOwnsAtItsEnd'
+			put: 'the operation of the example';
 		at: 'GtLOperationCancelExamples>>#anOperationIsTerminatedOnceAlsoDuringItsUnwind'
 			put: 'the operation of the example, three times';
 		at: 'GtLOperationCancelExamples>>#anOperationTerminatedRightAfterALineEndsWithTheNextNumber'
+			put: 'the operation of the example';
+		at: 'GtLOperationCancelExamples>>#aTerminatedOperationWhoseWaitForItsChildrenFailsStillSettlesItsEnd'
 			put: 'the operation of the example';
 		at: 'GtLOperationCancelExamples>>#terminatingAnOperationDoesNotWaitForItsEnd'
 			put: 'the operation of the example';
@@ -335,7 +551,7 @@ GtLWorkbenchOperationExamples >> parallelAllocationsNeverGetTheSamePort [
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anAllocator := aWorkbench portAllocator.
 	aProbe := GtLPausingPortProbe new.
-	aWorkbench environment portProbe: aProbe.
+	aWorkbench system portProbe: aProbe.
 	aFirstDone := Semaphore new.
 	aSecondDone := Semaphore new.
 	theProcesses := OrderedCollection new.
@@ -354,7 +570,7 @@ GtLWorkbenchOperationExamples >> parallelAllocationsNeverGetTheSamePort [
 	aProbe release.
 	aFirstDone waitTimeoutMilliseconds: 2000.
 	aSecondDone waitTimeoutMilliseconds: 2000 ]
-		ensure: [ theProcesses do: [ :each | GtLOperation terminateProcess: each ] ].
+		ensure: [ theProcesses do: [ :each | GtLProcessTerminator terminate: each ] ].
 	self assert: theFirst isInteger.
 	self assert: theSecond isInteger.
 	self assert: theFirst ~= theSecond.
@@ -363,14 +579,41 @@ GtLWorkbenchOperationExamples >> parallelAllocationsNeverGetTheSamePort [
 	^ anAllocator
 ]
 
+{ #category : 'examples - locked shared state' }
+GtLWorkbenchOperationExamples >> runningLimitCountsStartsInFlight [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-12 maxRunningImages is counted at admission, with the starts and creates in flight: a second start while the first has not run is refused'>
+	| aFirst aSecond aWorkbench aScheduler aStart aRefused |
+	aFirst := GtLWorkbenchExamples new stoppedWorkSession.
+	aWorkbench := aFirst workbench.
+	aSecond := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench) title: 'Second one'))
+			workSession.
+	self assert: aSecond stopAgent isDone.
+	self assert: aSecond stopImage isDone.
+	aWorkbench settings at: #maxRunningImages put: 1.
+	aScheduler := GtLSteppedScheduler new.
+	aWorkbench system scheduler: aScheduler.
+	aStart := aFirst startImage.
+	self assert: aStart isRefused not.
+	aRefused := aSecond startImage.
+	self assert: aRefused isRefused.
+	self assert: (aRefused summary includesSubstring: 'the limit is 1').
+	aScheduler runNext.
+	self assert: aStart isDone description: [ aStart summary ].
+	self assert: aWorkbench imageRunningLimit admitted isEmpty.
+	self assert: aSecond startImage isRefused.
+	^ aRefused
+]
+
 { #category : 'examples - fresh preconditions' }
 GtLWorkbenchOperationExamples >> startOnStaleFactsMakesNoSecondImage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-6 agent-workbench/rule-8 a start checks fresh state: a live VM that claims the installation (status file, workbench.lock) refuses the spawn; there are never two VMs'>
 	| aWorkSession aProcessService aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	self assert: (aProcessService processesOfKind: #image) size equals: 1.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	aStart := aWorkSession startImage.
@@ -385,8 +628,10 @@ GtLWorkbenchOperationExamples >> startOnStaleFactsMakesNoSecondImage [
 
 { #category : 'examples - operations own children' }
 GtLWorkbenchOperationExamples >> stepsAreBuiltInsideTheOperation [
+	"The operation's planner plans its steps before the admission (GtLWorkSessionOperation>>#prepareToSubmit), in the submitter's process: a planner that raises ends the operation failed, with the planner's error, and the submitter gets the failed operation, never the error."
+
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-5 the steps are built inside the operation: a planner that raises fails the operation, never the caller (a UI or MCP request)'>
+	<gtLRequirement: 'agent-workbench/rule-5 the steps are built by the operation before its admission: a planner that raises fails the operation, or a rule refuses it first, never the caller (a UI or MCP request), and nothing of it is journaled'>
 	| aWorkSession anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	anOperation := GtLExampleStepsPlanner
@@ -470,12 +715,15 @@ GtLWorkbenchOperationExamples >> theGuardFlagsAProcessNamedLikeAnOperationAndAPe
 			anySatisfy: [ :each | self isTerminateOutsideTheGuard: each ] ].
 	self assert: (isFlagged value: 'a anOperation terminate').
 	self assert: (isFlagged value: 'a aParentOperation terminate').
-	self assert: (isFlagged value: 'a | anOperation | anOperation := aProcess. anOperation terminate').
+	self
+		assert: (isFlagged
+				value: 'a | anOperation | anOperation := aProcess. anOperation terminate').
 	self assert: (isFlagged value: 'a #terminate value: aProcess').
 	self assert: (isFlagged value: 'a theProcesses do: #terminate').
 	self assert: (isFlagged value: 'a Processor terminateActive').
 	self assert: (isFlagged value: 'a aProcess terminateRealActive').
-	self assert: (isFlagged value: 'a anOperation terminateProcess: aProcess') not.
+	self
+		assert: (isFlagged value: 'a GtLProcessTerminator terminate: aProcess') not.
 	self assert: (isFlagged value: 'a anOperation process terminate').
 	self assert: (isFlagged value: 'a anOperationProcess terminate').
 	self assert: (isFlagged value: 'a operationProcess terminate').
@@ -491,13 +739,13 @@ GtLWorkbenchOperationExamples >> timedOutStartLeavesNoImage [
 	<gtLRequirement: 'agent-workbench/rule-7 an operation owns what it spawned: a start that timed out stops its VM; the work session is Stopped and the next start makes one VM'>
 	| aWorkSession aProcessService aStart aSecond |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #neverReady.
 	aStart := aWorkSession startImage.
 	self assert: aStart isFailed.
 	self assert: aStart failedStep label equals: 'Wait until the image is ready'.
 	self assert: (aProcessService processesOfKind: #image) isEmpty.
-	self assert: aWorkSession imageProcess isNil.
+	self assert: aWorkSession imageController imageProcess isNil.
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	aProcessService imageBehavior: #ready.
@@ -544,36 +792,37 @@ GtLWorkbenchOperationExamples >> transcriptReadIsBoundedPerTick [
 GtLWorkbenchOperationExamples >> twoWorkSessionsOnOneInstallationNeverRunTwoImages [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-8 one image per installation: the workbench image writes workbench.lock at the spawn, so a second work session on the same installation is refused while the first VM has not run its startup yet; a lock written for another work session refuses the spawn but leaves this work session Stopped: its state comes from its own VM only'>
-	| aWorkbench aProcessService theWorkSessions aWaiter aFirstStart aSecondStart anEnded aSecondState |
+	| aWorkbench aProcessService theWorkSessions aPoller aFirstStart aSecondStart anEnded aSecondState |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	GtLFakeWorkbenchProcesses
 		createInstallationIn: (aWorkbench layout root fileSystem / 'images' / 'shared') ensureCreateDirectory.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	theWorkSessions := #('First on shared' 'Second on shared')
 			collect: [ :aTitle | 
 				| aRequest anOperation |
 				aRequest := (GtLWorkbenchExamples new requestIn: aWorkbench)
 						title: aTitle;
 						yourself.
-				aRequest imageSource: (GtLExistingInstallationImageSource path: '/images/shared').
+				aRequest
+					imageSource: (GtLExistingInstallationImageSource path: '/images/shared').
 				anOperation := aWorkbench create: aRequest.
 				self assert: anOperation isDone description: [ anOperation summary ].
 				self assert: anOperation workSession shutdown isDone.
 				anOperation workSession ].
 	self assert: (aProcessService processesOfKind: #image) isEmpty.
 	aProcessService imageBehavior: #startupPending.
-	aWaiter := GtLPausingWaiter clock: aWorkbench environment clock.
-	aWorkbench environment waiter: aWaiter.
+	aPoller := GtLPausingConditionPoller clock: aWorkbench system clock.
+	aWorkbench system poller: aPoller.
 	anEnded := Semaphore new.
 	[ [ aFirstStart := theWorkSessions first startImage ]
 		on: Error
 		do: [ :anError | anError return: nil ].
 	anEnded signal ] fork.
-	self assert: (aWaiter entered waitTimeoutMilliseconds: 2000) not.
+	self assert: (aPoller entered waitTimeoutMilliseconds: 2000) not.
 	self assert: (aProcessService processesOfKind: #image) size equals: 1.
 	aSecondStart := theWorkSessions second startImage.
 	aSecondState := theWorkSessions second status state.
-	aWaiter release.
+	aPoller release.
 	self assert: (anEnded waitTimeoutMilliseconds: 2000) not.
 	self assert: aSecondStart isFailed.
 	self

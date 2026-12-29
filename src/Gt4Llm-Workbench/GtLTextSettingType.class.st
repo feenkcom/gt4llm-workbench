@@ -14,6 +14,12 @@ GtLTextSettingType >> name [
 	^ 'text'
 ]
 
+{ #category : 'converting' }
+GtLTextSettingType >> problemOfJson: anObject [
+	(anObject isNil or: [ anObject isString ]) ifTrue: [ ^ nil ].
+	^ 'not a ' , self name
+]
+
 { #category : 'parsing' }
 GtLTextSettingType >> valueFrom: aString [
 	^ aString trimBoth ifEmpty: [ nil ]

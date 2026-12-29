@@ -3,7 +3,7 @@ I am a conversation of a Claude folder that a new Claude Code work session can c
 
 I hold its transcript `projects/<slug>/<id>.jsonl`, where `<slug>` is the project folder Claude Code names after the folder it ran in, and the other copies of my id in other projects.
 
-Claude Code resumes a conversation only from the project of the folder it runs in, so Create copies the latest transcript of my id, with its folder of sub-agents and tool results, into the project of the new agent folder ({{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}); in the folder I recorded, it continues me where I am. Through ACP the adapter replays the first copy it finds, so Create also renames the other copies to `<id>.superseded-<time>.jsonl`, unless the request keeps them ({{gtMethod:GtLWorkSessionRequest>>#keepsOriginalTranscript:}}), and I record what it renamed. Nothing is deleted; my notes tell the form what Create will do.
+Claude Code resumes a conversation only from the project of the folder it runs in, so Create copies the latest transcript of my id, with its folder of subagents and tool results, into the project of the new agent folder ({{gtMethod:GtLClaudeCodeAgentKind>>#importConversation:into:}}); in the folder I recorded, it continues me where I am. Through ACP the adapter replays the first copy it finds, so Create also renames the other copies to `<id>.superseded-<time>.jsonl`, unless the request keeps them ({{gtMethod:GtLWorkSessionRequest>>#keepsOriginalTranscript:}}), and I record what it renamed. Nothing is deleted; my notes tell the form what Create will do.
 "
 Class {
 	#name : 'GtLClaudeConversationToContinue',
@@ -117,7 +117,7 @@ GtLClaudeConversationToContinue >> notesFor: aRequest [
 
 { #category : 'testing' }
 GtLClaudeConversationToContinue >> offersToKeepOtherTranscriptsIn: aRequest [
-	^ aRequest draftSpec launchModeOrNoAgent
+	^ aRequest draftSpec runModeOrNoAgent
 		setsAsideOtherTranscriptsOfAContinuedConversation
 ]
 

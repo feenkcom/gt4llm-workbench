@@ -10,7 +10,7 @@ I keep the workbench independent of one agent: whatever differs between agents a
 
 I also turn my agent's hook records into agent-neutral events, trust or untrust a folder for my agent, and list the conversations of my agent's own store that a new work session can continue ({{gtMethod:GtLAgentKind>>#continuableConversationsFor:}}).
 
-A request chooses me and the run mode as two separate choices ({{gtMethod:GtLWorkSessionRequest>>#useAgentKind:}}, {{gtMethod:GtLWorkSessionRequest>>#useLaunchMode:}}). The spec ({{gtClass:GtLWorkSessionSpec}}) keeps me as data, under a type name rather than a class name ({{gtClass:GtLTypedRecord}}). A coding agent is a subclass of {{gtClass:GtLCodingAgentKind}}, which says what a new one needs; the examples add a script agent.
+A request chooses me and the run mode as two separate choices ({{gtMethod:GtLWorkSessionRequest>>#useAgentKind:}}, {{gtMethod:GtLWorkSessionRequest>>#useRunMode:}}). The spec ({{gtClass:GtLWorkSessionSpec}}) keeps me as data, under a type name rather than a class name ({{gtClass:GtLTypedRecord}}). A coding agent is a subclass of {{gtClass:GtLCodingAgentKind}}, which says what a new one needs; the examples add a script agent.
 "
 Class {
 	#name : 'GtLAgentKind',
@@ -125,7 +125,7 @@ GtLAgentKind class >> setupTypesSettingLabel [
 
 { #category : 'tools' }
 GtLAgentKind class >> toolName [
-	"How the workbench tools name my agent: launchWorkSession's agent, and the agent of listWorkSessions and listProfiles."
+	"How the workbench MCP tools name my agent: launchWorkSession's agent, and the agent of listWorkSessions and listProfiles."
 
 	^ self jsonType
 ]
@@ -237,6 +237,13 @@ GtLAgentKind >> continuableConversationsFor: aRequest [
 	^ nil
 ]
 
+{ #category : 'acp' }
+GtLAgentKind >> continuesAcpSessionsByResume [
+	"Whether the agent image continues a stored ACP session of this agent by resume when its gt4llm can (GtLAcpSessionDriver>>#continuesByResumeOnly:in:), so a workbench image that knows the agent image cannot asks for a load instead."
+
+	^ false
+]
+
 { #category : 'accessing' }
 GtLAgentKind >> defaultExecutable [
 	^ self subclassResponsibility
@@ -319,7 +326,7 @@ GtLAgentKind >> formChoice [
 
 { #category : 'form' }
 GtLAgentKind >> formSectionsFor: aForm [
-	"The New session form's sections of my own settings (GtLAgentFormSection), shown after the Image section; their field elements refresh aForm after each edit. None by default."
+	"The New session form's sections of my own settings (GtLFormSection), shown after the Image section; their field elements refresh aForm after each edit. None by default."
 
 	^ #()
 ]
@@ -329,6 +336,21 @@ GtLAgentKind >> freshCommandLineWithMcpConfiguration: aFile prompt: aPromptFileO
 	"A new conversation whose identity nobody tracks, with the MCP servers of aFile only and the prompt in aPromptFileOrNil, in the host's shell."
 
 	^ self subclassResponsibility
+]
+
+{ #category : 'views' }
+GtLAgentKind >> gtAgentKindFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Agent kind';
+		priority: 5;
+		question: 'Which program does this agent kind run, how does it reach the agent, and what can it do?';
+		items: [ self kindFacts ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 240;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'conversations' }
@@ -343,7 +365,7 @@ GtLAgentKind >> hookCommandFor: anEventName in: aWorkSession [
 	^ self
 		hookCommandFor: anEventName
 		registry: aWorkSession workbench layout registryDirectory fullName
-		shell: aWorkSession environment host shell
+		shell: aWorkSession system host shell
 ]
 
 { #category : 'hooks' }
@@ -360,9 +382,9 @@ GtLAgentKind >> identityMode [
 
 { #category : 'conversations' }
 GtLAgentKind >> identityModeIn: aWorkSession [
-	"How a new conversation of aWorkSession gets its id: given before the launch (#preAssigned) or captured from the agent (#captured), as the launch mode says."
+	"How a new conversation of aWorkSession gets its id: given before the launch (#preAssigned) or captured from the agent (#captured), as the run mode says."
 
-	^ aWorkSession launchMode identityModeFor: self
+	^ aWorkSession runMode identityModeFor: self
 ]
 
 { #category : 'conversations' }
@@ -386,6 +408,18 @@ GtLAgentKind >> instructionsFileName [
 	^ 'AGENTS.md'
 ]
 
+{ #category : 'views' }
+GtLAgentKind >> kindFacts [
+	"The rows of my Agent kind view."
+
+	^ {'Choice in the form' -> self formChoice.
+		'Program' -> self executable.
+		'Acts without asking' -> self actsWithoutAsking.
+		'Can run the workbench agent' -> self canRunTheWorkbenchAgent.
+		'ACP client' -> self acpClientClassName.
+		'Continues ACP sessions by resume' -> self continuesAcpSessionsByResume}
+]
+
 { #category : 'launching' }
 GtLAgentKind >> launchVariablesFor: aRun in: aWorkSession [
 	"The variables of a launch of aRun (launchVariablesIn: by default)."
@@ -402,7 +436,7 @@ GtLAgentKind >> launchVariablesIn: aWorkSession [
 
 { #category : 'state' }
 GtLAgentKind >> liveness: aLiveness of: aRun in: aWorkSession [
-	"What the monitor knows of an agent run, completed by what only I can tell; most agents add nothing to what their launch mode and hook records say."
+	"What the monitor knows of an agent run, completed by what only I can tell; most agents add nothing to what their run mode and hook records say."
 
 	^ aLiveness
 ]
@@ -422,15 +456,15 @@ GtLAgentKind >> mcpDelivery [
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> mcpDeliveryChoiceIn: aLaunchMode [
-	"The one of my mcpDeliveryChoicesIn: aLaunchMode that stands for my delivery."
+GtLAgentKind >> mcpDeliveryChoiceIn: aRunMode [
+	"The one of my mcpDeliveryChoicesIn: aRunMode that stands for my delivery."
 
-	^ aLaunchMode mcpDeliveryChoiceOf: self mcpDelivery
+	^ aRunMode mcpDeliveryChoiceOf: self mcpDelivery
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> mcpDeliveryChoicesIn: aLaunchMode [
-	"The ways the run's MCP servers can reach my agent in aLaunchMode (choice -> label), the choices useMcpDeliveryChoice:among:in: takes among those the workbench offers (offeredMcpDeliveryChoicesFor:in:): none unless a kind has them."
+GtLAgentKind >> mcpDeliveryChoicesIn: aRunMode [
+	"The ways the run's MCP servers can reach my agent in aRunMode (choice -> label), the choices useMcpDeliveryChoice:among:in: takes among those the workbench offers (offeredMcpDeliveryChoicesFor:in:): none unless a kind has them."
 
 	^ #()
 ]
@@ -444,10 +478,10 @@ GtLAgentKind >> mcpDeliveryClasses [
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> mcpDeliveryNoteIn: aLaunchMode [
-	"What the MCP section says under how I get the run's servers in aLaunchMode, nil for nothing."
+GtLAgentKind >> mcpDeliveryNoteIn: aRunMode [
+	"What the MCP section says under how I get the run's servers in aRunMode, nil for nothing."
 
-	^ aLaunchMode mcpDeliveryNoteFor: self
+	^ aRunMode mcpDeliveryNoteFor: self
 ]
 
 { #category : 'mcp' }
@@ -457,7 +491,7 @@ GtLAgentKind >> mcpDeliveryNoteThroughAcp [
 
 { #category : 'mcp' }
 GtLAgentKind >> mcpServersOf: aRun in: aWorkSession [
-	^ aRun mcpServiceNames
+	^ aRun mcpServers serviceNames
 		collect: [ :aName | 
 			(aWorkSession mcpServerNamed: aName)
 				ifNil: [ self error: 'no MCP server named ' , aName ] ]
@@ -469,7 +503,7 @@ GtLAgentKind >> newConversationIn: aWorkSession [
 	anIdentityMode := self identityModeIn: aWorkSession.
 	aConversation := GtLAgentConversation
 			id: (anIdentityMode = #preAssigned
-					ifTrue: [ aWorkSession environment idGenerator newConversationId ])
+					ifTrue: [ aWorkSession system idGenerator newConversationId ])
 			identityMode: anIdentityMode.
 	aConversation conversationId
 		ifNotNil: [ :anId | aConversation transcriptFile: (self transcriptFileFor: anId in: aWorkSession) ].
@@ -496,13 +530,13 @@ GtLAgentKind >> notesThroughAcp [
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> offeredMcpDeliveryChoicesFor: aLaunchMode in: aWorkbench [
-	"My choices in aLaunchMode that aWorkbench offers, as the New session form shows them and the request takes them."
+GtLAgentKind >> offeredMcpDeliveryChoicesFor: aRunMode in: aWorkbench [
+	"My choices in aRunMode that aWorkbench offers, as the New session form shows them and the request takes them."
 
 	| theOffered |
 	theOffered := (aWorkbench formChoicesUnder: GtLMcpDelivery)
 			collect: [ :each | each key ].
-	^ (self mcpDeliveryChoicesIn: aLaunchMode)
+	^ (self mcpDeliveryChoicesIn: aRunMode)
 		select: [ :each | theOffered includes: each key ]
 ]
 
@@ -521,7 +555,7 @@ GtLAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
 ]
 
 { #category : 'mcp servers' }
-GtLAgentKind >> prepareListingFor: aStep in: aWorkSession [
+GtLAgentKind >> prepareListingFor: aContext in: aWorkSession [
 	"What the plan's step does before it reads my agent's own servers (ownMcpServersFor:in:), which only read."
 
 	
@@ -554,10 +588,10 @@ GtLAgentKind >> resumeLineFor: aConversation in: aWorkSession [
 	"What a user types in a terminal to continue the conversation outside the workbench: the restore line of the user's session overview page. It reuses the MCP configuration of the conversation's last run, and the shell prefix gives it the variables of my setup."
 
 	| aHost |
-	aHost := aWorkSession environment host.
+	aHost := aWorkSession system host.
 	^ 'cd '
-		, (aHost shell quoted: (aHost nativePathOf: aWorkSession agentFolder directory)) , ' && '
-		, (self shellPrefixIn: aHost shell)
+		, (aHost shell quoted: (aHost nativePathOf: aWorkSession agentFolder directory))
+		, ' && ' , (self shellPrefixIn: aHost shell)
 		, (self
 				commandLineFor: (aConversation runs last copy
 						prompt: '';
@@ -681,9 +715,16 @@ GtLAgentKind >> sortedRecordFiles: aCollection [
 								<= (theOrder indexOf: (GtLAgentEvent hookNameOfFile: b) asLowercase) ] ] ]
 ]
 
+{ #category : 'transcript' }
+GtLAgentKind >> storedSessionOn: aFile [
+	"gt4llm's stored session of a transcript file of this agent (the whole file and its subagents' files), or nil when gt4llm has none for it."
+
+	^ nil
+]
+
 { #category : 'configuration' }
 GtLAgentKind >> subAgentsFolder [
-	"Where the sub-agent parts write in the agent folder, relative to it; nil when I have no sub-agents."
+	"Where the subagent parts write in the agent folder, relative to it; nil when I have no subagents."
 
 	^ nil
 ]
@@ -729,13 +770,20 @@ GtLAgentKind >> trust: aFolder in: aWorkSession [
 ]
 
 { #category : 'trust' }
+GtLAgentKind >> trustKeyOf: aFolder in: aWorkSession [
+	"How my agent names aFolder in its trust file: the folder's native path on the work session's host, as Claude Code and Codex write it."
+
+	^ aWorkSession system host nativePathOf: aFolder
+]
+
+{ #category : 'trust' }
 GtLAgentKind >> untrust: aFolder in: aWorkSession [
 	^ 'no trust needed'
 ]
 
 { #category : 'mcp' }
-GtLAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
-	"One of theOfferedChoices, my mcpDeliveryChoicesIn: aLaunchMode that the workbench offers: answers why I refuse another, or nil once my runs' servers reach the agent so. A kind without choices refuses each."
+GtLAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aRunMode [
+	"One of theOfferedChoices, my mcpDeliveryChoicesIn: aRunMode that the workbench offers: answers why I refuse another, or nil once my runs' servers reach the agent so. A kind without choices refuses each."
 
 	^ 'the agent of this request has no MCP delivery to choose: '
 		, aChoice printString , ' is not one'

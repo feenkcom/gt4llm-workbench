@@ -3,7 +3,7 @@ I am the step that moves a folder into a trash folder, so that nothing is delete
 
 The folder goes into the trash as `<name>-<operation id>`, so two moves of one name never meet; a later step deletes it from there ({{gtClass:GtLDeleteFromTrashAction}}), or a person does. The move is one rename of the host ({{gtMethod:GtLHost>>#rename:to:}}) and never a copy: a trash on another volume, or a parent folder or trash that may not be written, fails my step and the folder stays as it was. My output trashed is the folder's location in the trash.
 
-A missing folder is satisfied: after a cut right after the rename, Plan again finds the folder where the operation it repairs put it, and answers that place as my output. My undo, decided before I run, moves the folder back ({{gtClass:GtLMoveBackFromTrashAction}}). A consumer's subclass may do the move inside what must hold with it ({{gtMethod:GtLMoveToTrashAction>>#move:to:in:}}).
+A missing folder is satisfied: after a cut right after the rename, Plan again finds the folder where the operation it repairs put it, and answers that place as my output. My undo, decided before I run, moves the folder back ({{gtClass:GtLMoveBackFromTrashAction}}). A client's subclass may do the move inside what must hold with it ({{gtMethod:GtLMoveToTrashAction>>#move:to:in:}}).
 "
 Class {
 	#name : 'GtLMoveToTrashAction',
@@ -37,36 +37,29 @@ GtLMoveToTrashAction class >> outputs [
 
 { #category : 'declaring' }
 GtLMoveToTrashAction class >> parameters [
-	^ {GtLParameter named: #folder kind: #location.
-		GtLParameter named: #trash kind: #location}
+	^ {GtLActionParameter named: #folder kind: #location.
+		GtLActionParameter named: #trash kind: #location}
 ]
 
 { #category : 'running' }
-GtLMoveToTrashAction >> checkIn: aStep [
+GtLMoveToTrashAction >> checkIn: aContext [
 	"A missing folder is satisfied, with my output trashed where the folder is or was in the trash: where the operation my plan repairs moved it (it was cut after the move, before its output was journaled), else where I would move it. A later step deletes it from there, or finds it gone."
 
 	| aRepairedId aTrashed |
-	(aStep host exists: (aStep fileAt: (self at: #folder)))
-		ifTrue: [ ^ GtLCheck needed: (self at: #folder) printString , ' exists' ].
-	aRepairedId := aStep operation plan repairs.
+	(aContext host exists: (aContext fileAt: (self at: #folder)))
+		ifTrue: [ ^ GtLCheckResult needed: (self at: #folder) printString , ' exists' ].
+	aRepairedId := aContext operation plan repairs.
 	aTrashed := aRepairedId
-			ifNil: [ self trashedIn: aStep ]
+			ifNil: [ self trashedIn: aContext ]
 			ifNotNil: [ (self at: #trash) / ((self at: #folder) basename , '-' , aRepairedId) ].
-	^ GtLCheck
-		satisfied: ((aRepairedId notNil and: [ aStep host exists: (aStep fileAt: aTrashed) ])
+	^ GtLCheckResult
+		satisfied: ((aRepairedId notNil and: [ aContext host exists: (aContext fileAt: aTrashed) ])
 				ifTrue: [ (self at: #folder) printString , ' is in the trash as ' , aTrashed printString
 						, ', where the operation this one repairs moved it' ]
 				ifFalse: [ (self at: #folder) printString , ' is absent' ])
 		outputs: (Dictionary new
 				at: 'trashed' put: aTrashed asRecord;
 				yourself)
-]
-
-{ #category : 'running' }
-GtLMoveToTrashAction >> compensationIn: aStep [
-	^ GtLMoveBackFromTrashAction
-		folder: (self at: #folder)
-		trashed: (self trashedIn: aStep)
 ]
 
 { #category : 'accessing' }
@@ -80,13 +73,13 @@ GtLMoveToTrashAction >> label [
 ]
 
 { #category : 'running' }
-GtLMoveToTrashAction >> move: aFolder to: aTrashedFolder in: aStep [
+GtLMoveToTrashAction >> move: aFolder to: aTrashedFolder in: aContext [
 	"One rename (GtLHost>>#rename:to:), which never copies: the system refuses it to another volume, and in a folder it may not write. A subclass may do it inside what must hold with it."
 
-	[ aStep host rename: aFolder to: aTrashedFolder ]
+	[ aContext host rename: aFolder to: aTrashedFolder ]
 		on: Error
 		do: [ :anError | 
-			aStep
+			aContext
 				failWith: (self at: #folder) printString , ' was not moved into the trash '
 						, (self at: #trash) printString
 						, ': the system refused the rename. A move never copies: the trash must be on the volume of the folder, and the folder''s parent and the trash must be writable ('
@@ -94,27 +87,35 @@ GtLMoveToTrashAction >> move: aFolder to: aTrashedFolder in: aStep [
 ]
 
 { #category : 'running' }
-GtLMoveToTrashAction >> performIn: aStep [
+GtLMoveToTrashAction >> performIn: aContext [
 	| aTrashed |
-	aTrashed := self trashedIn: aStep.
-	aStep host ensureFolder: (aStep fileAt: (self at: #trash)).
+	aTrashed := self trashedIn: aContext.
+	aContext host ensureFolder: (aContext fileAt: (self at: #trash)).
 	self
-		move: (aStep fileAt: (self at: #folder))
-		to: (aStep fileAt: aTrashed)
-		in: aStep.
-	((aStep host exists: (aStep fileAt: (self at: #folder)))
-		or: [ (aStep host exists: (aStep fileAt: aTrashed)) not ])
-		ifTrue: [ ^ aStep
+		move: (aContext fileAt: (self at: #folder))
+		to: (aContext fileAt: aTrashed)
+		in: aContext.
+	((aContext host exists: (aContext fileAt: (self at: #folder)))
+		or: [ (aContext host exists: (aContext fileAt: aTrashed)) not ])
+		ifTrue: [ ^ aContext
 				failWith: (self at: #folder) printString , ' was not moved into the trash '
 						, (self at: #trash) printString
 						, ': a move never copies, so the trash must be on the volume of the folder' ].
-	aStep output: 'trashed' put: aTrashed asRecord.
-	aStep message: 'moved to ' , aTrashed printString
+	aContext output: 'trashed' put: aTrashed asRecord.
+	aContext message: 'moved to ' , aTrashed printString
 ]
 
 { #category : 'running' }
-GtLMoveToTrashAction >> trashedIn: aStep [
+GtLMoveToTrashAction >> trashedIn: aContext [
 	"Where my operation puts the folder, the folder in the trash: its name and the operation's id, so two moves of one name never meet."
 
-	^ (self at: #trash) / ((self at: #folder) basename , '-' , aStep operation id)
+	^ (self at: #trash)
+		/ ((self at: #folder) basename , '-' , aContext operation id)
+]
+
+{ #category : 'running' }
+GtLMoveToTrashAction >> undoActionIn: aContext [
+	^ GtLMoveBackFromTrashAction
+		folder: (self at: #folder)
+		trashed: (self trashedIn: aContext)
 ]

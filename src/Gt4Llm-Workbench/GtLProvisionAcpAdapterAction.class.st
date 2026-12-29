@@ -1,7 +1,7 @@
 "
 I am the first start step of an ACP launch: I make sure the ACP adapter of the agent kind is installed, and record its version on the run.
 
-The adapter ({{gtClass:GtLAcpAdapter}}: claude-agent-acp or codex-acp) is installed once per pinned version, for all the work sessions of the workbench, by one installer at a time. A work session pins its adapter at its first launch and keeps that version ({{gtMethod:GtLAcpLaunchMode>>#provision:in:step:}}). A failed install fails the launch here, before the agent image is asked anything.
+The adapter ({{gtClass:GtLAcpAdapter}}: claude-agent-acp or codex-acp) is installed once per pinned version, for all the work sessions of the workbench, by one installer at a time. A work session pins its adapter at its first launch and keeps that version ({{gtMethod:GtLAcpRunMode>>#provision:in:step:}}). A failed install fails the launch here, before the agent image is asked anything.
 "
 Class {
 	#name : 'GtLProvisionAcpAdapterAction',
@@ -32,9 +32,9 @@ GtLProvisionAcpAdapterAction >> label [
 ]
 
 { #category : 'running' }
-GtLProvisionAcpAdapterAction >> performIn: aStep [
-	(self launchModeIn: aStep)
-		provision: (self runIn: aStep)
-		in: (self workSessionIn: aStep)
-		step: aStep
+GtLProvisionAcpAdapterAction >> performIn: aContext [
+	(self runModeIn: aContext)
+		provision: (self runIn: aContext)
+		in: (self workSessionIn: aContext)
+		step: aContext
 ]

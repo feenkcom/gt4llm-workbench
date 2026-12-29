@@ -1,7 +1,7 @@
 "
-I am what the operations of one workbench share: its runner, its targets, the capacity of running images and the lease as the monitor last noted it.
+I am what the operations of one workbench share: its runner, its targets, the running limit of images and the lease as the monitor last noted it.
 
-I am the workbench's {{gtClass:GtLOperationEnvironment}} ({{gtMethod:GtLWorkbench>>#operationEnvironment}}). My targets are the workbench target ({{gtClass:GtLWorkbenchTarget}}) and one {{gtClass:GtLWorkSessionTarget}} per work session. My host, clock, waiter, priority and scheduler are the workbench environment's, so examples drive operations with their fake host, fake clock and schedulers. A wait for an operation is refused in the UI process.
+I am the workbench's {{gtClass:GtLOperationEnvironment}} ({{gtMethod:GtLWorkbench>>#operationEnvironment}}). My targets are the workbench target ({{gtClass:GtLWorkbenchOperationTarget}}) and one {{gtClass:GtLWorkSessionOperationTarget}} per work session. My host, clock, poller and scheduler are the workbench system's (the scheduler's priority is the workbench's background priority), so examples drive operations with their fake host, fake clock and schedulers. A wait for an operation is refused in the UI process.
 
 {{gtMethod:GtLWorkbenchOperationEnvironment>>#plannerAt:}} finds the planner of a kind through the workbench's registry, so the core can plan an interrupted operation of a work session or of the workbench again. My ids carry a random part, so a workbench made again on the same root in the same VM session never takes the ids its journals hold already.
 "
@@ -19,14 +19,14 @@ Class {
 
 { #category : 'instance creation' }
 GtLWorkbenchOperationEnvironment class >> workbench: aWorkbench [
-	"A random instance part in my ids (GtLOperationIds): a workbench made again on the same root in this VM session gives other ids than the ones its journals hold. My host is the workbench's (GtLWorkbenchEnvironment>>#host), the one the core's actions and the workbench's reach the operating system through."
+	"A random instance part in my ids (GtLOperationIds): a workbench made again on the same root in this VM session gives other ids than the ones its journals hold. My host is the workbench's (GtLWorkbenchSystem>>#host), the one the core's actions and the workbench's reach the operating system through."
 
 	^ (self new
 		setIds: (GtLOperationIds
 				role: 'workbench'
 				vmSession: aWorkbench operationVmSession
 				instance: GtLOperationIds newInstance)
-		host: aWorkbench environment host) setWorkbench: aWorkbench
+		host: aWorkbench system host) setWorkbench: aWorkbench
 ]
 
 { #category : 'locations' }
@@ -42,7 +42,7 @@ GtLWorkbenchOperationEnvironment >> folderOfRoot: aName [
 GtLWorkbenchOperationEnvironment >> host [
 	"The workbench's host, asked of its environment each time (an example or a client may give another one after I am made); my image record keeps the one I was made with until the next VM session."
 
-	^ workbench environment host
+	^ workbench system host
 ]
 
 { #category : 'lease' }
@@ -50,9 +50,14 @@ GtLWorkbenchOperationEnvironment >> leaseHolderId [
 	^ workbench lease holderId
 ]
 
+{ #category : 'problems' }
+GtLWorkbenchOperationEnvironment >> noteError: aText of: anOperation [
+	workbench monitor noteError: anOperation label , ': ' , aText
+]
+
 { #category : 'accessing' }
 GtLWorkbenchOperationEnvironment >> now [
-	^ workbench environment now
+	^ workbench system now
 ]
 
 { #category : 'targets' }
@@ -63,29 +68,36 @@ GtLWorkbenchOperationEnvironment >> plannerAt: aKindKey [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchOperationEnvironment >> priority [
-	^ workbench settings backgroundPriority
+GtLWorkbenchOperationEnvironment >> poller [
+	^ workbench system poller
 ]
 
 { #category : 'scheduling' }
-GtLWorkbenchOperationEnvironment >> schedule: anOperation [
-	"The workbench's scheduler: a background process, or an example's."
+GtLWorkbenchOperationEnvironment >> scheduler [
+	"The workbench system's, asked each time, so an example that gives its own scheduler after I am made drives my operations."
 
-	workbench environment scheduler schedule: anOperation
+	^ workbench system scheduler
 ]
 
 { #category : 'initialization' }
 GtLWorkbenchOperationEnvironment >> setWorkbench: aWorkbench [
+	"The scheduler's processes run at the workbench's background priority (a setting)."
+
 	workbench := aWorkbench.
 	self waitRefusal: [ GtLWaitFailed refusalInTheActiveProcess ].
+	aWorkbench system scheduler
+		priority: [ aWorkbench settings backgroundPriority ].
 	self
-		addCapacity: (GtLCapacity
-				named: GtLWorkbench imageCapacityName
+		addRunningLimit: (GtLRunningLimit
+				named: GtLWorkbench imageRunningLimitName
 				limit: [ aWorkbench settings maxRunningImages ]
 				running: [ (aWorkbench workSessions select: [ :each | each hasImageProcess ])
 						collect: [ :each | each operationTarget id ] ]).
-	workbenchTarget := GtLWorkbenchTarget environment: self.
-	[ self noteLease: aWorkbench leaseFact ] on: Error do: [ :anError | anError return: nil ]
+	self runner admission addRules: aWorkbench admissionRules ofClient: 'workbench'.
+	workbenchTarget := GtLWorkbenchOperationTarget environment: self.
+	[ self noteLease: aWorkbench leaseReading ]
+		on: Error
+		do: [ :anError | anError return: nil ]
 ]
 
 { #category : 'lease' }
@@ -100,18 +112,13 @@ GtLWorkbenchOperationEnvironment >> startNewVmSession: aVmSession [
 GtLWorkbenchOperationEnvironment >> stopAllTarget [
 	"The target Stop all runs on beside an operation that holds the workbench target and did not end after its cancel; its journal is the workbench target's."
 
-	^ (self targetAt: GtLWorkbenchTarget besideId)
-		ifNil: [ GtLWorkbenchTarget besideTheWorkbenchTargetIn: self ]
+	^ (self targetAt: GtLWorkbenchOperationTarget besideId)
+		ifNil: [ GtLWorkbenchOperationTarget besideTheWorkbenchTargetIn: self ]
 ]
 
 { #category : 'processes' }
 GtLWorkbenchOperationEnvironment >> terminateTimeout [
 	^ workbench settings terminateTimeout
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchOperationEnvironment >> waiter [
-	^ workbench environment waiter
 ]
 
 { #category : 'accessing' }

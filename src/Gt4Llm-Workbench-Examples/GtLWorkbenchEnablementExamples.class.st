@@ -2,9 +2,9 @@
 I test that the workbench is part of GT without being active until it is enabled, and what enabling and disabling it do ({{gtClass:GtLWorkbenchEnablement}}).
 
 Each example makes an enablement of its own, on a workbench of {{gtClass:GtLWorkbenchExamples}}, with its own session manager and homes ({{gtMethod:GtLWorkbenchEnablementExamples>>#enablementOf:homes:}}), in place of the image's for the example's process only: the image's own workbench is never enabled ({{gtMethod:GtLWorkbenchEnablementExamples>>#theExampleEnablementIsTheExampleProcessOnly}}). They cover:
-- a workbench that is not enabled has no file, no process, no lease, no Start card and no workbench tools ({{gtMethod:GtLWorkbenchEnablementExamples>>#disabledWorkbenchShowsNoCardAndServesNoTools}})
-- the startup handler does nothing while the workbench is not enabled, also one an earlier version registered ({{gtMethod:GtLWorkbenchEnablementExamples>>#startupHandlerDoesNothingWhileDisabled}})
-- enabling activates the lease, the scan, the monitor and the workbench tools service; disabling applies the quit policy and deactivates, so the work sessions keep running ({{gtMethod:GtLWorkbenchEnablementExamples>>#enablingActivatesAndDisablingDeactivates}})
+- a workbench that is not enabled has no file, no process, no lease, no Start card and no workbench MCP tools ({{gtMethod:GtLWorkbenchEnablementExamples>>#disabledWorkbenchShowsNoCardAndServesNoTools}})
+- the startup handler does nothing while the workbench is not enabled, also when it is registered ({{gtMethod:GtLWorkbenchEnablementExamples>>#startupHandlerDoesNothingWhileDisabled}})
+- enabling activates the lease, the scan, the monitor and the workbench MCP tools service; disabling applies the quit policy and deactivates, so the work sessions keep running ({{gtMethod:GtLWorkbenchEnablementExamples>>#enablingActivatesAndDisablingDeactivates}})
 - a build script enables the workbench at the next start, and that image start activates it and shows the card
 - a disable is refused while operations run, naming them, and disableStoppingOperations cancels them first ({{gtMethod:GtLWorkbenchEnablementExamples>>#disableIsRefusedWhileOperationsRun}})
 - an enable is refused while a disabling runs, a second disable answers at once, and a disable that fails part way still deactivates the whole workbench
@@ -13,7 +13,6 @@ Each example makes an enablement of its own, on a workbench of {{gtClass:GtLWork
 - the Start card appears and disappears with the enablement, and open tools show the deactivation
 - the Coder toggle of {{gtClass:GtLWorkbenchActivation}} enables and disables in the background and opens why enabling failed
 - the Enablement view says what each state means
-- of the registrations an earlier version left, only an image whose workbench runs stays enabled ({{gtMethod:GtLWorkbenchEnablementExamples>>#onlyAnImageWhoseWorkbenchRunsStaysEnabled}})
 
 {{gtExample:GtLWorkbenchEnablementExamples>>#disabledWorkbench|codeExpanded=false|previewExpanded=true|previewHeight=200}}
 
@@ -31,16 +30,16 @@ Class {
 GtLWorkbenchEnablementExamples >> aDisableThatFailsLeavesTheWorkbenchDeactivated [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-10.5 a disable that fails part way (here in the Stop all of the quit policy) shows its error, and the workbench is deactivated all the same, never half disabled: the lease is withdrawn and its file gone, the monitor stopped, nothing is admitted, and the next quit has nothing to release. Enable works again'>
-	| aWorkSession aWorkbench anEnablement aWaiter aDisabling |
+	| aWorkSession aWorkbench anEnablement aPoller aDisabling |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
-	aWaiter := aWorkbench environment waiter.
+	aPoller := aWorkbench system poller.
 	[ anEnablement enable.
-	aWorkbench settings stopWorkSessionsOnQuit: true.
-	aWorkbench environment
-		waiter: (GtLInterleavingWaiter
-				clock: aWorkbench environment clock
+	aWorkbench settings at: #stopWorkSessionsOnQuit put: true.
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
 				atFirstWait: [ self error: 'Stop all failed' ]).
 	aDisabling := (GtLWorkbenchDisabling of: anEnablement stoppingOperations: false)
 			runInBackgroundThen: [ :each |  ];
@@ -54,19 +53,26 @@ GtLWorkbenchEnablementExamples >> aDisableThatFailsLeavesTheWorkbenchDeactivated
 	self assert: aWorkbench monitor isRunning not.
 	self
 		assert: (aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench)) isRefused.
-	aWorkbench environment waiter: aWaiter.
+	aWorkbench system poller: aPoller.
 	self assert: anEnablement enable == aWorkbench.
 	self assert: aWorkbench lease state equals: #held ]
-		ensure: [ aWorkbench environment waiter: aWaiter.
+		ensure: [ aWorkbench system poller: aPoller.
 			aWorkbench monitor stop.
 			aWorkbench lease release ].
 	^ aDisabling
 ]
 
 { #category : 'examples' }
+GtLWorkbenchEnablementExamples >> aDisabledWorkbenchIsReadAgainWhenEnabled [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.18 a disabled workbench holds nothing that is not on disk: enabled again, it reads its work sessions, their conversations and journals and its settings again, and its rows work'>
+	^ self enableADisabledWorkbenchAfter: [ :anEnablement |  ]
+]
+
+{ #category : 'examples' }
 GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesSettingsWithTheReason [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 after a disable, a settings change of an open workbench tool, saving the settings and taking over Bedrock settings are refused with the reason, which says that the workbench is disabled and how to enable it, not with a lease explanation'>
+	<gtLRequirement: 'agent-workbench/request-10.5 after a disable, a settings change of an open Workbench tool, saving the settings and taking over Bedrock settings are refused with the reason, which says that the workbench is disabled and how to enable it, not with a lease explanation'>
 	| aWorkbench anEnablement aSetting |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
@@ -76,7 +82,7 @@ GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesSettingsWithTheReason
 		enable;
 		disable.
 	self
-		assert: (aWorkbench change: aSetting to: '9')
+		assert: (aWorkbench change: aSetting to: '9') reason
 		equals: anEnablement disabledReason.
 	self assert: aWorkbench saveSettings equals: anEnablement disabledReason.
 	self
@@ -91,7 +97,7 @@ GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesSettingsWithTheReason
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesToAct [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 a disabled workbench refuses to act, also for a tool that is still open or an operation admitted before: create, the operation queue, the image spawn, the activation and the monitor refuse with the reason; nothing new runs or is written, the work session keeps running, and the workbench announces its deactivation (GtLWorkbenchDeactivated). Enabling again lifts it'>
+	<gtLRequirement: 'agent-workbench/request-10.5 a disabled workbench refuses to act, also for a tool that is still open or an operation admitted before: create, the submissions, the image spawn, the activation and the monitor refuse with the reason; nothing new runs or is written, the work session keeps running, and the workbench announces its deactivation (GtLWorkbenchDeactivated). Enabling again lifts it'>
 	| aWorkSession aWorkbench anEnablement theAnnouncements aCreate aShutdown theCommands aSpawnError |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
@@ -103,7 +109,7 @@ GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesToAct [
 		for: self.
 	[ anEnablement enable.
 	anEnablement disable.
-	theCommands := aWorkbench environment host processes commands size.
+	theCommands := aWorkbench system host processes commands size.
 	aCreate := aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench).
 	self assert: aCreate isRefused.
 	self assert: (aCreate summary includesSubstring: anEnablement disabledReason).
@@ -120,9 +126,7 @@ GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesToAct [
 	self assert: aWorkbench lease isWithdrawn.
 	self assert: aWorkbench mayWrite not.
 	self assert: aWorkbench workSessions size equals: 1.
-	self
-		assert: aWorkbench environment host processes commands size
-		equals: theCommands.
+	self assert: aWorkbench system host processes commands size equals: theCommands.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self
 		assert: theAnnouncements asArray
@@ -142,7 +146,7 @@ GtLWorkbenchEnablementExamples >> aDisabledWorkbenchRefusesToAct [
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> aRefusedReactivationSaysWhyTheWorkbenchIsReadOnly [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 enabling again while another workbench image took the lease meanwhile is refused; the open workbench tool and Work sessions card then no longer say the workbench is disabled: they give the reason it is read-only, and New session stays disabled'>
+	<gtLRequirement: 'agent-workbench/request-10.5 enabling again while another workbench image took the lease meanwhile is refused; the open Workbench tool and Work sessions card then say the same and no longer say the workbench is disabled: they give the reason it is read-only, and New session stays disabled'>
 	| aWorkbench aSecond anEnablement aSecondEnablement aTool aCard aScripter |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOn: aWorkbench.
@@ -150,7 +154,7 @@ GtLWorkbenchEnablementExamples >> aRefusedReactivationSaysWhyTheWorkbenchIsReadO
 	aSecondEnablement := self enablementOf: aSecond homes: #().
 	[ anEnablement enable.
 	aTool := (GtLWorkbenchToolElement new workbench: aWorkbench) vExact: 400.
-	aCard := (GtLWorkbenchHomeCardElement newInHomeFor: aWorkbench) vExact: 300.
+	aCard := (GtLStartCardElement newInHomeFor: aWorkbench) vExact: 300.
 	aScripter := BlScripter new
 			extent: 1200 @ 800;
 			element: (BrVerticalPane new
@@ -161,14 +165,14 @@ GtLWorkbenchEnablementExamples >> aRefusedReactivationSaysWhyTheWorkbenchIsReadO
 	aScripter pulseUntilReady.
 	anEnablement disable.
 	aScripter pulseUntilReady.
-	self assert: aTool noteText equals: anEnablement disabledReason.
+	self assert: (aTool noteText beginsWith: anEnablement disabledReason).
 	aSecondEnablement enable.
 	self assert: anEnablement enable == aWorkbench.
 	aScripter pulseUntilReady.
 	self assert: aWorkbench lease state equals: #heldByAnother.
 	self assert: (aWorkbench readOnlyReason includesSubstring: 'another GT image').
-	self assert: aTool noteText equals: aWorkbench readOnlyRefusal.
-	self assert: ((self noteOfCard: aCard) beginsWith: aWorkbench readOnlyRefusal).
+	self assert: (aTool noteText beginsWith: aWorkbench readOnlyRefusal).
+	self assert: (self noteOfCard: aCard) equals: aTool noteText.
 	self assert: (aTool query // #newSession) anyOne isEnabled not.
 	self assert: (aCard query // #newSession) anyOne isEnabled not.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter ]
@@ -178,6 +182,16 @@ GtLWorkbenchEnablementExamples >> aRefusedReactivationSaysWhyTheWorkbenchIsReadO
 					each monitor stop.
 					each lease release ] ].
 	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchEnablementExamples >> aWorkbenchDisabledBeforeTheImageWasSavedIsReadAgainWhenEnabled [
+	"The image was saved and started again while the workbench was disabled: enabling resets the activation of that earlier VM session, and the workbench is still read again."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.18 a disabled workbench holds nothing that is not on disk: enabled again, it reads its work sessions, their conversations and journals and its settings again, and its rows work'>
+	^ self
+		enableADisabledWorkbenchAfter: [ :anEnablement | anEnablement activation pretendMadeInAnEarlierSession ]
 ]
 
 { #category : 'support' }
@@ -220,8 +234,8 @@ GtLWorkbenchEnablementExamples >> assertNothingChangedFor: anEnablement since: t
 				collect: [ :each | each fullName ]) asArray
 		equals: theEntries.
 	self assert: aWorkbench layout root exists not.
-	self assert: aWorkbench environment host processes commands isEmpty.
-	self assert: aWorkbench environment portProbe connections isEmpty.
+	self assert: aWorkbench system host processes commands isEmpty.
+	self assert: aWorkbench system portProbe connections isEmpty.
 	self assert: aWorkbench monitor isRunning not.
 	self assert: aWorkbench lease state equals: #notAcquired
 ]
@@ -234,7 +248,7 @@ GtLWorkbenchEnablementExamples >> classActionTogglesTheWorkbench [
 	anEnablement := self disabledWorkbench.
 	aWorkbench := anEnablement activation workbench.
 	aScheduler := GtLDeferringScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	theSpawned := OrderedCollection new.
 	GtLWorkbenchActivation
 		useEnablement: anEnablement
@@ -300,10 +314,13 @@ GtLWorkbenchEnablementExamples >> disableIsRefusedWhileAWorkbenchOperationRuns [
 	| aWorkbench anEnablement aScheduler aRefusal anOperation |
 	aWorkbench := GtLWorkbenchExamples new request workbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
-	aScheduler := aWorkbench environment scheduler.
+	aScheduler := aWorkbench system scheduler.
 	[ anEnablement enable.
-	aWorkbench environment scheduler: GtLSteppedScheduler new.
-	self assert: (aWorkbench changeSettingAt: #monitorPeriod to: '7') isNil.
+	aWorkbench system scheduler: GtLSteppedScheduler new.
+	self
+		assert: (aWorkbench
+				change: (GtLWorkbenchSettings named: #monitorPeriod ifNone: [ nil ])
+				to: '7') isEnded not.
 	anOperation := aWorkbench workbenchOperationInFlight.
 	self assert: anOperation notNil.
 	aRefusal := [ anEnablement disable.
@@ -315,7 +332,7 @@ GtLWorkbenchEnablementExamples >> disableIsRefusedWhileAWorkbenchOperationRuns [
 	anEnablement disableStoppingOperations.
 	self assert: anOperation isCancelRequested.
 	self assert: anEnablement isEnabled not ]
-		ensure: [ aWorkbench environment scheduler: aScheduler.
+		ensure: [ aWorkbench system scheduler: aScheduler.
 			aWorkbench monitor stop.
 			aWorkbench lease release ].
 	^ aRefusal
@@ -331,11 +348,11 @@ GtLWorkbenchEnablementExamples >> disableIsRefusedWhileOperationsRun [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
-	aScheduler := aWorkbench environment scheduler.
+	aScheduler := aWorkbench system scheduler.
 	[ anEnablement enable.
-	aWorkbench environment scheduler: GtLSteppedScheduler new.
+	aWorkbench system scheduler: GtLSteppedScheduler new.
 	aWorkSession stopAgent.
-	anOperation := aWorkSession queue current.
+	anOperation := aWorkSession submissions current.
 	self assert: anOperation notNil.
 	aRefusal := [ anEnablement disable.
 		nil ] on: GtLWorkbenchDisableRefused do: [ :anError | anError ].
@@ -352,9 +369,9 @@ GtLWorkbenchEnablementExamples >> disableIsRefusedWhileOperationsRun [
 	self assert: anOperation isCancelRequested.
 	self assert: anEnablement isEnabled not.
 	self assert: aWorkbench lease isWithdrawn.
-	aWorkbench environment scheduler runNext.
+	aWorkbench system scheduler runNext.
 	self assert: anOperation state equals: #abandoned ]
-		ensure: [ aWorkbench environment scheduler: aScheduler.
+		ensure: [ aWorkbench system scheduler: aScheduler.
 			aWorkbench monitor stop.
 			aWorkbench lease release ].
 	^ aDisabling
@@ -378,13 +395,13 @@ GtLWorkbenchEnablementExamples >> disabledWorkbench [
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> disabledWorkbenchShowsNoCardAndServesNoTools [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 while the workbench is not enabled, GT''s Start section drops its card (an absent card, empty, never a deprecated GtEmptyHomeCard), and neither the workbench tools nor the workbench tools service activate it: they give the reason of the gate, which says how to enable it. Nothing is created, run, held or probed'>
+	<gtLRequirement: 'agent-workbench/request-10.5 while the workbench is not enabled, GT''s Start section drops its card (an absent card, empty, never a deprecated GtEmptyHomeCard), and neither the workbench MCP tools nor the workbench MCP tools service activate it: they give the reason of the gate, which says how to enable it. Nothing is created, run, held or probed'>
 	| anEnablement aWorkbench theEntries aServer aCard |
 	anEnablement := self disabledWorkbench.
 	aWorkbench := anEnablement activation workbench.
 	theEntries := self entriesOf: anEnablement.
 	aServer := GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService server: aServer.
+	aWorkbench workbenchMcpToolsService server: aServer.
 	[ GtLWorkbenchActivation
 		useEnablement: anEnablement
 		during: [ aCard := GtHomeMultiCardGetStartedSection new gtLWorkbenchCard.
@@ -400,10 +417,10 @@ GtLWorkbenchEnablementExamples >> disabledWorkbenchShowsNoCardAndServesNoTools [
 						do: [ :anError | anError messageText ])
 				equals: anEnablement notActivatedReason.
 			self
-				assert: ([ aWorkbench workbenchToolsService startOnPort: 8399 ]
+				assert: ([ aWorkbench workbenchMcpToolsService startOnPort: 8399 ]
 						on: Error
 						do: [ :anError | anError messageText ])
-				equals: anEnablement notActivatedReason , '; no workbench tools are served' ] ]
+				equals: anEnablement notActivatedReason , '; no workbench MCP tools are served' ] ]
 		ensure: [ aWorkbench monitor stop ].
 	self
 		assert: anEnablement notActivatedReason
@@ -426,40 +443,82 @@ GtLWorkbenchEnablementExamples >> disablingTwiceAnswersAtOnce [
 	[ anEnablement
 		enable;
 		disable.
-	aWorkbench settings stopWorkSessionsOnQuit: true.
-	theHistory := aWorkSession queue history size.
-	theConnections := aWorkbench environment portProbe connections size.
-	theCommands := aWorkbench environment host processes commands size.
+	aWorkbench settings at: #stopWorkSessionsOnQuit put: true.
+	theHistory := aWorkSession submissions history size.
+	theConnections := aWorkbench system portProbe connections size.
+	theCommands := aWorkbench system host processes commands size.
 	self assert: anEnablement disable isEmpty.
 	self assert: anEnablement disableStoppingOperations isEmpty.
-	self assert: aWorkSession queue history size equals: theHistory.
+	self assert: aWorkSession submissions history size equals: theHistory.
 	self
-		assert: aWorkbench environment portProbe connections size
+		assert: aWorkbench system portProbe connections size
 		equals: theConnections.
-	self
-		assert: aWorkbench environment host processes commands size
-		equals: theCommands.
+	self assert: aWorkbench system host processes commands size equals: theCommands.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running ]
 		ensure: [ aWorkbench monitor stop.
 			aWorkbench lease release ].
 	^ anEnablement
 ]
 
+{ #category : 'examples - support' }
+GtLWorkbenchEnablementExamples >> enableADisabledWorkbenchAfter: aBlock [
+	"A workbench made, enabled and disabled with a work session, its conversation and settings. aBlock gets the enablement before it enables the workbench again; the workbench reads its folder again then."
+
+	| aWorkSession aWorkbench anEnablement aRow theErrors aScripter anAgentState |
+	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
+	aWorkbench := aWorkSession workbench.
+	aWorkbench settings
+		at: GtLClaudeCodeAgentKind setupTypesSettingKey
+		put: #(#none #bedrock).
+	self assert: aWorkbench saveSettings isNil.
+	anAgentState := aWorkSession status agentState.
+	anEnablement := GtLWorkbenchEnablementExamples new
+			enablementOf: aWorkbench
+			homes: #().
+	[ anEnablement
+		enable;
+		disable.
+	aBlock value: anEnablement.
+	self assert: anEnablement enable == aWorkbench.
+	aRow := aWorkbench workSessions
+			detect: [ :each | each name = aWorkSession name ].
+	self assert: aRow ~~ aWorkSession.
+	self assert: aRow journal problems isEmpty.
+	theErrors := aWorkbench monitor errors size.
+	aWorkbench monitor tick.
+	self assert: aWorkbench monitor errors size equals: theErrors.
+	self assert: aRow status agentState equals: anAgentState.
+	self assert: aRow chat nowText equals: 'running gt-image: examplesInClassesRun'.
+	aScripter := BlScripter new
+			extent: 600 @ 60;
+			element: (GtLWorkSessionRowElement new workSession: aRow);
+			yourself.
+	aScripter pulseUntilReady.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	self assert: aWorkbench saveSettings isNil.
+	self
+		assert: (aWorkbench readSettings setupTypesOf: GtLClaudeCodeAgentKind)
+		equals: #(#none #bedrock) ]
+		ensure: [ aWorkbench monitor stop.
+			aWorkbench lease release ].
+	^ aRow
+]
+
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> enableIsRefusedWhileADisablingRuns [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-10.5 while a disabling runs (its quit policy may stop every work session for minutes), enable is refused with the reason instead of waited for, and the Coder toggle says the disabling still runs; the workbench admits nothing new meanwhile, only the shutdowns of the quit policy. The Enablement view says it is being disabled. The disabling then ends disabled and deactivated, and enable works again'>
-	| aWorkSession aWorkbench anEnablement aWaiter anEnableRefusal aCreate aToggle theRowsInTheWindow |
+	| aWorkSession aWorkbench anEnablement aPoller anEnableRefusal aCreate aToggle theRowsInTheWindow |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
-	aWaiter := aWorkbench environment waiter.
+	aPoller := aWorkbench system poller.
 	aToggle := BrToggle new.
 	[ anEnablement enable.
-	aWorkbench settings stopWorkSessionsOnQuit: true.
-	aWorkbench environment
-		waiter: (GtLInterleavingWaiter
-				clock: aWorkbench environment clock
+	aWorkbench settings at: #stopWorkSessionsOnQuit put: true.
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
 				atFirstWait: [ theRowsInTheWindow := self rowsOf: anEnablement.
 					anEnableRefusal := [ anEnablement enable.
 						nil ]
@@ -482,13 +541,13 @@ GtLWorkbenchEnablementExamples >> enableIsRefusedWhileADisablingRuns [
 	self assert: aWorkbench lease isWithdrawn.
 	self assert: aWorkbench workSessions size equals: 1.
 	self
-		assert: (aWorkSession queue history
+		assert: (aWorkSession submissions history
 				anySatisfy: [ :each | each kindKey = #shutdown and: [ each isDone ] ]).
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	aWorkbench environment waiter: aWaiter.
+	aWorkbench system poller: aPoller.
 	self assert: anEnablement enable == aWorkbench.
 	self assert: aWorkbench lease state equals: #held ]
-		ensure: [ aWorkbench environment waiter: aWaiter.
+		ensure: [ aWorkbench system poller: aPoller.
 			aWorkbench monitor stop.
 			aWorkbench lease release ].
 	^ aWorkbench
@@ -555,7 +614,7 @@ GtLWorkbenchEnablementExamples >> enablementViewSaysWhatEachStateMeans [
 	anEnablement sessionManager registerUserClassNamed: GtLWorkbenchActivation name.
 	self
 		assert: (((self rowsOf: anEnablement) at: 'Startup handler')
-				includesSubstring: 'earlier version').
+				includesSubstring: 'does nothing while the workbench is not enabled').
 	anEnablement enableAtNextStart.
 	theRows := self rowsOf: anEnablement.
 	self assert: (theRows at: 'Setting') equals: anEnablement stateText.
@@ -601,15 +660,15 @@ GtLWorkbenchEnablementExamples >> enablementWithDefault: aWorkbench [
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> enablingActivatesAndDisablingDeactivates [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 enable registers the startup handler and activates the workbench: the lease, the scan, the monitor and the workbench tools service of the settings. disable applies the quit policy, so the work sessions keep running, stops the workbench tools service but keeps its port, stops the monitor, releases the lease and unregisters the handler. Enabling again serves the workbench tools again'>
+	<gtLRequirement: 'agent-workbench/request-10.5 enable registers the startup handler and activates the workbench: the lease, the scan, the monitor and the workbench MCP tools service of the settings. disable applies the quit policy, so the work sessions keep running, stops the workbench MCP tools service but keeps its port, stops the monitor, releases the lease and unregisters the handler. Enabling again serves the workbench MCP tools again'>
 	| aWorkSession aWorkbench aServer anEnablement theLeft |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aServer := GtLExampleMcpServer new.
-	aWorkbench workbenchToolsService server: aServer.
-	aWorkbench settings workbenchToolsPort: 8399.
+	aWorkbench workbenchMcpToolsService server: aServer.
+	aWorkbench settings at: #workbenchMcpToolsPort put: 8399.
 	anEnablement := self enablementOf: aWorkbench homes: #().
 	[ self assert: anEnablement enable == aWorkbench.
 	self assert: aWorkbench saveSettings isNil.
@@ -630,10 +689,10 @@ GtLWorkbenchEnablementExamples >> enablingActivatesAndDisablingDeactivates [
 	self assert: aWorkbench monitor isRunning not.
 	self assert: aWorkbench layout leaseFile exists not.
 	self assert: aServer isRunning not.
-	self assert: aWorkbench settings workbenchToolsPort equals: 8399.
+	self assert: aWorkbench settings workbenchMcpToolsPort equals: 8399.
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	self assert: anEnablement enable == aWorkbench.
 	self assert: aWorkbench lease state equals: #held.
@@ -649,16 +708,10 @@ GtLWorkbenchEnablementExamples >> entriesOf: anEnablement [
 		collect: [ :each | each fullName ]) asArray
 ]
 
-{ #category : 'support' }
-GtLWorkbenchEnablementExamples >> homeCardElementIn: anElement [
-	^ anElement withAllChildrenBreadthFirst
-		detect: [ :each | each class == GtLWorkbenchHomeCardElement ]
-]
-
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> newSessionAndContinueSayThatTheWorkbenchIsDisabled [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 while the workbench is disabled, the New session and Continue a conversation actions of an open workbench tool are disabled, and their previews say that the workbench is disabled and how to enable it, as the tool''s note does'>
+	<gtLRequirement: 'agent-workbench/request-10.5 while the workbench is disabled, the New session and Continue a conversation actions of an open Workbench tool are disabled, and their previews say that the workbench is disabled and how to enable it, as the tool''s note does'>
 	| aWorkbench anEnablement theActions |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anEnablement := self enablementOf: aWorkbench homes: #().
@@ -687,57 +740,9 @@ GtLWorkbenchEnablementExamples >> noteOfCard: aCard [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchEnablementExamples >> onlyAnImageWhoseWorkbenchRunsStaysEnabled [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 loading this code into an image where an earlier version registered the startup handler (it did at every load): an image whose default workbench is active, a workbench image also when loaded in place, stays enabled and adopts that workbench, so disable and quitting reach it; an image with only the registration becomes disabled and unregistered. The migration runs where the image''s enablement is made, also without the class initialization'>
-	| aRunning aQuitting aWorkbenchImage aDevelopment |
-	self
-		assert: (GtLWorkbenchActivation class >> #enablement sendsSelector: #forThisImage).
-	self
-		assert: (GtLWorkbenchEnablement class >> #forThisImage
-				sendsSelector: #migrateAnEarlierVersion).
-	aRunning := GtLWorkbenchExamples new memoryWorkbench.
-	aQuitting := GtLWorkbenchExamples new memoryWorkbench.
-	[ (self activationOf: aRunning) activatedWorkbench.
-	(self activationOf: aQuitting) activatedWorkbench.
-	aWorkbenchImage := self enablementWithDefault: aRunning.
-	aWorkbenchImage sessionManager registerUserClassNamed: GtLWorkbenchActivation name.
-	aWorkbenchImage migrateAnEarlierVersion.
-	self assert: aWorkbenchImage isEnabled.
-	self
-		assert: (aWorkbenchImage sessionManager hasRegistered: GtLWorkbenchActivation name).
-	self assert: aWorkbenchImage existingActivation workbench == aRunning.
-	aWorkbenchImage disable.
-	self assert: aRunning monitor isRunning not.
-	self assert: aRunning layout leaseFile exists not.
-	self assert: aRunning lease isWithdrawn.
-	GtLWorkbenchActivation
-		useEnablement: ((self enablementWithDefault: aQuitting)
-				enableAtNextStart;
-				yourself)
-		during: [ GtLWorkbenchActivation shutDown: true ].
-	self assert: aQuitting monitor isRunning not.
-	self assert: aQuitting layout leaseFile exists not ]
-		ensure: [ {aRunning.
-				aQuitting}
-				do: [ :each | 
-					each monitor stop.
-					each lease release ] ].
-	aDevelopment := self
-			enablementWithDefault: GtLWorkbenchExamples new memoryWorkbench.
-	aDevelopment sessionManager registerUserClassNamed: GtLWorkbenchActivation name.
-	aDevelopment migrateAnEarlierVersion.
-	self assert: aDevelopment isEnabled not.
-	self
-		assert: (aDevelopment sessionManager hasRegistered: GtLWorkbenchActivation name) not.
-	self assert: aDevelopment existingActivation isNil.
-	^ aWorkbenchImage
-]
-
-{ #category : 'examples' }
 GtLWorkbenchEnablementExamples >> openToolsShowTheDeactivation [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 the workbench tool, a work session tool and a Work sessions card that are open when the workbench is disabled say why it refuses to act, and disable New session; enabling again clears it'>
+	<gtLRequirement: 'agent-workbench/request-10.5 the Workbench tool, a work session tool and a Work sessions card that are open when the workbench is disabled say why it refuses to act, and disable New session; enabling again clears it'>
 	| aWorkSession aWorkbench anEnablement aTool aSessionTool aCard aScripter |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
@@ -746,7 +751,7 @@ GtLWorkbenchEnablementExamples >> openToolsShowTheDeactivation [
 	aTool := (GtLWorkbenchToolElement new workbench: aWorkbench) vExact: 400.
 	aSessionTool := (GtLWorkSessionToolElement new workSession: aWorkSession)
 			vExact: 300.
-	aCard := (GtLWorkbenchHomeCardElement newInHomeFor: aWorkbench) vExact: 300.
+	aCard := (GtLStartCardElement newInHomeFor: aWorkbench) vExact: 300.
 	aScripter := BlScripter new
 			extent: 1200 @ 1100;
 			element: (BrVerticalPane new
@@ -772,7 +777,7 @@ GtLWorkbenchEnablementExamples >> openToolsShowTheDeactivation [
 	self assert: aTool noteText isEmpty.
 	self
 		assert: aSessionTool header stateReasonText
-		equals: aWorkSession glanceStatus reason asString.
+		equals: aWorkSession statusBadge reason asString.
 	self assert: (aCard query // #newSession) anyOne isEnabled.
 	self assert: (aTool query // #newSession) anyOne isEnabled.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter ]
@@ -822,10 +827,16 @@ GtLWorkbenchEnablementExamples >> startCardAppearsAndDisappearsInTheStartSection
 					aWorkbench lease release ] ]
 ]
 
+{ #category : 'support' }
+GtLWorkbenchEnablementExamples >> startCardElementIn: anElement [
+	^ anElement withAllChildrenBreadthFirst
+		detect: [ :each | each class == GtLStartCardElement ]
+]
+
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> startupHandlerDoesNothingWhileDisabled [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 nothing happens at image start or quit while the workbench is not enabled, even where an earlier version left the handler registered: no reset, no activation, no announcement, no file, no process, no lease'>
+	<gtLRequirement: 'agent-workbench/request-10.5 nothing happens at image start or quit while the workbench is not enabled, even where the handler is registered: no reset, no activation, no announcement, no file, no process, no lease'>
 	| anEnablement theEntries theAnnouncements anAnnouncer aLastError |
 	anEnablement := self disabledWorkbench.
 	anEnablement sessionManager registerUserClassNamed: GtLWorkbenchActivation name.
@@ -860,7 +871,7 @@ GtLWorkbenchEnablementExamples >> theCardActivatesWithTheEnablementItWasMadeWith
 			useEnablement: anEnablement
 			during: [ GtHomeMultiCardGetStartedSection new gtLWorkbenchCard ].
 	[ anElement := aCard asElement.
-	self assert: (self homeCardElementIn: anElement) workbench == aWorkbench.
+	self assert: (self startCardElementIn: anElement) workbench == aWorkbench.
 	self assert: aWorkbench monitor isRunning ]
 		ensure: [ aWorkbench monitor stop.
 			aWorkbench lease release ].
@@ -870,7 +881,7 @@ GtLWorkbenchEnablementExamples >> theCardActivatesWithTheEnablementItWasMadeWith
 { #category : 'examples' }
 GtLWorkbenchEnablementExamples >> theExampleEnablementIsTheExampleProcessOnly [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-10.5 an example puts its enablement in place of the image''s for its own process only: another process, such as the UI of the user''s worlds or the workbench tools service, keeps the image''s enablement while the example runs'>
+	<gtLRequirement: 'agent-workbench/request-10.5 an example puts its enablement in place of the image''s for its own process only: another process, such as the UI of the user''s worlds or the workbench MCP tools service, keeps the image''s enablement while the example runs'>
 	| theImages anEnablement aSemaphore theSeen |
 	theImages := GtLWorkbenchActivation enablement.
 	anEnablement := self disabledWorkbench.
@@ -973,5 +984,5 @@ GtLWorkbenchEnablementExamples >> theToggleOpensWhyEnablingFailed [
 
 { #category : 'support' }
 GtLWorkbenchEnablementExamples >> workbenchCardsIn: aScripter [
-	^ (aScripter element query // GtLWorkbenchHomeCardElement) all
+	^ (aScripter element query // GtLStartCardElement) all
 ]

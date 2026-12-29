@@ -28,5 +28,5 @@ GtLAgentRunAction class >> launchStep: anIndex [
 
 { #category : 'declaring' }
 GtLAgentRunAction class >> parameters [
-	^ {GtLParameter named: #launchId kind: #string}
+	^ {GtLActionParameter named: #launchId kind: #string}
 ]

@@ -1,9 +1,9 @@
 "
 I am one Beacon log file being written: one JSON line, in GT's format, per signal my filter accepts.
 
-{{gtMethod:GtLBeaconLogFile>>#start}} opens the file to append and starts my file logger ({{gtClass:GtLBeaconFileLogger}}) for every {{gtClass:GtLSignal}}; a file that cannot be opened leaves me stopped, so that a later start tries again. I hold my logger strongly, since Beacon holds its loggers weakly and would lose an unreferenced one without a word.
+{{gtMethod:GtLBeaconLogFile>>#start}} opens the file to append and starts my file logger ({{gtClass:GtLBeaconFileLogger}}) for every {{gtClass:GtLBeaconSignal}}. A file that cannot be opened signals its error to the caller and leaves me stopped, so that a later start tries again. I hold my logger strongly, since Beacon holds its loggers weakly and would lose an unreferenced one without a word. {{gtMethod:GtLBeaconLogFile>>#stop}} closes the file, also one that can no longer be closed.
 
-Nothing here deletes a log file: a start appends to it, and old files are removed by hand. {{gtMethod:GtLBeaconObserver>>#writeTo:}} makes me with the observer's filter.
+Nothing here deletes a log file: a start appends to it, and old files are removed by hand. {{gtMethod:GtLBeaconEmitter>>#writeTo:}} makes me with the emitter's filter.
 "
 Class {
 	#name : 'GtLBeaconLogFile',
@@ -65,7 +65,7 @@ GtLBeaconLogFile >> start [
 			filter: filter;
 			yourself.
 	[ aLogger append.
-	aLogger startFor: GtLSignal ]
+	aLogger startFor: GtLBeaconSignal ]
 		on: Error
 		do: [ :anError | 
 			[ aLogger stop.

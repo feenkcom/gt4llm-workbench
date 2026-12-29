@@ -65,6 +65,25 @@ GtLAgentSetup >> formSummary [
 	^ self shortLabel
 ]
 
+{ #category : 'views' }
+GtLAgentSetup >> gtSetupFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Setup';
+		priority: 5;
+		question: 'Which setup type is this, which agent folder does the agent read its login and settings from, and does the workbench offer a login for it?';
+		items: [ {'Type' -> self label.
+				'Folder' -> self folderSummaryText.
+				'Origin' -> self originLabel.
+				'Offers a login' -> (self offersLogin ifTrue: [ 'yes' ] ifFalse: [ 'no' ]).
+				'Summary' -> self summaryText} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value'
+			text: [ :each | each value ifNil: [ '' ] ifNotNil: [ :aValue | aValue asString ] ]
+]
+
 { #category : 'testing' }
 GtLAgentSetup >> hasRelativeFolder [
 	"A typed folder the rules keep as typed: not absolute, so refused."

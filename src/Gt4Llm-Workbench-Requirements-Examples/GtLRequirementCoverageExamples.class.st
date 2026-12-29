@@ -204,6 +204,30 @@ GtLRequirementCoverageExamples >> coverageSaysProvenOnlyWhereAnExampleProvesIt [
 ]
 
 { #category : 'examples' }
+GtLRequirementCoverageExamples >> everyViewOfTheRequirementsOpensOnTheObjectsItsExamplesAnswer [
+	"The view check of the requirements package, which the check of the other workbench packages cannot name (GtLViewCheckExamples)."
+
+	<gtExample>
+	<return: #GtLViewCheck>
+	<gtLRequirement: 'agent-workbench/rule-25 every view of the workbench packages opens without an error on the objects its examples answer'>
+	| aCheck aCoverage theViews |
+	aCoverage := self coverageGroupsRequirementsByKindWithCounts.
+	aCheck := GtLViewCheck new.
+	aCheck
+		collectFrom: {aCoverage.
+				aCoverage kinds.
+				self fixtureCatalog.
+				self fixtureCatalog requirements}.
+	aCheck check.
+	self assert: aCheck failures isEmpty description: [ aCheck failuresText ].
+	theViews := aCheck viewMethods
+			select: [ :each | each package name = 'Gt4Llm-Workbench-Requirements' ].
+	self
+		assert: (theViews reject: [ :each | aCheck checkedMethods includes: each ]) isEmpty.
+	^ aCheck
+]
+
+{ #category : 'examples' }
 GtLRequirementCoverageExamples >> everyWorkbenchExampleNamesARequirement [
 	"Every tagged example of the workbench packages names at least one id of the catalog; when the data file is loaded, every id is one of its entries."
 
@@ -354,6 +378,23 @@ GtLRequirementCoverageExamples >> tagSelectorAnswersTheRequirementsATagNames [
 		assert: ((GtLRequirementCatalog class >> #gtLRequirement:) comment
 				includesSubstring: '<gtLRequirement:').
 	^ theRequirements
+]
+
+{ #category : 'examples' }
+GtLRequirementCoverageExamples >> theWorkbenchRequirementsFileReadsWhole [
+	"The workbench's own requirements file, where the catalog finds it, reads whole: one quote left unescaped in a text would leave the catalog empty, with the place it stopped as its problem."
+
+	<gtExample>
+	| aCatalog |
+	aCatalog := GtLRequirementCatalog default.
+	(aCatalog dataFile notNil and: [ aCatalog dataFile exists ])
+		ifFalse: [ ^ aCatalog ].
+	self assert: aCatalog problem isNil description: [ aCatalog problem ].
+	self assert: (aCatalog includesId: 'agent-workbench/rule-12').
+	self
+		assert: (aCatalog requirementAt: 'agent-workbench/rule-12') title
+		equals: 'Shared state is locked, each lock named, in one order'.
+	^ aCatalog
 ]
 
 { #category : 'examples' }

@@ -1,7 +1,7 @@
 "
 I am the commit point of a Terminal or detached launch ({{gtMethod:GtLPlanStep>>#beCommitPoint}}): I start the agent's process.
 
-From here on, stopping the launch means stopping the agent. The run mode does the start: {{gtMethod:GtLTerminalLaunchMode>>#start:in:step:}} opens a terminal window that runs the run's wrapper script, and {{gtMethod:GtLDetachedLaunchMode>>#start:in:step:}} spawns the wrapper as a background process and records its identity at once. The run mode also gives me my label and the host intent I need ({{gtMethod:GtLStartAgentProcessAction class>>#launchStep:label:hostIntent:}}): Open terminal (terminalLaunch) or Start agent process (spawnDetached), and my intent says which of the two I do.
+From here on, stopping the launch means stopping the agent. The run mode does the start: {{gtMethod:GtLTerminalRunMode>>#start:in:step:}} opens a terminal window that runs the run's wrapper script, and {{gtMethod:GtLDetachedRunMode>>#start:in:step:}} spawns the wrapper as a background process and records its identity at once. The run mode also gives me my label and the host intent I need ({{gtMethod:GtLStartAgentProcessAction class>>#launchStep:label:hostIntent:}}): Open terminal (terminalLaunch) or Start agent process (spawnDetached), and my intent says which of the two I do.
 "
 Class {
 	#name : 'GtLStartAgentProcessAction',
@@ -18,7 +18,7 @@ GtLStartAgentProcessAction class >> jsonType [
 
 { #category : 'instance creation' }
 GtLStartAgentProcessAction class >> launchStep: anIndex label: aLabel hostIntent: anIntent [
-	"anIntent is the launch mode's: a terminal opens one (#terminalLaunch), a detached launch spawns a process (#spawnDetached)."
+	"anIntent is the run mode's: a terminal opens one (#terminalLaunch), a detached launch spawns a process (#spawnDetached)."
 
 	^ (self launchStep: anIndex)
 		at: 'label' put: aLabel;
@@ -29,8 +29,8 @@ GtLStartAgentProcessAction class >> launchStep: anIndex label: aLabel hostIntent
 { #category : 'declaring' }
 GtLStartAgentProcessAction class >> parameters [
 	^ super parameters
-		, {GtLParameter named: #label kind: #string.
-				(GtLParameter named: #hostIntent kind: #string) default: nil}
+		, {GtLActionParameter named: #label kind: #string.
+				(GtLActionParameter named: #hostIntent kind: #string) default: nil}
 ]
 
 { #category : 'declaring' }
@@ -51,9 +51,9 @@ GtLStartAgentProcessAction >> label [
 ]
 
 { #category : 'running' }
-GtLStartAgentProcessAction >> performIn: aStep [
-	(self launchModeIn: aStep)
-		start: (self runIn: aStep)
-		in: (self workSessionIn: aStep)
-		step: aStep
+GtLStartAgentProcessAction >> performIn: aContext [
+	(self runModeIn: aContext)
+		start: (self runIn: aContext)
+		in: (self workSessionIn: aContext)
+		step: aContext
 ]

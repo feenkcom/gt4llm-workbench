@@ -25,7 +25,7 @@ GtLBlockImageSourceAction class >> label: aLabel imageSource: anImageSource [
 
 { #category : 'instance creation' }
 GtLBlockImageSourceAction class >> label: aLabel source: aBlockSource [
-	"aBlockSource is the Smalltalk source of the client's block, as source is for every action that runs Smalltalk (GtLImageEvaluateAction, GtLBlockPreCopyAction); I hold no image source record."
+	"aBlockSource is the Smalltalk source of the client's block, as source is for every action that runs Smalltalk (GtLEvaluateInImageAction, GtLBlockPreCopyAction); I hold no image source record."
 
 	^ self
 		with: (Dictionary new
@@ -36,8 +36,8 @@ GtLBlockImageSourceAction class >> label: aLabel source: aBlockSource [
 
 { #category : 'declaring' }
 GtLBlockImageSourceAction class >> parameters [
-	^ {GtLParameter named: #label kind: #string.
-		GtLParameter named: #source kind: #string}
+	^ {GtLActionParameter named: #label kind: #string.
+		GtLActionParameter named: #source kind: #string}
 ]
 
 { #category : 'accessing' }
@@ -53,8 +53,8 @@ GtLBlockImageSourceAction >> intent [
 ]
 
 { #category : 'running' }
-GtLBlockImageSourceAction >> performIn: aStep [
+GtLBlockImageSourceAction >> performIn: aContext [
 	^ (Smalltalk compiler evaluate: (self at: #source))
-		value: ((self workSessionIn: aStep) installationIn: aStep) directory
-		value: aStep
+		value: ((self workSessionIn: aContext) installationIn: aContext) directory
+		value: aContext
 ]

@@ -1,7 +1,7 @@
 "
 I am one line of the workbench's Restore view ({{gtMethod:GtLWorkbench>>#gtRestoreFor:}}): one conversation of a work session, with what it is about and the line that resumes it in a terminal.
 
-The Restore view lists every conversation of every work session, so that a user can continue any of them by hand. What it is about is the title the agent or the user gave the conversation, else the work session's title; the resume line comes from the work session's launch mode, and the transcript is the agent's file of the conversation.
+The Restore view lists every conversation of every work session, so that a user can continue any of them by hand. What it is about is the title the agent or the user gave the conversation, else the work session's title; the resume line comes from the work session's run mode, and the transcript is the agent's file of the conversation.
 "
 Class {
 	#name : 'GtLRestoreEntry',
@@ -50,7 +50,7 @@ GtLRestoreEntry >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLRestoreEntry >> resumeLine [
-	^ (workSession launchMode resumeLineFor: conversation in: workSession)
+	^ (workSession runMode resumeLineFor: conversation in: workSession)
 		ifNil: [ '' ]
 ]
 

@@ -24,10 +24,7 @@ GtLTrashEntry class >> jsonFormat [
 	"The marker Delete and Refresh write before they move a folder to trash; a later workbench image's sweep reads it. A marker of a newer format is left to the workbench image that wrote it."
 
 	<gtLJsonFormat: #durable>
-	^ GtLFileFormat
-		named: self markerName
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: self markerName version: 1
 ]
 
 { #category : 'accessing' }
@@ -53,7 +50,7 @@ GtLTrashEntry >> finishIn: aWorkbench [
 	self isRefresh
 		ifTrue: [ ^ self isCommitted ifTrue: [ self rollForward ] ifFalse: [ self rollBack ] ].
 	(directory / GtLWorkSessionDescriptor fileName) exists
-		ifFalse: [ aWorkbench keepBeaconFilesInFolder: directory named: directory basename.
+		ifFalse: [ aWorkbench beaconLog keepFilesInFolder: directory named: directory basename.
 			^ (host deleteTree: directory) count printString , ' entries deleted' ].
 	^ (GtLWorkSessionDeletion
 		workSession: (GtLWorkSession
@@ -62,6 +59,26 @@ GtLTrashEntry >> finishIn: aWorkbench [
 		withAgentFolder: (self markerContents
 				at: 'withAgentFolder'
 				ifAbsent: [ false ]) = true) finishFrom: directory
+]
+
+{ #category : 'views' }
+GtLTrashEntry >> gtEntryFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Trash entry';
+		priority: 5;
+		question: 'Which folder is in the trash, how far did its move get, and what does finishing it keep or delete?';
+		items: [ {'Folder' -> directory.
+				'Phase' -> self phase.
+				'Committed (finished forward)' -> self isCommitted.
+				'Of a Refresh (else a Delete)' -> self isRefresh.
+				'Kept paths' -> self keptPaths.
+				'Marker' -> self markerContents} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 200;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'testing' }
@@ -91,8 +108,8 @@ GtLTrashEntry >> isNamedByTheDescriptorIn: aSessionDirectory [
 	(aSessionDirectory notNil
 		and: [ (aSessionDirectory / GtLWorkSessionDescriptor fileName) exists ])
 		ifFalse: [ ^ false ].
-	aDictionary := [ (GtLAtomicFile
-			on: aSessionDirectory / GtLWorkSessionDescriptor fileName) readJson ]
+	aDictionary := [ GtLCanonicalJson
+			readFile: aSessionDirectory / GtLWorkSessionDescriptor fileName ]
 			on: Error
 			do: [ :anError | ^ true ].
 	^ ((aDictionary at: 'installation' ifAbsent: [ nil ])
@@ -118,21 +135,19 @@ GtLTrashEntry >> markCommitted [
 	directory exists ifFalse: [ ^ self ].
 	aContents := self markerContents.
 	aContents at: 'phase' put: 'after-commit'.
-	host writeJson: aContents to: self marker
+	self writeMarker: aContents
 ]
 
 { #category : 'marking' }
 GtLTrashEntry >> markFor: aWorkbench withAgentFolder: aBoolean [
-	host
-		writeJson: (OrderedDictionary new
-				at: 'formatVersion' put: self class jsonFormat version;
+	self
+		writeMarker: (OrderedDictionary new
 				at: 'kind' put: 'delete';
 				at: 'holderId' put: aWorkbench lease holderId;
 				at: 'vmSessionId' put: aWorkbench lease vmSessionId;
 				at: 'withAgentFolder' put: aBoolean;
 				at: 'state' put: 'running';
 				yourself)
-		to: self marker
 ]
 
 { #category : 'marking' }
@@ -141,16 +156,15 @@ GtLTrashEntry >> markInterrupted [
 	directory exists ifFalse: [ ^ self ].
 	aContents := self markerContents.
 	aContents at: 'state' put: 'interrupted'.
-	host writeJson: aContents to: self marker
+	self writeMarker: aContents
 ]
 
 { #category : 'accessing' }
 GtLTrashEntry >> markRefreshFor: aWorkbench sessionDirectory: aDirectory kept: thePaths [
 	"A refresh moves an old image here before its commit point, the descriptor write that names the new image: the phase tells the sweep to roll back or forward."
 
-	host
-		writeJson: (OrderedDictionary new
-				at: 'formatVersion' put: self class jsonFormat version;
+	self
+		writeMarker: (OrderedDictionary new
 				at: 'kind' put: 'refresh';
 				at: 'holderId' put: aWorkbench lease holderId;
 				at: 'vmSessionId' put: aWorkbench lease vmSessionId;
@@ -159,7 +173,6 @@ GtLTrashEntry >> markRefreshFor: aWorkbench sessionDirectory: aDirectory kept: t
 				at: 'sessionDirectory' put: aDirectory fullName;
 				at: 'kept' put: thePaths asArray;
 				yourself)
-		to: self marker
 ]
 
 { #category : 'accessing' }
@@ -172,7 +185,7 @@ GtLTrashEntry >> markerContents [
 	"A missing or unreadable marker: an entry nobody is moving, finished as a delete without its agent folder."
 
 	self marker exists ifFalse: [ ^ OrderedDictionary new ].
-	^ [ (GtLAtomicFile on: self marker) readJson ]
+	^ [ GtLCanonicalJson readFile: self marker ]
 		on: Error
 		do: [ :anError | OrderedDictionary new ]
 ]
@@ -267,4 +280,15 @@ GtLTrashEntry >> setDirectory: aDirectory host: aHost [
 { #category : 'marking' }
 GtLTrashEntry >> unmark [
 	host deleteTree: self marker
+]
+
+{ #category : 'private' }
+GtLTrashEntry >> writeMarker: aDictionary [
+	"Through my format (GtLJsonFile>>#contentsToWrite:), as the marker reads now: the version first, and a marker of a newer format is never written over."
+
+	^ host
+		writeJson: ((GtLJsonFile on: self marker format: self class jsonFormat)
+				reading: (self class jsonFormat read: self markerContents);
+				contentsToWrite: aDictionary)
+		to: self marker
 ]

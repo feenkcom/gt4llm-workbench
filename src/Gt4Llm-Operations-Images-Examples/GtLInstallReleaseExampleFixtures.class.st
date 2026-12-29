@@ -3,7 +3,7 @@ I provide the setting of the examples of this package: an example launcher that 
 
 My main methods:
 - {{gtMethod:GtLInstallReleaseExampleFixtures>>#environmentOn:vmSession:}}: an operation environment on a fake host ({{gtClass:GtLFakeHost}}) of a given system, whose fake processes play the unpack, clone and download commands of its files service on its memory files; it serves a fake release archive ({{gtMethod:GtLInstallReleaseExampleFixtures>>#archiveContents}}) and registers the launcher's planner ({{gtClass:GtLExampleLauncherPlanner}})
-- {{gtMethod:GtLInstallReleaseExampleFixtures>>#installation:in:facts:}}: an installation, a target that holds the image of `<images>/<name>` ({{gtClass:GtLImageTarget}} with a {{gtClass:GtLExampleLauncherEndpoint}}), with its journal; the facts of the release come from {{gtMethod:GtLInstallReleaseExampleFixtures>>#factSourceIn:}}
+- {{gtMethod:GtLInstallReleaseExampleFixtures>>#installation:in:facts:}}: an installation, a target that holds the image of `<images>/<name>` ({{gtClass:GtLImageOperationTarget}} with a {{gtClass:GtLExampleLauncherImageController}}), with its journal; the facts of the release come from {{gtMethod:GtLInstallReleaseExampleFixtures>>#factSourceIn:}}
 - {{gtMethod:GtLInstallReleaseExampleFixtures>>#installPlanOn:}} and {{gtMethod:GtLInstallReleaseExampleFixtures>>#installedImage}}: the Install image plan of an installation, and an installation once it ran
 - {{gtMethod:GtLInstallReleaseExampleFixtures>>#interruptedInstallReadBackAfterARestart}}: an install killed while it unpacked, as the next VM session reads it back; {{gtMethod:GtLInstallReleaseExampleFixtures>>#holdTheDownloadLockOn:as:}}: the download lock held by another runner of this image
 
@@ -78,17 +78,17 @@ GtLInstallReleaseExampleFixtures >> factSourceIn: anEnvironment [
 
 { #category : 'fixtures' }
 GtLInstallReleaseExampleFixtures >> holdTheDownloadLockOn: anEnvironment as: aToken [
-	"The lock of the release's download, held by aToken of a single flight of this VM session (another runner of this image); its holder is live while GtLSingleFlight class>>#running:during: runs for aToken."
+	"The lock of the release's download, held by aToken of a make-once of this VM session (another runner of this image); its holder is live while GtLMakeOnce class>>#running:during: runs for aToken."
 
 	| aLock |
-	aLock := GtLOwnedLock
+	aLock := GtLLockFile
 			on: (anEnvironment host
 					fileAt: (GtLLocation root: 'downloads' path: 'v1.1.84.zip.lock')).
 	aLock file parent ensureCreateDirectory.
 	self
 		assert: (aLock
 				createWith: (OrderedDictionary new
-						at: 'vmSessionId' put: GtLSingleFlight currentVmSessionId;
+						at: 'vmSessionId' put: GtLMakeOnce currentVmSessionId;
 						at: 'token' put: aToken;
 						yourself)).
 	^ aLock
@@ -114,7 +114,7 @@ GtLInstallReleaseExampleFixtures >> installation: aName in: anEnvironment facts:
 	"A launcher's installation: a target that holds the image of <images>/aName, whose journal is <journals>/aName.jsonl."
 
 	| aTarget |
-	aTarget := GtLImageTarget
+	aTarget := GtLImageOperationTarget
 			id: 'installation:' , aName
 			environment: anEnvironment
 			journal: (GtLJournal
@@ -122,9 +122,9 @@ GtLInstallReleaseExampleFixtures >> installation: aName in: anEnvironment facts:
 							fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')))
 			factSource: aFactSource.
 	aTarget
-		imageEndpoint: (GtLExampleLauncherEndpoint folder: (GtLLocation root: 'images' path: aName) environment: anEnvironment).
-	aTarget
-		resources: {anEnvironment host canonicalKeyOf: (GtLLocation root: 'images' path: aName)}.
+		imageController: (GtLExampleLauncherImageController
+				folder: (GtLLocation root: 'images' path: aName)
+				environment: anEnvironment).
 	^ aTarget
 ]
 
@@ -146,7 +146,7 @@ GtLInstallReleaseExampleFixtures >> interruptedInstallReadBackAfterARestart [
 
 	| aFirst aTarget aGate anOperation aSecond aRestarted |
 	aFirst := self environment
-			beForking;
+			scheduler: GtLForkingScheduler new;
 			yourself.
 	aGate := Semaphore new.
 	aFirst host unpackGate: aGate.
@@ -159,7 +159,7 @@ GtLInstallReleaseExampleFixtures >> interruptedInstallReadBackAfterARestart [
 				exists ].
 	aTarget journal writePolicy: [ 'this image is gone' ].
 	anOperation terminate.
-	self waitUntil: [ anOperation isEnded ].
+	self waitForTheEndOf: anOperation.
 	aFirst host unpackGate: nil.
 	aSecond := self exampleEnvironmentOn: aFirst host vmSession: 'vm2'.
 	aSecond noteLeaseHolder: 'vm2'.

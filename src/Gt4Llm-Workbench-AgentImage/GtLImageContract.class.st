@@ -1,9 +1,9 @@
 "
-I am the versioned contract between an agent image and its workbench image: the files each writes for the other, and the code version.
+I am the versioned contract between an agent image and its workbench image: the versions of the files the two sides must agree on, and the code version.
 
-The two images may run different versions of the workbench code, so each part has a version of its own instead of one global version ({{gtMethod:GtLImageContract class>>#parts}}, each a {{gtClass:GtLImageContractPart}}): the status, the hook records and the agent folder's image manifest, which the agent image writes; session.json, the ACP request and the rendered agent configuration, which the workbench image writes; and the code version of the image's workbench code.
+The two images may run different versions of the workbench code, so each part has a version of its own instead of one global version ({{gtMethod:GtLImageContract class>>#parts}}, each a {{gtClass:GtLImageContractPart}}). The agent image writes the status, the hook records, the agent folder's image manifest, pulse.json, interrupt-report.json, the Epicea baselines and the apply reports; the workbench image writes session.json, the ACP request, the rendered agent configuration, changes/sent.json and interrupt-request.json; the last part is the code version of the image's workbench code. A new file between the two sides gets a declared format ({{gtClass:GtLFileFormat}}) and a part.
 
-{{gtMethod:GtLImageContract class>>#current}} is the contract of the running code. The agent image writes it into its status: a part the status says under a key of its own is not repeated ({{gtMethod:GtLImageContract>>#statusDictionary}}), and the workbench image reads it back with {{gtMethod:GtLImageContract class>>#fromStatus:}}, keeping the parts a newer image added. I decide nothing: how a side reads a newer or older file is the policy of the part's declared format, and my Contract view says it per part.
+{{gtMethod:GtLImageContract class>>#current}} is the contract of the running code. The agent image writes it into its status, without repeating a part the status already gives under a key of its own ({{gtMethod:GtLImageContract>>#statusDictionary}}). The workbench image reads it back with {{gtMethod:GtLImageContract class>>#fromStatus:}} and keeps the parts a newer image added. I decide nothing: how a side reads a newer or older file is the policy of the part's declared format, and my Contract view says it per part.
 "
 Class {
 	#name : 'GtLImageContract',
@@ -29,14 +29,14 @@ GtLImageContract class >> current [
 ]
 
 { #category : 'instance creation' }
-GtLImageContract class >> fromStatus: anImageStatus [
+GtLImageContract class >> fromStatus: aStartupStatus [
 	"The contract of the code that wrote the status: each part where the status says it, the parts a newer image added from its contract dictionary."
 
 	| theVersions |
 	theVersions := OrderedDictionary new.
 	self parts
-		do: [ :each | theVersions at: each key put: (each versionIn: anImageStatus) ].
-	anImageStatus contract
+		do: [ :each | theVersions at: each key put: (each versionIn: aStartupStatus) ].
+	aStartupStatus contract
 		ifNotNil: [ :aDictionary | 
 			aDictionary
 				keysAndValuesDo: [ :aKey :aValue | 
@@ -50,10 +50,7 @@ GtLImageContract class >> hookRecordFormat [
 	"The record files the workbench's hooks write into the registry, one per hook call, named by this format and holding the agent's hook input as it is (GtLAgentEvent class>>isRecordFile:). The files carry no version: the status of the image whose hooks write them says it."
 
 	<gtLJsonFormat: #lenient>
-	^ GtLFileFormat
-		named: '<launchId>.<event>.<epoch>-<pid>.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: '<launchId>.<event>.<epoch>-<pid>.json' version: 1
 ]
 
 { #category : 'accessing' }
@@ -65,11 +62,11 @@ GtLImageContract class >> partNamed: aKey [
 
 { #category : 'accessing' }
 GtLImageContract class >> parts [
-	"The parts this code knows: the declared formats of the files one side writes for the other, and the code version. A status says the versions of the status, of the session.json it reads and of its code under keys of their own, the others in its contract dictionary."
+	"The parts this code knows: the declared formats of all the files one side writes for the other, and the code version. A status says the versions of the status, of the session.json it reads and of its code under keys of their own, the others in its contract dictionary."
 
 	^ {(GtLImageContractPart
 			key: 'status'
-			format: (GtLFileFormat declaredBy: GtLImageStatus selector: #jsonFormat)
+			format: (GtLFileFormat declaredBy: GtLStartupStatus selector: #jsonFormat)
 			writtenBy: #agentImage)
 			readFromStatus: [ :aStatus | aStatus protocolVersion ];
 			yourself.
@@ -90,7 +87,6 @@ GtLImageContract class >> parts [
 					selector: #jsonFormat)
 			writtenBy: #workbenchImage)
 			readFromStatus: [ :aStatus | aStatus descriptorFormat ];
-			versionBefore: 0;
 			yourself.
 		GtLImageContractPart
 			key: 'acpRequestRead'
@@ -104,13 +100,42 @@ GtLImageContract class >> parts [
 					declaredBy: GtLRenderedAgentConfiguration
 					selector: #jsonFormat)
 			writtenBy: #workbenchImage.
+		GtLImageContractPart
+			key: 'pulse'
+			format: (GtLFileFormat declaredBy: GtLImagePulse selector: #jsonFormat)
+			writtenBy: #agentImage.
+		GtLImageContractPart
+			key: 'interruptReport'
+			format: (GtLFileFormat
+					declaredBy: GtLInterruptedProcess
+					selector: #jsonFormat)
+			writtenBy: #agentImage.
+		GtLImageContractPart
+			key: 'epiceaBaselines'
+			format: (GtLFileFormat declaredBy: GtLEpiceaBaseline selector: #jsonFormat)
+			writtenBy: #agentImage.
+		GtLImageContractPart
+			key: 'changesApplyReports'
+			format: (GtLFileFormat
+					declaredBy: GtLChangesApplyReport
+					selector: #jsonFormat)
+			writtenBy: #agentImage.
+		GtLImageContractPart
+			key: 'sentChangesRead'
+			format: (GtLFileFormat declaredBy: GtLSentChanges selector: #jsonFormat)
+			writtenBy: #workbenchImage.
+		GtLImageContractPart
+			key: 'interruptRequestRead'
+			format: (GtLFileFormat
+					declaredBy: GtLImageWatchdog
+					selector: #interruptRequestFormat)
+			writtenBy: #workbenchImage.
 		(GtLImageContractPart
 			key: 'code'
 			description: 'the code version of the image''s workbench code'
-			version: GtLStartupRun codeVersion
+			version: GtLAgentImageStartup codeVersion
 			policy: 'decided by the work session''s code policy (GtLCodePolicy)')
 			readFromStatus: [ :aStatus | aStatus codeVersion ];
-			versionBefore: 0;
 			yourself}
 ]
 

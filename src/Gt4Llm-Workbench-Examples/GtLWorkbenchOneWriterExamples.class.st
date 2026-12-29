@@ -38,22 +38,111 @@ GtLWorkbenchOneWriterExamples >> aHolderRenewingItsLockNeverLetsANewcomerCreateI
 	aRenewed := aMine copy
 			at: 'heartbeat' put: 'second';
 			yourself.
-	(GtLOwnedLock on: aFile) createWith: aMine.
+	(GtLLockFile on: aFile) createWith: aMine.
 	theAnswers := Dictionary new.
 	aNewcomer := [ theAnswers
 			at: 'newcomer'
-			put: ((GtLOwnedLock on: aFile)
+			put: ((GtLLockFile on: aFile)
 					createWith: (OrderedDictionary new
 							at: 'holderId' put: 'newcomer';
 							yourself)) ].
-	aHolder := (GtLRacingOwnedLock on: aFile)
+	aHolder := (GtLRacingLockFile on: aFile)
 			rival: aNewcomer;
 			yourself.
 	theAnswers at: 'holder' put: (aHolder renew: aMine with: aRenewed).
 	self assert: (theAnswers at: 'newcomer') not.
 	self assert: (theAnswers at: 'holder').
-	self assert: (GtLOwnedLock on: aFile) contents equals: aRenewed.
+	self assert: (GtLLockFile on: aFile) contents equals: aRenewed.
 	^ theAnswers
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aLockAnotherImageReleasedIsTakenInANewTenure [
+	"vm2 took the lease while this image's renewal stalled, and quit: lease.lock is gone. The next renewal creates it again without the monitor ever noting vm2, so it takes the lease in a new tenure, and a Rename shown before vm2 ran is stale."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again, however the workbench took it again'>
+	| aRename |
+	aRename := self
+			renameShownBefore: [ :aWorkbench | 
+				self writeTheLockOfAnotherImageIn: aWorkbench.
+				aWorkbench layout leaseFile delete.
+				aWorkbench lease renew ].
+	self assertIsStale: aRename.
+	^ aRename
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aLockThatVanishedWhileHeldIsNotedEachTime [
+	"lease.lock is removed twice while this image holds the lease, by a person or a tool. Each renewal creates it again, which takes the lease in a new tenure, and each time the monitor's errors say so: that is why a Rename shown before is stale."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a lease.lock that vanished while this image held the lease is taken again in a new tenure, and the monitor errors note each time'>
+	| theTenures theNotes aRename |
+	theTenures := OrderedCollection new.
+	aRename := self
+			renameShownBefore: [ :aWorkbench | 
+				theTenures add: aWorkbench operationEnvironment ids tenure.
+				2
+					timesRepeat: [ aWorkbench layout leaseFile delete.
+						aWorkbench lease renew.
+						self assert: aWorkbench lease state equals: #held.
+						theTenures add: aWorkbench operationEnvironment ids tenure ].
+				theNotes := aWorkbench monitor errors
+						select: [ :each | each value = GtLWorkbenchLease vanishedLockText ] ].
+	self assert: theTenures asSet size equals: 3.
+	self assert: theNotes size equals: 2.
+	self
+		assert: GtLWorkbenchLease vanishedLockText
+		equals: 'lease.lock vanished while this image held the lease; taken again'.
+	self assertIsStale: aRename.
+	^ aRename
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aReactivationTakesTheLeaseInANewTenure [
+	"The workbench is deactivated and activated again: meanwhile vm2 held the lease. Whether vm2 released it (the activation creates the lock) or left it stale (the activation takes it over), the activation takes the lease in a new tenure, and a Rename shown before is stale."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again, however the workbench took it again'>
+	| aReleased aStale |
+	aReleased := self
+			renameShownBefore: [ :aWorkbench | 
+				aWorkbench deactivateBecause: 'an example'.
+				self writeTheLockOfAnotherImageIn: aWorkbench.
+				aWorkbench layout leaseFile delete.
+				aWorkbench liftDeactivation.
+				self assert: aWorkbench lease acquire ].
+	self assertIsStale: aReleased.
+	aStale := self
+			renameShownBefore: [ :aWorkbench | 
+				aWorkbench deactivateBecause: 'an example'.
+				self writeTheLockOfAnotherImageIn: aWorkbench.
+				aWorkbench system clock advance: aWorkbench lease staleAfter + 1 second.
+				aWorkbench liftDeactivation.
+				self assert: aWorkbench lease acquire ].
+	self assertIsStale: aStale.
+	^ aStale
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aRenewalOfItsOwnLockKeepsTheTenure [
+	"The renewal renames this image's own lock over lease.lock once per monitor period, and the monitor notes this image again in each cycle: the tenure goes on, and a Rename shown before them is done."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made while this image held the lease without interruption is not stale by its tenure'>
+	| aTenure aRename |
+	aRename := self
+			renameShownBefore: [ :aWorkbench | 
+				aTenure := aWorkbench operationEnvironment ids tenure.
+				aWorkbench lease renew.
+				aWorkbench noteLease.
+				aWorkbench lease renew.
+				aWorkbench noteLease.
+				self assert: aWorkbench operationEnvironment ids tenure equals: aTenure ].
+	self assert: aRename isDone description: [ aRename summary ].
+	self assert: aRename workSession title equals: 'Shown before'.
+	^ aRename
 ]
 
 { #category : 'examples' }
@@ -67,7 +156,7 @@ GtLWorkbenchOneWriterExamples >> aRenewalTheSystemRefusesKeepsTheLeaseAndIsNoted
 	aFolder := aFiles newFolderNamed: 'gtl-lease-renewal'.
 	aWorkbench := GtLWorkbench
 			root: aFolder / 'workbench'
-			environment: (GtLWorkbenchExamples new fakeEnvironmentWithHome: FileSystem memory / 'home').
+			system: (GtLWorkbenchExamples new fakeEnvironmentWithHome: FileSystem memory / 'home').
 	aLease := aWorkbench lease.
 	[ self assert: aLease acquire.
 	(aFiles isLockable: aLease file)
@@ -82,6 +171,40 @@ GtLWorkbenchOneWriterExamples >> aRenewalTheSystemRefusesKeepsTheLeaseAndIsNoted
 			aLease release.
 			aFolder ensureDeleteAll ].
 	^ aLease
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aStaleLockTakenOverAfterTheAdmissionSawAnotherHolder [
+	"An admission reads lease.lock and finds vm2 there, so this image is a reader; vm2 goes stale and the renewal takes the lock over (noteLeaseTakenFrom: with vm2). The monitor never noted vm2, and the tenure is a new one all the same."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again, however the workbench took it again'>
+	| aRename |
+	aRename := self
+			renameShownBefore: [ :aWorkbench | 
+				self writeTheLockOfAnotherImageIn: aWorkbench.
+				self assert: aWorkbench lease refusalReasonAtAdmission notNil.
+				self assert: aWorkbench lease state equals: #heldByAnother.
+				aWorkbench system clock advance: aWorkbench lease staleAfter + 1 second.
+				aWorkbench lease renew ].
+	self assertIsStale: aRename.
+	^ aRename
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> aStaleLockTakenOverByTheRenewalBeginsANewTenure [
+	"vm2 took the lease while this image's renewal stalled, then its heartbeat went stale (a sleeping laptop). This image's renewal takes the lock over before the monitor noted vm2: a new tenure, so the Rename shown before vm2 ran is refused, although no operation of vm2 raised the target's epoch."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-17.3 a plan made before another image held the lease is stale once this image holds it again, however the workbench took it again'>
+	| aRename |
+	aRename := self
+			renameShownBefore: [ :aWorkbench | 
+				self writeTheLockOfAnotherImageIn: aWorkbench.
+				aWorkbench system clock advance: aWorkbench lease staleAfter + 1 second.
+				aWorkbench lease renew ].
+	self assertIsStale: aRename.
+	^ aRename
 ]
 
 { #category : 'examples' }
@@ -122,9 +245,65 @@ GtLWorkbenchOneWriterExamples >> aWriteTheLeaseRefusesStopsTheOperation [
 	self assert: anOperation state equals: #abandoned.
 	self
 		assert: (anOperation summary
-				includesSubstring: 'another GT image manages these sessions')
+				includesSubstring: 'another GT image manages these work sessions')
 		description: [ anOperation summary ].
 	^ anOperation
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOneWriterExamples >> aWriteWithoutTheLeaseFailsAStepAndIsSkippedOutsideOne [
+	"Only the lease holder writes session.json. Outside an operation's step, as from the monitor or a view, a write without the lease is skipped and answers the descriptor last read; inside a step it fails the step (GtLWorkSession>>#failStepWithoutTheLease), whose effect is not persisted. The file stays as it is either way."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-15.15 only the lease holder writes session.json: a refused write fails the operation step that asked for it, and outside a step it is skipped'>
+	| aSecond aWorkSession aContents aBase aMessage |
+	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOnTheSameRootIsReadOnly.
+	aWorkSession := aSecond workSessions first.
+	aContents := (aWorkSession fileNamed: 'session.json') contents.
+	aBase := aWorkSession descriptorFile descriptor.
+	self assert: aWorkSession writeDescriptor == aBase.
+	self
+		assert: (aWorkSession fileNamed: 'session.json') contents
+		equals: aContents.
+	aMessage := [ GtLStepTrace new during: [ aWorkSession writeDescriptor ].
+		nil ] on: Error do: [ :anError | anError messageText ].
+	self
+		assert: (aMessage notNil
+				and: [ aMessage includesSubstring: 'session.json was not written' ])
+		description: [ aMessage printString ].
+	self
+		assert: (aWorkSession fileNamed: 'session.json') contents
+		equals: aContents.
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchOneWriterExamples >> agentImageStartupConfirmsItsIdentityInItsStatusFileOnly [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-3 agent-workbench/rule-10 workbench.lock is the workbench image''s file; the agent image confirms its identity and VM session id in its status file only'>
+	| anAgentImageExamples aDirectory aRun aStatus |
+	anAgentImageExamples := GtLAgentImagePackageExamples new.
+	aDirectory := anAgentImageExamples descriptorDirectory.
+	(aDirectory / 'image') ensureCreateDirectory.
+	aRun := anAgentImageExamples agentImageStartupOn: aDirectory environment: GtLFakeAgentImageEnvironment new.
+	aRun runOnce.
+	self assert: (aDirectory / 'image' / GtLImageInstallation lockFileName) exists not.
+	self assert: (aDirectory / GtLImageInstallation lockFileName) exists not.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
+	self
+		assert: (aStatus identity
+				isSameProcessAs: (GtLProcessIdentity pid: 4242 startTime: 'Wed Dec  2 03:30:00 2026')).
+	self assert: aStatus identity vmSessionId equals: 'vm-session-1'.
+	^ aStatus
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> assertIsStale: aRename [
+	self assert: aRename isRefused.
+	self
+		assert: aRename reason
+		equals: 'the plan is stale: since it was made, this image restarted or took the lease again (another image may have held it meanwhile); show the plan again'.
+	self assert: aRename workSession title ~= 'Shown before'
 ]
 
 { #category : 'private' }
@@ -140,10 +319,10 @@ GtLWorkbenchOneWriterExamples >> copiedWorkbenchImageIsInactiveAndNeverRenewsThe
 	| aWorkSession aWorkbench theFilesBefore aHolderId anActivation |
 	aWorkSession := self workSessions createdWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aWorkbench environment vmSessionId: 'vm-of-the-original'.
+	aWorkbench system vmSessionId: 'vm-of-the-original'.
 	self assert: aWorkbench lease acquire.
 	aHolderId := aWorkbench lease holderId.
-	aWorkbench environment vmSessionId: 'vm-of-the-copy'.
+	aWorkbench system vmSessionId: 'vm-of-the-copy'.
 	theFilesBefore := self contentsOfFilesUnder: aWorkbench layout root.
 	aWorkbench lease renew.
 	self assert: aWorkbench lease state equals: #heldByAnother.
@@ -168,20 +347,20 @@ GtLWorkbenchOneWriterExamples >> copiedWorkbenchImageIsInactiveAndNeverRenewsThe
 { #category : 'examples' }
 GtLWorkbenchOneWriterExamples >> everyEntryPointActivatesThroughTheGate [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/client-11.3 the entry points activate a workbench through one gate (GtLWorkbenchActivation>>activatedWorkbench): a workbench image gets the lease and the monitor, an agent image activates nothing; the workbench tools service port is a setting that is read back'>
+	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/client-11.3 the entry points activate a workbench through one gate (GtLWorkbenchActivation>>activatedWorkbench): a workbench image gets the lease and the monitor, an agent image activates nothing; the workbench MCP tools service port is a setting that is read back'>
 	| aWorkSession aWorkbench anAgentImage aWorkbenchImage aReadBack |
 	aWorkSession := self workSessions createdWorkSession.
 	anAgentImage := GtLWorkbenchActivation
 			workbench: (GtLWorkbench
 					root: aWorkSession workbench layout root
-					environment: aWorkSession environment)
+					system: aWorkSession system)
 			imageDirectory: aWorkSession installation directory.
 	self assert: anAgentImage activatedWorkbench isNil.
 	self assert: anAgentImage workbench monitor isRunning not.
 	self assert: anAgentImage workbench lease state equals: #notAcquired.
 	aWorkbench := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aWorkbenchImage := GtLWorkbenchActivation
 			workbench: aWorkbench
 			imageDirectory: aWorkbench layout root parent / 'workbench-image'.
@@ -189,12 +368,12 @@ GtLWorkbenchOneWriterExamples >> everyEntryPointActivatesThroughTheGate [
 	self assert: aWorkbench monitor isRunning.
 	self assert: aWorkbench lease state equals: #held ]
 		ensure: [ aWorkbench monitor stop ].
-	aWorkbench settings workbenchToolsPort: 8490.
+	aWorkbench settings at: #workbenchMcpToolsPort put: 8490.
 	aWorkbench saveSettings.
 	aReadBack := GtLWorkbench
 			root: aWorkbench layout root
-			environment: aWorkbench environment.
-	self assert: aReadBack settings workbenchToolsPort equals: 8490.
+			system: aWorkbench system.
+	self assert: aReadBack settings workbenchMcpToolsPort equals: 8490.
 	aWorkbench lease release.
 	^ aReadBack settings
 ]
@@ -207,13 +386,13 @@ GtLWorkbenchOneWriterExamples >> leaseIsRenewedInItsOwnProcessWhileTheMonitorDoe
 	<gtLRequirement: 'agent-workbench/rule-3 the lease is renewed in its own process, not in the monitor''s tick'>
 	| aWorkbench aLease anOld aPriority |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench settings monitorPeriod: 50 milliSeconds.
+	aWorkbench settings at: #monitorPeriod put: 50 milliSeconds.
 	aLease := aWorkbench lease.
 	self assert: aLease acquire.
 	anOld := aLease lock contents copy
 			at: 'heartbeat' put: '2000-01-01T00:00:00+00:00';
 			yourself.
-	(GtLAtomicFile on: aLease file) writeJson: anOld.
+	GtLCanonicalJson write: anOld toFile: aLease file.
 	[ aLease startRenewing.
 	aPriority := aLease renewal priority.
 	40
@@ -230,6 +409,52 @@ GtLWorkbenchOneWriterExamples >> leaseIsRenewedInItsOwnProcessWhileTheMonitorDoe
 ]
 
 { #category : 'examples' }
+GtLWorkbenchOneWriterExamples >> loginsWriteNoScriptWhereTheWorkbenchImageMayNotWrite [
+	"The Claude and the Codex login write their script under the root, so they ask the write gate first: while another workbench image holds the lease, open signals the read-only refusal and writes nothing, and the Actions menu's login of the workbench agent is disabled with that reason."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-3 only the workbench image that may write under the root writes the login scripts there; elsewhere the login is refused with the read-only reason and the menu item is disabled'>
+	| aWorkbench aLogin anAction aCodexRequest aCodexLogin theActions |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aWorkbench terminalApplication: GtLExampleTerminalApplication new.
+	aWorkbench changeSettingAt: #claudeSetupTypes to: 'none, bedrock'.
+	aWorkbench layout root ensureCreateDirectory.
+	self writeTheLockOfAnotherImageIn: aWorkbench.
+	self assert: aWorkbench mayWrite not.
+	aLogin := aWorkbench workbenchAgent claudeLogin.
+	self assert: aLogin refusal equals: aWorkbench readOnlyRefusal.
+	self
+		assert: ([ aLogin open.
+			nil ] on: Error do: [ :anError | anError messageText ])
+		equals: aWorkbench readOnlyRefusal.
+	self assert: aLogin directory exists not.
+	theActions := GtLWorkbenchActionsExamples new.
+	anAction := theActions
+			menu: (theActions menuOf: aWorkbench from: GtLWorkbenchActionTarget)
+			at: #'workbench-log-in-workbench-agent'.
+	self assert: (theActions isDisabled: anAction).
+	self
+		assert: (theActions previewOf: anAction)
+		equals: (aWorkbench menuReasonOf: aWorkbench readOnlyRefusal).
+	aCodexRequest := GtLWorkbenchCodexExamples new codexRequest.
+	aCodexRequest workbench layout root ensureCreateDirectory.
+	self writeTheLockOfAnotherImageIn: aCodexRequest workbench.
+	aCodexLogin := aCodexRequest agentKind setup
+			loginFor: aCodexRequest spec
+			in: aCodexRequest workbench.
+	self
+		assert: aCodexLogin refusal
+		equals: aCodexRequest workbench readOnlyRefusal.
+	self
+		assert: ([ aCodexLogin open.
+			nil ] on: Error do: [ :anError | anError messageText ])
+		equals: aCodexRequest workbench readOnlyRefusal.
+	self assert: aCodexLogin directory exists not.
+	self assert: aWorkbench system host processes commands isEmpty.
+	^ aLogin
+]
+
+{ #category : 'examples' }
 GtLWorkbenchOneWriterExamples >> readOnlyWorkbenchImageNeverWritesASessionFile [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-3 a workbench that does not hold the lease writes nothing under the root, its monitor included'>
@@ -237,9 +462,7 @@ GtLWorkbenchOneWriterExamples >> readOnlyWorkbenchImageNeverWritesASessionFile [
 	aWorkSession := self workSessions createdWorkSession.
 	aHolder := aWorkSession workbench.
 	self assert: aHolder lease acquire.
-	aReader := GtLWorkbench
-			root: aHolder layout root
-			environment: aHolder environment.
+	aReader := GtLWorkbench root: aHolder layout root system: aHolder system.
 	self assert: aReader lease acquire not.
 	aReader catalog scan.
 	self assert: aWorkSession stopAgent isDone.
@@ -252,7 +475,7 @@ GtLWorkbenchOneWriterExamples >> readOnlyWorkbenchImageNeverWritesASessionFile [
 		data: (Dictionary new
 				at: 'hook_event_name' put: 'Stop';
 				yourself).
-	aReader environment clock advance: aReader monitor resourcePeriod + 1 second.
+	aReader system clock advance: aReader monitor resourcePeriod + 1 second.
 	self assert: aHolder lease acquire.
 	theFilesBefore := self contentsOfFilesUnder: aHolder layout root.
 	aReader monitor probeAll.
@@ -263,8 +486,24 @@ GtLWorkbenchOneWriterExamples >> readOnlyWorkbenchImageNeverWritesASessionFile [
 		assert: (self contentsOfFilesUnder: aHolder layout root)
 		equals: theFilesBefore.
 	self assert: aReader isReadOnly.
-	self assert: aWorkSession conversations size equals: 2.
+	self assert: aWorkSession agent conversations size equals: 2.
 	^ aReader
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> renameShownBefore: aBlock [
+	"A stopped work session whose workbench took the lease shows a Rename; aBlock moves the lease as the workbench sees it, and the Rename shown before is submitted. Answers the Rename."
+
+	| aWorkSession aWorkbench aShown |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aWorkbench := aWorkSession workbench.
+	self assert: aWorkbench lease acquire.
+	aShown := aWorkSession newOperation: #rename with: 'Shown before'.
+	aBlock value: aWorkbench.
+	aWorkSession submit: aShown.
+	aShown isEndSettled
+		ifFalse: [ aShown waitWithin: aWorkbench settings stopAllTimeout ].
+	^ aShown
 ]
 
 { #category : 'fixtures' }
@@ -277,8 +516,8 @@ GtLWorkbenchOneWriterExamples >> secondWorkbenchObjectThatTookTheStaleLeaseOver 
 	self assert: aFirst lease acquire.
 	aCreate := aFirst create: aRequest.
 	self assert: aCreate isDone description: [ aCreate summary ].
-	aFirst environment clock advance: aFirst lease staleAfter + 1 second.
-	aSecond := GtLWorkbench root: aFirst layout root environment: aFirst environment copy.
+	aFirst system clock advance: aFirst lease staleAfter + 1 second.
+	aSecond := GtLWorkbench root: aFirst layout root system: aFirst system copy.
 	aSecond catalog scan.
 	self assert: aSecond lease acquire.
 	self assert: aSecond operationVmSession equals: aFirst operationVmSession.
@@ -295,10 +534,10 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsEveryRunKeyAnotherWriterChang
 	aWorkSession := self workSessions createdWorkSession.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
-	aRun := aWorkSession currentRun.
+	aRun := aWorkSession agent currentRun.
 	aRun identity: nil.
 	aRun prompt: 'the prompt another writer recorded'.
 	aWorkSession writeDescriptor.
@@ -310,7 +549,7 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsEveryRunKeyAnotherWriterChang
 	self
 		assert: (theRunOnDisk at: 'prompt')
 		equals: 'the prompt another writer recorded'.
-	self assert: aStaleRow currentRun identity isNil.
+	self assert: aStaleRow agent currentRun identity isNil.
 	^ theRunOnDisk
 ]
 
@@ -322,7 +561,7 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheAppearanceAnotherWriterCha
 	aWorkSession := self workSessions createdWorkSession.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
 	aWorkSession appearance agentColorName: 'the other writer''s agent colour'.
@@ -347,7 +586,7 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheConversationAfterAClear [
 	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
 	aFile := GtLConversationChatExamples new
@@ -368,11 +607,11 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheConversationAfterAClear [
 			readFromDirectory: aWorkSession directory) conversations.
 	self
 		assert: (theOnDisk collect: [ :each | each at: 'conversationId' ]) asArray
-		equals: {aWorkSession conversations first conversationId.
+		equals: {aWorkSession agent conversations first conversationId.
 				'conversation-after-clear'}.
-	self assert: aStaleRow conversations size equals: 2.
+	self assert: aStaleRow agent conversations size equals: 2.
 	self
-		assert: aStaleRow currentConversation conversationId
+		assert: aStaleRow agent currentConversation conversationId
 		equals: 'conversation-after-clear'.
 	^ theOnDisk
 ]
@@ -385,15 +624,15 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheConversationIdAnotherWrite
 	aWorkSession := self workSessions createdWorkSession.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
-			environment: aWorkSession environment.
+			system: aWorkSession system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
-	aConversation := aWorkSession currentConversation.
+	aConversation := aWorkSession agent currentConversation.
 	aConversation
 		conversationId: 'acp-remote-session-2';
 		transcriptFile: aWorkSession directory / 'captured.jsonl'.
 	aWorkSession writeDescriptor.
-	aStaleConversation := aStaleRow currentConversation.
+	aStaleConversation := aStaleRow agent currentConversation.
 	self assert: aStaleConversation conversationId ~= 'acp-remote-session-2'.
 	aStaleRow writeDescriptor.
 	theOnDisk := (GtLWorkSessionDescriptor
@@ -416,9 +655,7 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheRunEndAnotherWriterPersist
 	| aWorkSession aFirst aSecond aStaleRow aRunOnDisk theRuns aStaleRun |
 	aWorkSession := self workSessions createdWorkSession.
 	aFirst := aWorkSession workbench.
-	aSecond := GtLWorkbench
-			root: aFirst layout root
-			environment: aFirst environment.
+	aSecond := GtLWorkbench root: aFirst layout root system: aFirst system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
 	self assert: aWorkSession stopAgent isDone.
@@ -426,7 +663,7 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheRunEndAnotherWriterPersist
 			readFromDirectory: aWorkSession directory) conversations first at: 'runs')
 			last.
 	self assert: (aRunOnDisk at: 'endedAt') notNil.
-	aStaleRun := aStaleRow conversations first runs last.
+	aStaleRun := aStaleRow agent conversations first runs last.
 	self assert: aStaleRun endedAt isNil.
 	aStaleRow writeDescriptor.
 	theRuns := (GtLWorkSessionDescriptor readFromDirectory: aWorkSession directory)
@@ -441,26 +678,6 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheRunEndAnotherWriterPersist
 ]
 
 { #category : 'examples' }
-GtLWorkbenchOneWriterExamples >> startupRunConfirmsItsIdentityInItsStatusFileOnly [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-3 agent-workbench/rule-10 workbench.lock is the workbench image''s file; the agent image confirms its identity and VM session id in its status file only'>
-	| anAgentImageExamples aDirectory aRun aStatus |
-	anAgentImageExamples := GtLAgentImagePackageExamples new.
-	aDirectory := anAgentImageExamples descriptorDirectory.
-	(aDirectory / 'image') ensureCreateDirectory.
-	aRun := anAgentImageExamples startupRunOn: aDirectory environment: GtLFakeAgentImageEnvironment new.
-	aRun runOnce.
-	self assert: (aDirectory / 'image' / GtLImageInstallation lockFileName) exists not.
-	self assert: (aDirectory / GtLImageInstallation lockFileName) exists not.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
-	self
-		assert: (aStatus identity
-				isSameProcessAs: (GtLProcessIdentity pid: 4242 startTime: 'Wed Dec  2 03:30:00 2026')).
-	self assert: aStatus identity vmSessionId equals: 'vm-session-1'.
-	^ aStatus
-]
-
-{ #category : 'examples' }
 GtLWorkbenchOneWriterExamples >> takingOverAStaleLeaseNamesItsPreviousHolder [
 	"A lease whose holder stopped renewing it is taken over: the leaseTaken line names the holder and the VM session it was taken from."
 
@@ -472,14 +689,15 @@ GtLWorkbenchOneWriterExamples >> takingOverAStaleLeaseNamesItsPreviousHolder [
 		ensureDelete;
 		writeStreamDo: [ :aStream | 
 			aStream
-				nextPutAll: (GtLJson
-						write: (OrderedDictionary new
+				nextPutAll: (GtLCanonicalJson
+						lineOf: (OrderedDictionary new
 								at: 'holderId' put: 'an-earlier-holder';
 								at: 'vmSessionId' put: 'vm-earlier';
 								at: 'heartbeat' put: '2000-01-01T00:00:00+00:00';
 								yourself)) ].
 	[ self assert: aWorkbench lease acquire.
-	theLines := aWorkbench journal lines select: [ :each | (each at: 'event') = 'leaseTaken' ] ]
+	theLines := aWorkbench journal lines
+			select: [ :each | (each at: 'event') = 'leaseTaken' ] ]
 		ensure: [ aWorkbench lease release ].
 	self assert: theLines size equals: 1.
 	aData := theLines first at: 'data'.
@@ -497,16 +715,23 @@ GtLWorkbenchOneWriterExamples >> takingTheLeaseLeavesOneLeaseTakenLine [
 	<gtLRequirement: 'agent-workbench/rule-3 taking the lease is not an operation; the root journal gets one leaseTaken line once the lease is held'>
 	| aWorkbench anEnablement theLines |
 	aWorkbench := GtLWorkbenchExamples new createdWorkSession workbench.
-	self assert: (aWorkbench journal lines noneSatisfy: [ :each | (each at: 'event') = 'leaseTaken' ]).
-	anEnablement := GtLWorkbenchEnablementExamples new enablementOf: aWorkbench homes: #().
+	self
+		assert: (aWorkbench journal lines
+				noneSatisfy: [ :each | (each at: 'event') = 'leaseTaken' ]).
+	anEnablement := GtLWorkbenchEnablementExamples new
+			enablementOf: aWorkbench
+			homes: #().
 	[ anEnablement enable.
 	aWorkbench monitor tick.
-	theLines := aWorkbench journal lines select: [ :each | (each at: 'event') = 'leaseTaken' ] ]
+	theLines := aWorkbench journal lines
+			select: [ :each | (each at: 'event') = 'leaseTaken' ] ]
 		ensure: [ aWorkbench monitor stop.
 			aWorkbench lease release ].
 	self assert: theLines size equals: 1.
 	self assert: (theLines first at: 'operation') isNil.
-	self assert: ((theLines first at: 'data') at: 'vmSession') equals: aWorkbench environment vmSessionId.
+	self
+		assert: ((theLines first at: 'data') at: 'vmSession')
+		equals: aWorkbench system vmSessionId.
 	self assert: ((theLines first at: 'data') at: 'holderId') notNil.
 	^ theLines first
 ]
@@ -522,10 +747,10 @@ GtLWorkbenchOneWriterExamples >> twoWorkbenchImagesTakingOverAStaleLockAtOnceLea
 	aStale := OrderedDictionary new
 			at: 'holderId' put: 'a workbench image that died';
 			yourself.
-	(GtLOwnedLock on: aFile) createWith: aStale.
+	(GtLLockFile on: aFile) createWith: aStale.
 	theAnswers := Dictionary new.
-	aRival := GtLOwnedLock on: aFile.
-	aFirst := (GtLRacingOwnedLock on: aFile)
+	aRival := GtLLockFile on: aFile.
+	aFirst := (GtLRacingLockFile on: aFile)
 			rival: [ theAnswers
 					at: 'rival'
 					put: (aRival
@@ -558,16 +783,14 @@ GtLWorkbenchOneWriterExamples >> twoWorkbenchObjectsOnOneRootDoNotLoseAConversat
 	| aWorkSession aFirst aSecond aStaleRow theConversations |
 	aWorkSession := self workSessions createdWorkSession.
 	aFirst := aWorkSession workbench.
-	aSecond := GtLWorkbench
-			root: aFirst layout root
-			environment: aFirst environment.
+	aSecond := GtLWorkbench root: aFirst layout root system: aFirst system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
 	self assert: aWorkSession stopAgent isDone.
 	self
 		assert: (aWorkSession launch: (GtLAgentLaunch newConversationWith: 'And now the tests'))
 				isDone.
-	self assert: aStaleRow conversations size equals: 1.
+	self assert: aStaleRow agent conversations size equals: 1.
 	aStaleRow writeDescriptor.
 	theConversations := (GtLWorkSessionDescriptor
 			readFromDirectory: aWorkSession directory) conversations.
@@ -575,11 +798,24 @@ GtLWorkbenchOneWriterExamples >> twoWorkbenchObjectsOnOneRootDoNotLoseAConversat
 	self
 		assert: (theConversations collect: [ :each | (each at: 'runs') size ]) asArray
 		equals: #(1 1).
-	self assert: aStaleRow conversations size equals: 2.
+	self assert: aStaleRow agent conversations size equals: 2.
 	^ aStaleRow
 ]
 
 { #category : 'accessing' }
 GtLWorkbenchOneWriterExamples >> workSessions [
 	^ GtLWorkbenchExamples new
+]
+
+{ #category : 'lease tenure' }
+GtLWorkbenchOneWriterExamples >> writeTheLockOfAnotherImageIn: aWorkbench [
+	"Another workbench image, vm2, took the lease: lease.lock names it, renewed now."
+
+	GtLCanonicalJson
+		write: (OrderedDictionary new
+				at: 'holderId' put: 'vm2-holder';
+				at: 'vmSessionId' put: 'vm2';
+				at: 'heartbeat' put: aWorkbench system now printString;
+				yourself)
+		toFile: aWorkbench layout leaseFile
 ]

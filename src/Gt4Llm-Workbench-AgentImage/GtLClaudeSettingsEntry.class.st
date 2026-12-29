@@ -1,5 +1,5 @@
 "
-I am one key, with its value, that a writer wants in a JSON settings file of an agent folder.
+I am one key of a Claude Code settings file of an agent folder, with the value a writer wants there: a part of a file, not the file or the settings Claude Code starts with.
 
 I hold the file (.claude/settings.local.json, .claude/settings.json or .mcp.json, relative to the folder), the key path, the value and the part of the configuration I come from, a Claude setup for instance. My value is never a secret. I read, put and remove my key in a settings dictionary, making or dropping the parent dictionaries on my path. Whether I am written is decided by the folder's settings ({{gtClass:GtLClaudeFolderSettings}}), and the writer's record keeps the digest of my value ({{gtClass:GtLAgentFolderRecord}}).
 
@@ -29,7 +29,7 @@ Class {
 
 { #category : 'digests' }
 GtLClaudeSettingsEntry class >> digestOf: aJsonValue [
-	^ GtLAtomicFile digestOf: (NeoJSONWriter toString: aJsonValue)
+	^ GtLCanonicalJson digestOf: aJsonValue
 ]
 
 { #category : 'instance creation' }
@@ -117,7 +117,7 @@ GtLClaudeSettingsEntry class >> projectFile [
 GtLClaudeSettingsEntry class >> textOf: aJsonValue [
 	^ aJsonValue isString
 		ifTrue: [ aJsonValue ]
-		ifFalse: [ NeoJSONWriter toString: aJsonValue ]
+		ifFalse: [ GtLCanonicalJson lineOf: aJsonValue ]
 ]
 
 { #category : 'testing' }

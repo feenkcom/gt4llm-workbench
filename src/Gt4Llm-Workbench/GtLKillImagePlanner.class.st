@@ -1,7 +1,7 @@
 "
 I plan Kill image: KILL to the agent image's process tree, which ends it without saving.
 
-My kind is {{gtMethod:GtLOperationKind class>>#killImage}}, destructive. The kill ({{gtClass:GtLImageKillAction}}, the commit point) goes only to the process the plan is for, by pid and start time, and no lifecycle hook runs before it. The image is never saved, but the own work that Epicea had written is kept for the next start, as after a quit without saving ({{gtClass:GtLEndImagePlanner}}); only changes Epicea had not written are lost.
+My kind is {{gtMethod:GtLOperationKind class>>#killImage}}, destructive. The kill ({{gtClass:GtLKillImageAction}}, the commit point) goes only to the process the plan is for, by pid and start time, and no lifecycle hook runs before it. The image is never saved, but the own work that Epicea had written is kept for the next start, as after a quit without saving ({{gtClass:GtLEndImagePlanner}}); only changes Epicea had not written are lost.
 "
 Class {
 	#name : 'GtLKillImagePlanner',
@@ -18,7 +18,7 @@ GtLKillImagePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 	| anIdentity aKill |
 	anIdentity := self identityFrom: aFacts.
 	aKill := self
-			add: (GtLImageKillAction identity: anIdentity)
+			add: (GtLKillImageAction identity: anIdentity)
 			to: aPlan
 			from: aFacts.
 	aKill beCommitPoint.
@@ -30,7 +30,7 @@ GtLKillImagePlanner >> addStepsTo: aPlan for: aRequest from: aFacts [
 		ifFalse: [ aKill
 				intent: 'sends KILL to the image process tree, only to a confirmed identity (pid and start time); the image is never saved: its unsaved work is lost ('
 						, (self unsavedChangesTextFrom: aFacts) , ')';
-				beLosingWork: aKill label ].
+				beLosing: (self unsavedWorkLossOf: anIdentity from: aFacts) ].
 	self
 		addWaitForExitTo: aPlan
 		for: anIdentity

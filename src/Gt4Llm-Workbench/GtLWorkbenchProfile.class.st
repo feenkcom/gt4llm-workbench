@@ -1,9 +1,9 @@
 "
 I am a template for new work sessions: a name, a description and a spec whose strategies are prototypes.
 
-A request starts from a snapshot of my template ({{gtMethod:GtLWorkbenchProfile>>#specIn:}}, which completes it from the workbench, such as its Claude folder), and the user edits that copy; I am never looked up again. A built-in profile is an agent, a run mode and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:launchMode:}}).
+A request starts from a snapshot of my template ({{gtMethod:GtLWorkbenchProfile>>#specIn:}}, which completes it from the workbench, such as its Claude folder), and the user edits that copy; I am never looked up again. A built-in profile is an agent, a run mode and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:runMode:}}).
 
-Profiles are class-side methods with `<gtLWorkbenchProfile: n>`, n ordering them ({{gtMethod:GtLWorkbenchProfile class>>#builtIns}}); a client package adds its own the same way, as class-side extension methods. The first is the workbench's default profile ({{gtMethod:GtLWorkbench>>#defaultProfile}}); the first that is quick to provision and has no problems is its quick start profile ({{gtMethod:GtLWorkbenchProfile>>#isForQuickStart}}), and the workbench agent takes the first that can run it ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}).
+Profiles are class-side methods with `<gtLWorkbenchProfile: n>`, n ordering them ({{gtMethod:GtLWorkbenchProfile class>>#builtIns}}); a client package adds its own the same way, as class-side extension methods. The first that is quick to provision and has no problems is the workbench's quick start profile ({{gtMethod:GtLWorkbenchProfile>>#isForQuickStart}}), else the first: the New session form and launchWorkSession start from it ({{gtMethod:GtLWorkbench>>#quickStartProfile}}), and the workbench agent takes the first that can run it ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}).
 "
 Class {
 	#name : 'GtLWorkbenchProfile',
@@ -20,15 +20,15 @@ Class {
 }
 
 { #category : 'templates' }
-GtLWorkbenchProfile class >> addAgent: anAgentKind launchMode: aLaunchMode to: aSpec [
-	"The agent of a built-in profile: anAgentKind in aLaunchMode, a new agent folder with the default instructions, HOME inherited. The terminal is left to the host, which opens its own at launch (GtLHost>>defaultTerminalApplication); the setup type is left to the request (GtLAgentKind>>completeIn:)."
+GtLWorkbenchProfile class >> addAgent: anAgentKind runMode: aRunMode to: aSpec [
+	"The agent of a built-in profile: anAgentKind in aRunMode, a new agent folder with the default instructions, HOME inherited. The terminal is left to the host, which opens its own at launch (GtLHost>>defaultTerminalApplication); the setup type is left to the request (GtLAgentKind>>completeIn:)."
 
-	aSpec
-		agentKind: anAgentKind;
-		launchMode: aLaunchMode;
+	aSpec agent
+		kind: anAgentKind;
+		runMode: aRunMode;
 		terminalApplication: nil;
-		agentEnvironment: self homeEnvironment;
-		agentFolderPolicy: GtLNewAgentFolderPolicy new.
+		environment: self homeEnvironment;
+		folderPolicy: GtLNewAgentFolderPolicy new.
 	aSpec configurationParts
 		add: (GtLInstructionsPart
 				pageTitled: self defaultInstructionsPageTitle
@@ -57,7 +57,7 @@ GtLWorkbenchProfile class >> claudeInTerminalTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLClaudeCodeAgentKind new
-		launchMode: GtLTerminalLaunchMode new
+		runMode: GtLTerminalRunMode new
 ]
 
 { #category : 'built-ins' }
@@ -65,7 +65,7 @@ GtLWorkbenchProfile class >> claudeThroughAcpTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLClaudeCodeAgentKind new
-		launchMode: GtLAcpLaunchMode new
+		runMode: GtLAcpRunMode new
 ]
 
 { #category : 'templates' }
@@ -73,7 +73,7 @@ GtLWorkbenchProfile class >> codexInTerminalTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLCodexAgentKind new
-		launchMode: GtLTerminalLaunchMode new
+		runMode: GtLTerminalRunMode new
 ]
 
 { #category : 'templates' }
@@ -81,7 +81,7 @@ GtLWorkbenchProfile class >> codexThroughAcpTemplateFrom: anImageSource [
 	^ self
 		templateFrom: anImageSource
 		agent: GtLCodexAgentKind new
-		launchMode: GtLAcpLaunchMode new
+		runMode: GtLAcpRunMode new
 ]
 
 { #category : 'built-in profiles' }
@@ -120,19 +120,21 @@ GtLWorkbenchProfile class >> defaultReleaseTag [
 { #category : 'built-ins' }
 GtLWorkbenchProfile class >> existingInstallationWithClaudeInTerminal [
 	<gtLWorkbenchProfile: 40>
+	| aTemplate |
+	aTemplate := self
+			claudeInTerminalTemplateFrom: GtLExistingInstallationImageSource new.
+	aTemplate agent folderPolicy: GtLExistingAgentFolderPolicy new.
 	^ self
 		name: 'Existing installation + Claude in Terminal'
 		description: 'Registers an installation and an agent folder that already exist (set both in the request); nothing is copied or deleted.'
-		template: ((self claudeInTerminalTemplateFrom: GtLExistingInstallationImageSource new)
-				agentFolderPolicy: GtLExistingAgentFolderPolicy new;
-				yourself)
+		template: aTemplate
 ]
 
 { #category : 'environment' }
 GtLWorkbenchProfile class >> homeEnvironment [
 	"Only the name: the agent home is set at launch and never written. The Claude setup adds the names Claude Code needs."
 
-	^ GtLAgentEnvironment new
+	^ GtLAgentEnvironmentVariables new
 		inherit: 'HOME';
 		yourself
 ]
@@ -142,13 +144,13 @@ GtLWorkbenchProfile class >> imageOnly [
 	<gtLWorkbenchProfile: 60>
 	| aSpec |
 	aSpec := GtLWorkSessionSpec new.
-	aSpec imageSource: (GtLReleaseImageSource tag: self defaultReleaseTag).
-	aSpec launchMode: GtLNoAgentLaunchMode new.
+	aSpec image source: (GtLReleaseImageSource tag: self defaultReleaseTag).
+	aSpec agent runMode: GtLNoAgentRunMode new.
 	aSpec services add: GtLServiceSpec control.
 	aSpec startupSteps
 		add: (GtLStartPharoLinkAction service: 'control');
 		add: GtLMarkWorldsStartupAction new.
-	GtLWindowChoice gtWindow applyTo: aSpec.
+	GtLWindowChoice gtWindow applyTo: aSpec image.
 	^ self
 		name: 'Image only'
 		description: 'A GT image with a window and the control channel; no MCP server, no agent.'
@@ -159,7 +161,7 @@ GtLWorkbenchProfile class >> imageOnly [
 GtLWorkbenchProfile class >> imageTemplateFrom: anImageSource [
 	| aSpec |
 	aSpec := GtLWorkSessionSpec new.
-	aSpec imageSource: anImageSource.
+	aSpec image source: anImageSource.
 	aSpec services
 		add: GtLServiceSpec mcp;
 		add: GtLServiceSpec control.
@@ -256,15 +258,15 @@ GtLWorkbenchProfile class >> releaseWithCodexThroughAcp [
 ]
 
 { #category : 'built-ins' }
-GtLWorkbenchProfile class >> templateFrom: anImageSource agent: anAgentKind launchMode: aLaunchMode [
+GtLWorkbenchProfile class >> templateFrom: anImageSource agent: anAgentKind runMode: aRunMode [
 	"A built-in agent profile's template: the image of anImageSource with a GT window, and its agent."
 
 	| aSpec |
 	aSpec := self
 			addAgent: anAgentKind
-			launchMode: aLaunchMode
+			runMode: aRunMode
 			to: (self imageTemplateFrom: anImageSource).
-	GtLWindowChoice gtWindow applyTo: aSpec.
+	GtLWindowChoice gtWindow applyTo: aSpec image.
 	^ aSpec
 ]
 
@@ -283,7 +285,7 @@ GtLWorkbenchProfile class >> workerTemplateFrom: anImageSource [
 	| aSpec |
 	aSpec := self imageTemplateFrom: anImageSource.
 	(aSpec serviceNamed: 'mcp') option: 'serverName' put: 'worker_<port>'.
-	aSpec launchMode: GtLNoAgentLaunchMode new.
+	aSpec agent runMode: GtLNoAgentRunMode new.
 	^ aSpec
 ]
 
@@ -302,7 +304,7 @@ GtLWorkbenchProfile >> descriptionText [
 
 { #category : 'accessing' }
 GtLWorkbenchProfile >> digest [
-	^ GtLAtomicFile digestOf: template jsonString
+	^ GtLCanonicalJson digestOfText: template jsonString
 ]
 
 { #category : 'views' }
@@ -328,12 +330,12 @@ GtLWorkbenchProfile >> gtTemplateFor: aView [
 
 { #category : 'testing' }
 GtLWorkbenchProfile >> hasAgent [
-	^ template agentKind notNil and: [ template launchModeOrNoAgent hasAgent ]
+	^ template agentKind notNil and: [ template runModeOrNoAgent hasAgent ]
 ]
 
 { #category : 'testing' }
 GtLWorkbenchProfile >> isForQuickStart [
-	"The home card's prompt starts at once: no image that takes minutes to provision, no choice to make."
+	"The Start card's prompt starts at once: no image that takes minutes to provision, no choice to make."
 
 	^ template imageSource isQuickToProvision
 		and: [ (template problemsFor: nil) isEmpty ]
@@ -342,7 +344,7 @@ GtLWorkbenchProfile >> isForQuickStart [
 { #category : 'testing' }
 GtLWorkbenchProfile >> isForWorkbenchAgent [
 	^ template agentKind notNil
-		and: [ template launchModeOrNoAgent startsTheAgentFromAWrapperScript
+		and: [ template runModeOrNoAgent startsTheAgentFromAWrapperScript
 				and: [ template agentKind canRunTheWorkbenchAgent ] ]
 ]
 

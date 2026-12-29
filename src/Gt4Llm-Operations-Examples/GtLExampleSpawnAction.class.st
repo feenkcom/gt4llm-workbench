@@ -23,8 +23,8 @@ GtLExampleSpawnAction class >> name: aName pollsAfterTerm: anInteger [
 
 { #category : 'declaring' }
 GtLExampleSpawnAction class >> parameters [
-	^ {GtLParameter named: #name kind: #string.
-		GtLParameter named: #pollsAfterTerm kind: #integer}
+	^ {GtLActionParameter named: #name kind: #string.
+		GtLActionParameter named: #pollsAfterTerm kind: #integer}
 ]
 
 { #category : 'accessing' }
@@ -33,12 +33,13 @@ GtLExampleSpawnAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleSpawnAction >> performIn: aStep [
+GtLExampleSpawnAction >> performIn: aContext [
 	| aProcess |
-	aProcess := aStep own: (aStep spawn: (GtLCommand executable: (self at: #name) arguments: #())).
+	aProcess := aContext
+			own: (aContext spawn: (GtLCommand executable: (self at: #name) arguments: #())).
 	aProcess pollsAfterTerm: (self at: #pollsAfterTerm).
-	aStep
+	aContext
 		waitFor: (self at: #name) , ' to end'
-		until: [ (aStep host isAlive: aProcess) not ]
+		until: [ (aContext host isAlive: aProcess) not ]
 		timeout: 10 seconds
 ]

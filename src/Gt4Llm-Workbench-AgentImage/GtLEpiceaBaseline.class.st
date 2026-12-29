@@ -1,7 +1,7 @@
 "
 I am where the session's own Epicea work of one VM session begins: the head of the image's Epicea log when its start recorded me.
 
-The agent image writes me at every start (`changes/baselines/<VM session id>.json`): after the replay of the changes files when the spec has the replay step ({{gtClass:GtLApplySentChangesAction}}), else before the startup steps run. The workbench image reads the session's own work from disk, also while the image is stopped: in the Epicea stores of the installation (pharo-local/ombu-sessions), the code changes after each of my instances. Recording me after the replay keeps the replayed changes from counting as new own work. An image whose Epicea log cannot answer a head records no baseline, and its start goes on; the startup's log and its status say so, in the replay step's row or in a row of its own ({{gtMethod:GtLApplySentChangesAction class>>#recordBaselineOf:with:}}, {{gtMethod:GtLStartupRun class>>#baselineLabel}}).
+The agent image writes me at every start (`changes/baselines/<VM session id>.json`): after the replay of the changes files when the spec has the replay step ({{gtClass:GtLApplySentChangesAction}}), else before the startup steps run. The workbench image reads the session's own work from disk, also while the image is stopped: in the Epicea stores of the installation (pharo-local/ombu-sessions), the code changes after each of my instances. Recording me after the replay keeps the replayed changes from counting as new own work. An image whose Epicea log cannot answer a head records no baseline, and its start goes on; the startup's log and its status say so, in the replay step's row or in a row of its own ({{gtMethod:GtLApplySentChangesAction class>>#recordBaselineOf:with:}}, {{gtMethod:GtLAgentImageStartup class>>#baselineLabel}}).
 
 {{gtMethod:GtLEpiceaBaseline class>>#allIn:}} answers the baselines of a session folder, oldest first. A baseline that cannot be read, or has a newer format, is left out, and {{gtMethod:GtLEpiceaBaseline class>>#problemsIn:}} names it.
 "
@@ -44,10 +44,7 @@ GtLEpiceaBaseline class >> fromDictionary: aDictionary [
 { #category : 'accessing' }
 GtLEpiceaBaseline class >> jsonFormat [
 	<gtLJsonFormat: #record>
-	^ GtLFileFormat
-		named: 'baseline'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'baseline' version: 1
 ]
 
 { #category : 'accessing' }
@@ -116,11 +113,12 @@ GtLEpiceaBaseline >> vmSessionId [
 GtLEpiceaBaseline >> writeIn: aSessionDirectory [
 	| aDirectory |
 	aDirectory := (self class directoryIn: aSessionDirectory) ensureCreateDirectory.
-	(GtLAtomicFile on: aDirectory / (vmSessionId , '.json'))
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'formatVersion' put: self class jsonFormat version;
 				at: 'vmSessionId' put: vmSessionId;
 				at: 'head' put: head;
 				at: 'recordedAt' put: recordedAt printString;
 				yourself)
+		toFile: aDirectory / (vmSessionId , '.json')
 ]

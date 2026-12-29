@@ -1,7 +1,7 @@
 "
 I am the planner of the operation kinds of one work session: I turn what was asked into a plan of typed actions on its target.
 
-A kind names its planner, a subclass of mine, with {{gtMethod:GtLOperationKind>>#planner:}}. An operation of the kind asks it once for its steps ({{gtMethod:GtLWorkSessionOperation>>#addStepsOf:for:}}), from the facts of the work session ({{gtClass:GtLWorkSessionFactSource}}); the facts read become the plan's basis, so a plan is refused as stale when one of them changed since it was shown, or when another operation of the work session was admitted or ended since ({{gtClass:GtLWorkSessionTarget}}). Planning changes nothing.
+A kind names its planner, a subclass of mine, with {{gtMethod:GtLOperationKind>>#planner:}}. An operation of the kind asks it once for its steps ({{gtMethod:GtLWorkSessionOperation>>#addStepsOf:for:}}), from the facts of the work session ({{gtClass:GtLWorkSessionFactSource}}); the facts read become the plan's basis, so a plan is refused as stale when one of them changed since it was shown, or when another operation of the work session was admitted or ended since ({{gtClass:GtLWorkSessionOperationTarget}}). Planning changes nothing.
 
 To write a planner, subclass me and:
 - answer kindKey, and add the steps in addStepsTo:for:from:;
@@ -10,8 +10,8 @@ To write a planner, subclass me and:
 
 What every subclass gets from me:
 - the lifecycle hooks' actions at a point of the plan, in the spec's order ({{gtMethod:GtLWorkSessionPlanner>>#addLifecycleHookActionsAt:to:from:}}); the hooks are read as a fact, a hook that fails to answer adds nothing and is a problem of the work session, never a refusal, and its actions before a stop are best effort ({{gtMethod:GtLWorkSessionPlanner class>>#bestEffortPoints}})
-- Plan again of an interrupted operation of my kind, which plans it with a new planner of mine and refuses it with the kind's gate ({{gtMethod:GtLWorkSessionPlanner>>#planFor:on:}})
-- the refusal for a caller that cannot confirm a plan that is destructive or loses work, which names what it would lose ({{gtMethod:GtLWorkSessionPlanner>>#refusalWithoutConfirmationOf:}})
+- Plan again of an interrupted operation of my kind, which plans it with a new planner of mine; the kind's states are judged at its admission, as for every operation ({{gtMethod:GtLWorkSessionPlanner>>#planFor:on:}})
+- the core's confirmation: a caller that cannot confirm a plan that is destructive or loses work is refused with what it would lose ({{gtMethod:GtLPlanner>>#refusalWithoutConfirmationOf:}}); {{gtClass:GtLDeletePlanner}} allows a Delete that loses nothing
 "
 Class {
 	#name : 'GtLWorkSessionPlanner',
@@ -23,7 +23,7 @@ Class {
 
 { #category : 'hooks' }
 GtLWorkSessionPlanner class >> bestEffortPoints [
-	"Where a hook's action that fails when it runs does not fail its operation: before the image stops, since Stop must always work (DEC-72). Its step is shown failed, the work session keeps the failure as a problem (GtLWorkSession>>#failedHookActions), and the operation goes on. At the other points a failing action fails its operation, as any step does."
+	"Where a hook's action that fails when it runs does not fail its operation: before the image stops, since Stop must always work (DEC-72). Its step is shown failed, the work session keeps the failure as a note of its problems (GtLWorkSessionProblems>>#failedHookActions), and the operation goes on. At the other points a failing action fails its operation, as any step does."
 
 	^ #(#beforeStop)
 ]
@@ -42,7 +42,7 @@ GtLWorkSessionPlanner class >> plansFromItsArguments [
 
 { #category : 'hooks' }
 GtLWorkSessionPlanner >> actionsOf: theHooks at: aPoint for: aWorkSession [
-	"The actions theHooks answer at aPoint, one of GtLLifecycleHook class>>#points (another point is an error of the planner that asks). A hook whose actionsAt:for: fails adds none: it is a problem of the work session, and a hook never refuses an operation, Stop included."
+	"The actions theHooks answer at aPoint, one of GtLLifecycleHook class>>#points (another point is an error of the planner that asks). A hook whose actionsAt:for: fails adds none: it is a note of the work session's problems, and a hook never refuses an operation, Stop included."
 
 	| theActions |
 	(GtLLifecycleHook points includes: aPoint)
@@ -53,12 +53,12 @@ GtLWorkSessionPlanner >> actionsOf: theHooks at: aPoint for: aWorkSession [
 			theActions
 				addAll: ([ | theAnswered |
 					theAnswered := each actionsAt: aPoint for: aWorkSession.
-					aWorkSession noteLifecycleHook: each answeredAt: aPoint.
+					aWorkSession problems noteHook: each answeredAt: aPoint.
 					theAnswered ]
 						on: Error
 						do: [ :anError | 
-							aWorkSession
-								noteLifecycleHookProblem: (GtLLifecycleHookProblem
+							aWorkSession problems
+								noteHookProblem: (GtLLifecycleHookProblem
 										hook: each
 										entry: aPoint
 										message: anError messageText asString).
@@ -73,7 +73,7 @@ GtLWorkSessionPlanner >> actionsOf: theHooks at: aPoint for: aWorkSession noting
 			actionsOf: theHooks
 			at: aPoint
 			for: aWorkSession.
-	aWorkSession lifecycleHookProblems
+	aWorkSession problems hookProblems
 		ifNotEmpty: [ aFacts at: 'lifecycleHookProblems' ].
 	^ theActions
 ]
@@ -122,7 +122,7 @@ GtLWorkSessionPlanner >> lifecycleHookActionsAt: aPoint from: aFacts [
 
 { #category : 'hooks' }
 GtLWorkSessionPlanner >> lifecycleHooksFrom: theRecords [
-	"The hooks of the records the fact lifecycleHooks holds that read back. A record that does not read back (a client class that is not loaded) adds no actions: it is a problem of the work session (GtLWorkSession>>#lifecycleHookProblems), never a refusal."
+	"The hooks of the records the fact lifecycleHooks holds that read back. A record that does not read back (a client class that is not loaded) adds no actions: it is a note of the work session's problems (GtLWorkSessionProblems>>#hookProblems), never a refusal."
 
 	| theTypes |
 	theTypes := GtLRecordTypes new.
@@ -133,7 +133,7 @@ GtLWorkSessionPlanner >> lifecycleHooksFrom: theRecords [
 
 { #category : 'planning' }
 GtLWorkSessionPlanner >> planFor: aRequest on: aTarget [
-	"How the core plans my kind on a work session's target (Plan again, GtLOperation>>#planAgainOn:): as a work session's operation is planned, with what my kind gives a plan (GtLOperationRegistry>>#describe:), refused by its gate (the work session's state and conditions) so the plan shown says why; refused at once when I plan from arguments, since aRequest is only what the journal keeps (plansFromItsArguments). The work session's queue judges the gate again when the plan is submitted, as for every operation of the work session."
+	"How the core plans my kind on a work session's target (Plan again, GtLOperation>>#planAgainOn:): as a work session's operation is planned, with what my kind gives a plan (GtLOperationRegistry>>#describe:); refused at once when I plan from arguments, since aRequest is only what the journal keeps (plansFromItsArguments). The admission judges the kind's state when the plan is submitted, and the plan shown asks it first (GtLWorkSessionOperation>>#previewRefusal), as for every operation of the work session."
 
 	| aRegistry aKind aPlan |
 	aRegistry := aTarget workSession workbench registry.
@@ -151,12 +151,7 @@ GtLWorkSessionPlanner >> planFor: aRequest on: aTarget [
 				refusal: (aKind ifNil: [ self kindKey asString ] ifNotNil: [ aKind label ])
 						, ' is planned from what it was asked with, which its journal does not keep: ask for it again' ]
 		ifFalse: [ aPlan := super planFor: aRequest on: aTarget ].
-	aRegistry describe: aPlan.
-	aKind ifNil: [ ^ aPlan ].
-	aPlan refusal
-		ifNil: [ (aTarget workSession status refusalReasonFor: self kindKey)
-				ifNotNil: [ :aRefusal | aPlan refusal: aRefusal ] ].
-	^ aPlan
+	^ aRegistry describe: aPlan
 ]
 
 { #category : 'hooks' }
@@ -166,19 +161,4 @@ GtLWorkSessionPlanner >> preCopyHooksFrom: theRecords [
 	^ (theRecords
 		collect: [ :each | theTypes recordFrom: each role: #preCopyHook ])
 		select: [ :each | each isResolved ]
-]
-
-{ #category : 'refusing' }
-GtLWorkSessionPlanner >> refusalWithoutConfirmationOf: anOperation [
-	"Why a caller that cannot confirm, such as the workbench agent through MCP or a parent whose confirmation does not cover its children, may not run anOperation, which I planned: nil when its plan needs no confirmation. The text names what the plan would lose, as its Plan view does. GtLDeletePlanner answers its own."
-
-	| theStepsLosingWork |
-	anOperation needsConfirmation ifFalse: [ ^ nil ].
-	theStepsLosingWork := anOperation steps select: [ :each | each losesWork ].
-	theStepsLosingWork
-		ifEmpty: [ ^ anOperation label
-				, ' needs a confirmation in the workbench: it is destructive' ].
-	^ anOperation label , ' needs a confirmation in the workbench: '
-		, ('; '
-				join: (theStepsLosingWork collect: [ :each | each label , ' ' , each intent ]))
 ]

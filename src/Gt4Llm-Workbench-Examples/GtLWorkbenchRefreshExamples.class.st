@@ -72,7 +72,7 @@ GtLWorkbenchRefreshExamples >> failedRefreshLeavesTheOldImageStopped [
 	anImage := aWorkSession installation directory / 'GlamorousToolkit.image'.
 	anImage
 		writeStreamDo: [ :aStream | aStream nextPutAll: 'the saved agent image' ].
-	aWorkbench environment host processes longBehavior: #fails.
+	aWorkbench system host processes longBehavior: #fails.
 	anOperation := aWorkSession refreshImage.
 	self assert: anOperation isFailed.
 	self assert: anOperation failedStep label equals: 'Unpack release'.
@@ -118,7 +118,7 @@ GtLWorkbenchRefreshExamples >> gitWorkThatRefreshWouldLoseInRealRepositories [
 	aCreate := aWorkbench create: (self copies memoryCopyRequestIn: aWorkbench).
 	self assert: aCreate isDone description: [ aCreate summary ].
 	aRefresh := GtLImageRefresh workSession: aCreate workSession.
-	aWorkbench environment host: GtLHost current.
+	aWorkbench system host: GtLHost current.
 	anOrigin := (aRoot / 'origin.git') ensureCreateDirectory.
 	git value: anOrigin value: #('init' '--bare' '-q').
 	aClone := (aRoot / 'clone') ensureCreateDirectory.
@@ -166,7 +166,7 @@ GtLWorkbenchRefreshExamples >> interruptedReleaseUnpackIsIncomplete [
 	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/rule-13 the core writes provisioning before the image source''s steps and provisioned after its last one; an unpack that fails after it wrote a startable-looking image is Incomplete, not Stopped'>
 	| aWorkbench anOperation aWorkSession aDescriptor |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes longBehavior: #fails.
+	aWorkbench system host processes longBehavior: #fails.
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
@@ -219,6 +219,7 @@ GtLWorkbenchRefreshExamples >> refreshInterruptedAfterTheOldImageWentToTrashKeep
 						aRefresh := GtLImageRefresh workSession: aWorkSession step: aStep.
 						aRefresh dropKeptPartsOfTheNewImage.
 						aRefresh moveOldImageTo: aTrash ] ].
+	self assert: anOperation prepareToSubmit isNil.
 	anOperation run.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
@@ -227,9 +228,7 @@ GtLWorkbenchRefreshExamples >> refreshInterruptedAfterTheOldImageWentToTrashKeep
 	self assert: (aWorkSession directory / 'image') exists not.
 	aWorkbench monitor stop.
 	aWorkbench lease release.
-	aNext := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aNext := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	[ aNext activate ] ensure: [ aNext monitor stop ].
 	self
 		assert: aNext monitor errors isEmpty
@@ -425,7 +424,7 @@ GtLWorkbenchRefreshExamples >> refreshOfAnImageOutsideItsSessionFolderFailsItsGu
 
 { #category : 'examples - guards' }
 GtLWorkbenchRefreshExamples >> refreshOfAnInstallationNoLongerOwnedFailsItsGuard [
-	"The plan was made while the work session owned its image; when its first step runs, the installation is one the session only uses: the guard asks the fact again and replaces nothing."
+	"The plan was made, and the work session's state judged, while the work session owned its image; when its first step runs, the installation is one the session only uses: the guard asks the fact again and replaces nothing."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/rule-6 Refresh replaces only an installation the work session owns, asked on fresh state in its first step'>
@@ -434,8 +433,11 @@ GtLWorkbenchRefreshExamples >> refreshOfAnInstallationNoLongerOwnedFailsItsGuard
 	aWorkSession := self copies stoppedCopyIn: aWorkbench.
 	anOperation := aWorkSession newOperation: #refreshImage with: nil.
 	anOperation buildSteps.
-	aWorkSession installation owned: false.
-	aWorkSession queue submit: anOperation gate: [ nil ].
+	GtLWorkbenchBridgeExamples new
+		submit: anOperation
+		to: aWorkSession
+		withExampleRule: [ aWorkSession installation owned: false.
+			nil ].
 	^ self
 		assertTheGuardOf: anOperation
 		failed: 'is not owned by this work session'
@@ -453,7 +455,7 @@ GtLWorkbenchRefreshExamples >> refreshRefusesUnsavedWorkInARepositoryItDoesNotKe
 		keptOnRefresh: #('pharo-local/ombu-sessions').
 	aWorkSession := (aWorkbench create: aRequest) workSession.
 	self assert: aWorkSession shutdown isDone.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService
 		answer: ' M src/Changed.class.st'
 		toShortCommandsIncluding: 'feenkcom/gtoolkit status --porcelain'.
@@ -464,7 +466,9 @@ GtLWorkbenchRefreshExamples >> refreshRefusesUnsavedWorkInARepositoryItDoesNotKe
 	aProcessService
 		answer: ''
 		toShortCommandsIncluding: 'feenkcom/gtoolkit status --porcelain'.
-	aProcessService answer: '2' toShortCommandsIncluding: 'feenkcom/gtoolkit rev-list'.
+	aProcessService
+		answer: '2'
+		toShortCommandsIncluding: 'feenkcom/gtoolkit rev-list'.
 	anOperation := aWorkSession refreshImage.
 	self assert: anOperation isFailed.
 	theMessages add: anOperation reason.
@@ -492,7 +496,7 @@ GtLWorkbenchRefreshExamples >> refreshWhileAVmStartedByHandRunsTheImageFailsItsG
 	| aWorkbench aWorkSession aProcessService aByHand anOperation |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkSession := self copies stoppedCopyIn: aWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aByHand := GtLCommand
 			executable: './GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli'
 			arguments: #('GlamorousToolkit.image' '--interactive').
@@ -574,6 +578,7 @@ GtLWorkbenchRefreshExamples >> swapThatCannotMoveTheOldImageNamesBothFolders [
 						(GtLImageRefresh workSession: aWorkSession step: aStep)
 							moveOldImageAsideTo: aTrash
 							image: anImage ] ].
+	self assert: anOperation prepareToSubmit isNil.
 	anOperation run.
 	self assert: anOperation isFailed.
 	self

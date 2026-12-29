@@ -1,7 +1,7 @@
 "
 I am one launch of the agent for a conversation, from the pending run before the agent starts to its end.
 
-I record what the run was started with: its launch id, run mode, agent process, prompt, the MCP servers given to the agent and the agent settings. I also record how the launch went ({{gtClass:GtLLaunchOutcome}}) and when and why the run ended. {{gtClass:GtLPrepareLaunchAction}} adds me before anything starts. A run still pending when its operation ends is recorded as failed, or as cancelled when the operation was cancelled.
+I record what the run was started with: its launch id, run mode, agent process, prompt, agent settings and its MCP servers ({{gtClass:GtLRunMcpServers}}), as my Launch view shows. I also record how the launch went ({{gtClass:GtLLaunchOutcome}}) and when and why the run ended. {{gtClass:GtLPrepareLaunchAction}} adds me before anything starts. A run still pending when its operation ends is recorded as failed, or as cancelled when the operation was cancelled.
 
 While I run, the agent's hook records and an ACP session's prompts and turn ends reach me as events ({{gtClass:GtLAgentEvent}}, {{gtMethod:GtLAgentRun>>#consume:}}). From them I know my latest prompt, the answer the agent reported and when it last ended a turn. My conversation uses these before the transcript shows them: to say that a turn ended ({{gtMethod:GtLAgentRun>>#endReportOf:}}), to give an answer that is newer than the transcript's ({{gtMethod:GtLAgentRun>>#answersAfter:}}), and to show the turn of a prompt the transcript does not have yet ({{gtMethod:GtLAgentRun>>#pendingTurn}}).
 
@@ -14,11 +14,9 @@ Class {
 	#classTraits : 'TGtLKeepsUnknownKeys classTrait',
 	#instVars : [
 		'launchId',
-		'launchModeName',
+		'runModeName',
 		'identity',
 		'prompt',
-		'mcpServiceNames',
-		'mcpConfigurationFileName',
 		'startedAt',
 		'endedAt',
 		'endReason',
@@ -27,14 +25,12 @@ Class {
 		'events',
 		'startedBy',
 		'latestEvent',
-		'claudeSettings',
 		'eventAnswer',
 		'pendingTurn',
 		'latestTurnEndAt',
 		'wentOnAt',
-		'ownMcpServers',
-		'givenMcpServerNames',
-		'notStrict'
+		'agentSettings',
+		'mcpServers'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -44,6 +40,18 @@ Class {
 { #category : 'instance creation' }
 GtLAgentRun class >> fromDictionary: aDictionary [
 	^ self new readFrom: aDictionary
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> agentSettings [
+	"The spec dictionary of the agent kind's settings the run started with, Claude Code's or Codex's (GtLWorkSession>>#runAgentSettings reads it with the kind's settings class); nil when the run said none."
+
+	^ agentSettings
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> agentSettings: aDictionary [
+	agentSettings := aDictionary
 ]
 
 { #category : 'accessing' }
@@ -101,26 +109,9 @@ GtLAgentRun >> askedAt [
 		ifNotNil: [ :anEvent | startedAt ifNil: [ anEvent time ] ifNotNil: [ anEvent time max: startedAt ] ]
 ]
 
-{ #category : 'accessing' }
-GtLAgentRun >> beNotStrict [
-	notStrict := true
-]
-
 { #category : 'outcome' }
 GtLAgentRun >> cancelAt: aStepLabel [
 	outcome := GtLLaunchOutcome cancelledAt: aStepLabel
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> claudeSettings [
-	"The spec dictionary of the agent kind's settings the run started with, Claude Code's or Codex's (the record key is claudeSettings from before Codex; GtLWorkSession>>#runAgentSettings reads it with the kind's settings class); nil for older runs."
-
-	^ claudeSettings
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> claudeSettings: aDictionary [
-	claudeSettings := aDictionary
 ]
 
 { #category : 'events' }
@@ -208,18 +199,6 @@ GtLAgentRun >> failedStep [
 { #category : 'accessing' }
 GtLAgentRun >> failedStep: aStepLabel [
 	outcome := outcome atStep: aStepLabel
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> givenMcpServerNames [
-	"The names of the servers this run gave the agent, as written for its launch (the port resolved)."
-
-	^ givenMcpServerNames ifNil: [ #() ]
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> givenMcpServerNames: theNames [
-	givenMcpServerNames := theNames asArray
 ]
 
 { #category : 'events' }
@@ -330,6 +309,37 @@ GtLAgentRun >> gtInspectEventsActionFor: anAction [
 ]
 
 { #category : 'views' }
+GtLAgentRun >> gtLaunchFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Launch';
+		priority: 4;
+		question: 'How was this run launched: in which mode, with which prompt, settings, agent version, process and MCP servers?';
+		items: [ {'Launch' -> launchId.
+				'Mode' -> runModeName.
+				'Prompt' -> prompt.
+				'Agent settings' -> agentSettings.
+				'Agent version' -> agentVersion.
+				'Process' -> identity.
+				'MCP servers' -> mcpServers} ];
+		column: 'What'
+			text: [ :each | each key ]
+			width: 110;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLAgentRun >> gtMcpServersFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'MCP servers';
+		priority: 6;
+		object: [ mcpServers ];
+		view: #gtServersFor:
+]
+
+{ #category : 'views' }
 GtLAgentRun >> gtOutcomeFor: aView [
 	<gtView>
 	^ aView columnedList
@@ -369,13 +379,6 @@ GtLAgentRun >> hasPrompt [
 ]
 
 { #category : 'accessing' }
-GtLAgentRun >> hasRecordedItsMcpServers [
-	"Whether my launch recorded the servers it gave the agent (a run of an older workbench image, or read without them, did not)."
-
-	^ givenMcpServerNames notNil
-]
-
-{ #category : 'accessing' }
 GtLAgentRun >> identity [
 	^ identity
 ]
@@ -383,6 +386,12 @@ GtLAgentRun >> identity [
 { #category : 'accessing' }
 GtLAgentRun >> identity: aProcessIdentity [
 	identity := aProcessIdentity
+]
+
+{ #category : 'initialization' }
+GtLAgentRun >> initialize [
+	super initialize.
+	mcpServers := GtLRunMcpServers new
 ]
 
 { #category : 'testing' }
@@ -402,13 +411,6 @@ GtLAgentRun >> isAsked [
 
 	^ self hasPrompt
 		or: [ self knownEvents anySatisfy: [ :each | each isPrompted ] ]
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> isNotStrict [
-	"Whether the run was to be strict but its agent image could not pass the Claude Code options through ACP (GtLAcpLaunchMode>>#start:in:), so the agent's own servers reached it too."
-
-	^ notStrict = true
 ]
 
 { #category : 'testing' }
@@ -505,33 +507,15 @@ GtLAgentRun >> launchId: aString [
 ]
 
 { #category : 'accessing' }
-GtLAgentRun >> launchModeName: aString [
-	launchModeName := aString
-]
+GtLAgentRun >> mcpServers [
+	"The MCP servers the run gave the agent and those of the agent's own configuration (GtLRunMcpServers)."
 
-{ #category : 'accessing' }
-GtLAgentRun >> mcpConfigurationFileName [
-	^ mcpConfigurationFileName
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> mcpConfigurationFileName: aString [
-	mcpConfigurationFileName := aString
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> mcpServiceNames [
-	^ mcpServiceNames ifNil: [ #() ]
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> mcpServiceNames: aCollection [
-	mcpServiceNames := aCollection
+	^ mcpServers
 ]
 
 { #category : 'printing' }
 GtLAgentRun >> mcpText [
-	^ ', ' join: self mcpServiceNames
+	^ mcpServers text
 ]
 
 { #category : 'merging' }
@@ -603,18 +587,6 @@ GtLAgentRun >> outcomeText [
 ]
 
 { #category : 'accessing' }
-GtLAgentRun >> ownMcpServers [
-	"The servers of the agent's own configuration read before this run (GtLAgentOwnMcpServers), or nil when they were not read."
-
-	^ ownMcpServers
-]
-
-{ #category : 'accessing' }
-GtLAgentRun >> ownMcpServers: anOwnMcpServersOrNil [
-	ownMcpServers := anOwnMcpServersOrNil
-]
-
-{ #category : 'accessing' }
 GtLAgentRun >> pendingTurn [
 	"The turn of my latest prompt while the transcript does not show it yet (GtLConversationChat>>#workingTurn), without a prompt when a #prompted event does not say it: the same object while that prompt stays my latest, so that the views keep it."
 
@@ -650,14 +622,12 @@ GtLAgentRun >> prompt: aString [
 { #category : 'converting' }
 GtLAgentRun >> readFrom: aDictionary [
 	launchId := aDictionary at: 'launchId' ifAbsent: [ nil ].
-	launchModeName := aDictionary at: 'launchMode' ifAbsent: [ nil ].
+	runModeName := aDictionary at: 'runMode' ifAbsent: [ nil ].
 	identity := GtLProcessIdentity
 			fromDictionary: (aDictionary at: 'identity' ifAbsent: [ nil ]).
 	prompt := aDictionary at: 'prompt' ifAbsent: [ nil ].
-	mcpServiceNames := aDictionary at: 'mcpServices' ifAbsent: [ #() ].
-	mcpConfigurationFileName := aDictionary
-			at: 'mcpConfiguration'
-			ifAbsent: [ nil ].
+	mcpServers := GtLRunMcpServers
+			fromDictionary: (aDictionary at: 'mcpServers' ifAbsent: [ nil ]).
 	startedAt := (aDictionary at: 'startedAt' ifAbsent: [ nil ])
 			ifNotNil: [ :aString | DateAndTime fromString: aString ].
 	endedAt := (aDictionary at: 'endedAt' ifAbsent: [ nil ])
@@ -672,14 +642,22 @@ GtLAgentRun >> readFrom: aDictionary [
 	latestTurnEndAt := (aDictionary at: 'latestTurnEndAt' ifAbsent: [ nil ])
 			ifNotNil: [ :aString | DateAndTime fromString: aString ].
 	agentVersion := aDictionary at: 'agentVersion' ifAbsent: [ nil ].
-	claudeSettings := aDictionary at: 'claudeSettings' ifAbsent: [ nil ].
+	agentSettings := aDictionary at: 'agentSettings' ifAbsent: [ nil ].
 	wentOnAt := (aDictionary at: 'wentOnAt' ifAbsent: [ nil ])
 			ifNotNil: [ :aString | DateAndTime fromString: aString ].
-	ownMcpServers := GtLAgentOwnMcpServers
-			fromDictionary: (aDictionary at: 'ownMcpServers' ifAbsent: [ nil ]).
-	givenMcpServerNames := aDictionary at: 'givenMcpServers' ifAbsent: [ nil ].
-	notStrict := aDictionary at: 'notStrict' ifAbsent: [ nil ].
 	self keepUnknownKeysOf: aDictionary
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> runModeName [
+	"The json type of the run mode the run started in (terminal, acp, ...)."
+
+	^ runModeName
+]
+
+{ #category : 'accessing' }
+GtLAgentRun >> runModeName: aString [
+	runModeName := aString
 ]
 
 { #category : 'accessing' }
@@ -738,16 +716,14 @@ GtLAgentRun >> wasAskedAfter: aTurn [
 
 { #category : 'converting' }
 GtLAgentRun >> writtenDictionary [
-	"Everything the workbench image must remember after a restart: the outcome, the latest agent event (turn state), the last answer and when the agent last ended a turn, the end, who started the run and when it went on in its conversation after the agent was in another (wentOnAt), and the MCP servers it gave the agent and those of the agent's own configuration read before it, and whether a strict run could not be strict (notStrict). Every key is written, nil or not, so each key read is a key written."
+	"Everything the workbench image must remember after a restart: the outcome, the latest agent event (turn state), the last answer and when the agent last ended a turn, the end, who started the run and when it went on in its conversation after the agent was in another (wentOnAt), and its MCP servers (GtLRunMcpServers>>#asDictionary). Every key is written, nil or not, so each key read is a key written."
 
 	| aDictionary |
 	aDictionary := OrderedDictionary new
 			at: 'launchId' put: launchId;
-			at: 'launchMode' put: launchModeName;
+			at: 'runMode' put: runModeName;
 			at: 'identity' put: (identity ifNotNil: [ identity asDictionary ]);
 			at: 'prompt' put: prompt;
-			at: 'mcpServices' put: self mcpServiceNames asArray;
-			at: 'mcpConfiguration' put: self mcpConfigurationFileName;
 			at: 'startedAt' put: (startedAt ifNotNil: [ startedAt printString ]);
 			at: 'startedBy' put: startedBy;
 			at: 'wentOnAt' put: (wentOnAt ifNotNil: [ wentOnAt printString ]);
@@ -761,15 +737,12 @@ GtLAgentRun >> writtenDictionary [
 				at: 'failedStep' put: nil ]
 		ifNotNil: [ outcome addTo: aDictionary ].
 	^ aDictionary
-		at: 'claudeSettings' put: claudeSettings;
+		at: 'agentSettings' put: agentSettings;
 		at: 'latestEvent' put: (latestEvent ifNotNil: [ latestEvent asDictionary ]);
 		at: 'lastAnswer' put: eventAnswer;
 		at: 'latestTurnEndAt'
 			put: (self latestTurnEndTime ifNotNil: [ :aTime | aTime printString ]);
 		at: 'agentVersion' put: agentVersion;
-		at: 'givenMcpServers' put: givenMcpServerNames;
-		at: 'notStrict' put: notStrict;
-		at: 'ownMcpServers'
-			put: (ownMcpServers ifNotNil: [ ownMcpServers asDictionary ]);
+		at: 'mcpServers' put: mcpServers asDictionary;
 		yourself
 ]

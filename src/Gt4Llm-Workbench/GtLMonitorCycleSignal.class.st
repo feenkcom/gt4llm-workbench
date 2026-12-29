@@ -5,7 +5,7 @@ The monitor emits me after it applied the setting writesBeaconLogs ({{gtMethod:G
 "
 Class {
 	#name : 'GtLMonitorCycleSignal',
-	#superclass : 'GtLSignal',
+	#superclass : 'GtLBeaconSignal',
 	#category : 'Gt4Llm-Workbench-Beacon',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Beacon'

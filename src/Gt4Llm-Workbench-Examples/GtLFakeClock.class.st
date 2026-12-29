@@ -1,9 +1,9 @@
 "
 I am a clock for examples that moves only when an example tells it to.
 
-I stand for the {{gtClass:GtLWorkbenchClock}} of the workbench environment: I start at {{gtMethod:GtLFakeClock class>>#start}}, 10:00 on 2 December 2026 in the image's time zone, and move only by {{gtMethod:GtLFakeClock>>#advance:}} (which {{gtClass:GtLFakeWaiter}} sends as it polls). So the times in descriptors, journals, traces and views are the same at every run and in every zone. {{gtMethod:GtLFakeClock class>>#utcStampAt:}} writes a time a number of seconds after the start as an agent writes it into its records, so fixtures of transcripts and rollouts agree with the clock.
+I stand for the {{gtClass:GtLWorkbenchClock}} of the workbench system: I start at {{gtMethod:GtLFakeClock class>>#start}}, 10:00 on 2 December 2026 in the image's time zone, and move only by {{gtMethod:GtLFakeClock>>#advance:}} (which {{gtClass:GtLFakeConditionPoller}} sends as it polls). So the times in descriptors, journals, traces and views are the same at every run and in every zone. {{gtMethod:GtLFakeClock class>>#utcStampAt:}} writes a time a number of seconds after the start as an agent writes it into its records, so fixtures of transcripts and rollouts agree with the clock.
 
-I am the clock of the examples' fake environment ({{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:host:}}); {{gtClass:GtLClaudeTranscriptRecords}}, GtLWorkbenchCodexSessionExamples, GtLWorkSessionAgentExamples and GtLWorkbenchScripterExamples use my stamps or my start directly.
+I am the clock of the examples' fake system ({{gtMethod:GtLWorkbenchExamples>>#fakeEnvironmentWithHome:host:}}); {{gtClass:GtLClaudeTranscriptRecords}}, {{gtClass:GtLWorkbenchCodexSessionExamples}}, {{gtClass:GtLWorkSessionAgentExamples}} and {{gtClass:GtLWorkbenchScripterExamples}} use my stamps or my start directly.
 "
 Class {
 	#name : 'GtLFakeClock',

@@ -1,21 +1,19 @@
 "
 I am the row of one work session in the workbench's lists.
 
-The lists are the Sessions list ({{gtClass:GtLWorkbenchListElement}}) and the Work sessions card of GT's Start section ({{gtClass:GtLWorkbenchHomeCardElement}}).
+The lists are the Sessions list ({{gtClass:GtLWorkbenchListElement}}) and the Work sessions card of GT's Start section ({{gtClass:GtLStartCardElement}}).
 
 I show:
 - the work session's colour bar, its title and its status badge;
 - the words the badge does not say, wrapped to two lines and cut with … beyond, with the whole state as a tooltip;
 - what the agent does now: a running tool or the last prompt, never the answer, which the Chat and Last answer tabs show;
-- a line of details: ports, context size, sub-agents, creation date and how its version compares with the workbench image's. Compact ({{gtMethod:GtLWorkSessionRowElement>>#beCompact}}, on the Start card), I show only the bar, the title, the badge and the state.
+- a line of details: ports, context size, subagents, creation date and how its version compares with the workbench image's. Compact ({{gtMethod:GtLWorkSessionRowElement>>#beCompact}}, on the Start card), I show only the bar, the title, the badge and the state.
 
-I follow only my own work session, so that its change repaints only me.
+I follow only my own work session, so that its change updates only me.
 "
 Class {
 	#name : 'GtLWorkSessionRowElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'bar',
@@ -24,8 +22,8 @@ Class {
 		'stateLabel',
 		'nowLabel',
 		'detailsLabel',
-		'repaints',
-		'isCompact'
+		'isCompact',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -60,7 +58,7 @@ GtLWorkSessionRowElement >> bar [
 
 { #category : 'initialization' }
 GtLWorkSessionRowElement >> beCompact [
-	"One title line and one state line, for the home card: what the agent does now and the details are in the workbench's list."
+	"One title line and one state line, for the Start card: what the agent does now and the details are in the workbench's list."
 
 	isCompact := true.
 	nowLabel visibility: BlVisibility gone.
@@ -81,17 +79,21 @@ GtLWorkSessionRowElement >> detailsText [
 				ifNotEmpty: [ :theSubagents | 
 					theParts
 						add: theSubagents size printString , ' '
-								, ('sub-agent' asPluralBasedOn: theSubagents size) ] ].
+								, ('subagent' asPluralBasedOn: theSubagents size) ] ].
 	workSession createdDate ifNotNil: [ :aDate | theParts add: aDate yyyymmdd ].
 	theParts add: workSession versionComparison label.
 	^ ' · ' join: (theParts reject: [ :each | each isEmpty ])
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionRowElement >> hasPendingUpdate [
+	^ updater isUpdateRequested
+]
+
 { #category : 'initialization' }
 GtLWorkSessionRowElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
-	repaints := 0.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateContent.
 	isCompact := false.
 	self
 		hMatchParent;
@@ -102,16 +104,13 @@ GtLWorkSessionRowElement >> initialize [
 				bottom: 6
 				right: 8).
 	bar := GtLWorkSessionBarElement new.
-	badge := GtLGlanceStatusBadgeElement new margin: (BlInsets left: 6).
+	badge := GtLStatusBadgeElement new margin: (BlInsets left: 6).
 	titleLabel := self newLabel: BrGlamorousLabelAptitude new bold.
 	nowLabel := self
 			newLabel: (BrGlamorousLabelAptitude new
 					fontSize: 12;
-					foreground: Color darkGray).
-	detailsLabel := self
-			newLabel: (BrGlamorousLabelAptitude new
-					fontSize: 10;
-					foreground: Color gray).
+					foreground: GtLTextStyles detailColor).
+	detailsLabel := self newLabel: (GtLTextStyles greyLabelAptitudeOfSize: 10).
 	self
 		addChild: (BrHorizontalPane new
 				hMatchParent;
@@ -164,11 +163,6 @@ GtLWorkSessionRowElement >> newStateLine [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionRowElement >> repaints [
-	^ repaints
-]
-
-{ #category : 'accessing' }
 GtLWorkSessionRowElement >> shownLines [
 	^ (({titleLabel.
 		stateLabel.
@@ -194,34 +188,29 @@ GtLWorkSessionRowElement >> titleText [
 
 { #category : 'updating' }
 GtLWorkSessionRowElement >> updateContent [
-	"The state line says only what the badge does not (GtLGlanceStatus>>#reason), as the header does, and the line of what the agent does now only what the state line does not (GtLGlanceStatus>>#textBesideReason:); both are left out while they are empty."
+	"The state line says only what the badge does not (GtLStatusBadge>>#reason), as the header does, and the line of what the agent does now only what the state line does not (GtLStatusBadge>>#textBesideReason:); both are left out while they are empty."
 
-	| aStatus aGlanceStatus aNowText |
-	repaints := repaints + 1.
+	| aStatus aStatusBadge aNowText |
 	aStatus := workSession status.
 	bar appearance: workSession appearance.
-	aGlanceStatus := GtLGlanceStatus
+	aStatusBadge := GtLStatusBadge
 			fromStatus: aStatus
 			activity: workSession activity.
-	badge status: aGlanceStatus.
+	badge status: aStatusBadge.
 	titleLabel text: workSession title.
 	stateLabel
-		text: (self class cutStateText: aGlanceStatus reason);
-		visibility: (aGlanceStatus reason isEmpty
+		text: (self class cutStateText: aStatusBadge reason);
+		visibility: (aStatusBadge reason isEmpty
 				ifTrue: [ BlVisibility gone ]
 				ifFalse: [ BlVisibility visible ]).
-	aNowText := aGlanceStatus textBesideReason: workSession nowTextWithoutAnswer.
+	aNowText := aStatusBadge
+			textBesideReason: workSession chat nowTextWithoutAnswer.
 	nowLabel
 		text: aNowText;
 		visibility: ((isCompact == true or: [ aNowText isEmpty ])
 				ifTrue: [ BlVisibility gone ]
 				ifFalse: [ BlVisibility visible ]).
 	detailsLabel text: self detailsText
-]
-
-{ #category : 'updating' }
-GtLWorkSessionRowElement >> updateFor: theAspects [
-	self updateContent
 ]
 
 { #category : 'accessing' }
@@ -232,6 +221,6 @@ GtLWorkSessionRowElement >> workSession [
 { #category : 'accessing' }
 GtLWorkSessionRowElement >> workSession: aWorkSession [
 	workSession := aWorkSession.
-	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	updater follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateContent
 ]

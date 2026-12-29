@@ -1,7 +1,7 @@
 "
-I am the refusal to enable or disable the workbench while a disabling of it runs.
+I am the refusal to enable or disable the workbench, or to switch its folder, while a disabling of it runs.
 
-{{gtClass:GtLWorkbenchEnablement}} signals me from enable, enableAtNextStart and disable: the quit policy of the disabling may still stop work sessions, and enabling then would leave the setting on over a workbench that refuses everything. Enable or disable again once the disabling ended.
+{{gtClass:GtLWorkbenchEnablement}} signals me from every enable, enableIn: and disable ({{gtMethod:GtLWorkbenchEnablement>>#refuseWhileDisabling}}): the quit policy of the disabling may still stop work sessions, and enabling then would leave the setting on over a workbench that refuses everything. Enable or disable again once the disabling ended.
 "
 Class {
 	#name : 'GtLWorkbenchEnablementBusy',

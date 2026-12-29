@@ -1,8 +1,9 @@
 # Agent Workbench: how to work on it
 
-This file is for an agent, or a person, who changes the Agent Workbench after its first release. It says how the work
-was done so far and what must not get lost. Read it with:
-- [`PLAN.md`](PLAN.md): what the workbench is now, with class and method names as in the code;
+This file is for an agent, or a person, who changes the Agent Workbench. It says how to work on it and what must not
+get lost. Read it with:
+- [`PLAN.md`](PLAN.md): the map of the workbench as it is (purpose, concepts, architecture, the rules that span
+  classes, extension points, constraints, open points), with class and method names as in the code;
 - [`DECISIONS.md`](DECISIONS.md): why it is so (`DEC-n`);
 - [`PROMPT.md`](PROMPT.md): what the user wanted, at a high level;
 - the class comments of the workbench packages, and the user documentation: the Lepiter pages of `lepiter/` in this
@@ -19,7 +20,7 @@ was done so far and what must not get lost. Read it with:
 7. [Backwards compatibility and migrations](#7-backwards-compatibility-and-migrations)
 8. [Work safely](#8-work-safely)
 9. [Privacy and client names](#9-privacy-and-client-names)
-10. [Working with sub-agents](#10-working-with-sub-agents)
+10. [Working with subagents](#10-working-with-subagents)
 11. [Checklists per kind of change](#11-checklists-per-kind-of-change)
 12. [Before you finish](#12-before-you-finish)
 13. [Requirements (optional)](#13-requirements-optional)
@@ -34,13 +35,13 @@ was done so far and what must not get lost. Read it with:
    there.
 3. **Follow moldable development.** Examples at the user's level that fail without the change, views that answer a
    question, objects you inspect, class comments that state the intent.
-4. **Make sure the code works.** The full run of the non-live examples is green, the UI renders as GT hosts it, and a
+4. **Make sure the code works.** The full run of the examples (all but the live ones) is green, the UI renders as GT hosts it, and a
    tiny live check confirms what fakes cannot.
 5. **Keep track of compatibility.** Every change to what is persisted, or to what an agent image reads or does, is
    checked against older files, older workbench images and older agent images, and is either compatible or a recorded
    decision.
 
-The code also keeps the design rules of `PLAN.md` §10 *Design rules*; a change that breaks one is a decision.
+The code also keeps the rules of `PLAN.md` §4 *Rules and invariants*; a change that breaks one is a decision.
 
 ## 2. Where things live
 
@@ -65,7 +66,7 @@ has the checkout's database already, by the uuid or name of its `lepiter.propert
 registers it on its own. GT's baselines do not load the workbench: it is loaded on demand. The workbench depends on
 gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depends on it.
 
-**The packages** (`PLAN.md` §3.1 *The packages*):
+**The packages** (`PLAN.md` §3.1 *Packages*):
 
 | Package | Runs in | Rule |
 |---|---|---|
@@ -74,7 +75,7 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depend
 | `Gt4Llm-Operations-Beacon` | the workbench image, and an agent image that has GT's Beacon | Beacon signals of operations, steps, launches, MCP tool calls, monitor cycles, the lease, ports and host calls, the log file, the tolerant reader and the Log view; needs only Host, Operations and GT's Beacon; the startup script skips it in an image without every Beacon class its definitions name |
 | `Gt4Llm-Operations-Images` | the workbench image | generic image and installation code; needs only Host and Operations; never loaded in agent images |
 | `Gt4Llm-Workbench-AgentImage` | the workbench image and every agent image | with Host and Operations self-contained; must load and run in older GT releases (v1.1.721) |
-| `Gt4Llm-Workbench` | the workbench image | the workbench, operations, monitor, UI, workbench tools |
+| `Gt4Llm-Workbench` | the workbench image | the workbench, operations, monitor, UI, workbench MCP tools |
 | `<package>-Examples` | the workbench image, with the group `Examples`; never an agent image | the examples of its package, tagged by topic as the package is, and the fakes and fixtures they use (tag `Support`); requires its package and the examples packages it uses; no other package names its classes in code |
 
 - A method that needs a work session but belongs to a class of an agent-image package is a workbench-package extension of that class.
@@ -90,10 +91,10 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depend
   production class only examples send (an extension method), is in the examples package too, so `Core` loads and runs
   without them, and no other package names those classes in code or sends a selector that only an examples package implements (`GtLWorkbenchRepositoryExamples>>examplesAreInTheirOwnPackages`). gt4llm's `Gt4Llm-AgentSessions` has
   `Gt4Llm-AgentSessions-Examples` the same way; `Gt4Llm-ACP` keeps its examples in its tag `Examples`.
-- Live checks are in classes whose names contain `Live` (`GtLWorkbenchLiveExamples`, `GtLWorkbenchAcpLiveExamples`,
-  `GtLWorkbenchAgentImageSourceLiveExamples`, `GtLWorkbenchImageLiveExamples`), marked `<noTest>`. CI and the run tools
-  leave them out.
-- Client-shaped examples are the `GtLExample…` classes (`PLAN.md` §6 *Extension points*). They prove the extension
+- Live checks are examples marked `<noTest>`, kept in classes whose names contain `Live` (`GtLWorkbenchLiveExamples`,
+  `GtLWorkbenchAcpLiveExamples`, `GtLWorkbenchAgentImageSourceLiveExamples`, `GtLWorkbenchImageLiveExamples`). CI and
+  the run tools leave out every `<noTest>` example.
+- Client-shaped examples are the `GtLExample…` classes (`PLAN.md` §5 *Extension points*). They prove the extension
   points without client code.
 
 **The documents** are in `doc/` of the repository:
@@ -121,20 +122,25 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depend
   is the user's page, which the New session form can create from the default text; it is not part of `lepiter/`.
 
 **The tools** ([`tools/`](tools/), next to these documents). They name no personal path:
-- [`runall.st`](tools/runall.st): runs every non-live example of the baseline's packages (of `Gt4Llm-Workbench-Requirements` when it is loaded) in a protected fork and writes the total,
-  the wall time and one line per failure to `{{OUT}}` (section 6 *Make sure the code works*);
-- [`runlist.st`](tools/runlist.st): runs the examples listed in `{{LIST}}` (one `Class>selector` per line) and writes
-  one line each to `{{OUT}}`;
+- [`runall.st`](tools/runall.st): runs every example of the baseline's loaded packages but the live ones
+  (`<noTest>`) in a protected fork and writes the total, the wall time, the number of live examples left out and one
+  line per failure to `{{OUT}}` (section 6 *Make sure the code works*);
+- [`runlist.st`](tools/runlist.st): runs the examples listed in `{{LIST}}` (one `Class>>selector` per line,
+  `Class class>>selector` for the class side) and writes one line each to `{{OUT}}`, an ERROR line for a name that is
+  not there;
 - [`export.st`](tools/export.st): writes a Tonel export of the baseline's packages and the baseline (`Gt4Llm-Workbench-Requirements` when it is loaded, and the loaded packages named in `{{EXTRA}}`, which may be
   left out) into the new folder `{{DIR}}`;
 - [`build-workbench-image.st`](tools/build-workbench-image.st): builds a workbench image from an export (section 6 *Make sure
   the code works*).
-- [`refs.py`](tools/refs.py) and [`refs-check.st`](tools/refs-check.st): check that every method reference of the
-  documents resolves. `python3 -I doc/tools/refs.py <the folder of README.md> <file>` collects the `Class>>#selector`
-  references of README, `doc/*.md`, `requirements.ston` and the Lepiter pages, with the bare `` `#selector` `` items of
-  a list after one; it leaves out symbol values and the rows of `DECISIONS.md` on removed methods. `refs-check.st`
-  (`--var IN=<that file> --var OUT=<file>`) resolves them in an image with the code loaded, writes the unresolved ones
-  to `{{OUT}}` and answers their count: 0 after a docs change.
+- [`refs.py`](tools/refs.py) and [`refs-check.st`](tools/refs-check.st): check that the names of the documents
+  resolve. `python3 -I doc/tools/refs.py <the folder of README.md> <file>` collects from README, `doc/*.md`,
+  `requirements.ston` and the Lepiter pages (their texts and the code of their Pharo snippets) every
+  `Class>>#selector`, the bare `` `#selector` `` items of a list after one, every workbench class name, and every
+  keyword selector written alone between backticks; it leaves out symbol values. `refs-check.st`
+  (`--var IN=<that file> --var OUT=<file>`) resolves them in an image with the code loaded (a class exists, a method is
+  understood by its class, a keyword selector has an implementor), writes the unresolved ones to `{{OUT}}` and answers
+  `'checked N unresolved M'`: M is 0 after a docs change. A unary selector alone is not checked: it is as often a JSON
+  key or a value.
 
 `runall.st` and `export.st` read the packages from the loaded baseline and refuse without it; the build script loads
 every package of the export, which must hold the baseline.
@@ -148,12 +154,12 @@ of a GT installation, and `refs.py` with Python 3.
   of an image (a headless copy with its own HOME and its own MCP port);
 - a work folder for each larger change, in a place of your choice outside the repository. It holds the user's request
   verbatim, the plan of the change (section 3.1 *The plan*), the briefs, one folder per agent with its `journal.md`,
-  `report.md`, `changes.md` and `live.md` (section 10 *Working with sub-agents*), the diffs and review reports, one
+  `report.md`, `changes.md` and `live.md` (section 10 *Working with subagents*), the diffs and review reports, one
   Tonel export per finished chunk, and a progress log: one line per step, with times, costs and incidents.
 
 A new tool that later work needs goes into `tools/`, written without personal paths.
 
-**A workbench root** at run time is `~/gt/workbench` by default (`PLAN.md` §3.3 *The root folder*). The user's root is
+**A workbench root** at run time is `~/gt/workbench` by default (`PLAN.md` §3.3 *The files the images exchange*). The user's root is
 live data.
 
 ## 3. Keep the plan and the documentation current
@@ -166,11 +172,13 @@ live data.
     `DEC` entry);
   - names exactly as in the code (`Class`, `Class>>selector`), checked against the export with a script before you
     finish;
-  - the sections that the change touches: the object model (§4), the UI (§5), the extension points (§6), testing
-    (§7), the constraints learned (§8), the open points and limits (§9).
+  - the sections that the change touches: the concept map (§2), the architecture: packages, images and files (§3), a
+    rule that spans classes (§4), the extension points (§5), the constraints learned (§6), the open points and limits
+    (§7);
+  - no detail that a class comment or a page holds: link the class, the method or the page instead.
 - **Pending work** is marked in place with a hidden comment, `<!-- pending: what will change -->`. Remove the comment
   when the work lands.
-- **Open points.** What a chunk leaves undone, and what a review found but nobody fixed, goes into §9 *Open points and
+- **Open points.** What a chunk leaves undone, and what a review found but nobody fixed, goes into §7 *Open points and
   known limits* with one line each. Remove a line when it is fixed.
 - **Counts.** The first lines name the date of the code the plan describes and its class and example counts. Update
   them.
@@ -197,17 +205,18 @@ live data.
     run in order. The first comment line says what a snippet needs (`"Needs aWorkbench"`,
     `"Needs an enabled workbench"`, `"…; instead of the snippet above"`), or that it is not part of running the page
     (`"Only in the image meant to be the workbench image; not part of running the page"`: it enables the workbench or takes a
-    root's lease). A snippet without such a comment runs as written in any image that has the code.
+    root's lease). A snippet that changes nothing says so in that line (`"Needs aWorkbench; reads only"`). A snippet
+    without such a comment runs as written in any image that has the code.
   - The skill page's snippets declare their variables (`| aWorkbench |`), because an agent evaluates each one on its own
     through a gt-image MCP server.
 - **The reference** is one main page and four part pages, each of which starts with a link back to the main page. As one
   page it was too long to read in one scroll or to find a part in.
 - **The skill page**, "Agent Workbench: controlling work sessions (skill)":
-  - Its title is the default of the workbench setting `workbenchAgentSkillPages`. When the workbench tools are served, the
+  - Its title is the default of the workbench setting `workbenchAgentSkillPages`. When the workbench MCP tools are served, the
     workbench agent's folder gets the page as the Claude Code skill
     `.claude/skills/agent-workbench-controlling-work-sessions-skill/SKILL.md` (`GtLLepiterSkillPart`), and each page it
     links to as a file next to `SKILL.md`. A renamed page drops the workbench agent's skill unless the setting changes with
-    it; the workbench tools service's Agent folder view then shows a note.
+    it; the workbench MCP tools service's Agent folder view then shows a note.
   - After a compaction of the agent's context only the first 5,000 tokens of the skill stay, so its rules stay at the
     top of the page.
   - Every agent uses it only when the user asks for the workbench: the workbench agent, as the skill above (its rules file
@@ -215,12 +224,20 @@ live data.
     image, for example one attached through a gt-image MCP server, whose own instructions (its `CLAUDE.md`) name the
     page; the agent of a work session, through a `GtLLepiterSkillPart` for the page in its profile.
 - **Checks**, before an edit and again after it:
-  - every class and `Class>>#selector` a page names exists in the loaded code;
+  - every class and `Class>>#selector` a page names exists in the loaded code, and every message a Pharo snippet sends,
+    or an expression a text quotes between backquotes sends, has an implementor
+    (`GtLWorkbenchScriptingExamples>>#everyMessageTheWorkbenchPagesSendIsImplemented`, in the full run; a unary or
+    binary send quoted in a text is not checked, and any implementor counts). It reads the pages from the checkout of
+    the repository, else from a Lepiter database of the image: a copy for the full run gets the pages of its export as
+    a database;
   - the page's snippets run in order on a memory workbench, the way a reader runs the page, except those marked "not
     part of running the page", which their examples check on a memory workbench. The skill page's snippets also run one
     by one, as separate evaluations. A snippet that needs an enabled workbench, a running agent image or an agent runs
     on a memory workbench with the fakes, as `GtLWorkbenchScriptingExamples` does; the page keeps the text for the real
     case;
+  - every snippet of the scripting and skill pages marked "reads only" runs without an error on its own, against an
+    example work session (`GtLWorkbenchScriptingExamples>>#theSnippetsThatReadOnlyRunOnAWorkSession`), which catches a
+    message sent to the wrong object that the implementor check above lets pass;
   - each scripting snippet does what the `GtLWorkbenchScriptingExamples` example its section names checks; lines that
     only restore a setting are the page's own, and a snippet that changes a setting of a real workbench restores it;
   - no client name, no secret value and no tracking ids (of a plan, a review or a request) appear in a page.
@@ -235,7 +252,7 @@ live data.
 - a rule that later work must respect (for example "the agent image never writes `session.json`").
 
 **What does not count:** bug fixes, renames inside one class, layout tweaks, new examples, refactorings that keep the
-behaviour. They go into the list of changes of the work (an agent's `changes.md`, section 10 *Working with sub-agents*)
+behaviour. They go into the list of changes of the work (an agent's `changes.md`, section 10 *Working with subagents*)
 and the commit message.
 
 **The format of an entry** (as in `DECISIONS.md`):
@@ -243,22 +260,18 @@ and the commit message.
 ```
 ### DEC-nn Short statement of the decision
 
-- **When:** the date.
-- **Status:** how a later decision changed or narrowed it (only when one did).
-- **From:** the user (what was asked, in a few words), the design, or a live check.
-- **Decision:** what holds now, in a few bullets.
-- **Context:** what made the decision necessary.
-- **Reasoning:** the main alternatives and why they lost.
+- **Decision:** what holds, in a few sentences or bullets.
+- **Reason:** why, against the main alternative where that explains it.
 - **Consequences:** what follows for the code, the files, the user.
-- **In the code:** the classes and methods that carry it.
+- **In the code:** the classes and methods that carry it, and an example that shows it.
 ```
 
 - Number new entries after the last one, and add them to the index.
-- When a decision replaces an earlier one, rewrite the entry so that it says what holds now. Name the earlier choice
-  only where it explains the reason.
-- A question to the user goes with options and a recommendation. Record the answer in **From**, in words; a verbatim
-  quote stays in your work folder. When no answer comes, take the recommended default and say so in **From** (DEC-42 is
-  such a case).
+- An entry says what holds today. When a decision replaces an earlier one, change or remove the earlier entry; name
+  the earlier choice only where it explains the reason. No dates, no history of how it came about: that stays in your
+  work folder and the commit message.
+- A question to the user goes with options and a recommendation; a verbatim answer stays in your work folder. When no
+  answer comes, take the recommended default and say so in the reason.
 
 ## 5. Follow moldable development
 
@@ -269,16 +282,43 @@ session header).
 **Objects.**
 - A new concept is an object: a class with a comment, small methods, views and actions where they answer the user's
   questions.
-- Class comments say the intent first, then what the class does, in two to four sentences. They do not narrate the code.
+- A class comment's first sentence says what the object is, in more words than its name; then come its intent and
+  the rules a caller relies on, which its methods do not show. Keep it short (most are under 250 words): link the
+  methods and classes that hold the details (`{{gtMethod:...}}`) instead of retelling them, and leave history (what
+  the class was or was called) to DECISIONS. It stays true to the code, and its links resolve.
 - No method comments, except for a hidden assumption.
 - No `isKindOf:`; polymorphism instead. No swallowed errors: a failure becomes a state, a problem or a failed result
   that says why.
+- A problem of a work session goes to its one problems object (`GtLWorkSession>>#problems`, `GtLWorkSessionProblems`):
+  blocking when the work session cannot be used (Descriptor problem), a note when its state stays. An operation's
+  problems reach it as notes at the operation's end; never add a list of problems of its own to a work session or to
+  its facts.
 - An intention-revealing API: what the form does, a script can do with the same messages (`GtLWorkSessionRequest`).
+- One meaning per API name: a method and the MCP tool of the same name do the same, and one concept has one entry
+  (`GtLWorkSession>>#launch:` for every launch, `GtLWorkbench>>#change:to:` for every change of a setting).
+- Split an object when the part can be named in one sentence and a reader gains from finding, viewing and testing it
+  alone (`GtLWorkSessionProbeLedger`, `GtLWorkSessionDescriptorFile`, `GtLWorkbenchBeaconLog`, `GtLAcpTabs`); callers
+  then send to the part (`aWorkSession agent currentRun`, `aWorkSession imageController controlChannel`). The whole
+  keeps a one-line delegation only for a message of its documented scripting API, what the scripting and skill pages
+  and the workbench MCP tools send (`GtLWorkSession>>#lastAnswer`). A split that only forwards, or a part without state
+  of its own that calls back into the whole for every rule, is not made (DEC-90).
+- No test of an agent's or a format's name (`= #codex`): ask the agent kind, or the entry, what differs.
 
 **Views.**
 - Every `<gtView>` has a `question:` that says what it answers, and a priority that puts the important views first.
+- Every view, `<gtView>` and `<gtClassView>`, opens without an error on every object the examples answer, and its
+  rows, tree children, columns, texts, what a click sends and the announcers it updates on read without an error
+  (`GtLViewCheckExamples>>#everyViewOfTheWorkbenchOpensOnTheObjectsItsExamplesAnswer`). A view that reading cannot
+  see (a stencil, a painting) is rendered on every object; the others on the first object of each class. A view empty
+  on every object the fixtures give, and a class no fixture reaches, are listed there
+  (`GtLViewCheckExamples>>#viewsEmptyOnEveryFixture`, `GtLViewCheckExamples>>#classesNoFixtureReaches`). The lists are
+  exact, so the check fails when an entry is missing and when an entry is stale: give it an example that answers such
+  an object, in the state that fills the view, or take out the entry whose gap closed.
+- Before a release, render every view on every object too, in a fork (about a quarter of an hour):
+  `GtLViewCheckExamples new newCheck renderEverything; check; failures` answers no failure
+  (`GtLViewCheck>>#renderEverything`).
 - A view that opens something opens an object with its own views, never a dead string.
-- Answers that an agent reads (the workbench tools' summaries) have LLM data views (`<gtLlmDataView>`).
+- Answers that an agent reads (the workbench MCP tools' summaries) have LLM data views (`<gtLlmDataView>`).
 
 **Examples.**
 - Every change of behaviour gets an example (`<gtExample>`) at the user's level: it builds a workbench with fakes, does
@@ -303,24 +343,57 @@ plan, a spec) and read their views. Many defects were found by looking at a view
   again and compare.
 
 **The full run.**
-- Run every non-live example of the workbench packages with `tools/runall.st` (`--var OUT=<absolute file>`). It runs in a
-  protected fork, writes the total, the wall time and one line per failure, and refuses to start while another run is in
+- Run every example of the workbench packages but the live ones with `tools/runall.st` (`--var OUT=<absolute file>`).
+  It runs in a protected fork, writes the total, the wall time and one line per failure, and refuses to start while another run is in
   progress or when the folder of OUT does not exist. Poll the file. `runlist.st` runs a list, read before it forks.
   Their handlers write to `Transcript`, never to the file the block writes (the fork rule, section 8 *Work safely*).
 - Run it **alone, on a quiet image**: no other agent compiling or running examples in that image. Timing examples fail
   under load. When one fails, rerun it alone and report both runs.
-- About 373 s for the 1935 non-live examples of the baseline's packages (1922 of the examples packages of the `Core`
-  packages, 13 of `Gt4Llm-Workbench-Requirements-Examples`). A run that got much slower is a finding: find out why.
+- About 434 s for the 2064 non-live examples of the baseline's packages (2049 of the examples packages of the `Core`
+  packages, 15 of `Gt4Llm-Workbench-Requirements-Examples`). A run that got much slower is a finding: find out why.
 - Keep every existing example green. Change an example only when the behaviour it pins changes on purpose, and list it
   in `changes.md`.
 - Compare with a baseline from before the change, so existing failures are not counted as new.
+
+**Waits.** The end of an operation is its promise (`GtLOperation>>#endPromise`, DEC-83), settled once
+(`GtLOperation>>#isEndSettled`).
+- React to an end with `whenEnded:`. In the UI, show that the operation runs, then its outcome from the block, passed
+  back to the UI process (`enqueueTask:`), as the Settings view does (`GtLSettingEditorElement>>#showEndOf:`). A call
+  the UI makes answers the operation at once and never waits for it; a script that may run in the UI process (a
+  Lepiter snippet) forks a process of its own to wait, or asks a call that answers at once there
+  (`GtLWorkbench>>#changeSettingAt:to:`).
+- Block on an end only in a process of your own, never the UI process: `waitWithin:` for one operation, the
+  environment's one timed wait for several (`GtLOperationEnvironment>>#waitForTheEndsOf:within:`), and a step's
+  `GtLStepContext>>#waitFor:until:timeout:` with that condition, which is traced and stops on a cancel. Each is a
+  condition, every end settled, that the environment's poller polls, so an example's fake poller takes no time. An example waits
+  for an end with its fixture `GtLOperationExampleFixtures>>#waitForTheEndOf:`.
+- A wait for something else than an end (a state, a file, a name) is a condition too: `waitUntil:timeout:` of the
+  environment's poller, bounded by a setting.
+
+**Processes and background work.** One scheduler per operation environment decides where work runs
+(`GtLOperationScheduler`: `GtLInlineScheduler` in the caller, `GtLForkingScheduler` in a process of its own). Both
+run an operation through `GtLOperationScheduler>>#run:`, so an error that escapes its run ends it failed with that
+error; a scheduler of an example does the same.
+- Never fork in the workbench or the core: background work that ends with a value is a promise of the scheduler
+  (`GtLOperationScheduler>>#promiseOf:named:`; in the workbench `GtLWorkbench>>#inBackground:named:noting:then:`, whose errors
+  are monitor errors). React with `then:`; a `then:` block that fails rejects the promise its `then:` answered, so chain
+  `then:otherwise:` where its failure must be told. Work that must have a process (a probe the monitor stops) asks
+  `backgroundProcessFor:named:`. Operations, their steps and the monitor's probes keep their own processes.
+- An example says which scheduler it uses: the inline one by default; `scheduler: GtLForkingScheduler new` for real
+  processes; `GtLSteppedScheduler` to hold operations and background work pending and run them one by one; the
+  recording, deferring and error-recording schedulers of the examples for the rest.
+- A process an action starts is owned through its step (`own:`, `own:leaving:`), never kept elsewhere: its operation's
+  `GtLOwnedProcesses` TERMs it at a cancel, its undo stops it, the end stops what is left, and a commit point hands it
+  over.
+- Follow the events of operations by subscribing to the environment (`GtLOperationEnvironment>>#subscribe:`), not by
+  wrapping the operation; a subscriber runs in the process that appended the event and must not block.
 
 **Other operating systems.** There is no Linux or Windows machine on CI. A change to the operating system calls runs
 its scenario on `GtLFakeHost on:` each of `GtLHost macOS`, `linux` and `windows`: each renders the intent as its own
 command, and Windows refuses with its text. Linux's processes come from an in-memory `/proc`. A change to a lifecycle
 operation runs on the host matrix too (`GtLWorkbenchHostMatrixExamples`: Create, Stop, Refresh and Delete on the macOS
 and Linux fakes, refused on Windows); add the operation there when it asks the host for something new. What needs a real
-machine is listed in `PLAN.md` section 4.16; check it there before calling a system built.
+machine is listed in `PLAN.md` sections 6 and 7; check it there before calling a system built.
 
 **UI.**
 - Check every new or changed element **as GT hosts it**: in an inspector or pager, in a world, through a scripter
@@ -333,18 +406,17 @@ machine is listed in `PLAN.md` section 4.16; check it there before calling a sys
 **Live checks.** Fakes cannot prove what the outside does (Claude Code or Codex flags, the ACP adapters, a real GT
 release).
 - Keep them tiny: one session, the prompt "Reply with the word READY and nothing else." or one MCP tool call.
-- Use a throw-away root (`GtLWorkbench root: … environment: …`) with its own port range, a throw-away Claude folder
+- Use a throw-away root (`GtLWorkbench root: … system: …`) with its own port range, a throw-away Claude folder
   (typed for the request, or the root's `claudeFolder`; never Claude's default `~/.claude`, which a request without a
   folder uses) or Codex home (or the user's, only when the user agreed, with a backup), the cached release zip
   instead of a new download.
 - Stop everything you started, delete the sessions with their agent folders, and record PIDs in `live.md`.
-- A new fact about Claude Code, Codex, an adapter, GT or macOS goes into `PLAN.md` §8 *Known constraints and upstream
+- A new fact about Claude Code, Codex, an adapter, GT or macOS goes into `PLAN.md` §6 *Known constraints and upstream
   facts* with the version checked.
 
 **Working on the second agent (Codex), or on any agent other than the one you are.** Develop it with the agent you work
-with, and use the other agent only to check what fakes cannot prove (the user asked that as little of the work on Codex
-as possible be done with Codex). The Codex support was built with Claude Code, and Codex ran only in one live check of a
-handful of tiny prompts. Its way:
+with, and use the other agent only to check what fakes cannot prove: as little of the work on an agent as possible is
+done with that agent, a handful of tiny prompts in one live check. Its way:
 1. **Read before running.** The agent's documentation, its `--help`, and its binary (`strings` finds config keys,
    folder names and values, such as `.agents/skills` or the values of `default_tools_approval_mode`). Write what you
    expect into the brief of the live check.
@@ -358,7 +430,7 @@ handful of tiny prompts. Its way:
    only for throw-away agent folders under your own workbench root, and remove them after; check that the file equals
    the backup apart from what the agent itself added (Codex adds `[tui.…]` tables). Read only file names and the records
    you need of the home, never `auth.json`.
-5. **Write each finding down with its version** (`live.md`, then `PLAN.md` §8 *Known constraints and upstream facts*),
+5. **Write each finding down with its version** (`live.md`, then `PLAN.md` §6 *Known constraints and upstream facts*),
    and turn each into a change with an example on the fakes: what the live check found must stay proven on CI without
    the agent.
 6. Stop what you started (the agent's processes, its adapter, the agent images), delete the throw-away sessions and
@@ -369,18 +441,18 @@ handful of tiny prompts. Its way:
 `MCMultiPackageLoader`, add the Lepiter database `lepiter/` of a checkout with `GTL_WORKBENCH_LEPITER`, run the examples, enable the workbench from the next start with `GtLWorkbenchActivation enableAtNextStart`, save; run it with `--interactive`, or the saved image opens with no window). Never
 rebuild the image the user has open. The build runs every example on the GT release the workbench image will run on: read its
 failing examples (the lines `example failed …`) before calling the work done, since the development copy may have an older GT whose packages the code
-also calls (once, gt4llm's Codex session store had changed in the GT release of the build, and only the build showed it). A user who loads
-a new export into a running workbench image instead loads it while no operation runs, and reopens the open workbench tools after
+also calls, and only the build shows a change there. A user who loads
+a new export into a running workbench image instead loads it while no operation runs, and reopens an open Workbench tool after
 loading (section 7.7 *Loading into a running workbench image*).
 
 ## 7. Backwards compatibility and migrations
 
 The workbench is meant to be loadable into GT, off by default, and GT may load it one day (DEC-43, DEC-58). Users keep one workbench image for a long time and download newer releases as agent
 images. So three things meet versions other than yours: **files** on disk, **agent images** with older or newer
-workbench code, and **workbench images** that are older or newer than the root they open. Until the first release the
-workbench reads only the files it writes (an older `session.json` is refused with "recreate the work session", the
-settings migrate from format 1 and 2), and agent images run workbench code at code version 5 or above, or are refused under Keep
-its own code.
+workbench code, and **workbench images** that are older or newer than the root they open. Until the first release every format is 1
+and nothing older is read (DEC-81): a file of a higher version is read-only, as "written by a newer or an unreleased
+workbench". The code version is no format: it only grows, and it is 7; agent images run workbench code of code
+version 7 or above, or are refused under Keep its own code.
 
 ### 7.1 Ask these questions for every change
 
@@ -399,12 +471,39 @@ Every versioned JSON file declares a `GtLFileFormat` on its class side with `<gt
 
 | Kind | Files | A newer file is |
 |---|---|---|
-| durable | `session.json`, `settings.json`, `categories.json`, the trash marker, `sent.json`, `.gtl-workbench.json`, `.gtl-image-configuration.json` | read, not written over unless it declares `compatibleFormat` |
-| record | baselines, apply reports, `agent-<port>.json`, the ACP request, each line of a journal (`GtLJournal class>>#lineFormat`) | left out by its readers, with a problem; a journal line that cannot be read is a problem of the reading, and the lines after it are kept |
-| lenient | `startup-status.json`, hook records | read leniently, with a problem |
+| durable | `session.json`, `settings.json`, `categories.json`, the trash marker (`trash-entry.json`), `sent.json`, `.gtl-workbench.json`, `.gtl-image-configuration.json` | read, never written over |
+| record | baselines, apply reports, `agent-<port>.json`, the ACP request, the folder marker (`.folder-marker.json`), the watchdog's `interrupt-request.json` and `interrupt-report.json`, each line of a journal (`GtLJournal class>>#lineFormat`) | left out by its readers, with a problem; a journal line that cannot be read is a problem of the reading, and the lines after it are kept |
+| lenient | `startup-status.json`, hook records, the watchdog's `pulse.json` | read leniently, with a problem |
+
+Every JSON text the workbench writes or reads is `GtLCanonicalJson`'s (DEC-85). Direct uses of STON and NeoJSON are
+left only where no file is written:
+- the values the control channel carries between the two images as STON text: the ACP driver's answers and requests
+  (`GtLAcpSessionDriver>>#stateOf:`, `#startFromSton:`, `#answerQuestion:with:of:`, `#openToolsInMarkedWorldWithin:`,
+  its Sessions view), read by `GtLAcpRunMode>>#livenessOf:in:`, `#polledStateOf:in:`, `#openTabOf:in:step:`,
+  `#pendingRequestsFrom:of:then:`, `#startExpressionOf:`, `GtLAcpSessionProperties>>#propertiesAfter:`,
+  `GtLImageToolCall>>#facts` and `GtLQuestionAnswer>>#driverSource`: the text of one evaluation, never kept;
+- the sources an agent image evaluates, which must not depend on the workbench's classes being loaded or current
+  there: the plain-value wrapper (`GtLWorkSessionImageController class>>#plainValueSourceOf:`, STONJSON) and the
+  startup script's failure handler (`GtLStartupScript>>#failureHandlerTemplate`, NeoJSON);
+- the requirements catalog of the docs (`GtLRequirementCatalog>>#readFrom:`, `doc/requirements.ston`), a STON file
+  people edit.
+
+Four of them show no problem for a newer file, since nobody acts on it: the folder marker of a newer format leaves its
+folder unmarked (`GtLFolderMarker class>>#in:on:`), the watchdog's `interrupt-report.json` is left out
+(`GtLInterruptedProcess class>>#readFromDirectory:`), its `interrupt-request.json` is deleted unanswered, and so is
+one that cannot be read, which the next pulse notes (`GtLImageWatchdog>>#answerInterruptRequest`), and its
+`pulse.json` is read leniently (`GtLImagePulse class>>#readFromDirectory:`).
 
 Beacon files (`logs/beacon-*.jsonl`) are JSON lines in GT's Beacon format, read leniently line by line
-(`GtLBeaconLogReader`): no version, and the workbench never deletes one.
+(`GtLBeaconLogReader`): no version, and the workbench never deletes one. Locks, process, exit and part files and the
+agents' own configuration files (`mcp-<launchId>.json`, `.mcp.json`, `.claude/*`) have no format either: they are no
+JSON, or they are another program's files, which the workbench writes key by key (DEC-21).
+
+Every JSON text is written through `GtLCanonicalJson` (DEC-85): sorted keys, symbols as strings, tabs for files,
+one line for a journal line. Do not write JSON with `STONJSON` or `NeoJSONWriter` directly, and do not read a
+file as if its keys came in an order: compare values, or their canonical text. The only direct uses are those listed
+above, and the lines of Claude's transcripts. A file of another program keeps the order it was read in
+(`writeInGivenOrder:toFile:`).
 
 What to do, by kind of change:
 
@@ -412,15 +511,17 @@ What to do, by kind of change:
 |---|---|
 | A new key with a default | Additive. No version change. Readers that keep unknown keys preserve it. Read it with its default when absent |
 | A change that a reader of the old version (which keeps unknown keys) would misread, or leave inconsistent when it writes the file back | Raise the version. Older readers then leave the file read-only |
-| A new version whose changes older readers may still safely write over | Raise the version and set `compatibleVersion:` to the oldest such version. The file then says `compatibleFormat` |
-| A key renamed, moved, split or given another meaning | Raise the version by one and add a migration step (`GtLFormatMigration`, or `GtLBlockFormatMigration` for a few lines) from the old version. The model reads the current shape only |
+| A key renamed, moved, split or given another meaning | Until the first release: change it in place, the version stays 1 (DEC-81). After it: raise the version by one and add, in the same commit, the reading of the older version. The model reads the current shape only |
 | A new file | Declare its format at version 1 with the right kind, through `GtLJsonFile` for durable files |
 
-- Steps work on plain dictionaries, never on model objects.
-- Before the first write of an older durable file, `GtLJsonFile` copies it once into
-  `backups/format-migration-<stamp>/`. Do not bypass `GtLJsonFile`.
-- Every migration step gets an example on a fixture of the old shape, read and written back.
-- The comment of `GtLFileFormat class>>named:version:migrations:` is the short version of this table.
+- Durable files are written through `GtLJsonFile` only, which never writes over a newer file. Do not bypass it.
+- Nothing marks a root. A root another workbench version wrote is told by its `settings.json` alone: a newer one is
+  the workbench's one problem (`GtLWorkbench>>#rootProblem`), which refuses Create and every change of a setting or a
+  category; everything else is decided file by file (DEC-81). Do not add a file that a root must keep to stay
+  writable: a root this workbench writes must never refuse itself.
+- The reading of an older version, once there is one, works on plain dictionaries, never on model objects, and gets an
+  example on a fixture of the old shape, read and written back.
+- The comment of `GtLFileFormat class>>named:version:` is the short version of this table.
 
 ### 7.3 Persisted strategies: types, not class names
 
@@ -430,8 +531,8 @@ class (`jsonType`).
 | Change | What to do |
 |---|---|
 | Rename a class | Nothing. The type stays |
-| Rename a type | Until the first release, rename it and let earlier records read unresolved (DEC-79); after it, keep the old name in `jsonTypeAliases` (a format change that refuses or migrates older files may drop it, DEC-74) |
-| Change the record's shape | Raise `jsonTypeVersion` and add a step to `jsonTypeMigrations` (the record carries `typeVersion`). A key that moves to another object needs a step of the file's format instead |
+| Rename a type | Until the first release, rename it and let earlier records read unresolved (DEC-79, DEC-81); after it, a rename is a format change of the files that hold the record |
+| Change the record's shape | Until the first release, change it in place (`jsonTypeVersion` stays 1). After it, raise `jsonTypeVersion` and read the older version in the same commit (the record carries `typeVersion`); a newer record reads unresolved |
 | A new persisted class | Declare its own `jsonType` in its role. A client uses `vendor.name` |
 
 - A record that no class reads stays verbatim as a `GtLUnresolvedRecord` (an action as a `GtLUnresolvedAction` over
@@ -441,7 +542,7 @@ class (`jsonType`).
 
 ### 7.4 The agent image: code version and image contract
 
-- **`GtLStartupRun class>>codeVersion`** is the version of the code of the agent-image packages (`Gt4Llm-Host`, `Gt4Llm-Operations`,
+- **`GtLAgentImageStartup class>>codeVersion`** is the version of the code of the agent-image packages (`Gt4Llm-Host`, `Gt4Llm-Operations`,
   `Gt4Llm-Workbench-AgentImage`), as the image sees it: the descriptor
   it reads, the status and files it writes, the sources the workbench image evaluates through the channel. Raise it by one
   when one of those changes (DEC-28).
@@ -450,12 +551,14 @@ class (`jsonType`).
     code version is older or missing, or is the same version loaded from a workbench image with another digest
     (`GtLNewerCodePolicy>>#undecidedOutcomeFor:`). The image's own code is never replaced by a lower version, nor by
     the same version of the same digest: no downgrade.
-  - `GtLOwnCodePolicy` (Keep its own code) needs code version 5 or above (`oldestOwnCodeVersion`). Its refusal text is
-    built in the image from plain code (`GtLCodePolicy>>#refusalTextSource`), so both sides say the same.
-  - Code version 5 reads the start time of a process in UTC (`GtLPosixProcesses>>#inTheReadingLocale:`). Code of
-    version 4 writes its image's identity in local time, which the workbench image never matches: the start would wait
-    for a ready status that never names its process. A change of how an identity reads is a change of the status the
-    image writes, so it raises the code version and the oldest own code version together.
+  - `GtLOwnCodePolicy` (Keep its own code) needs code version 7 or above (`oldestOwnCodeVersion`); code that names no
+    code version counts as 0. Its refusal text is built in the image from plain code (`GtLCodePolicy>>#refusalTextSource`), so both
+    sides say the same.
+  - The code version and the oldest own code version are 7 (DEC-81, DEC-89). Code versions 1 to 5 are the code from before
+    the formats started again at 1 and 6 the code whose startup class had another name, which no code policy keeps
+    (`GtLCodePolicyExamples>>#codeOfTheVersionsBeforeSevenIsNeverKept`). A change of what the image writes that older
+    readers would misread (how an identity reads, say) raises the code version and the oldest own code version
+    together; the code version is never lowered or started again.
   - So a change that the workbench image relies on in the image, but that keeps the code version, does not reach images that
     already carry the workbench.
 - **`GtLImageContract`** names the formats of the files each side writes for the other, plus the code version (DEC-35).
@@ -463,12 +566,24 @@ class (`jsonType`).
   only additively.
 - **Sources evaluated through the channel** run in images started by older code too, for example running images that a
   restarted workbench image adopts.
+  - A message the workbench image sends to an object of the agent image is a class-side method of the class that
+    answers it, in its protocol `remote`, built from a literal selector with `GtLRemoteSource class>>#to:send:with:`
+    (`GtLAcpSessionDriver class>>#stateOfSource:`), whose receiver is source text or an expression and whose arguments
+    are literals or expressions (`GtLRemoteSource class>>#expression:`); never concatenate a selector or write a source
+    in the method that sends it. `GtLRemoteSourceExamples` fails on a global or a selector that only Gt4Llm-Workbench
+    or an example package has (any implementor counts, so a message sent to the wrong object is not caught: run the
+    source in a copy), and on a source an evaluation gets from anything but a remote method, as far as it can follow it: not through
+    `perform:`, a slot, a parameter that no method passes, or a literal sent a message such as `value` whose
+    implementors answer a slot (a guard for the shapes the code uses, not a proof).
   - Use clean blocks with literals only.
-  - Look classes up by name so a missing class is a failed result, not an error.
+  - Send to the classes the agent image's code version has (the code policy refuses an image without them); a source
+    that must answer in an image that may lack a class asks by name (`GtLAcpSessionDriver class>>#hasClassesNamedSource:`,
+    `GtLWorldMarking class>>#markingSource:title:tint:`), so a missing class is an answer, not an error.
   - Remember that PharoLink remote errors are notifications: `on: Error` alone does not catch them
     (`GtLControlChannel` turns them into failed results).
-  - A new source must not assume a selector that older agent-image code lacks (every agent image runs code version 5 or above, DEC-28), unless the code version gates it.
-  - This went wrong once: re-marking the worlds of adopted older images opened five debuggers in the user's workbench image.
+  - A new source must not assume a selector that older agent-image code lacks (every agent image runs code version 7 or above, DEC-28, DEC-81), unless the code version gates it.
+  - Otherwise a source sent to adopted older images (re-marking their worlds, say) opens debuggers in the user's
+    workbench image.
 - **The load decision** (`loadDecisionSourceWithDigest:`) and the refusal text (`refusalTextSource`) run in `startup.st`
   before any workbench code. They are plain code: the decision answers `#load`, `#keep` or `#refuse`. Keep them free of
   workbench classes.
@@ -479,11 +594,10 @@ class (`jsonType`).
   Operations and the agent-image package), and everything `startup.st` runs, uses only APIs that release has.
 - Check it live once per chunk that changes the agent-image packages: load the export into a v1.1.721 agent image and
   start one session.
-- Agent-image *code* below code version 5 is refused under Keep its own code; the other two choices load the
-  workbench image's code over it.
+- Agent-image *code* below code version 7, or that names no code version, is refused under Keep its own code; the
+  other two choices load the workbench image's code over it.
 - Load the agent-image packages (Host, Operations and the agent-image package) with one `MCMultiPackageLoader`, so
-  classes that moved between the packages never end half-moved. A former package the image has
-  (`Gt4Llm-Workbench-Session`) gets an empty snapshot in the same loader. Then drop the pragmas of the classes the
+  classes that moved between the packages never end half-moved. Then drop the pragmas of the classes the
   load made obsolete (section 7.7), when `Pragma` has `pragmaCache`: under Take the workbench image's code, an agent
   image loads over its older workbench code whenever the digest changed. `startup.st` does both
   (`GtLStartupScript>>#template`).
@@ -494,21 +608,22 @@ class (`jsonType`).
 
 ### 7.6 When compatibility may break on purpose
 
-- **Before the first release**, data existed only on development machines. The user then decided to reset every format
-  to version 1 and drop the older readers and steps (DEC-13). The mechanism stayed.
+- **Before the first release**, data exists only on development machines. Every format and type version is 1
+  (the code version is 7 and only grows), and a change of them happens in place, with no reading of the older shape (DEC-81): a root written
+  before is read-only, and the user chooses a new one.
 - **After the release**, a break is the user's decision, never an agent's. Present it with what an older workbench image, an
-  older agent image and an existing root would do, and how a user goes back (the backups).
+  older agent image and an existing root would do, and how a user goes back.
 - Record the decision as a `DEC` entry. Raise the versions (format, `typeVersion`, code version) so that old readers
-  refuse instead of misreading. Update `PLAN.md` §4.13 *Files and formats* and §4.15 *Agent image code and the image contract*.
+  refuse instead of misreading. Update `PLAN.md` §3.3 *The files the images exchange* and the comments of
+  `GtLFileFormat` and `GtLImageContract`.
 - When in doubt, keep it additive.
 
 ### 7.7 Loading into a running workbench image
 
 - New code reaches a running workbench image in one of two ways: a Tonel export loaded with one `MCMultiPackageLoader` (section
   7.5), or the baseline loaded with Metacello from a checkout (the README's expression for a local clone).
-- A former package present in the image (`Gt4Llm-Workbench-Session`, before the agent image rename) gets an empty
-  snapshot (`MCSnapshot empty`) in the same `MCMultiPackageLoader`, so its classes and methods go in that load. A
-  Metacello load never removes a package that left the baseline, so such an upgrade is the Tonel load.
+- A Metacello load never removes a package that left the baseline; a Tonel load with an empty snapshot
+  (`MCSnapshot empty`) of that package in the same `MCMultiPackageLoader` does.
 - After a Tonel load over loaded packages, drop the pragmas of the classes the load made obsolete from
   `Pragma pragmaCache` (each value, the pragmas whose `methodClass instanceSide isObsolete`), as
   `tools/build-workbench-image.st` and an agent image's `startup.st` do. Otherwise the lists collected from pragmas
@@ -526,20 +641,17 @@ class (`jsonType`).
 - Either way the rules below hold.
 - A running workbench image holds objects made by the earlier code: the workbench, its work sessions and operations, the
   draft request, the enablement. After a load, the slots that the new code added to them are nil.
-- So every new slot of such an object reads nil safely, with the earlier behaviour as its meaning (a lazy reader, or
-  nil checked where it is read). An example builds an object of the earlier shape, its new slots nil, and uses it as
-  the user would: a wait, a list row, the conversation Spotter, the form.
-- Until the first release a removed or renamed message keeps no forwarder and no alias: change its senders, the
-  examples and the pages with it (DEC-79).
+- Until the first release the code does not read such nil slots safely (DEC-81): a new slot is set when its object is
+  made, and no example builds an object of an earlier shape. A removed or renamed message keeps no forwarder and no
+  alias: change its senders, the examples and the pages with it (DEC-79).
 - The objects a running workbench image holds keep their old slots after a load, so after loading a new version into a
   workbench image that runs work sessions, restart the workbench image. A load into an image whose workbench is disabled
   needs nothing, also when it was enabled before: a disabled workbench holds nothing that is not on disk, and enabling
   it reads again its settings, its work sessions with their conversations and journals, and its journal
-  (`GtLWorkbench>>#forgetWhatWasReadFromDisk`). Elements a saved world keeps across the load (the home card, an open work session tool) do
-  not fail on the next announcements: one subscribed with a selector the elements no longer use stops following
-  (`TGtLUpdatesOnAnnouncements>>#onWorkSessionChanged:`), and one without a slot the load added gets it lazily.
-- Load while no operation runs, and reopen the open workbench tools after loading (`PLAN.md` §3.4 *One workbench image per root,
-  activation*).
+  (`GtLWorkbench>>#forgetWhatWasReadFromDisk`). Elements a saved world keeps across the load (the Start card, an open
+  work session tool) are not brought to the new code: close and open them again.
+- Load while no operation runs, and reopen an open Workbench tool after loading (`PLAN.md` §3.4 *Activation and the
+  root*).
 
 ## 8. Work safely
 
@@ -550,19 +662,19 @@ class (`jsonType`).
 - Never save a copy, never stop or restart its MCP server.
 - Never run `GtLWorkbench default`, `GtLWorkbenchActivation startUp:`, `GtLWorkbenchActivation enable` or
   `GtLWorkbenchActivation initialize` in a copy, and never activate its own workbench: a copy would take the lease of
-  the user's root. Build your own workbench with `GtLWorkbench root: … environment: …`, or run a script on a memory
+  the user's root. Build your own workbench with `GtLWorkbench root: … system: …`, or run a script on a memory
   workbench as `GtLWorkbenchScriptingExamples` does.
 - **Protect every forked block.** An unhandled error, a halt or a debugger in a fork quits a headless image and loses
-  all unexported work. This happened three times. Every forked block handles `Error` and writes its outcome to a file.
+  all unexported work. Every forked block handles `Error` and writes its outcome to a file.
 - **The fork rule.** A fork writes to absolute paths only, and its `on: Error` handler never does what can fail the same
   way as the block. If the block writes a file, the handler writes to a `/tmp` file created before forking, or to
-  `Transcript`. If the block sends a message to a holder, the handler does not send the same message. A copy quit once
-  because a fork wrote to a relative path and its handler wrote to the same missing path, and once because a handler
-  sent `value:` to a `ValueHolder`, which GT's `ValueHolder` does not understand, like its block did. When you run code
+  `Transcript`. If the block sends a message to a holder, the handler does not send the same message: a fork that
+  writes to a missing relative path with a handler that writes there too, or a handler that sends `value:` to a
+  `ValueHolder` (which GT's `ValueHolder` does not understand) as its block did, quits the image. When you run code
   that someone else wrote (a documentation snippet, a reviewer's script), wrap each of its forks in a handler of your own.
-- **Parse a hand-written probe before running it, and fork only through one protected wrapper.** A third quit came from a
-  probe whose misplaced bracket turned `… on: Error do: …` into part of another message, so its fork ran with no handler.
-  Have the image parse the code first (without running it) and check that every `fork` sits inside an `on: Error do:`,
+- **Parse a hand-written probe before running it, and fork only through one protected wrapper.** A misplaced bracket
+  can turn `… on: Error do: …` into part of another message, so that the fork runs with no handler. Have the image
+  parse the code first (without running it) and check that every `fork` sits inside an `on: Error do:`,
   then send it.
 - Work that takes over a minute: fork it, write progress to a file, poll the file.
 - No full garbage collections. No `allInstances` scans in loops.
@@ -575,16 +687,16 @@ class (`jsonType`).
 1. Find the cause in the copy's `PharoDebug.log` (the last unhandled error and its stack) and in its startup log.
 2. Restart the copy headless, with its own HOME and its MCP port, and load nothing at startup.
 3. Load the last export with one `MCMultiPackageLoader` (all the workbench packages and the baseline
-   `BaselineOfGt4LlmWorkbench` from their Tonel folders, and an empty snapshot of the former package `Gt4Llm-Workbench-Session` when the image has it), drop the obsolete classes'
+   `BaselineOfGt4LlmWorkbench` from their Tonel folders), drop the obsolete classes'
    pragmas (section 7.7), and check that a new export of the loaded code equals it.
 4. Check the copy's own workbench: disabled (`GtLWorkbenchActivation isEnabled` is false), no activation running, the
-   startup handler not registered. An older version of the code on disk may have activated it in the copy's home at
-   the restart: disable it there, never in the user's root.
+   startup handler doing nothing. Code on disk may have activated it in the copy's home at the restart: disable it
+   there, never in the user's root.
 5. Run the full example run alone and compare the count with the export's.
 6. Replay the unexported work from the source files you kept (one file of method sources per batch, so a replay is one
    compile per batch), then run its examples again.
 7. Write the incident and its cause into the progress log of your work folder, and add a rule to the agents' common
-   brief (section 10 *Working with sub-agents*) if a rule would have prevented it.
+   brief (section 10 *Working with subagents*) if a rule would have prevented it.
 
 **The user's data.**
 - The user's root (`~/gt/workbench`) is live. Never write there, never read its transcripts or values, never signal its
@@ -613,9 +725,9 @@ class (`jsonType`).
 - Material meant for a client's agent (a handoff) stays outside the repository material, and only there may it name
   the client.
 
-## 10. Working with sub-agents
+## 10. Working with subagents
 
-Larger work was done by an orchestrating agent and sub-agents, each with one image copy. This is how.
+Larger work is done by an orchestrating agent and subagents, each with one image copy. This is how.
 
 **Plan first.**
 - For a large or unclear task, refine the plan by implementing it: two independent implementations, a review of each, a
@@ -674,10 +786,27 @@ Each list adds to sections 5–7, which always apply.
 - [ ] Rendered as GT hosts it (inspector, pager, world, the Start card in GT's home), exported to a PNG, looked at.
 - [ ] Refused actions are disabled with a few words why. Allowed ones offer their plan (Run, Run and inspect, Inspect
       plan), and kinds that lose work show it first.
-- [ ] Status colours stay reserved (`GtLGlanceStatus`). Session colours do not take them.
-- [ ] Views update live from the monitor's announcements (`updateWhen: GtLWorkSessionChanged`), not by polling.
+- [ ] Status colours stay reserved (`GtLStatusBadge`). Session colours do not take them.
+- [ ] Views update live from the monitor's announcements (`updateWhen: GtLWorkSessionChanged`), not by polling. An
+      element that follows an announcer holds a `GtLAnnouncementUpdater` (Brick's `BrElementUpdater`) with the
+      selector it updates by and follows with `follow:on:`, so at most one update waits and a hidden element updates
+      once shown; a part that costs much to build gets an updater of its own, on the announcements that change it.
+- [ ] A part of the New session form is a field, a subclass of `GtLRequestFieldElement`: built with its builders,
+      refreshed by `refreshFor:`, summed up by `summaryIn:`, editing the request only through its messages; a new
+      section is a `GtLFormSection` in the form's one list (an agent's sections come from its kind). Captions, hints,
+      notes, grey labels and the grey of a text grey only in part take their looks from `GtLTextStyles`
+      (`hintColor`, `detailColor`), never a colour or size of their own, also when a helper picks the colour; only a
+      background, a border, a chart's bar or a state's colour is the element's own.
+- [ ] An element that shows a model holds the model, not its parts: a page of its own (the Requests page) is a model
+      with its views (`GtLPendingAgentRequests`) and an element that follows it.
+- [ ] Nothing in the UI process waits for an operation: it shows the operation's end with `whenEnded:` (section 6,
+      *Waits*). A destructive or lossy plan is submitted with the digest of the plan shown, never confirmed by the code.
+- [ ] An update or a view, which repeats, reads no file in the UI process (`GtLUiProcess class>>#isTheActiveProcess`):
+      it shows what a check outside it read last, and that check announces a change. A person's submit (Create, a
+      menu's Run) is one action and admits in place, reading the lease and the journal, so its refusal shows at once.
 - [ ] Saved worlds: an element that holds the workbench rebinds on `GtLWorkbenchActivated`.
-- [ ] `PLAN.md` §5 *The user interface* updated. A `DEC` entry only for a change of direction (DEC-41).
+- [ ] The page "Agent Workbench: enabling, UI, extensions and testing (reference)" updated; `PLAN.md` only when a
+      concept or a rule changes. A `DEC` entry only for a change of direction (DEC-41).
 
 ### A startup, activation or background change
 
@@ -689,33 +818,33 @@ Each list adds to sections 5–7, which always apply.
       (`useEnablement:during:`).
 - [ ] A disabled workbench refuses with the reason (`readOnlyReason`), and open tools are told
       (`GtLWorkbenchDeactivated`, `GtLWorkbenchDeactivationLifted`).
-- [ ] An image that an earlier version enabled keeps working after the load (`migrateAnEarlierVersion`).
-- [ ] Nothing long runs in the UI process: the Coder toggle enables and disables in a protected background process.
-- [ ] New slots of objects a running workbench image holds read nil safely (section 7.7 *Loading into a running workbench image*).
-- [ ] `PLAN.md` §3.4 *One workbench image per root, activation* updated.
+- [ ] Nothing long runs in the UI process: the Coder toggle enables and disables as background work of the workbench's scheduler (`GtLWorkbenchEnablement>>#inBackground:named:then:`).
+- [ ] New slots are set when their object is made; no nil-tolerant reader for objects of an earlier load (section 7.7 *Loading into a running workbench image*).
+- [ ] `PLAN.md` §3.4 *Activation and the root* updated.
 - [ ] A change of the agent image's startup: a new startup step is an action that `GtLStartupPlanner` plans from its
       record (a `GtLStartupAction` subclass with its own `jsonType`), its row of `startup-status.json` comes from the
       operation's events through `GtLStartupStatusWriter`, the duties of a start stay before the plan in their order
-      (`GtLStartupRun>>#run`) and the heartbeat and the watchdog after its end, and an example in
-      `GtLAgentImageStartupExamples` shows it. `PLAN.md` §4.6 *Agent image start* updated.
+      (`GtLAgentImageStartup>>#run`) and the heartbeat and the watchdog after its end, and an example in
+      `GtLAgentImageStartupExamples` shows it. The comment of `GtLAgentImageStartup` and the page "Agent Workbench:
+      agent images (reference)" updated.
 - [ ] Activation is not an operation: enabling, disabling and the startup handler of the workbench image run no plan
       and write no journal.
 
 ### A persisted-format change
 
-- [ ] Classify it (section 7.2 *File formats*): additive key, version raise, `compatibleVersion:`, migration step, new
-      file.
-- [ ] Write the step on dictionaries. Write an example on a fixture of the old shape that reads, migrates and writes
-      back, and check the one-time backup.
-- [ ] A newer file: an example that an older reader leaves it read-only, or reads and keeps it when it is compatible.
+- [ ] Classify it (section 7.2 *File formats*): additive key, a change in place (before the first release), a version
+      raise with the reading of the older version (after it), new file.
+- [ ] After the first release, a version raise: write the reading of the older version on dictionaries, with an example
+      on a fixture of the old shape that reads and writes back.
+- [ ] A newer file: an example that an older reader leaves it read-only.
 - [ ] Unknown keys survive a round trip at every level.
-- [ ] Strategy records: `jsonType`, aliases, `jsonTypeVersion` and steps (section 7.3 *Persisted strategies: types, not
+- [ ] Strategy records: `jsonType` and `jsonTypeVersion` (section 7.3 *Persisted strategies: types, not
       class names*).
 - [ ] If the agent image reads or writes the file: the contract part and the code version (section 7.4 *The agent
       image: code version and image contract*).
 - [ ] Journal lines and action records are versioned too: a line format change raises `GtLJournal class>>#lineFormat`,
       an action record its `typeVersion`; a newer record reads back unresolved.
-- [ ] `PLAN.md` §4.13 *Files and formats* updated. A `DEC` entry for a version raise or a break.
+- [ ] `PLAN.md` §3.3 *The files the images exchange* updated. A `DEC` entry for a version raise or a break.
 
 ### An agent-image change
 
@@ -726,15 +855,15 @@ Each list adds to sections 5–7, which always apply.
 - [ ] A change of what agent images load: a real agent-image start under Take the workbench image's code and one under
       Keep its own code (section 7.5).
 - [ ] Only APIs that GT v1.1.721 has.
-- [ ] Raise `GtLStartupRun class>>codeVersion` if the workbench image relies on the change. Note what older images do without
+- [ ] Raise `GtLAgentImageStartup class>>codeVersion` if the workbench image relies on the change. Note what older images do without
       it.
-- [ ] New sources evaluated through the channel: clean blocks, literals, classes looked up by name, failures as failed
-      results.
+- [ ] New sources evaluated through the channel: a class-side `remote` method of the class that answers them, a
+      literal selector, clean blocks, literals, classes looked up by name, failures as failed results.
 - [ ] A new startup step: fatal or best effort decided, its trace and status lines, its place in the order of steps.
-- [ ] Examples run `GtLStartupRun` in process with `GtLFakeAgentImageEnvironment` and memory file systems.
+- [ ] Examples run `GtLAgentImageStartup` in process with `GtLFakeAgentImageEnvironment` and memory file systems.
 - [ ] One live check on v1.1.721: load the export, start one session, Claude READY.
-- [ ] `PLAN.md` §4.6 *Agent image start*, §4.15 *Agent image code and the image contract* or §4.18 *Inside the agent image*
-      updated.
+- [ ] The comments of the changed classes and the page "Agent Workbench: agent images (reference)" updated;
+      `PLAN.md` §3 when a package, a file or the contract changes.
 
 ### A new extension point
 
@@ -749,7 +878,7 @@ Each list adds to sections 5–7, which always apply.
 - [ ] A new operation kind: its gate, its typed planner (`planner:`) and its flags (checklist *A new operation kind or
       action*). The registry examples (`everyKindIncludingCreateBuildsItsStepsThroughTheRegistry`,
       `everyStepOf…SaysWhatItDoes`) still pass.
-- [ ] `PLAN.md` §6 *Extension points* updated. A `DEC` entry when the point changes what clients may rely on.
+- [ ] `PLAN.md` §5 *Extension points* updated. A `DEC` entry when the point changes what clients may rely on.
 
 ### A new operation kind or action
 
@@ -760,21 +889,41 @@ Each list adds to sections 5–7, which always apply.
 - [ ] Typed actions (`GtLAction` subclasses) with their `type`, declared parameters and defaults, and the host intent
       each needs (`hostIntent`); no `GtLBlockAction`, which is for examples only.
 - [ ] Each action's check (`checkIn:`): satisfied with the outputs it would give, needed or impossible; its undo
-      (`compensationIn:`), decided before it performs, and safe to run twice, or not repeatable (`isRepeatable` false).
-- [ ] Destructive or lossy steps say so, so the plan needs its confirmation; the commit point is marked.
+      (`undoActionIn:`), decided before it performs, with a check of its own, so an undo cut while it ran runs again
+      only when needed (`GtLWorkbenchOperationExamples>>#everyProductionUndoIsOfAListedClassWithACheckOfItsOwn`: add a new undo class to its list).
+- [ ] Destructive or lossy steps say so, so the plan needs its confirmation, which the runner's one rule checks for every
+      caller (a planner allows a plan without one only through `refusalWithoutConfirmationOf:`); the commit point is
+      marked.
+- [ ] A rule of the kind that is not a fact of its plan is a rule of the admission (`GtLOperationAdmission`), with a
+      name, in its place in the order; the workbench's are `GtLWorkbench>>#admissionRules`. Code names a rule by its
+      class-side constant, and a refusal made before the submit names its rule too (`GtLOperation>>#endRefused:by:journaled:`).
+      A refusal ends one way, journaled, told to the subscribers and settled (`GtLOperation>>#endRefusalJournaled:`);
+      never build a refused operation by hand.
+- [ ] An operation plans its steps once, before its admission (`GtLOperation>>#prepareToSubmit`), and runs only
+      through a submit; a planner that fails ends it failed before the admission, or refused when an unlocked rule refuses
+      it first, and nothing of it is journaled. The path of a submit is in the comment of `GtLOperationAdmission`.
+- [ ] A child operation that loses work runs only under the confirmation its parent's plan showed
+      (`GtLWorkSession>>#submitChild:of:losingAtMost:`). A step says what it loses as `GtLLoss` values
+      (`GtLPlanStep>>#beLosing:`): what, of which work session and which process; losses are compared by those, never by
+      their text. A planner names the work session of every loss; `GtLLoss class>>#text:` is for the examples and the
+      invariant checker only.
 - [ ] An example on the fake host of each system (`GtLWorkbenchHostMatrixExamples` when the host gains an intent), the
       Plan and Steps views looked at, and a revert check of the example.
-- [ ] A change of a rule of the core (`PLAN.md` §4.3) runs the invariant checker on new seeds
+- [ ] A change of a rule of the core (`PLAN.md` §4) runs the invariant checker on new seeds
       (`GtLInvariantChecker`), with chaos and calm.
-- [ ] `PLAN.md` §4.3 *Operations, plans, steps, traces and the journal* updated, and the kind in its list of built-in
-      kinds.
+- [ ] The comments of the changed classes and the page "Agent Workbench: workbench, work sessions and operations
+      (reference)" updated, the kind in its list of kinds; `PLAN.md` §2 or §4 when a concept or a rule changes.
+- [ ] A target keeps the id its plan gave it: a new kind of target gets its id when its first plan is made, never
+      later (DEC-86). A concern of the core with state of its own is an object of its own beside the operation, as
+      its pending undo (`GtLPendingUndo`) and a step's progress (`GtLStepProgress`), and a journal's part is its
+      reader or its rotation (`GtLJournalParser`, `GtLJournalRotation`), not the journal.
 
-### A new agent kind or launch mode
+### A new agent kind or run mode
 
 - [ ] **The rule:** a new agent is a subclass of `GtLCodingAgentKind` (or of `GtLAgentKind` for an agent that is not a
-      command-line program), and a new way to run one a subclass of `GtLAgentLaunchMode`. No code outside them tests
+      command-line program), and a new way to run one a subclass of `GtLAgentRunMode`. No code outside them tests
       which agent runs (DEC-33, DEC-50). Only the agent's own API names it: its request edits (as `codex…`), its
-      profiles, `toolName` for the tools. The form, the monitor, the launch modes and the views ask the kind. A search
+      profiles, `toolName` for the tools. The form, the monitor, the run modes and the views ask the kind. A search
       of the export for the new kind's class name outside its own classes, its examples, the request edits and the
       profiles is empty.
 - [ ] The agent kind says its configuration files and hooks, command lines, identity mode, where its data is, how
@@ -784,16 +933,16 @@ Each list adds to sections 5–7, which always apply.
       subclass) and its setup types (`setupTypeRoot`, `setupTypesSettingKey`, `defaultSetupTypes`, and the nouns its
       texts use for them, `setupTypeNoun`, `setupTypesNoun`, `setupRowLabel`: "sign-in type" for Codex, "Claude
       settings type" for Claude Code; the setups share `GtLAgentSetup`, and each type class is named by its form
-      choice, also in `settings.json`). `PLAN.md` §6
-      *Extension points* lists the methods; `GtLCodexAgentKind` is the model. Agent-specific objects stay on their kind.
+      choice, also in `settings.json`). The comment of `GtLCodingAgentKind` lists the methods; `GtLCodexAgentKind` is
+      the model. Agent-specific objects stay on their kind.
 - [ ] Its own settings (a `GtLAgentSettings` subclass) and its own request edits, refused for another agent with the
       reason. What two agents share stays in `GtLAgentSettings`; share no more.
 - [ ] Its setup types are offered by its setting; a new type of an existing agent (a Bedrock type for Codex, a client's
       Claude settings written for a session) is one more subclass of its root, with a `formLabel`, and the setting
       offers it. For Claude Code the folder it runs with is not a type: it is the setup's `claudeFolder` (JSON key `configDirectory`), chosen
       apart (DEC-57).
-- [ ] The launch mode says its capabilities, launch steps, liveness, stop and abandon, and resume line.
-      `everyLaunchModeImplementsTheEndProtocol` passes.
+- [ ] The run mode says its capabilities, launch steps, liveness, stop and abandon, and resume line.
+      `everyRunModeImplementsTheEndProtocol` passes.
 - [ ] Testable without the real agent: a script kind like `GtLScriptAgentKind`, the fake processes, a fake
       channel. No real agent on CI.
 - [ ] Secrets by name only. The agent's HOME from the user database (the host's `account`).
@@ -802,18 +951,19 @@ Each list adds to sections 5–7, which always apply.
       launch checks the agent's slug and trust key through the host's `agents`.
 - [ ] Persisted with a `jsonType` in its role. A form choice with `formLabel`.
 - [ ] One tiny live check with the real agent, the way of section 6 (*Working on the second agent*), then a line in
-      `PLAN.md` §8 *Known constraints and upstream facts* with its version.
-- [ ] `PLAN.md` §4.8 *Agents*, §4.9 *The agent folder, its writers and ownership records*, §4.10 *Hooks and the
-      registry* and §6 *Extension points* updated, the Lepiter page "Agent Workbench: agents (reference)", and a `DEC`
-      entry.
+      `PLAN.md` §6 *Known constraints and upstream facts* with its version.
+- [ ] The comments of the kind and its run mode, `PLAN.md` §2 and §5, the Lepiter page "Agent Workbench: agents
+      (reference)", and a `DEC` entry.
 
 ## 12. Before you finish
 
-- [ ] The full run of the non-live examples is green, alone on a quiet image, compared with the baseline. Wall time
+- [ ] The full run (every example but the live ones) is green, alone on a quiet image, compared with the baseline. Wall time
       noted.
 - [ ] Every change of behaviour has an example that failed without it (revert-checked).
 - [ ] Changed examples are listed with the reason.
 - [ ] Changed UI rendered as GT hosts it, PNGs looked at.
+- [ ] A change of views: the view check with every view rendered on every object answers no failure (section 5,
+      *Views*).
 - [ ] Live checks, if any, cleaned up: processes stopped, throw-away sessions and folders deleted, PIDs recorded.
 - [ ] Compatibility checked (section 7.1 *Ask these questions for every change*). Versions raised where needed.
 - [ ] Class comments of new and changed classes state the intent.
@@ -831,7 +981,7 @@ Each list adds to sections 5–7, which always apply.
 ## 13. Requirements (optional)
 
 This section, the package `Gt4Llm-Workbench-Requirements`, the data file [`requirements.ston`](requirements.ston) and
-the subsection *Requirements (optional)* of `PLAN.md` §7 *Testing* are one optional layer. Nothing else in these documents or in the other workbench
+its row in `PLAN.md` §3.1 are one optional layer. Nothing else in these documents or in the other workbench
 packages but its examples package depends on it (`GtLRequirementCoverageExamples>>workbenchPackagesDoNotDependOnTheRequirementsPackage`).
 
 **What it is.** An example may name the requirements it checks in a tag:
@@ -845,7 +995,7 @@ packages but its examples package depends on it (`GtLRequirementCoverageExamples
   (`GtLRequirementCatalog class>>workbench`). The kinds are:
   - `request-<round>.<n>`: what the user asked, numbered by the round in which it was asked, so the order stays visible;
   - `client-<group>.<n>`: a client's needs, stated generically, in the client's own numbering;
-  - `rule-<n>`: the design rules of `PLAN.md` §10 *Design rules*.
+  - `rule-<n>`: rules 1 to 27 of `PLAN.md` §4 *Rules and invariants*.
 - An entry whose id, followed by a dot, starts the id of an entry one level below is a group (`client-6` of `client-6.1`…, `request-4.1` of
   `request-4.1.1`…); it counts through its members, and through its own examples when a tag names the group itself.
 - The texts are only in `requirements.ston` (STON: `#id`, `#title`, `#text`, optional `#verdict` such as
@@ -866,7 +1016,7 @@ packages but its examples package depends on it (`GtLRequirementCoverageExamples
   code, its examples and these documents are enough; the layer adds little there.
 - A tag is a claim. Before relying on it, read the assertions of the example. *Unproven* means that no tag names the
   requirement, not that nothing checks it: search the examples before saying a need is unchecked. A requirement named
-  only by a Live example is never proven, because the full run skips Live examples.
+  only by a live example is never proven, because the full run leaves out the `<noTest>` examples.
 
 **Keeping it in sync.**
 - A new or changed example in the workbench packages names the existing ids it checks, when one fits. Never invent an
@@ -881,6 +1031,6 @@ packages but its examples package depends on it (`GtLRequirementCoverageExamples
 - `everyWorkbenchExampleNamesARequirement` checks that every tagged example names an id and, when the data file is
   loaded, that every id is an entry.
 
-**Removing it.** Unload the package, delete `requirements.ston`, this section and the subsection *Requirements
-(optional)* of `PLAN.md` §7 *Testing*, drop the package from `BaselineOfGt4LlmWorkbench>>#baseline:` (its group
+**Removing it.** Unload the package, delete `requirements.ston`, this section and its row in `PLAN.md` §3.1, drop the
+package from `BaselineOfGt4LlmWorkbench>>#baseline:` (its group
 `default`); the tools and `GtLWorkbenchPackages` read the baseline, so they follow. The tags may stay (they are inert) or be removed with a rewrite of the pragma `<gtLRequirement: …>`.

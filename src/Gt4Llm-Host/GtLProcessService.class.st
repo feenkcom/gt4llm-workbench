@@ -1,14 +1,15 @@
 "
 I am the processes service of a host: I run commands, and start, identify, list and signal processes.
 
-A process is known by its identity, its pid and its start time ({{gtClass:GtLProcessIdentity}}), never by its pid alone, since the system gives a pid again to a later process: a signal goes only to a process that still has the identity it was known by. I hold the rules that are the same on every system and leave the native reads and effects to my subclasses, {{gtClass:GtLPosixProcesses}} and {{gtClass:GtLLinuxProcesses}}; here those refuse with the host's reason, as on a system without processes.
+A process is known by its identity, its pid and its start time ({{gtClass:GtLProcessIdentity}}), never by its pid alone, since the system gives a pid again to a later process: a signal goes only to a process that still has the identity it was known by. I hold the rules that are the same on every system; the native reads and effects (the basic methods) are my subclasses' ({{gtClass:GtLPosixProcesses}}, {{gtClass:GtLLinuxProcesses}}), and here they refuse with the host's reason.
 
-How to use me:
-- Commands: {{gtMethod:GtLProcessService>>#runShort:}} for a command that ends at once (it answers a {{gtClass:GtLProcessResult}}), {{gtMethod:GtLProcessService>>#runCapturing:timeout:}} for a longer one, {{gtMethod:GtLProcessService>>#spawnDetached:}} and {{gtMethod:GtLProcessService>>#startLong:exitCodeFile:}} for a process that outlives the call. {{gtMethod:GtLProcessService>>#query:}} runs a reading tool (ps, lsof, df, du, shasum, sha256sum), on a read-only host too.
-- Trees: {{gtMethod:GtLProcessService>>#treeOf:}} lists a process tree from one listing, before any signal. {{gtMethod:GtLProcessService>>#terminate:waiter:timeout:}} sends TERM to the whole tree and waits; the survivors are stopped, so none starts a new child ({{gtMethod:GtLProcessService>>#frozenTreeOf:}}), then killed, so a grandchild that ignores TERM does not outlive its parent.
-- Images: {{gtMethod:GtLProcessService>>#imageProcessesNaming:}} finds the GT VMs that run an image of an installation; a process that only has the image file open, as Spotlight has a fresh copy, is none.
+The rules a caller relies on:
+- {{gtMethod:GtLProcessService>>#runShort:}} is for a command that ends at once, {{gtMethod:GtLProcessService>>#runCapturing:timeout:}} for a longer one, {{gtMethod:GtLProcessService>>#spawnDetached:}} and {{gtMethod:GtLProcessService>>#startLong:exitCodeFile:}} for a process that outlives the call;
+- every effect goes through the host's gate ({{gtMethod:GtLHost>>#change:do:}}); the one way past it is {{gtMethod:GtLProcessService>>#query:}} (and query:timeout:), which runs a reading tool (ps, lsof, df, du) on a read-only host too, as {{gtMethod:GtLProcessService>>#readingCommandOf:}} makes it;
+- {{gtMethod:GtLProcessService>>#terminate:poller:timeout:}} lists the tree first ({{gtMethod:GtLProcessService>>#treeOf:}}), sends TERM to all of it, then stops the survivors so none starts a child ({{gtMethod:GtLProcessService>>#frozenTreeOf:}}) and kills them, so a grandchild that ignores TERM does not outlive its parent;
+- {{gtMethod:GtLProcessService>>#imageProcessesNaming:}} counts only GT VMs: a process that only has the image file open, as Spotlight has, is none.
 
-Every effect goes through the host's gate ({{gtMethod:GtLHost>>#change:do:}}), so a read-only host refuses it. The one way past the gate is {{gtMethod:GtLProcessService>>#query:}} (and query:timeout:): it runs a reading tool of readingToolNames on a read-only host too, and sends any other command through the gate. So the native leaves (basicRun: and the other basic methods) are sent only by the effects and by query:.
+A fake service answers its own process objects ({{gtMethod:GtLProcessService>>#hostProcessOf:name:on:}}, {{gtMethod:GtLProcessService>>#hostProcessWithPid:on:}}), so a fake host fakes no process call itself.
 "
 Class {
 	#name : 'GtLProcessService',
@@ -22,7 +23,7 @@ Class {
 GtLProcessService class >> readingToolNames [
 	"The programs that only read, which query: runs on a read-only host too."
 
-	^ #('ps' 'lsof' 'df' 'du' 'shasum' 'sha256sum')
+	^ #('ps' 'lsof' 'df' 'du')
 ]
 
 { #category : 'querying' }
@@ -52,7 +53,7 @@ GtLProcessService >> basicSignal: aSignalName pid: aPid [
 
 { #category : 'running' }
 GtLProcessService >> basicSignal: aSignalName treeOf: anIdentity [
-	"The whole tree, deepest first, each member by identity (treeOf:): an installer's own children (git, the build VM) are stopped with it, and nothing is signalled when the root is no longer the process anIdentity names, as a pid the OS gave again belongs to another process."
+	"The whole tree, deepest first, each member by identity (treeOf:); nothing is signalled when the root is no longer the process anIdentity names."
 
 	(self treeOf: anIdentity)
 		reverseDo: [ :each | (each isAliveIn: self) ifTrue: [ self basicSignal: aSignalName pid: each pid ] ]
@@ -85,13 +86,6 @@ GtLProcessService >> currentProcessIdSource [
 	"The expression a startup script evaluates in an agent image for its pid, before any workbench code is loaded there."
 
 	^ self refused: #identifyProcess
-]
-
-{ #category : 'processes' }
-GtLProcessService >> descendantsOf: aPid [
-	"All processes below aPid, children before grandchildren, from one listing."
-
-	^ self descendantsOf: aPid in: self processListing
 ]
 
 { #category : 'processes' }
@@ -143,7 +137,7 @@ GtLProcessService >> frozenTreeOf: theIdentities [
 
 { #category : 'processes' }
 GtLProcessService >> groupMembersOf: anIdentity [
-	"The live members of the process group that anIdentity's process leads, but that process, from one listing: a long command's wrapper leads its own group (GtLPosixShell>>#detachedLineOf:), and its cp or curl runs on once the wrapper alone died. None when another process has its pid now: a group of that id is then the other process's, as a group id is never given to a new process while its group lives. None for the group of this image's own process, whoever led it. Asked only for a process its caller started and saw alive a moment ago (GtLHost>>#processGroupLeftBy:), never for a stored identity whose process is gone."
+	"The live members of the process group that anIdentity's process leads, but that process, from one listing. None when another process has its pid now, and none for the group of this image's own process. Asked only through GtLHost>>#processGroupLeftBy:."
 
 	| theListing aHolder |
 	theListing := self processGroupListing.
@@ -163,6 +157,16 @@ GtLProcessService >> holdsFilesOf: aFileSystem [
 	"Whether my processes can hold files of aFileSystem: those of a machine hold only disk files; a fake holds the files of its own."
 
 	^ aFileSystem isDiskFileSystem
+]
+
+{ #category : 'processes' }
+GtLProcessService >> hostProcessOf: anIdentity name: aName on: aHost [
+	"The process of a command aHost started (GtLHost>>#spawn:), as aHost answers it."
+
+	^ GtLHostProcess
+		identity: anIdentity
+		name: aName
+		host: aHost
 ]
 
 { #category : 'processes' }
@@ -186,7 +190,7 @@ GtLProcessService >> identityOf: aPid [
 
 { #category : 'processes' }
 GtLProcessService >> imageProcessesNaming: anImageFile [
-	"The GT VMs that run an image of this installation: a VM that has its .image or .changes open (a GT opened from the Finder names no image), or names its .image by the absolute path, or runs in its folder and names the image relatively, as a GT started by hand does (./GlamorousToolkit.app/…/GlamorousToolkit-cli GlamorousToolkit.image). Only a process whose program is a VM of the host's layout counts: Spotlight's mds opens a freshly copied image, and our own lsof, a shell or an agent's command may name it. Blocking OS queries: only in an operation's fresh precondition or in the monitor. The processes of a machine hold no file of a memory file system: asking them is an example's mistake, and fails."
+	"The GT VMs that run an image of this installation: a VM that has its .image or .changes open, names its .image by the absolute path, or runs in its folder and names it relatively. Only a VM of the host's layout counts, so a tool that opens or names the image does not. Blocking OS queries: only in an operation's fresh precondition or in the monitor."
 
 	| thePids theArguments |
 	anImageFile ifNil: [ ^ #() ].
@@ -262,7 +266,7 @@ GtLProcessService >> osStateOf: anIdentity [
 
 { #category : 'processes' }
 GtLProcessService >> ownIdentity [
-	"This image's own process: pid, start time and VM session id (GtLHost>>currentProcessIdentity answers it as a dictionary)."
+	"This image's own process: pid, start time and VM session id."
 
 	| aPid |
 	aPid := self currentProcessId.
@@ -301,23 +305,26 @@ GtLProcessService >> processListing [
 
 { #category : 'running' }
 GtLProcessService >> query: aCommand [
-	"A command that only reads and ends at once: a read-only host runs it too, when its program is one of the reading tools (readingToolNames); any other goes through the gate as a change (runShort:)."
+	"A command that only reads and ends at once: a read-only host runs it too, when its program is one of the reading tools (readingToolNames); any other goes through the gate as a change (runShort:). Both run as readingCommandOf: makes them."
 
-	(self class readingToolNames includes: (aCommand executable substrings: '/') last)
-		ifFalse: [ ^ self runShort: aCommand ].
+	| aReading |
+	aReading := self readingCommandOf: aCommand.
+	(self class readingToolNames
+		includes: (aCommand executable substrings: '/') last)
+		ifFalse: [ ^ self runShort: aReading ].
 	self host refuseUnless: #runCommand.
-	^ self basicRun: aCommand
+	^ self basicRun: aReading
 ]
 
 { #category : 'querying' }
 GtLProcessService >> query: aCommand timeout: aDuration [
-	"A reading tool (readingToolNames) that may take a while, as du of a large tree: the VM collects its output on its own thread, so only the calling process waits; nil when it did not end within aDuration (basicRunCapturing:timeout:). A read-only host runs it too."
+	"A reading tool (readingToolNames) that may take a while, as du of a large tree: the VM collects its output on its own thread, so only the calling process waits; nil when it did not end within aDuration (basicRunCapturing:timeout:). A read-only host runs it too, as readingCommandOf: makes it."
 
 	(self class readingToolNames
 		includes: (aCommand executable substrings: '/') last)
 		ifFalse: [ ^ self error: aCommand executable , ' is not a reading tool' ].
 	self host refuseUnless: #runCommand.
-	^ self basicRunCapturing: aCommand timeout: aDuration
+	^ self basicRunCapturing: (self readingCommandOf: aCommand) timeout: aDuration
 ]
 
 { #category : 'files' }
@@ -327,6 +334,13 @@ GtLProcessService >> readPidFile: aFile [
 	aFile exists ifFalse: [ ^ nil ].
 	^ (aFile contents trimBoth ifEmpty: [ nil ])
 		ifNotNil: [ :aString | aString asNumber ]
+]
+
+{ #category : 'running' }
+GtLProcessService >> readingCommandOf: aCommand [
+	"aCommand as a reading tool runs it: as it is, unless the system's tools read in a locale of their own."
+
+	^ aCommand
 ]
 
 { #category : 'files' }
@@ -352,7 +366,7 @@ GtLProcessService >> runCapturing: aCommand timeout: aDuration [
 
 { #category : 'running' }
 GtLProcessService >> runShort: aCommand [
-	"A command that may change something and ends at once, answering its result (GtLProcessResult)."
+	"A command that may change something and ends at once, answering its result (GtLCommandResult)."
 
 	^ self change: #runCommand do: [ self basicRun: aCommand ]
 ]
@@ -365,11 +379,6 @@ GtLProcessService >> signal: aSignalName identity: anIdentity [
 		change: #terminateTree
 		do: [ (anIdentity isAliveIn: self)
 				ifTrue: [ self basicSignal: aSignalName pid: anIdentity pid ] ]
-]
-
-{ #category : 'processes' }
-GtLProcessService >> signal: aSignalName pid: aPid [
-	^ self change: #terminateTree do: [ self basicSignal: aSignalName pid: aPid ]
 ]
 
 { #category : 'processes' }
@@ -386,11 +395,12 @@ GtLProcessService >> spawnDetached: aCommand [
 
 { #category : 'running' }
 GtLProcessService >> startLong: aCommand exitCodeFile: anExitFile [
-	"A detached command that writes its exit code into anExitFile when it ends; polled."
+	"A detached command that writes its exit code into anExitFile when it ends; polled. The file's folder is made first."
 
 	^ self
 		change: #spawnDetached
-		do: [ self basicStartLong: aCommand exitCodeFile: anExitFile ]
+		do: [ anExitFile parent ensureCreateDirectory.
+			self basicStartLong: aCommand exitCodeFile: anExitFile ]
 ]
 
 { #category : 'processes' }
@@ -401,7 +411,7 @@ GtLProcessService >> startTimeOf: aPid [
 ]
 
 { #category : 'processes' }
-GtLProcessService >> terminate: anIdentity waiter: aWaiter timeout: aDuration [
+GtLProcessService >> terminate: anIdentity poller: aPoller timeout: aDuration [
 	"The tree is snapshotted first, TERM goes to all of it, the wait is for all of it, and the survivors are KILLed by identity: a grandchild that ignores TERM outlives its parent. Before the KILLs the survivors are stopped (frozenTreeOf:), so a member that ignores TERM cannot start a new child that outlives them."
 
 	^ self
@@ -411,7 +421,7 @@ GtLProcessService >> terminate: anIdentity waiter: aWaiter timeout: aDuration [
 			theTree isEmpty
 				ifTrue: [ #notAlive ]
 				ifFalse: [ theTree reverseDo: [ :each | self signal: 'TERM' identity: each ].
-					(aWaiter
+					(aPoller
 						waitUntil: [ theTree noneSatisfy: [ :each | each isAliveIn: self ] ]
 						timeout: aDuration)
 						ifTrue: [ #terminated ]

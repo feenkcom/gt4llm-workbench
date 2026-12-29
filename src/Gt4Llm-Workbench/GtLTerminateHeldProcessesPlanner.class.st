@@ -12,8 +12,18 @@ Class {
 }
 
 { #category : 'accessing' }
+GtLTerminateHeldProcessesPlanner >> interruptedSource [
+	^ GtLAgentImageStartup terminateInterruptedSource
+]
+
+{ #category : 'accessing' }
 GtLTerminateHeldProcessesPlanner >> kindKey [
 	^ #terminateHeldProcesses
+]
+
+{ #category : 'accessing' }
+GtLTerminateHeldProcessesPlanner >> restoredProcessesSource [
+	^ GtLAgentImageStartup terminateRestoredProcessesSource
 ]
 
 { #category : 'accessing' }

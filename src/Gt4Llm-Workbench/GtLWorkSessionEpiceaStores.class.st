@@ -102,7 +102,7 @@ GtLWorkSessionEpiceaStores >> gtBaselinesFor: aView [
 	^ aView columnedList
 		title: 'Baselines';
 		priority: 20;
-		question: 'After which point of each VM session does a change count as this session''s own?';
+		question: 'After which point of each VM session does a change count as this work session''s own?';
 		items: [ self baselines ];
 		column: 'VM session' text: [ :each | each vmSessionId ];
 		column: 'After' text: [ :each | each head ];
@@ -119,12 +119,12 @@ GtLWorkSessionEpiceaStores >> gtOwnChangesFor: aView [
 		ifNotNil: [ ^ aView textEditor
 				title: 'Own changes';
 				priority: 10;
-				question: 'Which own changes does this session have after the baselines of its VM sessions?';
+				question: 'Which own changes does this work session have after the baselines of its VM sessions?';
 				text: [ 'The own changes cannot be read now: ' , aProblem ] ].
 	^ aView columnedList
 		title: 'Own changes';
 		priority: 10;
-		question: 'Which own changes does this session have after the baselines of its VM sessions?';
+		question: 'Which own changes does this work session have after the baselines of its VM sessions?';
 		items: [ self entries ];
 		column: 'Change' text: [ :each | each content printString ]
 ]

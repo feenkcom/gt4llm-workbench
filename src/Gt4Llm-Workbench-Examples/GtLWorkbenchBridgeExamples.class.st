@@ -1,7 +1,7 @@
 "
 I test the workbench's operations as operations of the operation core: their repairs, their journals, and what a cut, an image restart or another lease holder does to them.
 
-A work session's operation ({{gtClass:GtLWorkSessionOperation}}) is a {{gtClass:GtLOperation}} on the work session's target ({{gtClass:GtLWorkSessionTarget}}), admitted by the workbench's runner. The examples run on a memory workbench with fakes, cut operations at chosen steps, and play an image restart ({{gtMethod:GtLWorkbench>>#resetAfterImageStart}}) or a second workbench image on the same root. They cover:
+A work session's operation ({{gtClass:GtLWorkSessionOperation}}) is a {{gtClass:GtLOperation}} on the work session's target ({{gtClass:GtLWorkSessionOperationTarget}}), admitted by the workbench's runner. The examples run on a memory workbench with fakes, cut operations at chosen steps, and play an image restart ({{gtMethod:GtLWorkbench>>#resetAfterImageStart}}) or a second workbench image on the same root. They cover:
 - an operation that did not end done offers its repairs (Undo, Plan again, Retry, Accept as is) with their plans, each refused with a reason when it cannot run ({{gtMethod:GtLWorkbenchBridgeExamples>>#aCutStopOffersItsRepairsWithTheirPlans}})
 - a repair is exclusive and is listed in both Operations views, also after a restart ({{gtMethod:GtLWorkbenchBridgeExamples>>#aRepairShowsInBothOperationsViewsAndAfterARestart}})
 - a Create cut in its folder step leaves no session folder without its descriptor ({{gtMethod:GtLWorkbenchBridgeExamples>>#aCreateCutInItsFolderStepLeavesNoSessionFolderWithoutItsDescriptor}})
@@ -10,7 +10,7 @@ A work session's operation ({{gtClass:GtLWorkSessionOperation}}) is a {{gtClass:
 - an operation in flight at an image restart reads back interrupted and waits for the user ({{gtMethod:GtLWorkbenchBridgeExamples>>#anOperationInFlightAtAnImageRestartStopsAndReadsBackInterrupted}})
 - another lease holder stops this image's operations and TERMs what they own ({{gtMethod:GtLWorkbenchBridgeExamples>>#anotherLeaseHolderNotedSendsTermToTheOwnedProcesses}})
 - a fact a probe changes while a plan is judged makes it stale by name, a submit twice is refused by a record, and read-only kinds run beside another operation ({{gtMethod:GtLWorkbenchBridgeExamples>>#aFactThatAProbeChangesWhileAPlanIsJudgedMakesItStaleByName}})
-- Create and Delete journal in the workbench target's journal, and the work session's target takes its id at Create ({{gtMethod:GtLWorkbenchBridgeExamples>>#aCreateAndADeleteJournalInTheWorkbenchTargetsJournal}})
+- Create and Delete journal in the workbench target's journal, and the work session's target has its id from the Create's first line ({{gtMethod:GtLWorkbenchBridgeExamples>>#aCreateAndADeleteJournalInTheWorkbenchTargetsJournal}})
 
 {{gtExample:GtLWorkbenchBridgeExamples>>#aCutStopOffersItsRepairsWithTheirPlans|codeExpanded=false|previewExpanded=true|previewShow=#gtSummaryFor:|previewHeight=250}}
 "
@@ -29,11 +29,13 @@ GtLWorkbenchBridgeExamples >> aChangeOfCodePolicyCutAfterItsWriteIsUndoneToTheOl
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.17 agent-workbench/request-17.2 a change of code policy cut after its write is undone to the old policy'>
 	| aWorkSession aChange aJournal theLines aCut anOther aRow anInterrupted anUndo thePolicy |
-	aWorkSession := (GtLWorkbenchCodePolicyExamples new createWith: #own imageCode: nil)
-			workSession.
+	aWorkSession := (GtLWorkbenchCodePolicyExamples new
+			createWith: #own
+			imageCode: nil) workSession.
 	thePolicy := [ :aSession | 
-		(((GtLAtomicFile on: (aSession fileNamed: GtLWorkSessionDescriptor fileName))
-			readJson at: 'spec') at: 'image') at: 'codePolicy' ].
+		(((GtLCanonicalJson
+			readFile: (aSession fileNamed: GtLWorkSessionDescriptor fileName)) at: 'spec')
+			at: 'image') at: 'codePolicy' ].
 	aChange := aWorkSession
 			submitOperation: #changeCodePolicy
 			with: GtLNewerCodePolicy new.
@@ -65,7 +67,7 @@ GtLWorkbenchBridgeExamples >> aChangeOfCodePolicyCutAfterItsWriteIsUndoneToTheOl
 		assert: anInterrupted summary
 		equals: 'Change agent image code interrupted at Write session.json'.
 	anUndo := aRow operationTarget environment runner
-			submit: (anInterrupted undoPlanOn: aRow operationTarget).
+			submit: (anInterrupted planUndoOn: aRow operationTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self assert: ((thePolicy value: aRow) at: 'type') equals: 'own'.
 	self assert: aRow spec codePolicy class equals: GtLOwnCodePolicy.
@@ -74,13 +76,13 @@ GtLWorkbenchBridgeExamples >> aChangeOfCodePolicyCutAfterItsWriteIsUndoneToTheOl
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> aCheckOfAWorkbenchOperationRunsOnAReadOnlyHost [
-	"The host of a workbench's operations, the workbench's own (GtLWorkbenchEnvironment>>#host), has a read-only copy, on which checks run: it reads the processes of its processes service and refuses every change."
+	"The host of a workbench's operations, the workbench's own (GtLWorkbenchSystem>>#host), has a read-only copy, on which checks run: it reads the processes of its processes service and refuses every change."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-6 checks of a workbench operation are decided on a read only host, which reads and refuses every change'>
 	| aWorkbench aProcessService aProcess aHost theRefused |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcess := aProcessService newProcess: #long command: nil.
 	aHost := aWorkbench operationEnvironment host asReadOnly.
 	self assert: aHost isReadOnly.
@@ -92,11 +94,12 @@ GtLWorkbenchBridgeExamples >> aCheckOfAWorkbenchOperationRunsOnAReadOnlyHost [
 			[ aHost signal: 'TERM' treeOf: aProcess identity ].
 			[ aHost kill: aProcess identity ].
 			[ aHost freezeTreesOf: {aProcess identity} ]}
-			select: [ :each | [ each value. false ] on: GtLSideEffectWhilePlanning do: [ :anError | anError return: true ] ].
+			select: [ :each | 
+				[ each value.
+				false ] on: GtLReadOnlyHostRefusal do: [ :anError | anError return: true ] ].
 	self assert: theRefused size equals: 5.
 	self assert: (aHost isAlive: aProcess identity).
 	^ aHost
-
 ]
 
 { #category : 'examples' }
@@ -109,9 +112,11 @@ GtLWorkbenchBridgeExamples >> aCrashSeenBeforeAStopIsAdmittedMakesItsPlanStaleTh
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aStop := (aWorkSession menuItems detect: [ :each | each kind key = #stopImage ])
 			plan.
-	aWorkSession queue
+	self
 		submit: aStop
-		gate: [ aWorkSession environment host processes crash: aWorkSession imageIdentity.
+		to: aWorkSession
+		withExampleRule: [ aWorkSession system host processes
+				crash: aWorkSession imageController identity.
 			aWorkSession workbench monitor probe: aWorkSession.
 			nil ].
 	self assert: aStop isRefused.
@@ -152,7 +157,7 @@ GtLWorkbenchBridgeExamples >> aCreateAndADeleteJournalInTheWorkbenchTargetsJourn
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> aCreateCutAtItsFolderStepIsUndoneKeepingItsBeaconFiles [
-	"A probe of the cut between the folder step's perform and its stepEnded line: the root journal ends at that step's stepStarted, the folder holds its session.json and a Beacon file, and no process runs. The session is named by the step before, so read from disk by another workbench image the folder is a row whose operations include the interrupted Create, with the folder's removal as its pending undo. Its Undo removes the folder and the row, and keeps the Beacon file under the workbench logs."
+	"A probe of the cut between the folder step's perform and its stepEnded line: the root journal ends at that step's stepStarted, the folder holds its session.json and a Beacon file, and no process runs. The session is named when the plan is made, so read from disk by another workbench image the folder is a row whose operations include the interrupted Create, with the folder's removal as its pending undo. Its Undo removes the folder and the row, and keeps the Beacon file under the workbench logs."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 a Create cut at its folder step is an operation of its row, and its Undo removes the folder'>
@@ -167,7 +172,7 @@ GtLWorkbenchBridgeExamples >> aCreateCutAtItsFolderStepIsUndoneKeepingItsBeaconF
 			detectIndex: [ :each | 
 				| aLine |
 				aLine := STONJSON fromString: each.
-				(aLine at: 'event') = 'stepStarted' and: [ (aLine at: 'step') = 3 ] ].
+				(aLine at: 'event') = 'stepStarted' and: [ (aLine at: 'step') = 2 ] ].
 	aWorkbench layout journalFile
 		writeStreamDo: [ :aStream | 
 			aStream truncate.
@@ -179,10 +184,10 @@ GtLWorkbenchBridgeExamples >> aCreateCutAtItsFolderStepIsUndoneKeepingItsBeaconF
 	(aWorkSession directory / 'journal.jsonl') ensureDelete.
 	#(#image #agent)
 		do: [ :aKind | 
-			(aWorkSession environment host processes processesOfKind: aKind)
-				do: [ :each | aWorkSession environment host processes crash: each identity ] ].
+			(aWorkSession system host processes processesOfKind: aKind)
+				do: [ :each | aWorkSession system host processes crash: each identity ] ].
 	(aWorkSession directory / 'logs') ensureCreateDirectory.
-	(aWorkSession directory / 'logs' / 'beacon-agent.jsonl')
+	aWorkSession directory / 'logs' / 'beacon-agent.jsonl'
 		writeStreamDo: [ :aStream | aStream nextPutAll: '{}' ].
 	anOther := self
 			anotherWorkbenchImageOn: aWorkbench
@@ -190,9 +195,11 @@ GtLWorkbenchBridgeExamples >> aCreateCutAtItsFolderStepIsUndoneKeepingItsBeaconF
 	anOther monitor probeAll.
 	aRow := anOther workSessionNamed: aWorkSession name.
 	aCreate := aRow operations detect: [ :each | each id = aCreateId ].
-	self assert: aCreate summary equals: 'Create interrupted at Create session folder'.
+	self
+		assert: aCreate summary
+		equals: 'Create interrupted at Create session folder'.
 	anUndo := anOther operationEnvironment runner
-			submit: (aCreate undoPlanOn: aRow operationTarget).
+			submit: (aCreate planUndoOn: aRow operationTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self assert: aRow directory exists not.
 	self assert: anOther workSessions isEmpty.
@@ -213,9 +220,8 @@ GtLWorkbenchBridgeExamples >> aCreateCutInItsFolderStepLeavesNoSessionFolderWith
 	| aRequest aWorkbench aReached aMarker aName aSessionFolderSeen aCreate aMade aNext |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	self inTheBackground: aWorkbench environment.
-	aWorkbench operationEnvironment
-		addObserver: (GtLBeaconObserver origin: aWorkbench).
+	self inTheBackground: aWorkbench system.
+	aWorkbench beaconLog startEmitter.
 	aReached := Semaphore new.
 	aMarker := Object new.
 	Beacon instance announcer
@@ -232,16 +238,14 @@ GtLWorkbenchBridgeExamples >> aCreateCutInItsFolderStepLeavesNoSessionFolderWith
 	self assert: (aReached waitTimeoutSeconds: 30) not ]
 		ensure: [ Beacon instance announcer unsubscribe: aMarker ].
 	self restartTheImageOf: aWorkbench.
-	self waitUntilToldEnded: aCreate.
+	self waitForTheEndOf: aCreate.
 	self assert: aCreate state equals: #abandoned.
 	self assert: aSessionFolderSeen not.
 	self assert: (aWorkbench layout sessionsDirectory / aName) exists not.
 	aMade := aWorkbench layout creatingDirectory / aName.
 	self assert: aMade exists.
 	aWorkbench lease release.
-	aNext := GtLWorkbench
-			root: aWorkbench layout root
-			environment: aWorkbench environment.
+	aNext := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
 	[ aNext activate ] ensure: [ aNext monitor stop ].
 	self assert: aMade exists not.
 	self assert: aNext workSessions isEmpty.
@@ -251,7 +255,7 @@ GtLWorkbenchBridgeExamples >> aCreateCutInItsFolderStepLeavesNoSessionFolderWith
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> aCreateCutWhileItsImageStartsIsUndoneWithoutACrash [
-	"A probe of a GT image that quit while its Create waited for the agent image it started: the Create's lines end at that step's stepStarted and the image process lives on. Read from disk by another workbench image, the row's image is the one the interrupted Create started, which the work session holds; the Create's Undo stops that process tree once a person confirmed it (it loses the image's unsaved work), and the image that ended is not a crash: the Undo stopped it."
+	"A probe of a GT image that quit while its Create waited for the agent image it started: the Create's lines end at that step's stepStarted and the image process lives on. Read from disk by another workbench image, the row's image is the one the interrupted Create started, which the work session holds; the Create's Undo stops that process tree once a person confirmed it (it loses the unsaved work of that image, of its work session), and the image that ended is not a crash: the Undo stopped it."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 the Undo of a Create cut after its image started stops that image, and the image it stopped is no crash'>
@@ -260,9 +264,11 @@ GtLWorkbenchBridgeExamples >> aCreateCutWhileItsImageStartsIsUndoneWithoutACrash
 	aWorkbench := aWorkSession workbench.
 	aCreate := aWorkSession operations detect: [ :each | each kindKey = #create ].
 	aCreateId := aCreate id.
-	aCutIndex := (aCreate plan steps detect: [ :each | each label = 'Wait until the image is ready' ]) index.
+	aCutIndex := (aCreate plan steps
+			detect: [ :each | each label = 'Wait until the image is ready' ]) index.
 	aCutSeq := nil.
-	{aWorkbench layout journalFile. aWorkSession directory / 'journal.jsonl'}
+	{aWorkbench layout journalFile.
+		aWorkSession directory / 'journal.jsonl'}
 		do: [ :aFile | 
 			aFile exists
 				ifTrue: [ (aFile contents lines
@@ -271,9 +277,11 @@ GtLWorkbenchBridgeExamples >> aCreateCutWhileItsImageStartsIsUndoneWithoutACrash
 							aLine := STONJSON fromString: each.
 							(aLine at: 'operation' ifAbsent: [ nil ]) = aCreateId
 								and: [ (aLine at: 'event') = 'stepStarted' and: [ (aLine at: 'step') = aCutIndex ] ] ]
-						ifNone: [ nil ]) ifNotNil: [ :aLine | aCutSeq := (STONJSON fromString: aLine) at: 'seq' ] ] ].
+						ifNone: [ nil ])
+						ifNotNil: [ :aLine | aCutSeq := (STONJSON fromString: aLine) at: 'seq' ] ] ].
 	self assert: aCutSeq notNil.
-	{aWorkbench layout journalFile. aWorkSession directory / 'journal.jsonl'}
+	{aWorkbench layout journalFile.
+		aWorkSession directory / 'journal.jsonl'}
 		do: [ :aFile | 
 			| theKept |
 			aFile exists
@@ -300,8 +308,11 @@ GtLWorkbenchBridgeExamples >> aCreateCutWhileItsImageStartsIsUndoneWithoutACrash
 	self
 		assert: aCreateBack summary
 		equals: 'Create interrupted at Wait until the image is ready'.
-	anUndoPlan := aCreateBack undoPlanOn: aRow operationTarget.
+	anUndoPlan := aCreateBack planUndoOn: aRow operationTarget.
 	self assert: anUndoPlan needsConfirmation.
+	self
+		assert: (anUndoPlan losses collect: [ :each | each targetId ]) asArray
+		equals: {aRow operationTarget id}.
 	anUndo := anOther operationEnvironment runner
 			submit: anUndoPlan
 			confirmed: anUndoPlan digest
@@ -312,7 +323,8 @@ GtLWorkbenchBridgeExamples >> aCreateCutWhileItsImageStartsIsUndoneWithoutACrash
 	anOther monitor probe: aRow.
 	self assert: aRow imageController imageProcess isNil.
 	self assert: aRow imageController lastCrash isNil.
-	self assert: (aRow status printString includesSubstring: 'no operation stopped it') not.
+	self
+		assert: (aRow status printString includesSubstring: 'no operation stopped it') not.
 	^ anUndo
 ]
 
@@ -325,23 +337,24 @@ GtLWorkbenchBridgeExamples >> aCreateInFlightAtAnImageRestartLeavesItsWorkSessio
 	| aRequest aWorkbench aCreate aWorkSession theImages aStop aDelete |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	self inTheBackground: aWorkbench environment.
-	aWorkbench settings imageStartTimeout: 30 seconds.
-	aWorkbench environment host processes imageBehavior: #neverReady.
+	self inTheBackground: aWorkbench system.
+	aWorkbench settings at: #imageStartTimeout put: 30 seconds.
+	aWorkbench system host processes imageBehavior: #neverReady.
 	aCreate := aWorkbench create: aRequest.
 	self
-		waitUntil: [ aCreate currentStep notNil and: [ aCreate currentStep label = 'Wait until the image is ready' ] ].
+		waitUntil: [ aCreate currentStep notNil
+				and: [ aCreate currentStep label = 'Wait until the image is ready' ] ].
 	aWorkSession := aCreate workSession.
 	self restartTheImageOf: aWorkbench.
-	self waitUntilToldEnded: aCreate.
+	self waitForTheEndOf: aCreate.
 	self assert: aCreate state equals: #abandoned.
 	self
 		assert: (aCreate target operations detect: [ :each | each id = aCreate id ]) state
 		equals: #interrupted.
-	theImages := aWorkbench environment host processes processesOfKind: #image.
+	theImages := aWorkbench system host processes processesOfKind: #image.
 	self assert: theImages size equals: 1.
 	self assert: theImages first signals isEmpty.
-	self waitUntil: [ aWorkSession queue current isNil ].
+	self waitUntil: [ aWorkSession submissions current isNil ].
 	aWorkbench monitor probe: aWorkSession.
 	aStop := aWorkSession stopImage.
 	self assert: (aStop waitWithin: 10 seconds) kind equals: #done.
@@ -351,26 +364,28 @@ GtLWorkbenchBridgeExamples >> aCreateInFlightAtAnImageRestartLeavesItsWorkSessio
 ]
 
 { #category : 'examples' }
-GtLWorkbenchBridgeExamples >> aCreateRefusedByItsRequestIsToldAndAnswersItsWait [
+GtLWorkbenchBridgeExamples >> aCreateRefusedByItsRequestIsSettledAndAnswersItsWait [
 	"A Create whose request has problems is refused before it is submitted; like every refusal it ends at once for a script: whenEnded: runs at once and waitWithin: answers the refused outcome."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-10.7 a Create refused by its request runs whenEnded: at once and answers waitWithin: with its refusal'>
-	| aWorkbench aRequest aCreate isTold |
+	| aWorkbench aRequest aCreate isSettled |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := aWorkbench newRequest
-			profile: (aWorkbench profiles detect: [ :each | each name = 'Existing installation + Claude in Terminal' ]);
+			profile: (aWorkbench profiles
+					detect: [ :each | each name = 'Existing installation + Claude in Terminal' ]);
 			yourself.
 	self assert: aRequest validate notEmpty.
 	aCreate := aWorkbench create: aRequest.
 	self assert: aCreate isRefused.
-	isTold := false.
-	aCreate whenEnded: [ :anOperation | isTold := true ].
-	self assert: isTold.
+	isSettled := false.
+	aCreate whenEnded: [ :anOperation | isSettled := true ].
+	self assert: isSettled.
 	self assert: (aCreate waitWithin: 1 second) kind equals: #refused.
-	self assert: (aCreate waitWithin: 1 second) reason equals: aCreate refusalReason.
+	self
+		assert: (aCreate waitWithin: 1 second) reason
+		equals: aCreate refusalReason.
 	^ aCreate
-
 ]
 
 { #category : 'examples' }
@@ -382,7 +397,7 @@ GtLWorkbenchBridgeExamples >> aCreateStoppedByAnImageStartBeforeItsFolderLeavesN
 	| aRequest aWorkbench aScheduler theTargetsBefore aCreate |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	aWorkbench environment scheduler: (aScheduler := GtLSteppedScheduler new).
+	aWorkbench system scheduler: (aScheduler := GtLSteppedScheduler new).
 	theTargetsBefore := aWorkbench operationEnvironment targets size.
 	aCreate := aWorkbench create: aRequest previewed: aRequest preview.
 	self assert: aWorkbench workSessions size equals: 1.
@@ -391,7 +406,9 @@ GtLWorkbenchBridgeExamples >> aCreateStoppedByAnImageStartBeforeItsFolderLeavesN
 	aWorkbench monitor probeAll.
 	self assert: aCreate state equals: #abandoned.
 	self assert: aWorkbench workSessions isEmpty.
-	self assert: aWorkbench operationEnvironment targets size equals: theTargetsBefore.
+	self
+		assert: aWorkbench operationEnvironment targets size
+		equals: theTargetsBefore.
 	^ aCreate
 ]
 
@@ -419,7 +436,7 @@ GtLWorkbenchBridgeExamples >> aCutStartImageReadBackWhileItsImageRuns [
 	aCut := theLines
 			detectIndex: [ :each | 
 				| aLine |
-				aLine := GtLJson read: each.
+				aLine := GtLCanonicalJson read: each.
 				(aLine at: 'event') = 'stepEnded'
 					and: [ (aLine at: 'step') = 6
 							and: [ (aLine at: 'operation' ifAbsent: [ nil ]) = aStart id ] ] ].
@@ -479,13 +496,13 @@ GtLWorkbenchBridgeExamples >> aCutStopOffersItsRepairsWithTheirPlans [
 	self assert: aPlanAgain label equals: 'Plan again Stop image'.
 	self
 		assert: (aPlanAgain steps collect: [ :each | each label ]) asArray
-		equals: aPlanAgain plan labels asArray.
+		equals: (aPlanAgain plan steps collect: [ :each | each label ]) asArray.
 	self
 		assert: (aPlanAgain gtRunPlanActionFor: GtPhlowAction noAction) label asString
 		equals: 'Run'.
 	aRun := aRow submit: aPlanAgain.
 	self assert: aRun isDone description: [ aRun summary ].
-	self assert: (aRow environment host processes processesOfKind: #image) isEmpty.
+	self assert: (aRow system host processes processesOfKind: #image) isEmpty.
 	aReadBack := aRow operations detect: [ :each | each id = aReadBack id ].
 	self assert: aReadBack isRepairable not.
 	self
@@ -503,7 +520,7 @@ GtLWorkbenchBridgeExamples >> aCutStopReadBackOnARunningImage [
 
 	| aWorkSession aStop aJournal theLines aCut anOther aRow aReadBack |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aWorkSession environment clock advance: 1 minute.
+	aWorkSession system clock advance: 1 minute.
 	aStop := aWorkSession stopImage.
 	self assert: aStop isDone description: [ aStop summary ].
 	aJournal := aWorkSession directory / 'journal.jsonl'.
@@ -511,7 +528,7 @@ GtLWorkbenchBridgeExamples >> aCutStopReadBackOnARunningImage [
 	aCut := theLines
 			detectIndex: [ :each | 
 				| aLine |
-				aLine := GtLJson read: each.
+				aLine := GtLCanonicalJson read: each.
 				(aLine at: 'event') = 'stepEnded'
 					and: [ (aLine at: 'step') = 1
 							and: [ (aLine at: 'operation' ifAbsent: [ nil ]) = aStop id ] ] ].
@@ -530,7 +547,7 @@ GtLWorkbenchBridgeExamples >> aCutStopReadBackOnARunningImage [
 	aRow := anOther workSessionNamed: aWorkSession name.
 	aReadBack := aRow operations detect: [ :each | each id = aStop id ].
 	self assert: aReadBack state equals: #interrupted.
-	aWorkSession environment clock advance: 1 minute.
+	aWorkSession system clock advance: 1 minute.
 	self assert: aRow startImage isDone.
 	^ aRow -> aReadBack
 ]
@@ -548,10 +565,11 @@ GtLWorkbenchBridgeExamples >> aFactThatAProbeChangesWhileAPlanIsJudgedMakesItSta
 	aKill plan
 		planner: (GtLExampleStepsPlanner
 				judging: #killImage
-				refusing: [ aWorkSession environment host processes crash: aWorkSession imageIdentity.
+				refusing: [ aWorkSession system host processes
+						crash: aWorkSession imageController identity.
 					aWorkSession workbench monitor probe: aWorkSession.
 					nil ]).
-	aWorkSession submit: aKill.
+	aWorkSession submissions submit: aKill confirmed: aKill plan digest.
 	self assert: aKill isRefused.
 	self assert: (aKill refusalReason beginsWith: 'the plan is stale: ').
 	self
@@ -569,14 +587,14 @@ GtLWorkbenchBridgeExamples >> aFailedPlanAgainOfACutStartImageStopsTheImageItSta
 	<gtLRequirement: 'agent-workbench/request-17.2 agent-workbench/rule-7 a Plan again of a cut Start image that fails stops the image it started'>
 	| aPair aRow aReadBack aRepair |
 	aPair := self
-			aCutStartImageReadBackBy: [ :aRowToSetUp | aRowToSetUp environment host processes imageBehavior: #failsStartup ].
+			aCutStartImageReadBackBy: [ :aRowToSetUp | aRowToSetUp system host processes imageBehavior: #failsStartup ].
 	aRow := aPair key.
 	aReadBack := aPair value.
 	aRepair := aRow workbench operationEnvironment runner
 			submit: (aReadBack planAgainOn: aRow operationTarget).
 	self assert: aRepair isFailed description: [ aRepair summary ].
 	self assert: (aRepair isKindOf: GtLWorkSessionOperation).
-	self assert: (aRow environment host processes processesOfKind: #image) isEmpty.
+	self assert: (aRow system host processes processesOfKind: #image) isEmpty.
 	aRow workbench monitor probe: aRow.
 	self assert: aRow status state key equals: #stopped.
 	^ aRepair
@@ -602,7 +620,7 @@ GtLWorkbenchBridgeExamples >> aFolderStepThatFailsAfterMakingItsFolderRemovesIt 
 	self assert: aCreate failedStep label equals: 'Create session folder'.
 	self
 		assert: (aCreate events
-				anySatisfy: [ :each | each name = #compensated or: [ each name = 'compensated' ] ]).
+				anySatisfy: [ :each | each name = #undoEnded or: [ each name = 'undoEnded' ] ]).
 	self assert: (aWorkbench layout creatingDirectory / aName) exists not.
 	self assert: (aWorkbench layout sessionsDirectory / aName) exists not.
 	self
@@ -644,7 +662,7 @@ GtLWorkbenchBridgeExamples >> aLiveUndoIsListedLikeTheOperationsOfItsWorkSession
 				'Undo Change agent image code done; repairs '
 					, anUndo repairedOperation labelWithStart}.
 	aWorkSession workbench lease release.
-	aWorkSession workbench stopBeaconLog.
+	aWorkSession workbench beaconLog stopWriting.
 	anOther := self
 			anotherWorkbenchImageOn: aWorkSession workbench
 			vmSession: 'vm-reading-the-undo'.
@@ -664,12 +682,13 @@ GtLWorkbenchBridgeExamples >> aPlanNeverShownIsJudgedOnceTheWorkSessionIsFree [
 	<gtLRequirement: 'agent-workbench/rule-6 a plan never shown is judged once the work session is free, so the operation before never makes it stale'>
 	| aWorkSession isWaiting aRunning aBusy aRaced aNext |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	aRaced := aWorkSession newOperation: #refreshConfiguration with: nil.
-	aWorkSession queue
+	self
 		submit: aRaced
-		gate: [ aRunning := GtLExampleStepsPlanner
+		to: aWorkSession
+		withExampleRule: [ aRunning := GtLExampleStepsPlanner
 					submit: #refreshConfiguration
 					in: aWorkSession
 					steps: [ :aPlanner | 
@@ -739,14 +758,14 @@ GtLWorkbenchBridgeExamples >> aRefreshCutAtItsSwapIsUndoneByTheNextWorkbenchImag
 			(aRefresh stateOfStep: aSwap) = #running
 				ifTrue: [ aRefresh stopAfterRestartBecause: 'the workbench image quits at the swap' ] ]
 		for: aMarker.
-	[ aWorkSession queue submit: aRefresh gate: [ nil ] ]
+	[ aWorkSession submissions submit: aRefresh confirmed: nil ]
 		ensure: [ aRefresh announcer unsubscribe: aMarker ].
 	self
 		assert: ((GtLSentChanges in: aWorkSession directory)
 				includes: (GtLCarriedWork fileNameOf: aRefresh id)).
 	self assert: aWorkSession replaysSentChangesAtStart.
 	aWorkSession workbench lease release.
-	aWorkSession workbench stopBeaconLog.
+	aWorkSession workbench beaconLog stopWriting.
 	anOther := self
 			anotherWorkbenchImageOn: aWorkSession workbench
 			vmSession: 'vm-after-the-refresh-cut'.
@@ -755,7 +774,7 @@ GtLWorkbenchBridgeExamples >> aRefreshCutAtItsSwapIsUndoneByTheNextWorkbenchImag
 	aReadBack := aRow operations detect: [ :each | each id = aRefresh id ].
 	self assert: aReadBack summary equals: 'Refresh image interrupted'.
 	anUndo := anOther operationEnvironment runner
-			submit: (aReadBack undoPlanOn: aRow operationTarget).
+			submit: (aReadBack planUndoOn: aRow operationTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self
 		assert: ((GtLSentChanges in: aRow directory)
@@ -789,22 +808,21 @@ GtLWorkbenchBridgeExamples >> aRefreshCutAtItsSwapLeavesTheSessionOnItsImageAfte
 			(aRefresh stateOfStep: aSwap) = #running
 				ifTrue: [ aRefresh stopAfterRestartBecause: 'the workbench image restarts at the swap' ] ]
 		for: aMarker.
-	[ aWorkSession queue submit: aRefresh gate: [ nil ] ]
+	[ aWorkSession submissions submit: aRefresh confirmed: nil ]
 		ensure: [ aRefresh announcer unsubscribe: aMarker ].
 	self assert: (aWorkSession directory / 'image.new') exists.
-	aWorkSession workbench resetAfterImageStart.
-	aWorkSession workbench noteLease.
+	self restartTheImageOf: aWorkSession workbench.
 	aWorkSession workbench refresh.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self
 		assert: aWorkSession installation directory
 		equals: aWorkSession directory / 'image'.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	aCount := aWorkSession environment host processes commands size.
+	aCount := aWorkSession system host processes commands size.
 	aStart := aWorkSession startImage.
 	self assert: aStart isDone description: [ aStart summary ].
-	theCommands := (aWorkSession environment host processes commands
-			allButFirst: aCount) collect: [ :each | each printString ].
+	theCommands := (aWorkSession system host processes commands allButFirst: aCount)
+			collect: [ :each | each printString ].
 	self
 		assert: (theCommands
 				anySatisfy: [ :each | each includesSubstring: aWorkSession directory fullName , '/image/' ]).
@@ -842,19 +860,19 @@ GtLWorkbenchBridgeExamples >> aRefusedRepairAndAnInterruptedOperationSayWhyInThe
 	self assert: aRow stopImage isDone.
 	aPlanAgain := aReadBack repairOrWhyNot: #planAgain.
 	self assert: aPlanAgain label equals: 'Plan again Stop image'.
-	self assert: aPlanAgain planRefusal notNil.
+	self assert: aPlanAgain previewRefusal notNil.
 	self
 		assert: (aPlanAgain outcomeRows collect: [ :each | each key ]) asArray
 		equals: #('Refused').
 	self
-		assert: (aPlanAgain summary beginsWith: 'Plan again Stop image refused: ')
+		assert: (aPlanAgain summary beginsWith: 'Plan again Stop image would be refused: ')
 		description: [ aPlanAgain summary ].
 	^ aPlanAgain
 ]
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> aRepairIsRefusedWhileTheWorkbenchIsBeingDisabledAsAnyOperation [
-	"A repair of a work session's operation passes the same gate as every operation of the work session: while the workbench is being disabled, a Plan again is refused with the same reason as a Stop image, also when its plan is submitted to the runner."
+	"A repair of a work session's operation passes the same admission rules as every operation of the work session: while the workbench is being disabled, a Plan again is refused with the same reason as a Stop image, also when its plan is submitted to the runner."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 agent-workbench/rule-11 agent-workbench/rule-19 a repair passes the gate of every operation of its work session'>
@@ -865,12 +883,55 @@ GtLWorkbenchBridgeExamples >> aRepairIsRefusedWhileTheWorkbenchIsBeingDisabledAs
 	aRow workbench lease beginWithdrawal.
 	aStop := aRow submitOperation: #stopImage.
 	self assert: aStop isRefused.
-	aRepair := aRow submit: (aRow planAgainOf: aReadBack).
+	aRepair := aRow submit: (aRow newPlanAgainOf: aReadBack).
 	self assert: aRepair refusalReason equals: aStop refusalReason.
 	aRunnerRepair := aRow workbench operationEnvironment runner
 			submit: (aReadBack planAgainOn: aRow operationTarget).
 	self assert: aRunnerRepair refusalReason equals: aStop refusalReason.
 	^ aRunnerRepair
+]
+
+{ #category : 'examples' }
+GtLWorkbenchBridgeExamples >> aRepairOfAnEarlierLifeIsRefusedAsSuchAlsoAfterARestart [
+	"The Create of a deleted work session is of an earlier life of its name. The image that ran it still has it; after a restart only the journals have it. Both refuse its repair with the same text, which says that it ran on an earlier work session of that name."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-2 a work session''s operations are those of its own life, from its latest Create on'>
+	| aWorkbench anOld anOldCreate aNew aReread theRefusals |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	anOld := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+					folderName: 'parser-flake';
+					yourself)) workSession.
+	anOldCreate := anOld operationTarget operations first.
+	self assert: anOld stopAgent isDone.
+	self assert: anOld stopImage isDone.
+	self assert: anOld delete isDone.
+	aNew := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+					folderName: 'parser-flake';
+					useExistingAgentFolder: anOld agentFolder directory fullName;
+					yourself)) workSession.
+	aWorkbench lease release.
+	aReread := GtLWorkbench root: aWorkbench layout root system: aWorkbench system.
+	aReread catalog scan.
+	theRefusals := {aWorkbench operationEnvironment runner
+				repairRefusalOf: anOldCreate id
+				on: aNew operationTarget.
+			aReread operationEnvironment runner
+				repairRefusalOf: anOldCreate id
+				on: (aReread workSessionNamed: 'parser-flake') operationTarget}.
+	self
+		assert: theRefusals
+		equals: (Array
+				new: 2
+				withAll: 'Create ran on an earlier parser-flake, which ended before this one began: it cannot be repaired here').
+	self
+		assert: (aReread operationEnvironment runner
+				repairRefusalOf: 'no-such-operation'
+				on: (aReread workSessionNamed: 'parser-flake') operationTarget)
+		equals: 'no operation no-such-operation ran on parser-flake'.
+	^ theRefusals
 ]
 
 { #category : 'examples' }
@@ -935,7 +996,7 @@ GtLWorkbenchBridgeExamples >> aRepairSubmittedToTheRunnerAfterItsWorkSessionWasD
 	aRow := aPair key.
 	aReadBack := aPair value.
 	self assert: aRow delete isDone.
-	aPlan := aReadBack acceptAsIsPlanOn: aRow operationTarget.
+	aPlan := aReadBack planAcceptAsIsOn: aRow operationTarget.
 	aRefused := aRow workbench operationEnvironment runner submit: aPlan.
 	self assert: aRefused isRefused.
 	self
@@ -1040,35 +1101,37 @@ GtLWorkbenchBridgeExamples >> aSessionFolderMadeMeanwhileFailsCreateAndIsKept [
 	^ aCreate
 ]
 
-{ #category : 'examples' }
-GtLWorkbenchBridgeExamples >> aSubmitterTerminatedInTheGateLeavesItsOperationRefused [
-	"A submitter terminated while its operation's gate runs (here a gate that waits) ends before the runner admitted the operation: the operation is refused with why, a wait for it ends, the queue keeps no pending operation, and the next operation runs."
+{ #category : 'examples - admission' }
+GtLWorkbenchBridgeExamples >> aSubmitterTerminatedInTheAdmissionLeavesItsOperationRefused [
+	"A submitter terminated while the admission's unlocked rules judge its operation (here an example's rule that waits) ends before the runner admitted the operation: the operation is refused with why, by no rule, a wait for it ends, the submissions keep no pending operation, and the next operation runs."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-7 a submitter terminated in the gate leaves its operation refused, not pending'>
-	| aWorkSession anOperation isInGate aBlocker aSubmitter aNext |
+	<gtLRequirement: 'agent-workbench/rule-7 a submitter terminated in the admission leaves its operation refused, not pending'>
+	| aWorkSession anOperation isInTheRule aBlocker aSubmitter aNext |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	isInGate := false.
+	isInTheRule := false.
 	aBlocker := Semaphore new.
 	anOperation := aWorkSession newOperation: #refreshConfiguration with: nil.
-	aSubmitter := [ aWorkSession queue
-				submit: anOperation
-				gate: [ isInGate := true.
-					aBlocker wait.
-					nil ] ] forkAt: Processor activePriority - 1.
-	self waitUntil: [ isInGate ].
-	GtLOperation terminateProcess: aSubmitter.
-	self waitUntilToldEnded: anOperation.
+	aSubmitter := [ self
+			submit: anOperation
+			to: aWorkSession
+			withExampleRule: [ isInTheRule := true.
+				aBlocker wait.
+				nil ] ] forkAt: Processor activePriority - 1.
+	self waitUntil: [ isInTheRule ].
+	GtLProcessTerminator terminate: aSubmitter.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isRefused.
 	self
 		assert: anOperation refusalReason
 		equals: 'the submitting process was terminated before the operation was admitted'.
+	self assert: anOperation refusingRuleName isNil.
 	self assert: (anOperation waitWithin: 1 second) kind equals: #refused.
-	self assert: (aWorkSession queue history noneSatisfy: [ :each | each isPending ]).
+	self
+		assert: (aWorkSession submissions history noneSatisfy: [ :each | each isPending ]).
 	aNext := aWorkSession submitOperation: #refreshConfiguration.
 	self assert: aNext isDone description: [ aNext summary ].
 	^ anOperation
-
 ]
 
 { #category : 'examples' }
@@ -1079,7 +1142,7 @@ GtLWorkbenchBridgeExamples >> aTerminatedOperationIsAFailureToTheUser [
 	<gtLRequirement: 'agent-workbench/rule-7 a terminated operation is a failure to the user, with its reason and the step it was cut at'>
 	| aWorkSession isWaiting anOperation aHeader |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1096,7 +1159,7 @@ GtLWorkbenchBridgeExamples >> aTerminatedOperationIsAFailureToTheUser [
 	self waitUntil: [ isWaiting ].
 	anOperation terminate.
 	self
-		waitUntil: [ anOperation isEnded and: [ aWorkSession queue current isNil ] ].
+		waitUntil: [ anOperation isEnded and: [ aWorkSession submissions current isNil ] ].
 	self assert: anOperation state equals: #abandoned.
 	self assert: anOperation isFailed not.
 	self assert: anOperation endedWithoutDoingIt.
@@ -1109,7 +1172,7 @@ GtLWorkbenchBridgeExamples >> aTerminatedOperationIsAFailureToTheUser [
 		equals: anOperation label
 				, ' abandoned at Wait for the terminate: the operation process was terminated'.
 	self
-		assert: (GtLWorkbenchTool new outcomeOf: anOperation) errorMessage
+		assert: (GtLWorkbenchMcpTool new outcomeOf: anOperation) errorMessage
 		equals: anOperation summary.
 	self
 		assert: (aWorkSession
@@ -1126,6 +1189,43 @@ GtLWorkbenchBridgeExamples >> aTerminatedOperationIsAFailureToTheUser [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchBridgeExamples >> aWorkSessionOfAReusedNameHasOnlyTheOperationsOfItsOwnLife [
+	"A deleted work session's name is free again; a new work session of that name starts its own life at its Create: its Operations and Journal views show nothing of the deleted one, and a repair refuses an operation of the deleted one."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-2 a work session''s operations are those of its own life, from its latest Create on'>
+	| aWorkbench anOld anOldCreate aNew theOperations |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	anOld := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+					folderName: 'parser-flake';
+					yourself)) workSession.
+	anOldCreate := anOld operationTarget operations first.
+	self assert: anOld stopAgent isDone.
+	self assert: anOld stopImage isDone.
+	self assert: anOld delete isDone.
+	aNew := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+					folderName: 'parser-flake';
+					useExistingAgentFolder: anOld agentFolder directory fullName;
+					yourself)) workSession.
+	self assert: aNew id equals: anOld id.
+	theOperations := aNew operationTarget operations.
+	self
+		assert: (theOperations collect: [ :each | each kindKey asString ]) asArray
+		equals: #('create').
+	self assert: (theOperations noneSatisfy: [ :each | each id = anOldCreate id ]).
+	self
+		assert: (aNew journalRows
+				noneSatisfy: [ :each | each printString includesSubstring: anOldCreate id ]).
+	self
+		assert: ((aWorkbench operationEnvironment runner
+				repairRefusalOf: anOldCreate id
+				on: aNew operationTarget) includesSubstring: 'earlier').
+	^ aNew
+]
+
+{ #category : 'examples' }
 GtLWorkbenchBridgeExamples >> aWorkSessionShowsItsStatusAndOperationsWhileARepairHoldsIt [
 	"While a Plan again of one of its operations runs, the work session is busy with it as with any of its operations: its status says so, its Operations view lists the repair, and another operation is refused as busy."
 
@@ -1136,10 +1236,10 @@ GtLWorkbenchBridgeExamples >> aWorkSessionShowsItsStatusAndOperationsWhileARepai
 	aRow := aPair key.
 	aReadBack := aPair value.
 	aScheduler := GtLSteppedScheduler new.
-	aRow workbench environment scheduler: aScheduler.
-	aRepair := aRow submit: (aRow planAgainOf: aReadBack).
+	aRow workbench system scheduler: aScheduler.
+	aRepair := aRow submit: (aRow newPlanAgainOf: aReadBack).
 	self assert: aScheduler pending size equals: 1.
-	self assert: aRow queue current == aRepair.
+	self assert: aRow submissions current == aRepair.
 	self assert: (aRow status reason includesSubstring: 'Stop image').
 	self assert: (aRow operations identityIncludes: aRepair).
 	aView := aRow gtOperationsFor: GtPhlowView empty.
@@ -1162,11 +1262,11 @@ GtLWorkbenchBridgeExamples >> aWorkSessionShowsItsStatusAndOperationsWhileARepai
 ]
 
 { #category : 'examples' }
-GtLWorkbenchBridgeExamples >> aWorkSessionsTargetTakesItsIdAtCreateAndLeavesAtDelete [
-	"A work session that Create still makes has a target of its own id. Previews and a refused Create leave no target in the operation environment; once Create named the work session, its target takes the work session's id, which the Create step that named it journals and the later operations' plans carry; Delete takes the target out of the environment."
+GtLWorkbenchBridgeExamples >> aWorkSessionsTargetHasItsIdFromCreateToDelete [
+	"A work session's target has the work session's id, the name its request gives. Previews and a refused Create leave no target in the operation environment; a Create registers it, the Create's step outputs journal the id and the later operations' plans carry it; Delete takes the target out of the environment."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-2 a work session target has the work session id once Create named it, and only targets that can run again stay in the environment'>
+	<gtLRequirement: 'agent-workbench/rule-2 a work session target has the work session id from its Create to its Delete, and only targets that can run again stay in the environment'>
 	| aRequest aWorkbench anEnvironment theTargetsBefore aRefused aCreate aWorkSession aTarget aStopAgent aDelete |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
@@ -1174,11 +1274,11 @@ GtLWorkbenchBridgeExamples >> aWorkSessionsTargetTakesItsIdAtCreateAndLeavesAtDe
 	theTargetsBefore := anEnvironment targets size.
 	3 timesRepeat: [ aRequest preview ].
 	self assert: anEnvironment targets size equals: theTargetsBefore.
-	aWorkbench settings maxRunningImages: 0.
+	aWorkbench settings at: #maxRunningImages put: 0.
 	aRefused := aWorkbench create: aRequest.
 	self assert: aRefused isRefused.
 	self assert: anEnvironment targets size equals: theTargetsBefore.
-	aWorkbench settings maxRunningImages: 6.
+	aWorkbench settings at: #maxRunningImages put: 6.
 	aCreate := aWorkbench create: aRequest.
 	self assert: aCreate isDone description: [ aCreate summary ].
 	aWorkSession := aCreate workSession.
@@ -1191,8 +1291,9 @@ GtLWorkbenchBridgeExamples >> aWorkSessionsTargetTakesItsIdAtCreateAndLeavesAtDe
 		assert: ((anEnvironment workbenchTarget journal operationAt: aCreate id) events
 				anySatisfy: [ :each | 
 					each name = #stepEnded
-						and: [ ((each data at: 'outputs' ifAbsent: [ Dictionary new ]) at: 'workSession' ifAbsent: [ nil ])
-								= aWorkSession id ] ]).
+						and: [ ((each data at: 'outputs' ifAbsent: [ Dictionary new ])
+								at: 'workSession'
+								ifAbsent: [ nil ]) = aWorkSession id ] ]).
 	aStopAgent := aWorkSession stopAgent.
 	self assert: aStopAgent plan targetId equals: aWorkSession id.
 	self assert: aWorkSession stopImage isDone.
@@ -1202,7 +1303,6 @@ GtLWorkbenchBridgeExamples >> aWorkSessionsTargetTakesItsIdAtCreateAndLeavesAtDe
 	self assert: (anEnvironment targetAt: aWorkSession id) isNil.
 	self assert: anEnvironment targets size equals: theTargetsBefore.
 	^ aTarget
-
 ]
 
 { #category : 'fixtures' }
@@ -1232,32 +1332,35 @@ GtLWorkbenchBridgeExamples >> anImageOfACutStartThatItsWorkSessionHoldsIsHandedO
 	aPair := self aCutStartImageReadBackWhileItsImageRuns.
 	aRow := aPair key.
 	aReadBack := aPair value.
-	self assert: aRow imageIdentity notNil.
+	self assert: aRow imageController identity notNil.
 	self
-		assert: (aReadBack ownedLiveProcessesOn: aRow operationTarget environment host) isEmpty.
+		assert: (aReadBack pendingUndo liveProcessesOn: aRow operationTarget environment host)
+				isEmpty.
 	anUndo := aReadBack repairOrWhyNot: #undo.
 	self assert: anUndo planRefusal isNil.
 	self assert: anUndo steps size equals: 1.
 	aStep := anUndo steps first.
 	self
 		assert: aStep label
-		equals: 'Undo: Stop process started ' , aRow imageIdentity startTime , ' (pid '
-				, aRow imageIdentity pid printString , ')'.
+		equals: 'Undo: Stop process started ' , aRow imageController identity startTime
+				, ' (pid ' , aRow imageController identity pid printString , ')'.
 	self
 		assert: (aStep intent
 				beginsWith: 'stops the agent image of this work session (pid '
-						, aRow imageIdentity pid printString , ') without saving')
+						, aRow imageController identity pid printString , ') without saving')
 		description: [ aStep intent printString ].
 	self assert: aStep losesWork.
-	self assert: anUndo needsConfirmation.
-	self assert: anUndo refusalWithoutConfirmation notNil.
+	self assert: anUndo plan needsConfirmation.
+	self
+		assert: (anUndo environment runner admission refusalWithoutConfirmationOf: anUndo)
+				notNil.
 	anAccept := aReadBack repairOrWhyNot: #acceptAsIs.
 	self assert: anAccept planRefusal isNil description: [ anAccept planRefusal ].
 	aRun := aRow submit: anAccept.
 	self assert: aRun isDone description: [ aRun summary ].
 	self assert: aReadBack repairedBy == aRun.
 	self
-		assert: (aRow environment host processes processesOfKind: #image) size
+		assert: (aRow system host processes processesOfKind: #image) size
 		equals: 1.
 	^ aRun
 ]
@@ -1270,7 +1373,7 @@ GtLWorkbenchBridgeExamples >> anImageStartKnowsTheLeaseOnlyOnceTheMonitorNotedIt
 	<gtLRequirement: 'agent-workbench/rule-10 an operation without an end of another VM session refuses the plans of its target while the lease is not known, and reads back interrupted once the monitor noted it'>
 	| aWorkSession isWaiting anOperation aRefused aNext |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1285,10 +1388,10 @@ GtLWorkbenchBridgeExamples >> anImageStartKnowsTheLeaseOnlyOnceTheMonitorNotedIt
 							until: [ false ]
 							timeout: 30 seconds ] ].
 	self waitUntil: [ isWaiting ].
-	aWorkSession workbench environment vmSessionId: 'vm-after-restart'.
+	aWorkSession workbench system vmSessionId: 'vm-after-restart'.
 	aWorkSession workbench resetAfterImageStart.
 	self
-		waitUntil: [ anOperation isEnded and: [ aWorkSession queue current isNil ] ].
+		waitUntil: [ anOperation isEnded and: [ aWorkSession submissions current isNil ] ].
 	self
 		assert: (aWorkSession journal read operations
 				detect: [ :each | each id = anOperation id ]) state
@@ -1322,7 +1425,7 @@ GtLWorkbenchBridgeExamples >> anImageThatEndsAfterAnInterruptedOperationNamesIt 
 	<gtLRequirement: 'agent-workbench/request-4.1.3 an image that ended after its work session''s last operation was interrupted names that operation, not a crash while no operation stopped it'>
 	| aWorkSession isWaiting anOperation aReason |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1339,8 +1442,8 @@ GtLWorkbenchBridgeExamples >> anImageThatEndsAfterAnInterruptedOperationNamesIt 
 	self waitUntil: [ isWaiting ].
 	self restartTheImageOf: aWorkSession workbench.
 	self
-		waitUntil: [ anOperation isEnded and: [ aWorkSession queue current isNil ] ].
-	aWorkSession environment host processes crash: aWorkSession imageIdentity.
+		waitUntil: [ anOperation isEnded and: [ aWorkSession submissions current isNil ] ].
+	aWorkSession system host processes crash: aWorkSession imageController identity.
 	aWorkSession workbench monitor probeAll.
 	aWorkSession workbench monitor probeAll.
 	aReason := 'the image ended after ' , anOperation label
@@ -1352,7 +1455,7 @@ GtLWorkbenchBridgeExamples >> anImageThatEndsAfterAnInterruptedOperationNamesIt 
 		assert: (((aWorkSession journal lines detect: [ :each | (each at: 'event') = 'crash' ])
 				at: 'data') at: 'summary')
 		equals: aReason.
-	^ aWorkSession facts crash
+	^ aWorkSession latestProbe crash
 ]
 
 { #category : 'examples' }
@@ -1368,11 +1471,12 @@ GtLWorkbenchBridgeExamples >> anImageThatEndsAfterAnUndoIsACrash [
 	aStart := aRow submitOperation: #startImage.
 	self assert: aStart isDone description: [ aStart summary ].
 	aMonitor probe: aRow.
-	(aRow environment host processes processesOfKind: #image)
-		do: [ :each | aRow environment host processes crash: each identity ].
+	(aRow system host processes processesOfKind: #image)
+		do: [ :each | aRow system host processes crash: each identity ].
 	aMonitor probe: aRow.
 	self assert: aRow imageController lastCrash notNil.
-	self assert: (aRow status printString includesSubstring: 'no operation stopped it').
+	self
+		assert: (aRow status printString includesSubstring: 'no operation stopped it').
 	^ aRow
 ]
 
@@ -1427,10 +1531,10 @@ GtLWorkbenchBridgeExamples >> anImageThatEndsWhileARepairThatDoesNotStopItRunsIs
 	aRow := anOther workSessionNamed: aWorkSession name.
 	self assert: aRow imageController imageProcess notNil.
 	aCreateBack := aRow operations detect: [ :each | each id = aCreateId ].
-	(aRow environment host processes processesOfKind: #image)
-		do: [ :each | aRow environment host processes crash: each identity ].
+	(aRow system host processes processesOfKind: #image)
+		do: [ :each | aRow system host processes crash: each identity ].
 	anAccept := anOther operationEnvironment runner
-			submit: (aCreateBack acceptAsIsPlanOn: aRow operationTarget).
+			submit: (aCreateBack planAcceptAsIsOn: aRow operationTarget).
 	self assert: anAccept isDone description: [ anAccept summary ].
 	self assert: anAccept isRepair.
 	anOther monitor probe: aRow.
@@ -1447,9 +1551,9 @@ GtLWorkbenchBridgeExamples >> anInterruptedCreateAfter: aStopBlock [
 	| aRequest aWorkbench aCreate anIndex |
 	aRequest := GtLWorkbenchExamples new request.
 	aWorkbench := aRequest workbench.
-	self inTheBackground: aWorkbench environment.
-	aWorkbench settings imageStartTimeout: 30 seconds.
-	aWorkbench environment host processes imageBehavior: #neverReady.
+	self inTheBackground: aWorkbench system.
+	aWorkbench settings at: #imageStartTimeout put: 30 seconds.
+	aWorkbench system host processes imageBehavior: #neverReady.
 	aCreate := aWorkbench create: aRequest.
 	self
 		waitUntil: [ aCreate currentStep notNil
@@ -1462,7 +1566,7 @@ GtLWorkbenchBridgeExamples >> anInterruptedCreateAfter: aStopBlock [
 						and: [ (each at: 'event' ifAbsent: [ nil ]) = 'stepStarted'
 								and: [ (each at: 'step' ifAbsent: [ nil ]) = anIndex ] ] ] ].
 	aStopBlock value: aWorkbench.
-	self waitUntilToldEnded: aCreate.
+	self waitForTheEndOf: aCreate.
 	self assert: aCreate state equals: #abandoned.
 	^ aCreate
 ]
@@ -1500,13 +1604,16 @@ GtLWorkbenchBridgeExamples >> anInterruptedCreateIsRepairableByTheNextLeaseHolde
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> anInterruptedCreateIsRepairableInAnImageStartedFromAnOlderSnapshot [
-	"A Create cut by an image start, seen from an image started from a snapshot taken before it: the Create's lines name the work session's id (from the step that named it), so the work session's target finds it, interrupted, and can repair it."
+	"A Create cut by an image start, seen from an image started from a snapshot taken before it: the Create's lines name the work session's id, so the work session's target finds it, interrupted, and can repair it."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 an interrupted operation can be repaired on its target by the image that holds the lease'>
 	| aCreate anOther |
-	aCreate := self anInterruptedCreateAfter: [ :aWorkbench | self restartTheImageOf: aWorkbench ].
-	anOther := self anotherWorkbenchImageOn: aCreate workSession workbench vmSession: 'vm-older-snapshot'.
+	aCreate := self
+			anInterruptedCreateAfter: [ :aWorkbench | self restartTheImageOf: aWorkbench ].
+	anOther := self
+			anotherWorkbenchImageOn: aCreate workSession workbench
+			vmSession: 'vm-older-snapshot'.
 	^ self assertTheInterruptedCreate: aCreate isRepairableIn: anOther
 ]
 
@@ -1518,7 +1625,7 @@ GtLWorkbenchBridgeExamples >> anOperationInFlightAtAnImageRestartStopsAndReadsBa
 	<gtLRequirement: 'agent-workbench/rule-3 an operation in flight at an image restart stops and reads back interrupted, and the next operation runs'>
 	| aWorkSession isWaiting anOperation aNext |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1534,14 +1641,14 @@ GtLWorkbenchBridgeExamples >> anOperationInFlightAtAnImageRestartStopsAndReadsBa
 							timeout: 30 seconds ] ].
 	self waitUntil: [ isWaiting ].
 	self restartTheImageOf: aWorkSession workbench.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: (anOperation events noneSatisfy: [ :each | each name = #ended ]).
 	self
 		assert: (aWorkSession operationTarget operations
 				detect: [ :each | each id = anOperation id ]) state
 		equals: #interrupted.
-	self waitUntil: [ aWorkSession queue current isNil ].
+	self waitUntil: [ aWorkSession submissions current isNil ].
 	aNext := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
 			in: aWorkSession
@@ -1559,12 +1666,12 @@ GtLWorkbenchBridgeExamples >> anOperationShowsTheProblemsOfItsEnd [
 	| aWorkSession anOperation theTitles |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkSession operationTarget
-		endHook: [ :anEnded :aTell | self error: 'the probe broke' ].
+		endHook: [ :anEnded :aSettle | self error: 'the probe broke' ].
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
 			in: aWorkSession
 			steps: [ :aPlanner | aPlanner addStep: 'Nothing to do' do: [ :aStep |  ] ].
-	self waitUntil: [ anOperation isEndTold ].
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation isDone.
 	self
 		assert: anOperation problems asArray
@@ -1608,8 +1715,8 @@ GtLWorkbenchBridgeExamples >> anOperationThatStillOwnsAProcessThatRunsIsRepaired
 	<gtLRequirement: 'agent-workbench/request-17.2 agent-workbench/rule-7 Plan again and Accept as is are refused while the operation still owns a process that runs: only its Undo, which stops it, repairs it'>
 	| aWorkSession aProcessService aHelper isWaiting anOperation aReadBack aText anUndo |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
-	aProcessService := aWorkSession environment host processes.
+	self inTheBackground: aWorkSession system.
+	aProcessService := aWorkSession system host processes.
 	aHelper := aProcessService newProcess: #long command: nil.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
@@ -1627,8 +1734,8 @@ GtLWorkbenchBridgeExamples >> anOperationThatStillOwnsAProcessThatRunsIsRepaired
 							timeout: 30 seconds ] ].
 	self waitUntil: [ isWaiting ].
 	self restartTheImageOf: aWorkSession workbench.
-	self waitUntilToldEnded: anOperation.
-	self waitUntil: [ aWorkSession queue current isNil ].
+	self waitForTheEndOf: anOperation.
+	self waitUntil: [ aWorkSession submissions current isNil ].
 	self assert: (aProcessService processes includesKey: aHelper pid).
 	aReadBack := aWorkSession operationTarget operations
 			detect: [ :each | each id = anOperation id ].
@@ -1639,11 +1746,11 @@ GtLWorkbenchBridgeExamples >> anOperationThatStillOwnsAProcessThatRunsIsRepaired
 		assert: (aReadBack planAgainOn: aWorkSession operationTarget) refusal
 		equals: aText.
 	self
-		assert: (aReadBack acceptAsIsPlanOn: aWorkSession operationTarget) refusal
+		assert: (aReadBack planAcceptAsIsOn: aWorkSession operationTarget) refusal
 		equals: aText.
 	anUndo := aWorkSession workbench operationEnvironment runner
-			submit: (aReadBack undoPlanOn: aWorkSession operationTarget).
-	self waitUntil: [ anUndo isEnded ].
+			submit: (aReadBack planUndoOn: aWorkSession operationTarget).
+	self waitForTheEndOf: anUndo.
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self assert: (aProcessService processes includesKey: aHelper pid) not.
 	^ anUndo
@@ -1657,7 +1764,7 @@ GtLWorkbenchBridgeExamples >> anOwnedProcessOfAFailedOperationIsStoppedByItsUndo
 	<gtLRequirement: 'agent-workbench/rule-7 a process a workbench step owns has the core process.stopTree undo, which stops it when the operation fails'>
 	| aWorkSession aProcessService aHelper anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aHelper := aProcessService newProcess: #long command: nil.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1667,7 +1774,7 @@ GtLWorkbenchBridgeExamples >> anOwnedProcessOfAFailedOperationIsStoppedByItsUndo
 				aPlanner addStep: 'Break' do: [ :aStep | self error: 'the helper broke' ] ].
 	self assert: anOperation isFailed.
 	self assert: (anOperation stepRuns first undoText includesSubstring: '(done)').
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	self assert: (aProcessService processes includesKey: aHelper pid) not.
 	^ anOperation
 ]
@@ -1680,7 +1787,7 @@ GtLWorkbenchBridgeExamples >> anOwnedProcessThatEndedBeforeTheFailureLeavesNoUnd
 	<gtLRequirement: 'agent-workbench/rule-7 the process.stopTree undo of an owned process that already ended is satisfied, and leaves nothing pending'>
 	| aWorkSession aProcessService aHelper anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aHelper := aProcessService newProcess: #long command: nil.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1692,7 +1799,7 @@ GtLWorkbenchBridgeExamples >> anOwnedProcessThatEndedBeforeTheFailureLeavesNoUnd
 					do: [ :aStep | aProcessService endProcess: aHelper ].
 				aPlanner addStep: 'Break' do: [ :aStep | self error: 'the helper broke' ] ].
 	self assert: anOperation state equals: #failed.
-	self assert: anOperation pendingCompensations isEmpty.
+	self assert: anOperation pendingUndo actions isEmpty.
 	self
 		assert: (anOperation stepRuns first undoText includesSubstring: 'impossible') not
 		description: [ anOperation stepRuns first undoText ].
@@ -1721,7 +1828,7 @@ GtLWorkbenchBridgeExamples >> anUndoOfACutRefreshKeepsTheReplayOfALaterCutRefres
 		assert: ((GtLSentChanges in: aRow directory)
 				includes: (GtLCarriedWork fileNameOf: aSecond id)).
 	anUndo := aRow workbench operationEnvironment runner
-			submit: (aFirst undoPlanOn: aRow operationTarget).
+			submit: (aFirst planUndoOn: aRow operationTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	theSent := GtLSentChanges in: aRow directory.
 	self assert: (theSent includes: (GtLCarriedWork fileNameOf: aFirst id)) not.
@@ -1741,14 +1848,14 @@ GtLWorkbenchBridgeExamples >> anUndoOfACutRefreshKeepsTheReplayOfALaterCutRefres
 		assert: ((GtLSentChanges in: aRow directory)
 				includes: (GtLCarriedWork fileNameOf: aThird id)).
 	self
-		assert: ((aSecond undoPlanOn: aRow operationTarget) refusal
+		assert: ((aSecond planUndoOn: aRow operationTarget) refusal
 				includesSubstring: 'swapped in a newer image').
 	^ anUndo
 ]
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> anUndoOfARefreshCutAtItsSwapRemovesImageNew [
-	"A Refresh cut at its swap leaves the new image it provisioned in image.new, and runs no end action. The image that ran it forgets that new installation, since the Refresh ended there without its swap. Read back by another workbench image, the Undo of the Refresh removes image.new, the compensation of the step that began it; the row stays on its image."
+	"A Refresh cut at its swap leaves the new image it provisioned in image.new, and runs no end action. The image that ran it forgets that new installation, since the Refresh ended there without its swap. Read back by another workbench image, the Undo of the Refresh removes image.new, the undo of the step that began it; the row stays on its image."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-10.4 the Undo of a Refresh cut before its swap removes image.new, and the work session that ran it forgets the new installation'>
@@ -1762,7 +1869,7 @@ GtLWorkbenchBridgeExamples >> anUndoOfARefreshCutAtItsSwapRemovesImageNew [
 	self assert: aWorkSession replacement isNil.
 	self assert: aWorkSession installation directory basename equals: 'image'.
 	anUndo := aRow workbench operationEnvironment runner
-			submit: (aRefresh undoPlanOn: aRow operationTarget).
+			submit: (aRefresh planUndoOn: aRow operationTarget).
 	self assert: anUndo isDone description: [ anUndo summary ].
 	self
 		assert: (anUndo stepRuns collect: [ :each | each planStep label -> each state ]) asArray
@@ -1792,7 +1899,7 @@ GtLWorkbenchBridgeExamples >> anUndoOfARefreshIsRefusedOnceALaterRefreshSwappedI
 	self
 		assert: (GtLCarriedWork fileNameOf: aSecond id)
 				~= (GtLCarriedWork fileNameOf: aFirst id).
-	aPlan := aFirst undoPlanOn: aRow operationTarget.
+	aPlan := aFirst planUndoOn: aRow operationTarget.
 	self assert: aPlan refusal notNil.
 	self
 		assert: (aPlan refusal includesSubstring: 'swapped in a newer image')
@@ -1810,8 +1917,8 @@ GtLWorkbenchBridgeExamples >> anotherLeaseHolderNotedSendsTermToTheOwnedProcesse
 	<gtLRequirement: 'agent-workbench/rule-3 another lease holder noted stops this image''s operations without undo, and their owned processes get TERM'>
 	| aWorkSession aProcessService aHelper isWaiting anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
-	aProcessService := aWorkSession environment host processes.
+	self inTheBackground: aWorkSession system.
+	aProcessService := aWorkSession system host processes.
 	aHelper := aProcessService newProcess: #long command: nil.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
@@ -1829,11 +1936,11 @@ GtLWorkbenchBridgeExamples >> anotherLeaseHolderNotedSendsTermToTheOwnedProcesse
 							timeout: 30 seconds ] ].
 	self waitUntil: [ isWaiting ].
 	aWorkSession workbench operationEnvironment
-		noteLease: (GtLLeaseFact holder: 'vm-another-workbench' stale: false).
-	self waitUntilToldEnded: anOperation.
+		noteLease: (GtLLeaseReading holder: 'vm-another-workbench' stale: false).
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self assert: (aHelper signals includes: 'TERM').
-	self assert: anOperation pendingCompensations notEmpty.
+	self assert: anOperation pendingUndo actions notEmpty.
 	^ anOperation
 ]
 
@@ -1845,7 +1952,7 @@ GtLWorkbenchBridgeExamples >> anotherLeaseHolderSeenByTheMonitorStopsTheOperatio
 	<gtLRequirement: 'agent-workbench/rule-3 the monitor notes the lease in each cycle, and another holder noted stops this image''s operations at once without undo'>
 	| aWorkSession isWaiting anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	anOperation := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -1862,7 +1969,7 @@ GtLWorkbenchBridgeExamples >> anotherLeaseHolderSeenByTheMonitorStopsTheOperatio
 	self waitUntil: [ isWaiting ].
 	aWorkSession workbench lease beHeldByAnother.
 	aWorkSession workbench monitor probeAll.
-	self waitUntilToldEnded: anOperation.
+	self waitForTheEndOf: anOperation.
 	self assert: anOperation state equals: #abandoned.
 	self
 		assert: (anOperation summary includesSubstring: 'this image lost the lease to ')
@@ -1877,7 +1984,7 @@ GtLWorkbenchBridgeExamples >> anotherWorkbenchImageOn: aWorkbench vmSession: aSt
 	| anOther |
 	anOther := GtLWorkbench
 			root: aWorkbench layout root
-			environment: (aWorkbench environment copy
+			system: (aWorkbench system copy
 					vmSessionId: aString;
 					yourself).
 	anOther catalog scan.
@@ -1887,29 +1994,36 @@ GtLWorkbenchBridgeExamples >> anotherWorkbenchImageOn: aWorkbench vmSession: aSt
 
 { #category : 'fixtures' }
 GtLWorkbenchBridgeExamples >> assertTheInterruptedCreate: aCreate isRepairableIn: aWorkbench [
-	"The work session, as read from disk, knows its Create by its own id: interrupted, named by the work session's id, with the start of the step it was cut at, listed among its operations and journal rows, and repairable on its target."
+	"The work session, as read from disk, knows its Create by its own id, which the Create's plan named from the first: interrupted, with the start of the step it was cut at, listed among its operations and journal rows, and repairable on its target."
 
 	| aWorkSession aTarget aReadBack |
 	aWorkSession := aWorkbench workSessionNamed: aCreate workSession name.
 	aTarget := aWorkSession operationTarget.
-	self assert: aTarget ids asArray equals: {aWorkSession id}.
-	self assert: aCreate plan targetId ~= aWorkSession id.
+	self assert: aTarget id equals: aWorkSession id.
+	self assert: aCreate plan targetId equals: aWorkSession id.
 	aReadBack := aTarget operations detect: [ :each | each id = aCreate id ].
 	self assert: aReadBack state equals: #interrupted.
-	self assert: aReadBack journaledTargetIds last equals: aWorkSession id.
-	self assert: (aReadBack steps detect: [ :each | each label = 'Wait until the image is ready' ]) record startedAt notNil.
-	self assert: (aWorkSession operations anySatisfy: [ :each | each id = aCreate id ]).
-	self assert: (aWorkbench operationEnvironment runner repairRefusalOf: aCreate id on: aTarget) isNil.
-	self assert: (aWorkSession journalRows anySatisfy: [ :each | each operationText = 'create' ]).
+	self assert: aReadBack plan targetId equals: aWorkSession id.
+	self
+		assert: (aReadBack steps
+				detect: [ :each | each label = 'Wait until the image is ready' ]) stepTrace
+				startedAt notNil.
+	self
+		assert: (aWorkSession operations anySatisfy: [ :each | each id = aCreate id ]).
+	self
+		assert: (aWorkbench operationEnvironment runner repairRefusalOf: aCreate id on: aTarget)
+				isNil.
+	self
+		assert: (aWorkSession journalRows anySatisfy: [ :each | each operationText = 'create' ]).
 	^ aWorkSession
 ]
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> bothWaysOfPlanningAKindTakeTheSameFromIt [
-	"An operation of a work session and the core's planning of its kind (Plan again) take the label, the journal and the capacity from the kind in one place (GtLOperationRegistry>>#describe:): a Start counts in the image capacity, a Delete journals in the workbench's journal."
+	"An operation of a work session and the core's planning of its kind (Plan again) take the label, the journal and the running limit from the kind in one place (GtLOperationRegistry>>#describe:): a Start counts in the image running limit, a Delete journals in the workbench's journal."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.2 agent-workbench/rule-4 a kind gives its plans the same label, journal and capacity however they are planned'>
+	<gtLRequirement: 'agent-workbench/request-17.2 agent-workbench/rule-4 a kind gives its plans the same label, journal and running limit however they are planned'>
 	| aPair aRow aReadBack aPlanAgain aStart theSame aDelete |
 	aPair := self aCutStartImageReadBackBy: [ :aRowToSetUp |  ].
 	aRow := aPair key.
@@ -1919,17 +2033,17 @@ GtLWorkbenchBridgeExamples >> bothWaysOfPlanningAKindTakeTheSameFromIt [
 	theSame := [ :aPlan | 
 		{aPlan label.
 			aPlan journalsInParent.
-			aPlan counts} ].
+			aPlan runningLimitName} ].
 	self
 		assert: (theSame value: aPlanAgain)
 		equals: {'Plan again ' , aStart label.
 				aStart journalsInParent.
-				aStart counts}.
+				aStart runningLimitName}.
 	self
 		assert: (theSame value: aStart)
 		equals: {'Start image'.
 				false.
-				GtLWorkbench imageCapacityName}.
+				GtLWorkbench imageRunningLimitName}.
 	aDelete := (aRow newOperation: #delete with: nil) plan.
 	self
 		assert: (theSame value: aDelete)
@@ -1941,12 +2055,11 @@ GtLWorkbenchBridgeExamples >> bothWaysOfPlanningAKindTakeTheSameFromIt [
 
 { #category : 'fixtures' }
 GtLWorkbenchBridgeExamples >> create: aRequest doingAtItsPortAllocation: aBlock [
-	"Runs Create of aRequest; once its folder step allocated the ports (the Beacon signal of the allocation, through a Beacon observer of the workbench for the time of the Create), aBlock runs with the work session's name, inside that step. Answers the Create, or the error it signalled."
+	"Runs Create of aRequest; once its folder step allocated the ports (the Beacon signal of the allocation, through the workbench's own Beacon emitter, started as a lease would start it), aBlock runs with the work session's name, inside that step. Answers the Create, or the error it signalled."
 
-	| aWorkbench aMarker aName anObserver |
+	| aWorkbench aMarker aName |
 	aWorkbench := aRequest workbench.
-	anObserver := GtLBeaconObserver origin: aWorkbench.
-	aWorkbench operationEnvironment addObserver: anObserver.
+	aWorkbench beaconLog startEmitter.
 	aMarker := Object new.
 	Beacon instance announcer
 		when: GtLPortSignal
@@ -1959,10 +2072,7 @@ GtLWorkbenchBridgeExamples >> create: aRequest doingAtItsPortAllocation: aBlock 
 	^ [ [ aWorkbench create: aRequest ]
 		on: Error
 		do: [ :anError | anError return: anError ] ]
-		ensure: [ Beacon instance announcer unsubscribe: aMarker.
-			aWorkbench operationEnvironment observers
-				remove: anObserver
-				ifAbsent: [ nil ] ]
+		ensure: [ Beacon instance announcer unsubscribe: aMarker ]
 ]
 
 { #category : 'fixtures' }
@@ -1980,7 +2090,7 @@ GtLWorkbenchBridgeExamples >> cutAtItsSwap: aRefresh in: aWorkSession [
 			(aRefresh stateOfStep: aSwap) = #running
 				ifTrue: [ aRefresh stopAfterRestartBecause: 'the workbench image quits at the swap' ] ]
 		for: aMarker.
-	[ aWorkSession queue submit: aRefresh gate: [ nil ] ]
+	[ aWorkSession submissions submit: aRefresh confirmed: nil ]
 		ensure: [ aRefresh announcer unsubscribe: aMarker ].
 	^ aRefresh
 ]
@@ -1990,14 +2100,15 @@ GtLWorkbenchBridgeExamples >> inTheBackground: aWorkbenchEnvironment [
 	"As in the workbench image: operations run in processes of their own, and waits poll in real time."
 
 	aWorkbenchEnvironment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: (GtLWaiter new pollInterval: 10 milliSeconds; yourself)
-
+		scheduler: GtLForkingScheduler new;
+		poller: (GtLConditionPoller new
+				pollInterval: 10 milliSeconds;
+				yourself)
 ]
 
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> planAgainOfACutStartImageOwnsTheImageItStarts [
-	"Plan again of a cut Start image runs as an operation of the work session, through its queue: its start step owns the image it spawns, as every Start does, and hands it over at the end, so the work session runs that image and the Start is repaired."
+	"Plan again of a cut Start image runs as an operation of the work session, through its submissions: its start step owns the image it spawns, as every Start does, and hands it over at the end, so the work session runs that image and the Start is repaired."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 Plan again of a cut Start image is an operation of its work session that owns the image it starts and hands it over'>
@@ -2013,9 +2124,9 @@ GtLWorkbenchBridgeExamples >> planAgainOfACutStartImageOwnsTheImageItStarts [
 	self assert: (aRow operations identityIncludes: aRepair).
 	aRow workbench monitor probe: aRow.
 	self assert: aRow status state key equals: #running.
-	self assert: aRow imageProcess notNil.
+	self assert: aRow imageController imageProcess notNil.
 	self
-		assert: (aRow environment host processes processesOfKind: #image) size
+		assert: (aRow system host processes processesOfKind: #image) size
 		equals: 1.
 	self
 		assert: (aRow operationTarget operations detect: [ :each | each id = aReadBack id ])
@@ -2026,7 +2137,7 @@ GtLWorkbenchBridgeExamples >> planAgainOfACutStartImageOwnsTheImageItStarts [
 
 { #category : 'examples - repairs' }
 GtLWorkbenchBridgeExamples >> planAgainOfACutStopStopsTheImageAgain [
-	"A Stop cut after its first step reads back interrupted. Its image was started again since, so Plan again plans the Stop from fresh facts, through its typed planner and its kind's gate, and stops the image; the Stop is repaired."
+	"A Stop cut after its first step reads back interrupted. Its image was started again since, so Plan again plans the Stop from fresh facts through its typed planner, its preview asks the admission's rules (the kind's state), and stops the image; the Stop is repaired."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.2 Plan again of a cut Stop plans the Stop again from fresh facts and stops the image'>
@@ -2040,7 +2151,7 @@ GtLWorkbenchBridgeExamples >> planAgainOfACutStopStopsTheImageAgain [
 	aCut := theLines
 			detectIndex: [ :each | 
 				| aLine |
-				aLine := GtLJson read: each.
+				aLine := GtLCanonicalJson read: each.
 				(aLine at: 'event') = 'stepEnded'
 					and: [ (aLine at: 'step') = 1
 							and: [ (aLine at: 'operation' ifAbsent: [ nil ]) = aStop id ] ] ].
@@ -2060,7 +2171,7 @@ GtLWorkbenchBridgeExamples >> planAgainOfACutStopStopsTheImageAgain [
 	aReadBack := aRow operations detect: [ :each | each id = aStop id ].
 	self assert: aReadBack state equals: #interrupted.
 	self
-		assert: (aReadBack planAgainOn: aRow operationTarget) refusal
+		assert: (aReadBack repairOrWhyNot: #planAgain) previewRefusal
 		equals: (aRow status refusalReasonFor: #stopImage).
 	aStart := aRow startImage.
 	self assert: aStart isDone description: [ aStart summary ].
@@ -2125,7 +2236,7 @@ GtLWorkbenchBridgeExamples >> planAgainOfARefreshCutAtItsSwapRunsTheRefreshAgain
 	aCut := theLines
 			detectIndex: [ :each | 
 				| aLine |
-				aLine := GtLJson read: each.
+				aLine := GtLCanonicalJson read: each.
 				(aLine at: 'event') = 'stepStarted'
 					and: [ (aLine at: 'step') = aSwapIndex
 							and: [ (aLine at: 'operation' ifAbsent: [ nil ]) = aRefresh id ] ] ].
@@ -2148,7 +2259,8 @@ GtLWorkbenchBridgeExamples >> planAgainOfARefreshCutAtItsSwapRunsTheRefreshAgain
 	self assert: aPlan refusal isNil description: [ aPlan refusal ].
 	self assert: aPlan label equals: 'Plan again Refresh image'.
 	self assert: aPlan repairs equals: aRefresh id.
-	self assert: (aPlan labels includes: 'Swap in the new image').
+	self
+		assert: (aPlan steps anySatisfy: [ :each | each label = 'Swap in the new image' ]).
 	aRepair := anOther operationEnvironment runner submit: aPlan.
 	self assert: aRepair isDone description: [ aRepair summary ].
 	self
@@ -2157,7 +2269,7 @@ GtLWorkbenchBridgeExamples >> planAgainOfARefreshCutAtItsSwapRunsTheRefreshAgain
 		equals: aRepair id.
 	self
 		assert: ((aRow operations detect: [ :each | each id = aRefresh id ])
-				undoPlanOn: aRow operationTarget) refusal
+				planUndoOn: aRow operationTarget) refusal
 		equals: 'Refresh image was repaired by Plan again Refresh image ('
 				, aRepair id , ')'.
 	^ aRepair
@@ -2173,9 +2285,9 @@ GtLWorkbenchBridgeExamples >> planAgainOfAnOperationThatEndedDoneIsRefusedAsItsO
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aCreate := aWorkSession operations detect: [ :each | each kindKey = #create ].
 	self assert: aCreate isDone.
-	theRepairs := {aWorkSession undoOf: aCreate.
-			aWorkSession planAgainOf: aCreate.
-			aWorkSession acceptAsIsOf: aCreate}.
+	theRepairs := {aWorkSession newUndoOf: aCreate.
+			aWorkSession newPlanAgainOf: aCreate.
+			aWorkSession newAcceptAsIsOf: aCreate}.
 	self
 		assert: (theRepairs collect: [ :each | each label ])
 		equals: #('Undo Create' 'Plan again Create' 'Accept as is Create').
@@ -2191,7 +2303,7 @@ GtLWorkbenchBridgeExamples >> readOnlyOperationsRunWhileAnotherHoldsTheWorkSessi
 	<gtLRequirement: 'agent-workbench/client-9 Debug and Open folder change nothing: they are admitted while another operation holds the work session, count in no epoch and their journal lines carry none'>
 	| aWorkSession aStatus isWaiting aRunning anEpoch aDebug aStarted |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		step: 'Start MCP server (mcp)'
 			state: #failed
@@ -2200,7 +2312,7 @@ GtLWorkbenchBridgeExamples >> readOnlyOperationsRunWhileAnotherHoldsTheWorkSessi
 		state: #failed.
 	aStatus writeToDirectory: aWorkSession directory.
 	aWorkSession workbench monitor probe: aWorkSession.
-	self inTheBackground: aWorkSession environment.
+	self inTheBackground: aWorkSession system.
 	isWaiting := false.
 	aRunning := GtLExampleStepsPlanner
 			submit: #refreshConfiguration
@@ -2236,7 +2348,7 @@ GtLWorkbenchBridgeExamples >> readOnlyOperationsRunWhileAnotherHoldsTheWorkSessi
 GtLWorkbenchBridgeExamples >> restartTheImageOf: aWorkbench [
 	"What an image start does to a workbench saved in a snapshot: a new VM session, then resetAfterImageStart, then the first cycle of its monitor, which notes the lease."
 
-	aWorkbench environment vmSessionId: 'vm-after-restart'.
+	aWorkbench system vmSessionId: 'vm-after-restart'.
 	aWorkbench resetAfterImageStart.
 	aWorkbench noteLease
 ]
@@ -2250,7 +2362,7 @@ GtLWorkbenchBridgeExamples >> rowAfterARefreshCutAtItsSwap: aWorkSession [
 			cutAtItsSwap: (aWorkSession newOperation: #refreshImage with: nil)
 			in: aWorkSession.
 	aWorkSession workbench lease release.
-	aWorkSession workbench stopBeaconLog.
+	aWorkSession workbench beaconLog stopWriting.
 	anOther := self
 			anotherWorkbenchImageOn: aWorkSession workbench
 			vmSession: 'vm-after-the-refresh-cut'.
@@ -2259,20 +2371,44 @@ GtLWorkbenchBridgeExamples >> rowAfterARefreshCutAtItsSwap: aWorkSession [
 	^ aRow -> (aRow operations detect: [ :each | each id = aRefresh id ])
 ]
 
+{ #category : 'fixtures' }
+GtLWorkbenchBridgeExamples >> submit: anOperation to: aWorkSession withExampleRule: aBlock [
+	"Submits anOperation through aWorkSession's submissions with aBlock asked as a rule of the runner's admission, after the workbench's rules (GtLWorkbench>>#admissionRules) and before the core's plan refusal: an example's own rule, one that waits or that changes the world at that moment; its answer, nil or a reason, is the rule's. The rule judges only anOperation, and only while this submit runs: the example's workbench is thrown away after it."
+
+	| anAdmission isAsked |
+	anAdmission := aWorkSession workbench operationEnvironment runner admission.
+	isAsked := true.
+	anAdmission
+		addRules: {GtLAdmissionRule
+					named: 'example rule'
+					phase: #unlocked
+					question: 'The example''s own rule'
+					check: [ :anAttempt | 
+						(isAsked and: [ anAttempt operation == anOperation ])
+							ifTrue: [ aBlock value ]
+							ifFalse: [ nil ] ]}
+		ofClient: 'example'.
+	^ [ aWorkSession submissions submit: anOperation confirmed: nil ]
+		ensure: [ isAsked := false ]
+]
+
 { #category : 'examples' }
 GtLWorkbenchBridgeExamples >> theCreateOfAWorkSessionIsARepairableOperationOfItsTarget [
-	"Create journals under the id its target had before it named the work session: the repair rule matches it by any id the target had, so a repair of a Create that did not end done is judged on its merits, not refused as one of another target."
+	"Create journals under its work session's id from its first line, the id the request gave when it made the plan: the repair rule matches it by its plan's target id, so a repair of a Create that did not end done is judged on its merits, not refused as one of another target."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.2 a Create is an operation of its work session''s target for the repair rule, under the id the target had when it ran'>
+	<gtLRequirement: 'agent-workbench/request-17.2 a Create is an operation of its work session''s target for the repair rule, under the one id the target has from the Create''s first line'>
 	| aWorkSession aCreate aTarget |
 	aWorkSession := GtLWorkbenchExamples new cancelStopsTheChildProcess workSession.
 	aCreate := aWorkSession operations detect: [ :each | each kindKey = #create ].
 	aTarget := aWorkSession operationTarget.
 	self assert: aCreate state equals: #cancelled.
-	self assert: aCreate plan targetId ~= aTarget id.
+	self assert: aTarget id equals: aWorkSession id.
+	self assert: aCreate plan targetId equals: aTarget id.
 	self
-		assert: (aWorkSession workbench operationEnvironment runner repairRefusalOf: aCreate id on: aTarget)
+		assert: (aWorkSession workbench operationEnvironment runner
+				repairRefusalOf: aCreate id
+				on: aTarget)
 		equals: nil.
 	^ aCreate
 ]
@@ -2286,19 +2422,23 @@ GtLWorkbenchBridgeExamples >> theImageAnInterruptedStartLaunchedIsNotAChangeNoOp
 	| aWorkSession aWorkbench aStart |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	self inTheBackground: aWorkbench environment.
+	self inTheBackground: aWorkbench system.
 	aWorkbench monitor probeAll.
 	self assert: aWorkSession stateLines baseline equals: #stopped.
-	aWorkbench settings imageStartTimeout: 30 seconds.
-	aWorkbench environment host processes imageBehavior: #neverReady.
+	aWorkbench settings at: #imageStartTimeout put: 30 seconds.
+	aWorkbench system host processes imageBehavior: #neverReady.
 	aStart := aWorkSession startImage.
-	self waitUntil: [ aStart currentStep notNil and: [ aStart currentStep label = 'Wait until the image is ready' ] ].
+	self
+		waitUntil: [ aStart currentStep notNil
+				and: [ aStart currentStep label = 'Wait until the image is ready' ] ].
 	self restartTheImageOf: aWorkbench.
-	self waitUntilToldEnded: aStart.
+	self waitForTheEndOf: aStart.
 	self assert: aWorkSession stateLines baseline isNil.
 	aWorkSession stateLines observe: #running.
 	self assert: aWorkSession observations isEmpty.
-	self assert: ((aWorkSession journal otherLines last at: 'data') at: 'state') equals: 'running'.
+	self
+		assert: ((aWorkSession journal otherLines last at: 'data') at: 'state')
+		equals: 'running'.
 	^ aWorkSession journal
 ]
 
@@ -2345,15 +2485,15 @@ GtLWorkbenchBridgeExamples >> theWorkbenchListsTheOperationsOfItsWorkSessionsWit
 ]
 
 { #category : 'fixtures' }
+GtLWorkbenchBridgeExamples >> waitForTheEndOf: anOperation [
+	GtLOperationExampleFixtures new waitForTheEndOf: anOperation
+]
+
+{ #category : 'fixtures' }
 GtLWorkbenchBridgeExamples >> waitUntil: aBlock [
 	| aDeadline |
 	aDeadline := DateAndTime now + 10 seconds.
 	[ aBlock value ] whileFalse: [
 		DateAndTime now > aDeadline ifTrue: [ ^ self error: 'the condition did not hold within 10 s' ].
 		(Delay forMilliseconds: 10) wait ]
-]
-
-{ #category : 'fixtures' }
-GtLWorkbenchBridgeExamples >> waitUntilToldEnded: anOperation [
-	GtLOperationExampleFixtures new waitUntilToldEnded: anOperation
 ]

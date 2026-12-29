@@ -22,31 +22,31 @@ GtLDeleteTrashedFolderAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLDeleteTrashedFolderAction >> checkIn: aStep [
+GtLDeleteTrashedFolderAction >> checkIn: aContext [
 	| aCheck |
-	aCheck := super checkIn: aStep.
+	aCheck := super checkIn: aContext.
 	aCheck isSatisfied ifFalse: [ ^ aCheck ].
-	^ (self deletionIn: aStep) hasMeasurements
-		ifTrue: [ GtLCheck needed: 'the measurements of the work session are still there' ]
-		ifFalse: [ GtLCheck
+	^ (self deletionIn: aContext) hasMeasurements
+		ifTrue: [ GtLCheckResult needed: 'the measurements of the work session are still there' ]
+		ifFalse: [ GtLCheckResult
 				satisfied: 'the trashed folder and the measurements of the work session are gone' ]
 ]
 
 { #category : 'running' }
-GtLDeleteTrashedFolderAction >> deleteTrashed: aFolder in: aStep [
+GtLDeleteTrashedFolderAction >> deleteTrashed: aFolder in: aContext [
 	"The monitor's measurements of the work session go with it; a Beacon file still in the trashed folder (left by a Delete that did not keep it) is kept first: no Beacon file is ever deleted."
 
 	| aDeletion theDeletions |
-	aDeletion := self deletionIn: aStep.
+	aDeletion := self deletionIn: aContext.
 	aDeletion keepBeaconFilesIn: aFolder.
-	theDeletions := super deleteTrashed: aFolder in: aStep.
-	^ theDeletions , {aDeletion deleteMeasurementsIn: aStep}
+	theDeletions := super deleteTrashed: aFolder in: aContext.
+	^ theDeletions , {aDeletion deleteMeasurementsIn: aContext}
 ]
 
 { #category : 'running' }
-GtLDeleteTrashedFolderAction >> deletionIn: aStep [
+GtLDeleteTrashedFolderAction >> deletionIn: aContext [
 	^ GtLWorkSessionDeletion
-		workSession: (self workSessionIn: aStep)
+		workSession: (self workSessionIn: aContext)
 		withAgentFolder: false
 ]
 

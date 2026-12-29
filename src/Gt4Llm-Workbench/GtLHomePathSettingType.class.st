@@ -1,7 +1,5 @@
 "
-I am the type of a folder setting that an agent uses wherever it runs, such as the Claude folder: an absolute path, or `~` and `~/…` for the agent home.
-
-A relative path would depend on the folder a process starts in, so I refuse it when it is typed; read from `settings.json` it leaves the setting at its default. An empty text means no folder.
+I am the type of a folder setting that an agent uses wherever it runs, such as the Claude folder: an absolute path, as {{gtClass:GtLPathSettingType}} takes, or `~` and `~/…` for the agent home ({{gtMethod:GtLHomePathSettingType>>#accepts:}}).
 "
 Class {
 	#name : 'GtLHomePathSettingType',
@@ -11,9 +9,14 @@ Class {
 	#tag : 'Model'
 }
 
-{ #category : 'testing' }
-GtLHomePathSettingType >> isAbsoluteOrInHome: aPath [
-	^ (GtLClaudeFolder isTypedPathInHome: aPath) or: [ aPath beginsWith: '/' ]
+{ #category : 'accessing' }
+GtLHomePathSettingType >> accepts: aPath [
+	^ (GtLClaudeFolder isTypedPathInHome: aPath) or: [ super accepts: aPath ]
+]
+
+{ #category : 'accessing' }
+GtLHomePathSettingType >> expectedText [
+	^ 'an absolute path, or ~/… inside the agent home'
 ]
 
 { #category : 'accessing' }
@@ -21,20 +24,7 @@ GtLHomePathSettingType >> name [
 	^ 'path (absolute, or ~/… in the agent home)'
 ]
 
-{ #category : 'converting' }
-GtLHomePathSettingType >> problemOfJson: anObject [
-	anObject ifNil: [ ^ nil ].
-	(anObject isString
-		and: [ anObject trimBoth isEmpty or: [ self isAbsoluteOrInHome: anObject trimBoth ] ])
-		ifTrue: [ ^ nil ].
+{ #category : 'accessing' }
+GtLHomePathSettingType >> refusalText [
 	^ 'not an absolute path or ~/… inside the agent home'
-]
-
-{ #category : 'parsing' }
-GtLHomePathSettingType >> valueFrom: aString [
-	| aPath |
-	aPath := super valueFrom: aString.
-	(aPath isNil or: [ self isAbsoluteOrInHome: aPath ])
-		ifFalse: [ self error: 'an absolute path, or ~/… inside the agent home, not ' , aPath ].
-	^ aPath
 ]

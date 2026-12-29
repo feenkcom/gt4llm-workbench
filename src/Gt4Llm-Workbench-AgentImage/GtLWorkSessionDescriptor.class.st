@@ -1,9 +1,9 @@
 "
 I am session.json, the descriptor of one work session.
 
-I hold its id, name and title, its spec, its installation and image process, its conversations, its colours and its port plan. The workbench image writes me; the agent image only reads me, when its startup begins ({{gtClass:GtLStartupRun}}), to know its spec ({{gtClass:GtLWorkSessionSpec}}), its services and its port plan ({{gtClass:GtLPortPlan}}). {{gtMethod:GtLWorkSessionDescriptor class>>#readFromDirectory:}} reads me from a session folder. An image the workbench image starts gets the path of my file in an environment variable ({{gtMethod:GtLWorkSessionDescriptor class>>#markerVariable}}); an image started by hand finds me from its folder ({{gtMethod:GtLWorkSessionDescriptor class>>#forImageDirectory:}}).
+I hold its id, name and title, its spec, its installation and image process, its conversations, its colours and its port plan. The workbench image writes me; the agent image only reads me, when its startup begins ({{gtClass:GtLAgentImageStartup}}), to know its spec ({{gtClass:GtLWorkSessionSpec}}), its services and its port plan ({{gtClass:GtLPortPlan}}). {{gtMethod:GtLWorkSessionDescriptor class>>#readFromDirectory:}} reads me from a session folder. An image the workbench image starts gets the path of my file in an environment variable ({{gtMethod:GtLWorkSessionDescriptor class>>#markerVariable}}); an image started by hand finds me from its folder ({{gtMethod:GtLWorkSessionDescriptor class>>#forImageDirectory:}}).
 
-My format ({{gtMethod:GtLWorkSessionDescriptor class>>#jsonFormat}}) decides how other versions are read: a file of an older format is brought to the current one by the format's migrations, or refused with what to do when none does; a file of a newer format is read, but I am read-only ({{gtMethod:GtLWorkSessionDescriptor>>#isReadOnly}}) with a problem unless it says it is compatible. Keys I do not know are kept at every level, so writing me back loses nothing a newer workbench wrote. A strategy of the spec that no loaded class reads is kept as it was read, and is one of my problems ({{gtMethod:GtLWorkSessionDescriptor>>#allProblems}}) unless it is a lifecycle or pre-copy hook.
+My format ({{gtMethod:GtLWorkSessionDescriptor class>>#jsonFormat}}) decides how other versions are read: a file of a newer format, written by a newer or an unreleased workbench, is read, but I am read-only ({{gtMethod:GtLWorkSessionDescriptor>>#isReadOnly}}) with a problem. Keys I do not know are kept at every level, so writing me back loses nothing a newer workbench wrote. A strategy of the spec that no loaded class reads is kept as it was read, and is one of my problems ({{gtMethod:GtLWorkSessionDescriptor>>#allProblems}}) unless it is a lifecycle or pre-copy hook.
 "
 Class {
 	#name : 'GtLWorkSessionDescriptor',
@@ -19,7 +19,6 @@ Class {
 		'installation',
 		'conversations',
 		'appearance',
-		'transfer',
 		'lastOutcome',
 		'portPlan',
 		'formatReading',
@@ -73,12 +72,7 @@ GtLWorkSessionDescriptor class >> jsonFileIn: aDirectory [
 { #category : 'accessing' }
 GtLWorkSessionDescriptor class >> jsonFormat [
 	<gtLJsonFormat: #durable>
-	^ (GtLFileFormat
-		named: self fileName
-		version: 2
-		migrations: #())
-		olderFileReason: 'was written before the agent image rename: recreate the work session';
-		yourself
+	^ GtLFileFormat named: self fileName version: 1
 ]
 
 { #category : 'agent image' }
@@ -98,7 +92,7 @@ GtLWorkSessionDescriptor class >> readFromDirectory: aDirectory [
 
 { #category : 'accessing' }
 GtLWorkSessionDescriptor >> allProblems [
-	"My own problems and those of my spec's strategies that do not read back. A lifecycle or pre-copy hook that does not read back is not among them: it adds no actions and is a problem of the work session's row (GtLWorkSession>>#lifecycleHookProblems), never a reason to refuse an operation (DEC-72)."
+	"My own problems and those of my spec's strategies that do not read back. A lifecycle or pre-copy hook that does not read back is not among them: it adds no actions and is a note of the work session's problems (GtLWorkSessionProblems>>#hookProblems), never a reason to refuse an operation (DEC-72)."
 
 	^ self problems
 		, ((self spec unresolvedStrategies
@@ -164,7 +158,6 @@ GtLWorkSessionDescriptor >> dictionaryWithSpec: aSpecDictionary [
 			at: 'imageProcess' put: imageProcess;
 			at: 'conversations' put: self conversations asArray;
 			at: 'appearance' put: (appearance ifNotNil: [ appearance asDictionary ]);
-			at: 'transfer' put: self transfer;
 			at: 'lastOutcome' put: lastOutcome;
 			at: 'portPlan' put: (portPlan ifNotNil: [ :aPlan | aPlan asDictionary ]);
 			yourself.
@@ -191,7 +184,7 @@ GtLWorkSessionDescriptor >> directoryName [
 
 { #category : 'accessing' }
 GtLWorkSessionDescriptor >> formatReading [
-	"How the file was read: its version on disk and the steps that brought it to the current format; nil for a descriptor made in memory."
+	"How the file was read: its version on disk and its dictionary; nil for a descriptor made in memory."
 
 	^ formatReading
 ]
@@ -200,7 +193,6 @@ GtLWorkSessionDescriptor >> formatReading [
 GtLWorkSessionDescriptor >> formatSummary [
 	formatReading ifNil: [ ^ 'format ' , self readFormatVersion printString ].
 	^ formatReading summary
-		, (self isMigrated ifTrue: [ '; not written back yet' ] ifFalse: [ '' ])
 ]
 
 { #category : 'gt-extensions' }
@@ -210,9 +202,9 @@ GtLWorkSessionDescriptor >> gtFormatFor: aView [
 	^ aView forward
 		title: 'Format';
 		priority: 40;
-		question: 'Which format was session.json in, and which steps brought it to the current one?';
+		question: 'Which format version was session.json in, and may this workbench write it?';
 		object: [ formatReading ];
-		view: #gtStepsFor:
+		view: #gtReadingFor:
 ]
 
 { #category : 'gt-extensions' }
@@ -223,7 +215,7 @@ GtLWorkSessionDescriptor >> gtJsonFor: aView [
 		priority: 10;
 		question: 'What would the workbench image write into session.json for this work session?';
 		aptitude: BrGlamorousCodeEditorAptitude;
-		text: [ GtLAtomicFile jsonStringOf: self asDictionary ]
+		text: [ GtLCanonicalJson textOf: self asDictionary ]
 ]
 
 { #category : 'gt-extensions' }
@@ -294,11 +286,6 @@ GtLWorkSessionDescriptor >> installation: aDictionary [
 ]
 
 { #category : 'testing' }
-GtLWorkSessionDescriptor >> isMigrated [
-	^ formatReading notNil and: [ formatReading isMigrated ]
-]
-
-{ #category : 'testing' }
 GtLWorkSessionDescriptor >> isReadOnly [
 	^ formatReading notNil and: [ formatReading isReadOnly ]
 ]
@@ -307,7 +294,7 @@ GtLWorkSessionDescriptor >> isReadOnly [
 GtLWorkSessionDescriptor >> keepUnknownKeysOf: aDictionary [
 	"As the trait's, besides my dictionary with the spec's as read: a read needs no baseline (GtLWorkSessionSpec>>#keptClientPackages)."
 
-	unknownKeys := GtLPersistedKeys
+	unknownKeys := GtLUnknownKeys
 			unknownIn: aDictionary
 			besides: (self dictionaryWithSpec: self spec knownDictionary)
 			except: self keysReadButNotWritten
@@ -375,7 +362,6 @@ GtLWorkSessionDescriptor >> readCurrentFormat: aDictionary [
 			asOrderedCollection.
 	appearance := GtLWorkSessionAppearance
 			fromDictionary: (aDictionary at: 'appearance' ifAbsent: [ nil ]).
-	transfer := aDictionary at: 'transfer' ifAbsent: [ OrderedDictionary new ].
 	lastOutcome := aDictionary at: 'lastOutcome' ifAbsent: [ nil ].
 	portPlan := GtLPortPlan
 			fromDictionary: (aDictionary at: 'portPlan' ifAbsent: [ nil ]).
@@ -394,7 +380,7 @@ GtLWorkSessionDescriptor >> readFormatVersion [
 
 { #category : 'reading' }
 GtLWorkSessionDescriptor >> readFrom: aDictionary [
-	self readReading: (self class jsonFormat read: aDictionary in: directory)
+	self readReading: (self class jsonFormat read: aDictionary)
 ]
 
 { #category : 'reading' }
@@ -451,16 +437,6 @@ GtLWorkSessionDescriptor >> title [
 { #category : 'accessing' }
 GtLWorkSessionDescriptor >> title: aString [
 	title := aString
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionDescriptor >> transfer [
-	^ transfer ifNil: [ transfer := OrderedDictionary new ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionDescriptor >> transfer: aDictionary [
-	transfer := aDictionary
 ]
 
 { #category : 'converting' }

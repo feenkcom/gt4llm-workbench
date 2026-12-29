@@ -30,10 +30,7 @@ GtLImageAgentFolderRecord class >> folder: anAgentFolder key: aKey [
 { #category : 'manifest' }
 GtLImageAgentFolderRecord class >> jsonFormat [
 	<gtLJsonFormat: #durable>
-	^ GtLFileFormat
-		named: self fileName
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: self fileName version: 1
 ]
 
 { #category : 'manifest' }

@@ -2,21 +2,15 @@ Extension { #name : 'MemoryStore' }
 
 { #category : '*Gt4Llm-Host' }
 MemoryStore >> gtlAppend: theBytes to: aFile [
-	"The move to the end and the write are one step: appends of this image to memory files run one at a time (GtLAtomicFile class>>#memoryAppendMutex). A missing file is created; its folder is not."
+	"The move to the end and the write are one step: appends of this image to memory files run one at a time (GtLAtomicFile class>>#memoryAppendMutex). A missing file is created; its folder is not. Answers true, as a disk store answers when the file is still at its path: only this image renames a memory file, and the examples of a rename during an append use a disk."
 
 	GtLAtomicFile memoryAppendMutex
 		critical: [ aFile
 				binaryWriteStreamDo: [ :aStream | 
 					aStream
 						setToEnd;
-						nextPutAll: theBytes ] ]
-]
-
-{ #category : '*Gt4Llm-Host' }
-MemoryStore >> gtlCopyPermissionsFrom: aSourcePath to: aTargetPath [
-	"A memory file has no modes."
-
-	
+						nextPutAll: theBytes ] ].
+	^ true
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -47,22 +41,10 @@ MemoryStore >> gtlEnsurePrivateDirectory: aPath [
 ]
 
 { #category : '*Gt4Llm-Host' }
-MemoryStore >> gtlIsRegularFile: aPath [
-	^ self isFile: aPath
-]
-
-{ #category : '*Gt4Llm-Host' }
 MemoryStore >> gtlIsSameFile: aPath as: anotherPath [
 	"A memory file system has no links and one spelling of a path."
 
 	^ aPath = anotherPath
-]
-
-{ #category : '*Gt4Llm-Host' }
-MemoryStore >> gtlMakeExecutable: aPath [
-	"A memory file has no modes: it is always executable."
-
-	
 ]
 
 { #category : '*Gt4Llm-Host' }

@@ -43,7 +43,7 @@ GtLTraceWait >> description [
 			duration
 				ifNotNil: [ aStream
 						nextPutAll: ' over ';
-						nextPutAll: (GtLStepRecord textOfDuration: duration) ].
+						nextPutAll: (GtLStepTrace textOfDuration: duration) ].
 			aStream
 				nextPutAll: ': ';
 				nextPutAll: outcome ]
@@ -104,5 +104,5 @@ GtLTraceWait >> setSubject: aString [
 
 { #category : 'views' }
 GtLTraceWait >> traceDurationText [
-	^ duration ifNil: [ '' ] ifNotNil: [ GtLStepRecord textOfDuration: duration ]
+	^ duration ifNil: [ '' ] ifNotNil: [ GtLStepTrace textOfDuration: duration ]
 ]

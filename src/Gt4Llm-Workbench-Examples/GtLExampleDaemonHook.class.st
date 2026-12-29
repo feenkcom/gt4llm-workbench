@@ -5,7 +5,7 @@ I show how a client adds work at fixed points of a work session's lifecycle with
 - Before every start my {{gtClass:GtLExampleStartDaemonAction}} starts the daemon on the port the workbench reserved for its service and persists the port it bound in the work session's services; {{gtMethod:GtLExampleDaemonHook>>#imageArgumentsFor:}} then gives it to the image as `--daemonPort=`.
 - When the workbench image resumes an image that restarted itself after a self-update, my {{gtClass:GtLExampleGiveDaemonPortAction}} gives the restarted image that port again, as the Resume plan read it.
 
-My {{gtMethod:GtLExampleDaemonHook class>>#starter:}} block stands for the client's daemon start (it gets the reserved port and answers the bound one); it is not persisted, so my start action finds it in the spec when it runs. Used by {{gtClass:GtLLifecycleHookExamples}} ({{gtMethod:GtLLifecycleHookExamples>>#theResumeReadsTheDaemonPortAsAFact}}), {{gtClass:GtLWorkbenchLifecycleExamples}}, GtLWorkbenchStartExamples, GtLWorkbenchPortExamples and GtLWorkbenchJsonFormatExamples.
+My {{gtMethod:GtLExampleDaemonHook class>>#starter:}} block stands for the client's daemon start (it gets the reserved port and answers the bound one); it is not persisted, so my start action finds it in the spec when it runs. Used by {{gtClass:GtLLifecycleHookExamples}} ({{gtMethod:GtLLifecycleHookExamples>>#theResumeReadsTheDaemonPortAsAFact}}), {{gtClass:GtLWorkbenchLifecycleExamples}}, {{gtClass:GtLWorkbenchStartExamples}}, {{gtClass:GtLWorkbenchPortExamples}} and {{gtClass:GtLWorkbenchJsonFormatExamples}}.
 "
 Class {
 	#name : 'GtLExampleDaemonHook',

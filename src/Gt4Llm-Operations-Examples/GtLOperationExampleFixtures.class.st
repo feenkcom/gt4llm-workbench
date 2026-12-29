@@ -6,11 +6,11 @@ My entry methods:
 - {{gtMethod:GtLOperationExampleFixtures>>#secondImageOn:}}: a second image vm2 on the same files, for a restart or a lease that moves
 - {{gtMethod:GtLOperationExampleFixtures>>#installation:in:}}: the target installation:gt-1, with its journal and its folder as resource
 - {{gtMethod:GtLOperationExampleFixtures>>#planOn:with:}}: a plan of given actions on a target
-- {{gtMethod:GtLOperationExampleFixtures>>#waitUntilToldEnded:}}: a wait for an operation's end that fails instead of hanging
+- {{gtMethod:GtLOperationExampleFixtures>>#waitForTheEndOf:}}: a wait until an operation's end is settled that fails instead of hanging, the one the examples use
 
 The other methods, by group: environments of another system and a second lease holder; targets whose journal or behaviour an example breaks or holds, and a parent and child target; plans from a request, a failed change with its undo pending, a parent with a gated child; waits, forks and the read-back of an operation after a restart.
 
-The example classes of this package are my subclasses, and {{gtClass:GtLInvariantChecker}} uses me. The examples of the packages built on the core (Gt4Llm-Operations-Beacon-Examples, Gt4Llm-Operations-Images-Examples and those of its consumers) subclass or use me too, so a change of mine can change their results.
+The example classes of this package are my subclasses, and {{gtClass:GtLInvariantChecker}} uses me. The examples of the packages built on the core (Gt4Llm-Operations-Beacon-Examples, Gt4Llm-Operations-Images-Examples and those of its clients) subclass or use me too, so a change of mine can change their results.
 "
 Class {
 	#name : 'GtLOperationExampleFixtures',
@@ -47,12 +47,12 @@ GtLOperationExampleFixtures >> blocker: aName [
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> blockingTargetIn: anEnvironment [
 	| aTarget |
-	aTarget := GtLExampleBlockingTarget
+	aTarget := GtLExampleBlockingOperationTarget
 			id: 'installation:gt-1'
 			environment: anEnvironment
-			journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: 'gt-1.jsonl')))
+			journal: (GtLJournal
+					file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: 'gt-1.jsonl')))
 			factSource: (self factSourceIn: anEnvironment).
-	aTarget resources: {anEnvironment host canonicalKeyOf: (GtLLocation root: 'images' path: 'gt-1')}.
 	^ aTarget
 ]
 
@@ -90,7 +90,7 @@ GtLOperationExampleFixtures >> exampleEnvironmentOn: aHost vmSession: aString [
 	"An environment of the role launcher whose waits poll every 2 ms and whose tree stops wait 100 ms after TERM, so examples do not wait for the production poll and timeout, and a wait of an example for a tree stop has a margin of seconds."
 
 	^ (GtLOperationEnvironment role: 'launcher' vmSession: aString host: aHost)
-		waiter: (GtLWaiter new pollInterval: 2 milliSeconds);
+		poller: (GtLConditionPoller new pollInterval: 2 milliSeconds);
 		terminateTimeout: 100 milliSeconds;
 		yourself
 ]
@@ -107,24 +107,29 @@ GtLOperationExampleFixtures >> failedChangeOf: theNames on: aTarget [
 	"An operation that changed each name and then failed, while every undo was blocked: its undo is pending."
 
 	| theActions anOperation |
-	theNames do: [ :each | aTarget environment host writeJson: Dictionary new to: (self blocker: each) ].
-	theActions := (theNames collect: [ :each | GtLExampleChangeAction name: each blocker: (self blocker: each) ]) asOrderedCollection.
+	theNames
+		do: [ :each | aTarget environment host writeJson: Dictionary new to: (self blocker: each) ].
+	theActions := (theNames
+			collect: [ :each | GtLExampleChangeAction name: each blocker: (self blocker: each) ])
+			asOrderedCollection.
 	theActions add: (GtLExampleFailAction reason: 'the image did not start').
-	anOperation := aTarget environment runner submit: (self planOn: aTarget with: theActions).
+	anOperation := aTarget environment runner
+			submit: (self planOn: aTarget with: theActions).
 	self assert: anOperation state equals: #failed.
-	self assert: anOperation pendingCompensations size equals: theNames size.
+	self assert: anOperation pendingUndo actions size equals: theNames size.
 	^ anOperation
 ]
 
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> faultyTarget: aName in: anEnvironment [
 	| aTarget |
-	aTarget := GtLTarget
+	aTarget := GtLOperationTarget
 			id: 'installation:' , aName
 			environment: anEnvironment
-			journal: (GtLExampleFaultyJournal file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')))
+			journal: (GtLExampleFaultyJournal
+					file: (anEnvironment host
+							fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')))
 			factSource: (self factSourceIn: anEnvironment).
-	aTarget resources: {anEnvironment host canonicalKeyOf: (GtLLocation root: 'images' path: aName)}.
 	^ aTarget
 ]
 
@@ -142,7 +147,7 @@ GtLOperationExampleFixtures >> fork: aBlock at: aPriority [
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> forkingEnvironment [
 	^ self environment
-		beForking;
+		scheduler: GtLForkingScheduler new;
 		yourself
 ]
 
@@ -173,19 +178,19 @@ GtLOperationExampleFixtures >> installation: aName in: anEnvironment [
 GtLOperationExampleFixtures >> installation: aName in: anEnvironment facts: aFactSource [
 	| aJournal aTarget |
 	aJournal := GtLJournal
-			file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')).
-	aTarget := GtLTarget
+			file: (anEnvironment host
+					fileAt: (GtLLocation root: 'journals' path: aName , '.jsonl')).
+	aTarget := GtLOperationTarget
 			id: 'installation:' , aName
 			environment: anEnvironment
 			journal: aJournal
 			factSource: aFactSource.
-	aTarget resources: {anEnvironment host canonicalKeyOf: (GtLLocation root: 'images' path: aName)}.
 	^ aTarget
 ]
 
 { #category : 'fixtures' }
-GtLOperationExampleFixtures >> labelsOf: theCompensations [
-	^ (theCompensations collect: [ :each | each value label ]) asArray
+GtLOperationExampleFixtures >> labelsOf: theUndos [
+	^ (theUndos collect: [ :each | each value label ]) asArray
 ]
 
 { #category : 'fixtures' }
@@ -201,22 +206,25 @@ GtLOperationExampleFixtures >> parentWithAGatedChild [
 	"A parent that runs a child waiting at a gate that never opens: answers the parent and its environment once the child's step runs in the child's own process (before, the parent may still be inside the child's submit)."
 
 	| anEnvironment aWorkbench aParent |
-	anEnvironment := self environment beForking; yourself.
+	anEnvironment := self environment
+			scheduler: GtLForkingScheduler new;
+			yourself.
 	anEnvironment register: GtLExamplePlanner new.
 	aWorkbench := self workbenchTargetIn: anEnvironment.
 	self installation: 'gt-1' in: anEnvironment.
 	aParent := anEnvironment runner
 			submit: (self
 					planOn: aWorkbench
-					with: {GtLRunChildAction
-							kind: 'example'
-							target: 'installation:gt-1'
-							request: (Dictionary new at: 'gate' put: 'never-opened-child-gate'; yourself)}).
+					with: {GtLExampleRunChildAction
+								kind: 'example'
+								target: 'installation:gt-1'
+								request: (Dictionary new
+										at: 'gate' put: 'never-opened-child-gate';
+										yourself)}).
 	self
 		waitUntil: [ aParent childOperations notEmpty
 				and: [ aParent childOperations first stepRuns first state = #running ] ].
 	^ aParent -> anEnvironment
-
 ]
 
 { #category : 'fixtures' }
@@ -238,6 +246,15 @@ GtLOperationExampleFixtures >> planOn: aTarget with: theActions [
 	theActions do: [ :each | aPlan add: each ].
 	aPlan basis: Dictionary new.
 	^ aPlan
+]
+
+{ #category : 'support' }
+GtLOperationExampleFixtures >> planRetryOf: aRequest on: aTarget [
+	"The Retry repair of the examples' kind, as a client's retry planner makes it: aRequest planned again, repairing the last operation of the kind on aTarget."
+
+	^ aTarget
+		plan: ((aTarget environment plannerAt: 'example') planFor: aRequest on: aTarget)
+		repairsTheLastOperationOfKind: 'example'
 ]
 
 { #category : 'fixtures' }
@@ -270,7 +287,7 @@ GtLOperationExampleFixtures >> secondLeaseHolderOn: anEnvironment [
 
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> session: aName in: anEnvironment parent: aWorkbench [
-	^ (GtLTarget
+	^ (GtLOperationTarget
 		id: 'workSession:' , aName
 		environment: anEnvironment
 		journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'sessions' path: aName , '/logs/operations.jsonl')))
@@ -295,6 +312,15 @@ GtLOperationExampleFixtures >> value: aKey on: aHost [
 ]
 
 { #category : 'fixtures' }
+GtLOperationExampleFixtures >> waitForTheEndOf: anOperation [
+	"Until anOperation's end is settled (isEndSettled): the runner released what it held and its whenEnded: blocks ran, so a next submit is not refused as busy by it. An operation stopped by another lease holder or by an image start is settled too, once the runner released its target; leaseLost only ends the wait sooner for it. The examples wait through this one fixture, in real time, also those whose environment has a fake poller that takes no time."
+
+	self
+		waitUntil: [ anOperation isEndSettled
+				or: [ anOperation isEnded and: [ anOperation leaseLost notNil ] ] ]
+]
+
+{ #category : 'fixtures' }
 GtLOperationExampleFixtures >> waitUntil: aBlock [
 	"Polls aBlock until it holds, failing after 30 s: the operations it waits for run at the background priority, which a busy image (a build with its UI open) runs late, so the limit only ends a wait that never comes."
 
@@ -304,15 +330,6 @@ GtLOperationExampleFixtures >> waitUntil: aBlock [
 		whileFalse: [ Time millisecondClockValue > aDeadline
 				ifTrue: [ ^ self error: 'the condition did not hold within 30 s' ].
 			(Delay forMilliseconds: 2) wait ]
-]
-
-{ #category : 'fixtures' }
-GtLOperationExampleFixtures >> waitUntilToldEnded: anOperation [
-	"Until anOperation ended and the runner released what it held and told its whenEnded: blocks (isEndTold), so a next submit is not refused as busy by it. An operation stopped by another lease holder or by an image start is told too, once the runner released its target; leaseLost only ends the wait sooner for it. The workbench's examples wait through this one fixture."
-
-	self
-		waitUntil: [ anOperation isEnded
-				and: [ anOperation isEndTold or: [ anOperation leaseLost notNil ] ] ]
 ]
 
 { #category : 'fixtures' }
@@ -330,7 +347,7 @@ GtLOperationExampleFixtures >> within: aDuration value: aBlock [
 			forkAt: Processor activePriority - 1
 			named: 'GtL example step with a time limit'.
 	(aDone waitTimeoutMilliseconds: aDuration asMilliSeconds)
-		ifTrue: [ GtLOperation terminateProcess: aProcess.
+		ifTrue: [ GtLProcessTerminator terminate: aProcess.
 			^ self error: 'it did not end within ' , aDuration printString ].
 	aFailure ifNotNil: [ ^ self error: aFailure ].
 	^ aResult
@@ -338,7 +355,7 @@ GtLOperationExampleFixtures >> within: aDuration value: aBlock [
 
 { #category : 'fixtures' }
 GtLOperationExampleFixtures >> workbenchTargetIn: anEnvironment [
-	^ GtLTarget
+	^ GtLOperationTarget
 		id: 'workbench'
 		environment: anEnvironment
 		journal: (GtLJournal file: (anEnvironment host fileAt: (GtLLocation root: 'journals' path: 'workbench.jsonl')))

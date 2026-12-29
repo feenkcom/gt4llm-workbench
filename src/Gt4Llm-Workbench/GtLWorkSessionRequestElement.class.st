@@ -1,15 +1,15 @@
 "
 I am the New session form of the workbench: I edit a work session request ({{gtClass:GtLWorkSessionRequest}}) and create the work session it describes.
 
-The profiles are on the left: choosing one fills the settings, and the chosen profile stays the starting point and says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right come:
-- the agent: Claude Code, Codex or none, and whether it runs in a Terminal or through ACP (a mode the agent cannot run in is disabled and says why);
-- the conversation: a new one, or one to continue, found by title, id or folder among those the agent can continue;
-- the title and the first prompt;
-- the settings in sections, each summed up in one line and opened by a click: Image, the agent's own sections, Agent folder, MCP servers, Instructions and Folder name. I know no agent kind myself: an agent's sections come from its kind ({{gtMethod:GtLAgentKind>>#formSectionsFor:}}).
+The profiles are on the left: choosing one fills the settings, and the chosen profile says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right are the agent and how it runs (a mode the agent cannot run in is disabled and says why), the conversation, the title and the first prompt, and the settings in sections, each summed up in one line ({{gtClass:GtLFormSection}}).
 
-Every field edits the request at once. On every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}). Create is enabled only without problems; it submits the very plan previewed and opens the new work session ({{gtMethod:GtLWorkSessionRequestElement>>#create}}). Inspect plan opens that plan with its steps, without running it.
+The rules a caller relies on:
+- every part is a field ({{gtClass:GtLRequestFieldElement}}) that edits the request at once through the request's own messages, so a script that sends them makes the same request;
+- I name no agent kind: the agent's sections come from its kind ({{gtMethod:GtLAgentKind>>#formSectionsFor:}}) and are replaced when the agent changes ({{gtMethod:GtLWorkSessionRequestElement>>#showSectionsOf:}});
+- on every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}); Create is enabled only without problems and submits the very plan previewed ({{gtMethod:GtLWorkSessionRequestElement>>#create}});
+- in the dropdowns of New session… and Continue a conversation… ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}) I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}}).
 
-I am shown in the request's Form view ({{gtMethod:GtLWorkSessionRequest>>#gtFormFor:}}) and in the dropdowns of the New session… and Continue a conversation… buttons ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}). In a dropdown I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; the dropdown can be resized and pinned, and a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}}).
+The request's Form view shows me too ({{gtMethod:GtLWorkSessionRequest>>#gtFormFor:}}).
 "
 Class {
 	#name : 'GtLWorkSessionRequestElement',
@@ -17,73 +17,27 @@ Class {
 	#instVars : [
 		'request',
 		'suppressed',
-		'profileItems',
-		'shownProfile',
-		'titleEditor',
-		'promptEditor',
-		'imageChoices',
-		'imageSourcePane',
-		'imageCaption',
-		'imageEditor',
-		'windowChoices',
-		'controlPortPane',
-		'controlPortCaption',
-		'controlPortEditor',
-		'agentPane',
-		'folderChoices',
-		'folderEditor',
-		'instructionsPageEditor',
-		'instructionsStatus',
-		'openPageButton',
-		'createPageButton',
-		'instructionsTextPane',
-		'instructionsEditor',
-		'instructionsFileCaption',
-		'instructionsPreview',
 		'sections',
-		'summaries',
 		'problemsPane',
 		'planLabel',
 		'createButton',
 		'previewed',
-		'windowCaption',
-		'mcpField',
-		'configurationPartsField',
 		'isPinned',
 		'notesPane',
-		'folderNameCaption',
-		'folderNameEditor',
-		'conversationLabel',
-		'conversationCaption',
-		'conversationSearchNote',
-		'keepTranscriptsRow',
-		'keepTranscriptsCheckbox',
-		'codePolicyChoices',
-		'codePolicyCaption',
-		'conversationBlock',
-		'conversationSearchButton',
-		'clearConversationButton',
 		'runModeChoices',
 		'agentBlock',
 		'agentKindChoices',
-		'agentFormSections',
 		'agentSectionsPane',
-		'shownAgentKindClass'
+		'shownAgentKindClass',
+		'titleAndPromptField',
+		'conversationField',
+		'profileItems',
+		'shownProfile'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'UI'
 }
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement class >> captionText: aString hint: aHint [
-	"A short caption in bold and the rule of its field as a grey hint after it, for the form and its agent fields."
-
-	^ aString asRopedText bold
-		, (('  ' , aHint) asRopedText
-				foreground: Color gray;
-				yourself)
-]
 
 { #category : 'instance creation' }
 GtLWorkSessionRequestElement class >> continueConversationButtonOn: aWorkbench [
@@ -94,10 +48,10 @@ GtLWorkSessionRequestElement class >> continueConversationButtonOn: aWorkbench [
 								aptitude: BrGlamorousButtonWithIconAndLabelAptitude new
 										- BrGlamorousButtonExteriorAptitude;
 								icon: BrGlamorousVectorIcons play;
-								label: 'Continue a conversation…' ]
+								label: 'Continue in a new work session…' ]
 						content: [ :aMenu | self continuingDropdownOn: aWorkbench menu: aMenu ]);
 		icon: BrGlamorousVectorIcons play;
-		label: 'Continue a conversation…';
+		label: 'Continue in a new work session…';
 		id: #continueConversation
 ]
 
@@ -109,7 +63,7 @@ GtLWorkSessionRequestElement class >> continuingDropdownOn: aWorkbench menu: aMe
 	aWorkbench newSessionDraft continueAConversation.
 	aDropdown := self dropdownOn: aWorkbench newSessionDraft menu: aMenu.
 	aWorkbench newSessionDraft conversationToContinue
-		ifNil: [ (aDropdown query // GtLWorkSessionRequestElement) anyOne
+		ifNil: [ (aDropdown query // GtLWorkSessionRequestElement) anyOne conversationField
 				openConversationSearch ].
 	^ aDropdown
 ]
@@ -158,39 +112,31 @@ GtLWorkSessionRequestElement >> activatedChoiceIn: aToggleGroup [
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> activatedProfileName [
 	^ shownProfile ifNotNil: [ :aProfile | aProfile name ]
+]
 
+{ #category : 'initialization' }
+GtLWorkSessionRequestElement >> addSection: aSection [
+	self buildExpanderOf: aSection.
+	sections add: aSection
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> agentChoice [
 	"The run mode the form shows, #noAgent without an agent."
 
-	request hasAgent ifFalse: [ ^ GtLNoAgentLaunchMode new formChoice ].
+	request hasAgent ifFalse: [ ^ GtLNoAgentRunMode new formChoice ].
 	^ (self activatedChoiceIn: runModeChoices)
 		ifNotNil: [ :anId | (anId allButFirst: 'run-mode-' size) asSymbol ]
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> agentFolderSummary [
-	| aPolicy theParts |
-	request hasAgent ifFalse: [ ^ 'no agent' ].
-	aPolicy := request draftSpec agentFolderPolicy
-			ifNil: [ GtLNewAgentFolderPolicy new ].
-	theParts := OrderedCollection new.
-	theParts
-		add: (aPolicy formChoice = #existingFolder
-				ifTrue: [ 'folder ' , aPolicy formText ]
-				ifFalse: [ aPolicy formChoice = #insideWorkSession
-						ifTrue: [ 'folder inside the session folder' ]
-						ifFalse: [ 'new folder' ] ]).
-	request skillSources
-		ifNotEmpty: [ :theSkills | theParts add: theSkills size printString , ' skill folders' ].
-	^ ' · ' join: theParts
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> agentFolderField [
+	^ (self sectionAt: #agentFolder) field
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> agentFormSectionIds [
-	^ (agentFormSections ifNil: [ #() ]) collect: [ :each | each id ]
+	^ self agentSections collect: [ :each | each id ]
 ]
 
 { #category : 'accessing' }
@@ -201,42 +147,61 @@ GtLWorkSessionRequestElement >> agentKindChoice [
 		ifNotNil: [ :anId | (anId allButFirst: 'agent-kind-' size) asSymbol ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionRequestElement >> agentSections [
+	^ sections select: [ :each | self isAgentSection: each ]
+]
+
 { #category : 'pinning' }
 GtLWorkSessionRequestElement >> bePinned [
 	isPinned := true
 ]
 
-{ #category : 'private' }
-GtLWorkSessionRequestElement >> chooseAgentFolder: aChoice [
-	aChoice = #newFolder ifTrue: [ ^ request useNewAgentFolder ].
-	aChoice = #insideWorkSession ifTrue: [ ^ request useAgentFolderInsideTheWorkSession ].
-	request useExistingAgentFolder: ''
-]
+{ #category : 'initialization' }
+GtLWorkSessionRequestElement >> buildExpanderOf: aSection [
+	"A section in the method coder's expander: its header names it and sums up its settings and stays when it expands; a click on the header, or on the bar at its left, shows or hides its fields."
 
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> chooseConversationFrom: aConversation [
-	"A conversation a work session has is not taken: its row names that session."
-
-	(aConversation ownerIn: request workbench) ifNotNil: [ ^ self ].
-	request continueConversation: aConversation.
-	self refresh
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> chooseConversationFrom: aConversation in: anElement [
-	"A conversation a work session has is not taken: the Spotter opens that work session instead. A read problem the Spotter lists chooses nothing."
-
-	aConversation isString ifTrue: [ ^ self ].
-	(aConversation ownerIn: request workbench)
-		ifNotNil: [ :aWorkSession | ^ anElement phlow spawnObject: aWorkSession ].
-	self chooseConversationFrom: aConversation
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> chooseImage: aChoice [
-	| aSourceClass |
-	aSourceClass := GtLImageSource formChoiceClassAt: aChoice.
-	request useImageChoice: aChoice text: aSourceClass formDefaultText
+	| aSummary aHeader aContent anExpander anId |
+	anId := aSection id.
+	aSummary := (self newWrappedText: '')
+			id: ('summary-' , anId) asSymbol;
+			preventMeAndChildrenMouseEvents.
+	aHeader := BrHorizontalPane new
+			id: ('section-header-' , anId) asSymbol;
+			hMatchParent;
+			vFitContent;
+			alignCenterLeft;
+			padding: (BlInsets top: 4 bottom: 4);
+			addChildren: {(self
+						newLabel: (BrGlamorousLabelAptitude new
+								bold;
+								fontSize: 13))
+						hExact: 96;
+						text: aSection title.
+					aSummary}.
+	aHeader
+		when: BlClickEvent
+		do: [ :anEvent | 
+			anEvent consumed: true.
+			self toggleSection: anId ].
+	aContent := (self newPaneWith: {aSection content})
+			id: ('section-content-' , anId) asSymbol;
+			padding: (BlInsets
+					top: 0
+					left: 0
+					bottom: 8
+					right: 0).
+	anExpander := BrExpander new
+			id: ('section-' , anId) asSymbol;
+			aptitude: GtCoderExpanderAptitude new doNotReplaceHeader;
+			hMatchParent;
+			vFitContent;
+			margin: (BlInsets top: 4);
+			header: [ aHeader ];
+			content: [ aContent ];
+			collapse.
+	aSection expander: anExpander summaryLabel: aSummary.
+	^ anExpander
 ]
 
 { #category : 'actions' }
@@ -247,46 +212,9 @@ GtLWorkSessionRequestElement >> chooseProfile: aProfile [
 
 ]
 
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> clearConversation [
-	"Back to a new conversation."
-
-	request startANewConversation.
-	self refresh
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> configurationPartsField [
-	^ configurationPartsField
-		ifNil: [ configurationPartsField := GtLConfigurationPartsFieldElement
-					onEdit: [ self validate ] ]
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> controlPortText: aString [
-	aString asInteger
-		ifNil: [ request allocatePortForService: 'control' ]
-		ifNotNil: [ :aPort | request port: aPort forService: 'control' ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> conversationLine [
-	request isContinuingAConversation ifFalse: [ ^ 'New conversation' ].
-	^ request conversationToContinue
-		ifNil: [ 'Choose the conversation to continue: search it, or paste its id' ]
-		ifNotNil: [ :aConversation | 'Continues ' , aConversation formText ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> conversationSearchTooltip [
-	^ request continuableConversations
-		ifNil: [ '' ]
-		ifNotNil: [ :theConversations | theConversations searchTooltip ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> conversationText [
-	^ conversationLabel text asString
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> conversationField [
+	^ conversationField
 ]
 
 { #category : 'actions' }
@@ -307,18 +235,8 @@ GtLWorkSessionRequestElement >> create [
 ]
 
 { #category : 'actions' }
-GtLWorkSessionRequestElement >> createInstructionsPage [
-	| aPage |
-	aPage := request createInstructionsPage.
-	self refresh.
-	^ aPage
-
-]
-
-{ #category : 'actions' }
 GtLWorkSessionRequestElement >> expandAllSections [
-	sections keysDo: [ :each | self expandSection: each ]
-
+	sections do: [ :each | each expander expand ]
 ]
 
 { #category : 'actions' }
@@ -327,57 +245,19 @@ GtLWorkSessionRequestElement >> expandSection: anId [
 
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> folderNameCaptionText [
-	^ folderNameCaption text asString
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> folderNameField [
+	^ (self sectionAt: #folder) field
+]
+
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> imageField [
+	^ (self sectionAt: #image) field
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionRequestElement >> folderSummary [
-	^ request folderName isEmptyOrNil
-		ifTrue: [ 'from the profile: ' , request profile namingPolicy label ]
-		ifFalse: [ request folderName ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> imageCaptionText [
-	^ imageCaption text asString
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> imageChoice [
-	^ self activatedChoiceIn: imageChoices
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> imageSummary [
-	| aSource theParts |
-	aSource := request draftSpec imageSource.
-	theParts := OrderedCollection new.
-	theParts
-		add: (aSource formChoice = #profile
-				ifTrue: [ aSource printString ]
-				ifFalse: [ (self labelOf: aSource formChoice in: GtLImageSource formChoices)
-						, (aSource formText ifEmpty: [ '' ] ifNotEmpty: [ :aText | ' ' , aText ]) ]);
-		add: request windowChoice summary.
-	request isDefaultCodePolicy
-		ifFalse: [ theParts add: request codePolicySummaryText ].
-	(request draftSpec serviceNamed: 'control')
-		ifNotNil: [ theParts
-				add: ((request explicitPortForService: 'control')
-						ifNil: [ 'control port allocated' ]
-						ifNotNil: [ :aPort | 'control port ' , aPort printString ]) ].
-	^ ' · ' join: theParts
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> imageText [
-	^ imageEditor text asString
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> imageTextChanged: aString [
-	request useImageChoice: request draftSpec imageSource formChoice text: aString
+GtLWorkSessionRequestElement >> imageSection [
+	^ sections first
 ]
 
 { #category : 'initialization' }
@@ -385,67 +265,14 @@ GtLWorkSessionRequestElement >> initialize [
 	super initialize.
 	suppressed := false.
 	isPinned := false.
-	sections := OrderedDictionary new.
-	agentFormSections := #().
-	summaries := Dictionary new.
 	profileItems := OrderedDictionary new.
 	self
 		hMatchParent;
 		vFitContent;
 		padding: (BlInsets all: 12);
 		cellSpacing: 6.
-	titleEditor := self
-			newEditor: #title
-			onChange: [ :aString | request title: aString ].
-	folderNameCaption := self newHintCaption
-			id: #folderNameCaption;
-			yourself.
-	folderNameEditor := self
-			newEditor: #folderName
-			onChange: [ :aString | request folderName: aString ].
-	promptEditor := (self
-			newEditor: #prompt
-			onChange: [ :aString | request prompt: aString ])
-			vFitContentLimited;
-			constraintsDo: [ :c | 
-				c minHeight: 64.
-				c maxHeight: 220 ].
-	self initializeImageSource.
-	windowChoices := (self
-			newChoices: GtLWindowChoice formChoices
-			onSelect: [ :aChoice | request useWindowChoice: aChoice ])
-			layout: BlFlowLayout horizontal;
-			hMatchParent;
-			vFitContent;
-			yourself.
-	windowCaption := (self newWrappedText: '')
-			id: #windowCaption;
-			yourself.
-	controlPortEditor := self
-			newEditor: #controlPort
-			onChange: [ :aString | self controlPortText: aString ].
-	controlPortCaption := self newHintCaption
-			id: #controlPortCaption;
-			yourself.
-	controlPortPane := self
-			newPaneWith: {controlPortCaption.
-					controlPortEditor}.
-	folderChoices := self
-			newChoices: {#newFolder -> 'New folder'.
-					#insideWorkSession -> 'Inside the session folder'.
-					#existingFolder -> 'Existing folder'}
-			onSelect: [ :aChoice | self chooseAgentFolder: aChoice ].
-	folderEditor := self
-			newEditor: #agentFolder
-			onChange: [ :aString | request useExistingAgentFolder: aString ].
-	self initializeConversation.
-	agentPane := self
-			newPaneWith: {(self newCaption: 'Which folder the agent runs in') margin: (BlInsets top: 0).
-					folderChoices.
-					folderEditor.
-					self newCaption: 'Configuration of the agent folder'.
-					self configurationPartsField}.
-	self initializeInstructions.
+	titleAndPromptField := GtLTitleAndPromptFieldElement on: self.
+	conversationField := GtLConversationFieldElement on: self.
 	problemsPane := BrVerticalPane new
 			hMatchParent;
 			vFitContent.
@@ -480,8 +307,8 @@ GtLWorkSessionRequestElement >> initializeAgentBlock [
 					ifFalse: [ request useAgentKindChoice: aChoice.
 						self refresh ] ].
 	runModeChoices := GtLFormChoices
-			toggleGroupOf: (GtLAgentLaunchMode formChoices
-					reject: [ :each | each key = GtLNoAgentLaunchMode new formChoice ])
+			toggleGroupOf: (GtLAgentRunMode formChoices
+					reject: [ :each | each key = GtLNoAgentRunMode new formChoice ])
 			id: #'run-mode'
 			onSelect: [ :aChoice | 
 				suppressed
@@ -503,10 +330,7 @@ GtLWorkSessionRequestElement >> initializeAgentBlock [
 						vFitContent;
 						alignCenterLeft;
 						cellSpacing: 8;
-						addChildren: {(self
-									newLabel: (BrGlamorousLabelAptitude new
-											fontSize: 12;
-											foreground: Color gray))
+						addChildren: {(self newLabel: (GtLTextStyles greyLabelAptitudeOfSize: 12))
 									hFitContent;
 									text: 'Runs in'.
 								runModeChoices hFitContent}})
@@ -520,186 +344,31 @@ GtLWorkSessionRequestElement >> initializeAgentBlock [
 ]
 
 { #category : 'initialization' }
-GtLWorkSessionRequestElement >> initializeConversation [
-	"The conversation comes first in the form: a new one, or one to continue that the Spotter of the conversations the agent can continue finds (GtLAgentConversationStore>>#gtSearchByTitleFor: and the other searches there), the latest first, by title, id or recorded folder, or by a pasted id; the line under it names the store it searches (GtLAgentConversationStore>>#searchCaption). Clear goes back to a new conversation."
-
-	conversationCaption := self newCaption: 'Conversation'.
-	conversationLabel := (self newWrappedText: '')
-			id: #conversationText;
-			yourself.
-	conversationSearchButton := self newConversationSearchButton.
-	clearConversationButton := self newClearConversationButton.
-	conversationSearchNote := (self newWrappedText: '')
-			id: #conversationSearchFolder;
-			visibility: BlVisibility gone;
-			yourself.
-	keepTranscriptsCheckbox := BrCheckbox new
-			aptitude: BrGlamorousCheckboxAptitude;
-			id: #keepOtherTranscripts;
-			whenCheckedDo: [ self keepTranscriptsChanged: true ];
-			whenUncheckedDo: [ self keepTranscriptsChanged: false ].
-	keepTranscriptsRow := BrHorizontalPane new
-			hMatchParent;
-			vFitContent;
-			alignCenterLeft;
-			cellSpacing: 6;
-			addChildren: {keepTranscriptsCheckbox.
-					BrLabel new
-						aptitude: (BrGlamorousLabelAptitude new fontSize: 12);
-						text: 'Keep the other transcripts (the ACP tab may then replay an older one)'}.
-	conversationBlock := (self
-			newPaneWith: {conversationCaption.
-					BrHorizontalPane new
-						hMatchParent;
-						vFitContent;
-						alignCenterLeft;
-						cellSpacing: 6;
-						addChildren: {conversationLabel.
-								conversationSearchButton.
-								clearConversationButton}.
-					conversationSearchNote.
-					keepTranscriptsRow})
-			id: #conversationBlock;
-			padding: (BlInsets
-					top: 0
-					left: 8
-					bottom: 6
-					right: 8);
-			border: (BlBorder paint: Color veryLightGray width: 1)
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> initializeImageSource [
-	"The value the chosen image source needs sits in a box right under the choices and names the choice, apart from what every image takes."
-
-	imageChoices := (self
-			newChoices: GtLImageSource formChoices
-			onSelect: [ :aChoice | self chooseImage: aChoice ])
-			layout: BlFlowLayout horizontal;
-			hMatchParent;
-			vFitContent;
-			yourself.
-	imageCaption := (self newWrappedText: '')
-			aptitude: (BrGlamorousRegularEditorAptitude new
-					bold;
-					fontSize: 12);
-			id: #imageCaption.
-	imageEditor := self
-			newEditor: #imageValue
-			onChange: [ :aString | self imageTextChanged: aString ].
-	codePolicyChoices := GtLFormChoices
-			toggleGroupOf: (GtLFormChoices choicesUnder: GtLCodePolicy)
-			id: #'code-policy'
-			onSelect: [ :aChoice | 
-				suppressed
-					ifFalse: [ request useCodePolicyChoice: aChoice.
-						self refresh ] ].
-	codePolicyChoices children last constraintsDo: [ :c | c flow newLine: true ].
-	codePolicyCaption := (self newWrappedText: '')
-			id: #codePolicyCaption;
-			yourself.
-	imageSourcePane := (self
-			newPaneWith: {imageCaption.
-					imageEditor})
-			id: #imageSourcePane;
-			padding: (BlInsets
-					top: 2
-					left: 10
-					bottom: 8
-					right: 6);
-			border: (BlBorder paint: Color veryLightGray width: 1)
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> initializeInstructions [
-	instructionsPageEditor := self
-			newEditor: #instructionsPage
-			onChange: [ :aString | request useInstructionsPage: aString ].
-	instructionsStatus := BrEditor new
-			aptitude: (BrGlamorousRegularEditorAptitude new fontSize: 12);
-			beReadOnlyWithoutSelection;
-			hMatchParent;
-			vFitContent;
-			id: #instructionsStatus;
-			text: ''.
-	openPageButton := BrButton new
-			aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
-			icon: BrGlamorousVectorIcons inspect;
-			label: 'Open page';
-			id: #openInstructionsPage;
-			action: [ self openInstructionsPage ].
-	createPageButton := BrButton new
-			aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
-			icon: BrGlamorousVectorIcons add;
-			label: 'Create page';
-			id: #createInstructionsPage;
-			action: [ self createInstructionsPage ].
-	instructionsEditor := (self
-			newEditor: #instructions
-			onChange: [ :aString | request instructions: aString ])
-			vFitContentLimited;
-			constraintsDo: [ :c | c maxHeight: 220 ].
-	instructionsTextPane := self
-			newPaneWith: {self newCaption: 'Text' hint: 'used while there is no page; Create page starts the page from it'.
-					instructionsEditor}.
-	instructionsFileCaption := self newCaption: ''.
-	instructionsPreview := BrEditor new
-			aptitude: BrGlamorousRegularEditorAptitude new;
-			beReadOnlyWithSelection;
-			background: (Color gray alpha: 0.06);
-			padding: (BlInsets all: 6);
-			hMatchParent;
-			vFitContentLimited;
-			constraintsDo: [ :c | c maxHeight: 220 ];
-			id: #instructionsFile;
-			text: ''
-
-]
-
-{ #category : 'initialization' }
 GtLWorkSessionRequestElement >> initializeSections [
-	self
-		newSection: #image
-		title: 'Image'
-		with: {imageChoices.
-				imageSourcePane.
-				self newCodePolicyCaption.
-				codePolicyChoices.
-				codePolicyCaption.
-				self newCaption: 'How the image runs (for every image source)'.
-				self newCaption: 'Window'.
-				windowChoices.
-				windowCaption.
-				controlPortPane}.
-	self
-		newSection: #agentFolder
-		title: 'Agent folder'
-		with: {agentPane}.
-	self
-		newSection: #mcp
-		title: 'MCP servers'
-		with: {self mcpField}.
-	self
-		newSection: #instructions
-		title: 'Instructions'
-		with: {self newCaption: 'Lepiter page' hint: 'empty: the text below'.
-				instructionsPageEditor.
-				BrHorizontalPane new
-					hMatchParent;
-					vFitContent;
-					alignCenterLeft;
-					cellSpacing: 6;
-					addChildren: {instructionsStatus.
-							openPageButton.
-							createPageButton}.
-				instructionsTextPane.
-				instructionsFileCaption.
-				instructionsPreview}.
-	self
-		newSection: #folder
-		title: 'Folder name'
-		with: {folderNameCaption.
-				folderNameEditor}
+	"The form's own sections; the agent kind's come after the Image section (showSectionsOf:)."
+
+	sections := OrderedCollection new.
+	{GtLFormSection
+			id: #image
+			title: 'Image'
+			field: (GtLImageFieldElement on: self).
+		GtLFormSection
+			id: #agentFolder
+			title: 'Agent folder'
+			field: (GtLAgentFolderFieldElement on: self).
+		GtLFormSection
+			id: #mcp
+			title: 'MCP servers'
+			field: (GtLMcpServersFieldElement on: self).
+		GtLFormSection
+			id: #instructions
+			title: 'Instructions'
+			field: (GtLInstructionsFieldElement on: self).
+		GtLFormSection
+			id: #folder
+			title: 'Folder name'
+			field: (GtLFolderNameFieldElement on: self)}
+		do: [ :each | self addSection: each ]
 ]
 
 { #category : 'actions' }
@@ -714,57 +383,19 @@ GtLWorkSessionRequestElement >> inspectPlan [
 	^ aPlan
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> instructionsStatusString [
-	^ instructionsStatus text asString
-
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> instructionsField [
+	^ (self sectionAt: #instructions) field
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> instructionsStatusText [
-	| aPage theMissing aText |
-	aPage := request instructionsPage.
-	aPage ifNil: [ ^ 'No page: the instructions are the text below.' asRopedText foreground: Color gray ].
-	aPage exists
-		ifFalse: [ ^ ('No page named so yet: Create page makes it from the text below, in '
-				, aPage primaryDatabaseName , '.') asRopedText foreground: Color gray ].
-	aText := ('In ' , aPage databaseName) asRopedText foreground: Color gray.
-	theMissing := self linkedPageTitles
-			reject: [ :each | (aPage linkedPageNamed: each) notNil ].
-	self linkedPageTitles
-		ifNotEmpty: [ :theTitles | aText append: ((' · links ' , theTitles size printString , ' pages') asRopedText foreground: Color gray) ].
-	theMissing
-		ifNotEmpty: [ aText
-				append: ((' · not found: ' , (', ' join: theMissing)) asRopedText foreground: Color red) ].
-	^ aText
-
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> instructionsSummary [
-	| aPage theTitles |
-	aPage := request instructionsPage.
-	aPage
-		ifNil: [ ^ request instructions
-				ifEmpty: [ 'none' ]
-				ifNotEmpty: [ :aText | 'text, ' , aText lines size printString , ' lines' ] ].
-	theTitles := self linkedPageTitles.
-	^ 'page ' , aPage title
-		, (aPage exists ifTrue: [ '' ] ifFalse: [ ' (not created yet: the text is used)' ])
-		, (theTitles
-				ifEmpty: [ '' ]
-				ifNotEmpty: [ ' · links ' , theTitles size printString , ' pages' ])
-
-]
-
-{ #category : 'accessing' }
+{ #category : 'testing' }
 GtLWorkSessionRequestElement >> isAgentPaneVisible [
-	^ agentPane isVisible
+	^ (self sectionAt: #agentFolder) expander isVisible
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> isClearConversationShown [
-	^ self isShown: clearConversationButton
+{ #category : 'testing' }
+GtLWorkSessionRequestElement >> isAgentSection: aSection [
+	^ aSection expander parent == agentSectionsPane
 ]
 
 { #category : 'accessing' }
@@ -772,19 +403,14 @@ GtLWorkSessionRequestElement >> isCreateEnabled [
 	^ createButton isEnabled
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> isImageFieldVisible [
-	^ imageEditor isVisible
-]
-
 { #category : 'pinning' }
 GtLWorkSessionRequestElement >> isPinned [
 	^ isPinned
 ]
 
-{ #category : 'accessing' }
+{ #category : 'testing' }
 GtLWorkSessionRequestElement >> isSectionExpanded: anId [
-	^ (sections at: anId) isExpanded
+	^ (self sectionAt: anId) isExpanded
 ]
 
 { #category : 'accessing' }
@@ -799,163 +425,15 @@ GtLWorkSessionRequestElement >> isShown: anElement [
 	^ anAncestor == self
 ]
 
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> keepTranscriptsChanged: aBoolean [
-	suppressed ifTrue: [ ^ self ].
-	request keepsOriginalTranscript: aBoolean.
-	self validate
-]
-
-{ #category : 'private' }
-GtLWorkSessionRequestElement >> labelOf: aChoice in: theChoices [
-	^ (theChoices detect: [ :each | each key = aChoice ] ifNone: [ ^ aChoice asString ]) value
-
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> linkedPageTitles [
-	^ request instructionsPart
-		ifNil: [ #() ]
-		ifNotNil: [ :aPart | (aPart resolvedIn: request workbench lepiterDatabase) linkedPageTitles ]
-
-]
-
-{ #category : 'accessing' }
+{ #category : 'accessing - fields' }
 GtLWorkSessionRequestElement >> mcpField [
-	^ mcpField
-		ifNil: [ mcpField := GtLMcpServersFieldElement
-					onRebuild: [ self refresh ]
-					onEdit: [ self validate ] ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> mcpSummary [
-	"The servers the agents get: those of the image by name, the others with their kind; then how Claude Code gets them, unless strictly from the run's file."
-
-	| aText |
-	aText := request mcpServers
-			ifEmpty: [ 'no MCP server' ]
-			ifNotEmpty: [ :theServers | 
-				', '
-					join: (theServers
-							collect: [ :each | 
-								each isServedByTheAgentImage
-									ifTrue: [ each name ]
-									ifFalse: [ each summaryText ] ]) ].
-	request mcpDelivery
-		ifNotNil: [ :aDelivery | 
-			aDelivery isDefault
-				ifFalse: [ aText := aText , ' · ' , request mcpDeliveryLabel ] ].
-	^ aText
+	^ (self sectionAt: #mcp) field
 ]
 
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> newCaption: aString [
-	^ (self
-		newLabel: (BrGlamorousLabelAptitude new
-				bold;
-				fontSize: 12))
+	^ (self newLabel: GtLTextStyles captionAptitude)
 		text: aString;
-		margin: (BlInsets top: 6)
-]
-
-{ #category : 'instance creation' }
-GtLWorkSessionRequestElement >> newCaption: aString hint: aHint [
-	^ self newHintCaption text: (self class captionText: aString hint: aHint)
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> newChoices: theChoices onSelect: aBlock [
-	^ BrToggleGroup new
-		aptitude: BrGlamorousToggleGroupAptitude new;
-		layout: BlFlowLayout horizontal;
-		hMatchParent;
-		vFitContent;
-		margin: (BlInsets bottom: 4);
-		addToggles: (theChoices
-				collect: [ :aChoice | 
-					BrToggle new
-						aptitude: BrGlamorousToggleWithLabelAptitude new;
-						label: aChoice value;
-						id: aChoice key;
-						when: BrToggleActivatedEvent
-							do: [ :anEvent | 
-								suppressed
-									ifFalse: [ aBlock value: aChoice key.
-										self refresh ] ] ])
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> newClearConversationButton [
-	^ BrButton new
-		aptitude: BrGlamorousButtonWithLabelAptitude new;
-		label: 'Clear';
-		id: #clearConversation;
-		action: [ self clearConversation ]
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> newCodePolicyCaption [
-	"Its tooltip says what the code version in the texts below is."
-
-	^ (self newCaption: 'Agent image code')
-		id: #codePolicyTitle;
-		addAptitude: (BrGlamorousWithExplicitTooltipAptitude
-				content: [ (self newWrappedText: GtLAgentImageCode codeVersionExplanation)
-						hExact: 420;
-						padding: (BlInsets all: 6) ]);
-		yourself
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> newConversationSearchButton [
-	"The Spotter over the conversations the request's agent can continue, read again when it opens. Acting on one continues it. Its tooltip names the store it searches, which changes with the request."
-
-	^ (GtSpotterDropdownButtonStencil new
-		valuable: [ request continuableConversations
-				ifNotNil: [ :theConversations | 
-					theConversations refresh.
-					theConversations ] ];
-		icon: BrGlamorousVectorIcons search;
-		label: 'Continue a conversation…';
-		id: #continueConversationSearch;
-		extent: [ 720 @ 420 ];
-		objectActOn: [ :anActOnEvent :aConversation :aButton | 
-			self chooseConversationFrom: aConversation in: aButton.
-			anActOnEvent beActed ];
-		create)
-		addAptitude: (BrGlamorousWithExplicitTooltipAptitude
-				content: [ (self newWrappedText: self conversationSearchTooltip)
-						hExact: 420;
-						padding: (BlInsets all: 6) ]);
-		yourself
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> newEditor: anId onChange: aBlock [
-	| anEditor |
-	anEditor := BrEditor new
-			aptitude: BrGlamorousRegularEditorAptitude new;
-			border: (BlBorder paint: Color lightGray width: 1);
-			padding: (BlInsets all: 4);
-			hMatchParent;
-			vFitContent;
-			id: anId;
-			text: ''.
-	anEditor editor
-		when: BrTextEditorModifiedEvent
-		do: [ :anEvent | 
-			suppressed
-				ifFalse: [ aBlock value: anEditor text asString trimBoth.
-					self validate ] ].
-	^ anEditor
-]
-
-{ #category : 'instance creation' }
-GtLWorkSessionRequestElement >> newHintCaption [
-	"A caption whose text gives the bold and the grey parts itself (captionText:hint:)."
-
-	^ (self newLabel: (BrGlamorousLabelAptitude new fontSize: 12))
 		margin: (BlInsets top: 6)
 ]
 
@@ -1000,7 +478,6 @@ GtLWorkSessionRequestElement >> newProfileColumn [
 		cellSpacing: 2;
 		addChild: ((self newCaption: 'Profile') margin: (BlInsets top: 4 bottom: 4));
 		addChildren: profileItems values
-
 ]
 
 { #category : 'instance creation' }
@@ -1022,79 +499,28 @@ GtLWorkSessionRequestElement >> newProfileItem: aProfile at: anIndex [
 					vFitContent;
 					text: (aProfile description asRopedText
 							fontSize: 11;
-							foreground: Color gray).
-				((self newWrappedText: '')
+							foreground: GtLTextStyles hintColor).
+				(self newWrappedText: '')
 					id: #'profile-changes';
 					preventMeAndChildrenMouseEvents;
-					visibility: BlVisibility gone)};
+					visibility: BlVisibility gone};
 		when: BlClickEvent
 			do: [ :anEvent | 
 				anEvent consumed: true.
 				self chooseProfile: aProfile ];
 		yourself
-
 ]
 
-{ #category : 'instance creation' }
-GtLWorkSessionRequestElement >> newSection: anId title: aString with: theElements [
-	"A section in the method coder's expander: its header names it and sums up its settings and stays when it expands; a click on the header, or on the bar at its left, shows or hides its fields."
-
-	| aSummary aHeader aContent aSection |
-	aSummary := (self newWrappedText: '')
-			id: ('summary-' , anId) asSymbol;
-			preventMeAndChildrenMouseEvents.
-	aHeader := BrHorizontalPane new
-			id: ('section-header-' , anId) asSymbol;
-			hMatchParent;
-			vFitContent;
-			alignCenterLeft;
-			padding: (BlInsets top: 4 bottom: 4);
-			addChildren: {(self
-						newLabel: (BrGlamorousLabelAptitude new
-								bold;
-								fontSize: 13))
-						hExact: 96;
-						text: aString.
-					aSummary}.
-	aHeader
-		when: BlClickEvent
-		do: [ :anEvent | 
-			anEvent consumed: true.
-			self toggleSection: anId ].
-	aContent := (self newPaneWith: theElements)
-			id: ('section-content-' , anId) asSymbol;
-			padding: (BlInsets
-					top: 0
-					left: 0
-					bottom: 8
-					right: 0).
-	aSection := BrExpander new
-			id: ('section-' , anId) asSymbol;
-			aptitude: GtCoderExpanderAptitude new doNotReplaceHeader;
-			hMatchParent;
-			vFitContent;
-			margin: (BlInsets top: 4);
-			header: [ aHeader ];
-			content: [ aContent ];
-			collapse.
-	summaries at: anId put: aSummary.
-	sections at: anId put: aSection.
-	^ aSection
-]
-
-{ #category : 'instance creation' }
+{ #category : 'initialization' }
 GtLWorkSessionRequestElement >> newWrappedText: aString [
-	"A read-only text that wraps, for lines that may be longer than the form is wide."
+	"A read-only grey text that wraps, for lines that may be longer than the form is wide."
 
 	^ BrEditor new
-		aptitude: (BrGlamorousRegularEditorAptitude new
-				fontSize: 12;
-				foreground: Color gray);
+		aptitude: GtLTextStyles hintAptitude;
 		beReadOnlyWithoutSelection;
 		hMatchParent;
 		vFitContent;
 		text: aString
-
 ]
 
 { #category : 'accessing' }
@@ -1114,56 +540,15 @@ GtLWorkSessionRequestElement >> offerAFreshDraft [
 ]
 
 { #category : 'initialization' }
-GtLWorkSessionRequestElement >> offerTheWorkbenchsChoices [
-	self
-		offerTheWorkbenchsChoicesUnder: GtLAgentLaunchMode
-			in: runModeChoices
-			prefix: 'run-mode-';
-		offerTheWorkbenchsChoicesUnder: GtLImageSource
-			in: imageChoices
-			prefix: '';
-		offerTheWorkbenchsChoicesUnder: GtLCodePolicy
-			in: codePolicyChoices
-			prefix: 'code-policy-'
-]
-
-{ #category : 'initialization' }
-GtLWorkSessionRequestElement >> offerTheWorkbenchsChoicesUnder: aClass in: aToggleGroup prefix: aString [
-	"The toggles are built before the request is known, one per registered class; those the request's workbench does not offer (GtLWorkbench>>formChoicesUnder:) are hidden."
+GtLWorkSessionRequestElement >> offerTheWorkbenchsRunModes [
+	"The toggles are built before the request is known, one per registered run mode; those the request's workbench does not offer (GtLWorkbench>>formChoicesUnder:) are hidden."
 
 	| theOffered |
-	theOffered := (request workbench formChoicesUnder: aClass)
-			collect: [ :each | (aString , each key asString) asSymbol ]
+	theOffered := (request workbench formChoicesUnder: GtLAgentRunMode)
+			collect: [ :each | ('run-mode-' , each key asString) asSymbol ]
 			as: Set.
-	(aToggleGroup query // BrToggle) all
-		do: [ :each | 
-			each
-				visibility: ((theOffered includes: each id asSymbol)
-						ifTrue: [ BlVisibility visible ]
-						ifFalse: [ BlVisibility gone ]) ]
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> openConversationSearch [
-	"Before I am in a space, as when a dropdown opens on the form, the Spotter waits until I am."
-
-	| anOpen |
-	anOpen := [ conversationSearchButton dispatchEvent: BrDropdownShowWish new ].
-	conversationSearchButton isAttachedToSceneGraph
-		ifTrue: [ anOpen value ]
-		ifFalse: [ conversationSearchButton enqueueTask: (BlTaskAction new action: anOpen) ]
-]
-
-{ #category : 'actions' }
-GtLWorkSessionRequestElement >> openInstructionsPage [
-	"The form's request stays the workbench's draft, so the form opens again as it was."
-
-	| aPage |
-	aPage := request instructionsPage page.
-	self phlow spawnObject: aPage.
-	self fireEvent: BrDropdownHideWish new.
-	^ aPage
-
+	(runModeChoices query // BrToggle) all
+		do: [ :each | each visibility: (self visibleIf: (theOffered includes: each id asSymbol)) ]
 ]
 
 { #category : 'accessing' }
@@ -1203,9 +588,6 @@ GtLWorkSessionRequestElement >> refresh [
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> refreshAgentBlock [
-	"A form an earlier version of this code made has no agent block: its Agent section stays as it was until the form is opened again."
-
-	agentBlock ifNil: [ ^ self ].
 	GtLFormChoices select: request agentKindChoice in: agentKindChoices.
 	GtLFormChoices select: request runModeChoice in: runModeChoices.
 	(agentBlock query // #'run-mode-row') anyOne
@@ -1221,77 +603,28 @@ GtLWorkSessionRequestElement >> refreshAgentBlock [
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> refreshAgentSections [
-	"The agent kind's own sections (GtLAgentKind>>#formSectionsFor:), built again when the agent changes; their fields refresh from the request."
+	"The agent kind's own sections (GtLAgentKind>>#formSectionsFor:), built again when the agent changes."
 
 	| aKindClass |
-	agentSectionsPane ifNil: [ ^ self ].
 	aKindClass := request agentKind ifNotNil: [ :aKind | aKind class ].
 	aKindClass == shownAgentKindClass
 		ifFalse: [ self showSectionsOf: request agentKind.
-			shownAgentKindClass := aKindClass ].
-	(agentFormSections collect: [ :each | each field ]) asIdentitySet
-		do: [ :each | each refreshFor: request ]
-]
-
-{ #category : 'updating' }
-GtLWorkSessionRequestElement >> refreshConversation [
-	keepTranscriptsCheckbox checked: request keepsOriginalTranscript
+			shownAgentKindClass := aKindClass ]
 ]
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> refreshFields [
-	| aSource aFolderPolicy |
+	"Every field refreshes from the request; an agent kind's field shows in two sections and refreshes once."
+
 	self showProfile: request profile.
-	titleEditor text: (request title ifNil: [ '' ]).
-	folderNameCaption
-		text: (self class
-				captionText: 'Folder name'
-				hint: 'empty: ' , request profile namingPolicy label).
-	folderNameEditor text: (request folderName ifNil: [ '' ]).
-	promptEditor text: (request prompt ifNil: [ '' ]).
-	aSource := request draftSpec imageSource.
-	self select: aSource formChoice in: imageChoices.
-	(self toggle: #profile in: imageChoices)
-		visibility: (self visibleIf: request profile template imageSource formChoice = #profile).
-	imageCaption
-		text: (aSource formChoice = #profile
-				ifTrue: [ 'The profile''s image: ' , aSource printString ]
-				ifFalse: [ (self labelOf: aSource formChoice in: GtLImageSource formChoices) , ': '
-						, aSource formCaption ]).
-	imageEditor visibility: (self visibleIf: aSource formChoice ~= #profile).
-	imageEditor text asString = aSource formText
-		ifFalse: [ imageEditor text: aSource formText ].
-	GtLFormChoices select: request codePolicy formChoice in: codePolicyChoices.
-	codePolicyCaption text: request codePolicyOutcome.
-	self select: request windowChoice key in: windowChoices.
-	windowCaption text: request windowChoice caption.
-	controlPortPane
-		visibility: (self visibleIf: (request draftSpec serviceNamed: 'control') notNil).
-	controlPortCaption
-		text: (self class
-				captionText: 'Control port'
-				hint: 'empty: from ' , (request workbench settings portRangeTextOfKind: #control)).
-	controlPortEditor
-		text: ((request explicitPortForService: 'control')
-				ifNil: [ '' ]
-				ifNotNil: [ :aPort | aPort printString ]).
-	self mcpField refreshFor: request.
 	self refreshAgentBlock.
 	self refreshAgentSections.
-	agentPane visibility: (self visibleIf: request hasAgent).
-	self refreshConversation.
-	(sections at: #agentFolder ifAbsent: [ nil ])
-		ifNotNil: [ :aSection | aSection visibility: (self visibleIf: request hasAgent) ].
-	(sections at: #instructions) visibility: (self visibleIf: request hasAgent).
-	aFolderPolicy := request draftSpec agentFolderPolicy
-			ifNil: [ GtLNewAgentFolderPolicy new ].
-	self select: aFolderPolicy formChoice in: folderChoices.
-	folderEditor
-		text: aFolderPolicy formText;
-		visibility: (self visibleIf: aFolderPolicy formChoice = #existingFolder).
-	instructionsPageEditor text: (request instructionsPageTitle ifNil: [ '' ]).
-	instructionsEditor text: request instructions.
-	self configurationPartsField refreshFor: request
+	titleAndPromptField refreshFor: request.
+	conversationField refreshFor: request.
+	(sections collect: [ :each | each field ]) asIdentitySet
+		do: [ :each | each refreshFor: request ].
+	#(#agentFolder #instructions)
+		do: [ :each | (self sectionAt: each) expander visibility: (self visibleIf: request hasAgent) ]
 ]
 
 { #category : 'accessing' }
@@ -1299,11 +632,12 @@ GtLWorkSessionRequestElement >> request [
 	^ request
 ]
 
-{ #category : 'accessing' }
+{ #category : 'initialization' }
 GtLWorkSessionRequestElement >> request: aRequest [
 	request := aRequest.
 	self initializeAgentBlock.
-	self offerTheWorkbenchsChoices.
+	self offerTheWorkbenchsRunModes.
+	self imageField offerTheChoicesOf: aRequest workbench.
 	self removeChildren.
 	self
 		addChildren: {BrHorizontalPane new
@@ -1327,12 +661,8 @@ GtLWorkSessionRequestElement >> request: aRequest [
 					addChildren: {self newProfileColumn.
 							(self
 								newPaneWith: {agentBlock.
-										conversationBlock.
-										self newCaption: 'Title'.
-										titleEditor.
-										self
-											newCaption: 'First prompt' hint: 'empty: the agent starts without a prompt'.
-										promptEditor} , self sectionElements , {planLabel})
+										conversationField.
+										titleAndPromptField} , self sectionElements , {planLabel})
 								margin: (BlInsets top: 4)}}.
 	self refresh
 ]
@@ -1347,40 +677,39 @@ GtLWorkSessionRequestElement >> runModeRefusalOf: aChoice [
 	"Why the request's agent cannot run in the run mode of aChoice, or nil."
 
 	^ request agentKind
-		ifNotNil: [ :aKind | (GtLAgentLaunchMode formChoiceClassAt: aChoice) new refusalToRun: aKind ]
+		ifNotNil: [ :aKind | (GtLAgentRunMode formChoiceClassAt: aChoice) new refusalToRun: aKind ]
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> runModeTooltipOf: aChoice [
 	^ (self runModeRefusalOf: aChoice)
 		ifNil: [ (request agentKind ifNil: [ 'The agent' ] ifNotNil: [ :aKind | aKind label ])
-				, ' runs in ' , (self labelOf: aChoice in: GtLAgentLaunchMode formChoices) ]
-]
-
-{ #category : 'private' }
-GtLWorkSessionRequestElement >> sectionElements [
-	"The Image section, the sections of the agent's own settings (refreshAgentSections), then the others."
-
-	^ {sections at: #image.
-		agentSectionsPane}
-		, (sections values reject: [ :each | each == (sections at: #image) ])
+				, ' runs in '
+				, ((GtLAgentRunMode formChoices
+						detect: [ :each | each key = aChoice ]
+						ifNone: [ nil ])
+						ifNil: [ aChoice asString ]
+						ifNotNil: [ :aPair | aPair value ]) ]
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionRequestElement >> sectionSummaries [
-	^ Dictionary new
-		at: #image put: [ self imageSummary ];
-		at: #agentFolder put: [ self agentFolderSummary ];
-		at: #mcp put: [ self mcpSummary ];
-		at: #instructions put: [ self instructionsSummary ];
-		at: #folder put: [ self folderSummary ];
-		yourself
+GtLWorkSessionRequestElement >> sectionAt: anId [
+	^ sections detect: [ :each | each id = anId ]
 ]
 
-{ #category : 'updating' }
-GtLWorkSessionRequestElement >> select: aChoice in: aToggleGroup [
-	(aToggleGroup query // BrToggle) all
-		do: [ :each | each activated: each id asSymbol = aChoice ]
+{ #category : 'accessing' }
+GtLWorkSessionRequestElement >> sectionElements [
+	"The Image section, the sections of the agent's own settings (refreshAgentSections), then the others."
+
+	^ {self imageSection expander.
+		agentSectionsPane}
+		, ((sections allButFirst reject: [ :each | self isAgentSection: each ])
+				collect: [ :each | each expander ])
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionRequestElement >> sections [
+	^ sections
 ]
 
 { #category : 'private' }
@@ -1399,64 +728,43 @@ GtLWorkSessionRequestElement >> showProfile: aProfile [
 				background: (eachProfile == aProfile
 						ifTrue: [ BrGlamorousColors primaryBorderColor alpha: 0.18 ]
 						ifFalse: [ Color transparent ]) ]
-
 ]
 
-{ #category : 'private' }
+{ #category : 'actions' }
 GtLWorkSessionRequestElement >> showSection: anId expanded: aBoolean [
 	aBoolean
-		ifTrue: [ (sections at: anId) expand ]
-		ifFalse: [ (sections at: anId) collapse ]
+		ifTrue: [ (self sectionAt: anId) expander expand ]
+		ifFalse: [ (self sectionAt: anId) expander collapse ]
 ]
 
-{ #category : 'private' }
+{ #category : 'updating' }
 GtLWorkSessionRequestElement >> showSectionsOf: anAgentKindOrNil [
 	"A new section is open where the section it replaces, at the same place, was open."
 
-	| theOpen |
-	theOpen := (agentFormSections ifNil: [ #() ])
-			collect: [ :each | self isSectionExpanded: each id ].
-	(agentFormSections ifNil: [ #() ])
-		do: [ :each | 
-			sections removeKey: each id.
-			summaries removeKey: each id ].
+	| theOld theOpen theNew |
+	theOld := self agentSections.
+	theOpen := theOld collect: [ :each | each isExpanded ].
+	sections removeAll: theOld.
 	agentSectionsPane removeChildren.
-	agentFormSections := anAgentKindOrNil
+	theNew := anAgentKindOrNil
 			ifNil: [ #() ]
 			ifNotNil: [ :aKind | aKind formSectionsFor: self ].
-	agentFormSections
+	theNew
 		withIndexDo: [ :each :anIndex | 
-			agentSectionsPane
-				addChild: (self
-						newSection: each id
-						title: each title
-						with: {each content}).
+			agentSectionsPane addChild: (self buildExpanderOf: each).
 			(anIndex <= theOpen size and: [ theOpen at: anIndex ])
-				ifTrue: [ self expandSection: each id ] ]
+				ifTrue: [ each expander expand ] ].
+	theNew reverseDo: [ :each | sections add: each beforeIndex: 2 ]
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> summaryOf: aSectionId [
-	^ (summaries at: aSectionId) text asString
-
+	^ (self sectionAt: aSectionId) summaryLabel text asString
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> summaryTextOf: aSectionId [
-	"The line of a section of the agent's own settings comes from its kind, while the form shows that kind's sections."
-
-	(self agentFormSectionIds includes: aSectionId)
-		ifTrue: [ ^ (request agentKind notNil
-				and: [ request agentKind class == shownAgentKindClass ])
-				ifTrue: [ (agentFormSections detect: [ :each | each id = aSectionId ])
-						summaryIn: request ] ].
-	^ (self sectionSummaries at: aSectionId ifAbsent: [ ^ nil ]) value
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> toggle: aChoice in: aToggleGroup [
-	^ (aToggleGroup query // BrToggle) all
-		detect: [ :each | each id asSymbol = aChoice ]
+{ #category : 'accessing - fields' }
+GtLWorkSessionRequestElement >> titleAndPromptField [
+	^ titleAndPromptField
 ]
 
 { #category : 'actions' }
@@ -1466,62 +774,20 @@ GtLWorkSessionRequestElement >> toggleSection: anId [
 ]
 
 { #category : 'updating' }
-GtLWorkSessionRequestElement >> updateConversation [
-	"Everything of the Conversation block that follows the request's conversation, after every change of it (validate runs after each): whether it shows, its line, Clear while the request continues one, the store the search reads, which follows the Claude folder, and Keep the other transcripts where the conversation offers it. A form an earlier version of this code made has no Spotter button: its conversation part stays as it was until the form is opened again."
-
-	| theConversations |
-	(conversationBlock isNil or: [ conversationSearchButton isNil ])
-		ifTrue: [ ^ self ].
-	theConversations := request continuableConversations.
-	conversationBlock
-		visibility: (self
-				visibleIf: (theConversations notNil or: [ request isContinuingAConversation ])).
-	conversationSearchButton visibility: (self visibleIf: theConversations notNil).
-	conversationSearchNote
-		ifNotNil: [ :aNote | 
-			| aCaption |
-			aCaption := theConversations ifNotNil: [ theConversations searchCaption ].
-			aNote text: (aCaption ifNil: [ '' ]).
-			aNote visibility: (self visibleIf: aCaption notNil) ].
-	clearConversationButton
-		visibility: (self visibleIf: request isContinuingAConversation).
-	keepTranscriptsRow
-		visibility: (self
-				visibleIf: (request conversationToContinue
-						ifNil: [ false ]
-						ifNotNil: [ :aConversation | aConversation offersToKeepOtherTranscriptsIn: request ])).
-	conversationLabel text: self conversationLine
-]
-
-{ #category : 'private' }
-GtLWorkSessionRequestElement >> updateInstructions [
-	| aPage aFileText |
-	aPage := request instructionsPage.
-	instructionsStatus text: self instructionsStatusText.
-	openPageButton visibility: (self visibleIf: (aPage notNil and: [ aPage exists ])).
-	createPageButton visibility: (self visibleIf: (aPage notNil and: [ aPage exists not ])).
-	instructionsTextPane visibility: (self visibleIf: (aPage isNil or: [ aPage exists not ])).
-	instructionsFileCaption
-		text: (request draftSpec agentKind
-				ifNil: [ 'Instructions file' ]
-				ifNotNil: [ :aKind | aKind instructionsFileName , ', as Create writes it' ]).
-	aFileText := request instructionsFileText.
-	instructionsPreview text asString = aFileText
-		ifFalse: [ instructionsPreview text: aFileText ]
-
-]
-
-{ #category : 'private' }
 GtLWorkSessionRequestElement >> updateSummaries [
-	"A form an earlier version of this code made may have sections this version does not sum up: they keep their line."
+	"The line of an agent's section comes from its kind, while the form shows that kind's sections."
 
-	summaries
-		keysAndValuesDo: [ :anId :aSummary | (self summaryTextOf: anId) ifNotNil: [ :aText | aSummary text: aText ] ]
+	sections
+		do: [ :each | 
+			((self isAgentSection: each) not
+				or: [ request agentKind notNil
+						and: [ request agentKind class == shownAgentKindClass ] ])
+				ifTrue: [ each updateSummaryIn: request ] ]
 ]
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> validate [
-	"Every change validates: the preview is rebuilt, and Create submits the operation shown last. Notes tell without refusing Create."
+	"Every change validates: the preview is rebuilt, and Create submits the operation shown last. Notes tell without refusing Create. The conversation and the instructions follow every change, also a typed one."
 
 	| theProblems |
 	theProblems := request validate.
@@ -1530,9 +796,7 @@ GtLWorkSessionRequestElement >> validate [
 		addChildren: (theProblems
 				collect: [ :each | 
 					(self newWrappedText: each printString)
-						aptitude: (BrGlamorousRegularEditorAptitude new
-								fontSize: 12;
-								foreground: Color red);
+						aptitude: GtLTextStyles problemAptitude;
 						id: #'request-problem' ]).
 	notesPane
 		removeChildren;
@@ -1540,8 +804,8 @@ GtLWorkSessionRequestElement >> validate [
 				collect: [ :each | (self newWrappedText: 'Note: ' , each) id: #'request-note' ]).
 	previewed := request preview.
 	planLabel text: self planSummaryText.
-	self updateInstructions.
-	self updateConversation.
+	conversationField refreshFor: request.
+	self instructionsField refreshFor: request.
 	self updateSummaries.
 	createButton enabled: theProblems isEmpty
 ]
@@ -1549,14 +813,4 @@ GtLWorkSessionRequestElement >> validate [
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> visibleIf: aBoolean [
 	^ aBoolean ifTrue: [ BlVisibility visible ] ifFalse: [ BlVisibility gone ]
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> windowCaptionText [
-	^ windowCaption text asString
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionRequestElement >> windowChoice [
-	^ self activatedChoiceIn: windowChoices
 ]

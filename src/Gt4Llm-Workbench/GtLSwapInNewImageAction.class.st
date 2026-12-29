@@ -32,7 +32,7 @@ GtLSwapInNewImageAction >> label [
 ]
 
 { #category : 'running' }
-GtLSwapInNewImageAction >> performIn: aStep [
-	(GtLImageRefresh workSession: (self workSessionIn: aStep) step: aStep)
-		swapIn: aStep
+GtLSwapInNewImageAction >> performIn: aContext [
+	(GtLImageRefresh workSession: (self workSessionIn: aContext) step: aContext)
+		swapIn: aContext
 ]

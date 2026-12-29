@@ -2,17 +2,17 @@
 I test the workbench UI with BlScripter, driving the real elements on fake workbenches (in memory, with fake processes).
 
 My work sessions come from {{gtClass:GtLWorkbenchExamples}} (for example {{gtMethod:GtLWorkbenchExamples>>#createdWorkSession}}) and {{gtMethod:GtLWorkbenchScripterExamples>>#workbenchWithTwoSessions}}. They cover:
-- the Sessions list ({{gtClass:GtLWorkbenchListElement}}): it shows a row per work session, repaints only the row whose work session changed, and opens the work session tool on a selection ({{gtMethod:GtLWorkbenchScripterExamples>>#listShowsWorkSessions}})
+- the Sessions list ({{gtClass:GtLWorkbenchListElement}}): it shows a row per work session, asks an update only of the row whose work session changed, and opens the work session tool on a selection ({{gtMethod:GtLWorkbenchScripterExamples>>#listShowsWorkSessions}})
 - the work session tool ({{gtClass:GtLWorkSessionToolElement}}): its toolbar and menus offer only what the state allows, it shows an operation's progress with Cancel, and its views follow the state ({{gtMethod:GtLWorkbenchScripterExamples>>#gatedToolbarPerState}})
 - the header of Claude in Terminal: it shows the settings of the run, a change for the next run, and the context used, estimated from the transcript ({{gtMethod:GtLWorkbenchScripterExamples>>#headerShowsTheTerminalSessionPropertiesForTheNextRun}})
-- the Chat: it shows the first prompt up to the answer, and Answer permission answers by its buttons ({{gtMethod:GtLWorkbenchScripterExamples>>#createdToolShowsTheChatFromThePromptToTheAnswer}})
+- the Chat: it shows the first prompt up to the answer, and Answer the agent answers by its buttons ({{gtMethod:GtLWorkbenchScripterExamples>>#createdToolShowsTheChatFromThePromptToTheAnswer}})
 - the New session form and dropdown: a profile fills the settings, the form validates on every change, and Create makes one work session, also when clicked twice ({{gtMethod:GtLWorkbenchScripterExamples>>#requestFormTypedIntoValidatesAndCreates}})
-- the workbench tool: its views list and open work sessions, Settings are edited and persisted, and it serves the tools of the workbench agent; Delete unused sessions runs after its plan ({{gtMethod:GtLWorkbenchScripterExamples>>#workbenchToolListsAndOpensWorkSessions}})
-- the Work sessions card of GT's Start section ({{gtClass:GtLWorkbenchHomeCardElement}}): it lists the work sessions newest first, says what it can when it lists none (no work sessions, a read-only or agent image, a failed activation), and a card saved in a world follows the workbench of the next image start ({{gtMethod:GtLWorkbenchScripterExamples>>#homeCardListsTheWorkSessionsNewestFirst}})
+- the Workbench tool: its views list and open work sessions, Settings are edited and persisted, and it serves the tools of the workbench agent; Delete unused sessions runs after its plan ({{gtMethod:GtLWorkbenchScripterExamples>>#workbenchToolListsAndOpensWorkSessions}})
+- the Work sessions card of GT's Start section ({{gtClass:GtLStartCardElement}}): it lists the work sessions newest first, says what it can when it lists none (no work sessions, a read-only or agent image, a failed activation), and a card saved in a world follows the workbench of the next image start ({{gtMethod:GtLWorkbenchScripterExamples>>#startCardListsTheWorkSessionsNewestFirst}})
 
 My support methods (a tool or a list in a pager, its header and form, clicks in menus, {{gtMethod:GtLWorkbenchScripterExamples>>#assertNoRenderingErrorsIn:}}) are used by the other UI examples, such as {{gtClass:GtLWorkSessionViewsExamples}} and {{gtClass:GtLWorkbenchActionsExamples}}, so a change to them affects those too. Two examples run their operation in the background and wait for it up to a few seconds.
 
-{{gtExample:GtLWorkbenchScripterExamples>>#homeCardListsTheWorkSessionsNewestFirst|codeExpanded=false|previewExpanded=true|previewHeight=400}}
+{{gtExample:GtLWorkbenchScripterExamples>>#startCardListsTheWorkSessionsNewestFirst|codeExpanded=false|previewExpanded=true|previewHeight=400}}
 
 {{gtExample:GtLWorkbenchScripterExamples>>#workbenchToolListsAndOpensWorkSessions|codeExpanded=false|previewExpanded=true|previewHeight=400}}
 "
@@ -23,6 +23,91 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'UI'
 }
+
+{ #category : 'tool' }
+GtLWorkbenchScripterExamples >> aDeletedWorkSessionReadsDeletedAndOffersNothing [
+	"A work session tool left open while its work session is deleted: the badge says Deleted, the header offers no button and no menu, and the composer says that it was deleted. A deleted work session that read Stopped offered Start and continue, which the core then refused."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.7 a script that keeps a work session after its Delete gets "this work session was deleted" from every operation and every wait, never a step that fails on a path'>
+	| aWorkSession aScripter aHeader theMenus |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := self toolOn: aWorkSession.
+	aHeader := self headerIn: aScripter.
+	theMenus := [ #(#'work-session-lifecycle' #'work-session-actions')
+			collect: [ :anId | (aHeader query // anId) anyOne isVisible ] ].
+	self assert: theMenus value equals: #(true true).
+	self assert: aWorkSession delete isDone.
+	aScripter pulseUntilReady.
+	self assert: aWorkSession status state equals: GtLWorkSessionState deleted.
+	self assert: aWorkSession status reason equals: 'this work session was deleted'.
+	self assert: aWorkSession statusBadge label equals: 'Deleted'.
+	self assert: aHeader toolbarIds isEmpty.
+	self assert: theMenus value equals: #(false false).
+	self
+		assert: aWorkSession promptRefusalText
+		equals: 'This work session was deleted.'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> aLeaseHolderThatWentStaleLetsTheUiWriteAfterTheNextCheck [
+	"Another GT image holds the lease, then stops renewing it. Its lock is the same in the file and in what the workbench noted, but the next check after it went stale announces the change, and the tool and the card become writable again."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.5 the open Workbench tool and Work sessions card say the workbench is read-only once its next check found another GT image holding the lease; the UI process reads no file for it'>
+	| aWorkbench aTool aCard aToolScripter aCardScripter theAnnouncements aFile |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	theAnnouncements := OrderedCollection new.
+	aWorkbench announcer
+		when: GtLWorkbenchLeaseChanged
+		do: [ :anAnnouncement | theAnnouncements add: anAnnouncement ]
+		for: self.
+	aTool := (GtLWorkbenchToolElement new workbench: aWorkbench) vExact: 400.
+	aCard := GtLStartCardElement newInHomeFor: aWorkbench.
+	aToolScripter := BlScripter new
+			extent: 1200 @ 800;
+			element: aTool;
+			yourself.
+	aCardScripter := BlScripter new
+			extent: 600 @ 600;
+			element: aCard;
+			yourself.
+	aFile := aWorkbench lease file.
+	aFile parent ensureCreateDirectory.
+	GtLCanonicalJson
+		write: (Dictionary new
+				at: 'holderId' put: 'another';
+				at: 'vmSessionId' put: 'vm-another';
+				at: 'imageDirectory' put: '/elsewhere';
+				at: 'heartbeat' put: aWorkbench system now printString;
+				yourself)
+		toFile: aFile.
+	self assert: aWorkbench mayWrite not.
+	aToolScripter pulseUntilReady.
+	aCardScripter pulseUntilReady.
+	self
+		assert: (aTool noteText includesSubstring: GtLWorkbenchLease anotherWorkbenchImageText).
+	self
+		assert: (aCard shownNoteText
+				includesSubstring: GtLWorkbenchLease anotherWorkbenchImageText).
+	self assert: theAnnouncements size equals: 1.
+	aWorkbench system clock advance: aWorkbench settings monitorPeriod * 7.
+	self assert: aWorkbench mayWrite.
+	self assert: theAnnouncements size equals: 2.
+	aToolScripter pulseUntilReady.
+	aCardScripter pulseUntilReady.
+	self assert: (self inTheUiProcess: [ aWorkbench readOnlyReason ]) isNil.
+	self
+		assert: (aTool noteText includesSubstring: GtLWorkbenchLease anotherWorkbenchImageText)
+				not.
+	self
+		assert: (aCard shownNoteText
+				includesSubstring: GtLWorkbenchLease anotherWorkbenchImageText) not.
+	self assert: (aTool query // #newSession) anyOne isEnabled.
+	^ aToolScripter
+]
 
 { #category : 'support' }
 GtLWorkbenchScripterExamples >> accept: aValue for: anId in: aPropertiesExpander [
@@ -49,17 +134,17 @@ GtLWorkbenchScripterExamples >> agentHomeComesFromTheSettingNeverFromTheWorkbenc
 	<gtLRequirement: 'agent-workbench/request-7.6 agent-workbench/client-11.4 an agent runs with the user''s HOME: the agentHome setting (edited in the Settings view, persisted), else the home of the account; never the HOME of the workbench image, which a copied or headless workbench image may have changed'>
 	| aWorkbench aWorkSession aScripter |
 	self
-		assert: GtLWorkbenchEnvironment new agentHome fullName
+		assert: GtLWorkbenchSystem new agentHome fullName
 		equals: GtLHost current account homePath.
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment inheritedEnvironment
+	aWorkbench system inheritedEnvironment
 		at: 'HOME'
 		put: '/copies/workbenchImage/home'.
 	aWorkSession := (aWorkbench
 			create: (GtLWorkbenchExamples new requestIn: aWorkbench)) workSession.
 	self
 		assert: (aWorkSession resolvedAgentEnvironment at: 'HOME')
-		equals: aWorkbench environment agentHome fullName.
+		equals: aWorkbench system agentHome fullName.
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench.
@@ -84,9 +169,9 @@ GtLWorkbenchScripterExamples >> agentHomeComesFromTheSettingNeverFromTheWorkbenc
 ]
 
 { #category : 'examples - agent' }
-GtLWorkbenchScripterExamples >> answerPermissionFromTheActionsMenuAnswersByItsButtons [
+GtLWorkbenchScripterExamples >> answerAgentFromTheActionsMenuAnswersByItsButtons [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 Answer permission in the Actions menu opens the Permissions page next to the tool, which reads through the workbench''s scheduler, never in the UI process: what the agent waits for, a sub-agent''s request named by it, with one button per option as the ACP tab offers them; a click answers with that option, its buttons are disabled while the answer runs, and the page shows the outcome and reads the requests again'>
+	<gtLRequirement: 'agent-workbench/request-9.8 Answer the agent in the Actions menu opens the Requests page next to the tool, which reads through the workbench''s scheduler, never in the UI process: what the agent waits for, a subagent''s request named by it, with one button per option as the ACP tab offers them; a click answers with that option, its buttons are disabled while the answer runs, and the page shows the outcome and reads the requests again'>
 	| anAcpExamples aWorkSession anAcpImage aScripter aChoice aScheduler |
 	anAcpExamples := GtLWorkbenchAcpExamples new.
 	aWorkSession := anAcpExamples acpLaunchCapturesTheIdentity.
@@ -95,14 +180,14 @@ GtLWorkbenchScripterExamples >> answerPermissionFromTheActionsMenuAnswersByItsBu
 	aWorkSession workbench monitor probeAll.
 	aScripter := self toolOn: aWorkSession.
 	self pin: #'work-session-actions' in: aScripter.
-	aWorkSession workbench environment
+	aWorkSession workbench system
 		scheduler: (aScheduler := GtLSteppedScheduler new).
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
-				label: 'Answer permission from the Actions menu';
+				label: 'Answer the agent from the Actions menu';
 				onSpaceRoot;
-				id: #'work-session-action-answerPermission' ].
+				id: #'work-session-action-answerAgent' ].
 	aScripter pulseUntilReady.
 	self assert: aScripter element pages size equals: 2.
 	aChoice := (aScripter element pages last contentElement query // GtInspector)
@@ -122,7 +207,7 @@ GtLWorkbenchScripterExamples >> answerPermissionFromTheActionsMenuAnswersByItsBu
 		equals: 1.
 	self
 		assert: ((aScripter element pages last contentElement query // BrEditor) all
-				anySatisfy: [ :each | each text asString includesSubstring: '(asked by the sub-agent Designer)' ]).
+				anySatisfy: [ :each | each text asString includesSubstring: '(asked by the subagent Designer)' ]).
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
@@ -198,11 +283,14 @@ GtLWorkbenchScripterExamples >> changingATerminalPropertyAppliesToTheNextRun [
 				id: #'header-agent-properties' ].
 	self assert: anExpander isExpanded.
 	self assert: (anExpander query // #'acp-configuration-form') all size equals: 1.
-	self accept: 'high' for: 'effort' in: anExpander.
+	self
+		accept: 'high'
+		for: 'effort'
+		in: anExpander.
 	aScripter pulseUntilReady.
 	self assert: anExpander sessionProperties failureText isNil.
 	self
-		assert: aWorkSession descriptorOnDisk spec agentKind settings effort
+		assert: aWorkSession descriptorFile onDisk spec agentKind settings effort
 		equals: 'high'.
 	self
 		assert: ((anExpander query // #'header-agent-note') anyOne text asString
@@ -216,11 +304,12 @@ GtLWorkbenchScripterExamples >> changingATerminalPropertyAppliesToTheNextRun [
 		assert: (anExpander query // #'header-agent-effort-next') anyOne text asString
 		equals: 'next run: high'.
 	self assert: aWorkSession stopAgent isDone.
-	self assert: (aWorkSession continueConversationWith: 'Go on') isDone.
-	aRun := aWorkSession currentRun.
+	self
+		assert: (aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'Go on')) isDone.
+	aRun := aWorkSession agent currentRun.
 	aScript := (aWorkSession fileNamed: 'launch-' , aRun launchId , '.sh') contents.
 	self assert: (aScript includesSubstring: ' --effort high ').
-	self assert: (aRun claudeSettings at: 'effort') equals: 'high'.
+	self assert: (aRun agentSettings at: 'effort') equals: 'high'.
 	aScripter pulseUntilReady.
 	self assert: (anExpander query // #'header-agent-effort-next') all isEmpty.
 	self assertNoRenderingErrorsIn: aScripter.
@@ -236,10 +325,10 @@ GtLWorkbenchScripterExamples >> chatComposerStartsAConversationOnTheChosenMcpSer
 	aWorkSession stopAgent.
 	aScripter := self toolOn: aWorkSession.
 	aComposer := (aScripter element query // GtLAgentComposerElement) anyOne.
-	self assert: aComposer sendChoice id equals: #resumeAgent.
+	self assert: aComposer sendChoice id equals: #continueConversation.
 	self
 		assert: aComposer otherChoiceIds asArray
-		equals: #(#'chat-launchAgent-mcp' #'chat-launchAgent-mcp-2').
+		equals: #(#'chat-newConversation-mcp' #'chat-newConversation-mcp-2').
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
@@ -254,12 +343,14 @@ GtLWorkbenchScripterExamples >> chatComposerStartsAConversationOnTheChosenMcpSer
 		clickStep: [ :aStep | 
 			aStep
 				label: 'New conversation on mcp-2';
-				id: #'chat-launchAgent-mcp-2' ].
+				id: #'chat-newConversation-mcp-2' ].
 	aScripter pulseUntilReady.
-	self assert: aWorkSession conversations size equals: 2.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp-2').
+	self assert: aWorkSession agent conversations size equals: 2.
 	self
-		assert: (aWorkSession currentRun prompt includesSubstring: 'Review the tests').
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
+		equals: #('mcp-2').
+	self
+		assert: (aWorkSession agent currentRun prompt includesSubstring: 'Review the tests').
 	self assert: aComposer prompt isEmpty.
 	self assert: aComposer otherChoiceIds isEmpty.
 	self assert: aComposer sendButton isEnabled not.
@@ -401,7 +492,7 @@ GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer 
 	| aWorkbench aScheduler aScripter aWorkSession aTranscript theTabs |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	aScripter := self
 			scripterOn: (GtInspectorTool forObject: (GtLWorkbenchExamples new requestIn: aWorkbench))
 			model: aWorkbench.
@@ -414,7 +505,7 @@ GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer 
 	aWorkSession := aWorkbench workSessions anyOne.
 	theTabs := self tabLabelsOfTheLastPageIn: aScripter.
 	self
-		assert: (#('Chat' 'Activity' 'Facts' 'Descriptor')
+		assert: (#('Chat' 'Activity' 'Probe' 'Descriptor')
 				allSatisfy: [ :each | theTabs includes: each ]).
 	self openTab: 'Chat' ofTheLastPageIn: aScripter.
 	self assert: (self chatTurnsIn: aScripter) isEmpty.
@@ -436,7 +527,7 @@ GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer 
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	aWorkbench monitor tick.
@@ -454,7 +545,7 @@ GtLWorkbenchScripterExamples >> createdWorkSessionToolShowsBeforeTheFirstStep [
 	| aWorkbench aScheduler aWorkSession aColorName aScripter aTool |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	aWorkSession := (aWorkbench
 			create: (aWorkbench newRequest
 					title: 'Fix the parser';
@@ -486,13 +577,13 @@ GtLWorkbenchScripterExamples >> deleteUnusedConfirmsOnlyTheSessionsItShowed [
 	| aFirst aWorkbench aSecond aScripter anElement theTexts thePlans |
 	aFirst := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aFirst workbench.
-	aWorkbench environment clock advance: 3 days.
+	aWorkbench system clock advance: 3 days.
 	aSecond := (aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench))
 			workSession.
 	self assert: aSecond stopAgent isDone.
 	self assert: aSecond stopImage isDone.
 	self assert: aSecond name ~= aFirst name.
-	aWorkbench environment clock advance: 5 days.
+	aWorkbench system clock advance: 5 days.
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench.
@@ -515,9 +606,9 @@ GtLWorkbenchScripterExamples >> deleteUnusedConfirmsOnlyTheSessionsItShowed [
 	thePlans := anElement previewedPlans.
 	self assert: thePlans size equals: 1.
 	self assert: thePlans first isPlan.
-	aWorkbench environment clock advance: 3 days.
+	aWorkbench system clock advance: 3 days.
 	self
-		assert: (aWorkbench unusedSince: aWorkbench environment now - aWorkbench unusedAge) size
+		assert: (aWorkbench unusedSince: aWorkbench system now - aWorkbench unusedAge) size
 		equals: 2.
 	aScripter
 		clickStep: [ :s | 
@@ -540,7 +631,7 @@ GtLWorkbenchScripterExamples >> deleteUnusedConfirmsOnlyTheSessionsItShowed [
 				asArray
 		equals: {(thePlans first plan steps collect: [ :aStep | aStep label ]) asArray}.
 	self
-		assert: (aFirst queue history
+		assert: (aFirst submissions history
 				includes: (aWorkbench childOperationsOf: anElement operation) first).
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -557,7 +648,7 @@ GtLWorkbenchScripterExamples >> failedStartIsInspectableFromTheHeader [
 	<gtLRequirement: 'agent-workbench/request-4.8 a failed operation is inspectable from the header: its failure line opens it on its Failure tab, each step row opens its step, and Debug stays inside the header'>
 	| aWorkSession aStart aScripter aHeader aFailureLine aDebug aPage |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aWorkSession environment host processes imageBehavior: #exitsAtOnce.
+	aWorkSession system host processes imageBehavior: #exitsAtOnce.
 	aStart := aWorkSession submitOperation: #startImage.
 	self assert: aStart isFailed.
 	aScripter := self toolOn: aWorkSession.
@@ -625,9 +716,9 @@ GtLWorkbenchScripterExamples >> formCreateClickedTwiceMakesOneSession [
 	self assert: aWorkbench workSessions size equals: 1.
 	aWorkSession := aWorkbench workSessions first.
 	self assert: aWorkSession == aFirstPreview workSession.
-	self assert: aWorkSession queue current isNil.
+	self assert: aWorkSession submissions current isNil.
 	self assert: aFirstPreview isDone description: [ aFirstPreview summary ].
-	self assert: aWorkbench capacity admitted isEmpty.
+	self assert: aWorkbench imageRunningLimit admitted isEmpty.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -657,7 +748,7 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds asArray equals: #(#stopAgent).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #stopImageWithoutSaving #killImage #startMcpServer #shutdown).
+		equals: #(#stopImage #stopWithoutSaving #killImage #startMcpServer #shutdown).
 	self assert: theLaunchIds value isEmpty.
 	aScripter
 		clickStep: [ :aStep | 
@@ -669,11 +760,11 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds isEmpty.
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #stopImageWithoutSaving #killImage #startMcpServer #shutdown).
-	self assert: theLaunchIds value equals: #(#'launchAgent-mcp' #resumeAgent).
+		equals: #(#stopImage #stopWithoutSaving #killImage #startMcpServer #shutdown).
+	self assert: theLaunchIds value equals: #(#'newConversation-mcp' #continueConversation).
 	self clickLifecycleAction: #stopImage in: aScripter.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	self assert: aHeader toolbarIds asArray equals: #(#continueFromStopped).
+	self assert: aHeader toolbarIds asArray equals: #(#startAndContinue).
 	self
 		assert: aHeader lifecycleIds asArray
 		equals: #(#startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
@@ -721,12 +812,14 @@ GtLWorkbenchScripterExamples >> headerDetailsLineShowsTheRowProblemsAndWhatTheAg
 	aWorkbench catalog scan.
 	aWorkbench catalog scan.
 	aWorkbench monitor probe: aWorkSession.
-	self assert: aWorkSession rowProblems size equals: 1.
-	self assert: aWorkSession nowText notEmpty.
+	self assert: aWorkSession problems notes size equals: 1.
+	self assert: aWorkSession chat nowText notEmpty.
 	aScripter := self toolOn: aWorkSession.
 	aHeader := self headerIn: aScripter.
-	self assert: aWorkSession glanceStatus reason equals: aWorkSession nowText.
-	self assert: aHeader details summaryText equals: aWorkSession rowProblems first.
+	self assert: aWorkSession statusBadge reason equals: aWorkSession chat nowText.
+	self
+		assert: aHeader details summaryText
+		equals: aWorkSession problems notes first.
 	self
 		assert: (aHeader details summaryText includesSubstring: aWorkSession status reason) not.
 	self assertNoRenderingErrorsIn: aScripter.
@@ -743,7 +836,7 @@ GtLWorkbenchScripterExamples >> headerEstimatesTheContextUsedOfATerminalRun [
 	aWorkSession := (aRequest workbench create: aRequest) workSession.
 	self
 		assert: (aWorkSession
-				changeClaudeSettings: (aWorkSession spec agentKind settings copy
+				changeAgentSettings: (aWorkSession spec agentKind settings copy
 						contextSize: #extended;
 						yourself)) isNil.
 	self
@@ -756,14 +849,14 @@ GtLWorkbenchScripterExamples >> headerEstimatesTheContextUsedOfATerminalRun [
 	self
 		assert: aHeader contextTooltipText
 		equals: 'Context used: 46000 of 200000 tokens, estimated from the transcript and the run''s settings'.
-	self assert: aWorkSession contextUsage level equals: #normal.
+	self assert: aWorkSession agent contextUsage level equals: #normal.
 	self
 		write: (self transcriptLinesUsingContexts: #(46000 170000))
 		asTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
 	self assert: aHeader contextLabel text asString equals: '≈85%'.
-	self assert: aWorkSession contextUsage level equals: #warning.
+	self assert: aWorkSession agent contextUsage level equals: #warning.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -849,9 +942,11 @@ GtLWorkbenchScripterExamples >> headerNamesTheMcpServersAsTheFormAndClaudeDo [
 	<gtLRequirement: 'agent-workbench/request-6.12 the header names the MCP servers of the run as the New session form and the MCP configuration given to Claude name them, not by the image service that serves them'>
 	| aWorkSession aScripter anExpander aRow |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	self assert: aWorkSession currentRun mcpServiceNames asArray equals: #('mcp').
 	self
-		assert: ((aWorkSession mcpConfigurationFileOf: aWorkSession currentRun) contents
+		assert: aWorkSession agent currentRun mcpServers serviceNames asArray
+		equals: #('mcp').
+	self
+		assert: ((aWorkSession mcpConfigurationFileOf: aWorkSession agent currentRun) contents
 				includesSubstring: '"gtoolkit"').
 	aScripter := self toolOn: aWorkSession.
 	anExpander := (self headerIn: aScripter) agentProperties.
@@ -923,348 +1018,21 @@ GtLWorkbenchScripterExamples >> headerShowsTheTerminalSessionPropertiesForTheNex
 	^ aScripter
 ]
 
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardFollowsAStoppedSession [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 the Start card follows a state change of a work session it shows, which the workbench announces only as a change of that session: the row''s state and the counts by status, in the badges'' words, change'>
-	| aWorkbench aScripter aCard aParser |
-	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aWorkbench)
-			model: aWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	aParser := aWorkbench workSessions second.
-	self assert: aCard countsText equals: '3 · 2 Working · 1 Stopped'.
-	self assert: aParser stopAgent isDone.
-	self assert: aParser stopImage isDone.
-	aScripter pulseUntilReady.
-	self assert: aCard countsText equals: '3 · 2 Stopped · 1 Working'.
-	self
-		assert: (aCard rows detect: [ :each | each workSession == aParser ]) stateText
-		equals: 'installation present, no image process'.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'examples' }
-GtLWorkbenchScripterExamples >> homeCardFollowsTheWorkbenchActivatedAtImageStart [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/rule-13 agent-workbench/request-9.13 a home card saved in a world holds the workbench of an earlier image start; when the image start activates a workbench, the card rebinds to it: its counts, its rows, its one New session button and its Workbench button use the activated workbench'>
-	| aSavedWorkbench anActivatedWorkbench anAnnouncer aScripter aCard |
-	aSavedWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	anActivatedWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	anActivatedWorkbench
-		create: (GtLWorkbenchExamples new requestIn: anActivatedWorkbench).
-	anAnnouncer := Announcer new.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new
-					listenToActivationsOf: anAnnouncer;
-					workbench: aSavedWorkbench)
-			model: aSavedWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	self assert: aCard countsText isEmpty.
-	self assert: aCard rows isEmpty.
-	anAnnouncer announce: (GtLWorkbenchActivated workbench: anActivatedWorkbench).
-	aScripter pulseUntilReady.
-	self assert: aCard workbench == anActivatedWorkbench.
-	self assert: aCard countsText equals: '1 · 1 Working'.
-	self
-		assert: aCard rowTitles
-		equals: (anActivatedWorkbench workSessions collect: [ :each | each title ]) asArray.
-	self assert: (aScripter element query // #newSession) all size equals: 1.
-	self click: #openWorkbench in: aScripter.
-	self
-		assert: (aScripter element query // GtLWorkbenchToolElement) anyOne workbench
-				== anActivatedWorkbench.
-	self click: #newSession in: aScripter.
-	self
-		assert: (self dropdownFormIn: aScripter) request workbench == anActivatedWorkbench.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardIgnoresAChangeOfTheCategories [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/request-4.12 the Start card shows no categories: a fold or another change of the categories does not rebuild its rows, a Create does'>
-	| aWorkbench aScripter aCard theItems |
-	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aWorkbench)
-			model: aWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	theItems := aCard sessionsList items.
-	self assert: (aWorkbench addCategory: 'Parser') isNil.
-	self assert: (aWorkbench toggleCategory: 'Parser') isNil.
-	aScripter pulseUntilReady.
-	self assert: aCard sessionsList items == theItems.
-	aWorkbench
-		create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
-				title: 'Newest';
-				yourself).
-	aScripter pulseUntilReady.
-	self assert: aCard rowTitles first equals: 'Newest'.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardListsTheWorkSessionsNewestFirst [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 the Start card lists the work sessions newest first, each a compact row with its colour bar, title and state (what the agent does now and the details stay in the workbench''s list), under one header line with the counts by state; a session created later appears at the top; the order is by creation time, also after a workbench image restart scans the folders in alphabetical order'>
-	| aWorkbench aScripter aCard aCounts aFourth aRescanned |
-	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aWorkbench)
-			model: aWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	self
-		assert: aCard rowTitles
-		equals: #('Epicea log growth' 'Review the parser' 'Fix the debugger').
-	aCard rows
-		do: [ :aRow | 
-			self assert: aRow bar barColor equals: aRow workSession appearance marker.
-			self
-				assert: aRow shownLines
-				equals: (aRow workSession glanceStatus reason
-						ifEmpty: [ {aRow workSession title} ]
-						ifNotEmpty: [ :aReason | 
-							{aRow workSession title.
-								aReason} ]) ].
-	aCounts := (aCard query // #'home-card-counts') anyOne.
-	self assert: aCounts text asString equals: '3 · 2 Working · 1 Stopped'.
-	self
-		assert: (aCounts parent children collect: [ :each | each text asString ]) asArray
-		equals: #('Work sessions' '3 · 2 Working · 1 Stopped').
-	self assert: aCard shownNoteText isEmpty.
-	aFourth := (aWorkbench
-			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
-					title: 'Newest';
-					yourself)) workSession.
-	aScripter pulseUntilReady.
-	self assert: aCard rowTitles first equals: aFourth title.
-	self assert: aCard countsText equals: '4 · 3 Working · 1 Stopped'.
-	aRescanned := GtLWorkbenchExamples new secondWorkbenchImageOn: aWorkbench.
-	aRescanned catalog scan.
-	self
-		assert: (aRescanned workSessions collect: [ :each | each name ]) asArray
-		equals: {aFourth name.
-				'x-epicea'.
-				'y-parser'.
-				'z-debugger'}.
-	self
-		assert: ((GtLWorkbenchHomeCardElement new workbench: aRescanned) shownWorkSessions
-				collect: [ :each | each title ])
-		equals: #('Newest' 'Epicea log growth' 'Review the parser' 'Fix the debugger').
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardOfAReadOnlyWorkbenchImageShowsWhyAndDisablesNewSession [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/rule-3 the Start card of a workbench image that does not hold the lease, which lists no work sessions since it was not activated, shows the lease reason and that it does not list them instead of a count, and disables New session, as the workbench tool does'>
-	| aFirst aSecond aScripter aCard |
-	aFirst := self workbenchWithThreeSessionsOfThreeMinutes.
-	self assert: aFirst lease acquire.
-	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOn: aFirst.
-	aSecond activate.
-	aSecond monitor stop.
-	self assert: aSecond workSessions isEmpty.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aSecond)
-			model: aSecond.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	self
-		assert: aCard shownNoteText
-		equals: aSecond readOnlyRefusal , '; this workbench image does not list its work sessions'.
-	self
-		assert: (aCard shownNoteText
-				includesSubstring: 'another GT image manages these sessions').
-	self assert: aCard countsText isEmpty.
-	self assert: aCard rows isEmpty.
-	self assert: (aCard query // #newSession) anyOne isEnabled not.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardOfAnAgentImageSaysSoAndOffersNothing [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/client-11.1 in an agent image, which activates no workbench, the Start card only says that the workbench image manages its work sessions: no rows, no New session, no Workbench'>
-	| aScripter aCard |
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement newInHomeFor: nil)
-			model: nil.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	self
-		assert: aCard shownNoteText
-		equals: 'This is an agent image: its work sessions are managed by the workbench image'.
-	self assert: aCard rows isEmpty.
-	self assert: (aCard query // #newSession) isEmpty.
-	self assert: (aCard query // #openWorkbench) isEmpty.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardOfAnEarlierVersionStopsListening [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/client-11.1 when this code is loaded into a workbench image whose home shows the card of an earlier version, that card, reshaped without a list, stops listening at the first announcement of its workbench or of an activation, instead of failing in the process that announces'>
-	| aWorkbench anOldCardOn theOldCards |
-	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
-	anOldCardOn := [ :anAnnouncer | 
-		| aCard |
-		aCard := GtLWorkbenchHomeCardElement new
-				listenToActivationsOf: anAnnouncer;
-				workbench: aWorkbench;
-				yourself.
-		aWorkbench announcer unsubscribe: aCard.
-		#(#list #countLabel #noteEditor #buttonsPane)
-			do: [ :aSlot | aCard instVarNamed: aSlot put: nil ].
-		aWorkbench announcer weak
-			when: GtLWorkbenchWorkSessionsChanged
-				send: #onWorkbenchChanged:
-				to: aCard;
-			when: GtLWorkSessionChanged
-				send: #onWorkbenchChanged:
-				to: aCard.
-		aCard -> anAnnouncer ].
-	theOldCards := {anOldCardOn value: Announcer new.
-			anOldCardOn value: Announcer new}.
-	theOldCards first value
-		announce: (GtLWorkbenchActivated workbench: GtLWorkbenchExamples new memoryWorkbench).
-	aWorkbench announceWorkSessionsChanged.
-	theOldCards
-		do: [ :aCardAndAnnouncer | 
-			self assert: (aWorkbench announcer hasSubscriber: aCardAndAnnouncer key) not.
-			self
-				assert: (aCardAndAnnouncer value hasSubscriber: aCardAndAnnouncer key) not.
-			self assert: aCardAndAnnouncer key workbench == aWorkbench ].
-	^ theOldCards
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardOpensToolsInTabs [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 the Start card opens what it shows in tabs, as on the GT home where no pager takes a spawn: Workbench opens the workbench, a click on a session row opens that session and leaves no selection, so a second click opens it again, and New session opens the form in a dropdown whose Create opens the new session and adds its row'>
-	| aWorkbench aWorld aScripter aCard aSpaces |
-	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
-	aCard := GtLWorkbenchHomeCardElement newInHomeFor: aWorkbench.
-	aWorld := GtLShownSpacesElement new
-			constraintsDo: [ :c | 
-				c horizontal matchParent.
-				c vertical matchParent ];
-			addChild: aCard;
-			yourself.
-	aScripter := BlScripter new
-			extent: 1200 @ 900;
-			model: aWorkbench;
-			element: aWorld;
-			yourself.
-	aScripter pulseUntilReady.
-	self click: #openWorkbench in: aScripter.
-	2
-		timesRepeat: [ aScripter
-				clickStep: [ :s | 
-					s
-						label: 'Open Review the parser';
-						onChildFromBlock: [ :aRoot | aCard rows detect: [ :each | each titleText = 'Review the parser' ] ] ].
-			aScripter pulseUntilReady ].
-	self assert: aCard rows size equals: 3.
-	self click: #newSession in: aScripter.
-	self assert: (self dropdownFormIn: aScripter) notNil.
-	aScripter
-		clickStep: [ :s | 
-			s
-				label: 'Create from the dropdown';
-				onSpaceRoot;
-				id: #create ].
-	aScripter pulseUntilReady.
-	aSpaces := aWorld shownSpaces.
-	self assert: aSpaces size equals: 4.
-	self assert: (aSpaces first title beginsWith: 'Workbench').
-	self
-		assert: (aSpaces first root query // GtLWorkbenchToolElement) anyOne workbench
-				== aWorkbench.
-	(aSpaces copyFrom: 2 to: 3)
-		do: [ :aSpace | 
-			self
-				assert: (aSpace root query // GtLWorkSessionToolElement) anyOne workSession
-						== aWorkbench workSessions second ].
-	self
-		assert: (aSpaces last root query // GtLWorkSessionToolElement) anyOne workSession
-				== aWorkbench workSessions last.
-	self assert: aCard rows size equals: 4.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardShowsWhyTheWorkbenchCouldNotBeActivated [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 an error of the activation is shown in the Start card instead of breaking GT''s Start section, which holds the other cards; the card keeps the error, and Inspect the error opens it, as GT''s error card does; a later activation rebinds the card'>
-	| aCard aWorld aScripter anAnnouncer aWorkbench |
-	anAnnouncer := Announcer new.
-	aCard := GtLWorkbenchHomeCardElement
-			newInHomeActivating: [ self error: 'the lease file is unreadable' ].
-	self
-		assert: aCard shownNoteText
-		equals: 'The workbench could not be activated: the lease file is unreadable'.
-	self assert: (aCard query // #newSession) isEmpty.
-	aWorld := GtLShownSpacesElement new
-			constraintsDo: [ :c | 
-				c horizontal matchParent.
-				c vertical matchParent ];
-			addChild: aCard;
-			yourself.
-	aScripter := BlScripter new
-			extent: 1200 @ 900;
-			element: aWorld;
-			yourself.
-	aScripter pulseUntilReady.
-	self click: #'home-card-error' in: aScripter.
-	self assert: aWorld shownSpaces size equals: 1.
-	self
-		assert: aWorld shownSpaces first title
-		equals: 'Error: the lease file is unrea'.
-	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aCard listenToActivationsOf: anAnnouncer.
-	anAnnouncer announce: (GtLWorkbenchActivated workbench: aWorkbench).
-	aScripter pulseUntilReady.
-	self assert: aCard workbench == aWorkbench.
-	self
-		assert: aCard shownNoteText
-		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
-	self assert: (aCard query // #'home-card-error') isEmpty.
-	^ aScripter
-]
-
-{ #category : 'home card' }
-GtLWorkbenchScripterExamples >> homeCardWithoutWorkSessionsSaysHowToStart [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.13 the Start card of a workbench without work sessions says how to start one and offers New session; it shows no count and no empty list'>
-	| aWorkbench aScripter aCard |
-	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aScripter := self
-			scripterOn: (GtLWorkbenchHomeCardElement new workbench: aWorkbench)
-			model: aWorkbench.
-	aCard := (aScripter element query // GtLWorkbenchHomeCardElement) anyOne.
-	self
-		assert: aCard shownNoteText
-		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
-	self assert: aCard rows isEmpty.
-	self assert: aCard countsText isEmpty.
-	self assert: aCard sessionsList isVisible not.
-	self assert: (aCard query // #newSession) anyOne isEnabled.
-	self assertNoRenderingErrorsIn: aScripter.
-	^ aScripter
-]
-
 { #category : 'accessing' }
 GtLWorkbenchScripterExamples >> idOfProfileNamed: aName in: aWorkbench [
 	^ ('profile-'
 		, (aWorkbench profiles findFirst: [ :each | each name = aName ]) printString)
 		asSymbol
+]
+
+{ #category : 'support' }
+GtLWorkbenchScripterExamples >> inTheUiProcess: aBlock [
+	"aBlock's value, asked as the UI process asks it (BlHostPulseLoopMarker marks the process)."
+
+	| aMarker |
+	aMarker := BlHostPulseLoopMarker soleInstance.
+	^ [ BlHostPulseLoopMarker markAsUIProcess.
+	aBlock value ] ensure: [ aMarker value: nil ]
 ]
 
 { #category : 'fixtures' }
@@ -1283,7 +1051,7 @@ GtLWorkbenchScripterExamples >> listRowWrapsItsStateToTwoLinesAndShowsAllOfItAsA
 			model: aWorkSession workbench.
 	aRow := (aScripter element query // GtLWorkSessionRowElement) anyOne.
 	self
-		assert: aWorkSession glanceStatus reason size > GtLWorkSessionRowElement stateCharacters.
+		assert: aWorkSession statusBadge reason size > GtLWorkSessionRowElement stateCharacters.
 	self assert: (aRow stateText endsWith: '…').
 	self
 		assert: aRow stateText size
@@ -1317,13 +1085,14 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 					-> 'The test depends on the hash order. I sorted the keys first, and the example is green now.'}
 				asDictionary.
 	aWorkSession workbench monitor tick.
-	self assert: (aWorkSession nowText beginsWith: 'answered: The test depends').
+	self
+		assert: (aWorkSession chat nowText beginsWith: 'answered: The test depends').
 	aScripter := self listScripterOn: aWorkSession workbench.
 	aRow := (self listElementIn: aScripter) rows first.
 	self
 		assert: aRow shownLines
 		equals: {aWorkSession title.
-				aWorkSession glanceStatus reason.
+				aWorkSession statusBadge reason.
 				aRow detailsText}.
 	self
 		assert: (aRow shownLines noneSatisfy: [ :each | each includesSubstring: 'hash order' ]).
@@ -1340,7 +1109,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 		writeHookRecord: 'sessionstart'
 		of: anAnswered
 		data: (Dictionary new
-				at: 'session_id' put: anAnswered currentConversation conversationId;
+				at: 'session_id' put: anAnswered agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	GtLWorkbenchExamples new
@@ -1349,7 +1118,8 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 		data: {'last_assistant_message'
 					-> 'Fixed: the filter now keeps the example frames.'} asDictionary.
 	anAnswered workbench monitor tick.
-	self assert: (anAnswered nowText beginsWith: 'answered: Fixed: the filter').
+	self
+		assert: (anAnswered chat nowText beginsWith: 'answered: Fixed: the filter').
 	anAnsweredRow := GtLWorkSessionRowElement new workSession: anAnswered.
 	self
 		assert: (anAnsweredRow shownLines includes: 'prompt: Fix the debugger stack filter').
@@ -1499,11 +1269,11 @@ GtLWorkbenchScripterExamples >> openTab: aLabel ofTheLastPageIn: aScripter [
 { #category : 'examples' }
 GtLWorkbenchScripterExamples >> operationInspectedBeforeItRunsShowsItsWholePlan [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.2 an operation inspected while it waits in the queue shows its whole plan, since its steps join its plan when it is submitted (its started line journals them), and its view stays open and right while it runs'>
+	<gtLRequirement: 'agent-workbench/client-14.2 an operation inspected while it waits in the submissions shows its whole plan, since its steps join its plan when it is submitted (its started line journals them), and its view stays open and right while it runs'>
 	| aWorkSession aScheduler anOperation aScripter theCountBefore theCountAfter |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkSession environment scheduler: aScheduler.
+	aWorkSession system scheduler: aScheduler.
 	anOperation := aWorkSession startImage.
 	self assert: anOperation steps size equals: 7.
 	aScripter := self
@@ -1711,16 +1481,18 @@ GtLWorkbenchScripterExamples >> profileFillsTheSettingsTheUserCanChange [
 			scripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
 			model: aWorkbench.
 	aForm := self formIn: aScripter.
-	self assert: aForm imageChoice equals: #profile.
+	self assert: aForm imageField imageChoice equals: #profile.
 	self assert: aForm agentChoice equals: #terminal.
 	aScripter
 		clickStep: [ :s | 
 			s
 				label: 'Choose the GT release profile';
 				id: aReleaseId ].
-	self assert: aForm imageChoice equals: #release.
-	self assert: aForm imageText equals: GtLWorkbenchProfile defaultReleaseTag.
-	self assert: aForm windowChoice equals: #gtWindow.
+	self assert: aForm imageField imageChoice equals: #release.
+	self
+		assert: aForm imageField imageText
+		equals: GtLWorkbenchProfile defaultReleaseTag.
+	self assert: aForm imageField windowChoice equals: #gtWindow.
 	self assert: aForm agentChoice equals: #terminal.
 	aScripter
 		clickStep: [ :s | 
@@ -1733,7 +1505,7 @@ GtLWorkbenchScripterExamples >> profileFillsTheSettingsTheUserCanChange [
 			s
 				label: 'Use an existing installation';
 				id: #existingInstallation ].
-	self assert: aForm isImageFieldVisible.
+	self assert: aForm imageField isImageFieldVisible.
 	self
 		assert: (aForm problemTexts
 				anySatisfy: [ :each | each includesSubstring: 'choose the existing installation' ]).
@@ -1772,8 +1544,8 @@ GtLWorkbenchScripterExamples >> profileFillsTheSettingsTheUserCanChange [
 			s
 				label: 'Choose the GT release profile again';
 				id: aReleaseId ].
-	self assert: aForm imageChoice equals: #release.
-	self assert: aForm windowChoice equals: #gtWindow.
+	self assert: aForm imageField imageChoice equals: #release.
+	self assert: aForm imageField windowChoice equals: #gtWindow.
 	self assert: aForm agentChoice equals: #terminal.
 	self assert: aForm isAgentPaneVisible.
 	self assert: aForm request spec vmMode equals: #interactive.
@@ -1791,7 +1563,9 @@ GtLWorkbenchScripterExamples >> profileToggleShowsTheSelectedProfile [
 			scripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
 			model: aWorkbench.
 	aForm := self formIn: aScripter.
-	self assert: aForm activatedProfileName equals: aWorkbench defaultProfile name.
+	self
+		assert: aForm activatedProfileName
+		equals: aWorkbench quickStartProfile name.
 	theDefaultSteps := self previewTextsOf: aForm.
 	aScripter
 		clickStep: [ :aStep | 
@@ -1807,21 +1581,21 @@ GtLWorkbenchScripterExamples >> profileToggleShowsTheSelectedProfile [
 
 { #category : 'tool' }
 GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
-	"The facts are read before the probe tells the status (GtLWorkbenchMonitor>>#probe:), so the header shows the cancelled creation after a later pulse: the example waits for it, pulsing."
+	"The probe is read before it tells the status (GtLWorkbenchMonitor>>#probe:), so the header shows the cancelled creation after a later pulse: the example waits for it, pulsing."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-14.2 agent-workbench/client-3.8 progress shows the steps, the toolbar is hidden while busy, Cancel stops the operation'>
 	<gtLRequirement: 'agent-workbench/request-15.7 a cancelled creation is Incomplete, not Failed, and the header says at which step it was cancelled'>
-	| aWorkbench aProcessService aWaiter anOperation aScripter aHeader aProgress |
+	| aWorkbench aProcessService aPoller anOperation aScripter aHeader aProgress |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService longBehavior: #hangs.
-	aWaiter := GtLWaiter new
+	aPoller := GtLConditionPoller new
 			pollInterval: 20 milliSeconds;
 			yourself.
-	aWorkbench environment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: aWaiter.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: aPoller.
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
@@ -1829,7 +1603,7 @@ GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 					title: 'Cancel me';
 					yourself).
 	[ self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ (aProcessService processesOfKind: #long) notEmpty ]
 				timeout: 3 seconds).
 	aScripter := self toolOn: anOperation workSession.
@@ -1844,22 +1618,22 @@ GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 			aStep
 				label: 'Cancel the create';
 				id: #cancel ] ] ensure: [ anOperation workSession cancel ].
-	self assert: (aWaiter waitUntil: [ anOperation isEnded ] timeout: 3 seconds).
+	self assert: (aPoller waitUntil: [ anOperation isEnded ] timeout: 3 seconds).
 	self
-		assert: (aWaiter
-				waitUntil: [ anOperation workSession status facts notNil ]
+		assert: (aPoller
+				waitUntil: [ anOperation workSession status probe notNil ]
 				timeout: 3 seconds).
 	aScripter pulseUntilReady.
 	self assert: anOperation isCancelled.
 	self assert: (aProcessService processesOfKind: #long) isEmpty.
 	self assert: aProgress operation isNil.
 	self assert: aHeader toolbarIds notEmpty.
-	self assert: anOperation workSession glanceStatus key equals: #incomplete.
+	self assert: anOperation workSession statusBadge key equals: #incomplete.
 	self
 		assert: (anOperation workSession status reason beginsWith: 'creation cancelled at ')
 		description: [ anOperation workSession status reason ].
 	self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ aScripter pulse.
 					aHeader stateReasonText = anOperation workSession status reason ]
 				timeout: 3 seconds)
@@ -1877,6 +1651,46 @@ GtLWorkbenchScripterExamples >> pulse: aScripter until: aBlock [
 	aBlock value or: [ DateAndTime now > aDeadline ] ]
 		whileFalse: [ (Delay forMilliseconds: 20) wait ].
 	^ aBlock value
+]
+
+{ #category : 'examples - settings' }
+GtLWorkbenchScripterExamples >> quitPolicyCheckboxesShowThatAChangeAppliesThenItsOutcome [
+	"A checkbox of the Quit policy view changes its setting through an operation of the workbench and never waits: while the change has not run (its scheduler holds it), the box shows that it applies, and a second click, which the runner refuses since the first change holds the workbench, shows why and goes back to the setting's value. Once the first change ended, its box shows the new value and no reason."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-11.4 the Quit policy checkboxes never wait in the UI process: each shows that its change applies, then its outcome; a refused change shows its reason'>
+	| aWorkbench aScripter aScheduler aStepped aFirst aSecond |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aScheduler := aWorkbench system scheduler.
+	aStepped := GtLSteppedScheduler new.
+	aScripter := self
+			scripterOn: aWorkbench gtDefaultInspectorTool
+			model: aWorkbench
+			extent: 1600 @ 1200.
+	self openTab: 'Quit policy' ofTheLastPageIn: aScripter.
+	aWorkbench system scheduler: aStepped.
+	[ self click: #stopAllAtNextQuit in: aScripter.
+	aFirst := (aScripter element query // #'refusal-stopAllAtNextQuit') anyOne.
+	self assert: aFirst text asString equals: 'applying…'.
+	self assert: aStepped pending size equals: 1.
+	self assert: aWorkbench settings stopAllAtNextQuit not.
+	self click: #stopWorkSessionsOnQuit in: aScripter.
+	aScripter pulseUntilReady.
+	aSecond := (aScripter element query // #'refusal-stopWorkSessionsOnQuit')
+			anyOne.
+	self
+		assert: (aSecond text asString beginsWith: 'busy with Change')
+		description: [ aSecond text asString ].
+	self
+		assert: (aScripter element query // #stopWorkSessionsOnQuit) anyOne isChecked
+		equals: aWorkbench settings stopWorkSessionsOnQuit.
+	aStepped runNext ] ensure: [ aWorkbench system scheduler: aScheduler ].
+	aScripter pulseUntilReady.
+	self assert: aWorkbench settings stopAllAtNextQuit.
+	self assert: (aScripter element query // #stopAllAtNextQuit) anyOne isChecked.
+	self assert: aFirst text asString isEmpty.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'examples' }
@@ -1899,7 +1713,7 @@ GtLWorkbenchScripterExamples >> quitPolicyToggleWritesSettings [
 				label: 'The one-shot override is on and in settings.json';
 				value: [ :aRoot | 
 						{aWorkbench settings stopAllAtNextQuit.
-							(GtLAtomicFile on: aWorkbench layout settingsFile) readJson
+							(GtLCanonicalJson readFile: aWorkbench layout settingsFile)
 								at: 'stopAllAtNextQuit'.
 							aWorkbench settings stopWorkSessionsOnQuit} ]
 					equals: [ {true.
@@ -1915,7 +1729,7 @@ GtLWorkbenchScripterExamples >> quitPolicyToggleWritesSettings [
 			s
 				label: 'The override is off again';
 				value: [ :aRoot | 
-						(GtLAtomicFile on: aWorkbench layout settingsFile) readJson
+						(GtLCanonicalJson readFile: aWorkbench layout settingsFile)
 							at: 'stopAllAtNextQuit' ]
 					equals: [ false ] ].
 	self assertNoRenderingErrorsIn: aScripter.
@@ -1965,7 +1779,7 @@ GtLWorkbenchScripterExamples >> requestFormTypedIntoValidatesAndCreates [
 	<gtLRequirement: 'agent-workbench/request-3.8 agent-workbench/request-6.12 the request form is typed into, validates on every change and creates; the port of an image MCP server is edited in its row of the MCP servers section'>
 	| aWorkbench aScripter aForm |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes holdPortByForeignProcess: 8301.
+	aWorkbench system host processes holdPortByForeignProcess: 8301.
 	aWorkbench monitor probeAllInBackground.
 	aScripter := self
 			tallScripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
@@ -2037,7 +1851,7 @@ GtLWorkbenchScripterExamples >> requestFormTypedIntoValidatesAndCreates [
 { #category : 'examples - restore' }
 GtLWorkbenchScripterExamples >> restoreListsEveryConversationAndCopiesItsResumeLine [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-6.5 the Restore view of the workbench tool lists every conversation of every work session, About is the agent''s title else the user''s title, a button copies the resume line, and the view follows new conversations'>
+	<gtLRequirement: 'agent-workbench/client-6.5 the Restore view of the Workbench tool lists every conversation of every work session, About is the agent''s title else the user''s title, a button copies the resume line, and the view follows new conversations'>
 	| aWorkSession aWorkbench aSecond aScripter theEntries |
 	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
 	aWorkbench := aWorkSession workbench.
@@ -2052,7 +1866,7 @@ GtLWorkbenchScripterExamples >> restoreListsEveryConversationAndCopiesItsResumeL
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench.
-	self openTab: 'Restore' ofTheLastPageIn: aScripter.
+	self openTab: 'Resume lines' ofTheLastPageIn: aScripter.
 	theEntries := aWorkbench restoreEntries.
 	self
 		assert: (theEntries collect: [ :each | each about ]) asArray
@@ -2063,9 +1877,9 @@ GtLWorkbenchScripterExamples >> restoreListsEveryConversationAndCopiesItsResumeL
 		equals: theEntries second resumeLine.
 	self
 		assert: (theEntries second resumeLine
-				includesSubstring: aSecond currentConversation conversationId).
+				includesSubstring: aSecond agent currentConversation conversationId).
 	aWorkSession stopAgent.
-	aWorkSession launchAgent: 'Run the examples'.
+	aWorkSession launch: (GtLAgentLaunch newConversationWith: 'Run the examples').
 	aScripter pulseUntilReady.
 	self assert: aWorkbench restoreEntries size equals: 3.
 	aScripter
@@ -2098,16 +1912,16 @@ GtLWorkbenchScripterExamples >> rowSaysTheRunningToolOnce [
 GtLWorkbenchScripterExamples >> runningOperationOpensFromTheHeader [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-4.8 a running operation is inspectable from the header: its summary row and its inspect button open it while it runs'>
-	| aWorkbench aProcessService aWaiter anOperation aScripter aHeader |
+	| aWorkbench aProcessService aPoller anOperation aScripter aHeader |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aProcessService longBehavior: #hangs.
-	aWaiter := GtLWaiter new
+	aPoller := GtLConditionPoller new
 			pollInterval: 20 milliSeconds;
 			yourself.
-	aWorkbench environment
-		scheduler: GtLBackgroundScheduler new;
-		waiter: aWaiter.
+	aWorkbench system
+		scheduler: GtLForkingScheduler new;
+		poller: aPoller.
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
@@ -2115,7 +1929,7 @@ GtLWorkbenchScripterExamples >> runningOperationOpensFromTheHeader [
 					title: 'Inspect me';
 					yourself).
 	[ self
-		assert: (aWaiter
+		assert: (aPoller
 				waitUntil: [ (aProcessService processesOfKind: #long) notEmpty ]
 				timeout: 3 seconds).
 	aScripter := self toolOn: anOperation workSession.
@@ -2142,7 +1956,7 @@ GtLWorkbenchScripterExamples >> runningOperationOpensFromTheHeader [
 		assert: (aScripter element pages last contentElement query // GtInspector) anyOne
 				objectHolder object == anOperation ]
 		ensure: [ anOperation workSession cancel ].
-	self assert: (aWaiter waitUntil: [ anOperation isEnded ] timeout: 3 seconds).
+	self assert: (aPoller waitUntil: [ anOperation isEnded ] timeout: 3 seconds).
 	^ aScripter
 ]
 
@@ -2218,7 +2032,7 @@ GtLWorkbenchScripterExamples >> selectingOpensWorkSessionTool [
 { #category : 'examples - settings' }
 GtLWorkbenchScripterExamples >> settingsAreEditedInTheWorkbenchToolAndPersisted [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-11.4 agent-workbench/client-14.4 the Settings view of the workbench tool edits every setting; a sub-second duration survives settings.json; a malformed value is refused with its reason'>
+	<gtLRequirement: 'agent-workbench/client-11.4 agent-workbench/client-14.4 the Settings view of the Workbench tool edits every setting; a sub-second duration survives settings.json; a malformed value is refused with its reason'>
 	| aWorkbench aScripter |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScripter := self
@@ -2251,13 +2065,57 @@ GtLWorkbenchScripterExamples >> settingsAreEditedInTheWorkbenchToolAndPersisted 
 	^ aScripter
 ]
 
+{ #category : 'examples - settings' }
+GtLWorkbenchScripterExamples >> settingsSetShowsThatItAppliesThenItsOutcomeWithoutWaiting [
+	"Set in the Settings view submits the change of the setting, an operation of the workbench, and returns at once: while the operation has not run (here its scheduler holds it), the editor shows that it applies, and a second change, which the runner refuses since the first holds the workbench, shows its reason at once. Once the first ended, its whenEnded: block shows its outcome back in the UI process."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-11.4 Set in the Settings view never waits in the UI process: it shows that the change applies, then its outcome; a refused change shows its reason'>
+	| aWorkbench aScripter aScheduler aStepped anApplying aRefused |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aScheduler := aWorkbench system scheduler.
+	aStepped := GtLSteppedScheduler new.
+	aScripter := self
+			scripterOn: aWorkbench gtDefaultInspectorTool
+			model: aWorkbench
+			extent: 1600 @ 3400.
+	self openTab: 'Settings' ofTheLastPageIn: aScripter.
+	aWorkbench system scheduler: aStepped.
+	[ self
+		type: '0.25'
+		into: #'setting-channelTimeout'
+		in: aScripter.
+	self click: #'set-channelTimeout' in: aScripter.
+	anApplying := (aScripter element query // #'refusal-channelTimeout') anyOne.
+	self assert: anApplying text asString equals: 'applying…'.
+	self assert: aStepped pending size equals: 1.
+	self assert: aWorkbench settings channelTimeout ~= 250 milliSeconds.
+	self
+		type: '7'
+		into: #'setting-probeTimeout'
+		in: aScripter.
+	self click: #'set-probeTimeout' in: aScripter.
+	aRefused := (aScripter element query // #'refusal-probeTimeout') anyOne.
+	self
+		assert: (aRefused text asString beginsWith: 'busy with Change Control channel timeout')
+		description: [ aRefused text asString ].
+	self assert: aStepped pending size equals: 1.
+	aStepped runNext ] ensure: [ aWorkbench system scheduler: aScheduler ].
+	aScripter pulseUntilReady.
+	self assert: aWorkbench settings channelTimeout equals: 250 milliSeconds.
+	self assert: anApplying text asString isEmpty.
+	self assert: anApplying visibility equals: BlVisibility gone.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
 { #category : 'examples' }
 GtLWorkbenchScripterExamples >> shutdownFromTheToolbarStopsTheAgentAndTheImage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-4 Shut down is reachable from the work session tool, gated by the registry: it stops the agent and the image'>
 	| aWorkSession aScripter aProcessService |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aScripter := self toolOn: aWorkSession.
 	self clickLifecycleAction: #shutdown in: aScripter.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
@@ -2287,28 +2145,325 @@ GtLWorkbenchScripterExamples >> spotterRowsIn: aScripter [
 				first ]) asArray
 ]
 
-{ #category : 'list' }
-GtLWorkbenchScripterExamples >> stateChangeRepaintsOnlyItsRow [
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardFollowsAStoppedSession [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.5 rows subscribe to their own work session: a change repaints only its row, without waiting for a probe'>
-	| aScripter aList theRows theRepaints aWorkSession |
+	<gtLRequirement: 'agent-workbench/request-9.13 the Start card follows a state change of a work session it shows, which the workbench announces only as a change of that session: the row''s state and the counts by status, in the badges'' words, change'>
+	| aWorkbench aScripter aCard aParser |
+	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new workbench: aWorkbench)
+			model: aWorkbench.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	aParser := aWorkbench workSessions second.
+	self assert: aCard countsText equals: '3 · 2 Working · 1 Stopped'.
+	self assert: aParser stopAgent isDone.
+	self assert: aParser stopImage isDone.
+	aScripter pulseUntilReady.
+	self assert: aCard countsText equals: '3 · 2 Stopped · 1 Working'.
+	self
+		assert: (aCard rows detect: [ :each | each workSession == aParser ]) stateText
+		equals: 'installation present, no image process'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> startCardFollowsTheWorkbenchActivatedAtImageStart [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-11.1 agent-workbench/rule-13 agent-workbench/request-9.13 a Start card saved in a world holds the workbench of an earlier image start; when the image start activates a workbench, the card rebinds to it: its counts, its rows, its one New session button and its Workbench button use the activated workbench'>
+	| aSavedWorkbench anActivatedWorkbench anAnnouncer aScripter aCard |
+	aSavedWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	anActivatedWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	anActivatedWorkbench
+		create: (GtLWorkbenchExamples new requestIn: anActivatedWorkbench).
+	anAnnouncer := Announcer new.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new
+					listenToActivationsOf: anAnnouncer;
+					workbench: aSavedWorkbench)
+			model: aSavedWorkbench.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	self assert: aCard countsText isEmpty.
+	self assert: aCard rows isEmpty.
+	anAnnouncer announce: (GtLWorkbenchActivated workbench: anActivatedWorkbench).
+	aScripter pulseUntilReady.
+	self assert: aCard workbench == anActivatedWorkbench.
+	self assert: aCard countsText equals: '1 · 1 Working'.
+	self
+		assert: aCard rowTitles
+		equals: (anActivatedWorkbench workSessions collect: [ :each | each title ]) asArray.
+	self assert: (aScripter element query // #newSession) all size equals: 1.
+	self click: #openWorkbench in: aScripter.
+	self
+		assert: (aScripter element query // GtLWorkbenchToolElement) anyOne workbench
+				== anActivatedWorkbench.
+	self click: #newSession in: aScripter.
+	self
+		assert: (self dropdownFormIn: aScripter) request workbench == anActivatedWorkbench.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardIgnoresAChangeOfTheCategories [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/request-4.12 the Start card shows no categories: a fold or another change of the categories does not rebuild its rows, a Create does'>
+	| aWorkbench aScripter aCard theItems |
+	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new workbench: aWorkbench)
+			model: aWorkbench.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	theItems := aCard sessionsList items.
+	self assert: (aWorkbench addCategory: 'Parser') isNil.
+	self assert: (aWorkbench toggleCategory: 'Parser') isNil.
+	aScripter pulseUntilReady.
+	self assert: aCard sessionsList items == theItems.
+	aWorkbench
+		create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+				title: 'Newest';
+				yourself).
+	aScripter pulseUntilReady.
+	self assert: aCard rowTitles first equals: 'Newest'.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardListsTheWorkSessionsNewestFirst [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 the Start card lists the work sessions newest first, each a compact row with its colour bar, title and state (what the agent does now and the details stay in the workbench''s list), under one header line with the counts by state; a session created later appears at the top; the order is by creation time, also after a workbench image restart scans the folders in alphabetical order'>
+	| aWorkbench aScripter aCard aCounts aFourth aRescanned |
+	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new workbench: aWorkbench)
+			model: aWorkbench.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	self
+		assert: aCard rowTitles
+		equals: #('Epicea log growth' 'Review the parser' 'Fix the debugger').
+	aCard rows
+		do: [ :aRow | 
+			self assert: aRow bar barColor equals: aRow workSession appearance marker.
+			self
+				assert: aRow shownLines
+				equals: (aRow workSession statusBadge reason
+						ifEmpty: [ {aRow workSession title} ]
+						ifNotEmpty: [ :aReason | 
+							{aRow workSession title.
+								aReason} ]) ].
+	aCounts := (aCard query // #'start-card-counts') anyOne.
+	self assert: aCounts text asString equals: '3 · 2 Working · 1 Stopped'.
+	self
+		assert: (aCounts parent children collect: [ :each | each text asString ]) asArray
+		equals: #('Work sessions' '3 · 2 Working · 1 Stopped').
+	self assert: aCard shownNoteText isEmpty.
+	aFourth := (aWorkbench
+			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)
+					title: 'Newest';
+					yourself)) workSession.
+	aScripter pulseUntilReady.
+	self assert: aCard rowTitles first equals: aFourth title.
+	self assert: aCard countsText equals: '4 · 3 Working · 1 Stopped'.
+	aRescanned := GtLWorkbenchExamples new secondWorkbenchImageOn: aWorkbench.
+	aRescanned catalog scan.
+	self
+		assert: (aRescanned workSessions collect: [ :each | each name ]) asArray
+		equals: {aFourth name.
+				'x-epicea'.
+				'y-parser'.
+				'z-debugger'}.
+	self
+		assert: ((GtLStartCardElement new workbench: aRescanned) shownWorkSessions
+				collect: [ :each | each title ])
+		equals: #('Newest' 'Epicea log growth' 'Review the parser' 'Fix the debugger').
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardOfAReadOnlyWorkbenchImageShowsWhyAndDisablesNewSession [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/rule-3 the Start card of a workbench image that does not hold the lease, which lists no work sessions since it was not activated, shows the lease reason and that it does not list them instead of a count, and disables New session, as the Workbench tool does'>
+	| aFirst aSecond aScripter aCard |
+	aFirst := self workbenchWithThreeSessionsOfThreeMinutes.
+	self assert: aFirst lease acquire.
+	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOn: aFirst.
+	aSecond activate.
+	aSecond monitor stop.
+	self assert: aSecond workSessions isEmpty.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new workbench: aSecond)
+			model: aSecond.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	self
+		assert: aCard shownNoteText
+		equals: aSecond readOnlyRefusal , '; this image does not list them'.
+	self
+		assert: (aCard shownNoteText
+				includesSubstring: 'another GT image manages these work sessions').
+	self assert: aCard countsText isEmpty.
+	self assert: aCard rows isEmpty.
+	self assert: (aCard query // #newSession) anyOne isEnabled not.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardOfAnAgentImageSaysSoAndOffersNothing [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/client-11.1 in an agent image, which activates no workbench, the Start card only says that the workbench image manages its work sessions: no rows, no New session, no Workbench'>
+	| aScripter aCard |
+	aScripter := self
+			scripterOn: (GtLStartCardElement newInHomeFor: nil)
+			model: nil.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	self
+		assert: aCard shownNoteText
+		equals: 'This is an agent image: its work sessions are managed by the workbench image'.
+	self assert: aCard rows isEmpty.
+	self assert: (aCard query // #newSession) isEmpty.
+	self assert: (aCard query // #openWorkbench) isEmpty.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardOpensToolsInTabs [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 the Start card opens what it shows in tabs, as on the GT home where no pager takes a spawn: Workbench opens the workbench, a click on a session row opens that session and leaves no selection, so a second click opens it again, and New session opens the form in a dropdown whose Create opens the new session and adds its row'>
+	| aWorkbench aWorld aScripter aCard aSpaces |
+	aWorkbench := self workbenchWithThreeSessionsOfThreeMinutes.
+	aCard := GtLStartCardElement newInHomeFor: aWorkbench.
+	aWorld := GtLShownSpacesElement new
+			constraintsDo: [ :c | 
+				c horizontal matchParent.
+				c vertical matchParent ];
+			addChild: aCard;
+			yourself.
+	aScripter := BlScripter new
+			extent: 1200 @ 900;
+			model: aWorkbench;
+			element: aWorld;
+			yourself.
+	aScripter pulseUntilReady.
+	self click: #openWorkbench in: aScripter.
+	2
+		timesRepeat: [ aScripter
+				clickStep: [ :s | 
+					s
+						label: 'Open Review the parser';
+						onChildFromBlock: [ :aRoot | aCard rows detect: [ :each | each titleText = 'Review the parser' ] ] ].
+			aScripter pulseUntilReady ].
+	self assert: aCard rows size equals: 3.
+	self click: #newSession in: aScripter.
+	self assert: (self dropdownFormIn: aScripter) notNil.
+	aScripter
+		clickStep: [ :s | 
+			s
+				label: 'Create from the dropdown';
+				onSpaceRoot;
+				id: #create ].
+	aScripter pulseUntilReady.
+	aSpaces := aWorld shownSpaces.
+	self assert: aSpaces size equals: 4.
+	self assert: (aSpaces first title beginsWith: 'Workbench').
+	self
+		assert: (aSpaces first root query // GtLWorkbenchToolElement) anyOne workbench
+				== aWorkbench.
+	(aSpaces copyFrom: 2 to: 3)
+		do: [ :aSpace | 
+			self
+				assert: (aSpace root query // GtLWorkSessionToolElement) anyOne workSession
+						== aWorkbench workSessions second ].
+	self
+		assert: (aSpaces last root query // GtLWorkSessionToolElement) anyOne workSession
+				== aWorkbench workSessions last.
+	self assert: aCard rows size equals: 4.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardShowsWhyTheWorkbenchCouldNotBeActivated [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 an error of the activation is shown in the Start card instead of breaking GT''s Start section, which holds the other cards; the card keeps the error, and Inspect the error opens it, as GT''s error card does; a later activation rebinds the card'>
+	| aCard aWorld aScripter anAnnouncer aWorkbench |
+	anAnnouncer := Announcer new.
+	aCard := GtLStartCardElement
+			newInHomeActivating: [ self error: 'the lease file is unreadable' ].
+	self
+		assert: aCard shownNoteText
+		equals: 'The workbench could not be activated: the lease file is unreadable'.
+	self assert: (aCard query // #newSession) isEmpty.
+	aWorld := GtLShownSpacesElement new
+			constraintsDo: [ :c | 
+				c horizontal matchParent.
+				c vertical matchParent ];
+			addChild: aCard;
+			yourself.
+	aScripter := BlScripter new
+			extent: 1200 @ 900;
+			element: aWorld;
+			yourself.
+	aScripter pulseUntilReady.
+	self click: #'home-card-error' in: aScripter.
+	self assert: aWorld shownSpaces size equals: 1.
+	self
+		assert: aWorld shownSpaces first title
+		equals: 'Error: the lease file is unrea'.
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aCard listenToActivationsOf: anAnnouncer.
+	anAnnouncer announce: (GtLWorkbenchActivated workbench: aWorkbench).
+	aScripter pulseUntilReady.
+	self assert: aCard workbench == aWorkbench.
+	self
+		assert: aCard shownNoteText
+		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
+	self assert: (aCard query // #'home-card-error') isEmpty.
+	^ aScripter
+]
+
+{ #category : 'Start card' }
+GtLWorkbenchScripterExamples >> startCardWithoutWorkSessionsSaysHowToStart [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.13 the Start card of a workbench without work sessions says how to start one and offers New session; it shows no count and no empty list'>
+	| aWorkbench aScripter aCard |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aScripter := self
+			scripterOn: (GtLStartCardElement new workbench: aWorkbench)
+			model: aWorkbench.
+	aCard := (aScripter element query // GtLStartCardElement) anyOne.
+	self
+		assert: aCard shownNoteText
+		equals: 'No work sessions yet: New session… starts one with its own GT image and agent'.
+	self assert: aCard rows isEmpty.
+	self assert: aCard countsText isEmpty.
+	self assert: aCard sessionsList isVisible not.
+	self assert: (aCard query // #newSession) anyOne isEnabled.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'list' }
+GtLWorkbenchScripterExamples >> stateChangeUpdatesOnlyItsRow [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-14.5 rows subscribe to their own work session: a change asks an update only of its row, without waiting for a probe'>
+	| aScripter aList theRows aWorkSession |
 	aScripter := self listShowsWorkSessions.
 	aList := self listElementIn: aScripter.
 	theRows := aList rows.
-	theRepaints := theRows collect: [ :each | each repaints ].
 	aWorkSession := theRows first workSession.
-	aScripter
-		doStep: [ :aStep | 
-			aStep
-				label: 'The agent ends its turn: the monitor consumes a Stop hook';
-				block: [ GtLWorkbenchExamples new
-						writeHookRecord: 'stop'
-						of: aWorkSession
-						data: Dictionary new.
-					aList workbench monitor consumeRegistry ] ].
+	self assert: (theRows noneSatisfy: [ :each | each hasPendingUpdate ]).
+	GtLWorkbenchExamples new
+		writeHookRecord: 'stop'
+		of: aWorkSession
+		data: Dictionary new.
+	aList workbench monitor consumeRegistry.
+	self assert: theRows first hasPendingUpdate.
+	self assert: theRows second hasPendingUpdate not.
 	aScripter pulseUntilReady.
-	self assert: theRows first repaints > theRepaints first.
-	self assert: theRows second repaints equals: theRepaints second.
+	self assert: theRows first hasPendingUpdate not.
 	self assert: theRows first stateText equals: 'waiting for your prompt'.
 	^ aScripter
 ]
@@ -2376,6 +2531,74 @@ GtLWorkbenchScripterExamples >> terminalRunOnOpusEstimatesAgainstItsOneMillionWi
 	self
 		assert: aHeader contextTooltipText
 		equals: 'Context used: 46000 of 1000000 tokens, estimated from the transcript and the run''s settings'.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> theUiShowsTheLeaseAsTheLastCheckReadIt [
+	"Another GT image writes lease.lock behind the workbench. The UI process does not read the file: it shows the lease as last read, so it says nothing yet. The next check outside the UI process (the monitor's tick asks mayWrite) reads it, announces the change, and the tool and the UI process then say the workbench is read-only."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.5 the open Workbench tool and Work sessions card say the workbench is read-only once its next check found another GT image holding the lease; the UI process reads no file for it'>
+	| aWorkbench aTool aScripter aFile |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	self assert: aWorkbench mayWrite.
+	aTool := (GtLWorkbenchToolElement new workbench: aWorkbench) vExact: 400.
+	aScripter := BlScripter new
+			extent: 1200 @ 800;
+			element: aTool;
+			yourself.
+	aScripter pulseUntilReady.
+	self assert: (aTool noteText beginsWith: 'No work sessions yet').
+	aFile := aWorkbench lease file.
+	aFile parent ensureCreateDirectory.
+	GtLCanonicalJson
+		write: (Dictionary new
+				at: 'holderId' put: 'another';
+				at: 'vmSessionId' put: 'vm-another';
+				at: 'imageDirectory' put: '/elsewhere';
+				at: 'heartbeat' put: aWorkbench system now printString;
+				yourself)
+		toFile: aFile.
+	self assert: (self inTheUiProcess: [ aWorkbench readOnlyReason ]) isNil.
+	aScripter pulseUntilReady.
+	self assert: (aTool noteText beginsWith: 'No work sessions yet').
+	self assert: aWorkbench mayWrite not.
+	aScripter pulseUntilReady.
+	self
+		assert: ((self inTheUiProcess: [ aWorkbench readOnlyReason ])
+				beginsWith: GtLWorkbenchLease anotherWorkbenchImageText).
+	self
+		assert: (aTool noteText includesSubstring: GtLWorkbenchLease anotherWorkbenchImageText).
+	self assert: (aTool query // #newSession) anyOne isEnabled not.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> theWorkbenchToolsNoteFollowsTheWorkSessions [
+	"The Workbench tool says how to start while there is no work session, and the note goes once the first one is created."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.5 the open Workbench tool and Work sessions card say the same: how to start a work session while there is none, nothing once there is one'>
+	| aWorkbench aRequest aTool aScripter anOperation |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
+	aTool := (GtLWorkbenchToolElement new workbench: aWorkbench) vExact: 400.
+	aScripter := BlScripter new
+			extent: 1200 @ 800;
+			element: aTool;
+			yourself.
+	aScripter pulseUntilReady.
+	self assert: (aTool noteText beginsWith: 'No work sessions yet').
+	anOperation := aWorkbench create: aRequest.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	aScripter pulseUntilReady.
+	self assert: aWorkbench stateNote equals: ''.
+	self assert: aTool noteText equals: ''.
+	self
+		assert: (aTool query // #'workbench-note') anyOne visibility
+		equals: BlVisibility gone.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -2521,7 +2744,7 @@ GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton
 				self assert: aHeader titleLabel text asString equals: aWorkSession title.
 				self assert: aHeader titleLabel width > 100.
 				self assert: aHeader details isExpanded not.
-				self assert: aHeader stateText equals: aWorkSession glanceStatus printString.
+				self assert: aHeader stateText equals: aWorkSession statusBadge printString.
 				theRight := aHeader boundsInSpace right - aHeader padding right.
 				aReason := aHeader stateReasonPane.
 				self
@@ -2544,7 +2767,7 @@ GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton
 	^ theScripters second
 ]
 
-{ #category : 'home card' }
+{ #category : 'Start card' }
 GtLWorkbenchScripterExamples >> workbenchCardIsInTheStartSectionAfterTheChatCard [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.13 agent-workbench/request-10.5 the workbench card is a card of GT''s Start section, an extension of Gt4Llm-Workbench, after the Chat card and dressed as it is: 350 by 400, its shadow, and its definition one click away; the separate Agent Workbench section is gone. while the workbench is enabled, building the card method makes no card and activates nothing: only its stencil does, when the home shows it'>
@@ -2610,11 +2833,11 @@ GtLWorkbenchScripterExamples >> workbenchTableAndMonitorUpdateLive [
 { #category : 'examples - workbench image' }
 GtLWorkbenchScripterExamples >> workbenchToolDeletesUnusedSessionsAfterItsPlan [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.3 Delete unused sessions… in the workbench tool lists what it deletes and the steps of Delete, and deletes only after Confirm'>
+	<gtLRequirement: 'agent-workbench/client-14.3 Delete unused sessions… in the Workbench tool lists what it deletes and the steps of Delete, and deletes only after Confirm'>
 	| aWorkSession aWorkbench aScripter |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aWorkbench environment clock advance: 8 days.
+	aWorkbench system clock advance: 8 days.
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench.
@@ -2696,14 +2919,15 @@ GtLWorkbenchScripterExamples >> workbenchToolListsAndOpensWorkSessions [
 ]
 
 { #category : 'examples - workbench image' }
-GtLWorkbenchScripterExamples >> workbenchToolServesTheWorkbenchToolsAndOpensTheWorkbenchAgent [
+GtLWorkbenchScripterExamples >> workbenchToolServesTheWorkbenchMcpToolsAndOpensTheWorkbenchAgent [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-2.5 from the workbench tool the user serves the workbench tools on a port (recorded in settings.json) and opens the workbench agent, whose .mcp.json points at that port'>
+	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/client-2.5 from the Workbench tool the user serves the workbench MCP tools on a port (recorded in settings.json) and opens the workbench agent, whose .mcp.json points at that port'>
 	| aWorkbench aScripter aFolder aSettings aMcpJson aCommand |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt' / 'Claude-workbench'.
-	aWorkbench workbenchAgentFolder: aFolder.
-	aWorkbench workbenchToolsService server: GtLExampleMcpServer new.
+	aFolder := aWorkbench layout root fileSystem / 'home' / 'gt'
+			/ 'Claude-workbench'.
+	aWorkbench changeSettingAt: #workbenchAgentFolder to: aFolder fullName.
+	aWorkbench workbenchMcpToolsService server: GtLExampleMcpServer new.
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench.
@@ -2711,10 +2935,10 @@ GtLWorkbenchScripterExamples >> workbenchToolServesTheWorkbenchToolsAndOpensTheW
 		clickMenuItem: #'workbench-serve-workbench-tools'
 		of: #'workbench-actions'
 		in: aScripter.
-	self assert: aWorkbench workbenchToolsService isRunning.
-	self assert: aWorkbench workbenchToolsService port equals: 8349.
+	self assert: aWorkbench workbenchMcpToolsService isRunning.
+	self assert: aWorkbench workbenchMcpToolsService port equals: 8349.
 	aSettings := aWorkbench readSettings.
-	self assert: aSettings workbenchToolsPort equals: 8349.
+	self assert: aSettings workbenchMcpToolsPort equals: 8349.
 	self assert: aSettings workbenchAgentFolder equals: aFolder fullName.
 	aMcpJson := NeoJSONReader fromString: (aFolder / '.mcp.json') contents.
 	self
@@ -2724,7 +2948,7 @@ GtLWorkbenchScripterExamples >> workbenchToolServesTheWorkbenchToolsAndOpensTheW
 		clickMenuItem: #'workbench-open-workbench-agent'
 		of: #'workbench-actions'
 		in: aScripter.
-	aCommand := aWorkbench environment host processes commands last.
+	aCommand := aWorkbench system host processes commands last.
 	self assert: aCommand executable equals: '/usr/bin/osascript'.
 	self
 		assert: (aCommand arguments
@@ -2736,7 +2960,7 @@ GtLWorkbenchScripterExamples >> workbenchToolServesTheWorkbenchToolsAndOpensTheW
 	^ aScripter
 ]
 
-{ #category : 'home card' }
+{ #category : 'Start card' }
 GtLWorkbenchScripterExamples >> workbenchWithThreeSessionsOfThreeMinutes [
 	<gtExample>
 	| aWorkbench |
@@ -2751,7 +2975,7 @@ GtLWorkbenchScripterExamples >> workbenchWithThreeSessionsOfThreeMinutes [
 								title: aTitleAndFolder key;
 								folderName: aTitleAndFolder value;
 								yourself)) isDone.
-			aWorkbench environment clock advance: 1 minute ].
+			aWorkbench system clock advance: 1 minute ].
 	self assert: aWorkbench workSessions first stopAgent isDone.
 	self assert: aWorkbench workSessions first stopImage isDone.
 	^ aWorkbench
@@ -2785,7 +3009,7 @@ GtLWorkbenchScripterExamples >> write: theLines asTranscriptOf: aWorkSession [
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself)
 ]

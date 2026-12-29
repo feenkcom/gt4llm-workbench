@@ -22,10 +22,10 @@ GtLRemoveImageNewAction class >> jsonType [
 ]
 
 { #category : 'running' }
-GtLRemoveImageNewAction >> checkIn: aStep [
-	^ ((self workSessionIn: aStep) directory / 'image.new') exists
-		ifTrue: [ GtLCheck needed: 'image.new is there' ]
-		ifFalse: [ GtLCheck satisfied: 'no image.new is left' ]
+GtLRemoveImageNewAction >> checkIn: aContext [
+	^ ((self workSessionIn: aContext) directory / 'image.new') exists
+		ifTrue: [ GtLCheckResult needed: 'image.new is there' ]
+		ifFalse: [ GtLCheckResult satisfied: 'no image.new is left' ]
 ]
 
 { #category : 'accessing' }
@@ -39,7 +39,8 @@ GtLRemoveImageNewAction >> label [
 ]
 
 { #category : 'running' }
-GtLRemoveImageNewAction >> performIn: aStep [
-	aStep host deleteTree: (self workSessionIn: aStep) directory / 'image.new'.
-	aStep message: 'removed image.new'
+GtLRemoveImageNewAction >> performIn: aContext [
+	aContext host
+		deleteTree: (self workSessionIn: aContext) directory / 'image.new'.
+	aContext message: 'removed image.new'
 ]

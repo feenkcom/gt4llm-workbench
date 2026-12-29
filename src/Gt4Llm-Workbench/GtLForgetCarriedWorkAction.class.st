@@ -26,21 +26,21 @@ GtLForgetCarriedWorkAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLForgetCarriedWorkAction class >> parameters [
-	^ {GtLParameter named: #file kind: #string}
+	^ {GtLActionParameter named: #file kind: #string}
 ]
 
 { #category : 'running' }
-GtLForgetCarriedWorkAction >> checkIn: aStep [
+GtLForgetCarriedWorkAction >> checkIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	((GtLSentChanges in: aWorkSession directory) includes: (self at: #file))
-		ifTrue: [ ^ GtLCheck needed: 'changes/sent.json records ' , (self at: #file) ].
+		ifTrue: [ ^ GtLCheckResult needed: 'changes/sent.json records ' , (self at: #file) ].
 	(aWorkSession directory / 'changes' / (self at: #file)) exists
-		ifTrue: [ ^ GtLCheck needed: 'changes/' , (self at: #file) , ' is there' ].
+		ifTrue: [ ^ GtLCheckResult needed: 'changes/' , (self at: #file) , ' is there' ].
 	(self removesReplayStepOf: aWorkSession)
-		ifTrue: [ ^ GtLCheck
+		ifTrue: [ ^ GtLCheckResult
 				needed: 'the descriptor has the replay step, and changes/sent.json records no file to replay' ].
-	^ GtLCheck
+	^ GtLCheckResult
 		satisfied: 'nothing of the carry into ' , (self at: #file) , ' is left'
 ]
 
@@ -56,15 +56,15 @@ GtLForgetCarriedWorkAction >> label [
 ]
 
 { #category : 'running' }
-GtLForgetCarriedWorkAction >> performIn: aStep [
+GtLForgetCarriedWorkAction >> performIn: aContext [
 	"Only my own file and its record go; the replay step goes only when changes/sent.json then records no file, so the carry of another Refresh or Update is still replayed."
 
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	(GtLCarriedWork workSession: aWorkSession fileNamed: (self at: #file)) rollBack.
 	(self removesReplayStepOf: aWorkSession)
 		ifTrue: [ aWorkSession forgetReplayAtStart ].
-	aStep message: 'removed changes/' , (self at: #file) , ' and its record'
+	aContext message: 'removed changes/' , (self at: #file) , ' and its record'
 ]
 
 { #category : 'running' }

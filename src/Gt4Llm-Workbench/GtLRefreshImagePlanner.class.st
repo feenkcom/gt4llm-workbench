@@ -2,7 +2,7 @@
 I plan Refresh image: a stopped work session that owns its image folder gets a new image from its image source, keeping its own work.
 
 My kind is {{gtMethod:GtLOperationKind class>>#refreshImage}}, shown with its plan first; it replaces the image, so an Undo of it is refused once a later Refresh or Update swapped in a newer one. Nothing is removed before the new image exists ({{gtClass:GtLImageRefresh}}):
-- a guard on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}, {{gtClass:GtLCheckRefreshableAction}}), then `image.new` is cleared for the new image ({{gtClass:GtLClearImageNewAction}})
+- a guard on fresh state (read when the step runs, not the monitor's latest probe; see {{gtClass:GtLWorkSession}}, {{gtClass:GtLCheckRefreshableAction}}), then `image.new` is cleared for the new image ({{gtClass:GtLClearImageNewAction}})
 - the image source's plan fragment provisions `image.new` ({{gtMethod:GtLImageSource>>#addProvisioningActionsTo:from:planner:}}); the image source is read as a fact
 - the session's own work is carried into a file named by this operation, while the old image's Epicea stores still exist ({{gtClass:GtLCarryOwnWorkAction}})
 - the swap of the folders by rename, the commit point ({{gtClass:GtLSwapInNewImageAction}})

@@ -2,16 +2,13 @@ Extension { #name : 'GtLHost' }
 
 { #category : '*Gt4Llm-Workbench' }
 GtLHost >> defaultTerminalApplication [
-	"The terminal a launch opens when its profile names none: the terminal application of the host's default terminal type."
+	"The terminal a launch opens when its profile names none: the workbench's choice for my system (GtLTerminalApplication class>>#defaultOn:)."
 
-	| aType |
 	self refuseUnless: #terminalLaunch.
-	aType := self terminals defaultTerminalType
-			ifNil: [ ^ self
-					error: 'the workbench has no default terminal on ' , self systemName
-							, ': give the profile a terminal application' ].
-	^ (GtLTerminalApplication allSubclasses
-		detect: [ :each | each isAbstract not and: [ each jsonType = aType ] ]) new
+	^ (GtLTerminalApplication defaultOn: self)
+		ifNil: [ self
+				error: 'the workbench has no default terminal on ' , self systemName
+						, ': give the profile a terminal application' ]
 ]
 
 { #category : '*Gt4Llm-Workbench' }

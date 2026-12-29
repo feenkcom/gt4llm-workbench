@@ -1,14 +1,16 @@
 "
 I am one run of an operation kind on a work session, such as one Stop image: its plan, its steps, its trace and how it ended.
 
-Every change of a work session is one of me, so the user can see what will be done before it runs and what was done after. I am an operation of the operation core ({{gtClass:GtLOperation}}): my steps hold typed actions, each checked before it runs with its undo journaled first, and my state follows my events, so a live operation and one read back from the journal show the same.
+Every change a person or a script asks of a work session is one of me, so the user sees what will be done before it runs and what was done after; only the settings of the agent's next run and what the monitor observes are written without one. I am an operation of the core ({{gtClass:GtLOperation}}): typed actions, each checked before it runs with its undo journaled first, and a state that follows my events, so a live operation and one read back from the journal show the same.
 
-- **Making and submitting.** {{gtMethod:GtLWorkSession>>#newOperation:with:}} makes me for a kind; my kind's planner ({{gtClass:GtLWorkSessionPlanner}}) plans my steps once from my facts ({{gtMethod:GtLWorkSessionOperation>>#buildSteps}}), before I am submitted or for a plan shown first. The work session's queue ({{gtClass:GtLOperationQueue}}) and the workbench's runner admit me, or refuse me with a reason.
-- **Processes.** I own the processes my steps start until a commit point hands them over; when I fail or am cancelled I stop what I still own, so no image is left behind ({{gtMethod:GtLWorkSessionOperation>>#cancel}}).
-- **The end.** {{gtMethod:GtLWorkSessionOperation>>#outcome}} says how I ended. Failed or abandoned, I ended without doing what was asked ({{gtMethod:GtLWorkSessionOperation>>#endedWithoutDoingIt}}). A script reacts with whenEnded:, which runs after the probe that follows my end so the work session's status shows my effect, or waits with waitWithin: in a process of its own (never the UI process).
-- **Repairs.** One of me that did not end done offers Undo, Plan again and Accept as is ({{gtMethod:GtLWorkSessionOperation>>#isRepairable}}, {{gtMethod:GtLWorkSessionOperation>>#repair:}}); a repair is an operation of the same work session, one of me made from its plan ({{gtMethod:GtLWorkSessionOperation class>>#plan:workSession:}}), and passes the same queue. The user finds them as my actions and in the menu of my row in the Operations views of the work session and of the workbench ({{gtMethod:GtLWorkSessionOperation class>>#addRepairItemsTo:}}). Retry is not one of them: it is a kind of its own ({{gtClass:GtLRetryPlanner}}) that repairs the last Create of an incomplete work session.
+The rules a caller relies on:
+- {{gtMethod:GtLWorkSession>>#newOperation:with:}} makes me; my kind's planner ({{gtClass:GtLWorkSessionPlanner}}) plans my steps once ({{gtMethod:GtLWorkSessionOperation>>#buildSteps}}), and a planner that fails ends me failed before the admission.
+- I am submitted once, through the work session's submissions ({{gtClass:GtLWorkSessionSubmissions}}), to the runner, whose admission ({{gtClass:GtLOperationAdmission}}) admits or refuses me; my kind's states are one of its rules ({{gtMethod:GtLWorkSessionOperation>>#kindStateRefusalIn:}}).
+- A plan shown first already says why it would be refused ({{gtMethod:GtLWorkSessionOperation>>#previewRefusal}}): every rule that needs no lock, except the confirmation, is asked when it is made and again when what those rules read changed. Run confirms it with its digest, and every rule judges it again.
+- I own the processes my steps start ({{gtClass:GtLOwnedProcesses}}); one that survives me is a note of the work session until it is gone.
+- {{gtMethod:GtLWorkSessionOperation>>#outcome}} says how I ended. When I did not end done I offer Undo, Plan again and Accept as is ({{gtMethod:GtLWorkSessionOperation>>#repair:}}), each an operation of its own.
 
-My views say it in the workbench's terms: Outcome, Basis (the facts my plan read), Plan, Steps, Trace and Failure, then the core's.
+My views say it in the workbench's terms: Plan, Basis (the facts my plan read), Steps, Outcome, Trace and Failure, then the core's. While I did not end done the Outcome comes before the Plan ({{gtMethod:GtLWorkSessionOperation>>#gtOutcomeFor:}}), and when I failed or was abandoned the Failure comes first ({{gtMethod:GtLWorkSessionOperation>>#gtFailureFor:}}).
 "
 Class {
 	#name : 'GtLWorkSessionOperation',
@@ -18,12 +20,11 @@ Class {
 		'workSession',
 		'planner',
 		'arguments',
-		'result',
 		'failureContext',
-		'handedOver',
-		'reactionFailures',
 		'facts',
-		'buildProblem'
+		'buildProblem',
+		'previewAttempt',
+		'previewKey'
 	],
 	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
@@ -85,7 +86,7 @@ GtLWorkSessionOperation class >> labelFor: aKind [
 
 { #category : 'instance creation' }
 GtLWorkSessionOperation class >> plan: aPlan workSession: aWorkSession [
-	"An operation of aWorkSession that runs aPlan, planned outside of its kinds' planners (a repair: Undo, Plan again, Accept as is): my steps are its plan steps, and its queue admits me as every operation of it."
+	"An operation of aWorkSession that runs aPlan, planned outside of its kinds' planners (a repair: Undo, Plan again, Accept as is): my steps are its plan steps, and its submissions admits me as every operation of it."
 
 	^ self new setPlan: aPlan workSession: aWorkSession
 ]
@@ -116,10 +117,11 @@ GtLWorkSessionOperation >> addPlanStepsAddedBy: aBlock [
 
 { #category : 'building' }
 GtLWorkSessionOperation >> addStepsOf: aPlanner for: aRequest [
-	"How the typed planner of my kind plans (GtLOperationKind>>#planner:): from my facts into my plan, as the runner's planners do (GtLPlanner>>#planFor:on:), and its steps join mine; the facts it read are my plan's basis, and it is my plan's planner, which the runner asks again at my admission. A read-only planner (its class's isReadOnly, the one declaration) makes my plan read-only. A target whose journals cannot be read back (GtLTarget>>#ensureRestored) or the planner's refusal (refusalOf:from:) refuses my plan, so the preview says why; the kind's states stay my work session's gate."
+	"How the typed planner of my kind plans (GtLOperationKind>>#planner:): from my facts into my plan, as the runner's planners do (GtLPlanner>>#planFor:on:), and its steps join mine; my plan keeps its journaled request from now, so the digest of the plan shown is the digest of the plan submitted; the facts it read are my plan's basis, and it is my plan's planner, which the runner asks again at my admission. A read-only planner (its class's isReadOnly, the one declaration) makes my plan read-only. A target whose journals cannot be read back (GtLOperationTarget>>#ensureRestored) or the planner's refusal (refusalOf:from:) refuses my plan, so the preview says why; the kind's states stay my work session's gate."
 
 	| theSteps |
 	plan planner: aPlanner.
+	plan request isEmpty ifTrue: [ plan request: self journaledRequest ].
 	(self target ensureRestored
 		ifNil: [ aPlanner refusalOf: aRequest from: self facts ])
 		ifNotNil: [ :aRefusal | 
@@ -142,13 +144,16 @@ GtLWorkSessionOperation >> announceChange [
 	workSession ifNotNil: [ workSession announceAspect: #operation ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'printing' }
 GtLWorkSessionOperation >> basicSummary [
 	self outcome ifNotNil: [ :anOutcome | ^ anOutcome summaryOf: self label ].
 	self planRefusal
 		ifNotNil: [ :aRefusal | ^ self label , ' refused: ' , aRefusal ].
+	self previewRefusal
+		ifNotNil: [ :aRefusal | ^ self label , ' would be refused: ' , aRefusal ].
 	self isRunningElsewhere
-		ifTrue: [ ^ self label , ' running in the workbench image that holds the lease (VM session '
+		ifTrue: [ ^ self label
+				, ' running in the workbench image that holds the lease (VM session '
 				, (self writer ifNil: [ '?' ]) , ')' ].
 	^ self label , ' ' , self state
 		, (self currentStep ifNil: [ '' ] ifNotNil: [ :aStep | ': ' , aStep label ])
@@ -156,32 +161,32 @@ GtLWorkSessionOperation >> basicSummary [
 
 { #category : 'accessing' }
 GtLWorkSessionOperation >> buildProblem [
-	"Why my steps could not be built the last time they were asked for, or nil: a later submit builds them again."
+	"Why my steps could not be planned before my submit, or nil."
 
 	^ buildProblem
 ]
 
-{ #category : 'building' }
+{ #category : 'planning' }
 GtLWorkSessionOperation >> buildSteps [
-	"My planner plans once: in my process when I run, or for a plan shown before I am submitted. A plan shown is judged by what ran on its work session since (its epoch) and by the facts its steps were planned from (its basis)."
+	"My planner plans once: before my admission (prepareToSubmit), or for a plan shown before I am submitted. A plan shown is judged by what ran on its work session since (its epoch) and by the facts its steps were planned from (its basis), and the admission's unlocked rules are asked once for it now (judgePreview)."
 
 	| aPlanner |
 	planner ifNil: [ ^ self ].
 	aPlanner := planner.
 	planner := nil.
 	self isPending ifTrue: [ plan epoch: self target epoch ].
-	self addStepsOf: aPlanner for: arguments
+	self addStepsOf: aPlanner for: arguments.
+	self judgePreview
 ]
 
 { #category : 'building' }
 GtLWorkSessionOperation >> buildStepsToSubmit [
-	"As buildSteps, before the runner admits me. A planner that fails here is asked again in my process, where it fails me as before."
+	"As buildSteps, before the runner admits me (prepareToSubmit), once: a planner that fails leaves my plan without steps and its failure in buildProblem, with its stack for Debug."
 
 	| aPlanner anEndActionCount |
 	planner ifNil: [ ^ self ].
 	aPlanner := planner.
 	planner := nil.
-	buildProblem := nil.
 	anEndActionCount := endActions size.
 	[ self addStepsOf: aPlanner for: arguments ]
 		on: Error
@@ -189,8 +194,8 @@ GtLWorkSessionOperation >> buildStepsToSubmit [
 			facts := nil.
 			plan setSteps: OrderedCollection new.
 			[ endActions size > anEndActionCount ] whileTrue: [ endActions removeLast ].
-			planner := aPlanner.
-			buildProblem := anError messageText asString.
+			self noteFailure: anError.
+			buildProblem := self textOfError: anError.
 			anError return: nil ]
 ]
 
@@ -201,7 +206,7 @@ GtLWorkSessionOperation >> canDebugFailure [
 
 { #category : 'running' }
 GtLWorkSessionOperation >> cancel [
-	"Sends TERM to the trees of my owned processes at once, without waiting (termOwnedProcesses): the operation's own process stops them for good when it ends. A second cancel does nothing, so a subscriber that cancels on the change it announces never re-enters; an operation read back runs in no process of this image and is not cancelled here."
+	"Sends TERM to the trees of my owned processes at once, without waiting (GtLOwnedProcesses>>#termAll): the operation's own process stops them for good when it ends. A second cancel does nothing, so a subscriber that cancels on the change it announces never re-enters; an operation read back runs in no process of this image and is not cancelled here."
 
 	(readBack or: [ self isEnded or: [ cancelRequested ] ]) ifTrue: [ ^ self ].
 	super cancel.
@@ -214,12 +219,6 @@ GtLWorkSessionOperation >> checkNowOf: aStep [
 
 	aStep planStep action hasCheck ifFalse: [ ^ nil ].
 	^ (GtLStepRun operation: self planStep: aStep planStep) checkNow
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> commitAt: anIndex [
-	self handOverOwnedProcesses.
-	super commitAt: anIndex
 ]
 
 { #category : 'accessing' }
@@ -238,7 +237,6 @@ GtLWorkSessionOperation >> debugFailure [
 GtLWorkSessionOperation >> endReason [
 	self isRefused ifTrue: [ ^ self refusalReason ].
 	self isInterrupted ifTrue: [ ^ self reason ifNil: [ self interruptedReason ] ].
-	(self endedWithoutDoingIt not and: [ result isString ]) ifTrue: [ ^ result ].
 	^ self reason
 ]
 
@@ -256,10 +254,9 @@ GtLWorkSessionOperation >> endStep [
 
 { #category : 'running' }
 GtLWorkSessionOperation >> endWith: aState reason: aReason [
-	"A cancel's reason is my result: what the user reads of a cancelled operation. A done operation whose commit point was skipped says why it did not act there, as a Stop of an image that was not running says that nothing was saved."
+	"A done operation whose commit point was skipped says why it did not act there, as a Stop of an image that was not running says that nothing was saved."
 
 	| aReasonOrNil |
-	aState = #cancelled ifTrue: [ result := aReason ].
 	aReasonOrNil := aReason.
 	(aState = #done and: [ aReason isNil ])
 		ifTrue: [ aReasonOrNil := self skippedCommitPointReason ].
@@ -288,18 +285,6 @@ GtLWorkSessionOperation >> failedStep [
 { #category : 'accessing' }
 GtLWorkSessionOperation >> failureContext [
 	^ failureContext
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> failureReasonOf: aPlanStep message: aMessage [
-	"The reason of a failed step: the failure itself; the outcome names the step."
-
-	^ aMessage
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> failureReasonOfError: anError [
-	^ anError messageText asString
 ]
 
 { #category : 'accessing' }
@@ -356,17 +341,9 @@ GtLWorkSessionOperation >> finishEnded [
 
 { #category : 'failure' }
 GtLWorkSessionOperation >> forgetFailureContext [
-	"The context of a failure holds its whole stack and every object on it; it is kept only while the queue keeps the operation."
+	"The context of a failure holds its whole stack and every object on it; it is kept only while the submissions keep the operation."
 
 	failureContext := nil
-]
-
-{ #category : 'admitting' }
-GtLWorkSessionOperation >> gateRefusalIn: aStatus [
-	"My kind's gate in aStatus. A repair that runs no kind of the registry (Undo, Accept as is) has no state gate: the runner's repair rule judges it."
-
-	(self isRepair and: [ self kind isNil ]) ifTrue: [ ^ nil ].
-	^ aStatus refusalReasonFor: kindKey
 ]
 
 { #category : 'actions' }
@@ -390,7 +367,7 @@ GtLWorkSessionOperation >> gtBasisFor: aView [
 		column: 'Fact'
 			text: [ :each | each key ]
 			width: 140;
-		column: 'Value' text: [ :each | GtLJson write: each value ]
+		column: 'Value' text: [ :each | GtLCanonicalJson lineOf: each value ]
 ]
 
 { #category : 'gt-extensions' }
@@ -410,7 +387,7 @@ GtLWorkSessionOperation >> gtFailureFor: aView [
 	| aList |
 	aList := aView columnedList
 			title: 'Failure';
-			priority: (self endedWithoutDoingIt ifTrue: [ 5 ] ifFalse: [ 12 ]);
+			priority: (self endedWithoutDoingIt ifTrue: [ 5 ] ifFalse: [ 13 ]);
 			question: 'Which step failed, why, and where in the code (its first frames)?';
 			items: [ self endedWithoutDoingIt
 					ifTrue: [ self failureRows ]
@@ -422,7 +399,7 @@ GtLWorkSessionOperation >> gtFailureFor: aView [
 				width: 90;
 			column: 'Detail' text: [ :each | each second ];
 			send: [ :each | each third ];
-			updateWhen: GtLWorkSessionChanged in: [ workSession announcer ].
+			updateWhen: GtLWorkSessionChanged in: [ self workSessionAnnouncer ].
 	self canDebugFailure
 		ifTrue: [ aList
 				actionButtonIcon: BrGlamorousVectorIcons debug
@@ -431,12 +408,12 @@ GtLWorkSessionOperation >> gtFailureFor: aView [
 	^ aList
 ]
 
-{ #category : 'gt-extensions' }
+{ #category : 'views' }
 GtLWorkSessionOperation >> gtOutcomeFor: aView [
 	<gtView>
 	^ aView columnedList
 		title: 'Outcome';
-		priority: ((self outcome notNil or: [ self planRefusal notNil ])
+		priority: ((self isDone not and: [ self outcome notNil or: [ self planRefusal notNil ] ])
 				ifTrue: [ 7 ]
 				ifFalse: [ 11 ]);
 		question: 'How did this operation end, why, and at which step?';
@@ -445,7 +422,7 @@ GtLWorkSessionOperation >> gtOutcomeFor: aView [
 			text: [ :each | each key ]
 			width: 80;
 		column: 'Value' text: [ :each | each value ifNil: [ '' ] ];
-		updateWhen: GtLWorkSessionChanged in: [ workSession announcer ]
+		updateWhen: GtLWorkSessionChanged in: [ self workSessionAnnouncer ]
 ]
 
 { #category : 'actions' }
@@ -458,7 +435,7 @@ GtLWorkSessionOperation >> gtPlanAgainActionFor: anAction [
 		priority: 21
 ]
 
-{ #category : 'gt-extensions' }
+{ #category : 'views' }
 GtLWorkSessionOperation >> gtPlanFor: aView [
 	<gtView>
 	^ aView columnedList
@@ -484,23 +461,24 @@ GtLWorkSessionOperation >> gtPlanFor: aView [
 		column: 'Intent'
 			text: [ :each | (self hostRefusalOf: each) ifNil: [ each intent ifNil: [ '' ] ] ];
 		column: 'Holds' text: [ :each | self heldTextOf: each ];
-		updateWhen: GtLWorkSessionChanged in: [ workSession announcer ]
+		updateWhen: GtLWorkSessionChanged in: [ self workSessionAnnouncer ]
 ]
 
 { #category : 'actions' }
 GtLWorkSessionOperation >> gtRunPlanActionFor: anAction [
-	"A Create plan runs through its GtLWorkSessionCreatePlan: the workbench must add the new session, which no work session's queue does. A plan refused already has nothing to run: its Outcome view says why."
+	"A Create plan runs through its GtLWorkSessionCreatePlan: the workbench must add the new session, which no work session's submissions do. A plan refused already has nothing to run: its Outcome view says why. Run confirms the plan shown: it submits me with its digest."
 
 	<gtAction>
-	(self isPlan and: [ kindKey ~= #create and: [ self planRefusal isNil ] ]) ifFalse: [ ^ anAction noAction ].
+	(self isPlan and: [ kindKey ~= #create and: [ self previewRefusal isNil ] ])
+		ifFalse: [ ^ anAction noAction ].
 	^ anAction button
 		icon: BrGlamorousVectorIcons play;
 		label: 'Run';
 		tooltip: 'Run this plan: submit the operation shown, as it is';
 		id: #'run-plan';
 		priority: 1;
-		action: [ :aButton |
-			workSession submit: self.
+		action: [ :aButton | 
+			workSession submissions submit: self confirmed: plan digest.
 			aButton phlow fireToolUpdateWish ]
 ]
 
@@ -532,7 +510,7 @@ GtLWorkSessionOperation >> gtTraceFor: aView [
 			text: [ :each | each traceDurationText ]
 			width: 70;
 		column: 'What' text: [ :each | each traceDetailText ];
-		updateWhen: GtLWorkSessionChanged in: [ workSession announcer ]
+		updateWhen: GtLWorkSessionChanged in: [ self workSessionAnnouncer ]
 ]
 
 { #category : 'actions' }
@@ -543,25 +521,6 @@ GtLWorkSessionOperation >> gtUndoActionFor: anAction [
 		label: 'Undo…'
 		key: #undo
 		priority: 20
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> handOver: aProcessIdentity [
-	ownedProcesses remove: aProcessIdentity ifAbsent: [ nil ].
-	self handedOver add: aProcessIdentity.
-	^ aProcessIdentity
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> handOverOwnedProcesses [
-	"The one definition of a commit point: once its step is done, the processes the operation started are no longer its own, so a later failure or cancel leaves them running."
-
-	ownedProcesses copy do: [ :each | self handOver: each ]
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> handedOver [
-	^ handedOver ifNil: [ handedOver := OrderedCollection new ]
 ]
 
 { #category : 'gt-extensions' }
@@ -612,7 +571,7 @@ GtLWorkSessionOperation >> isFailed [
 GtLWorkSessionOperation >> isPlan [
 	"Planned to be shown and never submitted: Run submits me."
 
-	^ self isPending and: [ planner isNil and: [ workSession queue isNew: self ] ]
+	^ self isPending and: [ planner isNil and: [ workSession submissions isNew: self ] ]
 ]
 
 { #category : 'repairs' }
@@ -632,17 +591,27 @@ GtLWorkSessionOperation >> isRunningElsewhere [
 
 { #category : 'journal' }
 GtLWorkSessionOperation >> journaledRequest [
-	"What my plan's request keeps for the journals: my work session's name (Create submits before it is named); for Create and Delete, which journal in the workbench target's journal, also its title and how its last operation ended, since its own journal goes with its folder."
+	"What my plan's request keeps for the journals: my work session's name; for Create and Delete, which journal in the workbench target's journal, also its title and how its last operation ended, since its own journal goes with its folder."
 
 	| aRequest |
 	aRequest := OrderedDictionary new.
 	workSession ifNil: [ ^ aRequest ].
-	workSession name ifNotNil: [ :aName | aRequest at: 'workSession' put: aName ].
+	aRequest at: 'workSession' put: workSession name.
 	plan journalsInParent
 		ifTrue: [ aRequest
 				at: 'title' put: workSession title;
 				at: 'lastOutcome' put: (workSession lastOutcome ifNil: [ 'none' ]) ].
-	^ GtLJson canonical: aRequest
+	^ GtLCanonicalJson canonical: aRequest
+]
+
+{ #category : 'plan' }
+GtLWorkSessionOperation >> judgePreview [
+	"Asks the admission's unlocked rules but the confirmation (GtLOperationAdmission>>#previewOf:) for my plan shown, and keeps what they found with what they read (previewKey). Answers the refusal, or nil."
+
+	self isPlan ifFalse: [ ^ nil ].
+	previewKey := self previewKey.
+	previewAttempt := environment runner admission previewOf: self.
+	^ previewAttempt refusal
 ]
 
 { #category : 'accessing' }
@@ -656,6 +625,19 @@ GtLWorkSessionOperation >> kind [
 { #category : 'accessing' }
 GtLWorkSessionOperation >> kindKey [
 	^ kindKey
+]
+
+{ #category : 'admission' }
+GtLWorkSessionOperation >> kindStateRefusalIn: aStatus [
+	"My kind's state gate in aStatus, the admission's rule kind state. A changing operation on a work session that another operation holds was refused by the rule busy before; a read-only kind is judged on the state under the busy operation. A repair that runs no kind of the registry (Undo, Accept as is) has no state gate: the repair rule judges it. A kind allowed in no state (Create) makes its work session: it passes while that work session is being created, and is refused on one that exists."
+
+	(self isRepair and: [ self kind isNil ]) ifTrue: [ ^ nil ].
+	(workSession isBeingCreated
+		and: [ self kind notNil and: [ self kind stateKeys isEmpty ] ])
+		ifTrue: [ ^ nil ].
+	^ aStatus isBusy
+		ifTrue: [ aStatus withoutBusyOperation refusalReasonFor: kindKey ]
+		ifFalse: [ aStatus refusalReasonFor: kindKey ]
 ]
 
 { #category : 'accessing' }
@@ -675,11 +657,6 @@ GtLWorkSessionOperation >> leavesNoRow [
 
 	^ kindKey = #create
 		and: [ (self endedWithoutDoingIt or: [ self isCancelled ]) and: [ workSession isPersisted not ] ]
-]
-
-{ #category : 'testing' }
-GtLWorkSessionOperation >> losesWork [
-	^ plan steps anySatisfy: [ :each | each losesWork notNil ]
 ]
 
 { #category : 'private' }
@@ -707,31 +684,10 @@ GtLWorkSessionOperation >> methodOfFrame: aText [
 		do: [ :anError | nil ]
 ]
 
-{ #category : 'testing' }
-GtLWorkSessionOperation >> needsConfirmation [
-	"Decided by the plan: an operation that deletes, or that has a step that loses work, is shown and confirmed before it runs."
-
-	^ self losesWork
-		or: [ self kind ifNil: [ false ] ifNotNil: [ :aKind | aKind isDestructive ] ]
-]
-
-{ #category : 'private' }
-GtLWorkSessionOperation >> noteFailedReaction: anError [
-	| aText |
-	aText := 'a block given to whenEnded: failed: ' , anError description.
-	self reactionFailures add: aText.
-	workSession workbench monitor noteError: self label , ': ' , aText
-]
-
 { #category : 'running' }
 GtLWorkSessionOperation >> noteFailure: anError [
 	super noteFailure: anError.
 	self recordFailure: anError
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> noteRecoveryFailure: anError while: aString [
-	self noteProblem: aString , ': ' , anError messageText asString
 ]
 
 { #category : 'accessing' }
@@ -749,7 +705,7 @@ GtLWorkSessionOperation >> outcome [
 GtLWorkSessionOperation >> outcomeRows [
 	"Rows of the Outcome view, with a row for each problem my end noted (a hook that failed or did not look again, an end action that failed). A plan pane builds its tabs once, before Run, so a pending or running operation answers a row that says so, and a plan that is refused already says only that, with its reason. An operation read back interrupted says why it has no end, and after which step it stopped when no step of it was cut."
 
-	self planRefusal
+	self previewRefusal
 		ifNotNil: [ :aRefusal | self isPending ifTrue: [ ^ {'Refused' -> aRefusal} ] ].
 	^ self outcome
 		ifNil: [ {'Kind' -> ('not ended yet: ' , self summary)} ]
@@ -758,28 +714,6 @@ GtLWorkSessionOperation >> outcomeRows [
 				'Reason' -> anOutcome reason.
 				'Step' -> (anOutcome step ifNil: [ self stoppedAfterText ])}
 				, (problems collect: [ :each | 'Problem' -> each ]) asArray ]
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> own: aProcessIdentity [
-	ownedProcesses add: aProcessIdentity.
-	^ aProcessIdentity
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> own: aProcessIdentity from: aStep [
-	"Owned until the commit point, with the core's process.stopTree undo, by identity; stopped at my end too unless I ended done (stopOwnedProcesses)."
-
-	super own: aProcessIdentity from: aStep.
-	^ aProcessIdentity
-]
-
-{ #category : 'admitting' }
-GtLWorkSessionOperation >> planEpochAtSubmit [
-	"A plan that was not shown is judged from the moment its gate found no other operation on the work session (GtLOperationQueue>>#refusalReasonFor:gate:): the end of the one before never makes it stale."
-
-	plan epoch ifNil: [ plan epoch: self target knownEpoch ]
-
 ]
 
 { #category : 'accessing' }
@@ -791,10 +725,48 @@ GtLWorkSessionOperation >> planRefusal [
 
 { #category : 'running' }
 GtLWorkSessionOperation >> prepareToSubmit [
-	"Before the runner admits me (GtLOperationQueue>>#submit:gate:): my plan names my work session, so the workbench target's journal tells whose Create or Delete it holds, and my steps join my plan now, so my started line journals the whole plan."
+	"Before the admission (GtLOperationRunner>>#submitOperation:confirmed:): my plan names my work session, so the workbench target's journal tells whose Create or Delete it holds, and my planner plans my steps once, so my started line journals the whole plan. Answers why they could not be planned, or nil; then I end failed, or refused when an unlocked rule refuses me first, and never run nor journal."
 
 	plan request isEmpty ifTrue: [ plan request: self journaledRequest ].
-	self buildStepsToSubmit
+	self buildStepsToSubmit.
+	^ buildProblem
+]
+
+{ #category : 'plan' }
+GtLWorkSessionOperation >> previewAttempt [
+	"What the admission found for my plan shown (judgePreview), judged again once what its unlocked rules read changed (previewKey), so my summary, my print and my views run no rule while an announcement of my work session changes nothing they read; nil when I am no plan shown."
+
+	(previewAttempt notNil
+		and: [ self isPlan and: [ previewKey ~= self previewKey ] ])
+		ifTrue: [ self judgePreview ].
+	^ previewAttempt
+]
+
+{ #category : 'preview' }
+GtLWorkSessionOperation >> previewKey [
+	"What the unlocked rules judge my plan shown from, without a read of a file or a process: my target's facts generation and epoch, the operation that holds it, my work session's descriptor, deletion and probe failure, and the lease state the workbench last noted (an admission or the lease monitor reads lease.lock) and whether it is being deactivated."
+
+	| aTarget aLease |
+	workSession ifNil: [ ^ nil ].
+	aTarget := self target.
+	aLease := workSession workbench lease.
+	^ {aTarget factsGeneration.
+		aTarget knownEpoch.
+		environment runner holderOf: aTarget id.
+		workSession descriptorFile stamp.
+		workSession isBeingDeleted.
+		workSession probeLedger failure.
+		aLease state.
+		aLease isBeingWithdrawn}
+]
+
+{ #category : 'plan' }
+GtLWorkSessionOperation >> previewRefusal [
+	"Why the plan shown of mine (isPlan) would be refused, before Run is pressed: my plan's refusal, or what the admission found (previewAttempt); nil once I was submitted."
+
+	self planRefusal ifNotNil: [ :aRefusal | ^ aRefusal ].
+	self isPlan ifFalse: [ ^ nil ].
+	^ self previewAttempt ifNotNil: [ :anAttempt | anAttempt refusal ]
 ]
 
 { #category : 'printing' }
@@ -802,19 +774,12 @@ GtLWorkSessionOperation >> printOn: aStream [
 	aStream nextPutAll: self summary
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionOperation >> reactionFailures [
-	"What went wrong in the blocks given to whenEnded:, as texts; they never change how I ended."
-
-	^ reactionFailures ifNil: [ reactionFailures := OrderedCollection new ]
-]
-
 { #category : 'restoring' }
 GtLWorkSessionOperation >> readBackTarget: aTarget [
 	"The work session's target that reads me back gives me its work session."
 
 	super readBackTarget: aTarget.
-	(readBack and: [ aTarget isKindOf: GtLWorkSessionTarget ]) ifTrue: [ workSession := aTarget workSession ]
+	(readBack and: [ aTarget isKindOf: GtLWorkSessionOperationTarget ]) ifTrue: [ workSession := aTarget workSession ]
 ]
 
 { #category : 'private' }
@@ -824,14 +789,14 @@ GtLWorkSessionOperation >> reasonNotToWait [
 	self isRunningElsewhere
 		ifTrue: [ ^ self label
 				, ' runs in the workbench image that holds the lease: it never ends in this image' ].
-	(self isPending and: [ (workSession queue history identityIncludes: self) not ])
+	(self isPending and: [ (workSession submissions history identityIncludes: self) not ])
 		ifTrue: [ ^ self label , ' was never submitted: run its plan, or submit it, first' ].
 	^ super reasonNotToWait
 ]
 
 { #category : 'running' }
 GtLWorkSessionOperation >> recordFailure: anError [
-	"A copy of the stack of anError, for Debug while the queue keeps me (forgetFailureContext); what the failure was is my events' (reason, failureStack)."
+	"A copy of the stack of anError, for Debug while the submissions keep me (forgetFailureContext); what the failure was is my events' (reason, failureStack)."
 
 	failureContext := anError signalerContext ifNotNil: [ :aContext | aContext copyStack ]
 ]
@@ -842,38 +807,24 @@ GtLWorkSessionOperation >> refusalReason [
 	^ self reason
 ]
 
-{ #category : 'running' }
-GtLWorkSessionOperation >> refusalWithoutConfirmation [
-	"Why a caller that cannot confirm may not run this plan, as the planner of my kind says (GtLWorkSessionPlanner>>#refusalWithoutConfirmationOf:): nil when it needs no confirmation."
-
-	^ ((self kind ifNotNil: [ :aKind | aKind plannerClass ])
-		ifNil: [ GtLWorkSessionPlanner ]) new refusalWithoutConfirmationOf: self
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> refuse: aReason [
-	"Also asked by the runner inside its mutex: nothing is told here (the runner tells after its mutex; refuseUnsubmitted: tells at once)."
+{ #category : 'refusing' }
+GtLWorkSessionOperation >> refuse: aReason by: aRuleOrNil asked: aPhase [
+	"Also asked by the runner inside its mutex: the end is not settled here (endRefusalJournaled: settles it, after the mutex)."
 
 	self isPending ifFalse: [ ^ self ].
-	super refuse: aReason
-]
-
-{ #category : 'running' }
-GtLWorkSessionOperation >> refuseUnsubmitted: aReason [
-	"A plan that cannot be built or shown is refused without the runner, and its whenEnded: blocks run at once."
-
-	self refuse: aReason.
-	self tellEndObservers.
-	self announceChange
+	super
+		refuse: aReason
+		by: aRuleOrNil
+		asked: aPhase
 ]
 
 { #category : 'repairs' }
 GtLWorkSessionOperation >> repair: aKey [
 	"My repair aKey (#undo, #planAgain or #acceptAsIs), as an operation of my work session that is not submitted yet: its Plan and Outcome views show what it would do or why it is refused, and Run submits it."
 
-	aKey = #undo ifTrue: [ ^ workSession undoOf: self ].
-	aKey = #planAgain ifTrue: [ ^ workSession planAgainOf: self ].
-	aKey = #acceptAsIs ifTrue: [ ^ workSession acceptAsIsOf: self ].
+	aKey = #undo ifTrue: [ ^ workSession newUndoOf: self ].
+	aKey = #planAgain ifTrue: [ ^ workSession newPlanAgainOf: self ].
+	aKey = #acceptAsIs ifTrue: [ ^ workSession newAcceptAsIsOf: self ].
 	^ self error: 'no repair ' , aKey printString
 ]
 
@@ -937,16 +888,6 @@ GtLWorkSessionOperation >> repairedOperation [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionOperation >> result [
-	^ result
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionOperation >> result: anObject [
-	result := anObject
-]
-
-{ #category : 'accessing' }
 GtLWorkSessionOperation >> rowSummary [
 	"My summary in the Operations views: with what I repair, or what repaired me (repairText)."
 
@@ -956,33 +897,22 @@ GtLWorkSessionOperation >> rowSummary [
 ]
 
 { #category : 'running' }
-GtLWorkSessionOperation >> runEndActions [
-	"In my process, or in the process of my end when mine was terminated: the processes I still own are stopped unless I ended done, then the core's end actions run."
-
-	self isDone ifFalse: [ self stopOwnedProcesses ].
-	super runEndActions
-]
-
-{ #category : 'running' }
 GtLWorkSessionOperation >> runSteps [
-	"My steps are planned here, in my process, unless a plan was shown first."
+	"My steps were planned before my admission (prepareToSubmit); an operation run without that runs none and fails."
 
+	planner
+		ifNotNil: [ ^ self
+				endWith: #failed
+				reason: 'its steps were not built: it runs only once prepared to submit (prepareToSubmit)' ].
 	self announceChange.
 	cancelRequested
 		ifTrue: [ ^ self endWith: #cancelled reason: 'cancelled before it started' ].
-	[ self buildSteps ]
-		on: Error
-		do: [ :anError | 
-			(self isCancel: anError)
-				ifTrue: [ ^ self endWith: #cancelled reason: anError messageText ].
-			self noteFailure: anError.
-			^ self endWith: #failed reason: (self failureReasonOfError: anError) ].
 	^ super runSteps
 ]
 
 { #category : 'initialization' }
 GtLWorkSessionOperation >> setKindKey: aSymbol workSession: aWorkSession [
-	"My id (my plan's) is the VM session of the workbench image that made me and a random part, so two workbench images in a row never share one; it does not draw from the environment's id generator, which names work sessions. My kind gives my plan its label, journal and capacity (GtLOperationRegistry>>#describe:)."
+	"My id (my plan's) is the next id of the environment (GtLOperationIds>>#next), so it names the lease tenure the plan was made in, and the runner refuses it as stale after a restart or after another image held the lease. My kind gives my plan its label, journal and running limit (GtLOperationRegistry>>#describe:)."
 
 	| aTarget |
 	kindKey := aSymbol.
@@ -991,8 +921,7 @@ GtLWorkSessionOperation >> setKindKey: aSymbol workSession: aWorkSession [
 	self
 		setPlan: (aWorkSession workbench registry
 				describe: (GtLPlan new
-						id: aWorkSession workbench operationVmSession asString , '-'
-								, (UUID new asString36 first: 8);
+						id: aTarget environment ids next;
 						kindKey: aSymbol;
 						label: (self class labelFor: aSymbol);
 						targetId: aTarget id;
@@ -1041,16 +970,6 @@ GtLWorkSessionOperation >> skippedCommitPointReason [
 ]
 
 { #category : 'accessing' }
-GtLWorkSessionOperation >> state [
-	"pending until my process runs me (also once admitted), running, done, failed, cancelled, refused, abandoned (my process was terminated); read back from a journal also interrupted, runningElsewhere or livenessUnknown."
-
-	| aState |
-	aState := super state.
-	(aState = #running and: [ process isNil and: [ readBack not ] ]) ifTrue: [ ^ #pending ].
-	^ aState
-]
-
-{ #category : 'accessing' }
 GtLWorkSessionOperation >> stateOfStep: aPlanStep [
 	"The workbench's states of a step: a step being checked runs, and one that did not run is pending, or cancelled once I was."
 
@@ -1071,24 +990,10 @@ GtLWorkSessionOperation >> steps [
 
 { #category : 'processes' }
 GtLWorkSessionOperation >> stopOwnedProcesses [
-	"TERM, then KILL after the terminate timeout, by identity; an owned process that survives stays owned and is reported in the result."
+	"The core's stop of what I still own at my end (GtLOwnedProcesses>>#stopRemaining); then my work session forgets an image process that ended."
 
-	| anEnvironment |
-	ownedProcesses ifEmpty: [ ^ self ].
-	anEnvironment := workSession environment.
-	ownedProcesses copy
-		do: [ :each | 
-			[ anEnvironment host processes
-				terminate: each asProcessIdentity
-				waiter: anEnvironment waiter
-				timeout: workSession workbench settings terminateTimeout ]
-				on: Error
-				do: [ :anError | self noteRecoveryFailure: anError while: 'could not stop ' , each printString ].
-			(anEnvironment host isAlive: each) ifFalse: [ ownedProcesses remove: each ] ].
-	ownedProcesses
-		ifNotEmpty: [ :theAlive | 
-			result := 'owned processes still alive: '
-					, (', ' join: (theAlive collect: [ :each | each printString ])) ].
+	ownedProcesses processes isEmpty ifTrue: [ ^ self ].
+	super stopOwnedProcesses.
 	workSession ownedProcessesStoppedBy: self
 ]
 
@@ -1114,40 +1019,18 @@ GtLWorkSessionOperation >> summary [
 		into: [ :aSummary :aProblem | aSummary , '; ' , aProblem ]
 ]
 
-{ #category : 'private' }
-GtLWorkSessionOperation >> tell: anEndObserver [
-	"A block that fails is noted, never re-signalled, whichever process tells it: the operation's, the probe's or the caller's."
-
-	[ anEndObserver value: self ]
-		on: Error
-		do: [ :anError | self noteFailedReaction: anError ]
-]
-
-{ #category : 'processes' }
-GtLWorkSessionOperation >> termOwnedProcesses [
-	"Before the core's TERM to the trees of my owned processes, each tree is snapshotted, by identity, and its members are owned: a grandchild that ignores TERM is orphaned when its parent dies, and is still KILLed by identity when I end (stopOwnedProcesses). After an image start my owned processes belong to the earlier VM session and are not signalled."
-
-	| theProcesses |
-	keepsOwnedProcesses == true ifTrue: [ ^ self ].
-	theProcesses := workSession environment host processes.
-	ownedProcesses copy
-		do: [ :each | 
-			[ (theProcesses treeOf: each asProcessIdentity)
-				do: [ :aMember | 
-					(ownedProcesses
-						anySatisfy: [ :anOwned | anOwned asProcessIdentity isSameProcessAs: aMember ])
-						ifFalse: [ ownedProcesses add: aMember ] ] ]
-				on: Error
-				do: [ :anError | 
-					self
-						noteRecoveryFailure: anError
-						while: 'cancel could not read the tree of ' , each printString ] ].
-	super termOwnedProcesses
-]
-
 { #category : 'accessing' }
 GtLWorkSessionOperation >> workSession [
 	^ workSession
+]
+
+{ #category : 'views' }
+GtLWorkSessionOperation >> workSessionAnnouncer [
+	"Where my views hear that my work session changed. A copy that a journal reading keeps while this image runs the live operation has no work session, and its views do not update."
+
+	^ workSession
+		ifNil: [ Announcer new ]
+		ifNotNil: [ :aWorkSession | aWorkSession announcer ]
 ]
 
 { #category : 'accessing' }

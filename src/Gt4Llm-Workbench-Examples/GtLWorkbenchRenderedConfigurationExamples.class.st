@@ -9,7 +9,7 @@ My examples cover:
 - a failed write is the work session's Agent configuration problem until a write succeeds, and only the built-in writer's step counts ({{gtMethod:GtLWorkbenchRenderedConfigurationExamples>>#failedConfigurationWriteIsAWorkSessionProblem}});
 - an image-side strategy in a workbench package that agent images do not load is a problem of the spec.
 
-They run with fakes: a Create in a memory workbench, then the agent image's startup run in process on the session folder ({{gtClass:GtLFakeAgentImageEnvironment}}); {{gtClass:GtLExampleCountingPart}} counts the renders.
+They run with fakes: a Create in a memory workbench, then the agent image's startup in process on the session folder ({{gtClass:GtLFakeAgentImageEnvironment}}); {{gtClass:GtLExampleCountingPart}} counts the renders.
 
 {{gtExample:GtLWorkbenchRenderedConfigurationExamples>>#renderedConfigurationRoundTrips|codeExpanded=false|previewExpanded=true|previewHeight=250}}
 "
@@ -46,7 +46,7 @@ GtLWorkbenchRenderedConfigurationExamples >> aCheckNowWhileAStartRunsLeavesTheRe
 				ifTrue: [ aCheckNow := (aStart stepRuns detect: [ :each | each planStep == aRenderStep ])
 							checkNow ] ]
 		for: aMarker.
-	[ aWorkSession queue submit: aStart gate: [ nil ] ]
+	[ aWorkSession submissions submit: aStart confirmed: nil ]
 		ensure: [ aStart announcer unsubscribe: aMarker ].
 	self assert: aStart isDone description: [ aStart summary ].
 	self assert: aCheckNow isNeeded.
@@ -65,7 +65,7 @@ GtLWorkbenchRenderedConfigurationExamples >> aFailedClientWriterStepIsNotTheWork
 	<gtLRequirement: 'agent-workbench/request-9.18 the problem "Agent configuration" is the failed step of the built-in writer only, never a client writer''s step'>
 	| aWorkSession aStatus |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		step: 'Write the agent configuration (Example client configuration)'
 		state: #failed
@@ -203,8 +203,9 @@ GtLWorkbenchRenderedConfigurationExamples >> failedConfigurationWriteIsAWorkSess
 	aProblem := aWorkSession agentConfigurationProblem.
 	self assert: (aProblem beginsWith: 'Agent configuration: ').
 	self assert: (aProblem includesSubstring: 'not valid JSON').
-	self assert: (aWorkSession rowProblems includes: aProblem).
-	aLaunch := aWorkSession launchAgent: 'Next task'.
+	self assert: (aWorkSession problems notes includes: aProblem).
+	aLaunch := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'Next task').
 	self assert: aLaunch isDone description: [ aLaunch summary ].
 	self
 		assert: ((aLaunch steps detect: [ :each | each label = 'Prepare launch' ]) message
@@ -215,7 +216,7 @@ GtLWorkbenchRenderedConfigurationExamples >> failedConfigurationWriteIsAWorkSess
 	aRun := self startImageOf: aWorkSession failingOn: #().
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession agentConfigurationProblem notNil.
-	aSettings writeJson: Dictionary new.
+	GtLCanonicalJson write: Dictionary new toFile: aSettings file.
 	GtLWorkbenchAgentImageConfigurationExamples new
 		answerRefreshesOf: aWorkSession
 		by: aRun.
@@ -223,7 +224,8 @@ GtLWorkbenchRenderedConfigurationExamples >> failedConfigurationWriteIsAWorkSess
 	self assert: aRefresh isDone description: [ aRefresh summary ].
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession agentConfigurationProblem isNil.
-	aLaunch := aWorkSession launchAgent: 'After the refresh'.
+	aLaunch := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'After the refresh').
 	self assert: aLaunch isDone description: [ aLaunch summary ].
 	self
 		assert: ((aLaunch steps detect: [ :each | each label = 'Prepare launch' ]) message
@@ -235,7 +237,7 @@ GtLWorkbenchRenderedConfigurationExamples >> failedConfigurationWriteIsAWorkSess
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession agentConfigurationProblem notNil.
 	self assert: aWorkSession stopImage isDone.
-	aSettings writeJson: Dictionary new.
+	GtLCanonicalJson write: Dictionary new toFile: aSettings file.
 	self assert: aWorkSession startImage isDone.
 	aWorkSession workbench monitor probe: aWorkSession.
 	self assert: aWorkSession agentConfigurationProblem isNil.
@@ -296,12 +298,14 @@ GtLWorkbenchRenderedConfigurationExamples >> imageSideStrategiesOfTheBaselineAre
 		assert: (GtLWorkbenchPackages packageNames includes: 'Gt4Llm-Workbench-ExampleClient')
 				not.
 	aSpec := GtLWorkbenchExamples new request spec.
-	self assert: (aSpec isWorkbenchPackageAgentImagesDoNotLoad: 'Gt4Llm-Workbench').
 	self
-		assert: (aSpec isWorkbenchPackageAgentImagesDoNotLoad: 'Gt4Llm-Workbench-ExampleClient')
+		assert: (aSpec image isWorkbenchPackageAgentImagesDoNotLoad: 'Gt4Llm-Workbench').
+	self
+		assert: (aSpec image
+				isWorkbenchPackageAgentImagesDoNotLoad: 'Gt4Llm-Workbench-ExampleClient')
 				not.
 	self
-		assert: (aSpec
+		assert: (aSpec image
 				isWorkbenchPackageAgentImagesDoNotLoad: GtLWorkbenchPackages agentImagePackageName)
 				not.
 	self assert: aSpec imageSideStrategyProblems isEmpty.
@@ -450,15 +454,15 @@ GtLWorkbenchRenderedConfigurationExamples >> renderedConfigurationRoundTrips [
 	self
 		assert: (aRendered records collect: [ :each | each at: 'kind' ]) asSet
 		equals: #('file' 'key' 'list') asSet.
-	aJson := (GtLAtomicFile
-			on: aWorkSession directory / GtLRenderedAgentConfiguration fileName) readJson.
+	aJson := GtLCanonicalJson
+			readFile: aWorkSession directory / GtLRenderedAgentConfiguration fileName.
 	self assert: (aJson at: 'formatVersion') equals: 1.
 	self
 		assert: (aJson keys asSet
 				includesAll: #('workSession' 'agentKind' 'renderedAt' 'renderedBy' 'digest' 'contributions')).
 	self
 		assert: (aJson at: 'renderedBy') associations asArray
-		equals: {'codeVersion' -> GtLStartupRun codeVersion}.
+		equals: {'codeVersion' -> GtLAgentImageStartup codeVersion}.
 	aReadBack := GtLRenderedAgentConfiguration fromDictionary: aJson.
 	self assert: aReadBack digest equals: aRendered digest.
 	self assert: aReadBack digest equals: (aJson at: 'digest').
@@ -494,9 +498,7 @@ GtLWorkbenchRenderedConfigurationExamples >> renderedFileHoldsNoSecretValues [
 	<gtLRequirement: 'agent-workbench/request-9.18 agent-workbench/request-6.12 the rendered agent configuration holds no secret: the value of a variable the agent inherits from the workbench image reaches the agent at launch, through the private env file, never agent-configuration.json'>
 	| aWorkbench aRequest aWorkSession aText |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment inheritedEnvironment
-		at: 'DOCS_TOKEN'
-		put: 'token-value-1'.
+	aWorkbench system inheritedEnvironment at: 'DOCS_TOKEN' put: 'token-value-1'.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aRequest inheritAgentEnvironmentVariable: 'DOCS_TOKEN'.
 	self assert: aRequest lastRefusal isNil.
@@ -528,7 +530,7 @@ GtLWorkbenchRenderedConfigurationExamples >> startImageOf: aWorkSession failingO
 GtLWorkbenchRenderedConfigurationExamples >> startupFailedWorkSession [
 	| aWorkSession aStatus |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aStatus := GtLImageStatus readFromDirectory: aWorkSession directory.
+	aStatus := GtLStartupStatus readFromDirectory: aWorkSession directory.
 	aStatus
 		step: 'Start MCP server (mcp)'
 			state: #failed

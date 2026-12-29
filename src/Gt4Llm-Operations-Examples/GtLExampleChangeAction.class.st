@@ -25,13 +25,8 @@ GtLExampleChangeAction class >> name: aString blocker: aLocation [
 
 { #category : 'declaring' }
 GtLExampleChangeAction class >> parameters [
-	^ {GtLParameter named: #name kind: #string.
-		GtLParameter named: #blocker kind: #location}
-]
-
-{ #category : 'running' }
-GtLExampleChangeAction >> compensationIn: aStep [
-	^ GtLExampleUndoChangeAction with: (Dictionary new at: 'name' put: (self at: #name); at: 'blocker' put: (self at: #blocker); yourself)
+	^ {GtLActionParameter named: #name kind: #string.
+		GtLActionParameter named: #blocker kind: #location}
 ]
 
 { #category : 'accessing' }
@@ -40,5 +35,15 @@ GtLExampleChangeAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleChangeAction >> performIn: aStep [
+GtLExampleChangeAction >> performIn: aContext [
+	
+]
+
+{ #category : 'running' }
+GtLExampleChangeAction >> undoActionIn: aContext [
+	^ GtLExampleUndoChangeAction
+		with: (Dictionary new
+				at: 'name' put: (self at: #name);
+				at: 'blocker' put: (self at: #blocker);
+				yourself)
 ]

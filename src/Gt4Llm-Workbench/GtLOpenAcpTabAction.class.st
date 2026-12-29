@@ -3,7 +3,7 @@ I am the step of Open a GT window, in the ACP run mode, that opens the ACP tab o
 
 The tab opens in the agent image's marked world, where the user follows the agent and answers its permission prompts.
 
-{{gtMethod:GtLAcpLaunchMode>>#openTabOf:in:step:}} asks the agent image to open the tab and waits until it is open, a little longer than the image waits for its world (the workbench's agent launch timeout). My message says what happened: the tab opened, it was open already, or there is no live run and so no tab. I fail when the tab does not open in time or the run ends meanwhile. An agent image with an older driver opens no tab, and my message says where to open the ACP session instead.
+{{gtMethod:GtLAcpRunMode>>#openTabOf:in:step:}} asks the agent image to open the tab and waits until it is open, a little longer than the image waits for its world (the workbench's agent launch timeout). My message says what happened: the tab opened, it was open already, or there is no live run and so no tab. I fail when the tab does not open in time or the run ends meanwhile.
 "
 Class {
 	#name : 'GtLOpenAcpTabAction',
@@ -29,12 +29,12 @@ GtLOpenAcpTabAction >> label [
 ]
 
 { #category : 'running' }
-GtLOpenAcpTabAction >> performIn: aStep [
+GtLOpenAcpTabAction >> performIn: aContext [
 	| aWorkSession |
-	aWorkSession := self workSessionIn: aStep.
-	aStep
-		message: ((self launchModeIn: aStep)
-				openTabOf: aWorkSession currentRun
+	aWorkSession := self workSessionIn: aContext.
+	aContext
+		message: ((self runModeIn: aContext)
+				openTabOf: aWorkSession agent currentRun
 				in: aWorkSession
-				step: aStep)
+				step: aContext)
 ]

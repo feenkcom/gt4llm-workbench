@@ -1,5 +1,5 @@
 "
-I am the type of a duration setting: a positive number of seconds when typed and in `settings.json`, a Duration in the image.
+I am the type of a duration setting: a positive number of seconds when typed and in `settings.json`, a Duration in the image. In the file its key ends in Seconds, such as imageStartTimeoutSeconds ({{gtMethod:GtLDurationSettingType>>#jsonKeyFor:}}).
 
 Fractions of a second are kept (0.3); zero, a negative number and a value that rounds to less than a millisecond are refused.
 "

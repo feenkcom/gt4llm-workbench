@@ -30,9 +30,9 @@ GtLCheckDiskSpaceAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLCheckDiskSpaceAction class >> parameters [
-	^ {GtLParameter named: #folder kind: #location.
-		GtLParameter named: #bytes kind: #integer.
-		GtLParameter named: #purpose kind: #string}
+	^ {GtLActionParameter named: #folder kind: #location.
+		GtLActionParameter named: #bytes kind: #integer.
+		GtLActionParameter named: #purpose kind: #string}
 ]
 
 { #category : 'accessing' }
@@ -55,16 +55,16 @@ GtLCheckDiskSpaceAction >> label [
 ]
 
 { #category : 'running' }
-GtLCheckDiskSpaceAction >> performIn: aStep [
+GtLCheckDiskSpaceAction >> performIn: aContext [
 	| aFolder aFreeCount |
-	aFolder := aStep fileAt: (self at: #folder).
-	aFreeCount := aStep host freeBytesAt: aFolder.
+	aFolder := aContext fileAt: (self at: #folder).
+	aFreeCount := aContext host freeBytesAt: aFolder.
 	aFreeCount >= (self at: #bytes)
-		ifFalse: [ ^ aStep
+		ifFalse: [ ^ aContext
 				failWith: (self class
 						problemOf: aFreeCount
 						needed: (self at: #bytes)
 						under: aFolder
 						purpose: (self at: #purpose)) ].
-	aStep message: (aFreeCount / 1073741824) rounded printString , ' GB free'
+	aContext message: (aFreeCount / 1073741824) rounded printString , ' GB free'
 ]

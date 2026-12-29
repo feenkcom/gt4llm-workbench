@@ -1,5 +1,5 @@
 "
-I test child operations: a parent operation that runs a plan on another target as its child ({{gtClass:GtLRunChildAction}}).
+I test child operations: a parent operation that runs a plan on another target as its child ({{gtClass:GtLExampleRunChildAction}}).
 
 They cover:
 - a cancel or a terminate of the parent reaches its running child, and a cancelled parent ends after its child, cancelled, not failed ({{gtMethod:GtLOperationChildrenExamples>>#cancellingAParentCancelsItsRunningChild}})
@@ -47,14 +47,18 @@ GtLOperationChildrenExamples >> aChildRolledBackLeavesItsParent [
 			millisecondsToRun: [ aParent := anEnvironment runner
 						submit: (self
 								planOn: aWorkbench
-								with: {GtLRunChildAction
+								with: {GtLExampleRunChildAction
 											kind: 'example'
 											target: 'installation:gt-1'
-											request: (Dictionary new at: 'settings' put: #(#('a' 'v0' 'v1')); yourself)}) ].
+											request: (Dictionary new
+													at: 'settings' put: #(#('a' 'v0' 'v1'));
+													yourself)}) ].
 	self assert: aParent isEnded.
 	self assert: aParent childOperations isEmpty.
 	self assert: aWaited < 5000.
-	self deny: (aParent problems anySatisfy: [ :each | each includesSubstring: 'before its children' ]).
+	self
+		deny: (aParent problems
+				anySatisfy: [ :each | each includesSubstring: 'before its children' ]).
 	^ aParent
 ]
 
@@ -74,7 +78,7 @@ GtLOperationChildrenExamples >> aParentCancelledBeforeItsChildEndedEndsCancelled
 								label: 'Run example on installation:gt-1'
 								do: [ :aStep | 
 									aStep operation cancel.
-									(GtLRunChildAction
+									(GtLExampleRunChildAction
 										kind: 'example'
 										target: 'installation:gt-1'
 										request: (Dictionary new
@@ -90,23 +94,30 @@ GtLOperationChildrenExamples >> aParentWaitsForItsChildAtMostTheTimeoutItsPlanNa
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-17 a parent waits for its child at most the timeout its plan names'>
 	| anEnvironment aWorkbench anAction aParent aChild |
-	anEnvironment := self environment beForking; yourself.
+	anEnvironment := self environment
+			scheduler: GtLForkingScheduler new;
+			yourself.
 	aWorkbench := self workbenchTargetIn: anEnvironment.
 	self installation: 'gt-1' in: anEnvironment.
-	anAction := GtLRunChildAction
+	anAction := GtLExampleRunChildAction
 			kind: 'example'
 			target: 'installation:gt-1'
-			request: (Dictionary new at: 'gate' put: 'never-opened-child-gate'; yourself).
+			request: (Dictionary new
+					at: 'gate' put: 'never-opened-child-gate';
+					yourself).
 	self assert: anAction timeout equals: 1 hour.
 	anAction at: #timeoutSeconds put: 1.
 	self assert: anAction timeout equals: 1 second.
-	aParent := anEnvironment runner submit: (self planOn: aWorkbench with: {anAction}).
-	self waitUntilToldEnded: aParent.
+	aParent := anEnvironment runner
+			submit: (self planOn: aWorkbench with: {anAction}).
+	self waitForTheEndOf: aParent.
 	aChild := aParent childOperations first.
-	self waitUntilToldEnded: aChild.
+	self waitForTheEndOf: aChild.
 	self assert: aParent state equals: #failed.
 	self assert: aChild state equals: #cancelled.
-	self assert: aParent stepRuns first message equals: 'example (' , aChild id , ') did not end within 1 s: it is cancelled'.
+	self
+		assert: aParent stepRuns first message
+		equals: 'example (' , aChild id , ') did not end within 1 s: it is cancelled'.
 	^ aParent
 ]
 
@@ -140,7 +151,7 @@ GtLOperationChildrenExamples >> anOperationShowsItsOwnedProcessesApartFromItsChi
 	aParent := anEnvironment runner
 			submit: (self
 					planOn: aWorkbench
-					with: {GtLRunChildAction
+					with: {GtLExampleRunChildAction
 								kind: 'example'
 								target: 'installation:gt-1'
 								request: (Dictionary new
@@ -148,14 +159,14 @@ GtLOperationChildrenExamples >> anOperationShowsItsOwnedProcessesApartFromItsChi
 										yourself)}).
 	self
 		waitUntil: [ aParent childOperations notEmpty
-				and: [ aParent childOperations first ownedProcesses notEmpty ] ].
+				and: [ aParent childOperations first ownedProcesses processes notEmpty ] ].
 	aChild := aParent childOperations first.
-	aProcess := aChild ownedProcesses first.
+	aProcess := aChild ownedProcesses processes first.
 	[ self
 		assert: (aParent gtChildrenFor: GtPhlowEmptyView new) itemsProviderComputation value
 				asArray
 		equals: {aChild}.
-	self deny: (aParent ownedProcesses includes: aProcess).
+	self deny: (aParent ownedProcesses processes includes: aProcess).
 	self
 		assert: (aChild gtOwnedProcessesFor: GtPhlowEmptyView new) itemsProviderComputation
 				value asArray
@@ -173,18 +184,24 @@ GtLOperationChildrenExamples >> cancellingAParentCancelsItsRunningChild [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.4 cancelling a parent cancels its running child'>
 	| anEnvironment aWorkbench aParent aChild |
-	anEnvironment := self environment beForking; yourself.
+	anEnvironment := self environment
+			scheduler: GtLForkingScheduler new;
+			yourself.
 	anEnvironment register: GtLExamplePlanner new.
 	aWorkbench := self workbenchTargetIn: anEnvironment.
 	self installation: 'gt-1' in: anEnvironment.
 	aParent := anEnvironment runner
 			submit: (self
 					planOn: aWorkbench
-					with: {GtLRunChildAction
-							kind: 'example'
-							target: 'installation:gt-1'
-							request: (Dictionary new at: 'gate' put: 'never-opened-child-gate'; yourself)}).
-	self waitUntil: [ aParent childOperations notEmpty and: [ aParent childOperations first state = #running ] ].
+					with: {GtLExampleRunChildAction
+								kind: 'example'
+								target: 'installation:gt-1'
+								request: (Dictionary new
+										at: 'gate' put: 'never-opened-child-gate';
+										yourself)}).
+	self
+		waitUntil: [ aParent childOperations notEmpty
+				and: [ aParent childOperations first state = #running ] ].
 	aChild := aParent childOperations first.
 	aParent cancel.
 	self waitUntil: [ aParent isEnded and: [ aChild isEnded ] ].

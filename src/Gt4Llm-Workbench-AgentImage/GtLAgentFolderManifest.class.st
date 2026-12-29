@@ -3,7 +3,7 @@ I am one manifest file of an agent folder, read once and saved only over the fil
 
 An agent folder has two: the workbench's .gtl-workbench.json ({{gtMethod:GtLAgentFolder>>#workbenchManifest}}) and the agent image's .gtl-image-configuration.json ({{gtMethod:GtLAgentFolder>>#imageManifest}}). I hold the file's dictionary, with one section per record ({{gtMethod:GtLAgentFolderManifest>>#sectionAt:}}); the records change it and the folder saves it.
 
-{{gtMethod:GtLAgentFolderManifest>>#save}} and {{gtMethod:GtLAgentFolderManifest>>#delete}} refuse a file that changed on disk since I read it, by the digest of what I read, so that two writers never lose each other's changes: read it again first ({{gtMethod:GtLAgentFolderManifest>>#forget}}). A file of a newer format that does not say it is compatible is read only ({{gtMethod:GtLAgentFolderManifest>>#readOnlyProblem}}); one of an older format is copied to my backup file before it is written in the current format ({{gtClass:GtLJsonFile}}).
+{{gtMethod:GtLAgentFolderManifest>>#save}} and {{gtMethod:GtLAgentFolderManifest>>#delete}} refuse a file that changed on disk since I read it, by the digest of what I read, so that two writers never lose each other's changes: read it again first ({{gtMethod:GtLAgentFolderManifest>>#forget}}). A file of a newer format is read only ({{gtMethod:GtLAgentFolderManifest>>#readOnlyProblem}}, {{gtClass:GtLJsonFile}}).
 "
 Class {
 	#name : 'GtLAgentFolderManifest',
@@ -12,7 +12,6 @@ Class {
 		'file',
 		'format',
 		'sections',
-		'backupFile',
 		'dictionary',
 		'digest',
 		'jsonFile'
@@ -28,11 +27,6 @@ GtLAgentFolderManifest class >> file: aFile format: aFileFormat sections: theKey
 		setFile: aFile
 		format: aFileFormat
 		sections: theKeys
-]
-
-{ #category : 'accessing' }
-GtLAgentFolderManifest >> backupFile: aFile [
-	backupFile := aFile
 ]
 
 { #category : 'writing' }
@@ -61,7 +55,7 @@ GtLAgentFolderManifest >> dictionary [
 { #category : 'reading' }
 GtLAgentFolderManifest >> digestOnDisk [
 	^ file exists
-		ifTrue: [ GtLAtomicFile digestOf: file contents ]
+		ifTrue: [ GtLCanonicalJson digestOfText: file contents ]
 		ifFalse: [ nil ]
 ]
 
@@ -121,7 +115,7 @@ GtLAgentFolderManifest >> printOn: aStream [
 
 { #category : 'reading' }
 GtLAgentFolderManifest >> readOnlyProblem [
-	"Why nothing may act on my file, or nil: it is of a newer format that does not say this one is compatible (GtLFormatReading>>isReadOnly), so what its records say is another writer's."
+	"Why nothing may act on my file, or nil: it is of a newer format (GtLFormatReading>>isReadOnly), so what its records say is another writer's."
 
 	self exists ifFalse: [ ^ nil ].
 	self dictionary.
@@ -130,10 +124,9 @@ GtLAgentFolderManifest >> readOnlyProblem [
 
 { #category : 'writing' }
 GtLAgentFolderManifest >> save [
-	"Never over a file another writer saved since I read it, nor over one of a newer format (GtLJsonFile); one of an older format is copied to the backup file first."
+	"Never over a file another writer saved since I read it, nor over one of a newer format (GtLJsonFile)."
 
 	self ensureUnchangedOnDisk.
-	backupFile ifNotNil: [ :aFile | self jsonFile backupFile: aFile ].
 	self jsonFile write: dictionary.
 	dictionary := self jsonFile reading dictionary.
 	digest := self digestOnDisk

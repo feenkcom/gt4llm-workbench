@@ -105,6 +105,27 @@ GtLCommand >> executable: aString [
 	executable := aString
 ]
 
+{ #category : 'views' }
+GtLCommand >> gtCommandFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Command';
+		priority: 5;
+		question: 'Which program does this command run, with which arguments, in which folder and environment, and where does its output go?';
+		items: [ {'Program' -> executable.
+				'Arguments' -> arguments.
+				'Folder' -> workingDirectory.
+				'Environment' -> environment.
+				'Removed variables' -> removedVariables.
+				'Log file' -> logFile.
+				'Command line' -> self commandString} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 140;
+		column: 'Value' text: [ :each | self viewTextOf: each value ];
+		send: [ :each | each value ]
+]
+
 { #category : 'accessing' }
 GtLCommand >> logFile [
 	^ logFile
@@ -128,6 +149,21 @@ GtLCommand >> removedVariables [
 { #category : 'accessing' }
 GtLCommand >> removedVariables: aCollection [
 	removedVariables := aCollection
+]
+
+{ #category : 'views' }
+GtLCommand >> viewTextOf: anObject [
+	"A value of my Command view as a person reads it: a list by its words, a dictionary as name=value pairs."
+
+	anObject ifNil: [ ^ '' ].
+	anObject isString ifTrue: [ ^ anObject ].
+	anObject isDictionary
+		ifTrue: [ ^ ' '
+				join: (anObject associations
+						collect: [ :each | each key asString , '=' , each value asString ]) ].
+	anObject isCollection
+		ifTrue: [ ^ ' ' join: (anObject collect: [ :each | each asString ]) ].
+	^ anObject printString
 ]
 
 { #category : 'accessing' }

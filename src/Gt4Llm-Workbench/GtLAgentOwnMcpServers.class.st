@@ -1,7 +1,7 @@
 "
 I am the MCP servers an agent would load from its own configuration, as one read found them.
 
-For Codex the plan reads me before every launch ({{gtClass:GtLReadOwnMcpServersAction}}) and the run records me ({{gtMethod:GtLAgentRun>>#ownMcpServers}}); for Claude Code and Codex the MCP servers view of the work session reads me again when asked ({{gtMethod:GtLWorkSession>>#readOwnMcpServersAgain}}). {{gtMethod:GtLAgentOwnMcpServers>>#readBy}} says how I was read: the command that listed the servers, or the configuration files read instead, with a note why.
+For Codex the plan reads me before every launch ({{gtClass:GtLReadOwnMcpServersAction}}) and the run records me ({{gtMethod:GtLRunMcpServers>>#ownServers}}); for Claude Code and Codex the MCP servers view of the work session reads me again when asked ({{gtMethod:GtLWorkSessionAgent>>#readOwnMcpServersAgain}}). {{gtMethod:GtLAgentOwnMcpServers>>#readBy}} says how I was read: the command that listed the servers, or the configuration files read instead, with a note why.
 
 I give:
 - what turns my enabled servers, except the run's own, off for one Codex run: a -c mcp_servers={...} table in a terminal ({{gtMethod:GtLAgentOwnMcpServers>>#codexTurnOffTableExcept:}}), CODEX_CONFIG merged over an inherited one through ACP ({{gtMethod:GtLAgentOwnMcpServers>>#codexConfigJsonOver:except:}});
@@ -59,16 +59,17 @@ GtLAgentOwnMcpServers >> codexConfigJsonOver: aJsonStringOrNil except: theGivenN
 	| aConfig theTable |
 	aConfig := aJsonStringOrNil isEmptyOrNil
 			ifTrue: [ OrderedDictionary new ]
-			ifFalse: [ [ (STONJSON fromString: aJsonStringOrNil) ifNil: [ OrderedDictionary new ] ]
+			ifFalse: [ [ (GtLCanonicalJson read: aJsonStringOrNil) ifNil: [ OrderedDictionary new ] ]
 					on: Error
 					do: [ :anError | anError return: OrderedDictionary new ] ].
 	aConfig isDictionary ifFalse: [ aConfig := OrderedDictionary new ].
-	theTable := (aConfig at: 'mcp_servers' ifAbsent: [ nil ]) ifNil: [ OrderedDictionary new ].
+	theTable := (aConfig at: 'mcp_servers' ifAbsent: [ nil ])
+			ifNil: [ OrderedDictionary new ].
 	theTable isDictionary ifFalse: [ theTable := OrderedDictionary new ].
 	(self codexTurnOffTableExcept: theGivenNames)
 		keysAndValuesDo: [ :aName :anEntry | theTable at: aName put: anEntry ].
 	aConfig at: 'mcp_servers' put: theTable.
-	^ STONJSON toString: aConfig
+	^ GtLCanonicalJson lineOf: aConfig
 ]
 
 { #category : 'turning off' }
@@ -87,6 +88,25 @@ GtLAgentOwnMcpServers >> collisionsWith: theGivenNames [
 	"My servers that have the name of one of the run's servers: they cannot be turned off without turning off the run's own (through ACP the adapter drops the requested server for them, in a terminal the tables merge)."
 
 	^ servers select: [ :each | theGivenNames includes: each name ]
+]
+
+{ #category : 'views' }
+GtLAgentOwnMcpServers >> gtServersFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Servers';
+		priority: 5;
+		question: 'Which MCP servers would the agent load from its own configuration, how does each run, and where was it read from?';
+		items: [ servers asArray ];
+		column: 'Server' text: [ :each | each name ];
+		column: 'Transport'
+			text: [ :each | each transport ]
+			width: 80;
+		column: 'Where' text: [ :each | each where ];
+		column: 'Enabled'
+			text: [ :each | each isEnabled ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
+			width: 60;
+		column: 'From' text: [ :each | each source ]
 ]
 
 { #category : 'testing' }

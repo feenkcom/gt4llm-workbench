@@ -1,7 +1,7 @@
 "
 I am one option of a permission request ({{gtClass:GtLPendingPermission}}) as ACP gives it: an id, a name and a kind (allow_once, allow_always, reject_once or reject_always).
 
-The Permissions page shows me as a button with my name; my id is what the answer sends back ({{gtMethod:GtLPendingPermission>>#answerWith:}}).
+The Requests page shows me as a button with my name; my id is what the answer sends back ({{gtMethod:GtLPendingPermission>>#answerWith:}}).
 "
 Class {
 	#name : 'GtLPermissionOption',

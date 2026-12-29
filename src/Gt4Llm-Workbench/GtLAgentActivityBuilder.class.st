@@ -1,24 +1,19 @@
 "
-I build a {{gtClass:GtLAgentActivity}} from the entries that gt4llm's session reading layer decodes from a transcript, one batch at a time ({{gtMethod:GtLAgentActivityBuilder>>#applyBatch:}}).
+I build a {{gtClass:GtLAgentActivity}} from the entries that gt4llm's session reading layer decodes from a transcript, one batch at a time ({{gtMethod:GtLAgentActivityBuilder>>#applyBatch:}}); a {{gtClass:GtLTranscript}} makes me.
 
-I am the one place where entries become turns, texts, tool calls and tokens. This keeps the activity agent-neutral and keeps each agent's format in gt4llm's decoders ({{gtClass:GtLSessionDecoder}}). Each entry visits me (one visit method per kind of entry), and I call the activity's own messages. A batch that is read again from the start resets the activity. A {{gtClass:GtLTranscript}} makes me for the format name of its entry reader, #claudeCode or #codex.
+I am the one place where entries become turns, texts, tool calls and tokens, so the activity stays agent-neutral and each agent's format stays in its gt4llm decoder ({{gtClass:GtLSessionDecoder}}). Each entry visits me and I call the activity's own messages; a batch read again from the start resets the activity. Another agent fits when its decoder answers the same kinds of entries, because my rules follow what an entry says, not its format:
+- a prompt starts its own turn, also one queued while the agent worked; a slash command the agent runs without the model is no turn;
+- a turn end (Claude Code's turn_duration, Codex's task_complete) ends the turn, and says that the agent stopped working only when the transcript also says when it works (a turn start, as Codex's); an interrupt marks the turn interrupted;
+- a tool result ends the call it holds (Codex), else the call with its id in the last turn (Claude Code); a task notification gives a background call its final result and ends it, also in an earlier turn;
+- what a subagent did stays out of the main turns, tokens and context, as Claude Code counts them; the Agent call gets what Claude Code reports of its subagent ({{gtClass:GtLSubagentUsage}}).
 
-A third format fits when its gt4llm decoder answers the same kinds of entries. Only two of my rules differ by format (a Codex tool result ends its own call, and a Codex turn end says the agent stopped working); any format other than #codex follows Claude Code's there, so a format with other rules needs its branch here.
-
-My rules:
-- A prompt starts its own turn, also one queued while the agent was working. A slash command that the agent runs itself, without the model, is no turn.
-- Claude Code's turn_duration and Codex's task_complete end a turn. An interrupt marks the turn interrupted.
-- A tool result ends its call: in Claude Code the call with that id in the last turn, in Codex its own call. A task notification gives a background call its final result and ends it, also when the call is in an earlier turn.
-- What a sub-agent did stays out of the main turns, tokens and context, as Claude Code counts them. An Agent call's result or task notification gives the call what Claude Code reports of its sub-agent ({{gtClass:GtLSubagentUsage}}).
-
-I keep the record that each turn, text and tool call came from ({{gtMethod:GtLAgentActivityBuilder>>#branchRecords}}), so the transcript can tell which of them a rewind or a retry left off the latest branch. A record holds no content, so no prompt or pasted image is kept for it.
+I keep the record that each turn, text and tool call came from ({{gtMethod:GtLAgentActivityBuilder>>#branchRecords}}), so the transcript can tell what a rewind or a retry left off the latest branch. A record holds no content, so no prompt or pasted image is kept for it.
 "
 Class {
 	#name : 'GtLAgentActivityBuilder',
 	#superclass : 'Object',
 	#instVars : [
 		'activity',
-		'format',
 		'callsByUse',
 		'notedRecord',
 		'callsById',
@@ -32,8 +27,8 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLAgentActivityBuilder class >> on: anActivity format: aSymbol [
-	^ self new setActivity: anActivity format: aSymbol
+GtLAgentActivityBuilder class >> on: anActivity [
+	^ self new setActivity: anActivity
 ]
 
 { #category : 'accessing' }
@@ -72,13 +67,6 @@ GtLAgentActivityBuilder >> branchRecords [
 	^ recordsByObject
 ]
 
-{ #category : 'accessing' }
-GtLAgentActivityBuilder >> format [
-	"The format of the entries I apply: #claudeCode or #codex (the entry reader's formatName)."
-
-	^ format
-]
-
 { #category : 'branches' }
 GtLAgentActivityBuilder >> lastRecordOffset [
 	"Where the line of the last record I applied starts in the file, or nil: the latest branch is found over the records up to it, the ones my activity holds."
@@ -106,15 +94,14 @@ GtLAgentActivityBuilder >> resetState [
 ]
 
 { #category : 'initialization' }
-GtLAgentActivityBuilder >> setActivity: anActivity format: aSymbol [
+GtLAgentActivityBuilder >> setActivity: anActivity [
 	activity := anActivity.
-	format := aSymbol.
 	self resetState
 ]
 
 { #category : 'accessing' }
 GtLAgentActivityBuilder >> transcript: aTranscript [
-	"The transcript I fill the activity of: the tool calls I make reach the content of their sub-agent through it."
+	"The transcript I fill the activity of: the tool calls I make reach the content of their subagent through it."
 
 	transcript := aTranscript
 ]
@@ -166,7 +153,7 @@ GtLAgentActivityBuilder >> visitPrompt: anEntry [
 
 { #category : 'visiting' }
 GtLAgentActivityBuilder >> visitSubagentLink: anEntry [
-	"The result of an Agent or Task call run in the foreground says what Claude Code reports of its sub-agent: its tool uses, tokens and duration. A result whose tokens are no number says nothing."
+	"The result of an Agent or Task call run in the foreground says what Claude Code reports of its subagent: its tool uses, tokens and duration. A result whose tokens are no number says nothing."
 
 	anEntry isSubagentContent ifTrue: [ ^ self ].
 	anEntry totalTokens isNumber ifFalse: [ ^ self ].
@@ -181,7 +168,7 @@ GtLAgentActivityBuilder >> visitSubagentLink: anEntry [
 
 { #category : 'visiting' }
 GtLAgentActivityBuilder >> visitTaskNotification: anEntry [
-	"A background task stopped: its call (an Agent run in the background, a background command) gets the final result and ends then, and a sub-agent's call what Claude Code reports of it, when its tokens are a number; the call may be in an earlier turn."
+	"A background task stopped: its call (an Agent run in the background, a background command) gets the final result and ends then, and a subagent's call what Claude Code reports of it, when its tokens are a number; the call may be in an earlier turn."
 
 	(anEntry isSubagentContent or: [ anEntry isFinal not ]) ifTrue: [ ^ self ].
 	(callsById at: anEntry toolUseId ifAbsent: [ nil ])
@@ -209,10 +196,13 @@ GtLAgentActivityBuilder >> visitTitle: anEntry [
 
 { #category : 'visiting' }
 GtLAgentActivityBuilder >> visitToolResult: anEntry [
+	"A result that holds its tool use (Codex's) ends the call made for that use; else the call with its tool use id."
+
 	anEntry isSubagentContent ifTrue: [ ^ self ].
-	format = #codex
-		ifTrue: [ ^ callsByUse
-				at: anEntry toolUse
+	anEntry toolUse
+		ifNotNil: [ :aToolUse | 
+			^ callsByUse
+				at: aToolUse
 				ifPresent: [ :aCall | 
 					activity
 						endToolCall: aCall
@@ -247,10 +237,12 @@ GtLAgentActivityBuilder >> visitToolUse: anEntry [
 
 { #category : 'visiting' }
 GtLAgentActivityBuilder >> visitTurnEnd: anEntry [
+	"Work stops with the turn when the transcript says when work goes on (Codex's turn starts); else whether the agent works stays unknown (nil)."
+
 	anEntry reason = #interrupted
 		ifTrue: [ activity noteTurnInterrupted ]
 		ifFalse: [ activity noteTurnEnded ].
-	format = #codex ifTrue: [ activity noteWorking: false ]
+	activity isWorking ifNotNil: [ activity noteWorking: false ]
 ]
 
 { #category : 'visiting' }

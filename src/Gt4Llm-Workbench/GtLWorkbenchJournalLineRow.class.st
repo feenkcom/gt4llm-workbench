@@ -52,7 +52,7 @@ GtLWorkbenchJournalLineRow class >> plansIn: theLines [
 
 { #category : 'printing' }
 GtLWorkbenchJournalLineRow class >> stepsIn: aPlanRecordOrNil [
-	"The step records of a plan record, or none when they are of another type."
+	"The step traces of a plan record, or none when they are of another type."
 
 	| theSteps |
 	aPlanRecordOrNil isDictionary ifFalse: [ ^ #() ].
@@ -102,16 +102,16 @@ GtLWorkbenchJournalLineRow class >> whatOfEvent: anEvent data: aData step: aStep
 	anEvent = 'stepEnded'
 		ifTrue: [ ^ aStepLabel , ': ' , (aText value: 'state') , (self inWords: (aData at: 'message' ifAbsent: [ nil ]) after: ' (' before: ')') ].
 	anEvent = 'committed' ifTrue: [ ^ aStepLabel , ': committed' ].
-	anEvent = 'compensationRecorded' ifTrue: [ ^ aStepLabel , ': its undo is ' , (aText value: 'label') ].
-	anEvent = 'compensationStarted' ifTrue: [ ^ 'undo started: ' , (aText value: 'label') ].
-	anEvent = 'compensated' ifTrue: [ ^ 'undo ' , (aText value: 'state') , ': ' , (aText value: 'label') ].
+	anEvent = 'undoRecorded' ifTrue: [ ^ aStepLabel , ': its undo is ' , (aText value: 'label') ].
+	anEvent = 'undoStarted' ifTrue: [ ^ 'undo started: ' , (aText value: 'label') ].
+	anEvent = 'undoEnded' ifTrue: [ ^ 'undo ' , (aText value: 'state') , ': ' , (aText value: 'label') ].
 	anEvent = 'cancelRequested' ifTrue: [ ^ 'cancel asked for' ].
 	^ anEvent
 ]
 
 { #category : 'printing' }
 GtLWorkbenchJournalLineRow class >> whatOfOther: anEvent data: aData [
-	"A line of no operation: a change of state no operation made, the baseline, the lease, the head of a generation, or an image that ended by itself (its summary)."
+	"A line of no operation: a change of state no operation made, the baseline, the lease, or an image that ended by itself (its summary)."
 
 	| aText |
 	aText := [ :aKey | 
@@ -138,12 +138,6 @@ GtLWorkbenchJournalLineRow class >> whatOfOther: anEvent data: aData [
 						inWords: (aData at: 'previousVmSession' ifAbsent: [ nil ])
 						after: ', taken over from VM session '
 						before: '') ].
-	anEvent = 'epochsCarried'
-		ifTrue: [ ^ 'a rotation carried the epochs of '
-				, (self
-						count: ((aData at: 'epochs' ifAbsent: [ nil ])
-								in: [ :theEpochs | theEpochs isDictionary ifTrue: [ theEpochs size ] ifFalse: [ 0 ] ])
-						of: 'target') ].
 	^ ((aData at: 'summary' ifAbsent: [ nil ]) ifNil: [ anEvent ]) asString
 ]
 

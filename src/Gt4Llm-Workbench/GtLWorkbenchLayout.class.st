@@ -1,7 +1,7 @@
 "
 I name the folders and files of a workbench under its root, so that the structure of the root is defined in one place.
 
-Under the root: `sessions/` (one folder per work session, with its `session.json`), `creating/`, `agents/`, `downloads/`, `exports/`, `registry/`, `measurements/`, `logs/`, `backups/` and `trash/`, and the files `settings.json`, `lease.lock`, `categories.json` and `journal.jsonl`. The workbench agent's folder is outside the root ({{gtMethod:GtLWorkbenchLayout>>#workbenchAgentFolder}}).
+Under the root: `sessions/` (one folder per work session, with its `session.json`), `creating/`, `agents/`, `downloads/`, `exports/`, `registry/`, `measurements/`, `logs/` and `trash/`, and the files `settings.json`, `lease.lock`, `categories.json` and `journal.jsonl`. The workbench agent's folder is outside the root ({{gtMethod:GtLWorkbenchLayout>>#workbenchAgentFolder}}).
 
 {{gtMethod:GtLWorkbenchLayout class>>#current}} is the layout of the code: the class-side method with the highest `<gtLWorkbenchLayout: n>`, whose default root is `~/gt/workbench`; a client package adds one with a higher n. The image's workbench may still be on another root ({{gtClass:GtLWorkbenchRootChoice}}), with the same names ({{gtMethod:GtLWorkbenchLayout>>#withRoot:}}). Paths kept in records resolve on the file system of my root ({{gtMethod:GtLWorkbenchLayout>>#fileAt:}}), so a workbench on a memory file system never touches the disk.
 "
@@ -41,13 +41,6 @@ GtLWorkbenchLayout class >> root: aDirectory [
 { #category : 'accessing' }
 GtLWorkbenchLayout >> agentsDirectory [
 	^ root / 'agents'
-]
-
-{ #category : 'accessing' }
-GtLWorkbenchLayout >> backupsDirectory [
-	"Where the workbench keeps copies of its own files before it changes their format (backups/format-migration-<stamp>)."
-
-	^ root / 'backups'
 ]
 
 { #category : 'accessing' }
@@ -102,6 +95,37 @@ GtLWorkbenchLayout >> folderLike: aFileReference for: aNameForm [
 	^ aFileReference parent children
 		detect: [ :each | (aNameForm folderNameFormOf: each basename) = aForm ]
 		ifNone: [ nil ]
+]
+
+{ #category : 'views' }
+GtLWorkbenchLayout >> gtFoldersFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Folders';
+		priority: 5;
+		question: 'Which folders and files under this workbench root make it up, and which of them exist yet?';
+		items: [ {'root' -> root.
+				'work sessions' -> self sessionsDirectory.
+				'being created' -> self creatingDirectory.
+				'trash' -> self trashDirectory.
+				'logs' -> self logsDirectory.
+				'registry (hook records)' -> self registryDirectory.
+				'downloads' -> self downloadsDirectory.
+				'exports (agent image code)' -> self exportsDirectory.
+				'agent folders' -> self agentsDirectory.
+				'measurements' -> self measurementsDirectory.
+				'settings' -> self settingsFile.
+				'workbench journal' -> self journalFile.
+				'lease' -> self leaseFile.
+				'categories' -> self categoriesFile} ];
+		column: 'Part'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Path' text: [ :each | each value fullName ];
+		column: 'Exists'
+			text: [ :each | each value exists ifTrue: [ 'yes' ] ifFalse: [ 'no' ] ]
+			width: 60;
+		send: [ :each | each value ]
 ]
 
 { #category : 'testing' }

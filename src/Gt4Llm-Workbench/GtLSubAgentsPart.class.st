@@ -1,7 +1,7 @@
 "
-I am sub-agent definitions copied into an agent folder.
+I am subagent definitions copied into an agent folder.
 
-They are .md files, or a folder of them, copied into the sub-agents folder the agent kind reads (.claude/agents for Claude Code).
+They are .md files, or a folder of them, copied into the subagents folder the agent kind reads (.claude/agents for Claude Code).
 
 Codex has no such folder: it gets nothing, and the New session form says so in a note.
 "
@@ -20,7 +20,7 @@ GtLSubAgentsPart class >> jsonType [
 
 { #category : 'accessing' }
 GtLSubAgentsPart >> kindLabel [
-	^ 'Sub-agents'
+	^ 'Subagents'
 ]
 
 { #category : 'accessing' }

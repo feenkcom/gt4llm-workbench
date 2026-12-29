@@ -1,7 +1,7 @@
 "
 I am the agent kind of Codex (the codex CLI).
 
-Codex reads AGENTS.md, with the rules as its sections, and skills in .agents/skills. In a folder it trusts, which only a Terminal launch makes, it also reads .codex/config.toml, which I write before each Terminal launch from my settings and my MCP delivery ({{gtMethod:GtLCodexAgentKind>>#prepareAgentFolderFor:in:}}), and .codex/hooks.json when the settings ask for the workbench's hooks. Besides my settings ({{gtClass:GtLCodexSettings}}) I hold my sign-in type ({{gtClass:GtLCodexSetup}}), which names the Codex home (its login, config.toml and rollouts, Codex's transcripts), and my MCP delivery.
+Codex reads AGENTS.md, with the rules as its sections, and skills in .agents/skills. In a folder it trusts, which only a Terminal or detached launch makes ({{gtMethod:GtLAgentRunMode>>#trustsTheAgentFolder}}), it also reads .codex/config.toml, which I write before each such launch from my settings and my MCP delivery ({{gtMethod:GtLCodexAgentKind>>#prepareAgentFolderFor:in:}}), and .codex/hooks.json when the settings ask for the workbench's hooks. Besides my settings ({{gtClass:GtLCodexSettings}}) I hold my sign-in type ({{gtClass:GtLCodexSetup}}), which names the Codex home (its login, config.toml and rollouts, Codex's transcripts), and my MCP delivery.
 
 Before each launch the plan reads Codex's own MCP servers ({{gtMethod:GtLCodexAgentKind>>#ownMcpServersFor:in:}}); my default delivery turns them off for the run, and one named like a server of the work session is refused before anything starts.
 
@@ -68,7 +68,7 @@ GtLCodexAgentKind class >> setupTypesNoun [
 
 { #category : 'setup types' }
 GtLCodexAgentKind class >> setupTypesSettingKey [
-	^ #codexSignInTypes
+	^ #codexSetupTypes
 ]
 
 { #category : 'trust' }
@@ -210,7 +210,7 @@ GtLCodexAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkS
 		prompt: (aPrompt isEmptyOrNil
 				ifTrue: [ nil ]
 				ifFalse: [ aWorkSession promptFileOf: aRun ])
-		shell: aWorkSession environment host shell
+		shell: aWorkSession system host shell
 		turningOff: (self turnOffArgumentFor: aRun)
 ]
 
@@ -235,6 +235,11 @@ GtLCodexAgentKind >> continuableConversationsFor: aRequest [
 	^ aRequest workbench
 		continuableConversationsAt: aHome fullName
 		ifAbsentPut: [ GtLCodexHomeConversations workbench: aRequest workbench codexHome: aHome ]
+]
+
+{ #category : 'acp' }
+GtLCodexAgentKind >> continuesAcpSessionsByResume [
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -295,9 +300,7 @@ GtLCodexAgentKind >> executableNotesIn: aWorkbench [
 
 	| aPath |
 	(self executable includes: $/) ifTrue: [ ^ #() ].
-	aPath := aWorkbench environment inheritedEnvironment
-			at: 'PATH'
-			ifAbsent: [ ^ #() ].
+	aPath := aWorkbench system inheritedEnvironment at: 'PATH' ifAbsent: [ ^ #() ].
 	((aPath substrings: ':')
 		anySatisfy: [ :each | (aWorkbench layout fileAt: each , '/' , self executable) exists ])
 		ifTrue: [ ^ #() ].
@@ -361,8 +364,8 @@ GtLCodexAgentKind >> hooksFileTextFor: aShell [
 												put: (aShell registryHookCommandFromEnvironmentFor: anEvent asLowercase);
 											yourself};
 							yourself} ].
-	^ ((NeoJSONWriter
-		toStringPretty: (OrderedDictionary new
+	^ ((GtLCanonicalJson
+		textOf: (OrderedDictionary new
 				at: 'hooks' put: theHooks;
 				yourself)) , String lf) withUnixLineEndings
 ]
@@ -420,19 +423,20 @@ GtLCodexAgentKind >> launchVariablesFor: aRun in: aWorkSession [
 
 	| theVariables theOff |
 	theVariables := self launchVariablesIn: aWorkSession.
-	(self mcpDelivery turnsOffItsOwnServers and: [ aRun ownMcpServers notNil ])
-		ifFalse: [ ^ theVariables ].
-	theOff := aRun ownMcpServers serversToTurnOffExcept: aRun givenMcpServerNames.
+	(self mcpDelivery turnsOffItsOwnServers
+		and: [ aRun mcpServers ownServers notNil ]) ifFalse: [ ^ theVariables ].
+	theOff := aRun mcpServers ownServers
+			serversToTurnOffExcept: aRun mcpServers givenNames.
 	theOff ifEmpty: [ ^ theVariables ].
 	theVariables
 		at: 'CODEX_CONFIG'
-		put: (aRun ownMcpServers
+		put: (aRun mcpServers ownServers
 				codexConfigJsonOver: (aWorkSession resolvedAgentEnvironment
 						at: 'CODEX_CONFIG'
-						ifAbsent: [ aWorkSession workbench environment inheritedEnvironment
+						ifAbsent: [ aWorkSession workbench system inheritedEnvironment
 								at: 'CODEX_CONFIG'
 								ifAbsent: [ nil ] ])
-				except: aRun givenMcpServerNames).
+				except: aRun mcpServers givenNames).
 	^ theVariables
 ]
 
@@ -467,14 +471,14 @@ GtLCodexAgentKind >> listingExecutableIn: aWorkSession [
 	"The codex the launch runs, as a path the host's processes service runs: through ACP the adapter's own codex (or CODEX_PATH of the agent environment), in a terminal the codex a terminal finds on the PATH."
 
 	| anEnvironment aPath |
-	aWorkSession launchMode drivesTheAgentThroughAcp
+	aWorkSession runMode drivesTheAgentThroughAcp
 		ifTrue: [ anEnvironment := aWorkSession resolvedAgentEnvironment.
 			^ (anEnvironment at: 'CODEX_PATH' ifAbsent: [ nil ])
-				ifNil: [ aWorkSession environment host
-						nativePathOf: ((aWorkSession launchMode adapterIn: aWorkSession) executableIn: aWorkSession)
+				ifNil: [ aWorkSession system host
+						nativePathOf: ((aWorkSession runMode adapterIn: aWorkSession) executableIn: aWorkSession)
 								parent / 'codex' ] ].
 	(self executable includes: $/) ifTrue: [ ^ self executable ].
-	aPath := aWorkSession workbench environment inheritedEnvironment
+	aPath := aWorkSession workbench system inheritedEnvironment
 			at: 'PATH'
 			ifAbsent: [ ^ self executable ].
 	^ (aPath substrings: ':')
@@ -485,12 +489,12 @@ GtLCodexAgentKind >> listingExecutableIn: aWorkSession [
 
 { #category : 'state' }
 GtLCodexAgentKind >> liveness: aLiveness of: aRun in: aWorkSession [
-	"A run without hook records (the user has not trusted the hooks) works while its rollout has a task started and not completed (the turn starts and ends GtLCodexDecoder reads), and else waits for the user; with hook records, or a launch mode that tells (ACP), the state is theirs."
+	"A run without hook records (the user has not trusted the hooks) works while its rollout has a task started and not completed (the turn starts and ends GtLCodexDecoder reads), and else waits for the user; with hook records, or a run mode that tells (ACP), the state is theirs."
 
 	(aLiveness isAlive
 		and: [ aLiveness isWorking isNil and: [ aRun latestEvent isNil ] ])
 		ifFalse: [ ^ aLiveness ].
-	^ (aWorkSession conversationOf: aRun) activity isWorking
+	^ (aWorkSession agent conversationOf: aRun) activity isWorking
 		ifNil: [ aLiveness ]
 		ifNotNil: [ :isWorking | 
 			(GtLAgentLiveness aliveNeedingPermission: false working: isWorking)
@@ -539,7 +543,7 @@ GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 			ifFalse: [ #() ].
 	aCommand := self listingCommandIn: aWorkSession.
 	aRunError := nil.
-	aResult := [ aWorkSession environment host processes
+	aResult := [ aWorkSession system host processes
 			runCapturing: aCommand
 			timeout: 15 seconds ]
 			on: Error
@@ -550,7 +554,7 @@ GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 			ifTrue: [ aCommand executable ]
 			ifFalse: [ aCommand executable fullName ]) , ' mcp list --json'.
 	theServers := (aResult notNil and: [ aResult isSuccess ])
-			ifTrue: [ [ (STONJSON fromString: aResult output)
+			ifTrue: [ [ (GtLCanonicalJson read: aResult output)
 					collect: [ :each | 
 						GtLAgentOwnMcpServer
 							fromCodexListEntry: each
@@ -572,7 +576,7 @@ GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 									, '): the configuration files were read instead' ] ].
 			aReadBy := 'the configuration files'.
 			theServers := theHome servers ].
-	(aWorkSession launchMode trustsTheAgentFolder and: [ theOwnedNames isEmpty ])
+	(aWorkSession runMode trustsTheAgentFolder and: [ theOwnedNames isEmpty ])
 		ifTrue: [ theServers := theServers
 					, (theFolder servers
 							reject: [ :each | theServers anySatisfy: [ :aListed | aListed name = each name ] ]) ].
@@ -604,16 +608,17 @@ GtLCodexAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
 ]
 
 { #category : 'mcp servers' }
-GtLCodexAgentKind >> prepareListingFor: aStep in: aWorkSession [
+GtLCodexAgentKind >> prepareListingFor: aContext in: aWorkSession [
 	"Through ACP the workbench's own .codex/config.toml goes first: a Terminal launch's servers, which the adapter would prefer to the requested ones."
 
-	(aWorkSession launchMode drivesTheAgentThroughAcp
+	(aWorkSession runMode drivesTheAgentThroughAcp
 		and: [ self isWorkbenchProjectFileIn: aWorkSession ])
 		ifTrue: [ aWorkSession agentFolder
 				updateManifest: [ aWorkSession agentFolder configuration
 						releaseOwnedFile: self class projectConfigurationFile ].
-			aStep
-				ifNotNil: [ aStep note: 'removed the workbench''s ' , self class projectConfigurationFile ] ]
+			aContext
+				ifNotNil: [ aContext
+						note: 'removed the workbench''s ' , self class projectConfigurationFile ] ]
 ]
 
 { #category : 'validating' }
@@ -702,8 +707,8 @@ GtLCodexAgentKind >> trust: aFolder in: aWorkSession [
 	| aFile aTrustFile aKey anAdded |
 	aFile := self trustFileIn: aWorkSession.
 	aTrustFile := GtLCodexTrustFile on: aFile.
-	aKey := aWorkSession environment host agents codexTrustKeyFor: aFolder.
-	anAdded := aTrustFile trust: aKey through: aWorkSession environment host.
+	aKey := self trustKeyOf: aFolder in: aWorkSession.
+	anAdded := aTrustFile trust: aKey through: aWorkSession system host.
 	anAdded
 		ifNil: [ ^ (aTrustFile isTrusted: aKey)
 				ifTrue: [ 'already trusted' ]
@@ -731,9 +736,11 @@ GtLCodexAgentKind >> turnOffArgumentFor: aRun [
 	"mcp_servers={…} as one -c override: an inline table that turns off, for the run, each enabled server of Codex's own configuration that is not the run's; nil when there is none or the delivery keeps them."
 
 	| aTable |
-	(self mcpDelivery turnsOffItsOwnServers and: [ aRun notNil and: [ aRun ownMcpServers notNil ] ])
+	(self mcpDelivery turnsOffItsOwnServers
+		and: [ aRun notNil and: [ aRun mcpServers ownServers notNil ] ])
 		ifFalse: [ ^ nil ].
-	aTable := aRun ownMcpServers codexTurnOffTableExcept: aRun givenMcpServerNames.
+	aTable := aRun mcpServers ownServers
+			codexTurnOffTableExcept: aRun mcpServers givenNames.
 	aTable ifEmpty: [ ^ nil ].
 	^ 'mcp_servers=' , (GtLTomlWriter inline: aTable)
 ]
@@ -746,11 +753,11 @@ GtLCodexAgentKind >> untrust: aFolder in: aWorkSession [
 			ifAbsent: [ ^ 'no trust entry recorded' ].
 	^ (GtLCodexTrustFile on: (aFolder fileSystem referenceTo: (aRecord at: 'file')))
 		untrust: (aRecord at: 'added')
-		through: aWorkSession environment host
+		through: aWorkSession system host
 ]
 
 { #category : 'spec' }
-GtLCodexAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aLaunchMode [
+GtLCodexAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aRunMode [
 	(theOfferedChoices anySatisfy: [ :each | each key = aChoice ])
 		ifTrue: [ self mcpDelivery: (GtLFormChoices classUnder: GtLMcpDelivery at: aChoice) new.
 			^ nil ].
@@ -771,7 +778,7 @@ GtLCodexAgentKind >> writeSpecParametersTo: aDictionary [
 GtLCodexAgentKind >> writesProjectFilesFor: aSpec [
 	"Codex reads .codex/config.toml and .codex/hooks.json only in a folder it trusts, and only a Terminal launch trusts it: through ACP the servers come with session/new."
 
-	^ aSpec launchModeOrNoAgent trustsTheAgentFolder
+	^ aSpec runModeOrNoAgent trustsTheAgentFolder
 ]
 
 { #category : 'configuration' }

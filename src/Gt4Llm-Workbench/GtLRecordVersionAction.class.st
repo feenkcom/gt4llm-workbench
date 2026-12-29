@@ -22,8 +22,8 @@ GtLRecordVersionAction >> intent [
 ]
 
 { #category : 'running' }
-GtLRecordVersionAction >> performIn: aStep [
-	^ (self imageSource)
-		recordVersionOf: (self workSessionIn: aStep)
-		step: aStep
+GtLRecordVersionAction >> performIn: aContext [
+	^ self imageSource
+		recordVersionOf: (self workSessionIn: aContext)
+		step: aContext
 ]

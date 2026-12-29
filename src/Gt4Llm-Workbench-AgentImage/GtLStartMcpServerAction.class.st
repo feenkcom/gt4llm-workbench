@@ -1,7 +1,7 @@
 "
 I am the startup step that starts the agent image's MCP server for one MCP service of the work session.
 
-I bind the service (mcp unless named otherwise) on its port with {{gtMethod:GtLStartupRun>>#bindService:with:}}, which falls back to another free port of the range when it is taken, and put the port I bound in my output boundPorts. The server is a {{gtClass:GtLWorkSessionMcpServer}}. The workbench image also runs me alone in a running image, for a service it added ({{gtMethod:GtLStartupRun>>#startAddedServiceNamed:causedBy:}}).
+I bind the service (mcp unless named otherwise) on its port with {{gtMethod:GtLAgentImageStartup>>#bindService:with:}}, which falls back to another free port of the range when it is taken, and put the port I bound in my output boundPorts. The server is a {{gtClass:GtLWorkSessionMcpServer}}. The workbench image also runs me alone in a running image, for a service it added ({{gtMethod:GtLAgentImageStartup>>#startAddedServiceNamed:causedBy:}}).
 "
 Class {
 	#name : 'GtLStartMcpServerAction',
@@ -30,9 +30,9 @@ GtLStartMcpServerAction >> label [
 ]
 
 { #category : 'running' }
-GtLStartMcpServerAction >> performIn: aStep [
-	super performIn: aStep.
-	self noteBoundPortIn: aStep
+GtLStartMcpServerAction >> performIn: aContext [
+	super performIn: aContext.
+	self noteBoundPortIn: aContext
 ]
 
 { #category : 'converting' }
@@ -41,10 +41,10 @@ GtLStartMcpServerAction >> readSpecParameters: aDictionary [
 ]
 
 { #category : 'running' }
-GtLStartMcpServerAction >> runIn: aStartupRun [
-	aStartupRun
+GtLStartMcpServerAction >> runIn: anAgentImageStartup [
+	anAgentImageStartup
 		bindService: self serviceName
-		with: [ :aPort | aStartupRun imageEnvironment startMcpServerOn: aPort for: aStartupRun ]
+		with: [ :aPort | anAgentImageStartup imageEnvironment startMcpServerOn: aPort for: anAgentImageStartup ]
 ]
 
 { #category : 'accessing' }
@@ -59,7 +59,7 @@ GtLStartMcpServerAction >> serviceName: aName [
 
 { #category : 'testing' }
 GtLStartMcpServerAction >> startsService: aName [
-	^ serviceName = aName
+	^ self serviceName = aName
 ]
 
 { #category : 'converting' }

@@ -20,44 +20,230 @@ Class {
 	#tag : 'Operations'
 }
 
-{ #category : 'examples - parent' }
+{ #category : 'examples - confirmation' }
+GtLWorkbenchStopAllExamples >> aChildThatWouldLoseMoreThanItsParentShowedIsRefused [
+	"A child of Stop all is confirmed only for what its parent's step showed (GtLLoss: what is lost, of which work session and image process). A Shut down whose fresh plan loses work the step did not show is refused before its submit, by the rule confirmation, with what it would lose beyond that: also the same work of another image process. The same loss told with other words is the same, so the child runs with the digest of its own plan."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a child that loses work runs only when its parent''s plan showed that loss to the person who confirmed it'>
+	| aWorkSession aWorkbench aParent theLosses aLoss anotherImage aRefused aRefusedForAnother aRun |
+	aWorkSession := GtLWorkbenchMcpToolsExamples new
+			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
+	aWorkbench := aWorkSession workbench.
+	aParent := aWorkbench
+			change: (GtLWorkbenchSettings named: #probeTimeout ifNone: [ nil ])
+			to: '7'.
+	theLosses := (GtLStopAll workbench: aWorkbench) lossesOf: aWorkSession.
+	self assert: theLosses size equals: 1.
+	aLoss := theLosses first.
+	aRefused := aWorkSession
+			submitChild: #shutdown
+			of: aParent
+			losingAtMost: {GtLLoss text: 'something else'}.
+	self assert: aRefused isRefused.
+	self assert: aRefused refusingRuleName equals: 'confirmation'.
+	self
+		assert: aRefused refusalReason
+		equals: 'Shut down needs a confirmation: it would now lose ' , aLoss text
+				, ', which the plan of ' , aParent label , ' did not show'.
+	anotherImage := GtLLoss
+			what: aLoss what
+			of: aLoss targetId
+			process: (GtLProcessIdentity pid: aLoss pid + 1 startTime: aLoss startTime)
+			text: aLoss text.
+	aRefusedForAnother := aWorkSession
+			submitChild: #shutdown
+			of: aParent
+			losingAtMost: {anotherImage}.
+	self assert: aRefusedForAnother isRefused.
+	aRun := aWorkSession
+			submitChild: #shutdown
+			of: aParent
+			losingAtMost: {GtLLoss
+						what: aLoss what
+						of: aLoss targetId
+						process: (GtLProcessIdentity pid: aLoss pid startTime: aLoss startTime)
+						text: 'its unsaved work, told otherwise'}.
+	self assert: aRun isRefused not description: [ aRun summary ].
+	self assert: aRun parentId equals: aParent id.
+	^ aRefused
+]
+
+{ #category : 'examples - confirmation' }
 GtLWorkbenchStopAllExamples >> aConfirmedStopAllRunsItsOwnPassAfterAnUnconfirmedOne [
-	"The workbench agent's Stop all cannot confirm, so it leaves running a work session whose Shut down loses work. The quit's Stop all, asked while that one is in flight, waits for it, then runs its own pass, confirmed, which stops that session: it answers what its own pass left."
+	"The workbench agent's Stop all cannot confirm, so it leaves running a work session whose Shut down loses work. A person who confirms Stop all while that one is in flight waits for it, then runs an own pass, confirmed by the plan the person was shown, which still loses only what that plan showed: it stops that session and answers what its own pass left."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-11.2 a confirmed Stop all that follows an unconfirmed one, or one that left work sessions running, runs its own pass and answers what that pass left'>
 	| aWorkSession aWorkbench aScheduler aStepped aFirst aSecond |
-	aWorkSession := GtLWorkbenchToolsExamples new
+	aWorkSession := GtLWorkbenchMcpToolsExamples new
 			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
 	aWorkbench := aWorkSession workbench.
-	aScheduler := aWorkbench environment scheduler.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
+	aWorkbench system scheduler: aStepped.
 	[ aFirst := aWorkbench
 			submitWorkbenchPlan: ((GtLStopAll workbench: aWorkbench)
 					beWithoutConfirmation;
-					yourself) plan ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
+					yourself) plan ] ensure: [ aWorkbench system scheduler: aScheduler ].
 	self assert: aWorkbench stopAllInFlight == aFirst.
-	aWorkbench environment
-		waiter: (GtLInterleavingWaiter
-				clock: aWorkbench environment clock
+	aSecond := GtLStopAll workbench: aWorkbench.
+	self assert: aSecond shownPlan needsConfirmation.
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
 				atFirstWait: [ aStepped pending remove: aFirst.
 					aFirst run ]).
-	aSecond := (GtLStopAll workbench: aWorkbench) run.
+	aSecond
+		confirm: aSecond shownPlan;
+		run.
 	self assert: aFirst isEnded.
 	self
-		assert: ((aFirst outputs at: aFirst plan steps size) at: 'left') asArray
+		assert: ((aFirst outputsOfStep: aFirst plan steps size) at: 'left') asArray
 		equals: {aWorkSession id}.
 	self assert: aSecond operation ~~ aFirst.
-	self assert: aSecond operation isDone description: [ aSecond operation summary ].
+	self
+		assert: aSecond operation isDone
+		description: [ aSecond operation summary ].
 	self assert: aSecond left isEmpty.
-	self assert: (aWorkSession environment host processes processesOfKind: #image) isEmpty.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
 	self
 		assert: (aWorkbench journal operations
 				select: [ :each | each plan kindKey asString = 'stopAll' ]) size
 		equals: 2.
 	^ aSecond
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchStopAllExamples >> aPersonsStopAllRunsAfterAWorkSessionBecameBusy [
+	"A person confirms Stop all while a work session is idle; before Run it becomes busy. The plan Stop all makes at Run says something else for that session (it cancels its operation first), but it loses what the plan shown showed, no more, so it runs under that confirmation: it cancels the operation and stops the session."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a person''s confirmed Stop all runs when the plan it makes at Run loses no more than the plan shown'>
+	| aWorkSession aWorkbench aStopAll aScheduler aStepped aBusy |
+	aWorkSession := GtLWorkbenchMcpToolsExamples new
+			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
+	aWorkbench := aWorkSession workbench.
+	aStopAll := GtLStopAll workbench: aWorkbench.
+	self assert: aStopAll shownPlan needsConfirmation.
+	aScheduler := aWorkbench system scheduler.
+	aStepped := GtLSteppedScheduler new.
+	aWorkbench system scheduler: aStepped.
+	[ aBusy := GtLExampleStepsPlanner
+			submit: #refreshConfiguration
+			in: aWorkSession
+			steps: [ :aPlanner | aPlanner addStep: 'Render' do: [ :aStep | aStep message: 'rendered' ] ] ]
+		ensure: [ aWorkbench system scheduler: aScheduler ].
+	self assert: aWorkSession isBusy.
+	self assert: aStopAll plan digest ~= aStopAll shownPlan digest.
+	self assert: aStopAll plan losses equals: aStopAll shownPlan losses.
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
+				atFirstWait: [ aStepped pending remove: aBusy.
+					aBusy run ]).
+	aStopAll
+		confirm: aStopAll shownPlan;
+		run.
+	self
+		assert: aStopAll operation isDone
+		description: [ aStopAll operation summary ].
+	self assert: aBusy isCancelled.
+	self assert: aStopAll left isEmpty.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
+	^ aStopAll
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchStopAllExamples >> aPersonsStopAllThatWouldLoseMoreIsRefusedAndOffersRunAgain [
+	"A person confirms Stop all while the work session's unsaved work can still be kept; before Run that work becomes unreadable, so the plan Stop all makes at Run would lose it, which the plan shown did not show. It is refused, by the rule confirmation, naming that loss, and nothing is stopped; its Plan view then shows the plan of now, with Run again, which runs."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a person''s confirmed Stop all that would lose more than the plan shown is refused naming what more, and offers Run again'>
+	| aWorkSession aWorkbench aStopAll aStores |
+	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
+	aWorkbench := aWorkSession workbench.
+	aStopAll := GtLStopAll workbench: aWorkbench.
+	self assert: aStopAll shownPlan losses isEmpty.
+	aStopAll confirm: aStopAll shownPlan.
+	(GtLEpiceaBaseline
+		vmSessionId: 'vm-3'
+		head: 'Pharo-vm3:''1'''
+		at: aWorkSession now) writeIn: aWorkSession directory.
+	aStores := aWorkSession installation directory / 'pharo-local'
+			/ 'ombu-sessions'.
+	aStores parent ensureCreateDirectory.
+	aStores ensureDeleteAll.
+	aStores
+		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
+	aStopAll run.
+	self assert: aStopAll operation isRefused.
+	self assert: aStopAll operation refusingRuleName equals: 'confirmation'.
+	self
+		assert: aStopAll operation reason
+		equals: 'Stop all needs a confirmation: it would now lose the unsaved work of the image of '
+				, aWorkSession title , ' (pid '
+				, (aWorkSession system host processes processesOfKind: #image) first pid
+						printString , '), which the plan confirmed did not show'.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) size
+		equals: 1.
+	self assert: aStopAll isPlan.
+	self assert: aStopAll shownPlan losses size equals: 1.
+	aStopAll
+		confirm: aStopAll shownPlan;
+		run.
+	self
+		assert: aStopAll operation isDone
+		description: [ aStopAll operation summary ].
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
+	^ aStopAll
+]
+
+{ #category : 'examples' }
+GtLWorkbenchStopAllExamples >> aRefusedStopAllRunFromItsPaneShowsTheRefusalAndRunAgain [
+	"In the inspector, Run of a Stop all whose plan of now would lose more than the plan shown: the pane updates at the click (it runs) and again once the background run was refused, so it shows the refusal and offers Run again."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 a person''s confirmed Stop all that would lose more than the plan shown is refused naming what more, and offers Run again'>
+	| aWorkSession aWorkbench aStopAll aStores aScheduler aScripter |
+	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
+	aWorkbench := aWorkSession workbench.
+	aStopAll := GtLStopAll workbench: aWorkbench.
+	self assert: aStopAll shownPlan losses isEmpty.
+	(GtLEpiceaBaseline
+		vmSessionId: 'vm-3'
+		head: 'Pharo-vm3:''1'''
+		at: aWorkSession now) writeIn: aWorkSession directory.
+	aStores := aWorkSession installation directory / 'pharo-local'
+			/ 'ombu-sessions'.
+	aStores parent ensureCreateDirectory.
+	aStores ensureDeleteAll.
+	aStores
+		writeStreamDo: [ :aStream | aStream nextPutAll: 'a file where the Epicea stores should be' ].
+	aWorkbench system scheduler: (aScheduler := GtLSteppedScheduler new).
+	aScripter := GtLWorkbenchScripterExamples new
+			scripterOn: (GtInspectorTool forObject: aStopAll)
+			model: aWorkbench.
+	aScripter pulseUntilReady.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run Stop all';
+				id: #'run-stop-all' ].
+	aScripter pulseUntilReady.
+	self assert: (aScripter element query // #'run-stop-all') isEmpty.
+	[ aScheduler pending isEmpty ] whileFalse: [ aScheduler runNext ].
+	aScripter pulseUntilReady.
+	self assert: aStopAll operation isRefused.
+	self assert: (aScripter element query // #'run-stop-all') isNotEmpty.
+	self
+		assert: ((aScripter element query // BrTab) all
+				anySatisfy: [ :each | each label asString = 'Refused' ]).
+	^ aStopAll
 ]
 
 { #category : 'examples - stop all' }
@@ -68,19 +254,19 @@ GtLWorkbenchStopAllExamples >> aSecondStopAllWaitsForTheStopAllThatRunsBeside [
 	<gtLRequirement: 'agent-workbench/client-11.2 Stop all is never refused: while another Stop all runs, on the workbench target or beside it, a second Stop all waits for it and answers what it left'>
 	| aWorkbench aScheduler aStepped aDelete aFirst aSecond |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 100 milliSeconds.
-	aScheduler := aWorkbench environment scheduler.
+	aWorkbench settings at: #stopAllTimeout put: 100 milliSeconds.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
-	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench environment now - 1 day.
+	aWorkbench system scheduler: aStepped.
+	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench system now - 1 day.
 	aFirst := aWorkbench
 			submitWorkbenchPlan: (GtLStopAll workbench: aWorkbench) plan ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
+		ensure: [ aWorkbench system scheduler: aScheduler ].
 	self assert: aFirst target == aWorkbench operationEnvironment stopAllTarget.
 	self assert: aWorkbench stopAllInFlight == aFirst.
-	aWorkbench environment
-		waiter: (GtLInterleavingWaiter
-				clock: aWorkbench environment clock
+	aWorkbench system
+		poller: (GtLInterleavingConditionPoller
+				clock: aWorkbench system clock
 				atFirstWait: [ aStepped pending remove: aFirst.
 					aFirst run ]).
 	aSecond := (GtLStopAll workbench: aWorkbench) run.
@@ -112,7 +298,7 @@ GtLWorkbenchStopAllExamples >> aWorkbenchBeingDisabledAdmitsStopAllAndRefusesIts
 	theLeft := aWorkbench stopAllBlocking.
 	self assert: theLeft isEmpty.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	aDelete := aWorkbench deleteUnusedSince: aWorkbench environment now + 1 hour.
+	aDelete := aWorkbench deleteUnusedSince: aWorkbench system now + 1 hour.
 	self assert: aDelete isRefused.
 	self assert: aDelete reason equals: aWorkbench deactivatingReason.
 	self assert: aWorkSession directory exists.
@@ -127,12 +313,12 @@ GtLWorkbenchStopAllExamples >> stopAllAndTheQuitCancelTheWorkbenchOperationInFli
 	| aWorkSession aWorkbench aScheduler aStepped aDelete aSecondDelete aStopAll |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aWorkbench settings stopAllTimeout: 100 milliSeconds.
-	aScheduler := aWorkbench environment scheduler.
+	aWorkbench settings at: #stopAllTimeout put: 100 milliSeconds.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
-	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench environment now - 1 day ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
+	aWorkbench system scheduler: aStepped.
+	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench system now - 1 day ]
+		ensure: [ aWorkbench system scheduler: aScheduler ].
 	self assert: aWorkbench workbenchOperationInFlight == aDelete.
 	(GtLWorkbenchActivation
 		workbench: aWorkbench
@@ -141,10 +327,9 @@ GtLWorkbenchStopAllExamples >> stopAllAndTheQuitCancelTheWorkbenchOperationInFli
 	aStepped runNext.
 	self assert: aDelete isEnded.
 	self assert: aWorkbench workbenchOperationInFlight isNil.
-	aWorkbench environment scheduler: aStepped.
-	[ aSecondDelete := aWorkbench
-			deleteUnusedSince: aWorkbench environment now - 1 day ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
+	aWorkbench system scheduler: aStepped.
+	[ aSecondDelete := aWorkbench deleteUnusedSince: aWorkbench system now - 1 day ]
+		ensure: [ aWorkbench system scheduler: aScheduler ].
 	aStopAll := (GtLStopAll workbench: aWorkbench) run.
 	self assert: aSecondDelete isCancelRequested.
 	aStepped runNext.
@@ -159,16 +344,16 @@ GtLWorkbenchStopAllExamples >> stopAllBlockingAnswersWhatIsLeft [
 	<gtLRequirement: 'agent-workbench/client-11.2 agent-workbench/client-13.3 Stop all (blocking, also the quit policy) is one object for every entry point: it cancels the operations in flight, shuts down every live work session and answers what is left, here the work session whose cancelled operation never ended'>
 	| aWorkbench aBusy aRunning aScheduler theLeft |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 300 milliSeconds.
+	aWorkbench settings at: #stopAllTimeout put: 300 milliSeconds.
 	aBusy := aWorkbench workSessions first.
 	aRunning := aWorkbench workSessions last.
-	aScheduler := aWorkbench environment scheduler.
-	aWorkbench environment scheduler: GtLSteppedScheduler new.
-	[ aBusy stopAgent ] ensure: [ aWorkbench environment scheduler: aScheduler ].
-	self assert: aBusy queue current notNil.
+	aScheduler := aWorkbench system scheduler.
+	aWorkbench system scheduler: GtLSteppedScheduler new.
+	[ aBusy stopAgent ] ensure: [ aWorkbench system scheduler: aScheduler ].
+	self assert: aBusy submissions current notNil.
 	theLeft := aWorkbench stopAllBlocking.
 	self assert: theLeft asArray equals: {aBusy}.
-	self assert: aBusy queue current isCancelRequested.
+	self assert: aBusy submissions current isCancelRequested.
 	self assert: aRunning status state equals: GtLWorkSessionState stopped.
 	^ theLeft
 ]
@@ -181,7 +366,7 @@ GtLWorkbenchStopAllExamples >> stopAllBlockingProbesInTheMonitor [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkbench := aWorkSession workbench.
 	aScheduler := GtLRecordingScheduler new.
-	aWorkbench environment scheduler: aScheduler.
+	aWorkbench system scheduler: aScheduler.
 	aWorkbench stopAllBlocking.
 	theNames := aScheduler processNames.
 	aProbe := 'GtL probe ' , aWorkSession name.
@@ -190,50 +375,70 @@ GtLWorkbenchStopAllExamples >> stopAllBlockingProbesInTheMonitor [
 	self
 		assert: (theNames indexOf: aProbe) < (theNames indexOf: 'GtL operation Shut down').
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	self assert: aWorkSession imageProcess isNil.
+	self assert: aWorkSession imageController imageProcess isNil.
 	^ aWorkSession
 ]
 
 { #category : 'examples - parent' }
 GtLWorkbenchStopAllExamples >> stopAllConfirmsItsChildrenOnlyWhenItsCallerCan [
+	"A Shut down that loses work runs only under a person's confirmation. Without one (the workbench agent, a script's stopAllBlocking), Stop all's plan shows no loss and needs no confirmation: the Shut down that would lose work is refused and left running, and the second pass does not try it again and says so. Made for a person, the plan shows what the Shut down loses, so it needs the digest of the plan shown: without it Stop all is refused and stops nothing; with it the Shut down runs."
+
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-22 agent-workbench/client-11.2 Stop all''s request says whether it confirms its children: without a confirmation (the workbench agent) a Shut down that loses work is refused and left running, and the second pass does not try it again and says so; from the UI and at quit the same Shut down runs'>
-	| aWorkSession aWorkbench aStopAll anOperation theRefused aConfirmed |
-	aWorkSession := GtLWorkbenchToolsExamples new
+	<gtLRequirement: 'agent-workbench/rule-22 agent-workbench/client-11.2 Stop all runs a Shut down that loses work only when a person confirmed the plan that showed that loss: without a confirmation (the workbench agent, a script) it is refused and left running, and the second pass does not try it again and says so'>
+	| aWorkSession aWorkbench aStopAll anOperation theRefused aScript aPersonWithoutDigest aPerson |
+	aWorkSession := GtLWorkbenchMcpToolsExamples new
 			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
 	aWorkbench := aWorkSession workbench.
 	aStopAll := (GtLStopAll workbench: aWorkbench)
 			beWithoutConfirmation;
 			run.
 	anOperation := aStopAll operation.
-	self assert: (anOperation plan request at: 'confirmsChildren') equals: false.
+	self assert: (anOperation plan request at: 'showsLosses') equals: false.
+	self assert: anOperation plan needsConfirmation not.
 	self assert: anOperation isDone description: [ anOperation summary ].
-	theRefused := aWorkSession queue history
+	theRefused := aWorkSession submissions history
 			select: [ :each | each parentId = anOperation id ].
 	self assert: theRefused size equals: 1.
 	self assert: theRefused first isRefused.
 	self
 		assert: (theRefused first summary
-				beginsWith: 'Shut down refused: Shut down needs a confirmation in the workbench').
+				beginsWith: 'Shut down refused: Shut down needs a confirmation').
 	self assert: (aStopAll left includes: aWorkSession).
 	self
 		assert: (anOperation stepRuns
 				detect: [ :each | each label = 'Shut down the work sessions still live' ])
 				why
 		equals: 'none to shut down: refused in the first pass ' , aWorkSession title.
+	aScript := aWorkbench stopAllBlocking.
+	self assert: (aScript includes: aWorkSession).
+	aPersonWithoutDigest := (GtLStopAll workbench: aWorkbench) run.
+	self assert: aPersonWithoutDigest operation isRefused.
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) size
+		assert: aPersonWithoutDigest operation refusingRuleName
+		equals: 'confirmation'.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
-	aConfirmed := (GtLStopAll workbench: aWorkbench) run.
-	self assert: (aConfirmed operation plan request at: 'confirmsChildren').
-	self assert: aConfirmed operations size equals: 1.
-	self assert: aConfirmed operations first isRefused not.
+	aPerson := GtLStopAll workbench: aWorkbench.
 	self
-		assert: aConfirmed operations first parentId
-		equals: aConfirmed operation id.
+		assert: aPerson shownShutdownSteps first losses
+		equals: (aPerson lossesOf: aWorkSession).
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) isEmpty.
-	^ aStopAll
+		assert: aPerson shownShutdownSteps first losesWork
+		equals: 'the unsaved work of the image of ' , aWorkSession title , ' (pid '
+				, (aWorkSession system host processes processesOfKind: #image) first pid
+						printString , ')'.
+	aPerson
+		confirm: aPerson shownPlan;
+		run.
+	self
+		assert: aPerson operation isDone
+		description: [ aPerson operation summary ].
+	self assert: aPerson operations size equals: 1.
+	self assert: aPerson operations first isRefused not.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
+	^ aPerson
 ]
 
 { #category : 'examples - parent' }
@@ -288,9 +493,7 @@ GtLWorkbenchStopAllExamples >> stopAllOfAWorkbenchMadeAgainOnItsRootRuns [
 	theFirstIds := aFirst journal operations collect: [ :each | each id ].
 	self assert: theFirstIds notEmpty.
 	aFirst lease release.
-	aSecond := GtLWorkbench
-			root: aFirst layout root
-			environment: aFirst environment.
+	aSecond := GtLWorkbench root: aFirst layout root system: aFirst system.
 	self assert: aSecond lease acquire.
 	aSecond refresh.
 	self assert: aSecond operationVmSession equals: aFirst operationVmSession.
@@ -315,12 +518,12 @@ GtLWorkbenchStopAllExamples >> stopAllRunsBesideAnOperationThatHoldsTheWorkbench
 	<gtLRequirement: 'agent-workbench/client-11.2 Stop all is never refused because another operation holds the workbench target: it cancels it, and runs beside it when it has not ended within the Stop all timeout'>
 	| aWorkbench aScheduler aStepped aDelete aStopAll |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 100 milliSeconds.
-	aScheduler := aWorkbench environment scheduler.
+	aWorkbench settings at: #stopAllTimeout put: 100 milliSeconds.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
-	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench environment now - 1 day ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
+	aWorkbench system scheduler: aStepped.
+	[ aDelete := aWorkbench deleteUnusedSince: aWorkbench system now - 1 day ]
+		ensure: [ aWorkbench system scheduler: aScheduler ].
 	self assert: aWorkbench workbenchOperationInFlight == aDelete.
 	aStopAll := (GtLStopAll workbench: aWorkbench) run.
 	self assert: aDelete isCancelRequested.
@@ -373,10 +576,10 @@ GtLWorkbenchStopAllExamples >> stopAllStopsAStartingImage [
 	<gtLRequirement: 'agent-workbench/client-11.2 agent-workbench/rule-8 stop all (blocking) also stops an image that never reported ready, found from the installation lock the workbench image wrote for this work session'>
 	| aWorkSession aProcessService aStopAll |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	aProcessService imageBehavior: #neverReady.
 	aWorkSession imageController
-		lockInstallationFor: (aProcessService spawnDetached: aWorkSession imageCommand).
+		lockInstallationFor: (aProcessService spawnDetached: aWorkSession imageController imageCommand).
 	aStopAll := (GtLStopAll workbench: aWorkSession workbench) run.
 	self assert: aStopAll operations size equals: 1.
 	self
@@ -393,7 +596,7 @@ GtLWorkbenchStopAllExamples >> stopAllStopsAnUnresponsiveImage [
 	<gtLRequirement: 'agent-workbench/client-11.2 agent-workbench/rule-7 stop all (blocking) also stops an unresponsive image: the channel quit fails, TERM, then KILL after the terminate timeout'>
 	| aWorkSession aProcessService aStopAll |
 	aWorkSession := GtLWorkbenchExamples new unresponsiveImage.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	self assert: (aProcessService processesOfKind: #image) size equals: 1.
 	aStopAll := (GtLStopAll workbench: aWorkSession workbench) run.
 	self assert: aStopAll operations size equals: 1.
@@ -411,7 +614,7 @@ GtLWorkbenchStopAllExamples >> stopAllStopsTheAgentOfACrashedImage [
 	<gtLRequirement: 'agent-workbench/client-11.2 agent-workbench/client-6.6 stop all (blocking) also stops the agent of a crashed image'>
 	| aWorkSession aProcessService aStopAll |
 	aWorkSession := GtLWorkbenchExamples new crashedImageWithLiveAgent.
-	aProcessService := aWorkSession environment host processes.
+	aProcessService := aWorkSession system host processes.
 	self assert: (aProcessService processesOfKind: #agent) size equals: 1.
 	aStopAll := (GtLStopAll workbench: aWorkSession workbench) run.
 	self assert: aStopAll operations size equals: 1.
@@ -432,9 +635,9 @@ GtLWorkbenchStopAllExamples >> stopAllSubmitsEveryShutdownBeforeItWaitsForThem [
 	<gtLRequirement: 'agent-workbench/client-11.2 Stop all shuts the live work sessions down side by side: the wait at quit is about the longest save, not the sum of the saves'>
 	| aWorkbench aStepped anOperation theFirstPass |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 100 milliSeconds.
+	aWorkbench settings at: #stopAllTimeout put: 100 milliSeconds.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
+	aWorkbench system scheduler: aStepped.
 	anOperation := aWorkbench
 			submitWorkbenchPlan: (GtLStopAll workbench: aWorkbench) plan.
 	aStepped runNext.
@@ -461,15 +664,15 @@ GtLWorkbenchStopAllExamples >> stopAllWaitsOnceForSeveralBusyWorkSessions [
 	<gtLRequirement: 'agent-workbench/client-11.2 Stop all waits once for the operations it cancels, not once per busy work session, and answers once its operation ended'>
 	| aWorkbench aScheduler aStepped theBusy aStart aStopAll theSteps anElapsed |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 300 milliSeconds.
-	aScheduler := aWorkbench environment scheduler.
+	aWorkbench settings at: #stopAllTimeout put: 300 milliSeconds.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
+	aWorkbench system scheduler: aStepped.
 	[ theBusy := aWorkbench workSessions collect: [ :each | each stopAgent ] ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
-	aStart := aWorkbench environment now.
+		ensure: [ aWorkbench system scheduler: aScheduler ].
+	aStart := aWorkbench system now.
 	aStopAll := (GtLStopAll workbench: aWorkbench) run.
-	anElapsed := aWorkbench environment now - aStart.
+	anElapsed := aWorkbench system now - aStart.
 	self assert: aStopAll operation isEnded.
 	self
 		assert: aStopAll operation isDone
@@ -498,21 +701,24 @@ GtLWorkbenchStopAllExamples >> stopAllWithABusySessionSaysItCancelsThenStopsIt [
 	<gtLRequirement: 'agent-workbench/client-11.2 agent-workbench/client-13.3 Stop all from the workbench menu, with an operation in flight on a session (stepped scheduler), says in its plan that it cancels that operation and then shuts the session down; after its Run no image or agent process is alive and nothing is left running'>
 	| aWorkbench aBusy aScheduler aStepped anInFlight aStopAll theTexts aProcessService |
 	aWorkbench := GtLWorkbenchScripterExamples new workbenchWithTwoSessions.
-	aWorkbench settings stopAllTimeout: 300 milliSeconds.
-	aProcessService := aWorkbench environment host processes.
+	aWorkbench settings at: #stopAllTimeout put: 300 milliSeconds.
+	aProcessService := aWorkbench system host processes.
 	aBusy := aWorkbench workSessions first.
-	aScheduler := aWorkbench environment scheduler.
+	aScheduler := aWorkbench system scheduler.
 	aStepped := GtLSteppedScheduler new.
-	aWorkbench environment scheduler: aStepped.
+	aWorkbench system scheduler: aStepped.
 	[ anInFlight := aBusy stopAgent ]
-		ensure: [ aWorkbench environment scheduler: aScheduler ].
-	self assert: aBusy queue current == anInFlight.
+		ensure: [ aWorkbench system scheduler: aScheduler ].
+	self assert: aBusy submissions current == anInFlight.
 	aStopAll := GtLStopAll workbench: aWorkbench.
 	self assert: aStopAll isPlan.
 	theTexts := aWorkbench workSessions
 			collect: [ :each | aStopAll planTextFor: each ].
 	self assert: theTexts first equals: 'cancels Stop agent, then shuts it down'.
 	self assert: (theTexts last includesSubstring: 'Stop agent').
+	self
+		assert: (aStopAll shownShutdownSteps collect: [ :each | each intent ]) asArray
+		equals: theTexts asArray.
 	aBusy announcer
 		when: GtLWorkSessionChanged
 		do: [ :anAnnouncement | 
@@ -558,4 +764,32 @@ GtLWorkbenchStopAllExamples >> stopAllsStepsViewShowsTimesProgressAndEachChildBy
 	self assert: (aChildRun why includesSubstring: aChild id) not.
 	self assert: aChildRun checkNow notNil.
 	^ aView
+]
+
+{ #category : 'examples - confirmation' }
+GtLWorkbenchStopAllExamples >> theQuitPolicyConfirmsItsOwnShutdowns [
+	"The quit policy is the person's standing choice in the settings: at the quit its Stop all confirms its own plan, so a Shut down that loses work runs. Only the quit asks it: while the settings leave the work sessions running at the quit, a script cannot confirm Stop all by the quit policy."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-22 the quit policy, a person''s standing choice, confirms the shutdowns of the quit, and only of the quit'>
+	| aWorkSession aWorkbench anActivation theLeft aRefusal |
+	aWorkSession := GtLWorkbenchMcpToolsExamples new
+			unresponsiveWorkSessionWhoseUnsavedWorkCannotBeRead.
+	aWorkbench := aWorkSession workbench.
+	aRefusal := [ (GtLStopAll workbench: aWorkbench) beConfirmedByTheQuitPolicy.
+		nil ] on: Error do: [ :anError | anError return: anError messageText ].
+	self
+		assert: aRefusal
+		equals: 'Stop all is confirmed by the quit policy only when the settings stop the work sessions at the quit'.
+	aWorkbench settings at: #stopAllAtNextQuit put: true.
+	anActivation := GtLWorkbenchActivation
+			workbench: aWorkbench
+			imageDirectory: aWorkbench layout root parent / 'workbench-image'.
+	theLeft := anActivation applyQuitPolicy.
+	self assert: theLeft isEmpty.
+	self assert: aWorkSession submissions lastOperation label equals: 'Shut down'.
+	self assert: aWorkSession submissions lastOperation isRefused not.
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) isEmpty.
+	^ aWorkSession
 ]

@@ -32,14 +32,14 @@ GtLListLiveWorkSessionsAction >> label [
 ]
 
 { #category : 'running' }
-GtLListLiveWorkSessionsAction >> performIn: aStep [
+GtLListLiveWorkSessionsAction >> performIn: aContext [
 	| theLeft |
-	self probeAllIn: aStep.
-	theLeft := GtLStopAll liveWorkSessionsOf: (self workbenchIn: aStep).
-	aStep
+	self probeAllIn: aContext.
+	theLeft := GtLStopAll liveWorkSessionsOf: (self workbenchIn: aContext).
+	aContext
 		output: 'left'
 		put: ((theLeft collect: [ :each | each id ]) reject: [ :each | each isNil ]) asArray.
-	aStep
+	aContext
 		message: (theLeft
 				ifEmpty: [ 'no work session is left running' ]
 				ifNotEmpty: [ 'left running: ' , (', ' join: (theLeft collect: [ :each | each title ])) ])

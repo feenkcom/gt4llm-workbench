@@ -1,7 +1,7 @@
 "
 I am the source of the random ids of a workbench: conversation ids, launch ids and the short suffixes of session folder names.
 
-The workbench environment holds me ({{gtMethod:GtLWorkbenchEnvironment>>#idGenerator}}), so that the examples can put a predictable generator in my place. A short id is four base-36 characters; a folder suffix is the minute of the creation ({{gtMethod:GtLIdGenerator class>>#stampOf:}}, yyyymmdd-hhmm) and a short id, as {{gtClass:GtLWorkSessionNamingPolicy}} uses it.
+The workbench system holds me ({{gtMethod:GtLWorkbenchSystem>>#idGenerator}}), so that the examples can put a predictable generator in my place. A short id is four base-36 characters; a folder suffix is the minute of the creation ({{gtMethod:GtLIdGenerator class>>#stampOf:}}, yyyymmdd-hhmm) and a short id, as {{gtClass:GtLWorkSessionNamingPolicy}} uses it.
 "
 Class {
 	#name : 'GtLIdGenerator',

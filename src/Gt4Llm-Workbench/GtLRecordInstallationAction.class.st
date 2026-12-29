@@ -27,6 +27,6 @@ GtLRecordInstallationAction >> label [
 ]
 
 { #category : 'running' }
-GtLRecordInstallationAction >> performIn: aStep [
-	^ (self workSessionIn: aStep) recordProvisioned: aStep
+GtLRecordInstallationAction >> performIn: aContext [
+	^ (self workSessionIn: aContext) recordProvisioned: aContext
 ]

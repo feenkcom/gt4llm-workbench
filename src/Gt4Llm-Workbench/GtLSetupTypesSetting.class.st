@@ -15,6 +15,7 @@ Class {
 GtLSetupTypesSetting class >> forAgentKind: anAgentKindClass [
 	^ self
 		key: anAgentKindClass setupTypesSettingKey
+		group: #agents
 		label: anAgentKindClass setupTypesSettingLabel
 		type: (GtLSetupTypesSettingType agentKind: anAgentKindClass)
 		description: anAgentKindClass setupTypesSettingDescription
@@ -25,17 +26,21 @@ GtLSetupTypesSetting >> agentKindClass [
 	^ type agentKindClass
 ]
 
+{ #category : 'accessing' }
+GtLSetupTypesSetting >> defaultIn: aSettings [
+	^ self agentKindClass defaultSetupTypes
+]
+
 { #category : 'private' }
 GtLSetupTypesSetting >> value: theNamesOrNil in: aSettings [
-	aSettings setupTypesOf: self agentKindClass put: theNamesOrNil
+	"The names in the order of the offer; nil: the agent kind's default."
+
+	aSettings
+		at: key
+		put: (theNamesOrNil ifNotNil: [ :theNames | theNames asArray ])
 ]
 
 { #category : 'private' }
 GtLSetupTypesSetting >> valueFrom: aString in: aSettings [
 	^ type valueFrom: aString keeping: (self valueIn: aSettings)
-]
-
-{ #category : 'private' }
-GtLSetupTypesSetting >> valueIn: aSettings [
-	^ aSettings setupTypesOf: self agentKindClass
 ]

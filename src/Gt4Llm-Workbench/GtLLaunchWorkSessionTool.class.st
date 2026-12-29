@@ -7,10 +7,10 @@ The create runs in the background. I wait only until it has named the work sessi
 "
 Class {
 	#name : 'GtLLaunchWorkSessionTool',
-	#superclass : 'GtLWorkbenchTool',
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#superclass : 'GtLWorkbenchMcpTool',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'private' }
@@ -47,7 +47,7 @@ GtLLaunchWorkSessionTool >> applyEditsFrom: theArguments to: aRequest [
 						on: Error
 						do: [ :anError | anError messageText ifNil: [ anError class name ] ])
 						ifNotNil: [ :aReason | 
-							^ GtLWorkbenchToolProblem new
+							^ GtLWorkbenchMcpToolProblem new
 								errorMessage: 'launch argument ' , aKey , ' ' , aValue printString , ': ' , aReason;
 								yourself ] ] ].
 	^ nil
@@ -55,17 +55,22 @@ GtLLaunchWorkSessionTool >> applyEditsFrom: theArguments to: aRequest [
 
 { #category : 'private' }
 GtLLaunchWorkSessionTool >> conflictIn: theArguments [
-	"noAgent true with an agent or a run mode asks for two things: refused, before anything is created."
+	"Arguments that ask for two things are refused before anything is created: noAgent true with an agent or a run mode (noAgent starts only the image), and releaseTag with existingInstallation (each names the image)."
 
-	(theArguments at: 'noAgent' ifAbsent: [ nil ]) = true ifFalse: [ ^ nil ].
-	^ (#('agent' 'runMode')
-		select: [ :each | (theArguments at: each ifAbsent: [ nil ]) notNil ])
-		ifEmpty: [ nil ]
-		ifNotEmpty: [ :theKeys | 
-			GtLWorkbenchToolProblem new
-				errorMessage: 'launch arguments noAgent and ' , (' and ' join: theKeys)
-						, ' exclude each other: noAgent true starts only the image';
-				yourself ]
+	| theGiven |
+	theGiven := [ :theKeys | theKeys select: [ :each | (theArguments at: each ifAbsent: [ nil ]) notNil ] ].
+	(theArguments at: 'noAgent' ifAbsent: [ nil ]) = true
+		ifTrue: [ (theGiven value: #('agent' 'runMode'))
+				ifNotEmpty: [ :theKeys | 
+					^ GtLWorkbenchMcpToolProblem new
+						errorMessage: 'launch arguments noAgent and ' , (' and ' join: theKeys)
+								, ' exclude each other: noAgent true starts only the image';
+						yourself ] ].
+	(theGiven value: #('releaseTag' 'existingInstallation')) size = 2
+		ifTrue: [ ^ GtLWorkbenchMcpToolProblem new
+				errorMessage: 'launch arguments releaseTag and existingInstallation exclude each other: each names the image the work session runs';
+				yourself ].
+	^ nil
 ]
 
 { #category : 'magritte' }
@@ -79,7 +84,7 @@ GtLLaunchWorkSessionTool >> continueConversationDescription [
 
 { #category : 'accessing' }
 GtLLaunchWorkSessionTool >> description [
-	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer permission) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Answers its summary at once; the session goes on in the background. A refused launch (capacity, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
+	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt; with noAgent, the folder name). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer the agent) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Answers its summary at once; the session goes on in the background. A refused launch (running limit, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
 ]
 
 { #category : 'magritte' }
@@ -97,7 +102,7 @@ GtLLaunchWorkSessionTool >> existingInstallationDescription [
 	^ MAStringDescription new
 		label: 'Existing installation';
 		accessor: #existingInstallation;
-		comment: 'Use the GT installation in this folder in place (it is never deleted).'
+		comment: 'Use the GT installation in this folder in place (it is never deleted); not together with releaseTag.'
 ]
 
 { #category : 'magritte' }
@@ -127,6 +132,18 @@ GtLLaunchWorkSessionTool >> mcpPortDescription [
 		comment: 'The port of the image''s MCP server; by default a free port of the workbench''s MCP range (the setting mcpPortRange).'
 ]
 
+{ #category : 'private' }
+GtLLaunchWorkSessionTool >> missingPromptIn: theArguments [
+	"A launch of an agent needs its first message; only noAgent true starts without one."
+
+	(theArguments at: 'noAgent' ifAbsent: [ nil ]) = true ifTrue: [ ^ nil ].
+	^ ((theArguments at: 'prompt' ifAbsent: [ nil ]) ifNil: [ '' ]) isEmpty
+		ifTrue: [ GtLWorkbenchMcpToolProblem new
+				errorMessage: 'launch argument prompt is missing: it is the first message of the agent; only noAgent true starts without one';
+				yourself ]
+		ifFalse: [ nil ]
+]
+
 { #category : 'accessing' }
 GtLLaunchWorkSessionTool >> name [
 	^ 'launchWorkSession'
@@ -149,7 +166,8 @@ GtLLaunchWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anExecu
 	theArguments := aToolCall arguments.
 	aProfile := self
 			profileFrom: theArguments
-			ifNone: [ :aName | ^ GtLMissingDomainObject new objectName: aName ].
+			ifNone: [ :aName | ^ GtLWorkbenchMcpUnknownProfile profileName: aName ].
+	(self missingPromptIn: theArguments) ifNotNil: [ :aProblem | ^ aProblem ].
 	aRequest := self requestFrom: theArguments profile: aProfile.
 	(self applyEditsFrom: theArguments to: aRequest)
 		ifNotNil: [ :aProblem | ^ aProblem ].
@@ -181,8 +199,7 @@ GtLLaunchWorkSessionTool >> promptDescription [
 	^ MAStringDescription new
 		label: 'Prompt';
 		accessor: #prompt;
-		comment: 'The first message of the new agent.';
-		beRequired
+		comment: 'The first message of the new agent; required, except with noAgent true, which does not use it.'
 ]
 
 { #category : 'executing' }
@@ -198,13 +215,13 @@ GtLLaunchWorkSessionTool >> releaseTagDescription [
 	^ MAStringDescription new
 		label: 'Release tag';
 		accessor: #releaseTag;
-		comment: 'Use this GT release (e.g. v1.1.82) as the image.'
+		comment: 'Use this GT release (e.g. v1.1.721) as the image; not together with existingInstallation.'
 ]
 
 { #category : 'private' }
 GtLLaunchWorkSessionTool >> requestFrom: theArguments profile: aProfile [
 	^ (GtLWorkSessionRequest workbench: self workbench profile: aProfile)
-		prompt: (theArguments at: 'prompt');
+		prompt: (theArguments at: 'prompt' ifAbsent: [ '' ]);
 		title: (theArguments at: 'title' ifAbsent: [ nil ]);
 		folderName: (theArguments at: 'folderName' ifAbsent: [ nil ]);
 		yourself
@@ -214,8 +231,8 @@ GtLLaunchWorkSessionTool >> requestFrom: theArguments profile: aProfile [
 GtLLaunchWorkSessionTool >> runModeChoices [
 	"The runMode argument's values, and the run mode choice each one is (GtLWorkSessionRequest>>#useRunModeChoice:)."
 
-	^ ({GtLTerminalLaunchMode.
-		GtLAcpLaunchMode}
+	^ ({GtLTerminalRunMode.
+		GtLAcpRunMode}
 		collect: [ :each | each new formChoice asString -> each new formChoice ])
 		asOrderedDictionary
 ]
@@ -280,12 +297,12 @@ GtLLaunchWorkSessionTool >> titleDescription [
 		comment: 'The title of the work session, kept over the agent''s own; by default the agent''s title, else the first line of the prompt.'
 ]
 
-{ #category : 'private' }
+{ #category : 'running' }
 GtLLaunchWorkSessionTool >> untilNamed: anOperation [
-	"The create runs in the background and names the work session in its first steps; the workbench image needs that id to wait on, list or shut down what it launched. Bounded by the probe timeout, real time."
+	"The create runs in the background and names the work session in its first steps; the workbench image needs that id to wait on, list or shut down what it launched. A condition, not the end of the operation: it holds once the work session is named, or the Create ended without a name. Bounded by the probe timeout, real time."
 
-	self workbench environment waiter
-		waitUntil: [ anOperation isEnded or: [ anOperation workSession id notNil ] ]
+	self workbench system poller
+		waitUntil: [ anOperation workSession id notNil or: [ anOperation isEndSettled ] ]
 		timeout: self workbench settings probeTimeout.
 	^ anOperation
 ]
@@ -317,5 +334,5 @@ GtLLaunchWorkSessionTool >> windowDescription [
 	^ MAStringDescription new
 		label: 'Window';
 		accessor: #window;
-		comment: 'gtWindow: the image opens a GT window; windowLater: a GT VM without a window, Open a GT window opens one later; headless: never a window. By default as the profile says. An agent through ACP without a window: its permission prompts and questions wait for a person in the workbench (Answer permission) or in a GT window, unless the agent never asks (a permission mode or approval policy that never asks).'
+		comment: 'gtWindow: the image opens a GT window; windowLater: a GT VM without a window, Open a GT window opens one later; headless: never a window. By default as the profile says. An agent through ACP without a window: its permission prompts and questions wait for a person in the workbench (Answer the agent) or in a GT window, unless the agent never asks (a permission mode or approval policy that never asks).'
 ]

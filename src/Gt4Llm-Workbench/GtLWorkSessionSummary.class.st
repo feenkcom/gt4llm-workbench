@@ -1,7 +1,7 @@
 "
-I am what the workbench tools say about one work session, as it is when I am made.
+I am what the workbench MCP tools say about one work session, as it is when I am made.
 
-I am read from the facts the workbench already has (what the monitor last observed), never by calling the agent image: the ids, title, agent and run mode, status, state and agentState, the folders, ports and MCP URL, what the agent does now, its last answer, and the outcome of the call that made me. agentState waitingForYou with a lastAnswer is the signal that a launched agent finished its task. lastAnswer is the answer of the latest turn the agent ended, so after a stopped or interrupted turn it belongs to an earlier prompt.
+I am read from the facts the workbench already has (what the monitor last observed), never by calling the agent image: the ids, title, agent and run mode, status, state and agentState, the folders, ports and MCP URL, what the agent does now, its last answer, and the last outcome: the work session's latest operation's, or the one a tool's own call ran ({{gtMethod:GtLWorkbenchMcpTool>>#outcomeOf:}}). agentState waitingForYou with a lastAnswer is the signal that a launched agent finished its task. lastAnswer is the answer of the latest turn the agent ended, so after a stopped or interrupted turn it belongs to an earlier prompt.
 
 I have no view of my own: {{gtClass:GtLWorkSessionSummaries}} shows summaries in a table, and the agent reads me as JSON, through my Magritte descriptions.
 "
@@ -26,9 +26,9 @@ Class {
 		'agent',
 		'runMode'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -210,20 +210,20 @@ GtLWorkSessionSummary >> setWorkSession: aWorkSession [
 	| aStatus |
 	aStatus := aWorkSession status.
 	workSessionId := aWorkSession id.
-	conversationId := aWorkSession currentConversation
+	conversationId := aWorkSession agent currentConversation
 			ifNotNil: [ :aConversation | aConversation conversationId ].
 	title := aWorkSession title.
 	agent := aWorkSession spec agentKind
 			ifNil: [ 'none' ]
 			ifNotNil: [ :aKind | aKind class toolName ].
-	runMode := aWorkSession launchMode hasAgent
-			ifTrue: [ aWorkSession launchMode formChoice asString ].
+	runMode := aWorkSession runMode hasAgent
+			ifTrue: [ aWorkSession runMode formChoice asString ].
 	status := aStatus label.
 	state := aStatus state key asString.
 	agentState := aStatus agentState asString.
-	now := aWorkSession nowText.
-	agentRunning := aWorkSession facts notNil
-			and: [ aWorkSession facts agentRunAlive = true ].
+	now := aWorkSession chat nowText.
+	agentRunning := aWorkSession latestProbe notNil
+			and: [ aWorkSession latestProbe agentRunAlive = true ].
 	workspace := aWorkSession directory
 			ifNotNil: [ :aDirectory | aDirectory fullName ].
 	agentFolder := aWorkSession agentFolder

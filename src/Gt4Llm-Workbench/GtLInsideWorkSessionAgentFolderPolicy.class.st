@@ -14,9 +14,20 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'form' }
+GtLInsideWorkSessionAgentFolderPolicy class >> formLabel [
+	<gtLWorkbenchFormChoice: 20>
+	^ 'Inside the session folder'
+]
+
 { #category : 'persistence' }
 GtLInsideWorkSessionAgentFolderPolicy class >> jsonType [
 	^ 'insideWorkSession'
+]
+
+{ #category : 'form' }
+GtLInsideWorkSessionAgentFolderPolicy class >> useFormText: aString in: aRequest [
+	aRequest useAgentFolderInsideTheWorkSession
 ]
 
 { #category : 'resolving' }
@@ -47,6 +58,11 @@ GtLInsideWorkSessionAgentFolderPolicy >> label [
 { #category : 'converting' }
 GtLInsideWorkSessionAgentFolderPolicy >> readSpecParameters: aDictionary [
 	folderName := aDictionary at: 'folderName' ifAbsent: [ 'Claude' ]
+]
+
+{ #category : 'form' }
+GtLInsideWorkSessionAgentFolderPolicy >> summaryText [
+	^ 'folder inside the session folder'
 ]
 
 { #category : 'converting' }

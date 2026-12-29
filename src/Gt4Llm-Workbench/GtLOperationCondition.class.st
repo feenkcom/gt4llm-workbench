@@ -55,7 +55,7 @@ GtLOperationCondition class >> needsFreeInstallation [
 	^ (self
 		label: 'no other work session runs its installation'
 		refusal: [ :aStatus | 
-			aStatus facts installationUser
+			aStatus probe installationUser
 				ifNil: [ nil ]
 				ifNotNil: [ :aName | 'the installation is in use by ' , aName , ': stop its image first' ] ])
 		shortRefusal: 'installation in use';
@@ -117,11 +117,11 @@ GtLOperationCondition class >> needsOwnedImage [
 ]
 
 { #category : 'conditions' }
-GtLOperationCondition class >> needsPendingPermission [
+GtLOperationCondition class >> needsPendingRequest [
 	^ (self
-		label: 'a permission request the workbench can answer'
+		label: 'a request of the agent the workbench can answer'
 		refusal: [ :aStatus | 
-			(aStatus capability: #canAnswerPermissions)
+			(aStatus capability: #canAnswerRequests)
 				ifFalse: [ 'the run mode cannot answer permission requests from the workbench' ]
 				ifTrue: [ aStatus agentState = #needsPermission
 						ifTrue: [ nil ]
@@ -135,9 +135,9 @@ GtLOperationCondition class >> needsRunningRestoredProcess [
 	^ (self
 		label: 'a process its snapshot brought back, still running'
 		refusal: [ :aStatus | 
-			((aStatus facts imageStatus
+			((aStatus probe startupStatus
 				ifNil: [ #() ]
-				ifNotNil: [ :anImageStatus | anImageStatus restoredProcesses ])
+				ifNotNil: [ :aStartupStatus | aStartupStatus restoredProcesses ])
 				anySatisfy: [ :each | (each at: 'state' ifAbsent: [ 'running' ]) = 'running' ])
 				ifTrue: [ nil ]
 				ifFalse: [ 'its snapshot brought back no process that is still running' ] ])
@@ -162,6 +162,20 @@ GtLOperationCondition class >> needsWindowedVmHinting: aHintOrNil [
 				ifFalse: [ 'the image was started headless: it cannot show a world'
 						, (aHintOrNil ifNil: [ '' ] ifNotNil: [ '; ' , aHintOrNil ]) ] ])
 		shortRefusal: 'headless';
+		yourself
+]
+
+{ #category : 'conditions' }
+GtLOperationCondition class >> needsWritableDescriptor [
+	"A session.json of a newer format, or one that does not read, is never written over: an operation whose effect is written there (Rename) would always fail."
+
+	^ (self
+		label: 'its session.json may be written'
+		refusal: [ :aStatus | 
+			(aStatus capability: #hasWritableDescriptor)
+				ifTrue: [ nil ]
+				ifFalse: [ 'its session.json is read-only: see the descriptor problem' ] ])
+		shortRefusal: 'read-only';
 		yourself
 ]
 

@@ -1,11 +1,11 @@
 "
-I am the worker export that gives a Claude Code controlling agent one sub-agent per ready worker.
+I am the worker export that gives a Claude Code controlling agent one subagent per ready worker.
 
-I write `.claude/agents/<server name>.md` into the controlling agent's folder, with the worker's MCP server inline at its URL, and allow that server's tools in .claude/settings.local.json ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#writeWorkers:}}). What I write is a group of the folder that I own ({{gtClass:GtLAgentFolderRecord}}): exporting again replaces it, so a worker that is gone loses its sub-agent and its permission, and a file the user changed is kept, which my notes say. Two exports into one folder need their own group names ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#groupName:}}). Workers whose MCP servers have one name are refused, since they would share one sub-agent.
+I write `.claude/agents/<server name>.md` into the controlling agent's folder, with the worker's MCP server inline at its URL, and allow that server's tools in .claude/settings.local.json ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#writeWorkers:}}). What I write is a group of the folder that I own ({{gtClass:GtLAgentFolderRecord}}): exporting again replaces it, so a worker that is gone loses its subagent and its permission, and a file the user changed is kept, which my notes say. Two exports into one folder need their own group names ({{gtMethod:GtLClaudeSubAgentWorkerExport>>#groupName:}}). Workers whose MCP servers have one name are refused, since they would share one subagent.
 
-Claude Code loads the inline servers of sub-agents only in a trusted folder and not under --strict-mcp-config (checked with Claude Code 2.1.345), so my problems name a controlling agent whose MCP delivery is strict, and the orchestrator refuses such an export.
+Claude Code loads the inline servers of subagents only in a trusted folder and not under --strict-mcp-config (checked with Claude Code 2.1.345), so my problems name a controlling agent whose MCP delivery is strict, and the orchestrator refuses such an export.
 
-Make me with {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#folder:agentKind:}}, {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkSession:}} or {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkbenchAgentOf:}}. A client changes the sub-agent's text in {{gtMethod:GtLClaudeSubAgentWorkerExport>>#frontmatterFieldsFor:}} and {{gtMethod:GtLClaudeSubAgentWorkerExport>>#instructionsFor:}}, for example to name the tools the sub-agent may use and its model.
+Make me with {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#folder:agentKind:}}, {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkSession:}} or {{gtMethod:GtLClaudeSubAgentWorkerExport class>>#forWorkbenchAgentOf:}}. A client changes the subagent's text in {{gtMethod:GtLClaudeSubAgentWorkerExport>>#frontmatterFieldsFor:}} and {{gtMethod:GtLClaudeSubAgentWorkerExport>>#instructionsFor:}}, for example to name the tools the subagent may use and its model.
 "
 Class {
 	#name : 'GtLClaudeSubAgentWorkerExport',
@@ -15,9 +15,9 @@ Class {
 		'agentKind',
 		'groupName'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -55,7 +55,7 @@ GtLClaudeSubAgentWorkerExport >> agentKind [
 
 { #category : 'writing' }
 GtLClaudeSubAgentWorkerExport >> frontmatterFieldsFor: aWorkSession [
-	"Field -> text of the sub-agent's frontmatter, besides its MCP server; a client adds tools or a model."
+	"Field -> text of the subagent's frontmatter, besides its MCP server; a client adds tools or a model."
 
 	^ OrderedDictionary new
 		at: 'name' put: (self serverNameOf: aWorkSession);
@@ -100,7 +100,7 @@ GtLClaudeSubAgentWorkerExport >> mcpEntryOf: aWorkSession [
 
 { #category : 'validating' }
 GtLClaudeSubAgentWorkerExport >> notes [
-	"The sub-agent files the user changed since I wrote them: I keep them as they are."
+	"The subagent files the user changed since I wrote them: I keep them as they are."
 
 	| aGroup |
 	aGroup := self group.
@@ -111,7 +111,7 @@ GtLClaudeSubAgentWorkerExport >> notes [
 { #category : 'printing' }
 GtLClaudeSubAgentWorkerExport >> printOn: aStream [
 	aStream
-		nextPutAll: 'Claude sub-agents in ';
+		nextPutAll: 'Claude subagents in ';
 		nextPutAll: agentFolder directory fullName;
 		nextPutAll: ' (';
 		nextPutAll: self groupName;
@@ -120,12 +120,12 @@ GtLClaudeSubAgentWorkerExport >> printOn: aStream [
 
 { #category : 'validating' }
 GtLClaudeSubAgentWorkerExport >> problems [
-	"Only Claude Code reads sub-agent files, and it loads their inline servers only when the MCP delivery of the agent of my folder lets it (not under --strict-mcp-config)."
+	"Only Claude Code reads subagent files, and it loads their inline servers only when the MCP delivery of the agent of my folder lets it (not under --strict-mcp-config)."
 
 	^ (agentKind notNil and: [ agentKind mcpDelivery loadsInlineSubAgentServers ])
 		ifTrue: [ #() ]
 		ifFalse: [ {'the agent of ' , agentFolder directory fullName
-					, ' does not load the MCP servers of the worker sub-agents: it needs Claude Code with an MCP delivery other than "only the run''s servers (strict)", which hides them'} ]
+					, ' does not load the MCP servers of the worker subagents: it needs Claude Code with an MCP delivery other than "only the run''s servers (strict)", which hides them'} ]
 ]
 
 { #category : 'validating' }
@@ -136,7 +136,7 @@ GtLClaudeSubAgentWorkerExport >> refuseSharedServerNamesOf: theWorkSessions [
 		ifFalse: [ self
 				error: 'the workers'' MCP servers share the name '
 						, (theNames detect: [ :each | (theNames occurrencesOf: each) > 1 ])
-						, ': give the worker profile a server name with <port> (serverName), so each worker gets its own sub-agent' ]
+						, ': give the worker profile a server name with <port> (serverName), so each worker gets its own subagent' ]
 ]
 
 { #category : 'initialization' }
@@ -163,7 +163,7 @@ GtLClaudeSubAgentWorkerExport >> subAgentPathOf: aWorkSession [
 
 { #category : 'writing' }
 GtLClaudeSubAgentWorkerExport >> subAgentTextFor: aWorkSession [
-	"The sub-agent file: the frontmatter fields, the worker's MCP server listed inline (a list of name: entry, the form Claude Code reads), then the instructions. Values are written as JSON strings, which YAML reads as they are."
+	"The subagent file: the frontmatter fields, the worker's MCP server listed inline (a list of name: entry, the form Claude Code reads), then the instructions. Values are written as JSON strings, which YAML reads as they are."
 
 	^ String
 		streamContents: [ :aStream | 
@@ -175,13 +175,13 @@ GtLClaudeSubAgentWorkerExport >> subAgentTextFor: aWorkSession [
 					aStream
 						nextPutAll: aKey;
 						nextPutAll: ': ';
-						nextPutAll: (NeoJSONWriter toString: aValue);
+						nextPutAll: (GtLCanonicalJson lineOf: aValue);
 						lf ].
 			aStream
 				nextPutAll: 'mcpServers:';
 				lf;
 				nextPutAll: '  - ';
-				nextPutAll: (NeoJSONWriter toString: (self serverNameOf: aWorkSession));
+				nextPutAll: (GtLCanonicalJson lineOf: (self serverNameOf: aWorkSession));
 				nextPutAll: ':';
 				lf.
 			(self mcpEntryOf: aWorkSession)
@@ -190,7 +190,7 @@ GtLClaudeSubAgentWorkerExport >> subAgentTextFor: aWorkSession [
 						nextPutAll: '      ';
 						nextPutAll: aKey;
 						nextPutAll: ': ';
-						nextPutAll: (NeoJSONWriter toString: aValue);
+						nextPutAll: (GtLCanonicalJson lineOf: aValue);
 						lf ].
 			aStream
 				nextPutAll: '---';
@@ -207,7 +207,7 @@ GtLClaudeSubAgentWorkerExport >> toolPermissionOf: aWorkSession [
 
 { #category : 'exporting' }
 GtLClaudeSubAgentWorkerExport >> writeWorkers: theWorkSessions [
-	"From the files on disk: one sub-agent file per worker and the permission for its tools, replacing what my earlier export wrote; a sub-agent file the user changed is kept (notes says so). Workers whose MCP servers have one name (no <port> in it) are refused: they would share one sub-agent."
+	"From the files on disk: one subagent file per worker and the permission for its tools, replacing what my earlier export wrote; a subagent file the user changed is kept (notes says so). Workers whose MCP servers have one name (no <port> in it) are refused: they would share one subagent."
 
 	self refuseSharedServerNamesOf: theWorkSessions.
 	^ agentFolder

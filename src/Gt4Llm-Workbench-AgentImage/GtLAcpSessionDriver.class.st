@@ -1,15 +1,15 @@
 "
-I run the ACP sessions of an agent image for the workbench image.
+I am the driver of the ACP sessions of an agent image: with me an agent (Claude Code or Codex) works in a GT tab of the agent image, the ACP tab, instead of a Terminal window.
 
-With me an agent (Claude Code or Codex) works in a GT tab of the agent image, the ACP tab, instead of a Terminal window. The workbench image drives {{gtMethod:GtLAcpSessionDriver class>>#current}} through the control channel with literals only: one ACP session per agent run, keyed by the run's launch id.
-- {{gtMethod:GtLAcpSessionDriver>>#startFromSton:}} starts a run from its request ({{gtMethod:GtLAcpSessionDriver class>>#requestFormat}}) with the client it names: a new session, or the Continue of a stored conversation, resumed or loaded by its id, with its stored session from gt4llm's stores ({{gtMethod:GtLAcpSessionDriver>>#storedSessionWithId:for:in:}}); then the request's options and its first prompt.
-- {{gtMethod:GtLAcpSessionDriver>>#stateOf:}} answers a run's state as STON (a state such as starting, ready, failed or ended; the conversation id, whether it works or waits for a permission, its ended prompts, its tab, a message); {{gtMethod:GtLAcpSessionDriver>>#stop:}} closes it.
+The workbench image drives {{gtMethod:GtLAcpSessionDriver class>>#current}} through the control channel with literals only, by sources my class side builds (such as {{gtMethod:GtLAcpSessionDriver class>>#startFromStonSource:}}): one ACP session per agent run, keyed by the run's launch id.
+- {{gtMethod:GtLAcpSessionDriver>>#startFromSton:}} starts a run from its request ({{gtMethod:GtLAcpSessionDriver class>>#requestFormat}}) with the client it names: a new session, or the Continue of a stored conversation, resumed or loaded by its id ({{gtMethod:GtLAcpSessionDriver>>#storedSessionWithId:in:}}); then the request's options and its first prompt. A later prompt is sent to the run's ACP session itself ({{gtMethod:GtLAcpSessionDriver class>>#promptSource:of:}}).
+- {{gtMethod:GtLAcpSessionDriver>>#stateOf:}} answers a run's state as STON (starting, ready, stopping, failed or ended; the conversation id, whether it works or waits for a permission, its ended prompts, its tab, a message). {{gtMethod:GtLAcpSessionDriver>>#stop:}} closes it; a run stopped while it starts is closed by its start as soon as it can, and is ended then.
 - The workbench image lists and answers what a run waits for ({{gtMethod:GtLAcpSessionDriver>>#pendingRequestsOf:}}, {{gtMethod:GtLAcpSessionDriver>>#answerPermission:with:of:}}, {{gtMethod:GtLAcpSessionDriver>>#answerQuestion:with:of:}}) and changes its live options ({{gtMethod:GtLAcpSessionDriver>>#setConfigOption:value:of:}}), as the ACP tab does.
 
 Rules:
-- A start, with its Continue and its first prompt, and the opening of tabs in a GT window opened later run in a process of their own, so a failure becomes the state of the run or of its tab, with its message, never an error in the channel. A request of a newer format is refused at once.
-- The adapter process starts without this image's agent harness variables, which the workbench image's request names by name and by prefix ({{gtMethod:GtLAcpSessionDriver>>#variablesToRemoveFor:}}).
-- The tab opens only in the world the startup marked with the work session's title ({{gtMethod:GtLAcpSessionDriver>>#markedWorld}}).
+- A start and the opening of tabs in a GT window opened later each run in a process of their own, so a failure becomes the state of the run or of its tab, never an error in the channel. A request of a newer format fails at once.
+- The adapter process starts without this image's agent harness variables, which the request names by name and by prefix ({{gtMethod:GtLAcpSessionDriver>>#variablesToRemoveFor:}}).
+- The tabs of my runs are {{gtClass:GtLAcpTabs}}'s ({{gtMethod:GtLAcpSessionDriver>>#tabs}}).
 - My processes and the channel's evaluations share my dictionaries without a lock: they only add or remove whole entries.
 "
 Class {
@@ -21,14 +21,11 @@ Class {
 		'starting',
 		'registry',
 		'transportFactory',
-		'world',
 		'clients',
 		'abandoned',
 		'inheritedEnvironment',
 		'tabs',
-		'notes',
-		'tabWorlds',
-		'tabSpaces'
+		'notes'
 	],
 	#classInstVars : [
 		'current'
@@ -38,16 +35,90 @@ Class {
 	#tag : 'Agent'
 }
 
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> answerPermissionSource: aRequestId with: anOptionId of: aLaunchId [
+	^ self
+		currentSends: #answerPermission:with:of:
+		with: {aRequestId.
+				anOptionId.
+				aLaunchId}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> answerQuestionSource: aRequestId with: aStonReply of: aLaunchId [
+	^ self
+		currentSends: #answerQuestion:with:of:
+		with: {aRequestId.
+				aStonReply.
+				aLaunchId}
+]
+
+{ #category : 'formats' }
+GtLAcpSessionDriver class >> codexClientClassName [
+	"The ACP client of a request for Codex."
+
+	^ 'GtLACPCodexClient'
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> configOptionsOfSource: aLaunchId [
+	^ self currentSends: #configOptionsOf: with: {aLaunchId}
+]
+
 { #category : 'accessing' }
 GtLAcpSessionDriver class >> current [
 	^ current ifNil: [ current := self new ]
 ]
 
+{ #category : 'private' }
+GtLAcpSessionDriver class >> currentSends: aSelector with: theArguments [
+	^ GtLRemoteSource
+		to: 'GtLAcpSessionDriver current'
+		send: aSelector
+		with: theArguments
+]
+
 { #category : 'formats' }
 GtLAcpSessionDriver class >> defaultClientClassName [
-	"The ACP client of a request that names none: requests of older workbench images are all for Claude Code. A driver that answers me reads the client a request names."
+	"The ACP client of a request that names none: Claude Code's."
 
 	^ 'GtLACPClaudeCodeClient'
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> hasClassesNamedSource: theClassNames [
+	"Whether the agent image has every class of theClassNames, as 'true' or 'false': the classes of Gt4Llm-ACP, which only some images have, are looked up by name."
+
+	^ '(' , theClassNames asArray printString
+		, ' allSatisfy: [ :each | Smalltalk includesKey: each ]) printString'
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> openToolsInMarkedWorldWithinSource: aNumberOfSeconds [
+	^ self currentSends: #openToolsInMarkedWorldWithin: with: {aNumberOfSeconds}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> pendingRequestsOfSource: aLaunchId [
+	^ self currentSends: #pendingRequestsOf: with: {aLaunchId}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> promptSource: aString of: aLaunchId [
+	"Uses only sessionAt: of the driver and canPrompt and prompt: of the ACP session, which only sends the request; answers 'sent' or why not."
+
+	^ '(' , (self currentSends: #sessionAt: with: {aLaunchId}) , ') ifNil: [ '
+		, ('the agent image has no ACP session for run ' , aLaunchId) printString
+		, ' ] ifNotNil: [ :aSession | '
+		, (GtLRemoteSource
+				to: 'aSession'
+				send: #canPrompt
+				with: #()) , ' ifTrue: [ '
+		, (GtLRemoteSource
+				to: 'aSession'
+				send: #prompt:
+				with: {aString})
+		, '. ''sent'' ] ifFalse: [ ''the ACP session cannot take a prompt now'' ] ]'
 ]
 
 { #category : 'formats' }
@@ -59,15 +130,20 @@ GtLAcpSessionDriver class >> readsClaudeCodeOptions [
 		ifNotNil: [ :aClass | aClass canUnderstand: #sdkOptions: ]
 ]
 
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> readsClaudeCodeOptionsSource [
+	^ GtLRemoteSource
+		to: 'GtLAcpSessionDriver readsClaudeCodeOptions'
+		send: #printString
+		with: #()
+]
+
 { #category : 'formats' }
 GtLAcpSessionDriver class >> requestFormat [
-	"The request the workbench image writes for a start or a continue (acp-<launchId>.json, passed to startFromSton:). A request of a newer format fails its start. Its client is additive: a request without one, of an older workbench image, is for Claude Code (defaultClientClassName); the workbench image does not send a request for another client to a driver that does not read the key (GtLAcpLaunchMode>>#checkImageCanDriveAcpIn:)."
+	"The request the workbench image writes for a start or a continue (acp-<launchId>.json, passed to startFromSton:). A request of a newer format fails its start. A request that names no client is for Claude Code (defaultClientClassName)."
 
 	<gtLJsonFormat: #record>
-	^ GtLFileFormat
-		named: 'acp-<launchId>.json'
-		version: 1
-		migrations: #()
+	^ GtLFileFormat named: 'acp-<launchId>.json' version: 1
 ]
 
 { #category : 'formats' }
@@ -79,11 +155,51 @@ GtLAcpSessionDriver class >> resumesSessions [
 		ifNotNil: [ :aClass | aClass canUnderstand: #adoptSession:in:connection: ]
 ]
 
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> resumesSessionsSource [
+	^ GtLRemoteSource
+		to: 'GtLAcpSessionDriver resumesSessions'
+		send: #printString
+		with: #()
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> setConfigOptionSource: anId value: aValue of: aLaunchId [
+	^ self
+		currentSends: #setConfigOption:value:of:
+		with: {anId.
+				aValue.
+				aLaunchId}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> startFromStonSource: aStonString [
+	^ self currentSends: #startFromSton: with: {aStonString}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> stateOfSource: aLaunchId [
+	^ self currentSends: #stateOf: with: {aLaunchId}
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> stopSource: aLaunchId [
+	^ self currentSends: #stop: with: {aLaunchId}
+]
+
 { #category : 'formats' }
 GtLAcpSessionDriver class >> strictAdapterName [
 	"The one ACP adapter that takes Claude Code options from the _meta of session/new, session/load and session/resume."
 
 	^ '@agentclientprotocol/claude-agent-acp'
+]
+
+{ #category : 'remote' }
+GtLAcpSessionDriver class >> toolCallWithIdSource: aToolUseId of: aLaunchId [
+	^ self
+		currentSends: #toolCallWithId:of:
+		with: {aToolUseId.
+				aLaunchId}
 ]
 
 { #category : 'private' }
@@ -114,11 +230,11 @@ GtLAcpSessionDriver >> addEndedPromptsOf: aSession to: aState [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> agentNameOf: aRequestSession in: aSession [
-	"nil for the run's own agent; a sub-agent by its title."
+	"nil for the run's own agent; a subagent by its title."
 
 	aRequestSession == aSession ifTrue: [ ^ nil ].
 	^ aRequestSession parentSubagent
-		ifNil: [ 'a sub-agent' ]
+		ifNil: [ 'a subagent' ]
 		ifNotNil: [ :aSubagent | aSubagent title asString ]
 ]
 
@@ -236,7 +352,7 @@ GtLAcpSessionDriver >> clientClassFor: aRequest [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> clientFor: aRequest [
-	"The adapter starts with the variables removed through the host (env -u, the fallback, because this image's gt4llm only sets variables), so that it does not inherit this image's agent harness variables (an adopted image or one started from an agent's shell has them). The client is the one the request names (Claude Code without a name: an older workbench image). The model and the mode are applied when the session is created; the language is an appended system prompt; the request's Claude Code options (claudeCodeOptions, such as strictMcpConfig) become the client's SDK options. Requests of older workbench images have none of these."
+	"The adapter starts with the variables removed through the host (env -u, the fallback, because this image's gt4llm only sets variables), so that it does not inherit this image's agent harness variables (an adopted image or one started from an agent's shell has them). The client is the one the request names (Claude Code without a name). The model and the mode are applied when the session is created; the language is an appended system prompt; the request's Claude Code options (claudeCodeOptions, such as strictMcpConfig) become the client's SDK options."
 
 	| aClient aCommand |
 	aClient := (self clientClassFor: aRequest) new.
@@ -274,7 +390,7 @@ GtLAcpSessionDriver >> close: aSession [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> configOptionsIn: aRequest [
-	"The options the driver sets once the session exists, in order, as id -> value. A request of an older workbench image has only Claude Code's effort and ultracode, under their own keys: effort first, a bare effort change turns ultracode off in newer Claude Code."
+	"The options the driver sets once the session exists, in order, as id -> value. A request for Claude Code has its effort and ultracode under their own keys instead: effort first, a bare effort change turns ultracode off in newer Claude Code."
 
 	^ (aRequest at: 'configOptions' ifAbsent: [ nil ])
 		ifNil: [ (#('effort' 'ultracode')
@@ -318,7 +434,7 @@ GtLAcpSessionDriver >> continue: aConversationId with: aClient in: aRequest [
 GtLAcpSessionDriver >> continuesByResumeOnly: aClient in: aRequest [
 	"A stored Codex session is continued by resume, never by a replay, when this image's gt4llm can resume and the request does not say that it is continued by load (codexContinuesBy, which the workbench image writes when this image cannot resume); otherwise it is loaded, as before resume came."
 
-	(self isCodex: aClient) ifFalse: [ ^ false ].
+	(self isCodexRequest: aRequest) ifFalse: [ ^ false ].
 	(aRequest at: 'codexContinuesBy' ifAbsent: [ nil ]) = 'load'
 		ifTrue: [ ^ false ].
 	^ aClient respondsTo: #adoptSession:in:connection:
@@ -469,22 +585,6 @@ GtLAcpSessionDriver >> failureTextOf: anError [
 
 ]
 
-{ #category : 'windows' }
-GtLAcpSessionDriver >> forgetTabOf: aLaunchId [
-	self tabSpaces removeKey: aLaunchId ifAbsent: [ nil ].
-	self tabWorlds removeKey: aLaunchId ifAbsent: [ nil ]
-]
-
-{ #category : 'windows' }
-GtLAcpSessionDriver >> forgetTabsOfEndedLaunches [
-	"A world or a tab is kept only while its launch is live."
-
-	| theLive |
-	theLive := self liveLaunchIds.
-	(self tabSpaces keys , self tabWorlds keys) asSet
-		do: [ :each | (theLive includes: each) ifFalse: [ self forgetTabOf: each ] ]
-]
-
 { #category : 'views' }
 GtLAcpSessionDriver >> gtSessionsFor: aView [
 	<gtView>
@@ -510,6 +610,17 @@ GtLAcpSessionDriver >> gtSessionsFor: aView [
 		actionUpdateButton
 ]
 
+{ #category : 'views' }
+GtLAcpSessionDriver >> gtTabsFor: aView [
+	<gtView>
+	^ aView forward
+		title: 'Tabs';
+		priority: 15;
+		question: 'Which run has an ACP tab, in which state, and is it shown?';
+		object: [ tabs ];
+		view: #gtTabsFor:
+]
+
 { #category : 'accessing' }
 GtLAcpSessionDriver >> host [
 	"The operating system of this agent image (GtLHost class>>current)."
@@ -528,14 +639,17 @@ GtLAcpSessionDriver >> initialize [
 	sessions := Dictionary new.
 	clients := Dictionary new.
 	failures := Dictionary new.
-	tabs := Dictionary new.
+	tabs := GtLAcpTabs new.
 	starting := Set new.
 	abandoned := Set new
 ]
 
 { #category : 'private' }
-GtLAcpSessionDriver >> isCodex: aClient [
-	^ aClient class name = #GtLACPCodexClient
+GtLAcpSessionDriver >> isCodexRequest: aRequest [
+	"Whether aRequest is for Codex: a request names its client by its class name (clientClassFor:)."
+
+	^ (aRequest at: 'client' ifAbsent: [ self class defaultClientClassName ])
+		= self class codexClientClassName
 ]
 
 { #category : 'private' }
@@ -546,17 +660,6 @@ GtLAcpSessionDriver >> isLive: aSession [
 { #category : 'api' }
 GtLAcpSessionDriver >> isRunning: aLaunchId [
 	^ #('starting' 'stopping' 'ready') includes: (self stateNameOf: aLaunchId)
-]
-
-{ #category : 'windows' }
-GtLAcpSessionDriver >> isTabShown: aLaunchId [
-	"In a GT world the tab's space is not opened: its root moves into a tab of the world, and leaves the scene graph when the user closes that tab."
-
-	^ (self tabSpaces at: aLaunchId ifAbsent: [ nil ])
-		ifNil: [ false ]
-		ifNotNil: [ :aSpace | 
-			aSpace root isAttachedToSceneGraph
-				and: [ aSpace root space ifNil: [ false ] ifNotNil: [ :aShownIn | aShownIn isOpened ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -586,42 +689,11 @@ GtLAcpSessionDriver >> load: aConversationId with: aClient in: aRequest [
 	"session/load of the conversation (a replay). The client gets the conversation's stored session when this image's gt4llm reads it, so the chat keeps its stored title."
 
 	(aClient respondsTo: #storedSession:)
-		ifTrue: [ (self storedSessionWithId: aConversationId for: aClient in: aRequest)
+		ifTrue: [ (self storedSessionWithId: aConversationId in: aRequest)
 				ifNotNil: [ :aStoredSession | aClient storedSession: aStoredSession ] ].
 	^ aClient
 		loadSession: aConversationId
 		in: (aRequest at: 'directory') asFileReference
-]
-
-{ #category : 'windows' }
-GtLAcpSessionDriver >> mark: theLaunchIds notOpenedWith: aTabState [
-	theLaunchIds
-		do: [ :each | 
-			(tabs at: each ifAbsent: [ '' ]) = 'opened'
-				ifFalse: [ tabs at: each put: aTabState ] ]
-]
-
-{ #category : 'accessing' }
-GtLAcpSessionDriver >> markedWorld [
-	"The world the session startup marked with the work session's title (GtLAgentImageEnvironment>>#markWorldsWithRetriesFor:). A world set from outside wins."
-
-	^ world
-		ifNil: [ (BlParallelUniverse all flatCollect: [ :each | each spaces ])
-				detect: [ :each | each title asString beginsWith: 'GT — ' ]
-				ifNone: [ nil ] ]
-]
-
-{ #category : 'windows' }
-GtLAcpSessionDriver >> needsATab: aLaunchId in: aWorldOrNil [
-	"A tab that is shown, or asked for in this world a moment ago, is not asked for again; a closed one is."
-
-	| aState |
-	aState := tabs at: aLaunchId ifAbsent: [ '' ].
-	aState = 'opened' ifTrue: [ ^ (self isTabShown: aLaunchId) not ].
-	aState = 'requested'
-		ifTrue: [ ^ aWorldOrNil isNil
-				or: [ (self tabWorlds at: aLaunchId ifAbsent: [ nil ]) ~~ aWorldOrNil ] ].
-	^ true
 ]
 
 { #category : 'private' }
@@ -650,43 +722,23 @@ GtLAcpSessionDriver >> notes [
 	^ notes ifNil: [ notes := Dictionary new ]
 ]
 
-{ #category : 'windows' }
-GtLAcpSessionDriver >> openToolOf: aSession for: aLaunchId in: aWorld [
-	"The ACP tab, where the worker answers permission requests, in the marked world. Its outcome is part of the launch state."
-
-	| aSpace |
-	aWorld ifNil: [ ^ self ].
-	aSpace := BlSpace new.
-	self tabWorlds at: aLaunchId put: aWorld.
-	self tabSpaces at: aLaunchId put: aSpace.
-	aWorld root
-		enqueueTask: (BlTaskAction new
-				action: [ [ aSpace
-						objectInPager: aSession;
-						withSceneDriller;
-						showFrom: aWorld root.
-					tabs at: aLaunchId put: 'opened' ]
-						on: Error
-						do: [ :anError | tabs at: aLaunchId put: 'failed: ' , anError messageText asString ] ])
-]
-
 { #category : 'api' }
 GtLAcpSessionDriver >> openToolsInMarkedWorldWithin: aNumberOfSeconds [
 	"After the workbench image opened a GT window: every live session whose tab is not shown asks for one in the marked world, waiting for that world up to aNumberOfSeconds. Its tab is 'requested' before I answer, so no poll reads an older state; like a start, the rest runs in a protected process. Answers the launch ids asked for (STON)."
 
 	| aWorld theLaunchIds |
-	self forgetTabsOfEndedLaunches.
-	aWorld := self markedWorld.
+	tabs forgetAllBut: self liveLaunchIds.
+	aWorld := tabs markedWorld.
 	theLaunchIds := self liveLaunchIds
-			select: [ :each | self needsATab: each in: aWorld ].
+			select: [ :each | tabs needsATab: each in: aWorld ].
 	theLaunchIds ifEmpty: [ ^ STON toString: #() ].
-	theLaunchIds do: [ :each | tabs at: each put: 'requested' ].
+	tabs request: theLaunchIds.
 	[ [ self
 		openToolsOf: theLaunchIds
-		in: (self waitForMarkedWorldWithin: aNumberOfSeconds seconds) ]
+		in: (tabs waitForMarkedWorldWithin: aNumberOfSeconds seconds) ]
 		on: Error
 		do: [ :anError | 
-			self
+			tabs
 				mark: theLaunchIds
 				notOpenedWith: 'failed: ' , (self failureTextOf: anError) ] ]
 		forkAt: Processor userBackgroundPriority
@@ -697,15 +749,15 @@ GtLAcpSessionDriver >> openToolsInMarkedWorldWithin: aNumberOfSeconds [
 { #category : 'windows' }
 GtLAcpSessionDriver >> openToolsOf: theLaunchIds in: aWorldOrNil [
 	aWorldOrNil
-		ifNil: [ ^ self
+		ifNil: [ ^ tabs
 				mark: theLaunchIds
 				notOpenedWith: 'no world: the ACP tab was not opened' ].
 	theLaunchIds
 		do: [ :each | 
 			(sessions at: each ifAbsent: [ nil ])
 				ifNotNil: [ :aSession | 
-					self
-						openToolOf: aSession
+					tabs
+						open: aSession
 						for: each
 						in: aWorldOrNil ] ]
 ]
@@ -731,7 +783,7 @@ GtLAcpSessionDriver >> pendingQuestionsOf: aSession [
 
 { #category : 'api' }
 GtLAcpSessionDriver >> pendingRequestsOf: aLaunchId [
-	"The permission requests and the questions the launch's session waits for, its sub-agents' included, as needsPermission of stateOf: counts them, for the workbench image to answer without the ACP tab; none without a session. A failure is a text, never an error in the channel."
+	"The permission requests and the questions the launch's session waits for, its subagents' included, as needsPermission of stateOf: counts them, for the workbench image to answer without the ACP tab; none without a session. A failure is a text, never an error in the channel."
 
 	^ [ STON
 		toString: ((sessions at: aLaunchId ifAbsent: [ nil ])
@@ -744,9 +796,7 @@ GtLAcpSessionDriver >> pendingRequestsOf: aLaunchId [
 								collect: [ :each | self dictionaryOfQuestion: each in: aSession ])
 								asArray ]) ]
 		on: Error
-		do: [ :anError | 
-			'the agent image could not list the requests: '
-				, (self failureTextOf: anError) ]
+		do: [ :anError | 'the agent image could not list the requests: ' , (self failureTextOf: anError) ]
 ]
 
 { #category : 'accessing' }
@@ -782,10 +832,7 @@ GtLAcpSessionDriver >> resume: aConversationId with: aClient in: aRequest [
 		ifFalse: [ aConnection stop.
 			^ self
 				error: 'the ACP adapter cannot resume a session (session/resume): this agent image''s gt4llm continues a Codex conversation only by resume, so the conversation is not replayed (session/load) instead' ].
-	aSession := (self
-			storedSessionWithId: aConversationId
-			for: aClient
-			in: aRequest)
+	aSession := (self storedSessionWithId: aConversationId in: aRequest)
 			ifNil: [ GtLACPSession new
 					state: GtLACPSessionClosedState new;
 					yourself ]
@@ -829,15 +876,15 @@ GtLAcpSessionDriver >> setConfigOption: anId value: aValue of: aLaunchId [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> start: aRequest [
-	| aLaunchId aClient aSession aWorld |
+	| aLaunchId aClient aSession aWorld aTimeout |
 	aLaunchId := aRequest at: 'launchId'.
 	(abandoned includes: aLaunchId) ifTrue: [ ^ self release: aLaunchId ].
-	aWorld := self waitForMarkedWorldWithin: (self worldTimeoutIn: aRequest).
+	aTimeout := self worldTimeoutIn: aRequest.
+	aWorld := tabs waitForMarkedWorldWithin: aTimeout.
 	tabs
-		at: aLaunchId
-		put: (aWorld
-				ifNil: [ self tabStateWithoutWorldIn: aRequest ]
-				ifNotNil: [ 'requested' ]).
+		noteStartOf: aLaunchId
+		in: aWorld
+		waited: aTimeout.
 	aClient := self clientFor: aRequest.
 	clients at: aLaunchId put: aClient.
 	aSession := (aRequest at: 'resume' ifAbsent: [ nil ])
@@ -855,8 +902,8 @@ GtLAcpSessionDriver >> start: aRequest [
 		to: aSession
 		for: aLaunchId.
 	starting remove: aLaunchId ifAbsent: [ nil ].
-	self
-		openToolOf: aSession
+	tabs
+		open: aSession
 		for: aLaunchId
 		in: aWorld.
 	(aRequest at: 'prompt' ifAbsent: [ '' ])
@@ -927,8 +974,7 @@ GtLAcpSessionDriver >> stateOf: aLaunchId [
 				at: 'needsPermission' put: aSession pendingInteractions notEmpty.
 			self addEndedPromptsOf: aSession to: aState.
 			self addContextOf: aSession to: aState ].
-	(tabs at: aLaunchId ifAbsent: [ nil ])
-		ifNotNil: [ :aTab | aState at: 'tab' put: aTab ].
+	(tabs stateOf: aLaunchId) ifNotNil: [ :aTab | aState at: 'tab' put: aTab ].
 	(failures at: aLaunchId ifAbsent: [ nil ])
 		ifNotNil: [ :aMessage | aState at: 'message' put: aMessage ].
 	(self notes at: aLaunchId ifAbsent: [ nil ])
@@ -944,7 +990,7 @@ GtLAcpSessionDriver >> stop: aLaunchId [
 			^ 'stopped while starting' ].
 	aSession := sessions at: aLaunchId ifAbsent: [ ^ 'notRunning' ].
 	(self isLive: aSession) ifFalse: [ ^ 'notRunning' ].
-	self forgetTabOf: aLaunchId.
+	tabs forget: aLaunchId.
 	^ [ self close: aSession.
 	'stopped' ]
 		on: Error
@@ -952,13 +998,13 @@ GtLAcpSessionDriver >> stop: aLaunchId [
 ]
 
 { #category : 'private' }
-GtLAcpSessionDriver >> storeRootFor: aClient in: aRequest [
+GtLAcpSessionDriver >> storeRootIn: aRequest [
 	"The folder of the agent's own store, as the run's environment names it: CODEX_HOME for Codex; CLAUDE_CONFIG_DIR, else .claude in HOME, for Claude Code. nil when it names none."
 
 	| anEnvironment aPath |
 	anEnvironment := (aRequest at: 'environment' ifAbsent: [ nil ])
 			ifNil: [ Dictionary new ].
-	(self isCodex: aClient)
+	(self isCodexRequest: aRequest)
 		ifTrue: [ aPath := anEnvironment at: 'CODEX_HOME' ifAbsent: [ nil ].
 			^ aPath isEmptyOrNil ifTrue: [ nil ] ifFalse: [ aPath asFileReference ] ].
 	aPath := anEnvironment at: 'CLAUDE_CONFIG_DIR' ifAbsent: [ nil ].
@@ -970,14 +1016,14 @@ GtLAcpSessionDriver >> storeRootFor: aClient in: aRequest [
 ]
 
 { #category : 'private' }
-GtLAcpSessionDriver >> storedSessionWithId: aConversationId for: aClient in: aRequest [
+GtLAcpSessionDriver >> storedSessionWithId: aConversationId in: aRequest [
 	"The stored session of the conversation in the agent's own store (gt4llm's GtLCodexSessionStore or GtLClaudeCodeSessionStore), found by its id without reading the whole store; nil when this image's gt4llm has no such store or the store has no such session."
 
 	| aRoot aStoreClass |
-	aRoot := (self storeRootFor: aClient in: aRequest) ifNil: [ ^ nil ].
+	aRoot := (self storeRootIn: aRequest) ifNil: [ ^ nil ].
 	aRoot exists ifFalse: [ ^ nil ].
 	aStoreClass := Smalltalk globals
-			at: ((self isCodex: aClient)
+			at: ((self isCodexRequest: aRequest)
 					ifTrue: [ #GtLCodexSessionStore ]
 					ifFalse: [ #GtLClaudeCodeSessionStore ])
 			ifAbsent: [ ^ nil ].
@@ -986,27 +1032,9 @@ GtLAcpSessionDriver >> storedSessionWithId: aConversationId for: aClient in: aRe
 		ifAbsent: [ nil ] ] on: Error do: [ :anError | anError return: nil ]
 ]
 
-{ #category : 'windows' }
-GtLAcpSessionDriver >> tabSpaces [
-	"Per live launch, the space of its ACP tab, to know whether the user closed it."
-
-	^ tabSpaces ifNil: [ tabSpaces := Dictionary new ]
-]
-
-{ #category : 'starting' }
-GtLAcpSessionDriver >> tabStateWithoutWorldIn: aRequest [
-	"A start that was told not to wait (no world at start) opens its tab with the next world; one that waited in vain says so."
-
-	^ (self worldTimeoutIn: aRequest) isZero
-		ifTrue: [ 'deferred: opens with the next world' ]
-		ifFalse: [ 'no world: the ACP tab was not opened' ]
-]
-
-{ #category : 'windows' }
-GtLAcpSessionDriver >> tabWorlds [
-	"Per live launch, the world its tab was last asked for, so a request in flight is not made twice. Drivers of a saved image that predate the slot start without it."
-
-	^ tabWorlds ifNil: [ tabWorlds := Dictionary new ]
+{ #category : 'accessing' }
+GtLAcpSessionDriver >> tabs [
+	^ tabs
 ]
 
 { #category : 'api' }
@@ -1033,7 +1061,7 @@ GtLAcpSessionDriver >> turnAndItsDelegatedTurns: aTurn [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> turnsOf: aSession [
-	"The session's current turn and the turns it delegated to its sub-agents, as pendingInteractions walks them."
+	"The session's current turn and the turns it delegated to its subagents, as pendingInteractions walks them."
 
 	^ aSession currentTurn
 		ifNil: [ #() ]
@@ -1063,20 +1091,6 @@ GtLAcpSessionDriver >> variablesToRemoveFor: aRequest [
 				ifTrue: [ theNames add: each ] ].
 	^ (theNames reject: [ :each | theSetVariables includesKey: each ])
 		asSortedCollection asArray
-]
-
-{ #category : 'starting' }
-GtLAcpSessionDriver >> waitForMarkedWorldWithin: aDuration [
-	| aDeadline |
-	aDeadline := DateAndTime now + aDuration.
-	[ self markedWorld isNil and: [ DateAndTime now < aDeadline ] ]
-		whileTrue: [ (Delay forMilliseconds: 200) wait ].
-	^ self markedWorld
-]
-
-{ #category : 'accessing' }
-GtLAcpSessionDriver >> world: aSpace [
-	world := aSpace
 ]
 
 { #category : 'starting' }

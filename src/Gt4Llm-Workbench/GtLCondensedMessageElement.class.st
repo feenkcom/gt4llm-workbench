@@ -67,9 +67,7 @@ GtLCondensedMessageElement >> initialize [
 			geometry: (BlRoundedRectangleGeometry cornerRadius: 3);
 			id: #messageBar.
 	info := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new
-					fontSize: 10;
-					foreground: Color gray);
+			aptitude: (GtLTextStyles greyLabelAptitudeOfSize: 10);
 			id: #messageInfo.
 	self
 		addChildren: {bar.

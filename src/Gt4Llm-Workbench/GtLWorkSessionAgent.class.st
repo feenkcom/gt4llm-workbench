@@ -1,21 +1,22 @@
 "
-I am the agent part of a work session: its conversations with the agent and their runs.
+I am the agent part of a work session: its conversations with the agent ({{gtClass:GtLAgentConversation}}) and their runs ({{gtClass:GtLAgentRun}}, one launch of the agent each). Callers ask me directly ({{gtMethod:GtLWorkSession>>#agent}}); the work session keeps for itself only the messages of its scripting API, such as {{gtMethod:GtLWorkSession>>#lastAnswer}}.
 
-A conversation is a {{gtClass:GtLAgentConversation}}, a run ({{gtClass:GtLAgentRun}}) one launch of the agent; I also know which conversation and run are current.
+I know which conversation and run are current and what a work session knows of its agent: every prompt as the lifecycle hooks render it, a launch's or one sent into a run ({{gtMethod:GtLWorkSessionAgent>>#promptFor:}}), the settings of the current run ({{gtMethod:GtLWorkSessionAgent>>#runAgentSettings}}), the context used ({{gtMethod:GtLWorkSessionAgent>>#contextUsage}}), the servers of the agent's own configuration ({{gtMethod:GtLWorkSessionAgent>>#readOwnMcpServersAgain}}) and the agent process's identity ({{gtMethod:GtLWorkSessionAgent>>#captureIdentity}}).
 
-I decide what the agent's runs are, and the work session persists and announces what I decide. Around the steps of a launch mode:
-- before anything starts, {{gtMethod:GtLWorkSessionAgent>>#prepare:for:prompt:}} adds a pending run, with its prompt and settings, to a new conversation or to the current one, and persists it;
-- the launch mode's last start step reports the outcome, which {{gtMethod:GtLWorkSessionAgent>>#record:of:step:}} records; a run still pending when its operation ends fails at the step that stopped it, or is cancelled there, and what its launch mode started outside the image is stopped ({{gtMethod:GtLWorkSessionAgent>>#recordOutcomeOf:after:}});
-- a start event that names another conversation than the run's (Claude Code after /clear or /resume) ends the run there and goes on in that conversation ({{gtMethod:GtLWorkSessionAgent>>#captureStartOf:from:in:}}).
+I decide what the runs are; the work session persists and announces it:
+- before anything starts, {{gtMethod:GtLWorkSessionAgent>>#prepare:for:prompt:}} adds a pending run to a new or the current conversation and persists it;
+- the run mode's last start step reports the outcome ({{gtMethod:GtLWorkSessionAgent>>#record:of:step:}}); a run still pending when its operation ends fails or is cancelled at the step that stopped it, and what its run mode started outside the image is stopped ({{gtMethod:GtLWorkSessionAgent>>#recordOutcomeOf:after:}});
+- a start event that names another conversation (Claude Code after /clear or /resume) ends the run there and goes on in that conversation ({{gtMethod:GtLWorkSessionAgent>>#captureStartOf:from:in:}}).
 
-The current conversation is the one the agent started in last, a fact of the runs' start times, so going back to an earlier conversation makes it current again ({{gtMethod:GtLWorkSessionAgent>>#currentConversation}}). A conversation brought in from an agent's own store is recorded as awaiting its import until Create's import step ({{gtClass:GtLImportConversationAction}}) has copied it into the agent folder. When another writer changed `session.json`, its conversations and runs are kept and a conversation both know is merged per key ({{gtMethod:GtLWorkSessionAgent>>#mergeConversationsFrom:base:}}, {{gtClass:GtLPersistedMerge}}).
+The current conversation is the one the agent started in last, by the runs' start times, so going back to an earlier conversation makes it current again ({{gtMethod:GtLWorkSessionAgent>>#currentConversation}}). A conversation brought in from an agent's own store awaits its import until Create's import step ({{gtClass:GtLImportConversationAction}}) copied it into the agent folder. When another writer changed `session.json`, its conversations and runs are kept and a conversation both know is merged per key ({{gtMethod:GtLWorkSessionAgent>>#mergeConversationsFrom:base:}}, {{gtClass:GtLPersistedMerge}}).
 "
 Class {
 	#name : 'GtLWorkSessionAgent',
 	#superclass : 'Object',
 	#instVars : [
 		'workSession',
-		'conversations'
+		'conversations',
+		'readOwnMcpServers'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -29,16 +30,16 @@ GtLWorkSessionAgent class >> workSession: aWorkSession conversations: aCollectio
 
 { #category : 'launching' }
 GtLWorkSessionAgent >> abandon: aRun after: anOperation [
-	"The launch mode's report of an abandoned run goes into the message of the failed step, else of the first cancelled one, as it runs in this image (a step that did not run gets its live step for it)."
+	"The run mode's report of an abandoned run goes into the message of the failed step, else of the first cancelled one, as it runs in this image (a step that did not run gets its live step for it)."
 
-	(workSession spec launchMode
+	(workSession spec runMode
 		abandon: aRun
 		in: workSession
 		after: anOperation)
 		ifNotNil: [ :aReport | 
 			((anOperation failedStep
 				ifNil: [ anOperation steps detect: [ :each | each state = #cancelled ] ifNone: [ nil ] ])
-				ifNotNil: [ :aStepRun | aStepRun step ifNil: [ anOperation stepFor: aStepRun planStep ] ])
+				ifNotNil: [ :aStepRun | aStepRun stepContext ifNil: [ anOperation stepFor: aStepRun planStep ] ])
 				ifNotNil: [ :aStep | 
 					aStep
 						message: (aStep message ifNil: [ '' ] ifNotNil: [ :aMessage | aMessage , '; ' ])
@@ -70,6 +71,45 @@ GtLWorkSessionAgent >> awaitImportOf: aConversationToContinue identityMode: aSym
 				yourself)
 ]
 
+{ #category : 'identity' }
+GtLWorkSessionAgent >> awaitsCapturedIdentity [
+	"Whether the current run is alive and its conversation still waits for the id the agent gives it."
+
+	^ self runAwaitingCapturedIdentity
+		ifNil: [ false ]
+		ifNotNil: [ :aRun | aRun hasEnded not ]
+]
+
+{ #category : 'own MCP servers' }
+GtLWorkSessionAgent >> callsText: theToolCalls of: anOwnServer [
+	"How often the agent called anOwnServer, one of theToolCalls of outside servers (GtLWorkSession>>#toolCallsOfOutsideServers), for the MCP servers view."
+
+	| aCount |
+	aCount := theToolCalls
+			count: [ :each | 
+				(GtLAgentOwnMcpServer normalizedName: each serverName)
+					= anOwnServer normalizedName ].
+	aCount = 0 ifTrue: [ ^ '' ].
+	^ ' · called ' , aCount printString
+		, (aCount = 1 ifTrue: [ ' time' ] ifFalse: [ ' times' ])
+]
+
+{ #category : 'identity' }
+GtLWorkSessionAgent >> captureIdentity [
+	"Called only by the monitor, under the work session's mutex, while the current run awaits its id: the agent kind finds it in its own files; once found it is persisted at once, as a hook record's would be. Answers whether it found it, for the monitor to announce (GtLWorkbenchMonitor>>#announce:of:)."
+
+	| aRun |
+	aRun := self currentRun.
+	^ (workSession spec agentKind capturedIdentityOf: aRun in: workSession)
+		ifNil: [ false ]
+		ifNotNil: [ :anIdAndFile | 
+			(self conversationOf: aRun)
+				captureId: anIdAndFile key
+				transcriptFile: anIdAndFile value.
+			workSession writeDescriptorUnlessReadOnly.
+			true ]
+]
+
 { #category : 'launching' }
 GtLWorkSessionAgent >> captureStartOf: aRun from: aStartEvent in: aLayout [
 	"A start event that names another conversation than the run's is a new conversation in the same run, as Claude Code starts one after /clear, or one the agent goes back to (/resume): it has its own transcript, and the run goes on in it (GtLAgentConversation>>#continueRun:after:), which makes it current (currentConversation); the conversation before stays, with the run as it was until then, ended by the switch. A new conversation is added last: the list keeps the order of first starts. Answers the run that goes on."
@@ -91,6 +131,37 @@ GtLWorkSessionAgent >> captureStartOf: aRun from: aStartEvent in: aLayout [
 							identityMode: aConversation identityMode) ].
 	aNext captureFrom: aStartEvent in: aLayout.
 	^ aNext continueRun: aRun after: aStartEvent
+]
+
+{ #category : 'context' }
+GtLWorkSessionAgent >> contextUsage [
+	"How full the current conversation's context is: as the ACP session reports it, else as the transcript reports it with its window (Codex), else as the agent kind estimates it (GtLAgentKind>>#estimatedContextUsageOf:settings:); nil before the agent used any context."
+
+	| anActivity |
+	anActivity := workSession activity.
+	((workSession latestProbe ifNotNil: [ :theFacts | theFacts agentLiveness ])
+		ifNotNil: [ :aLiveness | aLiveness contextUsage ])
+		ifNotNil: [ :aUsage | 
+			^ aUsage
+				activity: anActivity;
+				yourself ].
+	(anActivity isNil or: [ (anActivity contextSize ifNil: [ 0 ]) <= 0 ])
+		ifTrue: [ ^ nil ].
+	anActivity contextWindow
+		ifNotNil: [ :aWindow | 
+			^ (GtLContextUsage
+				used: anActivity contextSize
+				of: aWindow
+				estimated: false
+				from: 'the agent''s transcript')
+				activity: anActivity;
+				yourself ].
+	^ (workSession spec agentKind
+		ifNotNil: [ :aKind | aKind estimatedContextUsageOf: anActivity settings: self runAgentSettings ])
+		ifNotNil: [ :aUsage | 
+			aUsage
+				activity: anActivity;
+				yourself ]
 ]
 
 { #category : 'accessing' }
@@ -212,7 +283,7 @@ GtLWorkSessionAgent >> gtOverviewFor: aView [
 				'Current conversation' -> self currentConversation.
 				'Current run' -> self currentRun.
 				'Liveness (last probe)'
-					-> (workSession facts
+					-> (workSession latestProbe
 							ifNil: [ 'not probed yet' ]
 							ifNotNil: [ :theFacts | theFacts agentLiveness ]).
 				'Resume line' -> self resumeLine} ];
@@ -228,12 +299,27 @@ GtLWorkSessionAgent >> hasRuns [
 	^ conversations anySatisfy: [ :each | each runs notEmpty ]
 ]
 
+{ #category : 'prompting' }
+GtLWorkSessionAgent >> isLatestPromptInterrupted [
+	"Whether the user interrupted the transcript's turn of the current run's latest prompt (an interrupt record after that prompt): the agent waits for the user, also when no hook says so (Claude Code runs none on an interrupt)."
+
+	| aRun aConversation aTurn |
+	aRun := self currentRun ifNil: [ ^ false ].
+	aConversation := (self conversationOf: aRun) ifNil: [ ^ false ].
+	aTurn := aConversation transcript
+			critical: [ aConversation activity turns
+					ifEmpty: [ nil ]
+					ifNotEmpty: [ :theTurns | theTurns last ] ].
+	aTurn ifNil: [ ^ false ].
+	^ aTurn isInterrupted and: [ aRun isTurnOfLatestPrompt: aTurn ]
+]
+
 { #category : 'testing' }
 GtLWorkSessionAgent >> isRunAlive [
-	"Fresh, from the launch mode, not from the cached facts."
+	"Fresh, from the run mode, not from the cached facts."
 
 	^ self currentRun notNil
-		and: [ workSession launchMode isRunning: self currentRun in: workSession ]
+		and: [ workSession runMode isRunning: self currentRun in: workSession ]
 ]
 
 { #category : 'accessing' }
@@ -322,7 +408,7 @@ GtLWorkSessionAgent >> mergeConversationsFrom: aDescriptorOnDisk base: aDescript
 
 { #category : 'launching' }
 GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch prompt: aPrompt [
-	"A pending run in its conversation, persisted before the launch mode starts anything, with the prompt the plan holds. It keeps the settings it starts with, so the next run's can differ."
+	"A pending run in its conversation, persisted before the run mode starts anything, with the prompt the plan holds. It keeps the settings it starts with, so the next run's can differ."
 
 	| aSpec theMcpServiceNames aConversation aLaunchId |
 	aSpec := workSession spec.
@@ -332,16 +418,17 @@ GtLWorkSessionAgent >> prepare: aRun for: anAgentLaunch prompt: aPrompt [
 					ifNil: [ self error: 'there is no started conversation to continue' ] ]
 			ifFalse: [ conversations
 					add: (aSpec agentKind newConversationIn: workSession) ].
-	aLaunchId := workSession environment idGenerator newLaunchId.
+	aLaunchId := workSession system idGenerator newLaunchId.
 	aRun
 		launchId: aLaunchId;
-		launchModeName: aSpec launchMode jsonType;
+		runModeName: aSpec runMode jsonType;
 		prompt: aPrompt;
-		mcpServiceNames: theMcpServiceNames;
-		mcpConfigurationFileName: 'mcp-' , aLaunchId , '.json';
-		claudeSettings: aSpec agentKind settingsDictionaryForARun;
+		agentSettings: aSpec agentKind settingsDictionaryForARun;
 		startedAt: workSession now;
 		startedBy: #workbenchImage.
+	aRun mcpServers
+		serviceNames: theMcpServiceNames;
+		configurationFileName: 'mcp-' , aLaunchId , '.json'.
 	aConversation runs add: aRun.
 	workSession writeDescriptor.
 	^ aRun
@@ -356,23 +443,78 @@ GtLWorkSessionAgent >> printOn: aStream [
 		nextPutAll: self conversationsText
 ]
 
+{ #category : 'prompting' }
+GtLWorkSessionAgent >> promptFor: aPrompt [
+	"aPrompt as the lifecycle hooks that read back render it, in their order. Every prompt the workbench sends to the agent comes here: each launch (GtLAgentLaunchPlanner>>#plannedPromptOf:in:from:) and each prompt sent into a run (GtLAgentPromptAction>>#promptIn:). A hook that signals leaves the prompt as it was, and is a note of the work session's problems."
+
+	| theProblems |
+	theProblems := workSession problems.
+	^ (workSession spec lifecycleHooks select: [ :each | each isResolved ])
+		inject: (aPrompt ifNil: [ '' ])
+		into: [ :aText :aHook | 
+			[ | aRendered |
+			aRendered := aHook promptFor: aText given: workSession.
+			theProblems noteHook: aHook answeredAt: #prompt.
+			aRendered ]
+				on: Error
+				do: [ :anError | 
+					theProblems
+						noteHookProblem: (GtLLifecycleHookProblem
+								hook: aHook
+								entry: #prompt
+								message: anError messageText asString).
+					anError return: aText ] ]
+]
+
+{ #category : 'own MCP servers' }
+GtLWorkSessionAgent >> readOwnMcpServersAgain [
+	"Reads the agent's own servers now, for the MCP servers view only (Codex: its listing, up to 15 s): nothing under the agent folder changes and the run's record stays. Answers nil without an agent."
+
+	| aSpec theServers |
+	aSpec := workSession spec.
+	(aSpec agentKind isNil or: [ aSpec runMode hasAgent not ]) ifTrue: [ ^ nil ].
+	theServers := [ aSpec agentKind ownMcpServersFor: nil in: workSession ]
+			on: Error
+			do: [ :anError | 
+				anError
+					return: (GtLAgentOwnMcpServers
+							servers: #()
+							readBy: 'nothing'
+							note: 'the reading failed: ' , anError messageText asString) ].
+	readOwnMcpServers := self currentRun -> theServers.
+	workSession announceAspect: #mcpServers.
+	^ theServers
+]
+
+{ #category : 'own MCP servers' }
+GtLWorkSessionAgent >> readOwnMcpServersAgainInBackground [
+	"The MCP servers view's Read again: never in the UI process, since a listing may take 15 s. A failure is one of the monitor's errors."
+
+	^ workSession workbench
+		inBackground: [ self readOwnMcpServersAgain ]
+		named: 'Read the MCP servers of ' , workSession name asString
+		noting: 'reading the MCP servers of ' , workSession name asString
+				, ' failed: '
+		then: [ :theServers | theServers ]
+]
+
 { #category : 'launching' }
-GtLWorkSessionAgent >> record: aLaunchOutcome of: aRun step: aStep [
-	"The launch mode's last start step answers the outcome; it is recorded here, and a run that did not start fails that step."
+GtLWorkSessionAgent >> record: aLaunchOutcome of: aRun step: aContext [
+	"The run mode's last start step answers the outcome; it is recorded here, and a run that did not start fails that step."
 
 	aRun
 		outcome: (aLaunchOutcome isStarted
 				ifTrue: [ aLaunchOutcome ]
-				ifFalse: [ aLaunchOutcome atStep: aStep label ]).
+				ifFalse: [ aLaunchOutcome atStep: aContext label ]).
 	workSession writeDescriptor.
 	aLaunchOutcome isStarted ifFalse: [ self error: aLaunchOutcome message ].
-	aStep message: aLaunchOutcome message.
+	aContext message: aLaunchOutcome message.
 	^ aLaunchOutcome
 ]
 
 { #category : 'launching' }
 GtLWorkSessionAgent >> recordOutcomeOf: aRun after: anOperation [
-	"A run that did not start is abandoned: what its launch mode started outside this VM is stopped."
+	"A run that did not start is abandoned: what its run mode started outside this VM is stopped."
 
 	| aStepLabel |
 	aStepLabel := anOperation endStep ifNotNil: [ :aStep | aStep label ].
@@ -389,7 +531,27 @@ GtLWorkSessionAgent >> recordOutcomeOf: aRun after: anOperation [
 { #category : 'accessing' }
 GtLWorkSessionAgent >> resumeLine [
 	^ self currentConversation
-		ifNotNil: [ :aConversation | workSession launchMode resumeLineFor: aConversation in: workSession ]
+		ifNotNil: [ :aConversation | workSession runMode resumeLineFor: aConversation in: workSession ]
+]
+
+{ #category : 'settings' }
+GtLWorkSessionAgent >> runAgentSettings [
+	"The agent kind's settings the current run, else the latest one, started with; nil for a run that recorded none."
+
+	^ ((self currentRun ifNil: [ self latestRun ])
+		ifNotNil: [ :aRun | aRun agentSettings ])
+		ifNotNil: [ :aDictionary | workSession spec agentKind settings class fromSpecDictionary: aDictionary ]
+]
+
+{ #category : 'identity' }
+GtLWorkSessionAgent >> runAwaitingCapturedIdentity [
+	"The current run, alive or ended, while its conversation still waits for the id the agent gives it; nil otherwise."
+
+	| aRun aConversation |
+	aRun := self currentRun ifNil: [ ^ nil ].
+	aConversation := self conversationOf: aRun.
+	^ (aConversation identityMode = #captured
+		and: [ aConversation conversationId isNil ]) ifTrue: [ aRun ]
 ]
 
 { #category : 'accessing' }
@@ -406,4 +568,15 @@ GtLWorkSessionAgent >> runWithLaunchId: aString [
 GtLWorkSessionAgent >> setWorkSession: aWorkSession conversations: aCollection [
 	workSession := aWorkSession.
 	conversations := aCollection asOrderedCollection
+]
+
+{ #category : 'own MCP servers' }
+GtLWorkSessionAgent >> shownOwnMcpServers [
+	"What the MCP servers view shows of the agent's own servers: what Read again read during the current run, else what that run recorded. The view never reads them itself."
+
+	| aRun |
+	aRun := self currentRun.
+	(readOwnMcpServers notNil and: [ readOwnMcpServers key == aRun ])
+		ifTrue: [ ^ readOwnMcpServers value ].
+	^ aRun ifNotNil: [ aRun mcpServers ownServers ]
 ]

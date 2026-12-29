@@ -203,7 +203,7 @@ GtLClaudeSetup >> isWithoutSessionSettings [
 { #category : 'environment' }
 GtLClaudeSetup >> literalEntries [
 	| anEnvironment |
-	anEnvironment := GtLAgentEnvironment new.
+	anEnvironment := GtLAgentEnvironmentVariables new.
 	self addVariablesTo: anEnvironment.
 	^ (anEnvironment variables associations
 		select: [ :each | (each value at: 'source') = 'literal' ])
@@ -264,6 +264,13 @@ GtLClaudeSetup >> modelChoices [
 			supportsUltracode: true}
 ]
 
+{ #category : 'form' }
+GtLClaudeSetup >> newFormElementOn: aForm [
+	"The element of the values I need in the New session form, under the choice of the Claude settings written for the session (a GtLRequestFieldElement), or nil when I need none."
+
+	^ nil
+]
+
 { #category : 'validating' }
 GtLClaudeSetup >> notesIn: aWorkbench [
 	^ #()
@@ -322,7 +329,7 @@ GtLClaudeSetup >> setupRowsIn: aResolvedEnvironmentOrNil home: aHomeOrNil [
 	"Part, value, object. With the environment an agent of a work session is resolved with and its HOME, the Claude folder and the trust file are those Claude Code uses; without, those I set alone. An empty part says none."
 
 	| anEnvironment |
-	anEnvironment := GtLAgentEnvironment new.
+	anEnvironment := GtLAgentEnvironmentVariables new.
 	self addVariablesTo: anEnvironment.
 	^ {{GtLClaudeCodeAgentKind setupTypeNoun capitalized.
 			self typeLabel.

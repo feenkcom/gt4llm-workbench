@@ -1,7 +1,7 @@
 "
-I am what the workbench tools say about one profile: the name launchWorkSession takes and what a work session of it starts.
+I am what the workbench MCP tools say about one profile: the name launchWorkSession takes and what a work session of it starts.
 
-I tell the agent the profile's image source, agent (claude, codex, or none for an image only) and run mode, for Claude Code the Claude folder it runs with (its login, and the conversations continueConversation can find), and whether launchWorkSession or the New session form uses it by default. The comments of my Magritte descriptions explain to the agent the fields that need it.
+I tell the agent the profile's image source, agent (claude, codex, or none for an image only) and run mode, for Claude Code the Claude folder it runs with (its login, and the conversations continueConversation can find), and whether it is the quick-start profile, the one launchWorkSession and the New session form start from (isQuickStart). The comments of my Magritte descriptions explain to the agent the fields that need it.
 "
 Class {
 	#name : 'GtLProfileSummary',
@@ -11,14 +11,13 @@ Class {
 		'description',
 		'imageSource',
 		'agent',
-		'isDefault',
 		'isQuickStart',
 		'runMode',
 		'claudeFolder'
 	],
-	#category : 'Gt4Llm-Workbench-WorkbenchTools',
+	#category : 'Gt4Llm-Workbench-McpTools',
 	#package : 'Gt4Llm-Workbench',
-	#tag : 'WorkbenchTools'
+	#tag : 'McpTools'
 }
 
 { #category : 'instance creation' }
@@ -81,19 +80,6 @@ GtLProfileSummary >> imageSourceDescription [
 ]
 
 { #category : 'accessing' }
-GtLProfileSummary >> isDefault [
-	^ isDefault
-]
-
-{ #category : 'magritte' }
-GtLProfileSummary >> isDefaultDescription [
-	<magritteDescription>
-	^ MABooleanDescription new
-		label: 'Default of New session';
-		accessor: #isDefault
-]
-
-{ #category : 'accessing' }
 GtLProfileSummary >> isQuickStart [
 	^ isQuickStart
 ]
@@ -102,7 +88,7 @@ GtLProfileSummary >> isQuickStart [
 GtLProfileSummary >> isQuickStartDescription [
 	<magritteDescription>
 	^ MABooleanDescription new
-		label: 'Default of launchWorkSession';
+		label: 'Default of New session and launchWorkSession';
 		accessor: #isQuickStart
 ]
 
@@ -155,9 +141,8 @@ GtLProfileSummary >> setProfile: aProfile in: aWorkbench [
 			ifTrue: [ aProfile template agentKind class toolName ]
 			ifFalse: [ 'none' ].
 	runMode := aProfile hasAgent
-			ifTrue: [ aProfile template launchMode formChoice asString ].
+			ifTrue: [ aProfile template runMode formChoice asString ].
 	claudeFolder := (GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
 			claudeFolderText.
-	isDefault := aProfile == aWorkbench defaultProfile.
 	isQuickStart := aProfile == aWorkbench quickStartProfile
 ]

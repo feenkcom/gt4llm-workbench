@@ -19,26 +19,26 @@ Class {
 
 { #category : 'examples' }
 GtLInvariantCheckerExamples >> aLockLeftHeldByAnEndedProcessIsAViolationNotAHang [
-	"The checker's lock left held by a process that ended (as by an operation process terminated in its compensation whose unwinding did not release it): a wait for it ends after 3 s with an I6 violation that names that process, and the block runs under a new lock, so the run reports it instead of waiting forever."
+	"The checker's lock left held by a process that ended (as by an operation process terminated in its undo whose unwinding did not release it): a wait for it ends after 3 s with an I6 violation that names that process, and the block runs under a new lock, so the run reports it instead of waiting forever."
 
 	<gtExample>
-	| aChecker aLock anEnded aWaiter anAnswer aDeadline |
+	| aChecker aLock anEnded aPoller anAnswer aDeadline |
 	aChecker := GtLInvariantChecker seed: 1.
 	anEnded := [ nil ] newProcess.
 	anEnded name: 'Operation launcher-vm2-2'.
-	GtLOperation terminateProcess: anEnded.
+	GtLProcessTerminator terminate: anEnded.
 	self assert: anEnded isTerminated.
 	aLock := Mutex new.
 	(aLock instVarNamed: 'semaphore') wait.
 	aLock instVarNamed: 'owner' put: anEnded.
 	aChecker instVarNamed: 'lock' put: aLock.
-	aWaiter := [ anAnswer := aChecker critical: [ 42 ] ]
+	aPoller := [ anAnswer := aChecker critical: [ 42 ] ]
 			forkAt: Processor activeProcess priority - 1
-			named: 'GtLInvariantCheckerExamples waiter'.
+			named: 'GtLInvariantCheckerExamples poller'.
 	aDeadline := Time millisecondClockValue + 6000.
-	[ aWaiter isTerminated or: [ Time millisecondClockValue > aDeadline ] ]
+	[ aPoller isTerminated or: [ Time millisecondClockValue > aDeadline ] ]
 		whileFalse: [ (Delay forMilliseconds: 10) wait ].
-	GtLOperation terminateProcess: aWaiter.
+	GtLProcessTerminator terminate: aPoller.
 	self assert: anAnswer equals: 42.
 	self
 		assert: aChecker violations asArray

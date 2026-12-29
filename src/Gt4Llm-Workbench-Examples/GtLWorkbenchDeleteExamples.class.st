@@ -1,11 +1,11 @@
 "
 I test Delete, Delete with agent folder and Delete unused: what they remove, through trash, and the work they refuse to lose.
 
-A Delete checks fresh state first (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}), then moves the session folder to the root's trash folder (its commit point) and deletes it from there; its plan says what it would lose, and a caller that cannot confirm is refused with that loss. The examples run on a memory workbench with fake processes and cover:
+A Delete checks fresh state first (read when the step runs, not the monitor's latest probe; see {{gtClass:GtLWorkSession}}), then moves the session folder to the root's trash folder (its commit point) and deletes it from there; its plan says what it would lose, and a caller that cannot confirm is refused with that loss. The examples run on a memory workbench with fake processes and cover:
 - the plan is made of typed actions with a guard and a commit point, and says what each Delete does with the agent folder ({{gtClass:GtLDeletePlanner}}, {{gtMethod:GtLWorkbenchDeleteExamples>>#deletePlansAreMadeOfTypedActions}})
 - a Delete goes through trash, and one whose finish fails leaves its trash entry to the sweep ({{gtMethod:GtLWorkbenchDeleteExamples>>#aDeleteWhoseFinishFailsLeavesItsTrashEntryToTheSweep}})
 - the guard refuses a Delete for an image started since the last probe, a launch in progress or a VM started by hand ({{gtMethod:GtLWorkbenchDeleteExamples>>#deleteRefusedWhileTheImageLivesOnFreshState}})
-- the image's own Epicea changes, work that exists nowhere else, are listed in the plan and refuse a Delete that cannot be confirmed ({{gtMethod:GtLWorkbenchDeleteExamples>>#deleteUnlessItLosesWorkRefusesWithTheLossItsPlanShows}})
+- the image's own Epicea changes, work that exists nowhere else, are listed in the plan and refuse a Delete that cannot be confirmed ({{gtMethod:GtLWorkbenchDeleteExamples>>#aDeleteThatWouldLoseWorkIsRefusedWithTheLossItsPlanShows}})
 - Delete with agent folder removes the agent folder with its configuration backups
 - the last Delete on a user's own agent folder removes only what the workbench wrote there ({{gtMethod:GtLWorkbenchDeleteExamples>>#lastDeleteCleansTheUsersAgentFolder}})
 - the workbench journal keeps a line of the deleted work session ({{gtMethod:GtLWorkbenchDeleteExamples>>#deleteLeavesAWorkbenchJournalLine}})
@@ -29,20 +29,20 @@ GtLWorkbenchDeleteExamples >> aConfirmedDeleteLosesOnlyTheWorkItsPlanShowed [
 	<gtLRequirement: 'agent-workbench/rule-6 the delete guards read fresh state: an image started since the last probe stops the delete before anything is moved'>
 	| aLossy aDelete aWorkSession aPlan aRepository aRefused |
 	aLossy := GtLWorkbenchLifecycleExamples new stoppedWorkSessionWithOwnChanges.
-	aDelete := aLossy queue
-			submit: (aLossy menuItems detect: [ :each | each key = #delete ]) plan.
+	aPlan := (aLossy menuItems detect: [ :each | each key = #delete ]) plan.
+	aDelete := aLossy submissions submit: aPlan confirmed: aPlan plan digest.
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self assert: aLossy directory exists not.
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aPlan := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan.
-	self assert: aPlan losesWork not.
+	self assert: aPlan plan losesWork not.
 	aRepository := aWorkSession installation directory / 'pharo-local' / 'iceberg'
 			/ 'feenkcom' / 'gtoolkit'.
 	(aRepository / '.git') ensureCreateDirectory.
-	aWorkSession environment host processes shortOutputs
+	aWorkSession system host processes shortOutputs
 		at: 'status --porcelain'
 		put: ' M src/GtLExample.class.st'.
-	aRefused := aWorkSession queue submit: aPlan.
+	aRefused := aWorkSession submissions submit: aPlan confirmed: aPlan plan digest.
 	self assert: aRefused isFailed.
 	self assert: aRefused failedStep label equals: 'Check guards'.
 	self
@@ -59,7 +59,7 @@ GtLWorkbenchDeleteExamples >> aDeleteMakesItsFileChangesThroughTheWorkbenchsHost
 	| aWorkSession aWorkbench aHost aDirectory theBefore theChanges aRename |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aHost := aWorkbench environment host.
+	aHost := aWorkbench system host.
 	aDirectory := aWorkSession directory.
 	theBefore := aHost changes size.
 	self assert: aWorkSession delete isDone.
@@ -89,9 +89,7 @@ GtLWorkbenchDeleteExamples >> aDeleteMakesItsFileChangesThroughTheWorkbenchsHost
 		assert: ([ (GtLTrashEntry
 				on: aWorkbench layout trashDirectory / 'x'
 				host: aHost asReadOnly) unmark.
-			false ]
-				on: GtLSideEffectWhilePlanning
-				do: [ :aRefusal | aRefusal return: true ]).
+			false ] on: GtLReadOnlyHostRefusal do: [ :aRefusal | aRefusal return: true ]).
 	^ theChanges
 ]
 
@@ -103,13 +101,11 @@ GtLWorkbenchDeleteExamples >> aDeleteOnAHostThatCannotDeleteIsRefusedWhenItsPlan
 	<gtLRequirement: 'agent-workbench/request-9.7 a host that has not built deleting a work session refuses Delete with its text when the plan is made, and nothing runs'>
 	| aWorkSession aMacHost aPlan |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aMacHost := aWorkSession environment host.
-	aWorkSession environment
-		host: (GtLFakeHost
-				on: GtLHost windows
-				processes: aWorkSession environment host processes).
+	aMacHost := aWorkSession system host.
+	aWorkSession system
+		host: (GtLFakeHost on: GtLHost windows processes: aWorkSession system host processes).
 	[ aPlan := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan ]
-		ensure: [ aWorkSession environment host: aMacHost ].
+		ensure: [ aWorkSession system host: aMacHost ].
 	self assert: aPlan isPending.
 	self
 		assert: aPlan plan refusal
@@ -120,7 +116,7 @@ GtLWorkbenchDeleteExamples >> aDeleteOnAHostThatCannotDeleteIsRefusedWhenItsPlan
 
 { #category : 'examples - plan' }
 GtLWorkbenchDeleteExamples >> aDeleteThatFailsBeforeItsCommitPointWritesItsJournalAgain [
-	"The journal closes before the folder moves; a Delete that fails at the move undoes that close, so the work session's journal is written again."
+	"A Delete that fails at the move leaves the work session and its journal, which is written again."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-24 agent-workbench/rule-13 a Delete that stops before its commit point leaves the work session''s journal written again'>
@@ -132,7 +128,6 @@ GtLWorkbenchDeleteExamples >> aDeleteThatFailsBeforeItsCommitPointWritesItsJourn
 	aDelete := aWorkSession delete.
 	self assert: aDelete isFailed.
 	self assert: aDelete failedStep label equals: 'Move the folder to trash'.
-	self assert: aWorkSession journal isClosed not.
 	self assert: aWorkSession directory exists.
 	self assert: (aWorkbench workSessions includes: aWorkSession).
 	aWorkSession journal
@@ -140,6 +135,31 @@ GtLWorkbenchDeleteExamples >> aDeleteThatFailsBeforeItsCommitPointWritesItsJourn
 		time: DateAndTime now
 		data: Dictionary new.
 	self assert: (aWorkSession journal lines last at: 'event') equals: 'baseline'.
+	^ aDelete
+]
+
+{ #category : 'examples' }
+GtLWorkbenchDeleteExamples >> aDeleteThatWouldLoseWorkIsRefusedWithTheLossItsPlanShows [
+	"A caller that cannot confirm (no digest) gets the plan's own loss as its refusal: the Delete planner reads the work that exists nowhere else when it plans, the guard holds it, and the move to trash is marked as losing it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-14 the agent image''s own Epicea changes exist only in its Epicea stores: the Delete plan says how many it loses and the MCP Delete refuses'>
+	| aWorkSession aDelete aLoss |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	aDelete := aWorkSession delete.
+	self assert: aDelete isRefused.
+	self assert: aDelete refusingRuleName equals: 'confirmation'.
+	aLoss := (aDelete plan steps detect: [ :each | each losesWork notNil ])
+			losesWork.
+	self
+		assert: aLoss
+		equals: '3 own Epicea changes (kept only in this image''s Epicea stores)'.
+	self
+		assert: aDelete refusalReason
+		equals: 'it would lose work that exists nowhere else: ' , aLoss.
+	self assert: (aDelete plan steps first action at: #shownLoss) equals: {aLoss}.
+	self assert: aWorkSession directory exists.
 	^ aDelete
 ]
 
@@ -162,7 +182,7 @@ GtLWorkbenchDeleteExamples >> aDeleteWhoseFinishFailsLeavesItsTrashEntryToTheSwe
 	theEntries := aWorkbench layout trashDirectory children.
 	self assert: theEntries size equals: 1.
 	self
-		assert: ((GtLTrashEntry on: theEntries first host: aWorkbench environment host)
+		assert: ((GtLTrashEntry on: theEntries first host: aWorkbench system host)
 				markerContents at: 'state')
 		equals: 'interrupted'.
 	aTrustFile ensureDelete.
@@ -186,7 +206,8 @@ GtLWorkbenchDeleteExamples >> aDeleteWhosePlanCannotBeMadeIsRefusedWithTheReason
 			steps: [ :aPlanner | self error: 'the example''s plan cannot be made' ].
 	aDelete buildStepsToSubmit.
 	self assert: aDelete steps isEmpty.
-	aRefusal := aDelete refusalWithoutConfirmation.
+	aRefusal := aDelete environment runner admission
+			refusalWithoutConfirmationOf: aDelete.
 	self
 		assert: aRefusal
 		equals: 'its plan could not be made: the example''s plan cannot be made'.
@@ -200,7 +221,7 @@ GtLWorkbenchDeleteExamples >> aWorkSessionCancelledInItsDownloadIsDeleted [
 	<gtLRequirement: 'agent-workbench/request-15.7 agent-workbench/client-3.8 a work session whose creation was cancelled while its release downloaded has no installation folder yet, and Delete removes it'>
 	| aWorkbench aCreate aWorkSession aDelete |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench environment host processes downloadProgram
+	aWorkbench system host processes downloadProgram
 		checksumBehavior: #cancelledInTheDownload.
 	aCreate := GtLWorkbenchDownloadExamples new releaseCreateIn: aWorkbench.
 	self assert: aCreate isCancelled.
@@ -228,7 +249,7 @@ GtLWorkbenchDeleteExamples >> deleteGoesThroughTrash [
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self
 		assert: (aDelete steps collect: [ :each | each label ]) asArray
-		equals: #('Check guards' 'Close the journal' 'Keep the Beacon files' 'Move the folder to trash' 'Remove trust' 'Agent folder' 'Delete the trashed folder').
+		equals: #('Check guards' 'Keep the Beacon files' 'Move the folder to trash' 'Remove trust' 'Agent folder' 'Delete the trashed folder').
 	self
 		assert: ((aDelete steps detect: [ :each | each label = 'Move the folder to trash' ])
 				message includesSubstring: 'trash/' , aWorkSession name , '-' , aDelete id).
@@ -247,14 +268,14 @@ GtLWorkbenchDeleteExamples >> deleteLeavesAWorkbenchJournalLine [
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-24 a deleted work session''s journal goes with its folder, so the workbench journal keeps the delete: which work session, its title, how its last operation ended and who asked; the workbench Journal shows it'>
-	| aWorkSession aWorkbench aName aLine aRequest thePlans |
+	| aWorkSession aWorkbench aName aLine aRequest thePlans aDelete |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
 	aName := aWorkSession name.
-	aWorkSession queue
-		submit: ((aWorkSession menuItems detect: [ :each | each key = #delete ]) plan
-				requestedBy: 'actions menu';
-				yourself).
+	aDelete := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan
+			requestedBy: 'actions menu';
+			yourself.
+	aWorkSession submissions submit: aDelete confirmed: aDelete plan digest.
 	self assert: aWorkbench workSessions isEmpty.
 	aLine := aWorkbench journalLines
 			detect: [ :each | 
@@ -272,7 +293,7 @@ GtLWorkbenchDeleteExamples >> deleteLeavesAWorkbenchJournalLine [
 		assert: (GtLWorkbenchJournalLineRow
 				whatOf: aLine value
 				plan: (thePlans at: (aLine value at: 'operation')))
-		equals: 'asked by actions menu; 7 steps; its last operation: Stop image done'.
+		equals: 'asked by actions menu; 6 steps; its last operation: Stop image done'.
 	^ aLine
 ]
 
@@ -291,7 +312,7 @@ GtLWorkbenchDeleteExamples >> deleteOfASessionWithOwnChangesListsThem [
 	self
 		assert: (aStepLosingWork intent
 				includesSubstring: '3 own Epicea changes (kept only in this image''s Epicea stores)').
-	aTools := GtLWorkbenchToolsExamples new.
+	aTools := GtLWorkbenchMcpToolsExamples new.
 	aCall := aTools
 			call: (GtLDeleteWorkSessionTool deleteOne workbench: aWorkSession workbench)
 			with: {'workSessionId' -> aWorkSession id} asDictionary.
@@ -317,11 +338,15 @@ GtLWorkbenchDeleteExamples >> deletePlansAreMadeOfTypedActions [
 			collect: [ :aPlan | (aPlan steps collect: [ :each | each action class jsonType ]) asArray ].
 	self
 		assert: theTypes first
-		equals: #('session.checkDeletable' 'journal.close' 'session.keepBeaconFiles' 'session.moveToTrash' 'agent.removeTrust' 'agent.cleanFolder' 'session.deleteTrashedFolder').
+		equals: #('session.checkDeletable' 'session.keepBeaconFiles' 'session.moveToTrash' 'agent.removeTrust' 'agent.cleanFolder' 'session.deleteTrashedFolder').
 	self
 		assert: theTypes last
-		equals: #('session.checkDeletable' 'journal.close' 'session.keepBeaconFiles' 'session.moveToTrash' 'agent.removeTrust' 'agent.deleteFolder' 'session.deleteTrashedFolder').
-	self assert: (thePlans allSatisfy: [ :each | each isSerialisable ]).
+		equals: #('session.checkDeletable' 'session.keepBeaconFiles' 'session.moveToTrash' 'agent.removeTrust' 'agent.deleteFolder' 'session.deleteTrashedFolder').
+	self
+		assert: (thePlans
+				allSatisfy: [ :aPlan | 
+					((GtLPlan fromRecord: aPlan asRecord) steps collect: [ :each | each action ])
+						asArray = (aPlan steps collect: [ :each | each action ]) asArray ]).
 	aSteps := thePlans first steps.
 	self assert: ((aSteps last action at: #trashed) isKindOf: GtLOutputReference).
 	self
@@ -339,38 +364,14 @@ GtLWorkbenchDeleteExamples >> deleteRefusedWhileTheImageLivesOnFreshState [
 	<gtLRequirement: 'agent-workbench/rule-6 the delete guards read fresh state: an image started since the last probe stops the delete before anything is moved'>
 	| aWorkSession aProcessService aDelete |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
-	aProcessService := aWorkSession environment host processes.
-	aProcessService spawnDetached: aWorkSession imageCommand.
+	aProcessService := aWorkSession system host processes.
+	aProcessService spawnDetached: aWorkSession imageController imageCommand.
 	self assert: (aWorkSession status allows: #delete).
 	aDelete := aWorkSession delete.
 	self assert: aDelete isFailed.
 	self assert: aDelete failedStep label equals: 'Check guards'.
 	self assert: aWorkSession directory exists.
 	self assert: (aWorkSession workbench workSessions includes: aWorkSession).
-	^ aDelete
-]
-
-{ #category : 'examples - delete' }
-GtLWorkbenchDeleteExamples >> deleteUnlessItLosesWorkRefusesWithTheLossItsPlanShows [
-	"A caller that cannot confirm gets the plan's own loss as its refusal: the Delete planner reads the work that exists nowhere else when it plans, the guard holds it, and the move to trash is marked as losing it."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 the agent image''s own Epicea changes exist only in its Epicea stores: the Delete plan says how many it loses and the MCP Delete refuses'>
-	| aWorkSession aDelete aLoss |
-	aWorkSession := GtLWorkbenchLifecycleExamples new
-			stoppedWorkSessionWithOwnChanges.
-	aDelete := aWorkSession deleteUnlessItLosesWork.
-	self assert: aDelete isRefused.
-	aLoss := (aDelete plan steps detect: [ :each | each losesWork notNil ])
-			losesWork.
-	self
-		assert: aLoss
-		equals: '3 own Epicea changes (kept only in this image''s Epicea stores)'.
-	self
-		assert: aDelete refusalReason
-		equals: 'it would lose work that exists nowhere else: ' , aLoss.
-	self assert: (aDelete plan steps first action at: #shownLoss) equals: {aLoss}.
-	self assert: aWorkSession directory exists.
 	^ aDelete
 ]
 
@@ -381,7 +382,7 @@ GtLWorkbenchDeleteExamples >> deleteUnusedSinceKeepsARecentlyUsedWorkSession [
 	| aWorkSession aWorkbench aLaunched anOperation theOperations |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aWorkbench := aWorkSession workbench.
-	aWorkbench environment clock advance: 2 hours.
+	aWorkbench system clock advance: 2 hours.
 	self assert: aWorkSession startImage isDone.
 	aLaunched := aWorkSession
 			launch: (GtLAgentLaunch newConversationWith: 'One more question').
@@ -409,7 +410,7 @@ GtLWorkbenchDeleteExamples >> deleteWhileLaunchingIsRefused [
 	| aWorkSession aScheduler aLaunch aDelete |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aScheduler := GtLSteppedScheduler new.
-	aWorkSession environment scheduler: aScheduler.
+	aWorkSession system scheduler: aScheduler.
 	aLaunch := aWorkSession startImage.
 	self assert: aWorkSession isBusy.
 	aDelete := aWorkSession delete.
@@ -511,8 +512,7 @@ GtLWorkbenchDeleteExamples >> lastDeleteCleansTheUsersAgentFolder [
 	self assert: aDelete isDone description: [ aDelete summary ].
 	self assert: aFolder exists.
 	self assert: (aFolder / 'CLAUDE.md') contents equals: 'My own instructions'.
-	theSettings := (GtLAtomicFile on: aFolder / '.claude' / 'settings.json')
-			readJson.
+	theSettings := GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.json'.
 	self assert: (theSettings at: 'permissions') notNil.
 	self assert: (theSettings includesKey: 'hooks') not.
 	self assert: (aFolder / '.gtl-workbench.json') exists not.
@@ -527,16 +527,17 @@ GtLWorkbenchDeleteExamples >> problemRowWithAVmStartedByHandRefusesDelete [
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aDirectory := (aWorkbench layout sessionsDirectory / 'old-one')
 			ensureCreateDirectory.
-	(GtLAtomicFile on: aDirectory / 'session.json')
-		writeJson: (OrderedDictionary new
+	GtLCanonicalJson
+		write: (OrderedDictionary new
 				at: 'formatVersion' put: GtLWorkSessionDescriptor jsonFormat version;
 				at: 'title' put: 'Old session';
-				yourself).
+				yourself)
+		toFile: aDirectory / 'session.json'.
 	anImage := GtLFakeWorkbenchProcesses
 			createInstallationIn: (aDirectory / 'image') ensureCreateDirectory.
 	anImage / 'GlamorousToolkit.image'
 		writeStreamDo: [ :s | s nextPutAll: 'image' ].
-	aProcessService := aWorkbench environment host processes.
+	aProcessService := aWorkbench system host processes.
 	aByHand := GtLCommand
 			executable: './GlamorousToolkit.app/Contents/MacOS/GlamorousToolkit-cli'
 			arguments: #('GlamorousToolkit.image' '--interactive').
@@ -552,10 +553,11 @@ GtLWorkbenchDeleteExamples >> problemRowWithAVmStartedByHandRefusesDelete [
 		equals: #(#delete #openFolder #rename).
 	aDelete := aRow delete.
 	self assert: aDelete isFailed.
-	self
-		assert: (aDelete reason includesSubstring: 'the image process is alive').
+	self assert: (aDelete reason includesSubstring: 'the image process is alive').
 	self assert: aDirectory exists.
-	aProcessService signal: 'TERM' pid: (aProcessService processesOfKind: #image) first pid.
+	aProcessService
+		signal: 'TERM'
+		identity: (aProcessService identityOf: (aProcessService processesOfKind: #image) first pid).
 	aSecondDelete := aRow delete.
 	self assert: aSecondDelete isDone description: [ aSecondDelete summary ].
 	self assert: aDirectory exists not.
@@ -564,11 +566,11 @@ GtLWorkbenchDeleteExamples >> problemRowWithAVmStartedByHandRefusesDelete [
 
 { #category : 'examples - plan' }
 GtLWorkbenchDeleteExamples >> theStepsViewChecksADeleteStepAgainNow [
-	"Check now in the Steps view asks a typed step of a Delete again, and writes nothing: after the Delete, its last step would not act, nor would Close the journal, whose target the Delete deleted; that step says what it did."
+	"Check now in the Steps view asks a typed step of a Delete again, and writes nothing: after the Delete, its last step would not act."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-6 a step run checks its precondition again now'>
-	| aWorkSession aDelete aStep aCount aCheck aClose |
+	| aWorkSession aDelete aStep aCount aCheck |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aDelete := aWorkSession delete.
 	self assert: aDelete isDone description: [ aDelete summary ].
@@ -581,12 +583,6 @@ GtLWorkbenchDeleteExamples >> theStepsViewChecksADeleteStepAgainNow [
 	self
 		assert: aCheck reason
 		equals: 'the trashed folder and the measurements of the work session are gone'.
-	aClose := aDelete steps detect: [ :each | each label = 'Close the journal' ].
-	self assert: aClose message equals: 'closed'.
-	self assert: (aDelete checkNowOf: aClose) isSatisfied.
-	self
-		assert: (aDelete checkNowOf: aClose) reason
-		equals: 'the journal is closed already'.
 	self assert: aDelete events size equals: aCount.
 	^ aCheck
 ]

@@ -1,7 +1,7 @@
 "
 I am the config.toml of a Codex home as the place where an agent folder is marked trusted, so that Codex loads the folder's .codex/config.toml and .codex/hooks.json.
 
-{{gtMethod:GtLCodexTrustFile>>#trust:through:}} appends a table `[projects.""<folder>""]` with `trust_level = ""trusted""` when the file has no table of that folder in any spelling, and answers the exact text it appended, which the agent folder's manifest records. {{gtMethod:GtLCodexTrustFile>>#untrust:through:}} removes that text only if it is still there as appended. A table the user had is never touched, also one that does not trust the folder ({{gtMethod:GtLCodexTrustFile>>#isTrusted:}}), and every other byte of the file stays. The Codex agent kind trusts the folder of a Terminal launch with me ({{gtMethod:GtLCodexAgentKind>>#trust:in:}}).
+{{gtMethod:GtLCodexTrustFile>>#trust:through:}} appends a table `[projects.""<folder>""]` with `trust_level = ""trusted""` when the file has no table of that folder in any spelling, and answers the exact text it appended, which the agent folder's manifest records. {{gtMethod:GtLCodexTrustFile>>#untrust:through:}} removes that text only if it is still there as appended. A table the user had is never touched, also one that does not trust the folder ({{gtMethod:GtLCodexTrustFile>>#isTrusted:}}), and every other byte of the file stays. The Codex agent kind trusts the folder of a Terminal or detached launch with me ({{gtMethod:GtLCodexAgentKind>>#trust:in:}}).
 "
 Class {
 	#name : 'GtLCodexTrustFile',

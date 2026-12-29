@@ -1,7 +1,7 @@
 "
 I am the answer to a pending question of the agent ({{gtClass:GtLPendingQuestion}}): the answers by field key while the user fills them in, or skipped.
 
-{{gtMethod:GtLQuestionAnswer>>#answerAt:put:}} sets a field (nil or an empty text clears it), {{gtMethod:GtLQuestionAnswer>>#toggle:at:}} adds or removes one choice of a field that takes several, and {{gtMethod:GtLQuestionAnswer>>#beSkipped}} declines the whole form. My reply is what the ACP tab would answer: accept with the answers, or decline. As a {{gtClass:GtLPermissionAnswer}} is, I am sent by the Answer permission operation, as a driver message, to the run that asked.
+{{gtMethod:GtLQuestionAnswer>>#answerAt:put:}} sets a field (nil or an empty text clears it), {{gtMethod:GtLQuestionAnswer>>#toggle:at:}} adds or removes one choice of a field that takes several, and {{gtMethod:GtLQuestionAnswer>>#beSkipped}} declines the whole form. My reply is what the ACP tab would answer: accept with the answers, or decline. As a {{gtClass:GtLPermissionAnswer}} is, I am sent by the Answer the agent operation, as a driver message, to the run that asked.
 "
 Class {
 	#name : 'GtLQuestionAnswer',
@@ -40,18 +40,43 @@ GtLQuestionAnswer >> beSkipped [
 	isSkipped := true
 ]
 
-{ #category : 'driver' }
-GtLQuestionAnswer >> driverMessage [
-	"Literals only, as the control channel takes them: the reply travels as STON."
+{ #category : 'accessing' }
+GtLQuestionAnswer >> driverSource [
+	"The source of my answer for the ACP session driver of the agent image: literals only, as the control channel takes them; the reply travels as STON."
 
-	^ 'answerQuestion: ' , self requestId storeString , ' with: '
-		, (STON toString: self reply) storeString , ' of: '
-		, self launchId printString
+	^ GtLAcpSessionDriver
+		answerQuestionSource: self requestId
+		with: (STON toString: self reply)
+		of: self launchId
 ]
 
-{ #category : 'driver' }
-GtLQuestionAnswer >> driverSelector [
-	^ #answerQuestion:with:of:
+{ #category : 'views' }
+GtLQuestionAnswer >> gtAnswersFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Answers';
+		priority: 5;
+		question: 'What does this answer give each field of the agent''s question, and what goes back to the agent?';
+		items: [ question fields
+				collect: [ :each | each title -> (self printedAnswerAt: each key) ] ];
+		column: 'Field'
+			text: [ :each | each key ]
+			width: 200;
+		column: 'Answer' text: [ :each | each value ]
+]
+
+{ #category : 'views' }
+GtLQuestionAnswer >> gtReplyFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Reply';
+		priority: 10;
+		question: 'What does Answer the agent send to the agent for this question: accept with the answers, or decline?';
+		items: [ self reply associations ];
+		column: 'Key'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ]
 ]
 
 { #category : 'testing' }

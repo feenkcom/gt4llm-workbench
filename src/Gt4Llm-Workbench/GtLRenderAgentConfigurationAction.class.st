@@ -38,36 +38,37 @@ GtLRenderAgentConfigurationAction class >> outputs [
 
 { #category : 'declaring' }
 GtLRenderAgentConfigurationAction class >> parameters [
-	^ {(GtLParameter named: #note kind: #string) default: nil}
+	^ {(GtLActionParameter named: #note kind: #string) default: nil}
 ]
 
 { #category : 'running' }
-GtLRenderAgentConfigurationAction >> checkIn: aStep [
-	"Done when agent-configuration.json holds what this render would write, the same digest: the step is skipped, with that digest as its output. The check renders as the step does, in memory (GtLAgentConfigurationRenderer>>#partContributionsIn:), so it reads the instructions and skill pages again and writes nothing. The render the check of a step run made is the one the perform of that step run writes (GtLOperationStep>>#checkMemo), so a start renders once; a Check now, made on a step of its own, leaves it as it is."
+GtLRenderAgentConfigurationAction >> checkIn: aContext [
+	"Done when agent-configuration.json holds what this render would write, the same digest: the step is skipped, with that digest as its output. The check renders as the step does, in memory (GtLAgentConfigurationRenderer>>#partContributionsIn:), so it reads the instructions and skill pages again and writes nothing. The render the check of a step run made is the one the perform of that step run writes (GtLStepContext>>#checkMemo), so a start renders once; a Check now, made on a step of its own, leaves it as it is."
 
 	| aWorkSession aPrevious aRendered |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	aWorkSession spec agentKind
-		ifNil: [ ^ GtLCheck impossible: 'the work session has no agent' ].
+		ifNil: [ ^ GtLCheckResult impossible: 'the work session has no agent' ].
 	aPrevious := [ GtLRenderedAgentConfiguration
 			readFromDirectory: aWorkSession directory ]
 			on: Error
 			do: [ :anError | anError return: nil ].
 	aPrevious
-		ifNil: [ ^ GtLCheck needed: 'nothing is rendered into agent-configuration.json yet' ].
+		ifNil: [ ^ GtLCheckResult
+				needed: 'nothing is rendered into agent-configuration.json yet' ].
 	aRendered := [ (GtLAgentConfigurationRenderer workSession: aWorkSession) render ]
 			on: Error
 			do: [ :anError | anError return: nil ].
 	aRendered
-		ifNil: [ ^ GtLCheck
+		ifNil: [ ^ GtLCheckResult
 				needed: 'the agent configuration could not be rendered to compare it; the step renders it again' ].
 	aPrevious digest = aRendered digest
-		ifFalse: [ aStep checkMemo: aRendered.
-			^ GtLCheck
+		ifFalse: [ aContext checkMemo: aRendered.
+			^ GtLCheckResult
 				needed: 'agent-configuration.json was last rendered at '
 						, aPrevious renderedAt printString , ', digest '
 						, (aPrevious digest first: 12) , '; this render differs' ].
-	^ GtLCheck
+	^ GtLCheckResult
 		satisfied: (aWorkSession
 				renderMessage: 'unchanged: '
 				of: aRendered
@@ -88,9 +89,9 @@ GtLRenderAgentConfigurationAction >> label [
 ]
 
 { #category : 'running' }
-GtLRenderAgentConfigurationAction >> performIn: aStep [
-	^ (self workSessionIn: aStep)
-		renderAgentConfiguration: aStep
+GtLRenderAgentConfigurationAction >> performIn: aContext [
+	^ (self workSessionIn: aContext)
+		renderAgentConfiguration: aContext
 		note: (self at: #note)
-		rendered: aStep checkMemo
+		rendered: aContext checkMemo
 ]

@@ -40,7 +40,7 @@ GtLWorkbenchPlanExamples >> createFormSubmitsWhatItPreviewed [
 				id: #create ].
 	aScripter pulseUntilReady.
 	self assert: aWorkbench workSessions size equals: 1.
-	self assert: aWorkbench workSessions first queue lastOperation == aPreviewed.
+	self assert: aWorkbench workSessions first submissions lastOperation == aPreviewed.
 	self assert: aPreviewed requestedBy equals: 'create form'.
 	^ aScripter
 ]
@@ -53,10 +53,9 @@ GtLWorkbenchPlanExamples >> createPreviewMarksItsGuardAndCommitPoint [
 	aPreview := GtLWorkbenchExamples new request preview.
 	self assert: aPreview steps first label equals: 'Check the requested ports'.
 	self assert: aPreview steps first isGuard.
-	self assert: (aPreview steps at: 2) label equals: 'Choose the session name'.
-	self assert: (aPreview steps at: 3) isCommitPoint.
+	self assert: (aPreview steps at: 2) isCommitPoint.
 	self
-		assert: ((aPreview steps at: 3) planText
+		assert: ((aPreview steps at: 2) planText
 				beginsWith: 'Create session folder — commit point: ').
 	^ aPreview
 ]
@@ -123,12 +122,12 @@ GtLWorkbenchPlanExamples >> everyStepOfARunningSessionsKindsSaysWhatItDoes [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self
 		assert: (self
-				stepsWithoutIntentOf: #(#stopImage #stopImageWithoutSaving #killImage #shutdown #stopAgent #startMcpServer)
+				stepsWithoutIntentOf: #(#stopImage #stopWithoutSaving #killImage #shutdown #stopAgent #startMcpServer)
 				in: aWorkSession) asArray
 		equals: #().
 	self assert: aWorkSession stopAgent isDone.
 	self
-		assert: (self stepsWithoutIntentOf: #(#launchAgent #resumeAgent) in: aWorkSession)
+		assert: (self stepsWithoutIntentOf: #(#newConversation #continueConversation) in: aWorkSession)
 				asArray
 		equals: #().
 	^ aWorkSession
@@ -156,9 +155,11 @@ GtLWorkbenchPlanExamples >> killImagePlanSaysWhatIsLost [
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aPlan := self planOf: #killImage in: aWorkSession.
 	self assert: aPlan steps first isCommitPoint.
-	self assert: (aPlan steps first intent includesSubstring: 'only changes Epicea had not written yet are lost').
 	self
-		assert: (aWorkSession environment host processes processesOfKind: #image) notEmpty.
+		assert: (aPlan steps first intent
+				includesSubstring: 'only changes Epicea had not written yet are lost').
+	self
+		assert: (aWorkSession system host processes processesOfKind: #image) notEmpty.
 	^ aPlan
 ]
 
@@ -225,7 +226,7 @@ GtLWorkbenchPlanExamples >> typedStepsOfAnAddedMcpServerAnswerCheckNow [
 	<gtLRequirement: 'agent-workbench/request-1.8 the Steps view asks the typed steps of another MCP server again now: the service is in the spec and bound, so adding and starting it would change nothing'>
 	| aWorkSession anOperation theChecks |
 	aWorkSession := GtLWorkbenchExamples new startedSecondMcpServer.
-	anOperation := aWorkSession queue lastOperation.
+	anOperation := aWorkSession submissions lastOperation.
 	self assert: anOperation kindKey equals: #startMcpServer.
 	theChecks := anOperation stepRuns
 			collect: [ :each | each planStep action class jsonType -> (anOperation checkNowOf: each) ].
@@ -259,10 +260,8 @@ GtLWorkbenchPlanExamples >> typedStepsOfTheCompositeKindsAnswerCheckNow [
 			value: (GtLWorkbenchExamples new createdWorkSession operations
 					detect: [ :each | each kindKey = #create ]).
 	self
-		assert: ((aCreate first: 2) collect: [ :each | each key -> each value isSatisfied ])
-				asArray
-		equals: {'session.chooseName' -> true.
-				'session.createFolder' -> true}.
+		assert: aCreate first key -> aCreate first value isSatisfied
+		equals: 'session.createFolder' -> true.
 	aStopped := (GtLWorkbenchCodePolicyExamples new createWith: #own imageCode: nil)
 			workSession.
 	aChange := theChecks

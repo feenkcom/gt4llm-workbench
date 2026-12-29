@@ -70,7 +70,7 @@ GtLScratchFolderContributions >> contributionsFrom: aScratch for: anAgentDirecto
 				ifTrue: [ self
 						entriesIn: aPath
 						of: (self
-								relocated: (GtLAtomicFile on: aFile) readJson
+								relocated: (GtLCanonicalJson readFile: aFile)
 								from: aScratch
 								to: anAgentDirectory) ]
 				ifFalse: [ {GtLAgentFileContribution

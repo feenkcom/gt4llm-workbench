@@ -4,7 +4,7 @@ I test how a transcript is read, through gt4llm's session reading layer, into th
 My examples use small fixture files in a memory file system, and no agent runs. They cover:
 - the activity: a {{gtClass:GtLAgentActivityBuilder}} builds it from a Claude Code transcript and from a Codex rollout of the shapes the agents write ({{gtMethod:GtLTranscriptExamples>>#claudeCodeTranscriptOfTheRealShape}})
 - the builder's rules: a queued prompt starts its own turn, turn_duration ends a turn, and a task notification ends its background call ({{gtMethod:GtLTranscriptExamples>>#aQueuedPromptStartsItsOwnTurn}})
-- sub-agents: an Agent, Task or Workflow call shows what its sub-agent did, read from the sub-agent's file or an inline side chain, and their tokens count apart from the main conversation's, as Claude Code counts them ({{gtMethod:GtLTranscriptExamples>>#anAgentCallShowsWhatItsSubagentDid}})
+- subagents: an Agent, Task or Workflow call shows what its subagent did, read from the subagent's file or an inline side chain, and their tokens count apart from the main conversation's, as Claude Code counts them ({{gtMethod:GtLTranscriptExamples>>#anAgentCallShowsWhatItsSubagentDid}})
 - branches: what a rewind or a retry left is marked as off the latest branch, and parallel tool calls are not ({{gtMethod:GtLTranscriptExamples>>#aRewoundTurnIsMarkedOffTheLatestBranch}})
 - the {{gtClass:GtLTranscript}} itself: it follows a growing file, reads a replaced file again from its start, and keeps its persisted snapshot until it has caught up ({{gtMethod:GtLTranscriptExamples>>#transcriptFollowsTheGrowingFileKeepingItsTurns}})
 - its lock: it reads and decodes outside the lock, one read at a time, and refuses a read from a process that holds the lock
@@ -79,9 +79,7 @@ GtLTranscriptExamples >> aPastedImageIsNotKeptForTheBranches [
 						at: 'data' put: (String new: 1000000 withAll: $A);
 						yourself);
 			yourself.
-	aBuilder := GtLAgentActivityBuilder
-			on: GtLAgentActivity new
-			format: #claudeCode.
+	aBuilder := GtLAgentActivityBuilder on: GtLAgentActivity new.
 	(GtLSessionEntryReader
 		claudeCodeOn: (self fixtures
 				fileWithRecords: {self fixtures
@@ -260,10 +258,10 @@ GtLTranscriptExamples >> aRewoundTurnIsMarkedOffTheLatestBranch [
 
 { #category : 'examples - final rules' }
 GtLTranscriptExamples >> aTaskNotificationEndsItsBackgroundCall [
-	"An Agent call run in the background answers at once that it was launched; Claude Code delivers its end later, as a task notification queued in a later turn. The notification gives the call its final result, ends it at the notification's time, and says what Claude Code reports of the sub-agent: its tool uses, its tokens (its final context) and its duration."
+	"An Agent call run in the background answers at once that it was launched; Claude Code delivers its end later, as a task notification queued in a later turn. The notification gives the call its final result, ends it at the notification's time, and says what Claude Code reports of the subagent: its tool uses, its tokens (its final context) and its duration."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 a task notification gives its background call the final result and ends it, with what Claude Code reports of the sub-agent'>
+	<gtLRequirement: 'agent-workbench/client-7.4 a task notification gives its background call the final result and ends it, with what Claude Code reports of the subagent'>
 	| aTranscript aCall |
 	aTranscript := self
 			readTranscriptOf: (self fixtures
@@ -321,10 +319,10 @@ GtLTranscriptExamples >> aTaskNotificationEndsItsBackgroundCall [
 
 { #category : 'examples' }
 GtLTranscriptExamples >> aWorkflowCallShowsWhichSubagentWroteEachEntry [
-	"A workflow starts several sub-agents, which write in turn: the call's Sub-agent view names, for each entry, the sub-agent file that wrote it by its agent id, so two sub-agents' entries are told apart."
+	"A workflow starts several subagents, which write in turn: the call's Subagent view names, for each entry, the subagent file that wrote it by its agent id, so two subagents' entries are told apart."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the Sub-agent view of a workflow call says which sub-agent wrote each entry'>
+	<gtLRequirement: 'agent-workbench/client-7.4 the Subagent view of a workflow call says which subagent wrote each entry'>
 	| aWorkflowCall theRows theAgents aView |
 	aWorkflowCall := (self readTranscriptOf: self workflowSubagentFile) turns first
 			toolCalls first.
@@ -367,12 +365,12 @@ GtLTranscriptExamples >> activityIsBuiltFromTheEntries [
 	^ anActivity
 ]
 
-{ #category : 'examples - sub-agents' }
+{ #category : 'examples - subagents' }
 GtLTranscriptExamples >> anAgentCallShowsWhatItsSubagentDid [
-	"The content of a sub-agent is on the call that started it, read when it is asked for: from the sub-agent's own file (where Claude Code writes one), or from its side chain in the transcript (where it writes none). A Workflow call shows what each of its agents did, from their files in the workflow's run folder. A call whose sub-agent file is gone has none. Each is shown as a plain view of a conversation shows it, so a side chain and a file show the same kinds of entries."
+	"The content of a subagent is on the call that started it, read when it is asked for: from the subagent's own file (where Claude Code writes one), or from its side chain in the transcript (where it writes none). A Workflow call shows what each of its agents did, from their files in the workflow's run folder. A call whose subagent file is gone has none. Each is shown as a plain view of a conversation shows it, so a side chain and a file show the same kinds of entries."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 a sub-agent''s conversation is shown on the Agent, Task or Workflow call that started it, from its own files or from its side chain'>
+	<gtLRequirement: 'agent-workbench/client-7.4 a subagent''s conversation is shown on the Agent, Task or Workflow call that started it, from its own files or from its side chain'>
 	| theCalls anInlineCall aWorkflowCall theTexts theKinds |
 	theCalls := (self readTranscriptOf: self sidecarSubagentFile) turns first
 			toolCalls.
@@ -561,7 +559,7 @@ GtLTranscriptExamples >> goneFileKeepsItsSnapshot [
 
 { #category : 'private' }
 GtLTranscriptExamples >> inlineSubagentFile [
-	"A transcript of an older Claude Code: the sub-agent of a Task call wrote its records into it, as a side chain, with its own request."
+	"A transcript of an older Claude Code: the subagent of a Task call wrote its records into it, as a side chain, with its own request."
 
 	^ self fixtures
 		fileWithRecords: {self fixtures
@@ -758,7 +756,7 @@ GtLTranscriptExamples >> sideChain: aRecord [
 { #category : 'examples - activity' }
 GtLTranscriptExamples >> sideChainIsSubagentContentNeverAPrompt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 a sub-agent''s records in the main transcript (a side chain) are the content of its Task call, never a prompt of the conversation'>
+	<gtLRequirement: 'agent-workbench/client-7.4 a subagent''s records in the main transcript (a side chain) are the content of its Task call, never a prompt of the conversation'>
 	| aContent aBuilder |
 	aContent := (GtLSessionEntryReader
 			claudeCodeOn: (self fixtures
@@ -809,9 +807,7 @@ GtLTranscriptExamples >> sideChainIsSubagentContentNeverAPrompt [
 								yourself})) readAll.
 	self assert: aContent subagentIds asArray equals: #('ag1').
 	self assert: (aContent subagentEntriesOfCall: 'task1') size equals: 4.
-	aBuilder := GtLAgentActivityBuilder
-			on: GtLAgentActivity new
-			format: #claudeCode.
+	aBuilder := GtLAgentActivityBuilder on: GtLAgentActivity new.
 	aContent entries do: [ :each | aBuilder apply: each ].
 	self assert: aBuilder activity turns size equals: 1.
 	self assert: aBuilder activity turns first prompt equals: 'Delegate.'.
@@ -823,7 +819,7 @@ GtLTranscriptExamples >> sideChainIsSubagentContentNeverAPrompt [
 
 { #category : 'private' }
 GtLTranscriptExamples >> sidecarSubagentFile [
-	"A transcript of a Claude Code that writes sub-agent files, in its project folder: two Agent calls run in the foreground, whose results say what Claude Code reports of each sub-agent. The first sub-agent's file is there, with two requests of its own; the second's is gone, as Claude Code deletes them after its cleanup period."
+	"A transcript of a Claude Code that writes subagent files, in its project folder: two Agent calls run in the foreground, whose results say what Claude Code reports of each subagent. The first subagent's file is there, with two requests of its own; the second's is gone, as Claude Code deletes them after its cleanup period."
 
 	| aFolder aFile theSubagents |
 	aFolder := FileSystem memory root / 'projects' / '-tmp-p'.
@@ -924,12 +920,12 @@ GtLTranscriptExamples >> subagentResultRecord: aUuid parent: aParent call: aCall
 		yourself
 ]
 
-{ #category : 'examples - sub-agents' }
+{ #category : 'examples - subagents' }
 GtLTranscriptExamples >> subagentTokensAreCountedApartAsClaudeCodeDoes [
-	"Claude Code counts a sub-agent apart: the main transcript holds only the main conversation's requests, each sub-agent file its own. The activity's tokens are the main conversation's (two requests); the total with sub-agents adds every sub-agent file's own requests, as Claude Code's session totals do, and says how many calls are not counted because their file is gone. Each call shows Claude Code's line for its sub-agent, whose tokens are its final context and are never added up."
+	"Claude Code counts a subagent apart: the main transcript holds only the main conversation's requests, each subagent file its own. The activity's tokens are the main conversation's (two requests); the total with subagents adds every subagent file's own requests, as Claude Code's session totals do, and says how many calls are not counted because their file is gone. Each call shows Claude Code's line for its subagent, whose tokens are its final context and are never added up."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the sub-agents'' tokens are counted apart from the main conversation''s, with a total that includes them and the number of calls whose file is gone, as Claude Code reports them'>
+	<gtLRequirement: 'agent-workbench/client-7.4 the subagents'' tokens are counted apart from the main conversation''s, with a total that includes them and the number of calls whose file is gone, as Claude Code reports them'>
 	| aTranscript theCalls |
 	aTranscript := self readTranscriptOf: self sidecarSubagentFile.
 	theCalls := aTranscript turns first toolCalls.
@@ -949,16 +945,16 @@ GtLTranscriptExamples >> subagentTokensAreCountedApartAsClaudeCodeDoes [
 	self
 		assert: (aTranscript activity tokensWithSubagentsRows collect: [ :each | each key ])
 				asArray
-		equals: #('claude-test' 'not counted: 1 sub-agent call whose file is gone').
+		equals: #('claude-test' 'not counted: 1 subagent call whose file is gone').
 	^ aTranscript
 ]
 
-{ #category : 'examples - sub-agents' }
+{ #category : 'examples - subagents' }
 GtLTranscriptExamples >> subagentUsageIsRoundedBeforeItsUnit [
-	"Claude Code's line for a sub-agent rounds a count or a duration before it chooses the unit: 999 950 tokens are 1.0M, and 59 960 ms are 1 min. A part that is no number is not known, and a result whose tokens are no number gives its call no line."
+	"Claude Code's line for a subagent rounds a count or a duration before it chooses the unit: 999 950 tokens are 1.0M, and 59 960 ms are 1 min. A part that is no number is not known, and a result whose tokens are no number gives its call no line."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 each sub-agent call shows Claude Code''s line for its sub-agent, rounded before its unit is chosen'>
+	<gtLRequirement: 'agent-workbench/client-7.4 each subagent call shows Claude Code''s line for its subagent, rounded before its unit is chosen'>
 	| aUsage aResult aTranscript |
 	aUsage := GtLSubagentUsage
 			toolUses: 2
@@ -1008,10 +1004,10 @@ GtLTranscriptExamples >> subagentUsageIsRoundedBeforeItsUnit [
 
 { #category : 'examples - final rules' }
 GtLTranscriptExamples >> subagentUsageStaysOutOfTheMainConversation [
-	"Older Claude Code wrote a sub-agent's requests into the main transcript, as a side chain. Their usage is the sub-agent's, not the main conversation's: the activity's tokens and context are the main conversation's own requests, as Claude Code counts them, and the total with sub-agents adds the side chain."
+	"Older Claude Code wrote a subagent's requests into the main transcript, as a side chain. Their usage is the subagent's, not the main conversation's: the activity's tokens and context are the main conversation's own requests, as Claude Code counts them, and the total with subagents adds the side chain."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity''s tokens and context are the main conversation''s; a sub-agent''s are counted apart, in the total with sub-agents'>
+	<gtLRequirement: 'agent-workbench/client-7.4 the activity''s tokens and context are the main conversation''s; a subagent''s are counted apart, in the total with subagents'>
 	| aTranscript anActivity |
 	aTranscript := self readTranscriptOf: self inlineSubagentFile.
 	anActivity := aTranscript activity.

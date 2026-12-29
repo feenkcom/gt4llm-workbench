@@ -1,11 +1,11 @@
 "
-I am a synchronous scheduler for examples that records the name of each process the work would have run in.
+I am an inline scheduler for examples that records the name of each process the work would have run in.
 
-I run operations and background work in the caller, as {{gtClass:GtLSynchronousScheduler}} does, and add to {{gtMethod:GtLRecordingScheduler>>#processNames}} the name of each operation's process and of each background process ({{gtMethod:GtLRecordingScheduler>>#newProcessFor:named:priority:}}), so an example sees which work the workbench would have forked. Used by {{gtClass:GtLWorkbenchContinueConversationExamples}} (the conversations of a profile are listed in the background) and {{gtClass:GtLWorkbenchStopAllExamples}}; {{gtClass:GtLDeferringScheduler}} subclasses me.
+I run operations and background work in the caller, as {{gtClass:GtLInlineScheduler}} does, and add to {{gtMethod:GtLRecordingScheduler>>#processNames}} the name of each piece of background work ({{gtMethod:GtLRecordingScheduler>>#backgroundProcessFor:named:}}), so an example sees which work the workbench would have forked. Used by {{gtClass:GtLWorkbenchContinueConversationExamples}} (the conversations of a profile are listed in the background) and {{gtClass:GtLWorkbenchStopAllExamples}}; {{gtClass:GtLDeferringScheduler}} subclasses me.
 "
 Class {
 	#name : 'GtLRecordingScheduler',
-	#superclass : 'GtLSynchronousScheduler',
+	#superclass : 'GtLInlineScheduler',
 	#instVars : [
 		'processNames'
 	],
@@ -15,7 +15,7 @@ Class {
 }
 
 { #category : 'scheduling' }
-GtLRecordingScheduler >> newProcessFor: aBlock named: aName priority: aPriority [
+GtLRecordingScheduler >> backgroundProcessFor: aBlock named: aName [
 	self processNames add: aName.
 	^ nil
 ]

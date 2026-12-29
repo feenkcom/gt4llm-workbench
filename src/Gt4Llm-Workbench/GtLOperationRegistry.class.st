@@ -1,9 +1,9 @@
 "
 I am the list of the operation kinds of one workbench: the one place every part of the workbench learns what can be asked.
 
-The queue's gates, the toolbar, the Lifecycle and Actions menus, the Menu items and Gates views, the MCP tools and the core's Plan again all read their kinds from me ({{gtMethod:GtLWorkbench>>#registry}}). I collect the kinds from the class-side methods of {{gtClass:GtLOperationKind}} marked {{gtPragma:gtLWorkbenchOperationKind:}}, and collect them again only when those methods changed ({{gtMethod:GtLOperationRegistry>>#registeredKinds}}), so a client package loaded later is in me and the kinds keep their identity otherwise. {{gtMethod:GtLOperationRegistry>>#add:}} adds a kind to this registry only.
+The submissions' gates, the toolbar, the Lifecycle and Actions menus, the Menu items and Gates views, the MCP tools and the core's Plan again all read their kinds from me ({{gtMethod:GtLWorkbench>>#registry}}). I collect the kinds from the class-side methods of {{gtClass:GtLOperationKind}} marked {{gtPragma:gtLWorkbenchOperationKind:}}, and collect them again only when those methods changed ({{gtMethod:GtLOperationRegistry>>#registeredKinds}}), so a client package loaded later is in me and the kinds keep their identity otherwise. {{gtMethod:GtLOperationRegistry>>#add:}} adds a kind to this registry only, in place of a registered kind with the same key.
 
-{{gtMethod:GtLOperationRegistry>>#kindAt:}} finds a kind by its key; {{gtMethod:GtLOperationRegistry>>#describe:}} gives a plan what it takes from its kind (its label, whether it journals in the parent's journal, whether it counts as an image start in the capacity), in the one place both ways of planning a kind ask.
+{{gtMethod:GtLOperationRegistry>>#kindAt:}} finds a kind by its key; {{gtMethod:GtLOperationRegistry>>#describe:}} gives a plan what it takes from its kind (its label, whether it is destructive and so needs a confirmation, whether it journals in the parent's journal, whether it counts as an image start in the running limit), in the one place both ways of planning a kind ask.
 "
 Class {
 	#name : 'GtLOperationRegistry',
@@ -20,7 +20,7 @@ Class {
 
 { #category : 'instance creation' }
 GtLOperationRegistry class >> default [
-	"A new registry; each workbench has its own, which its work sessions, gates, toolbar, queue and MCP tools read. It reads the registered kinds when asked, so a kind a client package adds later is in it."
+	"A new registry; each workbench has its own, which its work sessions, gates, toolbar, submissions and MCP tools read. It reads the registered kinds when asked, so a kind a client package adds later is in it."
 
 	^ self new
 ]
@@ -36,14 +36,16 @@ GtLOperationRegistry >> add: anOperationKind [
 
 { #category : 'accessing' }
 GtLOperationRegistry >> describe: aPlan [
-	"What a plan takes from the kind of its kindKey, in the one place both ways of planning a work session's kind ask (an operation of a work session, GtLWorkSessionOperation>>#setKindKey:workSession:, and the core's planning of it, GtLWorkSessionPlanner>>#planFor:on:): the kind's label, whether it journals in the parent's journal, and whether it counts in the image capacity. A key the registry does not know leaves aPlan as it is."
+	"What a plan takes from the kind of its kindKey, in the one place both ways of planning a work session's kind ask (an operation of a work session, GtLWorkSessionOperation>>#setKindKey:workSession:, and the core's planning of it, GtLWorkSessionPlanner>>#planFor:on:): the kind's label, whether it is destructive (so the core's confirmation rule judges it, GtLPlan>>#needsConfirmation), whether it journals in the parent's journal, and whether it counts in the image running limit. A key the registry does not know leaves aPlan as it is."
 
 	| aKind |
 	aKind := self kindAt: aPlan kindKey ifAbsent: [ ^ aPlan ].
 	aPlan
 		label: aKind label;
 		journalsInParent: aKind journalsInParent.
-	aKind startsImage ifTrue: [ aPlan counts: GtLWorkbench imageCapacityName ].
+	aKind isDestructive ifTrue: [ aPlan beDestructive ].
+	aKind startsImage
+		ifTrue: [ aPlan runningLimitName: GtLWorkbench imageRunningLimitName ].
 	^ aPlan
 ]
 

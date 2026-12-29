@@ -6,14 +6,13 @@ Send goes to {{gtMethod:GtLWorkSession>>#promptLaunch}}: it continues the curren
 Class {
 	#name : 'GtLAgentComposerElement',
 	#superclass : 'BrVerticalPane',
-	#traits : 'TGtLUpdatesOnAnnouncements',
-	#classTraits : 'TGtLUpdatesOnAnnouncements classTrait',
 	#instVars : [
 		'workSession',
 		'editor',
 		'sendButton',
 		'otherChoices',
-		'reasonLabel'
+		'reasonLabel',
+		'updater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -29,7 +28,7 @@ GtLAgentComposerElement >> editor [
 { #category : 'initialization' }
 GtLAgentComposerElement >> initialize [
 	super initialize.
-	self initializePendingUpdates.
+	updater := GtLAnnouncementUpdater new element: self selector: #updateChoices.
 	self
 		hMatchParent;
 		vFitContent;
@@ -70,9 +69,7 @@ GtLAgentComposerElement >> initialize [
 			fitContent.
 	reasonLabel := BrEditor new
 			id: #'chat-send-refusal';
-			aptitude: (BrGlamorousRegularEditorAptitude new
-					fontSize: 11;
-					foreground: Color gray);
+			aptitude: (GtLTextStyles greyTextAptitudeOfSize: 11);
 			beReadOnlyWithoutSelection;
 			hMatchParent;
 			vFitContent;
@@ -172,14 +169,9 @@ GtLAgentComposerElement >> updateChoices [
 
 ]
 
-{ #category : 'updating' }
-GtLAgentComposerElement >> updateFor: theAspects [
-	self updateChoices
-]
-
 { #category : 'accessing' }
 GtLAgentComposerElement >> workSession: aWorkSession [
 	workSession := aWorkSession.
-	self follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	updater follow: aWorkSession announcer on: GtLWorkSessionChanged.
 	self updateChoices
 ]

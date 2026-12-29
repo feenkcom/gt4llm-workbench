@@ -10,7 +10,7 @@ The examples cover:
 - the adapter's environment: MCP secrets are expanded from the request's environment, the harness variables are removed, and Claude Code's strict MCP option works only through claude-agent-acp
 - Continue: a live session of the conversation is closed first, and Continue is refused while the conversation works ({{gtMethod:GtLAcpSessionDriverExamples>>#continueClosesTheLiveSessionAndLoadsTheConversation}})
 - Continue per agent: a Claude Code conversation is loaded with its stored session, and a Codex one is resumed without a replay, or loaded when the request says so, or fails with the reason when the adapter cannot resume ({{gtMethod:GtLAcpSessionDriverExamples>>#codexContinueResumesWithoutReplay}})
-- what the workbench image reads: pending permission requests and questions, of sub-agents too, the ended prompts with the latest stop reason, the live configuration options and a tool call by its id ({{gtMethod:GtLAcpSessionDriverExamples>>#subAgentRequestsAndQuestionsAreListedAndAnswered}})
+- what the workbench image reads: pending permission requests and questions, of subagents too, the ended prompts with the latest stop reason, the live configuration options and a tool call by its id ({{gtMethod:GtLAcpSessionDriverExamples>>#subAgentRequestsAndQuestionsAreListedAndAnswered}})
 - the ACP tab: it opens in the marked world, waits when there is no world, and opens for every live session when a GT window opens later
 
 {{gtExample:GtLAcpSessionDriverExamples>>#failedStartIsAState|codeExpanded=false|previewExpanded=true}}
@@ -29,7 +29,7 @@ Class {
 GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-6.5 the agent image applies the Claude settings of the request: the model when the session is created, the language as an appended system prompt, then effort and ultracode once the session exists; an option the adapter does not offer is skipped with a note, never a failure'>
-	| aTransport aDriver anOlderDriver aConfiguration aNew aState |
+	| aTransport aDriver aDriverOfAnOlderAdapter aConfiguration aNew aState |
 	aDriver := self
 			driverWithTransport: [ :aClientConfiguration :aDirectory | aTransport := self settingsTransportOffering: #('model' 'effort' 'ultracode') ].
 	aDriver
@@ -59,9 +59,9 @@ GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 				'ultracode' -> 'on'}.
 	self assert: (aState includesKey: 'notes') not.
 	aDriver stop: 'run1'.
-	anOlderDriver := self
+	aDriverOfAnOlderAdapter := self
 			driverWithTransport: [ :aClientConfiguration :aDirectory | aTransport := self settingsTransportOffering: #('effort') ].
-	anOlderDriver
+	aDriverOfAnOlderAdapter
 		startFromSton: (self
 				requestFor: 'run2'
 				resume: nil
@@ -69,7 +69,7 @@ GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 						at: 'effort' put: 'high';
 						at: 'ultracode' put: 'on';
 						yourself)).
-	aState := self stateOf: 'run2' in: anOlderDriver.
+	aState := self stateOf: 'run2' in: aDriverOfAnOlderAdapter.
 	self assert: (aState at: 'state') equals: 'ready'.
 	self
 		assert: (self setConfigOptionsSentBy: aTransport)
@@ -77,7 +77,7 @@ GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 	self
 		assert: (aState at: 'notes')
 		equals: 'ultracode on skipped: the adapter does not offer it'.
-	anOlderDriver stop: 'run2'.
+	aDriverOfAnOlderAdapter stop: 'run2'.
 	^ aDriver
 ]
 
@@ -706,7 +706,7 @@ GtLAcpSessionDriverExamples >> continueIsRefusedWhileTheConversationWorks [
 { #category : 'examples' }
 GtLAcpSessionDriverExamples >> driverCreatesTheClientTheRequestNames [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the agent image creates the ACP client the request names: for Codex its client with the mode, the model and then the reasoning effort as an option of the adapter; a request without a client, of an older workbench image, gets Claude Code as before; a client the image does not have fails the start with the reason'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the agent image creates the ACP client the request names: for Codex its client with the mode, the model and then the reasoning effort as an option of the adapter; a request without a client gets Claude Code; a client the image does not have fails the start with the reason'>
 	| aTransport aDriver aState aSession |
 	aDriver := self
 			driverWithTransport: [ :aClientConfiguration :aDirectory | aTransport := self codexTransport ].
@@ -769,11 +769,13 @@ GtLAcpSessionDriverExamples >> driverCreatesTheClientTheRequestNames [
 
 { #category : 'fixtures' }
 GtLAcpSessionDriverExamples >> driverWithTransport: aBlock [
-	^ GtLAcpSessionDriver new
-		registry: GtLACPSessionRegistry new;
-		transportFactory: aBlock;
-		world: BlSpace new;
-		yourself
+	| aDriver |
+	aDriver := GtLAcpSessionDriver new
+			registry: GtLACPSessionRegistry new;
+			transportFactory: aBlock;
+			yourself.
+	aDriver tabs world: BlSpace new.
+	^ aDriver
 ]
 
 { #category : 'examples' }
@@ -803,7 +805,7 @@ GtLAcpSessionDriverExamples >> failureAfterTheSessionExistsClosesIt [
 	| aDriver aState aSession |
 	aDriver := self
 			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].
-	aDriver world: Object new.
+	aDriver tabs world: Object new.
 	aDriver startFromSton: (self requestFor: 'run1' resume: nil).
 	aState := self stateOf: 'run1' in: aDriver.
 	self assert: (aState at: 'state') equals: 'failed'.
@@ -821,8 +823,8 @@ GtLAcpSessionDriverExamples >> noMarkedWorldIsReportedAndTheSessionStillStarts [
 	| aDriver aState |
 	aDriver := self
 			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].
-	aDriver world: nil.
-	self assert: aDriver markedWorld isNil.
+	aDriver tabs world: nil.
+	self assert: aDriver tabs markedWorld isNil.
 	aDriver
 		startFromSton: (self
 				requestFor: 'run1'
@@ -846,7 +848,7 @@ GtLAcpSessionDriverExamples >> openToolsInMarkedWorldOpensTheTabsOfLiveSessions 
 	| aDriver aWorld anotherWorld |
 	aDriver := self
 			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].
-	aDriver world: nil.
+	aDriver tabs world: nil.
 	#('run1' 'run2')
 		do: [ :each | 
 			aDriver
@@ -859,7 +861,7 @@ GtLAcpSessionDriverExamples >> openToolsInMarkedWorldOpensTheTabsOfLiveSessions 
 			self stateOf: each in: aDriver ].
 	aDriver stop: 'run2'.
 	aWorld := BlSpace new.
-	aDriver world: aWorld.
+	aDriver tabs world: aWorld.
 	self
 		assert: (STON fromString: (aDriver openToolsInMarkedWorldWithin: 1))
 		equals: #('run1').
@@ -874,14 +876,16 @@ GtLAcpSessionDriverExamples >> openToolsInMarkedWorldOpensTheTabsOfLiveSessions 
 		assert: (STON fromString: (aDriver openToolsInMarkedWorldWithin: 1)) isEmpty.
 	self assert: aWorld taskQueue tasks size equals: 1.
 	anotherWorld := BlSpace new.
-	aDriver world: anotherWorld.
+	aDriver tabs world: anotherWorld.
 	self
 		assert: (STON fromString: (aDriver openToolsInMarkedWorldWithin: 1))
 		equals: #('run1').
 	self assert: (self tasksOf: anotherWorld atLeast: 1) equals: 1.
-	self assert: (aDriver tabWorlds at: 'run1') == anotherWorld.
+	self assert: (aDriver tabs worldOf: 'run1') == anotherWorld.
 	aDriver stop: 'run1'.
-	self assert: aDriver tabWorlds isEmpty.
+	self
+		assert: (#('run1' 'run2') collect: [ :each | aDriver tabs worldOf: each ])
+		equals: #(nil nil).
 	^ aDriver
 ]
 
@@ -1016,7 +1020,7 @@ GtLAcpSessionDriverExamples >> startWithoutAWorldDefersTheTab [
 	| aDriver aState |
 	aDriver := self
 			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].
-	aDriver world: nil.
+	aDriver tabs world: nil.
 	aDriver
 		startFromSton: (self
 				requestFor: 'run1'
@@ -1141,7 +1145,7 @@ GtLAcpSessionDriverExamples >> strictThroughAnotherAcpAdapterFailsWithTheReason 
 { #category : 'examples' }
 GtLAcpSessionDriverExamples >> subAgentRequestsAndQuestionsAreListedAndAnswered [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 the agent image lists what the agent waits for from the same source as needs permission: the permission requests of its sub-agents too, named by the sub-agent, and its questions (AskUserQuestion forms) with their fields and options; a question is answered by field or skipped, as in the ACP tab, and an answer the form refuses is a text and leaves it pending'>
+	<gtLRequirement: 'agent-workbench/request-9.8 the agent image lists what the agent waits for from the same source as needs permission: the permission requests of its subagents too, named by the subagent, and its questions (AskUserQuestion forms) with their fields and options; a question is answered by field or skipped, as in the ACP tab, and an answer the form refuses is a text and leaves it pending'>
 	| aDriver aSession aHelper aChild theRequests aQuestion aReply |
 	aDriver := self
 			driverWithTransport: [ :aConfiguration :aDirectory | GtLACPExamples new transport ].

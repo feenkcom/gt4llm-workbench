@@ -1,9 +1,9 @@
 "
 I am where the startups of agent images are kept: the startup of each VM session and session folder, and the current one.
 
-I keep the id of each startup operation by the key `<VM session>|<folder>` ({{gtMethod:GtLStartupScope>>#startupAt:}}), so that {{gtMethod:GtLStartupRun>>#runOnce}} runs a startup once, and the current startup ({{gtMethod:GtLStartupScope>>#current}}), which the workbench image's sources reach as {{gtMethod:GtLStartupRun class>>#current}}. When a startup is noted, I forget those of other VM sessions: an image saved and started again keeps only the startups of its new VM session.
+I keep the id of each startup operation by the key `<VM session>|<folder>` ({{gtMethod:GtLStartupScope>>#startupAt:}}), so that {{gtMethod:GtLAgentImageStartup>>#runOnce}} runs a startup once, and the current startup ({{gtMethod:GtLStartupScope>>#current}}), which the workbench image's sources reach as {{gtMethod:GtLAgentImageStartup class>>#current}}. When a startup is noted, I forget those of other VM sessions: an image saved and started again keeps only the startups of its new VM session.
 
-The image's own scope is on the class side of {{gtClass:GtLStartupRun}} ({{gtMethod:GtLStartupRun class>>#scope}}). An example, or an image started by fake processes, gives its run a scope of its own ({{gtMethod:GtLStartupRun>>#scope:}}), so it never replaces or stops the startup of the image it runs in.
+The image's own scope is on the class side of {{gtClass:GtLAgentImageStartup}} ({{gtMethod:GtLAgentImageStartup class>>#scope}}). An example, or an image started by fake processes, gives its run a scope of its own ({{gtMethod:GtLAgentImageStartup>>#scope:}}), so it never replaces or stops the startup of the image it runs in.
 "
 Class {
 	#name : 'GtLStartupScope',
@@ -23,8 +23,8 @@ GtLStartupScope >> current [
 ]
 
 { #category : 'accessing' }
-GtLStartupScope >> current: aStartupRun [
-	current := aStartupRun
+GtLStartupScope >> current: anAgentImageStartup [
+	current := anAgentImageStartup
 ]
 
 { #category : 'gt-extensions' }

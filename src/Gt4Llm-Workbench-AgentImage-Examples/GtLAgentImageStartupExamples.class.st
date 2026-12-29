@@ -1,7 +1,7 @@
 "
 I test the startup of an agent image as an operation of the agent image, and the status it writes.
 
-The startup is {{gtClass:GtLStartupRun}} on its {{gtClass:GtLAgentImageTarget}}, planned by {{gtClass:GtLStartupPlanner}}, its status written by {{gtClass:GtLStartupStatusWriter}}. All run on a memory file system with a {{gtClass:GtLFakeAgentImageEnvironment}}, the fixtures of {{gtClass:GtLAgentImagePackageExamples}}, and a startup scope of their own, so they never touch the startup of the image they run in. They cover:
+The startup is {{gtClass:GtLAgentImageStartup}} on its {{gtClass:GtLAgentImageOperationTarget}}, planned by {{gtClass:GtLStartupPlanner}}, its status written by {{gtClass:GtLStartupStatusWriter}}. All run on a memory file system with a {{gtClass:GtLFakeAgentImageEnvironment}}, the fixtures of {{gtClass:GtLAgentImagePackageExamples}}, and a startup scope of their own, so they never touch the startup of the image they run in. They cover:
 - the operation: its id names the agent image, the VM session and the startup, and its cause is the workbench's Start
 - VM sessions: a saved image started again takes the ids of its new VM session, and startups of an earlier VM session are not kept
 - the status: it is written after every step event with the states the workbench image reads, a refused startup writes a failed status with its reason, and a step of an unknown type fails the startup
@@ -24,7 +24,7 @@ Class {
 
 { #category : 'examples' }
 GtLAgentImageStartupExamples >> aBlockStepKeepsItsSourceAndRunsAfterTheDuties [
-	"A client's block step is plain data, its source kept in the plan the journal records; it runs with the startup run after the duties of the start (the restored processes noted, the pending status, the socket guard), and the heartbeat starts only once the startup ended: a block step that looks finds none yet (runOnceThenBeat, the entry of the startup script)."
+	"A client's block step is plain data, its source kept in the plan the journal records; it runs with the startup after the duties of the start (the restored processes noted, the pending status, the socket guard), and the heartbeat starts only once the startup ended: a block step that looks finds none yet (runOnceThenBeat, the entry of the startup script)."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-17.6 the startup keeps its order of duties: a client block step runs after the duties and before the heartbeat, with its source kept in the plan'>
@@ -35,7 +35,7 @@ GtLAgentImageStartupExamples >> aBlockStepKeepsItsSourceAndRunsAfterTheDuties [
 				label: 'Look for the heartbeat'
 				source: '[ :aRun | aRun keep: aRun heartbeatProcess isNil as: ''noHeartbeatYet'' ]').
 	aDirectory := self fixtures descriptorDirectoryOf: aDescriptor.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	[ aRun runOnceThenBeat.
 	self assert: aRun heartbeatProcess notNil ]
 		ensure: [ aRun
@@ -70,13 +70,14 @@ GtLAgentImageStartupExamples >> aJournalPathThatIsAFolderOnDiskRefusesTheStartup
 	| aDirectory aRun aStatus |
 	aDirectory := (FileLocator temp / ('gtl-startup-folder-' , UUID new asString36))
 			asFileReference ensureCreateDirectory.
-	[ (GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: self fixtures descriptor asDictionary.
+	[ GtLCanonicalJson
+		write: self fixtures descriptor asDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
 	(aDirectory / 'logs' / 'agent-image-journal.jsonl') ensureCreateDirectory.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	GtLOperationJournalExamples new within: 30 seconds value: [ aRun runOnce ].
 	self assert: aRun operation isRefused.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
 	self
 		assert: ((aStatus steps first at: 'message')
@@ -96,12 +97,12 @@ GtLAgentImageStartupExamples >> aRefusedStartupWritesAFailedStatusWithItsReason 
 	aDirectory := self fixtures descriptorDirectory.
 	(aDirectory / 'logs' / 'agent-image-journal.jsonl') ensureCreateDirectory.
 	aScope := GtLStartupScope new.
-	aRun := (self startupRunOn: aDirectory)
+	aRun := (self agentImageStartupOn: aDirectory)
 			scope: aScope;
 			yourself.
 	aRun runOnce.
 	self assert: aRun operation isRefused.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
 	self assert: (aStatus steps first at: 'label') equals: 'Plan the startup'.
 	self assert: (aStatus steps first at: 'state') equals: 'failed'.
@@ -121,13 +122,13 @@ GtLAgentImageStartupExamples >> aRefusedStartupWritesAFailedStatusWithItsReason 
 	self assert: aScope startups isEmpty.
 	self assert: aScope current isNil.
 	(aDirectory / 'logs' / 'agent-image-journal.jsonl') deleteAll.
-	aRetry := (self startupRunOn: aDirectory)
+	aRetry := (self agentImageStartupOn: aDirectory)
 			scope: aScope;
 			yourself.
 	aRetry runOnce.
 	self assert: aRetry operation isDone description: [ aRetry operation summary ].
 	self assert: aRetry operation id equals: aRun operation id.
-	self assert: (GtLImageStatus readFromDirectory: aDirectory) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aDirectory) isReady.
 	^ aRetry operation
 ]
 
@@ -139,14 +140,14 @@ GtLAgentImageStartupExamples >> aSavedImageStartsWithTheIdsOfItsNewVmSession [
 	<gtLRequirement: 'agent-workbench/request-17.6 each start takes the ids of its VM session: an agent image saved and started again names its startup after its new VM session'>
 	| aDirectory aFirst aSecond theIds |
 	aDirectory := self fixtures descriptorDirectory.
-	aFirst := (self startupRunOn: aDirectory) runOnce.
-	aSecond := ((self startupRunOn: aDirectory)
+	aFirst := (self agentImageStartupOn: aDirectory) runOnce.
+	aSecond := ((self agentImageStartupOn: aDirectory)
 			vmSessionId: 'vm-session-2';
 			yourself) runOnce.
 	self assert: aFirst isDone.
 	self assert: aSecond isDone description: [ aSecond summary ].
-	self assert: aSecond id equals: 'agent-fix-parser-k3x9-vm-session-2-startup'.
-	theIds := ((self journalOf: aSecond target startupRun)
+	self assert: aSecond id equals: 'agent-fix-parser-k3x9-vm-session-2-t1-startup'.
+	theIds := ((self journalOf: aSecond target agentImageStartup)
 			select: [ :each | (each at: 'event') = 'started' ])
 			collect: [ :each | each at: 'operation' ].
 	self
@@ -168,7 +169,7 @@ GtLAgentImageStartupExamples >> aSingleStepAskedAgainAfterARestartAnswersItsPort
 	<gtLRequirement: 'agent-workbench/request-17.6 a single-step run of a running agent image answers a plain value, updates the status, and answers the earlier run to a request with the same cause'>
 	| aDirectory aFirst anEnvironment aSecond anAnswer aPort |
 	aDirectory := self fixtures descriptorDirectory.
-	aFirst := self startupRunOn: aDirectory.
+	aFirst := self agentImageStartupOn: aDirectory.
 	aFirst runOnce.
 	self
 		addService: 'mcp-2'
@@ -178,12 +179,12 @@ GtLAgentImageStartupExamples >> aSingleStepAskedAgainAfterARestartAnswersItsPort
 		assert: (aFirst startAddedServiceNamed: 'mcp-2' causedBy: 'workbench-vm-7-4#3')
 		equals: 8311.
 	anEnvironment := GtLFakeAgentImageEnvironment new.
-	aSecond := (self fixtures startupRunOn: aDirectory environment: anEnvironment)
+	aSecond := (self fixtures agentImageStartupOn: aDirectory environment: anEnvironment)
 			vmSessionId: 'vm-session-2';
 			yourself.
 	aSecond runOnce.
-	anAnswer := GtLAtomicFile
-			jsonFromString: (aSecond
+	anAnswer := GtLCanonicalJson
+			read: (aSecond
 					runSingle: (GtLStartMcpServerAction service: 'mcp-2') asSpecDictionary
 					causedBy: 'workbench-vm-7-4#3').
 	self assert: (anAnswer at: 'state') equals: 'done'.
@@ -196,7 +197,7 @@ GtLAgentImageStartupExamples >> aSingleStepAskedAgainAfterARestartAnswersItsPort
 	self assert: aPort equals: 8311.
 	self
 		assert: (anAnswer at: 'operation')
-		equals: 'agent-fix-parser-k3x9-vm-session-1-2'.
+		equals: 'agent-fix-parser-k3x9-vm-session-1-t1-2'.
 	^ anAnswer
 ]
 
@@ -208,7 +209,7 @@ GtLAgentImageStartupExamples >> aSingleStepCutByARestartIsAnsweredInterrupted [
 	<gtLRequirement: 'agent-workbench/request-17.6 a single-step run cut by a restart is answered interrupted to a request with the same cause'>
 	| aDirectory aFirst aJournal theLines anId aCut aSecond anAnswer |
 	aDirectory := self fixtures descriptorDirectory.
-	aFirst := self startupRunOn: aDirectory.
+	aFirst := self agentImageStartupOn: aDirectory.
 	aFirst runOnce.
 	self
 		addService: 'mcp-2'
@@ -217,13 +218,13 @@ GtLAgentImageStartupExamples >> aSingleStepCutByARestartIsAnsweredInterrupted [
 	self
 		assert: (aFirst startAddedServiceNamed: 'mcp-2' causedBy: 'workbench-vm-7-4#3')
 		equals: 8311.
-	anId := 'agent-fix-parser-k3x9-vm-session-1-2'.
+	anId := 'agent-fix-parser-k3x9-vm-session-1-t1-2'.
 	aJournal := aDirectory / 'logs' / 'agent-image-journal.jsonl'.
 	theLines := aJournal contents lines.
 	aCut := theLines
 			detectIndex: [ :each | 
 				| aLine |
-				aLine := GtLJson read: each.
+				aLine := GtLCanonicalJson read: each.
 				(aLine at: 'event') = 'stepEnded'
 					and: [ (aLine at: 'operation' ifAbsent: [ nil ]) = anId ] ].
 	aJournal
@@ -235,13 +236,13 @@ GtLAgentImageStartupExamples >> aSingleStepCutByARestartIsAnsweredInterrupted [
 						nextPutAll: each;
 						lf ] ].
 	aSecond := (self fixtures
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: GtLFakeAgentImageEnvironment new)
 			vmSessionId: 'vm-session-2';
 			yourself.
 	aSecond runOnce.
-	anAnswer := GtLAtomicFile
-			jsonFromString: (aSecond
+	anAnswer := GtLCanonicalJson
+			read: (aSecond
 					runSingle: (GtLStartMcpServerAction service: 'mcp-2') asSpecDictionary
 					causedBy: 'workbench-vm-7-4#3').
 	self assert: (anAnswer at: 'operation') equals: anId.
@@ -258,7 +259,7 @@ GtLAgentImageStartupExamples >> aSingleStepRunAnswersPlainDataAndUpdatesTheStatu
 	| aDirectory anEnvironment aRun aPort anAnswer aStatus aSecondPort theRuns |
 	aDirectory := self fixtures descriptorDirectory.
 	anEnvironment := GtLFakeAgentImageEnvironment new.
-	aRun := self fixtures startupRunOn: aDirectory environment: anEnvironment.
+	aRun := self fixtures agentImageStartupOn: aDirectory environment: anEnvironment.
 	aRun runOnce.
 	self
 		addService: 'mcp-2'
@@ -266,7 +267,7 @@ GtLAgentImageStartupExamples >> aSingleStepRunAnswersPlainDataAndUpdatesTheStatu
 		toDescriptorIn: aDirectory.
 	aPort := aRun startAddedServiceNamed: 'mcp-2' causedBy: 'workbench-vm-7-4#3'.
 	self assert: aPort equals: 8311.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self
 		assert: (aStatus steps
@@ -284,9 +285,9 @@ GtLAgentImageStartupExamples >> aSingleStepRunAnswersPlainDataAndUpdatesTheStatu
 	theRuns := aRun target operations
 			select: [ :each | each causeId = 'workbench-vm-7-4#3' ].
 	self assert: theRuns size equals: 1.
-	self assert: theRuns first id equals: 'agent-fix-parser-k3x9-vm-session-1-2'.
-	anAnswer := GtLAtomicFile
-			jsonFromString: (aRun
+	self assert: theRuns first id equals: 'agent-fix-parser-k3x9-vm-session-1-t1-2'.
+	anAnswer := GtLCanonicalJson
+			read: (aRun
 					runSingle: (GtLStartMcpServerAction service: 'mcp-2') asSpecDictionary
 					causedBy: 'workbench-vm-7-4#3').
 	self assert: (anAnswer at: 'operation') equals: theRuns first id.
@@ -313,14 +314,14 @@ GtLAgentImageStartupExamples >> aStartupWithStartupsOfItsOwnLeavesTheImagesStart
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-16 a startup given a scope of its own, as an example''s is, never replaces or stops the startup of the image it runs in'>
 	| theImagesOwn aScope aRun |
-	theImagesOwn := GtLStartupRun current.
+	theImagesOwn := GtLAgentImageStartup current.
 	aScope := GtLStartupScope new.
-	aRun := (self startupRunOn: self fixtures descriptorDirectory)
+	aRun := (self agentImageStartupOn: self fixtures descriptorDirectory)
 			scope: aScope;
 			yourself.
 	aRun runOnce.
 	self assert: aRun operation isDone.
-	self assert: GtLStartupRun current == theImagesOwn.
+	self assert: GtLAgentImageStartup current == theImagesOwn.
 	self assert: aRun currentRun == aRun.
 	self assert: aScope current == aRun.
 	^ aRun
@@ -338,9 +339,17 @@ GtLAgentImageStartupExamples >> addService: aName port: aPort toDescriptorIn: aD
 				port: aPort;
 				yourself).
 	aDescriptor spec startupSteps add: (GtLStartMcpServerAction service: aName).
-	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: aDescriptor asDictionary.
+	GtLCanonicalJson
+		write: aDescriptor asDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
 	^ aDescriptor
+]
+
+{ #category : 'fixtures' }
+GtLAgentImageStartupExamples >> agentImageStartupOn: aDirectory [
+	^ self fixtures
+		agentImageStartupOn: aDirectory
+		environment: GtLFakeAgentImageEnvironment new
 ]
 
 { #category : 'examples' }
@@ -351,7 +360,7 @@ GtLAgentImageStartupExamples >> anEarlierRefusalIsNoAnswerSoTheSingleStepRunsWhe
 	<gtLRequirement: 'agent-workbench/request-17.1 a refusal is not sticky: a single step asked again with the cause of a refused attempt runs'>
 	| aDirectory aRun aPlan aRefused aPort theRuns |
 	aDirectory := self fixtures descriptorDirectory.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	aRun runOnce.
 	self
 		addService: 'mcp-2'
@@ -382,6 +391,46 @@ GtLAgentImageStartupExamples >> anEarlierRefusalIsNoAnswerSoTheSingleStepRunsWhe
 ]
 
 { #category : 'examples' }
+GtLAgentImageStartupExamples >> anMcpServerStepMadeWithoutANameStartsTheMcpService [
+	"A startup step that starts a service answers for its service by the name it uses: a step made without a name starts the default one (mcp, control), and the undo of an added MCP service removes the steps that start it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.10 a startup step names the service it starts'>
+	self assert: (GtLStartMcpServerAction new startsService: 'mcp').
+	self assert: (GtLStartPharoLinkAction new startsService: 'control').
+	self assert: (GtLStartMcpServerAction new startsService: 'control') not.
+	^ GtLStartMcpServerAction new
+]
+
+{ #category : 'examples' }
+GtLAgentImageStartupExamples >> anUnknownStartupStepStartsNoService [
+	"A startup step of a type this image does not read starts no service, so asking the steps which one starts a service passes over it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.10 a startup step names the service it starts'>
+	| aDirectory aDictionary aSpec theStarting |
+	aDirectory := self fixtures descriptorDirectory.
+	aDictionary := GtLCanonicalJson
+			read: (aDirectory / GtLWorkSessionDescriptor fileName) contents.
+	((aDictionary at: 'spec') at: 'image')
+		at: 'startupSteps'
+		put: {Dictionary new
+					at: 'type' put: 'vendorThing';
+					at: 'label' put: 'A vendor step';
+					yourself}
+				, (((aDictionary at: 'spec') at: 'image') at: 'startupSteps') asArray.
+	GtLCanonicalJson
+		write: aDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
+	aSpec := (GtLWorkSessionDescriptor readFromDirectory: aDirectory) spec.
+	self assert: aSpec startupSteps first isResolved not.
+	theStarting := aSpec startupSteps select: [ :each | each startsService: 'mcp' ].
+	self assert: theStarting size equals: 1.
+	self assert: theStarting first class equals: GtLStartMcpServerAction.
+	^ aSpec
+]
+
+{ #category : 'examples' }
 GtLAgentImageStartupExamples >> anUnknownStartupStepTypeFailsTheStartup [
 	"A startup step of a type this image does not read is unresolved: its step is impossible and fatal, so it fails the startup, its row names the type and says why, and the later rows are skipped."
 
@@ -389,8 +438,8 @@ GtLAgentImageStartupExamples >> anUnknownStartupStepTypeFailsTheStartup [
 	<gtLRequirement: 'agent-workbench/request-17.6 a startup step of a type the agent image does not read fails the startup with its reason'>
 	| aDirectory aDictionary theSteps aRun aStatus aRow |
 	aDirectory := self fixtures descriptorDirectory.
-	aDictionary := GtLAtomicFile
-			jsonFromString: (aDirectory / GtLWorkSessionDescriptor fileName) contents.
+	aDictionary := GtLCanonicalJson
+			read: (aDirectory / GtLWorkSessionDescriptor fileName) contents.
 	theSteps := ((aDictionary at: 'spec') at: 'image') at: 'startupSteps'.
 	((aDictionary at: 'spec') at: 'image')
 		at: 'startupSteps'
@@ -398,12 +447,13 @@ GtLAgentImageStartupExamples >> anUnknownStartupStepTypeFailsTheStartup [
 					at: 'type' put: 'vendorThing';
 					at: 'label' put: 'A vendor step';
 					yourself} , theSteps asArray.
-	(GtLAtomicFile on: aDirectory / GtLWorkSessionDescriptor fileName)
-		writeJson: aDictionary.
-	aRun := self startupRunOn: aDirectory.
+	GtLCanonicalJson
+		write: aDictionary
+		toFile: aDirectory / GtLWorkSessionDescriptor fileName.
+	aRun := self agentImageStartupOn: aDirectory.
 	aRun runOnce.
 	self assert: aRun operation state equals: #failed.
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isFailed.
 	aRow := aStatus steps first.
 	self
@@ -442,15 +492,15 @@ GtLAgentImageStartupExamples >> commandLinePortOptionsNameTheirServices [
 ]
 
 { #category : 'fixtures' }
-GtLAgentImageStartupExamples >> evaluate: aSource on: aStartupRun [
-	"A source the workbench image sends through the control channel, evaluated on aStartupRun in place of the image's own current startup."
+GtLAgentImageStartupExamples >> evaluate: aSource on: anAgentImageStartup [
+	"A source the workbench image sends through the control channel, evaluated on anAgentImageStartup in place of the image's own current startup."
 
-	self assert: (aSource beginsWith: 'GtLStartupRun current ').
+	self assert: (aSource beginsWith: 'GtLAgentImageStartup current ').
 	^ (OpalCompiler new
-		source: '[ :aStartupRun | '
-				, (aSource copyReplaceAll: 'GtLStartupRun current' with: 'aStartupRun')
+		source: '[ :anAgentImageStartup | '
+				, (aSource copyReplaceAll: 'GtLAgentImageStartup current' with: 'anAgentImageStartup')
 				, ' ]';
-		evaluate) value: aStartupRun
+		evaluate) value: anAgentImageStartup
 ]
 
 { #category : 'fixtures' }
@@ -459,15 +509,8 @@ GtLAgentImageStartupExamples >> fixtures [
 ]
 
 { #category : 'fixtures' }
-GtLAgentImageStartupExamples >> journalOf: aStartupRun [
-	^ (GtLJournal file: aStartupRun journalFile) read lines
-]
-
-{ #category : 'fixtures' }
-GtLAgentImageStartupExamples >> startupRunOn: aDirectory [
-	^ self fixtures
-		startupRunOn: aDirectory
-		environment: GtLFakeAgentImageEnvironment new
+GtLAgentImageStartupExamples >> journalOf: anAgentImageStartup [
+	^ (GtLJournal file: anAgentImageStartup journalFile) read lines
 ]
 
 { #category : 'examples' }
@@ -479,34 +522,34 @@ GtLAgentImageStartupExamples >> theAgentImageWritesItsOwnBeaconLog [
 	| aDirectory aRun aFile theLines aWithout |
 	aDirectory := self fixtures descriptorDirectory.
 	aRun := self fixtures
-			startupRunOn: aDirectory
+			agentImageStartupOn: aDirectory
 			environment: (GtLFakeAgentImageEnvironment new
-					beaconObserverClass: (Smalltalk globals at: #GtLBeaconObserver ifAbsent: [ nil ]);
+					beaconEmitterClass: (Smalltalk globals at: #GtLBeaconEmitter ifAbsent: [ nil ]);
 					yourself).
 	[ aRun runOnce ] ensure: [ aRun stopBeaconLog ].
 	aFile := aDirectory / 'logs' / 'beacon-agent-vm-session-1.jsonl'.
-	(Smalltalk globals includesKey: #GtLBeaconObserver)
+	(Smalltalk globals includesKey: #GtLBeaconEmitter)
 		ifTrue: [ self assert: aFile exists.
 			theLines := aFile contents lines.
 			self
 				assert: (theLines anySatisfy: [ :each | each includesSubstring: aRun operation id ])
 				description: [ aFile contents ] ].
 	aWithout := self fixtures descriptorDirectory.
-	(self startupRunOn: aWithout) runOnce.
+	(self agentImageStartupOn: aWithout) runOnce.
 	self assert: (aWithout / 'logs' / 'beacon-agent-vm-session-1.jsonl') exists not.
-	self assert: (GtLImageStatus readFromDirectory: aWithout) isReady.
+	self assert: (GtLStartupStatus readFromDirectory: aWithout) isReady.
 	^ aFile
 ]
 
 { #category : 'examples' }
 GtLAgentImageStartupExamples >> theFacadeAnswersTodaysWorkbenchSources [
-	"The sources the workbench image sends through the control channel, with the cause and without it (a workbench image of another version), evaluated on a startup run in place of the image's own one, answer plain values: the bound port, and the rows of Refresh configuration as JSON text."
+	"The sources the workbench image sends through the control channel, with the cause and without it (a workbench image of another version), evaluated on a startup in place of the image's own one, answer plain values: the bound port, and the rows of Refresh configuration as JSON text."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-17.6 the remote selectors of GtLStartupRun answer plain values to the sources the workbench image sends'>
+	<gtLRequirement: 'agent-workbench/request-17.6 the remote selectors of GtLAgentImageStartup answer plain values to the sources the workbench image sends'>
 	| aDirectory aRun theAnswers |
 	aDirectory := self fixtures descriptorDirectory.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	aRun runOnce.
 	self
 		addService: 'mcp-2'
@@ -516,18 +559,18 @@ GtLAgentImageStartupExamples >> theFacadeAnswersTodaysWorkbenchSources [
 		addService: 'mcp-3'
 		port: 8312
 		toDescriptorIn: aDirectory.
-	theAnswers := {GtLStartupRun
-				sourceToStartAddedServiceNamed: 'mcp-2'
+	theAnswers := {GtLAgentImageStartup
+				startAddedServiceNamedSource: 'mcp-2'
 				causedBy: 'workbench-vm-7-4#3'.
-			'GtLStartupRun current startAddedServiceNamed: ''mcp-3'''.
-			GtLStartupRun
-				sourceToRewriteAgentConfigurationDryRun: true
+			'GtLAgentImageStartup current startAddedServiceNamed: ''mcp-3'''.
+			GtLAgentImageStartup
+				rewriteAgentConfigurationDryRunSource: true
 				causedBy: 'workbench-vm-7-5#2'.
-			'GtLStartupRun current rewriteAgentConfigurationDryRun: false'}
+			'GtLAgentImageStartup current rewriteAgentConfigurationDryRun: false'}
 			collect: [ :each | self evaluate: each on: aRun ].
 	self assert: (theAnswers first: 2) equals: #(8311 8312).
 	self
-		assert: ((theAnswers last: 2) collect: [ :each | GtLAtomicFile jsonFromString: each ])
+		assert: ((theAnswers last: 2) collect: [ :each | GtLCanonicalJson read: each ])
 		equals: #(#() #()).
 	^ theAnswers
 ]
@@ -542,25 +585,25 @@ GtLAgentImageStartupExamples >> theStartupIsAnOperationThatKeepsTheStatusContrac
 	aDescriptor := self fixtures descriptor.
 	aDescriptor startOperation: 'workbench-vm-7-1'.
 	aDirectory := self fixtures descriptorDirectoryOf: aDescriptor.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	anOperation := aRun runOnce.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self
 		assert: anOperation id
-		equals: 'agent-fix-parser-k3x9-vm-session-1-startup'.
+		equals: 'agent-fix-parser-k3x9-vm-session-1-t1-startup'.
 	self assert: anOperation causeId equals: 'workbench-vm-7-1'.
-	self assert: anOperation target class equals: GtLAgentImageTarget.
+	self assert: anOperation target class equals: GtLAgentImageOperationTarget.
 	self
 		assert: (anOperation plan steps collect: [ :each | each action jsonType ]) asArray
 		equals: #('stopDuplicateServers' 'startMcpServer' 'startPharoLink' 'block' 'markWorlds').
 	self
 		assert: (anOperation plan steps collect: [ :each | each isBestEffort ]) asArray
 		equals: #(true false false false true).
-	aStatus := GtLImageStatus readFromDirectory: aDirectory.
+	aStatus := GtLStartupStatus readFromDirectory: aDirectory.
 	self assert: aStatus isReady.
 	self assert: aStatus operation equals: anOperation id.
 	self assert: aStatus cause equals: 'workbench-vm-7-1'.
-	self assert: aStatus codeVersion equals: GtLStartupRun codeVersion.
+	self assert: aStatus codeVersion equals: GtLAgentImageStartup codeVersion.
 	self
 		assert: (aStatus steps collect: [ :each | (each at: 'label') -> (each at: 'state') ])
 				asArray
@@ -591,14 +634,14 @@ GtLAgentImageStartupExamples >> theStartupsOfAnEarlierVmSessionAreNotKept [
 	| aDirectory aScope aFirst aSecond |
 	aDirectory := self fixtures descriptorDirectory.
 	aScope := GtLStartupScope new.
-	aFirst := (self startupRunOn: aDirectory)
+	aFirst := (self agentImageStartupOn: aDirectory)
 			scope: aScope;
 			yourself.
 	aFirst runOnce.
 	self
 		assert: aScope startups associations asArray
 		equals: {('vm-session-1|' , aDirectory fullName) -> aFirst operation id}.
-	aSecond := (self startupRunOn: aDirectory)
+	aSecond := (self agentImageStartupOn: aDirectory)
 			scope: aScope;
 			vmSessionId: 'vm-session-2';
 			yourself.
@@ -623,10 +666,10 @@ GtLAgentImageStartupExamples >> theStatusIsWrittenAfterEveryStepEvent [
 				label: 'Look at the status'
 				source: '[ :aRun | aRun keep: (aRun sessionDirectory / ''startup-status.json'') contents as: ''seen'' ]').
 	aDirectory := self fixtures descriptorDirectoryOf: aDescriptor.
-	aRun := self startupRunOn: aDirectory.
+	aRun := self agentImageStartupOn: aDirectory.
 	aRun runOnce.
 	self assert: aRun operation isDone description: [ aRun operation summary ].
-	aSeen := GtLAtomicFile jsonFromString: (aRun keptObjects at: 'seen').
+	aSeen := GtLCanonicalJson read: (aRun keptObjects at: 'seen').
 	self assert: (aSeen at: 'state') equals: 'starting'.
 	self assert: (aSeen at: 'operation') equals: aRun operation id.
 	theRows := (aSeen at: 'steps')

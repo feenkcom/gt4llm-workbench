@@ -21,8 +21,8 @@ TGtLImageSourceStep classSide >> label: aLabel imageSource: anImageSource [
 
 { #category : 'declaring' }
 TGtLImageSourceStep classSide >> parameters [
-	^ {GtLParameter named: #label kind: #string.
-		GtLParameter named: #imageSource kind: #json}
+	^ {GtLActionParameter named: #label kind: #string.
+		GtLActionParameter named: #imageSource kind: #json}
 ]
 
 { #category : 'accessing' }

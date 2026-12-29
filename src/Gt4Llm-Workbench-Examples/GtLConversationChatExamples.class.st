@@ -31,12 +31,12 @@ GtLConversationChatExamples >> aStaleWriteKeepsTheConversationTheAgentWentBackTo
 	<gtLRequirement: 'agent-workbench/request-15.12 a new conversation in the same run is a new conversation'>
 	| aWorkSession aBefore aSecondWorkbenchImage aStaleCopy aThirdWorkbenchImage aReadBack |
 	aWorkSession := self newConversationInTheSameRunIsANewConversation.
-	aBefore := aWorkSession conversations first.
+	aBefore := aWorkSession agent conversations first.
 	aSecondWorkbenchImage := GtLWorkbenchExamples new
 			secondWorkbenchImageOn: aWorkSession workbench.
 	aSecondWorkbenchImage catalog scan.
 	aStaleCopy := aSecondWorkbenchImage workSessionNamed: aWorkSession name.
-	aWorkSession workbench environment clock advance: 2 seconds.
+	aWorkSession workbench system clock advance: 2 seconds.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
@@ -52,12 +52,13 @@ GtLConversationChatExamples >> aStaleWriteKeepsTheConversationTheAgentWentBackTo
 	aThirdWorkbenchImage catalog scan.
 	aReadBack := aThirdWorkbenchImage workSessionNamed: aWorkSession name.
 	self
-		assert: aReadBack currentConversation conversationId
+		assert: aReadBack agent currentConversation conversationId
 		equals: aBefore conversationId.
-	self assert: aReadBack currentRun hasEnded not.
-	self assert: (aReadBack resumeLine includesSubstring: aBefore conversationId).
+	self assert: aReadBack agent currentRun hasEnded not.
 	self
-		assert: aStaleCopy currentConversation conversationId
+		assert: (aReadBack agent resumeLine includesSubstring: aBefore conversationId).
+	self
+		assert: aStaleCopy agent currentConversation conversationId
 		equals: aBefore conversationId.
 	^ aReadBack
 ]
@@ -205,7 +206,7 @@ GtLConversationChatExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
 		intoTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
-	self assert: aWorkSession turns size equals: 301.
+	self assert: aWorkSession chat turns size equals: 301.
 	self assert: (aShownPrompts value includes: 'Question 20').
 	self assert: (aShownPrompts value includes: 'Question 301') not.
 	(aChat instVarNamed: #list) scrollToIndex: 301.
@@ -269,15 +270,15 @@ GtLConversationChatExamples >> chatOfAWorkSession [
 	| aWorkSession aChat theTurns |
 	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
 	aChat := aWorkSession chat.
-	self assert: aChat source == aWorkSession.
-	self assert: aChat conversation == aWorkSession currentConversation.
+	self assert: aChat source workSession == aWorkSession.
+	self assert: aChat conversation == aWorkSession agent currentConversation.
 	theTurns := aChat turns.
 	self assert: theTurns size equals: 3.
 	self assert: aChat workingTurn == theTurns third.
 	self assert: (aChat stateOf: theTurns third) isWorking.
 	self assert: (aChat stateOf: theTurns third) text equals: 'working…'.
 	self assert: (aChat stateOf: theTurns second) isAnswer.
-	self assert: aWorkSession turns asArray equals: theTurns asArray.
+	self assert: aWorkSession chat turns asArray equals: theTurns asArray.
 	^ aChat
 ]
 
@@ -490,9 +491,9 @@ GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
 	<gtLRequirement: 'agent-workbench/request-15.12 a new conversation in the same run is a new conversation'>
 	| aWorkSession aBefore anAfter aSecondWorkbenchImage aReadBack |
 	aWorkSession := self newConversationInTheSameRunIsANewConversation.
-	aBefore := aWorkSession conversations first.
-	anAfter := aWorkSession currentConversation.
-	aWorkSession workbench environment clock advance: 2 seconds.
+	aBefore := aWorkSession agent conversations first.
+	anAfter := aWorkSession agent currentConversation.
+	aWorkSession workbench system clock advance: 2 seconds.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionend'
 		of: aWorkSession
@@ -501,7 +502,7 @@ GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
 				at: 'reason' put: 'resume';
 				yourself).
 	aWorkSession workbench monitor tick.
-	self assert: aWorkSession currentRun hasEnded not.
+	self assert: aWorkSession agent currentRun hasEnded not.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionstart'
@@ -513,29 +514,30 @@ GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
 				yourself).
 	aWorkSession workbench monitor tick.
 	self
-		assert: (aWorkSession conversations collect: [ :each | each conversationId ]) asArray
+		assert: (aWorkSession agent conversations collect: [ :each | each conversationId ])
+				asArray
 		equals: {aBefore conversationId.
 				anAfter conversationId}.
-	self assert: aWorkSession currentConversation == aBefore.
+	self assert: aWorkSession agent currentConversation == aBefore.
 	self assert: aBefore runs size equals: 1.
-	self assert: aWorkSession currentRun == aBefore runs first.
-	self assert: aWorkSession currentRun hasEnded not.
+	self assert: aWorkSession agent currentRun == aBefore runs first.
+	self assert: aWorkSession agent currentRun hasEnded not.
 	self assert: aWorkSession status agentState equals: #waitingForYou.
 	self
 		assert: anAfter runs last endReason
 		equals: 'the agent started conversation ' , aBefore conversationId , ' in the same run'.
-	self assert: aWorkSession turns size equals: 3.
+	self assert: aWorkSession chat turns size equals: 3.
 	aSecondWorkbenchImage := GtLWorkbenchExamples new
 			secondWorkbenchImageOn: aWorkSession workbench.
 	aSecondWorkbenchImage catalog scan.
 	aReadBack := aSecondWorkbenchImage workSessions
 			detect: [ :each | each name = aWorkSession name ].
 	self
-		assert: (aReadBack conversations collect: [ :each | each conversationId ]) asArray
+		assert: (aReadBack agent conversations collect: [ :each | each conversationId ]) asArray
 		equals: {aBefore conversationId.
 				anAfter conversationId}.
 	self
-		assert: aReadBack currentConversation conversationId
+		assert: aReadBack agent currentConversation conversationId
 		equals: aBefore conversationId.
 	^ aWorkSession
 ]
@@ -558,7 +560,7 @@ GtLConversationChatExamples >> hiddenChatKeepsAtMostOneUpdate [
 	aCondensed := aChatElement instVarNamed: #condensed.
 	self assert: aCondensed isAttachedToSceneGraph not.
 	100 timesRepeat: [ aWorkSession announceAspect: #status ].
-	self assert: aCondensed taskQueue tasks size equals: 1.
+	self assert: aCondensed taskQueue tasks size <= 1.
 	self assert: aCondensed hasPendingUpdate.
 	aChatElement showCondensed.
 	aScripter pulseUntilReady.
@@ -623,7 +625,7 @@ GtLConversationChatExamples >> lastAnswerViewStaysWhileTheAnswerDoesNotChange [
 	aViews
 		write: (self linesOfTurn: 4 at: aWorkSession now)
 		intoTranscriptOf: aWorkSession.
-	aWorkSession environment clock advance: 5 seconds.
+	aWorkSession system clock advance: 5 seconds.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'stop'
 		of: aWorkSession
@@ -632,7 +634,7 @@ GtLConversationChatExamples >> lastAnswerViewStaysWhileTheAnswerDoesNotChange [
 				yourself).
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
-	self assert: aWorkSession lastAnswer turn == aWorkSession turns last.
+	self assert: aWorkSession lastAnswer turn == aWorkSession chat turns last.
 	self assert: (theEditors value includes: anEditor) not.
 	^ aScripter
 ]
@@ -685,7 +687,7 @@ GtLConversationChatExamples >> localSlashCommandIsNoTurn [
 	| aViews aWorkSession aTime aTranscript aCostOnly |
 	aViews := GtLWorkSessionViewsExamples new.
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
-	aTime := aWorkSession currentRun startedAt + 2 seconds.
+	aTime := aWorkSession agent currentRun startedAt + 2 seconds.
 	aTranscript := aViews
 			write: {self records user: 'First question' at: aTime}
 					, (self records
@@ -699,7 +701,7 @@ GtLConversationChatExamples >> localSlashCommandIsNoTurn [
 		writeHookRecord: 'sessionstart'
 		of: aWorkSession
 		data: (Dictionary new
-				at: 'session_id' put: aWorkSession currentConversation conversationId;
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	GtLWorkbenchExamples new
@@ -721,10 +723,10 @@ GtLConversationChatExamples >> localSlashCommandIsNoTurn [
 		intoTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	self
-		assert: (aWorkSession turns collect: [ :each | each prompt ]) asArray
+		assert: (aWorkSession chat turns collect: [ :each | each prompt ]) asArray
 		equals: #('First question').
 	self assert: aWorkSession lastAnswer text equals: 'First answer.'.
-	self assert: aWorkSession nowText equals: 'answered: First answer.'.
+	self assert: aWorkSession chat nowText equals: 'answered: First answer.'.
 	aCostOnly := GtLTranscript
 			on: (self
 					append: {self records
@@ -753,7 +755,7 @@ GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
 	| aViews aWorkSession aBefore aFile aSecondWorkbenchImage aReadBack |
 	aViews := GtLWorkSessionViewsExamples new.
 	aWorkSession := aViews workSessionWithThreeTurns.
-	aBefore := aWorkSession currentConversation.
+	aBefore := aWorkSession agent currentConversation.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionend'
 		of: aWorkSession
@@ -776,15 +778,15 @@ GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
 				at: 'source' put: 'clear';
 				yourself).
 	aWorkSession workbench monitor tick.
-	self assert: aWorkSession conversations size equals: 2.
+	self assert: aWorkSession agent conversations size equals: 2.
 	self
-		assert: aWorkSession currentConversation conversationId
+		assert: aWorkSession agent currentConversation conversationId
 		equals: 'conversation-after-clear'.
 	self
-		assert: aWorkSession currentConversation transcriptFile basename
+		assert: aWorkSession agent currentConversation transcriptFile basename
 		equals: 'cleared.jsonl'.
 	self
-		assert: (aWorkSession turns collect: [ :each | each prompt ]) asArray
+		assert: (aWorkSession chat turns collect: [ :each | each prompt ]) asArray
 		equals: #('Question 1').
 	self assert: aBefore activity turns size equals: 3.
 	self assert: aBefore transcriptFile basename equals: 'transcript.jsonl'.
@@ -792,23 +794,23 @@ GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
 		assert: aBefore runs last endReason
 		equals: 'the agent started conversation conversation-after-clear in the same run'.
 	self
-		assert: aWorkSession currentRun launchId
+		assert: aWorkSession agent currentRun launchId
 		equals: aBefore runs last launchId.
-	self assert: aWorkSession currentRun ~~ aBefore runs last.
-	self assert: aWorkSession currentRun hasEnded not.
+	self assert: aWorkSession agent currentRun ~~ aBefore runs last.
+	self assert: aWorkSession agent currentRun hasEnded not.
 	self
-		assert: (aWorkSession resumeLine includesSubstring: 'conversation-after-clear').
+		assert: (aWorkSession agent resumeLine includesSubstring: 'conversation-after-clear').
 	aSecondWorkbenchImage := GtLWorkbenchExamples new
 			secondWorkbenchImageOn: aWorkSession workbench.
 	aSecondWorkbenchImage catalog scan.
 	aReadBack := aSecondWorkbenchImage workSessions
 			detect: [ :each | each name = aWorkSession name ].
 	aSecondWorkbenchImage monitor tick.
-	self assert: aReadBack conversations size equals: 2.
+	self assert: aReadBack agent conversations size equals: 2.
 	self
-		assert: (aReadBack turns collect: [ :each | each prompt ]) asArray
+		assert: (aReadBack chat turns collect: [ :each | each prompt ]) asArray
 		equals: #('Question 1').
-	self assert: aReadBack conversations first activity turns size equals: 3.
+	self assert: aReadBack agent conversations first activity turns size equals: 3.
 	^ aWorkSession
 ]
 

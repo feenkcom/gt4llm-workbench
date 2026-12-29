@@ -27,6 +27,6 @@ GtLStopDuplicateServersAction >> label [
 ]
 
 { #category : 'running' }
-GtLStopDuplicateServersAction >> runIn: aStartupRun [
-	aStartupRun imageEnvironment stopInheritedServersFor: aStartupRun
+GtLStopDuplicateServersAction >> runIn: anAgentImageStartup [
+	anAgentImageStartup imageEnvironment stopInheritedServersFor: anAgentImageStartup
 ]

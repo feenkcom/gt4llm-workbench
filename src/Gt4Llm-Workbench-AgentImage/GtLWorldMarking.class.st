@@ -26,6 +26,30 @@ GtLWorldMarking class >> current [
 	^ Current ifNil: [ Current := self new ]
 ]
 
+{ #category : 'remote' }
+GtLWorldMarking class >> markingSource: aSelector title: aTitle tint: aColor [
+	"aSelector is markAll, closeAll or openOneWorld. An agent image whose package has no GtLWorldMarking answers why instead of a compile error: the source looks the class up."
+
+	^ '| aMarking |
+aMarking := (Smalltalk at: #GtLWorldMarking ifAbsent: [ self error: ''no GtLWorldMarking: the agent-image package is older than the workbench image'' ]) current.
+'
+		, (GtLRemoteSource
+				to: 'aMarking'
+				send: #title:tint:
+				with: {aTitle.
+						GtLRemoteSource
+							expression: (GtLRemoteSource
+									to: 'Color'
+									send: #fromHexString:
+									with: {aColor asHexString})})
+		, '.
+'
+		, (GtLRemoteSource
+				to: 'aMarking'
+				send: aSelector
+				with: #())
+]
+
 { #category : 'constants' }
 GtLWorldMarking class >> watchPeriod [
 	^ 2 seconds

@@ -3,7 +3,7 @@ I am the properties of a work session's agent session as its header shows them: 
 
 The header edits my values with gt4llm's {{gtClass:GtLACPSessionConfigurationForm}}, so I give them shaped as the configuration options of an ACP session ({{gtMethod:GtLAgentSessionProperties>>#configOptions}}) and take a change back through {{gtMethod:GtLAgentSessionProperties>>#setConfigOption:value:}}; what cannot change are my read-only rows. Each agent kind's settings name their own fields.
 
-{{gtMethod:GtLWorkSession>>#agentSessionProperties}} asks the run mode which of my subclasses applies ({{gtMethod:GtLAgentLaunchMode>>#sessionPropertiesOf:}}): {{gtClass:GtLAcpSessionProperties}} for the live ACP session of a run that has not ended, else {{gtClass:GtLNextRunProperties}}. My Properties view lists every row with how it changes.
+{{gtMethod:GtLWorkSession>>#agentSessionProperties}} asks the run mode which of my subclasses applies ({{gtMethod:GtLAgentRunMode>>#sessionPropertiesOf:}}): {{gtClass:GtLAcpSessionProperties}} for the live ACP session of a run that has not ended, else {{gtClass:GtLNextRunProperties}}. My Properties view lists every row with how it changes.
 "
 Class {
 	#name : 'GtLAgentSessionProperties',
@@ -84,10 +84,10 @@ GtLAgentSessionProperties >> gtPropertiesFor: aView [
 
 { #category : 'accessing' }
 GtLAgentSessionProperties >> identityKey [
-	"The header keeps one properties object while this key stays: its launch mode's kind and the current run."
+	"The header keeps one properties object while this key stays: its run mode's kind and the current run."
 
 	^ self class name , ':'
-		, (workSession currentRun ifNil: [ '' ] ifNotNil: [ :aRun | aRun launchId ])
+		, (workSession agent currentRun ifNil: [ '' ] ifNotNil: [ :aRun | aRun launchId ])
 ]
 
 { #category : 'private' }
@@ -106,7 +106,7 @@ GtLAgentSessionProperties >> isLive [
 
 { #category : 'accessing' }
 GtLAgentSessionProperties >> isSubagent [
-	"gt4llm's configuration form makes the fields of a sub-agent's session read-only."
+	"gt4llm's configuration form makes the fields of a subagent's session read-only."
 
 	^ false
 ]
@@ -115,16 +115,17 @@ GtLAgentSessionProperties >> isSubagent [
 GtLAgentSessionProperties >> isThroughAcp [
 	"Whether the work session's runs go through an ACP adapter, whose modes the header shows; also before and after a live run."
 
-	^ workSession spec launchModeOrNoAgent drivesTheAgentThroughAcp
+	^ workSession spec runModeOrNoAgent drivesTheAgentThroughAcp
 ]
 
 { #category : 'private' }
 GtLAgentSessionProperties >> mcpServersProperty [
 	| theNames |
-	theNames := (workSession currentRun ifNil: [ workSession latestRun ])
+	theNames := (workSession agent currentRun
+			ifNil: [ workSession agent latestRun ])
 			ifNil: [ #() ]
 			ifNotNil: [ :aRun | 
-				aRun mcpServiceNames asArray
+				aRun mcpServers serviceNames asArray
 					collect: [ :aName | 
 						(workSession mcpServerNamed: aName)
 							ifNil: [ aName ]
@@ -187,7 +188,7 @@ GtLAgentSessionProperties >> refreshThen: aBlock [
 GtLAgentSessionProperties >> runSettings [
 	"The settings the current run started with; nil without a run that recorded them."
 
-	^ workSession runAgentSettings
+	^ workSession agent runAgentSettings
 ]
 
 { #category : 'private' }

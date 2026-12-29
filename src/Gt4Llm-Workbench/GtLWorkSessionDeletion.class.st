@@ -2,7 +2,7 @@
 I am the Delete of one work session: the rules and the texts that the steps of its plan act through.
 
 {{gtClass:GtLDeletePlanner}} and {{gtClass:GtLDeleteWithAgentFolderPlanner}} plan a Delete as typed actions ({{gtClass:GtLDeletionAction}} and its subclasses), and every step asks me, so that what a plan says it will do and what its steps do are decided in one place:
-- the guard ({{gtMethod:GtLWorkSessionDeletion>>#checkGuardsShowing:step:}}) checks fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}): a session folder, no image or agent run of it alive, no other work session keeping or linking anything inside it, and no lost work that the plan did not show;
+- the guard ({{gtMethod:GtLWorkSessionDeletion>>#checkGuardsShowing:step:}}) checks fresh state (read when the step runs, not the monitor's latest probe; see {{gtClass:GtLWorkSession}}): a session folder, no image or agent run of it alive, no other work session keeping or linking anything inside it, and no lost work that the plan did not show;
 - the lost work, what exists nowhere else (uncommitted git work of an installation inside the folder, the image's own Epicea changes), is read once, when the plan is made ({{gtMethod:GtLWorkSessionDeletion>>#shownLostWork}}), never in the monitor's probe;
 - the commit point writes the trash marker ({{gtClass:GtLTrashEntry}}), then, under the work session's mutex, renames the folder into the root's `trash/` and removes the row, so a writer that waited for the mutex writes nothing ({{gtMethod:GtLWorkSessionDeletion>>#move:toTrash:step:}});
 - then the trust entry and the agent folder ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}): a folder another work session uses is kept; a user's own folder is kept and loses only what the workbench wrote into it; a folder the workbench created goes only with Delete with agent folder; one inside the session folder goes with it.
@@ -52,7 +52,7 @@ GtLWorkSessionDeletion >> agentFolderIntent [
 ]
 
 { #category : 'guards' }
-GtLWorkSessionDeletion >> checkGuardsShowing: theShownLostWork step: aStep [
+GtLWorkSessionDeletion >> checkGuardsShowing: theShownLostWork step: aContext [
 	"On fresh state: the folder is a session folder, no VM of this work session is alive (nor any VM of an installation the delete removes; another work session's VM on a shared installation does not block), no agent run is alive, no other work session keeps its agent folder inside this folder or links into it, and the work that would be lost is the work the plan showed (theShownLostWork). The agent folder's manifest and the trust it records are read here, before the folder may move: after the move only steps that cannot fail on a read remain."
 
 	| aDirectory |
@@ -63,7 +63,7 @@ GtLWorkSessionDeletion >> checkGuardsShowing: theShownLostWork step: aStep [
 		ifFalse: [ self error: 'not a session directory: ' , aDirectory printString ].
 	self liveClaimsAgainstDeletion
 		ifNotEmpty: [ :theClaims | self error: 'the image process is alive: ' , theClaims first value printString ].
-	workSession isAgentRunAlive ifTrue: [ self error: 'the agent run is alive' ].
+	workSession agent isRunAlive ifTrue: [ self error: 'the agent run is alive' ].
 	(workSession workbench workSessions
 		detect: [ :each | 
 			each ~~ workSession
@@ -87,40 +87,40 @@ GtLWorkSessionDeletion >> checkGuardsShowing: theShownLostWork step: aStep [
 				rereadManifest;
 				manifest.
 			aFolder trustAddedByWorkbench ].
-	aStep message: 'guards hold'
+	aContext message: 'guards hold'
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> cleanAgentFolder: aStep [
+GtLWorkSessionDeletion >> cleanAgentFolder: aContext [
 	| aFolder |
 	aFolder := workSession agentFolder.
-	aFolder ifNil: [ ^ aStep message: 'no agent folder' ].
+	aFolder ifNil: [ ^ aContext message: 'no agent folder' ].
 	(workSession directory contains: aFolder directory)
-		ifTrue: [ ^ aStep message: 'inside the session folder: it goes with it' ].
+		ifTrue: [ ^ aContext message: 'inside the session folder: it goes with it' ].
 	self otherUsersOfAgentFolder
 		ifNotEmpty: [ :theOthers | 
-			^ aStep
+			^ aContext
 				message: 'kept: ' , theOthers first name , ' uses the folder'
 						, (self releaseSharedAgentFolder: aFolder)
 						, (self releaseImageRecordsIn: aFolder) ].
 	aFolder isCreatedByWorkbench
-		ifFalse: [ ^ aStep
+		ifFalse: [ ^ aContext
 				message: 'kept the user''s folder; removed what the workbench wrote: '
 						, (', ' join: (aFolder removeWorkbenchFilesFor: workSession)) ].
 	withAgentFolder
-		ifFalse: [ ^ aStep
+		ifFalse: [ ^ aContext
 				message: 'kept with its configuration backups: Delete with agent folder removes them' ].
-	aStep
-		message: ((aStep host deleteTree: aFolder directory) count
-				+ (aStep host deleteTree: aFolder backupsDirectory) count) printString
+	aContext
+		message: ((aContext host deleteTree: aFolder directory) count
+				+ (aContext host deleteTree: aFolder backupsDirectory) count) printString
 				, ' entries deleted'
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> deleteMeasurementsIn: aStep [
+GtLWorkSessionDeletion >> deleteMeasurementsIn: aContext [
 	"The monitor's measurements of the work session, which go with its folder."
 
-	^ aStep host
+	^ aContext host
 		deleteTree: (workSession workbench monitor measurementsDirectoryOf: workSession)
 ]
 
@@ -140,9 +140,29 @@ GtLWorkSessionDeletion >> finishFrom: aTrashDirectory [
 					withAgentFolder: withAgentFolder
 					trashed: (workSession workbench locationOf: aTrashDirectory))
 			arguments: nil.
+	anOperation prepareToSubmit ifNotNil: [ :aProblem | ^ self error: aProblem ].
 	anOperation run.
 	anOperation isDone ifFalse: [ self error: anOperation summary ].
 	^ '; ' join: (anOperation steps collect: [ :each | each message asString ])
+]
+
+{ #category : 'views' }
+GtLWorkSessionDeletion >> gtDeletionFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Deletion';
+		priority: 5;
+		question: 'Which work session does this Delete remove, with or without its agent folder, what work would it lose, and who else uses the agent folder?';
+		items: [ {'Work session' -> workSession.
+				'With the agent folder' -> withAgentFolder.
+				'Trash folder' -> trashDirectory.
+				'Work it loses' -> self shownLostWork.
+				'Other users of the agent folder' -> self otherUsersOfAgentFolder} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 200;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'steps' }
@@ -168,7 +188,7 @@ GtLWorkSessionDeletion >> imagesRunningInsideTheFolder [
 		do: [ :each | theImageFiles addAll: (each filesMatching: '*.image') ].
 	theImageFiles
 		do: [ :anImageFile | 
-			(workSession environment host processes imageProcessesNaming: anImageFile)
+			(workSession system host processes imageProcessesNaming: anImageFile)
 				do: [ :anIdentity | 
 					theClaims
 						add: ('a VM running ' , (anImageFile relativeTo: aDirectory) pathString)
@@ -177,14 +197,9 @@ GtLWorkSessionDeletion >> imagesRunningInsideTheFolder [
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> journalCloseIntent [
-	^ 'closes the work session''s journal before its folder moves, so no line lands in the old place; a Delete that stops before the move opens it again'
-]
-
-{ #category : 'steps' }
 GtLWorkSessionDeletion >> keepBeaconFilesIn: aTrashedFolder [
-	workSession workbench
-		keepBeaconFilesInFolder: aTrashedFolder
+	workSession workbench beaconLog
+		keepFilesInFolder: aTrashedFolder
 		named: workSession name asString
 ]
 
@@ -204,7 +219,7 @@ GtLWorkSessionDeletion >> liveClaimsAgainstDeletion [
 		and: [ anInstallation directory notNil
 				and: [ workSession directory contains: anInstallation directory ] ])
 		ifTrue: [ theClaims
-				addAll: (anInstallation liveClaimsWith: workSession environment host processes) ].
+				addAll: (anInstallation liveClaimsWith: workSession system host processes) ].
 	(anInstallation isNil or: [ anInstallation directory isNil ])
 		ifTrue: [ theClaims addAll: self imagesRunningInsideTheFolder ].
 	^ theClaims
@@ -221,7 +236,7 @@ GtLWorkSessionDeletion >> lostWork [
 		and: [ anInstallation directory notNil
 				and: [ workSession directory contains: anInstallation directory ] ])
 		ifTrue: [ theLost
-				addAll: ((GtLRepositoryWork processes: workSession environment host processes)
+				addAll: ((GtLRepositoryWork processes: workSession system host processes)
 						lostWorkIn: anInstallation directory) ].
 	self ownChangesText ifNotNil: [ :aText | theLost add: aText ].
 	^ theLost asArray
@@ -230,24 +245,24 @@ GtLWorkSessionDeletion >> lostWork [
 { #category : 'steps' }
 GtLWorkSessionDeletion >> markTrashInterrupted [
 	(trashDirectory notNil and: [ trashDirectory exists ])
-		ifTrue: [ (GtLTrashEntry on: trashDirectory host: workSession environment host)
+		ifTrue: [ (GtLTrashEntry on: trashDirectory host: workSession system host)
 				markInterrupted ]
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> move: aDirectory toTrash: aTrashedDirectory step: aStep [
+GtLWorkSessionDeletion >> move: aDirectory toTrash: aTrashedDirectory step: aContext [
 	"Under the work session's mutex: a writer that waited for it finds the work session deleted and writes nothing. The trash marker is written first: whoever finds the folder in trash knows how to finish the delete. When the operation ends, however it ends, a trash entry still there is marked interrupted, so the trash sweep finishes it, and the conversations that can be continued are read again."
 
 	| anEntry |
 	trashDirectory := aTrashedDirectory.
-	aStep
+	aContext
 		addEndAction: [ :anEndedOperation | 
 			self markTrashInterrupted.
 			workSession workbench refreshContinuableConversations ].
-	anEntry := GtLTrashEntry on: aDirectory host: aStep host.
+	anEntry := GtLTrashEntry on: aDirectory host: aContext host.
 	anEntry markFor: workSession workbench withAgentFolder: withAgentFolder.
 	workSession
-		critical: [ [ aStep host rename: aDirectory to: aTrashedDirectory ]
+		critical: [ [ aContext host rename: aDirectory to: aTrashedDirectory ]
 				on: Error
 				do: [ :anError | 
 					anEntry unmark.
@@ -255,7 +270,7 @@ GtLWorkSessionDeletion >> move: aDirectory toTrash: aTrashedDirectory step: aSte
 					anError pass ].
 			workSession beDeletedBy: self.
 			workSession workbench removeWorkSession: workSession ].
-	aStep record changedFile: aDirectory by: #movedToTrash
+	aContext stepTrace changedFile: aDirectory by: #movedToTrash
 ]
 
 { #category : 'steps' }
@@ -322,15 +337,15 @@ GtLWorkSessionDeletion >> releaseSharedAgentFolder: anAgentFolder [
 ]
 
 { #category : 'steps' }
-GtLWorkSessionDeletion >> removeTrust: aStep [
+GtLWorkSessionDeletion >> removeTrust: aContext [
 	| aFolder |
 	aFolder := workSession agentFolder.
-	aFolder ifNil: [ ^ aStep message: 'no agent folder' ].
+	aFolder ifNil: [ ^ aContext message: 'no agent folder' ].
 	self otherUsersOfAgentFolder
-		ifNotEmpty: [ :theOthers | ^ aStep message: 'kept: ' , theOthers first name , ' uses the folder' ].
+		ifNotEmpty: [ :theOthers | ^ aContext message: 'kept: ' , theOthers first name , ' uses the folder' ].
 	aFolder trustAddedByWorkbench
-		ifFalse: [ ^ aStep message: 'kept: the workbench did not add it' ].
-	aStep
+		ifFalse: [ ^ aContext message: 'kept: the workbench did not add it' ].
+	aContext
 		message: (workSession spec agentKind untrust: aFolder directory in: workSession)
 ]
 

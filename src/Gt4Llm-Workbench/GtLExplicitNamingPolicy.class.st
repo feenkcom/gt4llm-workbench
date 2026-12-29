@@ -1,9 +1,9 @@
 "
-I am the naming policy of a work session whose folder name the user gave, in the New session form or through the workbench tools.
+I am the naming policy of a work session whose folder name the user gave, in the New session form or through the workbench MCP tools.
 
-A name has only lower-case letters a-z, digits and -, does not start or end with -, and has at most 64 characters: Claude Code turns the other characters of an agent folder's path into - for its project folder, and a case-insensitive volume makes Foo and foo one folder, so other names could let two agent folders share their transcripts ({{gtMethod:GtLExplicitNamingPolicy class>>#allowedCharacters}}). I refuse a name whose session folder exists already, also under a name of the same form; {{gtClass:GtLNewAgentFolderPolicy}} refuses one whose agent folder exists.
+A name has only lower-case letters a-z, digits and -, does not start or end with -, and has at most 64 characters: Claude Code turns the other characters of an agent folder's path into - for its project folder, and a case-insensitive volume makes Foo and foo one folder, so other names could let two agent folders share their transcripts ({{gtMethod:GtLExplicitNamingPolicy class>>#allowedCharacters}}). I refuse a name whose session folder exists already, also as a folder whose name differs only in case or gives Claude Code the same project ({{gtMethod:GtLWorkbenchLayout>>#folderLike:for:}}); {{gtClass:GtLNewAgentFolderPolicy}} refuses one whose agent folder exists.
 
-I try only that name: when another work session holds it, or its folder was made after the request was validated, Create fails before anything of the work session exists.
+I try only that name, never another: when another work session holds it, the plan of Create is refused; when its folder was made after the plan was made, the submit is refused, or the folder step fails, before anything of the work session exists.
 "
 Class {
 	#name : 'GtLExplicitNamingPolicy',
@@ -45,7 +45,7 @@ GtLExplicitNamingPolicy >> folderName [
 
 { #category : 'naming' }
 GtLExplicitNamingPolicy >> folderNameFor: aTitle in: aLayout environment: anEnvironment taken: aBlock [
-	"One attempt: a name other than the one the user gave is never tried. A folder of that name made after the request was validated fails the folder step, which makes the folder exclusively, before anything of the work session exists."
+	"One attempt: a name other than the one the user gave is never tried. A folder of that name made after the plan was made refuses the submit, or fails the folder step, which makes the folder exclusively, before anything of the work session exists."
 
 	(aBlock value: folderName)
 		ifTrue: [ self error: 'another work session is named ' , folderName ].

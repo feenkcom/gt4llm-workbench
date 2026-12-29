@@ -57,13 +57,15 @@ GtLRemoteResult >> isTimedOut [
 
 { #category : 'printing' }
 GtLRemoteResult >> printOn: aStream [
+	"A failure says failed once: a failure in the image already says it (GtLControlChannel>>#resultOf:)."
+
 	self isSuccess
 		ifTrue: [ aStream
 				nextPutAll: 'answered ';
 				print: value ]
-		ifFalse: [ aStream
-				nextPutAll: 'failed: ';
-				nextPutAll: error ]
+		ifFalse: [ (error beginsWith: 'failed')
+				ifFalse: [ aStream nextPutAll: 'failed: ' ].
+			aStream nextPutAll: error ]
 ]
 
 { #category : 'initialization' }

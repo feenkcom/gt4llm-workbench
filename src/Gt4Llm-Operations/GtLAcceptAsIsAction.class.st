@@ -18,13 +18,13 @@ GtLAcceptAsIsAction class >> jsonType [
 
 { #category : 'declaring' }
 GtLAcceptAsIsAction class >> parameters [
-	^ {GtLParameter named: #operation kind: #string.
-		GtLParameter named: #label kind: #string}
+	^ {GtLActionParameter named: #operation kind: #string.
+		GtLActionParameter named: #label kind: #string}
 ]
 
 { #category : 'running' }
-GtLAcceptAsIsAction >> checkIn: aStep [
-	^ GtLCheck needed: 'what it left is accepted as it is'
+GtLAcceptAsIsAction >> checkIn: aContext [
+	^ GtLCheckResult needed: 'what it left is accepted as it is'
 ]
 
 { #category : 'accessing' }
@@ -33,5 +33,6 @@ GtLAcceptAsIsAction >> label [
 ]
 
 { #category : 'running' }
-GtLAcceptAsIsAction >> performIn: aStep [
+GtLAcceptAsIsAction >> performIn: aContext [
+	
 ]

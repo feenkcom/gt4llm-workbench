@@ -138,7 +138,7 @@ GtLAgentTurn >> gtToolCallsFor: aView [
 	^ aView columnedList
 		title: 'Tool calls';
 		priority: 10;
-		question: 'Which tools did the agent call in this turn, with what, did they work, and what does Claude Code report of each sub-agent?';
+		question: 'Which tools did the agent call in this turn, with what, did they work, and what does Claude Code report of each subagent?';
 		items: [ toolCalls ];
 		column: 'Tool'
 			text: [ :each | each shortName ]
@@ -150,7 +150,7 @@ GtLAgentTurn >> gtToolCallsFor: aView [
 					ifTrue: [ each statusText asRopedText foreground: Color red ]
 					ifFalse: [ each statusText ] ]
 			width: 70;
-		column: 'Sub-agent'
+		column: 'Subagent'
 			text: [ :each | each subagentUsageText ]
 			width: 220
 ]

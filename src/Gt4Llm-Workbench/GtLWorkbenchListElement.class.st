@@ -5,7 +5,7 @@ The work sessions are grouped by the workbench's categories, Uncategorised last;
 - select a row to open its work session in the next pane; a shift-click opens it after the work sessions already open, so several can be seen side by side
 - drag a row onto a category header to move its work session there, and add a category with Add category; while the categories cannot change (a read-only workbench) the button is disabled and the reason is shown under it
 
-I rebuild my rows when the workbench announces that its work sessions or its categories changed ({{gtClass:GtLWorkbenchWorkSessionsChanged}}: a create, a delete, a move, a fold). The selection then follows its work session, not its index, and opens nothing.
+I rebuild my rows when the workbench announces that its work sessions or its categories changed ({{gtClass:GtLWorkbenchWorkSessionsChanged}}: a create, a delete, a move, a fold), through a {{gtClass:GtLAnnouncementUpdater}}, so a burst of announcements rebuilds them once. The selection then follows its work session, not its index, and opens nothing.
 "
 Class {
 	#name : 'GtLWorkbenchListElement',
@@ -15,7 +15,8 @@ Class {
 		'countLabel',
 		'list',
 		'problemLabel',
-		'collapsed'
+		'collapsed',
+		'itemsUpdater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -53,14 +54,13 @@ GtLWorkbenchListElement >> headers [
 GtLWorkbenchListElement >> initialize [
 	super initialize.
 	collapsed := Set new.
+	itemsUpdater := GtLAnnouncementUpdater new element: self selector: #updateItems.
 	self
 		hExact: self class listWidth;
 		vMatchParent;
 		background: Color white.
 	countLabel := BrLabel new
-			aptitude: (BrGlamorousLabelAptitude new
-					bold;
-					foreground: Color gray);
+			aptitude: GtLTextStyles greyHeadingAptitude;
 			margin: (BlInsets all: 8);
 			hMatchParent;
 			text: ''.
@@ -176,11 +176,6 @@ GtLWorkbenchListElement >> onSelectionChanged: anEvent [
 				ifTrue: [ self open: anEntity itemObject after: anEvent ] ]
 ]
 
-{ #category : 'updating' }
-GtLWorkbenchListElement >> onSessionsChanged: anAnnouncement [
-	BlTaskAction enqueueElement: self action: [ self updateItems ]
-]
-
 { #category : 'actions' }
 GtLWorkbenchListElement >> open: aWorkSession after: aSelectionEvent [
 	(self isOpenBesideRequest: aSelectionEvent)
@@ -247,9 +242,9 @@ GtLWorkbenchListElement >> updateItems [
 	theWorkSessions := workbench workSessions.
 	theCategories := workbench categories.
 	collapsed := theCategories collapsedNames asSet.
-	countLabel text: 'Sessions (' , theWorkSessions size printString , ')'.
+	countLabel text: 'Work sessions (' , theWorkSessions size printString , ')'.
 	aRefusal := workbench refusalToChange: theCategories.
-	self showCategoriesProblem: aRefusal.
+	self showCategoriesProblem: (workbench categoriesNoteOf: theCategories).
 	(self query // #'category-new') all
 		do: [ :aButton | aRefusal ifNil: [ aButton enable ] ifNotNil: [ aButton disable ] ].
 	theGroups := (theCategories groupsOf: theWorkSessions)
@@ -265,11 +260,7 @@ GtLWorkbenchListElement >> workbench [
 
 { #category : 'accessing' }
 GtLWorkbenchListElement >> workbench: aWorkbench [
-	workbench ifNotNil: [ workbench announcer unsubscribe: self ].
 	workbench := aWorkbench.
-	aWorkbench announcer weak
-		when: GtLWorkbenchWorkSessionsChanged
-		send: #onSessionsChanged:
-		to: self.
+	itemsUpdater follow: aWorkbench announcer on: GtLWorkbenchWorkSessionsChanged.
 	self updateItems
 ]

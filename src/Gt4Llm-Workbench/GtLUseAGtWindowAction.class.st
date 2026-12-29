@@ -27,7 +27,8 @@ GtLUseAGtWindowAction >> label [
 ]
 
 { #category : 'running' }
-GtLUseAGtWindowAction >> performIn: aStep [
-	(self workSessionIn: aStep) useAGtWindow.
-	aStep message: 'the image starts with a GT VM and one marked world from now on'
+GtLUseAGtWindowAction >> performIn: aContext [
+	(self workSessionIn: aContext) useAGtWindow.
+	aContext
+		message: 'the image starts with a GT VM and one marked world from now on'
 ]

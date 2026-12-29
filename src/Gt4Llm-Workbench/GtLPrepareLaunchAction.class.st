@@ -4,7 +4,7 @@ I am Prepare launch, the step that makes the pending run of an agent launch befo
 When I run, I:
 - add a pending run ({{gtClass:GtLAgentRun}}) for a new conversation or a continuation, with the prompt I hold ({{gtClass:GtLAgentPromptAction}}); continuing a conversation that was never prompted starts a new one, and my message says so;
 - record the MCP servers the run gives the agent and, for Codex, the agent's own servers that {{gtClass:GtLReadOwnMcpServersAction}} read just before me (my parameter ownMcpServers, a reference to its output);
-- let the agent kind write what the run needs in the agent folder ({{gtMethod:GtLAgentKind>>#prepareAgentFolderFor:in:}}) and the run mode write the run's own files, such as its wrapper script or its ACP request ({{gtMethod:GtLAgentLaunchMode>>#prepare:in:launch:}}).
+- let the agent kind write what the run needs in the agent folder ({{gtMethod:GtLAgentKind>>#prepareAgentFolderFor:in:}}) and the run mode write the run's own files, such as its wrapper script or its ACP request ({{gtMethod:GtLAgentRunMode>>#prepare:in:launch:}}).
 
 My output launchId names the run for the start steps after me ({{gtMethod:GtLAgentRunAction class>>#launchStep:}}). A run still pending when the operation ends is recorded as failed, and what the run mode started for it is stopped ({{gtMethod:GtLWorkSessionAgent>>#recordOutcomeOf:after:}}). When the agent image could not write the workbench's agent configuration, my message says that the agent starts without it and that Refresh configuration writes it again.
 
@@ -54,9 +54,9 @@ GtLPrepareLaunchAction class >> outputs [
 { #category : 'declaring' }
 GtLPrepareLaunchAction class >> parameters [
 	^ super parameters
-		, {GtLParameter named: #continuation kind: #boolean.
-				GtLParameter named: #mcpServiceName kind: #string.
-				GtLParameter named: #ownMcpServers kind: #json}
+		, {GtLActionParameter named: #continuation kind: #boolean.
+				GtLActionParameter named: #mcpServiceName kind: #string.
+				GtLActionParameter named: #ownMcpServers kind: #json}
 ]
 
 { #category : 'accessing' }
@@ -80,32 +80,33 @@ GtLPrepareLaunchAction >> label [
 ]
 
 { #category : 'running' }
-GtLPrepareLaunchAction >> performIn: aStep [
+GtLPrepareLaunchAction >> performIn: aContext [
 	| aWorkSession anAgentKind anAgentLaunch aLaunch aRun aFolderMessage |
-	aWorkSession := self workSessionIn: aStep.
+	aWorkSession := self workSessionIn: aContext.
 	anAgentKind := aWorkSession spec agentKind.
 	anAgentLaunch := self agentLaunch.
 	aLaunch := aWorkSession agent launchToRun: anAgentLaunch.
 	aRun := GtLAgentRun new.
 	(self at: #ownMcpServers)
-		ifNotNil: [ aRun
-				ownMcpServers: (GtLAgentOwnMcpServers fromDictionary: (self valueOf: #ownMcpServers in: aStep)) ].
+		ifNotNil: [ aRun mcpServers
+				ownServers: (GtLAgentOwnMcpServers
+						fromDictionary: (self valueOf: #ownMcpServers in: aContext)) ].
 	aWorkSession agent
 		prepare: aRun
 		for: aLaunch
-		prompt: (self promptIn: aStep).
-	aRun
-		givenMcpServerNames: ((anAgentKind mcpServersOf: aRun in: aWorkSession)
+		prompt: (self promptIn: aContext).
+	aRun mcpServers
+		givenNames: ((anAgentKind mcpServersOf: aRun in: aWorkSession)
 				collect: [ :each | each serverNameIn: aWorkSession ]).
-	aStep output: 'launchId' put: aRun launchId.
-	aStep
+	aContext output: 'launchId' put: aRun launchId.
+	aContext
 		addEndAction: [ :anEndedOperation | aWorkSession agent recordOutcomeOf: aRun after: anEndedOperation ].
 	aFolderMessage := anAgentKind prepareAgentFolderFor: aRun in: aWorkSession.
-	aStep
+	aContext
 		message: (aLaunch isContinuation = anAgentLaunch isContinuation
 				ifTrue: [ '' ]
 				ifFalse: [ 'the conversation was never prompted, so a new one starts; ' ])
-				, (aWorkSession spec launchMode
+				, (aWorkSession spec runMode
 						prepare: aRun
 						in: aWorkSession
 						launch: aLaunch)

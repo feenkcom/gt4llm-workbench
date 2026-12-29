@@ -47,8 +47,10 @@ GtLJournalReading >> gtSummaryFor: aView [
 				'Other lines' -> otherLines size.
 				'Unreadable files' -> unreadableFiles.
 				'Problems' -> problems size} ];
-		column: 'Property' text: [ :each | each key ] width: 120;
-		column: 'Value' text: [ :each | GtLOperation displayTextOf: each value ]
+		column: 'Property'
+			text: [ :each | each key ]
+			width: 120;
+		column: 'Value' text: [ :each | GtLViewText of: each value ]
 ]
 
 { #category : 'accessing' }

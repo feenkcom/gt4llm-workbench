@@ -1,9 +1,9 @@
 "
-I am an example record whose type has a later version, to show how a typed record evolves.
+I am an example record with a parameter named version, to show that the version of a typed record is its typeVersion key and not one of its parameters.
 
-My type is example.copyFile at version 2 ({{gtMethod:GtLExampleCopyAction class>>#jsonTypeVersion}}); a record of my older type name example.copy is read as me ({{gtMethod:GtLExampleCopyAction class>>#jsonTypeAliases}}), and a record of version 1, whose source key was named from, is migrated ({{gtMethod:GtLExampleCopyAction class>>#jsonTypeMigrations}}). My parameter named version is a parameter like any other, since the version of a record is its typeVersion key. I do nothing when I run.
+My type is example.copyFile at version 1; a record of a newer type version reads unresolved. I do nothing when I run.
 
-{{gtMethod:GtLOperationPlanExamples>>#recordsAreTypedPerRoleWithTypeVersionsMigrationsAndAliases}} and {{gtMethod:GtLOperationPlanExamples>>#anUnknownKeyOfARecordIsKept}} use me.
+{{gtMethod:GtLOperationPlanExamples>>#recordsAreTypedPerRoleWithTypeVersions}} and {{gtMethod:GtLOperationPlanExamples>>#anUnknownKeyOfARecordIsKept}} use me.
 "
 Class {
 	#name : 'GtLExampleCopyAction',
@@ -19,32 +19,9 @@ GtLExampleCopyAction class >> jsonType [
 ]
 
 { #category : 'declaring' }
-GtLExampleCopyAction class >> jsonTypeAliases [
-	^ #('example.copy')
-]
-
-{ #category : 'declaring' }
-GtLExampleCopyAction class >> jsonTypeMigrations [
-	^ {GtLBlockFormatMigration
-			from: 1
-			description: 'the source key is named source'
-			do: [ :aDictionary :aContext | 
-				(aDictionary includesKey: 'from')
-					ifTrue: [ aDictionary
-							at: 'source' put: (aDictionary at: 'from');
-							removeKey: 'from' ].
-				aDictionary ]}
-]
-
-{ #category : 'declaring' }
-GtLExampleCopyAction class >> jsonTypeVersion [
-	^ 2
-]
-
-{ #category : 'declaring' }
 GtLExampleCopyAction class >> parameters [
-	^ {GtLParameter named: #source kind: #string.
-		GtLParameter named: #version kind: #string}
+	^ {GtLActionParameter named: #source kind: #string.
+		GtLActionParameter named: #version kind: #string}
 ]
 
 { #category : 'accessing' }
@@ -53,5 +30,6 @@ GtLExampleCopyAction >> label [
 ]
 
 { #category : 'running' }
-GtLExampleCopyAction >> performIn: aStep [
+GtLExampleCopyAction >> performIn: aContext [
+	
 ]

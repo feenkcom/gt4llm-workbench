@@ -1,16 +1,15 @@
 "
-I am where the installation of a work session comes from: the GT image its agent image runs.
+I am where the installation of a work session comes from: the GT image, VM and files its agent image runs.
 
-A work session's spec names one of my subclasses, a typed record of the role imageSource, so the descriptor and the journal keep the source as data, never as a class name. I do not install anything myself: I add the typed actions that provide my installation to a plan, my plan fragment ({{gtMethod:GtLImageSource>>#addProvisioningActionsTo:from:planner:}}). The planners of Create and Retry put it between the steps that begin the provisioning and those that record the installation ({{gtMethod:GtLStartImagePlanner>>#addInstallationStepsTo:from:}}); Refresh image and Update image put it after the clear of `image.new`, before the own work is carried and the new image is swapped in ({{gtClass:GtLRefreshImagePlanner}}).
+A work session's spec names one of my subclasses, a typed record of the role imageSource, so the descriptor and the journal keep the source as data, never as a class name. I install nothing myself: I add the typed actions that provide my installation to a plan ({{gtMethod:GtLImageSource>>#addProvisioningActionsTo:from:planner:}}). Create and Retry place them between the work session's own steps that begin and record the provisioning ({{gtMethod:GtLStartImagePlanner>>#addInstallationStepsTo:from:}}); Refresh image and Update image provision into `image.new` ({{gtClass:GtLRefreshImagePlanner}}). Those steps are image source actions ({{gtClass:GtLImageSourceAction}}).
 
-What I also tell:
-- the problems of a request before Create ({{gtMethod:GtLTypedRecord>>#problemsFor:}}), asked again on fresh state (read when the step runs, not the monitor's facts; see {{gtClass:GtLWorkSession}}) before a Refresh removes anything ({{gtMethod:GtLImageSource>>#freshProblemsFor:}});
-- the installation I make and whether the work session owns it ({{gtMethod:GtLImageSource>>#installationFor:}}, {{gtMethod:GtLImageSource>>#ownsInstallation}}): Refresh and Delete never touch an installation the session only uses;
-- the parts of the old image a Refresh or Update keeps, its git repositories and Epicea sessions by default ({{gtMethod:GtLImageSource>>#keptOnRefresh}});
-- what the workbench image knows of the image's workbench code before it starts ({{gtMethod:GtLImageSource>>#agentImageCodeIn:}});
-- the code policy a new request proposes ({{gtMethod:GtLImageSource>>#defaultCodePolicyIn:}}): Take it if newer ({{gtClass:GtLNewerCodePolicy}}), except for a copy of this workbench image ({{gtClass:GtLCopyInstallationImageSource}}), which proposes the workbench image's code. A spec that names no code policy falls back to another default, the workbench image's code ({{gtClass:GtLWorkbenchImageCodePolicy}}).
+What a caller also asks me:
+- the problems of a request, and the same again on fresh state before a Refresh removes anything ({{gtMethod:GtLTypedRecord>>#problemsFor:}}, {{gtMethod:GtLImageSource>>#freshProblemsFor:}});
+- whether the work session owns my installation ({{gtMethod:GtLImageSource>>#ownsInstallation}}): Refresh and Delete never touch one it only uses;
+- what a Refresh or Update keeps of the old image, by default its git repositories and Epicea sessions ({{gtMethod:GtLImageSource>>#keptOnRefresh}});
+- what is known of the image's workbench code before it starts ({{gtMethod:GtLImageSource>>#agentImageCodeIn:}}), and the code policy a new request proposes ({{gtMethod:GtLImageSource>>#defaultCodePolicyIn:}}): Take it if newer ({{gtClass:GtLNewerCodePolicy}}), except for a copy of this workbench image. A spec that names no policy takes the workbench image's code ({{gtMethod:GtLAgentImageSpec>>#codePolicy}}).
 
-The request form edits four subclasses: {{gtClass:GtLLocalBuildImageSource}}, {{gtClass:GtLReleaseImageSource}}, {{gtClass:GtLCopyInstallationImageSource}} and {{gtClass:GtLExistingInstallationImageSource}}; its fifth choice, the profile's image, keeps any other source a profile names, such as a {{gtClass:GtLBlockImageSource}}, as it is ({{gtMethod:GtLImageSource>>#formChoice}}). The steps of my fragments are image source actions ({{gtClass:GtLImageSourceAction}}).
+The request form edits {{gtClass:GtLLocalBuildImageSource}}, {{gtClass:GtLReleaseImageSource}}, {{gtClass:GtLCopyInstallationImageSource}} and {{gtClass:GtLExistingInstallationImageSource}}; it keeps any other source a profile names, such as a {{gtClass:GtLBlockImageSource}}, as it is ({{gtMethod:GtLImageSource>>#formChoice}}).
 "
 Class {
 	#name : 'GtLImageSource',
@@ -116,6 +115,27 @@ GtLImageSource >> freshProblemsFor: aWorkSession [
 	^ self problemsFor: aWorkSession
 ]
 
+{ #category : 'views' }
+GtLImageSource >> gtSourceFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Image source';
+		priority: 5;
+		question: 'Where does the installation of the work session come from, which version, and does the work session own it?';
+		items: [ {'Choice' -> self formChoice.
+				'As the form shows it' -> self formText.
+				'Made by' -> self buildKind.
+				'Version' -> self version.
+				'Owns its installation' -> self ownsInstallation.
+				'Quick to provision' -> self isQuickToProvision.
+				'Pre-copy hooks' -> self preCopyHooks} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
+]
+
 { #category : 'provisioning' }
 GtLImageSource >> installationFor: aWorkSession [
 	^ GtLImageInstallation new
@@ -152,12 +172,12 @@ GtLImageSource >> ownsInstallation [
 ]
 
 { #category : 'refresh' }
-GtLImageSource >> pathsKeptFromTheImageReplacedBy: aStep of: aWorkSession [
+GtLImageSource >> pathsKeptFromTheImageReplacedBy: aContext of: aWorkSession [
 	"The parts kept on refresh (keptOnRefresh) that the swap of a Refresh or Update moves from the image it replaces into image.new (GtLImageRefresh>>#keptPaths): they are not in image.new before the swap, so its version reads them where they are (GtLInstallationVersion>>#readKept:from:), and a copy leaves them out. None for a Create."
 
 	| anOld |
 	anOld := aWorkSession installation.
-	(anOld isNil or: [ (aWorkSession installationIn: aStep) == anOld ])
+	(anOld isNil or: [ (aWorkSession installationIn: aContext) == anOld ])
 		ifTrue: [ ^ #() ].
 	^ (self keptOnRefresh
 		select: [ :each | aWorkSession spec imageSource keptOnRefresh includes: each ])

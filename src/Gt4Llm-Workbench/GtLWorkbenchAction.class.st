@@ -19,13 +19,13 @@ GtLWorkbenchAction class >> isAbstract [
 ]
 
 { #category : 'running' }
-GtLWorkbenchAction >> probeAllIn: aStep [
+GtLWorkbenchAction >> probeAllIn: aContext [
 	"The monitor probes every work session in its own processes; my step waits for them, at most the probe timeout, and a cancel ends the wait."
 
 	| aWorkbench |
-	aWorkbench := self workbenchIn: aStep.
+	aWorkbench := self workbenchIn: aContext.
 	aWorkbench monitor probeAllInBackground.
-	aStep
+	aContext
 		waitFor: 'the probes of the work sessions'
 		until: [ aWorkbench monitor hasProbesInFlight not ]
 		timeout: aWorkbench settings probeTimeout
@@ -41,6 +41,6 @@ GtLWorkbenchAction >> timeout [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchAction >> workbenchIn: aStep [
-	^ aStep environment workbench
+GtLWorkbenchAction >> workbenchIn: aContext [
+	^ aContext environment workbench
 ]

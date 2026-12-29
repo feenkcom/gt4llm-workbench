@@ -26,7 +26,7 @@ GtLCodexHome >> cachedModelNames [
 	| aFile aCache |
 	aFile := directory / 'models_cache.json'.
 	aFile isFile ifFalse: [ ^ #() ].
-	aCache := [ STONJSON fromString: aFile contents ]
+	aCache := [ GtLCanonicalJson readFile: aFile ]
 			on: STONReaderError
 			do: [ :anError | ^ #() ].
 	aCache isDictionary ifFalse: [ ^ #() ].
@@ -46,6 +46,25 @@ GtLCodexHome >> dayFoldersFrom: aStart to: anEnd [
 { #category : 'accessing' }
 GtLCodexHome >> directory [
 	^ directory
+]
+
+{ #category : 'views' }
+GtLCodexHome >> gtHomeFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Codex home';
+		priority: 5;
+		question: 'Where is this Codex home, does it hold a configuration and a login, and which models does Codex list there?';
+		items: [ {'Folder' -> directory.
+				'config.toml' -> (directory / 'config.toml') exists.
+				'Logged in (auth.json)' -> (directory / 'auth.json') exists.
+				'Models listed' -> self cachedModelNames.
+				'Rollouts' -> (directory / 'sessions')} ];
+		column: 'Fact'
+			text: [ :each | each key ]
+			width: 180;
+		column: 'Value' text: [ :each | GtLViewText of: each value ];
+		send: [ :each | each value ]
 ]
 
 { #category : 'printing' }

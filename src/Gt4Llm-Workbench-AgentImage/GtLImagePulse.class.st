@@ -1,7 +1,7 @@
 "
 I am pulse.json, the sign of life an agent image's watchdog writes into its session folder.
 
-The {{gtClass:GtLImageWatchdog}} writes me every period from a process just below the timer's priority: when I was written, the VM session, when a process last ran at each watched priority, the process that keeps them from running when some starve, and what failed in the watchdog since the last pulse. The workbench image reads me ({{gtMethod:GtLImagePulse class>>#readFromDirectory:}}) to tell a running image from one that does not respond, and for how long.
+The {{gtClass:GtLImageWatchdog}} writes me every period from a process just below the timer's priority: when I was written, the VM session, when a process last ran at each watched priority, the process that keeps them from running when some starve, and what failed in the watchdog since the last pulse. The workbench image reads me ({{gtMethod:GtLImagePulse class>>#readFromDirectory:}}) to tell a running image from one that does not respond, and for how long. My file is lenient ({{gtMethod:GtLImagePulse class>>#jsonFormat}}): a pulse of a newer format is still read.
 
 {{gtMethod:GtLImagePulse>>#problemAt:after:}} says it: an old pulse means the VM runs no Smalltalk at all (stopped, blocked in a call, or busy at the timer's priority); a fresh pulse with an old priority level means the image is alive but starved, and names the busy process.
 "
@@ -25,12 +25,20 @@ GtLImagePulse class >> fileName [
 	^ 'pulse.json'
 ]
 
+{ #category : 'accessing' }
+GtLImagePulse class >> jsonFormat [
+	"Written every period by the image's watchdog, read by the workbench image."
+
+	<gtLJsonFormat: #lenient>
+	^ GtLFileFormat named: self fileName version: 1
+]
+
 { #category : 'instance creation' }
 GtLImagePulse class >> readFromDirectory: aSessionDirectory [
 	| aFile |
 	aFile := aSessionDirectory / self fileName.
 	aFile exists ifFalse: [ ^ nil ].
-	^ self new readFrom: (GtLAtomicFile on: aFile) readJson
+	^ self new readFrom: (self jsonFormat readFile: aFile) dictionary
 ]
 
 { #category : 'printing' }
@@ -202,8 +210,9 @@ GtLImagePulse >> writeProblem: aString [
 
 { #category : 'writing' }
 GtLImagePulse >> writeToDirectory: aSessionDirectory [
-	(GtLAtomicFile on: aSessionDirectory / self class fileName)
-		writeJson: self asDictionary
+	self class jsonFormat
+		write: self asDictionary
+		toFile: aSessionDirectory / self class fileName
 ]
 
 { #category : 'accessing' }
