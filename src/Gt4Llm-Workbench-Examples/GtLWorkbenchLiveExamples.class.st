@@ -7,7 +7,7 @@ My examples are marked `<noTest>` and never run on CI or in an example run; a de
 
 For trying more by hand I give a real Claude launch ({{gtMethod:GtLWorkbenchLiveExamples>>#createClaudeSessionIn:}}), a worker ({{gtMethod:GtLWorkbenchLiveExamples>>#createWorkerIn:}}) and calls of the workbench MCP tools over JSON-RPC ({{gtMethod:GtLWorkbenchLiveExamples>>#startWorkbenchMcpToolsServerFor:}}, {{gtMethod:GtLWorkbenchLiveExamples>>#callTool:arguments:}}); each operation runs in a background process and answers at once.
 
-My class side holds the settings of all live check classes: {{gtMethod:GtLWorkbenchLiveExamples class>>#root}}, the folder under which they make their roots (by default gtl-live in the temporary folder; set it with root:), and {{gtMethod:GtLWorkbenchLiveExamples class>>#claudeExecutable}}, the claude they start. No live check names a developer's folder ({{gtMethod:GtLWorkbenchExamples>>#liveChecksPutTheirRootsUnderOneFolderADeveloperSets}}).
+My class side holds the settings of all live check classes: {{gtMethod:GtLWorkbenchLiveExamples class>>#root}}, the folder under which they make their roots (by default gtl-live in the temporary folder; set it with root:), and {{gtMethod:GtLWorkbenchLiveExamples class>>#claudeExecutable}}, the claude they start. The checks that start a GT release image run on the oldest one supported ({{gtMethod:GtLWorkbenchLiveExamples class>>#oldestSupportedRelease}}), which is named only there. No live check names a developer's folder ({{gtMethod:GtLWorkbenchExamples>>#liveChecksPutTheirRootsUnderOneFolderADeveloperSets}}).
 "
 Class {
 	#name : 'GtLWorkbenchLiveExamples',
@@ -32,6 +32,29 @@ GtLWorkbenchLiveExamples class >> claudeExecutable [
 { #category : 'settings' }
 GtLWorkbenchLiveExamples class >> claudeExecutable: aPathStringOrNil [
 	claudeExecutable := aPathStringOrNil
+]
+
+{ #category : 'settings' }
+GtLWorkbenchLiveExamples class >> oldestSupportedRelease [
+	"The oldest GT release an agent image may run (doc/HOW-TO-WORK.md, Older agent images). The live checks that start a release image run on it, not on the latest one the workbench offers."
+
+	^ 'v1.1.721'
+]
+
+{ #category : 'settings' }
+GtLWorkbenchLiveExamples class >> oldestSupportedReleaseSource [
+	^ GtLReleaseImageSource tag: self oldestSupportedRelease
+]
+
+{ #category : 'settings' }
+GtLWorkbenchLiveExamples class >> oldestSupportedWorkerProfile [
+	"As the built-in worker profile, on the oldest supported release."
+
+	^ GtLWorkbenchProfile
+		name: 'Live: worker image on the oldest supported release'
+		description: 'A worker image of the live checks'
+		template: (GtLWorkbenchProfile
+				workerTemplateFrom: self oldestSupportedReleaseSource)
 ]
 
 { #category : 'settings' }
@@ -89,7 +112,7 @@ GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
 	^ aWorkbench
 		create: ((GtLWorkSessionRequest
 				workbench: aWorkbench
-				profile: GtLWorkbenchProfile worker)
+				profile: self class oldestSupportedWorkerProfile)
 				title: 'Live worker';
 				yourself)
 ]
@@ -98,6 +121,7 @@ GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
 GtLWorkbenchLiveExamples >> liveClaudeProfile [
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeInTerminal template snapshot.
+	aSpec image source: self class oldestSupportedReleaseSource.
 	aSpec agent environment: self bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	aSpec agentKind executable: self class claudeExecutable.

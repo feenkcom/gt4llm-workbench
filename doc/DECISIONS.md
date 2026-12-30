@@ -99,6 +99,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 | [DEC-88](#dec-88-the-ui-in-parts-fields-of-one-protocol-bricks-updater-pages-as-models-one-place-for-text-looks) | The UI in parts: fields of one protocol, Brick's updater, pages as models, one place for text looks |
 | [DEC-89](#dec-89-names-for-humans) | Names for humans |
 | [DEC-90](#dec-90-the-largest-objects-split-where-a-part-has-a-name-of-its-own) | The largest objects: split where a part has a name of its own |
+| [DEC-91](#dec-91-new-sessions-offer-the-latest-gt-release) | New sessions offer the latest GT release |
 
 ---
 
@@ -1636,3 +1637,21 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **In the code:** `GtLWorkSessionDescriptorFile`, `GtLWorkSession>>#descriptorFile`,
   `GtLWorkSessionDescriptorFile>>#writeUnlessReadOnly`, `GtLWorkbenchBeaconLog`, `GtLWorkbench>>#beaconLog`,
   `GtLAcpTabs`, `GtLAcpSessionDriver>>#tabs`, `GtLWorkSession>>#agent`, `GtLWorkSessionStatus>>#probe`.
+
+### DEC-91 New sessions offer the latest GT release
+
+- **Decision:** the built-in release profiles name the latest GT release. `GtLLatestGtRelease` looks it up on GitHub
+  with curl through the host, in the background, when a New session form is shown and the last look-up is over an hour
+  old (five minutes after a failure). Until one succeeds, the workbench image's own release is offered; no release is
+  written in the code. A disabled or read-only workbench and an agent image look nothing up. An open form and a kept
+  draft follow a new release unless the user chose the image source; a click on the highlighted profile gives the
+  profile's image source back. A request handed to Create never changes.
+- **Reason:** a tag in the code grows old unnoticed; a form must never wait for the network, nor undo what the user
+  typed.
+- **Consequences:** two sessions made from one profile may run different releases; each spec records its own tag. The
+  MCP tool `launchWorkSession` starts no look-up itself: without a release of its own it uses the latest release
+  already found, or the workbench image's own release if none was. The check on the oldest supported release names that
+  release itself.
+- **In the code:** `GtLLatestGtRelease`, `GtLLatestReleaseProfile`, `GtLWorkSessionRequest>>#bringUpToDate`,
+  `GtLWorkbench>>#refreshLatestGtRelease`, `GtLWorkbenchLiveExamples class>>#oldestSupportedRelease`;
+  `GtLLatestGtReleaseExamples`, `GtLLatestReleaseProfileExamples`, `GtLNewSessionReleaseExamples`.

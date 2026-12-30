@@ -190,7 +190,7 @@ GtLWorkbenchImageLiveExamples >> runOrchestratorCheckIn: aWorkbench [
 	aWorkbench settings at: #maxRunningImages put: 2.
 	[ anOrchestrator := GtLWorkerOrchestrator
 			workbench: aWorkbench
-			profile: (aWorkbench profileNamed: 'Worker image (no agent)')
+			profile: GtLWorkbenchLiveExamples oldestSupportedWorkerProfile
 			count: 3.
 	anOrchestrator launch.
 	anOrchestrator waitUntilReady.
@@ -269,6 +269,7 @@ GtLWorkbenchImageLiveExamples >> runWorkbenchMcpToolsCheckIn: aWorkbench [
 					call: 'launchWorkSession'
 					with: (OrderedDictionary new
 							at: 'profileName' put: 'Worker image (no agent)';
+							at: 'releaseTag' put: GtLWorkbenchLiveExamples oldestSupportedRelease;
 							at: 'title' put: 'Live worker A';
 							at: 'prompt' put: 'none (no agent)';
 							yourself)

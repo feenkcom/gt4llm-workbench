@@ -424,7 +424,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.602861+01:00"
+						"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 					}
 				},
 				"uid" : {
@@ -434,7 +434,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Choose a profile\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#requestFromAProfile}}.\n\nA request starts from a profile. `newRequest` takes the first profile, \"GT local build + Claude in Terminal\", as the New session form does; it is the slowest to provision, since it builds GT. `profile:` takes another one, named as the New session form lists them. A profile names the agent and where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, in Terminal or through ACP. \"Image only\" and \"Worker image (no agent)\" have no agent."
+				"string" : "# Choose a profile\n\nExample: {{gtMethod:GtLWorkbenchScriptingExamples>>#requestFromAProfile}}.\n\nA request starts from a profile. `newRequest` takes the quick start profile, \"GT release + Claude in Terminal\", as the New session form does, on the latest GT release the workbench knows. `profile:` takes another one, named as the New session form lists them. A profile names the agent and where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, in Terminal or through ACP. \"Image only\" and \"Worker image (no agent)\" have no agent.\n\n`bringUpToDate` moves a request you kept to a newer release. `useProfileImageSource` gives the profile's image source back. Only the New session form looks for a newer release: a script and the MCP tool `launchWorkSession` start no look-up. Without a release of their own they use the latest release already found, or the workbench image's own release if none was."
 			},
 			{
 				"__type" : "pharoSnippet",

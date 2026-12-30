@@ -28,7 +28,8 @@ Class {
 GtLImageFieldElement >> chooseImage: aChoice [
 	request
 		useImageChoice: aChoice
-		text: (GtLImageSource formChoiceClassAt: aChoice) formDefaultText
+		text: ((GtLImageSource formChoiceClassAt: aChoice)
+				formDefaultTextIn: request workbench)
 ]
 
 { #category : 'editing' }
@@ -149,6 +150,25 @@ GtLImageFieldElement >> offerTheChoicesOf: aWorkbench [
 
 { #category : 'updating' }
 GtLImageFieldElement >> refreshFields [
+	self refreshImageSource.
+	self selectChoice: request windowChoice key in: windowChoices.
+	windowCaption text: request windowChoice caption.
+	controlPortPane
+		visibility: (self visibleIf: (request draftSpec serviceNamed: 'control') notNil).
+	controlPortCaption
+		text: (GtLTextStyles
+				captionText: 'Control port'
+				hint: 'empty: from ' , (request workbench settings portRangeTextOfKind: #control)).
+	controlPortEditor
+		text: ((request explicitPortForService: 'control')
+				ifNil: [ '' ]
+				ifNotNil: [ :aPort | aPort printString ])
+]
+
+{ #category : 'updating' }
+GtLImageFieldElement >> refreshImageSource [
+	"With the agent image code, whose default follows the image source (GtLImageSource>>#defaultCodePolicyIn:)."
+
 	| aSource |
 	aSource := request draftSpec imageSource.
 	self selectChoice: aSource formChoice in: imageChoices.
@@ -163,19 +183,16 @@ GtLImageFieldElement >> refreshFields [
 	imageEditor text asString = aSource formText
 		ifFalse: [ imageEditor text: aSource formText ].
 	self select: request codePolicy formChoice in: codePolicyChoices.
-	codePolicyCaption text: request codePolicyOutcome.
-	self selectChoice: request windowChoice key in: windowChoices.
-	windowCaption text: request windowChoice caption.
-	controlPortPane
-		visibility: (self visibleIf: (request draftSpec serviceNamed: 'control') notNil).
-	controlPortCaption
-		text: (GtLTextStyles
-				captionText: 'Control port'
-				hint: 'empty: from ' , (request workbench settings portRangeTextOfKind: #control)).
-	controlPortEditor
-		text: ((request explicitPortForService: 'control')
-				ifNil: [ '' ]
-				ifNotNil: [ :aPort | aPort printString ])
+	codePolicyCaption text: request codePolicyOutcome
+]
+
+{ #category : 'updating' }
+GtLImageFieldElement >> refreshReleaseOf: aRequest [
+	"Only the image source and what follows from it, so that text being typed in another box of mine, such as the control port, stays as it is."
+
+	request := aRequest.
+	suppressed := true.
+	[ self refreshImageSource ] ensure: [ suppressed := false ]
 ]
 
 { #category : 'accessing' }

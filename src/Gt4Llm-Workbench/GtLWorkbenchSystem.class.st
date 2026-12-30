@@ -3,7 +3,7 @@ I am the outside world of one workbench: what it reads of the machine and the se
 
 Each part is a seam, a place where an example or a client puts a fake in place of the real thing, so that examples run a workbench without processes, images or network.
 
-My seams: the host ({{gtClass:GtLHost}}: the operating system as the workbench uses it), the port probe, the clock ({{gtClass:GtLWorkbenchClock}}), the poller ({{gtClass:GtLConditionPoller}}), the id generator ({{gtClass:GtLIdGenerator}}), the control channel connector ({{gtClass:GtLChannelConnector}}), the operation scheduler ({{gtClass:GtLOperationScheduler}}: {{gtClass:GtLForkingScheduler}} by default, at the workbench's background priority), the package exporter ({{gtClass:GtLPackageExporter}}: the packages a fresh agent image loads), what the workbench image knows of its GT ({{gtClass:GtLWorkbenchImageGtBase}}) and, for examples, the form choice classes the request form offers besides the built-in ones ({{gtMethod:GtLWorkbenchSystem>>#exampleFormChoiceClasses:}}). I also answer the agent home (the home of the account the image runs as, not its HOME variable), the inherited environment variables, the VM session id, the private directory for files with secret values and the workbench image's installation folder.
+My seams: the host ({{gtClass:GtLHost}}: the operating system as the workbench uses it), the port probe, the clock ({{gtClass:GtLWorkbenchClock}}), the poller ({{gtClass:GtLConditionPoller}}), the id generator ({{gtClass:GtLIdGenerator}}), the control channel connector ({{gtClass:GtLChannelConnector}}), the operation scheduler ({{gtClass:GtLOperationScheduler}}: {{gtClass:GtLForkingScheduler}} by default, at the workbench's background priority), the package exporter ({{gtClass:GtLPackageExporter}}: the packages a fresh agent image loads), what the workbench image knows of its GT ({{gtClass:GtLWorkbenchImageGtBase}}), the look-up of the latest GT release ({{gtClass:GtLLatestGtRelease}}) and, for examples, whether the image manages work sessions ({{gtMethod:GtLWorkbenchSystem>>#managesSessions:}}) and the form choice classes the request form offers besides the built-in ones ({{gtMethod:GtLWorkbenchSystem>>#exampleFormChoiceClasses:}}). I also answer the agent home (the home of the account the image runs as, not its HOME variable), the inherited environment variables, the VM session id, the private directory for files with secret values and the workbench image's installation folder.
 
 What I read of the machine is read once per image start, and a copy of the image reads it again where it runs ({{gtMethod:GtLWorkbenchSystem>>#resetAfterImageStart}}); a value an example or a client gives ({{gtMethod:GtLWorkbenchSystem>>#given:put:}}) stays.
 "
@@ -20,6 +20,7 @@ Class {
 		'vmSessionId',
 		'packageExporter',
 		'workbenchImageGtBase',
+		'latestGtRelease',
 		'machineState',
 		'givenState',
 		'exampleFormChoiceClasses'
@@ -119,6 +120,7 @@ GtLWorkbenchSystem >> gtSeamsFor: aView [
 				'scheduler' -> self scheduler.
 				'package exporter' -> self packageExporter.
 				'GT of the workbench image' -> self workbenchImageGtBase.
+				'latest GT release' -> self latestGtRelease.
 				'agent home' -> self agentHome.
 				'private directory' -> self privateDirectory.
 				'VM session' -> self vmSessionId} ];
@@ -161,6 +163,34 @@ GtLWorkbenchSystem >> inheritedEnvironment [
 { #category : 'accessing' }
 GtLWorkbenchSystem >> inheritedEnvironment: aDictionary [
 	self given: #inheritedEnvironment put: aDictionary
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSystem >> latestGtRelease [
+	"Looks up the latest GT release in the background (GtLLatestGtRelease); examples fake it with a fixed tag."
+
+	^ latestGtRelease ifNil: [ latestGtRelease := GtLLatestGtRelease system: self ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSystem >> latestGtRelease: aLatestGtRelease [
+	latestGtRelease := aLatestGtRelease
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSystem >> managesSessions: aBooleanOrNil [
+	"Given by examples, which must run the same in an agent image; nil gives it back to the image."
+
+	self given: #managesSessions put: aBooleanOrNil
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSystem >> managesSessionsOrRead: aBlock [
+	"Whether the image manages work sessions: the value given (managesSessions:), else what aBlock reads. Unlike the rest of the machine it is read each time, so that a copy of the workbench image started as an agent image never keeps the answer of the workbench image."
+
+	givenState
+		ifNotNil: [ :theValues | theValues at: #managesSessions ifPresent: [ :aValue | ^ aValue ] ].
+	^ aBlock value
 ]
 
 { #category : 'accessing' }
@@ -225,9 +255,10 @@ GtLWorkbenchSystem >> privateDirectory: aDirectory [
 
 { #category : 'session management' }
 GtLWorkbenchSystem >> resetAfterImageStart [
-	"A snapshot keeps what the saving image read of its machine: its environment variables (HOME, PATH, ...), the account's home, the image's folder, the temp folder and the host. This start reads them again; what an example or a client gave (given:put:) stays."
+	"A snapshot keeps what the saving image read of its machine: its environment variables (HOME, PATH, ...), the account's home, the image's folder, the temp folder and the host. This start reads them again; what an example or a client gave (given:put:) stays. A look-up of the latest GT release that ran in the saving image is forgotten, its last tag is not."
 
-	machineState := nil
+	machineState := nil.
+	latestGtRelease ifNotNil: [ :aRelease | aRelease forgetRefresh ]
 ]
 
 { #category : 'accessing' }

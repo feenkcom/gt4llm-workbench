@@ -1,9 +1,9 @@
 "
 I am a template for new work sessions: a name, a description and a spec whose strategies are prototypes.
 
-A request starts from a snapshot of my template ({{gtMethod:GtLWorkbenchProfile>>#specIn:}}, which completes it from the workbench, such as its Claude folder), and the user edits that copy; I am never looked up again. A built-in profile is an agent, a run mode and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:runMode:}}).
+A request starts from a snapshot of my template ({{gtMethod:GtLWorkbenchProfile>>#specIn:}}, which completes it from the workbench, such as its Claude folder), and the user edits that copy; I am never looked up again. A built-in profile is an agent, a run mode and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:runMode:}}); one on a GT release follows the latest release its workbench knows ({{gtClass:GtLLatestReleaseProfile}}).
 
-Profiles are class-side methods with `<gtLWorkbenchProfile: n>`, n ordering them ({{gtMethod:GtLWorkbenchProfile class>>#builtIns}}); a client package adds its own the same way, as class-side extension methods. The first that is quick to provision and has no problems is the workbench's quick start profile ({{gtMethod:GtLWorkbenchProfile>>#isForQuickStart}}), else the first: the New session form and launchWorkSession start from it ({{gtMethod:GtLWorkbench>>#quickStartProfile}}), and the workbench agent takes the first that can run it ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}).
+Profiles are class-side methods with `<gtLWorkbenchProfile: n>`, n ordering them ({{gtMethod:GtLWorkbenchProfile class>>#builtIns}}); a client package adds its own the same way, as class-side extension methods. A workbench offers what each answers to {{gtMethod:GtLWorkbenchProfile>>#forWorkbench:}}. The first that is quick to provision and has no problems is the workbench's quick start profile ({{gtMethod:GtLWorkbenchProfile>>#isForQuickStart}}), else the first: the New session form and launchWorkSession start from it ({{gtMethod:GtLWorkbench>>#quickStartProfile}}), and the workbench agent takes the first that can run it ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}).
 "
 Class {
 	#name : 'GtLWorkbenchProfile',
@@ -114,7 +114,9 @@ GtLWorkbenchProfile class >> defaultInstructionsPageTitle [
 
 { #category : 'built-ins' }
 GtLWorkbenchProfile class >> defaultReleaseTag [
-	^ 'v1.1.721'
+	"The GT release of the running image, nil when it is unknown: what a template names while no workbench is at hand. A profile that is to follow the latest release a workbench knows is a GtLLatestReleaseProfile."
+
+	^ GtLWorkbenchImageGtBase currentVersionTag
 ]
 
 { #category : 'built-ins' }
@@ -151,7 +153,7 @@ GtLWorkbenchProfile class >> imageOnly [
 		add: (GtLStartPharoLinkAction service: 'control');
 		add: GtLMarkWorldsStartupAction new.
 	GtLWindowChoice gtWindow applyTo: aSpec image.
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'Image only'
 		description: 'A GT image with a window and the control channel; no MCP server, no agent.'
 		template: aSpec
@@ -220,7 +222,7 @@ GtLWorkbenchProfile class >> name: aName description: aDescription template: aSp
 { #category : 'built-ins' }
 GtLWorkbenchProfile class >> releaseWithClaudeInTerminal [
 	<gtLWorkbenchProfile: 10>
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'GT release + Claude in Terminal'
 		description: 'A cached GT release (fast), its own MCP server and PharoLink, Claude Code in a Terminal.app window.'
 		template: (self
@@ -230,7 +232,7 @@ GtLWorkbenchProfile class >> releaseWithClaudeInTerminal [
 { #category : 'built-ins' }
 GtLWorkbenchProfile class >> releaseWithClaudeThroughAcp [
 	<gtLWorkbenchProfile: 15>
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'GT release + Claude through ACP'
 		description: 'A cached GT release with a GT window; Claude Code runs through ACP inside the agent image, in an ACP tab of its world (no Terminal window).'
 		template: (self
@@ -240,7 +242,7 @@ GtLWorkbenchProfile class >> releaseWithClaudeThroughAcp [
 { #category : 'built-in profiles' }
 GtLWorkbenchProfile class >> releaseWithCodexInTerminal [
 	<gtLWorkbenchProfile: 26>
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'GT release + Codex in Terminal'
 		description: 'A cached GT release (fast), its own MCP server and PharoLink, Codex in a Terminal.app window.'
 		template: (self
@@ -250,7 +252,7 @@ GtLWorkbenchProfile class >> releaseWithCodexInTerminal [
 { #category : 'built-in profiles' }
 GtLWorkbenchProfile class >> releaseWithCodexThroughAcp [
 	<gtLWorkbenchProfile: 27>
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'GT release + Codex through ACP'
 		description: 'A cached GT release with a GT window; Codex runs through ACP inside the agent image, in an ACP tab of its world (no Terminal window).'
 		template: (self
@@ -273,7 +275,7 @@ GtLWorkbenchProfile class >> templateFrom: anImageSource agent: anAgentKind runM
 { #category : 'built-ins' }
 GtLWorkbenchProfile class >> worker [
 	<gtLWorkbenchProfile: 50>
-	^ self
+	^ GtLLatestReleaseProfile
 		name: 'Worker image (no agent)'
 		description: 'An image whose MCP server (named worker_<port>) is used by another agent, such as the workbench image''s.'
 		template: (self
@@ -305,6 +307,20 @@ GtLWorkbenchProfile >> descriptionText [
 { #category : 'accessing' }
 GtLWorkbenchProfile >> digest [
 	^ GtLCanonicalJson digestOfText: template jsonString
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchProfile >> forWorkbench: aWorkbench [
+	"The profile aWorkbench offers for me: myself. A profile whose template depends on the workbench answers a copy for it and stays as it is (GtLLatestReleaseProfile)."
+
+	^ self
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchProfile >> giveReleaseTo: aSpec [
+	"aSpec, made from an earlier version of me, gets the release my template names; nothing to give unless I follow the latest one (GtLLatestReleaseProfile)."
+
+	
 ]
 
 { #category : 'views' }

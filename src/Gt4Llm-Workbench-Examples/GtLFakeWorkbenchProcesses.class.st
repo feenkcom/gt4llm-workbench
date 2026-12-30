@@ -131,7 +131,7 @@ GtLFakeWorkbenchProcesses >> answer: anObject toEvaluationsIncluding: aString [
 
 { #category : 'simulation' }
 GtLFakeWorkbenchProcesses >> answer: anOutputString toShortCommandsIncluding: anArgumentsString [
-	"A short command whose arguments, joined by spaces, include anArgumentsString prints anOutputString (git status, git rev-list)."
+	"A short command whose arguments, joined by spaces, include anArgumentsString prints anOutputString (git status, git rev-list). A block instead gets the command and answers its result (GtLCommandResult), for a command that fails or takes its time."
 
 	self shortOutputs at: anArgumentsString put: anOutputString
 ]
@@ -188,10 +188,12 @@ GtLFakeWorkbenchProcesses >> basicRun: aCommand [
 	self shortOutputs
 		keysAndValuesDo: [ :aKey :anOutput | 
 			(theArguments includesSubstring: aKey)
-				ifTrue: [ ^ GtLCommandResult
-						exitCode: 0
-						output: anOutput
-						errorOutput: '' ] ].
+				ifTrue: [ ^ anOutput isBlock
+						ifTrue: [ anOutput value: aCommand ]
+						ifFalse: [ GtLCommandResult
+								exitCode: 0
+								output: anOutput
+								errorOutput: '' ] ] ].
 	^ GtLCommandResult
 		exitCode: 0
 		output: ((aCommand arguments includes: 'rss=')

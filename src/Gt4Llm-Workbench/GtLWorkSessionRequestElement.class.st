@@ -1,13 +1,14 @@
 "
 I am the New session form of the workbench: I edit a work session request ({{gtClass:GtLWorkSessionRequest}}) and create the work session it describes.
 
-The profiles are on the left: choosing one fills the settings, and the chosen profile says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right are the agent and how it runs (a mode the agent cannot run in is disabled and says why), the conversation, the title and the first prompt, and the settings in sections, each summed up in one line ({{gtClass:GtLFormSection}}).
+The profiles are on the left: choosing another one fills the settings, a click on the chosen one gives only its image source back, and the chosen profile says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right are the agent and how it runs (a mode the agent cannot run in is disabled and says why), the conversation, the title and the first prompt, and the settings in sections, each summed up in one line ({{gtClass:GtLFormSection}}).
 
 The rules a caller relies on:
 - every part is a field ({{gtClass:GtLRequestFieldElement}}) that edits the request at once through the request's own messages, so a script that sends them makes the same request;
 - I name no agent kind: the agent's sections come from its kind ({{gtMethod:GtLAgentKind>>#formSectionsFor:}}) and are replaced when the agent changes ({{gtMethod:GtLWorkSessionRequestElement>>#showSectionsOf:}});
 - on every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}); Create is enabled only without problems and submits the very plan previewed ({{gtMethod:GtLWorkSessionRequestElement>>#create}});
-- in the dropdowns of New session… and Continue a conversation… ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}) I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}}).
+- in the dropdowns of New session… and Continue a conversation… ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}) I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}});
+- showing a request brings it up to date with its workbench and starts the look-up of the latest GT release when one is due, without waiting for it ({{gtMethod:GtLWorkSessionRequestElement>>#followTheLatestRelease}}). When it finds a new release while I am open, only the profiles and the release tag change ({{gtMethod:GtLWorkSessionRequestElement>>#updateProfiles}}): the box being typed in keeps its text, focus and cursor.
 
 The request's Form view shows me too ({{gtMethod:GtLWorkSessionRequest>>#gtFormFor:}}).
 "
@@ -32,7 +33,9 @@ Class {
 		'titleAndPromptField',
 		'conversationField',
 		'profileItems',
-		'shownProfile'
+		'shownProfile',
+		'profileColumn',
+		'releaseUpdater'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -206,10 +209,14 @@ GtLWorkSessionRequestElement >> buildExpanderOf: aSection [
 
 { #category : 'actions' }
 GtLWorkSessionRequestElement >> chooseProfile: aProfile [
-	aProfile == request profile ifTrue: [ ^ self ].
-	request profile: aProfile.
-	self refresh
+	"Another profile fills the settings afresh. A click on the request's own one only gives back its image source, which follows the latest GT release again (GtLWorkSessionRequest>>#usesProfileImage); every other edit stays, also a half typed one."
 
+	aProfile == request profile
+		ifFalse: [ request profile: aProfile.
+			^ self refresh ].
+	request usesProfileImage ifTrue: [ ^ self ].
+	request useProfileImageSource.
+	self refreshProfileImage
 ]
 
 { #category : 'accessing - fields' }
@@ -245,9 +252,32 @@ GtLWorkSessionRequestElement >> expandSection: anId [
 
 ]
 
+{ #category : 'updating' }
+GtLWorkSessionRequestElement >> fillProfileColumn [
+	"The profiles, each with what it is for; choosing one fills the settings."
+
+	profileItems removeAll.
+	request workbench profiles
+		withIndexDo: [ :aProfile :anIndex | profileItems at: aProfile put: (self newProfileItem: aProfile at: anIndex) ].
+	profileColumn
+		removeChildren;
+		addChild: ((self newCaption: 'Profile') margin: (BlInsets top: 4 bottom: 4));
+		addChildren: profileItems values
+]
+
 { #category : 'accessing - fields' }
 GtLWorkSessionRequestElement >> folderNameField [
 	^ (self sectionAt: #folder) field
+]
+
+{ #category : 'initialization' }
+GtLWorkSessionRequestElement >> followTheLatestRelease [
+	"Follows first, so that no end of a look-up is missed; the look-up runs in the background, or not at all (GtLWorkbench>>#refreshLatestGtRelease)."
+
+	releaseUpdater
+		follow: request workbench system latestGtRelease announcer
+		on: GtLLatestGtReleaseLookedUp.
+	request workbench refreshLatestGtRelease
 ]
 
 { #category : 'accessing - fields' }
@@ -266,6 +296,9 @@ GtLWorkSessionRequestElement >> initialize [
 	suppressed := false.
 	isPinned := false.
 	profileItems := OrderedDictionary new.
+	releaseUpdater := GtLAnnouncementUpdater new
+			element: self
+			selector: #updateProfiles.
 	self
 		hMatchParent;
 		vFitContent;
@@ -292,6 +325,11 @@ GtLWorkSessionRequestElement >> initialize [
 			id: #agentSections;
 			hMatchParent;
 			vFitContent.
+	profileColumn := BrVerticalPane new
+			id: #profileColumn;
+			hExact: 250;
+			vFitContent;
+			cellSpacing: 2.
 	self initializeSections
 ]
 
@@ -466,21 +504,6 @@ GtLWorkSessionRequestElement >> newPaneWith: theElements [
 ]
 
 { #category : 'instance creation' }
-GtLWorkSessionRequestElement >> newProfileColumn [
-	"The profiles, each with what it is for; choosing one fills the settings."
-
-	profileItems removeAll.
-	request workbench profiles
-		withIndexDo: [ :aProfile :anIndex | profileItems at: aProfile put: (self newProfileItem: aProfile at: anIndex) ].
-	^ BrVerticalPane new
-		hExact: 250;
-		vFitContent;
-		cellSpacing: 2;
-		addChild: ((self newCaption: 'Profile') margin: (BlInsets top: 4 bottom: 4));
-		addChildren: profileItems values
-]
-
-{ #category : 'instance creation' }
 GtLWorkSessionRequestElement >> newProfileItem: aProfile at: anIndex [
 	^ BrVerticalPane new
 		id: ('profile-' , anIndex printString) asSymbol;
@@ -627,6 +650,15 @@ GtLWorkSessionRequestElement >> refreshFields [
 		do: [ :each | (self sectionAt: each) expander visibility: (self visibleIf: request hasAgent) ]
 ]
 
+{ #category : 'updating' }
+GtLWorkSessionRequestElement >> refreshProfileImage [
+	"Refreshes no field but the image source, and only while it is the profile's, then validates as a typed edit does, so that the editor being typed in keeps its text, focus and cursor."
+
+	request usesProfileImage ifTrue: [ self imageField refreshReleaseOf: request ].
+	self showProfile: request profile.
+	self validate
+]
+
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> request [
 	^ request
@@ -634,10 +666,15 @@ GtLWorkSessionRequestElement >> request [
 
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> request: aRequest [
+	"Shows aRequest brought up to date: a kept draft may be older than the profiles offered now."
+
 	request := aRequest.
+	self followTheLatestRelease.
+	request bringUpToDate.
 	self initializeAgentBlock.
 	self offerTheWorkbenchsRunModes.
 	self imageField offerTheChoicesOf: aRequest workbench.
+	self fillProfileColumn.
 	self removeChildren.
 	self
 		addChildren: {BrHorizontalPane new
@@ -658,7 +695,7 @@ GtLWorkSessionRequestElement >> request: aRequest [
 					hMatchParent;
 					vFitContent;
 					cellSpacing: 16;
-					addChildren: {self newProfileColumn.
+					addChildren: {profileColumn.
 							(self
 								newPaneWith: {agentBlock.
 										conversationField.
@@ -758,6 +795,13 @@ GtLWorkSessionRequestElement >> showSectionsOf: anAgentKindOrNil [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionRequestElement >> shownProfiles [
+	"In the order of the column."
+
+	^ profileItems keys asArray
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionRequestElement >> summaryOf: aSectionId [
 	^ (self sectionAt: aSectionId) summaryLabel text asString
 ]
@@ -771,6 +815,19 @@ GtLWorkSessionRequestElement >> titleAndPromptField [
 GtLWorkSessionRequestElement >> toggleSection: anId [
 	self showSection: anId expanded: (self isSectionExpanded: anId) not
 
+]
+
+{ #category : 'updating' }
+GtLWorkSessionRequestElement >> updateProfiles [
+	"A look-up of the latest GT release ended: shows the profiles the workbench offers now and the request brought up to date. Does nothing when nothing changed. A form whose request a Create took stays as it is."
+
+	| isChanged |
+	request isHandedToCreate ifTrue: [ ^ self ].
+	isChanged := request bringUpToDate.
+	(isChanged or: [ self shownProfiles ~= request workbench profiles asArray ])
+		ifFalse: [ ^ self ].
+	self fillProfileColumn.
+	self refreshProfileImage
 ]
 
 { #category : 'updating' }

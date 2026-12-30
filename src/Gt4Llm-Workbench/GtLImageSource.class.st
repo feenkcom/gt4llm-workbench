@@ -35,6 +35,13 @@ GtLImageSource class >> formDefaultText [
 ]
 
 { #category : 'form' }
+GtLImageSource class >> formDefaultTextIn: aWorkbench [
+	"What the form's field starts with when the user chooses me; a source whose text depends on the workbench overrides this one."
+
+	^ self formDefaultText
+]
+
+{ #category : 'form' }
 GtLImageSource class >> formLabel [
 	<gtLWorkbenchFormChoice: 5>
 	^ 'The profile''s image'

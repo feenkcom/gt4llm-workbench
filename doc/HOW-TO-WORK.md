@@ -590,10 +590,12 @@ class (`jsonType`).
 
 ### 7.5 Older agent images
 
-- Agent images can be GT v1.1.721 (`GtLWorkbenchProfile class>>defaultReleaseTag`). Code of the agent-image packages (Host,
-  Operations and the agent-image package), and everything `startup.st` runs, uses only APIs that release has.
+- Agent images can be as old as GT v1.1.721 (`GtLWorkbenchLiveExamples class>>oldestSupportedRelease`); the profiles
+  offer the latest release. Code of the agent-image packages (Host, Operations and the agent-image package), and
+  everything `startup.st` runs, uses only APIs that v1.1.721 has.
 - Check it live once per chunk that changes the agent-image packages: load the export into a v1.1.721 agent image and
-  start one session.
+  start one session. The live examples that start a release image name that release themselves, since the built-in
+  profiles follow the latest one.
 - Agent-image *code* below code version 7, or that names no code version, is refused under Keep its own code; the
   other two choices load the workbench image's code over it.
 - Load the agent-image packages (Host, Operations and the agent-image package) with one `MCMultiPackageLoader`, so
@@ -861,7 +863,8 @@ Each list adds to sections 5–7, which always apply.
       literal selector, clean blocks, literals, classes looked up by name, failures as failed results.
 - [ ] A new startup step: fatal or best effort decided, its trace and status lines, its place in the order of steps.
 - [ ] Examples run `GtLAgentImageStartup` in process with `GtLFakeAgentImageEnvironment` and memory file systems.
-- [ ] One live check on v1.1.721: load the export, start one session, Claude READY.
+- [ ] One live check on v1.1.721 (`oldestSupportedRelease`, not the release the form offers): load the export, start one
+      session, Claude READY.
 - [ ] The comments of the changed classes and the page "Agent Workbench: agent images (reference)" updated;
       `PLAN.md` §3 when a package, a file or the contract changes.
 

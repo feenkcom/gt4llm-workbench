@@ -1,0 +1,542 @@
+{
+	"__schema" : "4.1",
+	"__type" : "page",
+	"children" : {
+		"__type" : "snippets",
+		"items" : [
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.736048+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.736048+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "8qceHQorRwqXH0Q/BdK5xA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "This page is part of [[Agent Workbench: reference]]: loading the workbench and registering its pages, enabling it in an image, its UI in GT, the extension points for a client, and how it is tested. Snippets without a comment run as written; the others say on their first line what they need."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342358+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-25T01:52:21.944181+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "IH6HcPT9TSSsH/TugLJZdA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Loading the code and registering the pages\n\nThe workbench is the public repository gt4llm-workbench: its packages (`src/`), the documents for developers (`doc/`) and this Lepiter database, \"Agent Workbench\" (`lepiter/`). It is loaded on demand with Metacello into a GT that has gt4llm with its session reading layer `Gt4Llm-AgentSessions` (the release {{gtMethod:GtLWorkbenchActivation class>>#requiredGtRelease}} names); GT's own baselines do not load it. On an older GT it loads, since no class definition of its packages names a class of the layer, and its activation refuses with that release. Its baseline, {{gtClass:BaselineOfGt4LlmWorkbench}}, names only its own packages, so a load never fetches GT's or gt4llm's code: the group `Core` is every package a workbench image runs, `Gt4Llm-Host`, `Gt4Llm-Operations`, `Gt4Llm-Operations-Beacon`, `Gt4Llm-Operations-Images`, `Gt4Llm-Workbench-AgentImage` and `Gt4Llm-Workbench` (an agent image loads `Gt4Llm-Operations-Beacon` only when it has GT's Beacon), the group `ExampleClient` holds `Gt4Llm-Workbench-ExampleClient`, the package of the example client's startup step and writer, the group `Examples` holds the examples package of each package (`Gt4Llm-Host-Examples` and so on, with the fakes and fixtures), and the group `default` adds the optional `Gt4Llm-Workbench-Requirements`, `ExampleClient` and `Examples`. The workbench reads the names of its packages from the baseline, so a workbench image has it loaded; a Tonel export of the workbench holds it. The baseline loads its packages atomically, in one load, so loading it again into a running image moves classes between the packages without losing their instances. From a local clone the repository is `'gitlocal:///path/to/gt4llm-workbench/src'` instead.\n\nThe pages, the skill page of the workbench agent among them, are found by their titles once the database is in the image's logical database. Nothing adds it on its own: `GtLWorkbenchLepiterRegistration current register` does, once; the class comes with the package `Gt4Llm-Workbench`, so the expression works in every image that has the workbench. It takes `lepiter/` of the clone that Iceberg holds the package `Gt4Llm-Workbench` in, whatever its folder is called, adds it with its URL, relative to the image directory when the clone is inside it (as Iceberg's clones are), and does nothing when the image has the clone's database already, by the uuid or name in its `lepiter.properties`, from wherever it was loaded. It reloads no other database and opens nothing; it answers a {{gtClass:GtLWorkbenchLepiterRegistration}} whose outcome and Facts view say what it did and which database it found, and where that one is from. `GtLWorkbenchLepiterRegistration current` shows the same facts without registering. Until the database is there, the workbench agent gets no skill, and the note of its agent folder names this expression."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342631+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342631+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "mUUvBfGpRUWrCDvOQXe4gw=="
+				},
+				"code" : "\"Loads the workbench into this image; not part of running the page\"\nMetacello new\n\trepository: 'github://feenkcom/gt4llm-workbench:main/src';\n\tbaseline: 'Gt4LlmWorkbench';\n\tload"
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342842+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342842+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "IMd9V7zoTeapeAAZKzHVCA=="
+				},
+				"code" : "GtLWorkbenchLepiterRegistration current."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342956+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-15T13:25:22.342956+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "bLWRhUMPQO+rhQ/9BiakiQ=="
+				},
+				"code" : "\"Registers the pages; nothing to do in an image that already has the database, as one that shows this page does\"\nGtLWorkbenchLepiterRegistration current register."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.738407+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-20T15:36:25.895614+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "ybg/qVj7SJ2KJvBnzWJKSw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Enabling and disabling\n\nThe code can be part of GT while the workbench does nothing. {{gtClass:GtLWorkbenchEnablement}} is that setting: image-level, saved with the image, off by default. Its façade is the class side of {{gtClass:GtLWorkbenchActivation}}:\n- `isEnabled`;\n- `enable`: registers the startup handler, activates the image's workbench (lease, trash sweep, scan, monitor, the workbench MCP tools service of the settings) and shows the card in every open world;\n- `enableIn:`: enables on a folder of the user's choice, made when missing, kept as the image's choice ({{gtClass:GtLWorkbenchRootChoice}}: `GTL_WORKBENCH_ROOT` at an image start, else the chosen folder, else `~/gt/workbench` or a client layout's root). On an enabled workbench it switches folders: refused with {{gtClass:GtLWorkbenchRootRefused}} while work sessions or operations of the current folder run, while the variable decides, and while another live workbench image holds the new folder; no file moves (the old folder keeps its work sessions and their files, only its `lease.lock` is removed), and a switch that fails after the disabling goes back to the old folder. The Coder's Workbench folder… dropdown ({{gtClass:GtLWorkbenchRootFormElement}}) offers it; the toggle never asks for a folder;\n- `root`, `rootChoice`: the folder in use, and what decided it;\n- `enableAtNextStart`: for a build script that saves the image; the workbench activates at the next start;\n- `disable`: stops the workbench MCP tools service (keeping its port), applies the quit policy, stops the monitor, withdraws the lease of the root (every writer then refuses with the reason), unregisters the startup handler and hides the card. Refused while operations run or while a disabling runs; it answers what is left running;\n- `disableStoppingOperations`: cancels the running operations first; one that does not end within the Stop all timeout ends abandoned, since the lease is withdrawn before it ends."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.738437+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.738437+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "EB51TaQ+Si6zKoLK6T5gog=="
+				},
+				"code" : "GtLWorkbenchActivation isEnabled."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.740079+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-21T16:20:07.757318+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "ID96eN+0RI6XzgzUIyAd/g=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "Disabled means: no Work sessions card ({{gtClass:GtLAbsentStartCard}}, which GT's Start section drops), nothing at image startup, no files and no processes. The entry points refuse with the reason: `GtLWorkbenchActivation workbench` signals {{gtClass:GtLWorkbenchNotActivated}}, the workbench MCP tools answer an error, and open tools are told ({{gtClass:GtLWorkbenchDeactivated}}). The open worlds are refreshed with `GtWorld requestAllInstancesHomeUpdate`. In the Coder, the class {{gtClass:GtLWorkbenchActivation}} has an Enablement view and a toggle that enables and disables in a protected background process (a disabling is a {{gtClass:GtLWorkbenchDisabling}}), so the UI never waits for the activation.\n\nAn agent image (of a work session or a worker) has the code but activates no workbench, unless its spec says it manages sessions. To enable every workbench image of an account, a Pharo startup script may hold `Smalltalk at: #GtLWorkbenchActivation ifPresent: [ :aClass | aClass enable ]`; it reaches every GT image of the account, so it fits only accounts whose GT images are workbench images.\n\nAt quit, running work sessions stay running and are adopted at the next start, unless `stopWorkSessionsOnQuit` or the one-shot `stopAllAtNextQuit` says to stop them ({{gtClass:GtLStopAll}})."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.770827+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-29T13:35:32.035522+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "F2y7RhrgTDeHNapvmCVMNw=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# The UI: the Start card, the tool, the form\n\n- **The Work sessions card** (`GtHomeMultiCardGetStartedSection>>#gtLWorkbenchCard`, {{gtClass:GtLStartCardElement}}) is in GT's Start section, after the Chat card, while the workbench is enabled. It lists the work sessions, newest first, with their colour, title and state, and offers New session…, Continue in a new work session… (the New session form with its conversation Spotter open) and Workbench. It says why when the workbench is read-only or this is an agent image.\n- **The Workbench tool** ({{gtClass:GtLWorkbenchPhlowTool}}) has New session…, Refresh and the Actions menu, the Sessions list grouped by categories, and the workbench's other views. Selecting a row opens the work session in the next pane, so several open side by side. Its **Log** view ({{gtMethod:GtLWorkbench>>#gtBeaconLogFor:}}) lists the Beacon files under `logs/`, newest first, each with its size; a file is read when its row is expanded, and its signals are grouped per operation, tool call or launch ({{gtClass:GtLEventsGrouper}}): time, signal, key, what and duration. A torn line or an unknown class is counted, not fatal ({{gtClass:GtLBeaconLogReader}}).\n- **The work session tool** ({{gtClass:GtLWorkSessionTool}}) has a tinted header with the title, the status badge (the badge is the status) and, in grey, only what it does not say (the running tool, waiting for your prompt, the failure; shown only when its words fit whole, else the Details line says it), the context in percent, the frequent operations, and the Lifecycle and Actions menus. A refused menu item says why in a few words (\"needs Stopped\", \"not while Running\", \"stop the agent first\"); an item that shows its plan ends with \"…\". A cancelled creation shows the amber Incomplete badge. The Details expander lists Image, Agent, Now, Ports, Installation, Agent folder, Conversation and Session folder. The views come in the order of use: Chat (with its Condensed toggle), Last answer, At a glance, Overview, Timeline, Work, Conversations, Activity, Services, Menu items (each operation kind: Menu item, Allowed, A click, Why not), MCP servers, Agent settings, Environment, Claude settings, and the diagnostic views last: Chat model, Problems, Probe, Journal, Operations, Processes and Descriptor; each view has a priority of its own, so the order is the same in every GT. The Timeline draws each lane in one element ({{gtClass:GtLTimelineTrackElement}}), so it stays fast in a long session: bars on the same pixels are drawn as one ({{gtClass:GtLTimelineSpan}}), and the pointer shows the bars under it, so tool calls that start in the same pixel column share a tooltip that counts them and lists the first few, and a click opens them as a list. The Chat says what a turn without a prompt text is, \"(before the first prompt)\" or \"(the prompt's text is not known)\", and \"reading the transcript (40 kB of 118 kB)\" while a workbench image that read the work session back catches up with a long transcript. For a work session whose `session.json` cannot be read the Chat says only \"No conversation to show: the agent is not known.\", and the composer says why and what to do, once.\n- **The New session form** ({{gtClass:GtLWorkSessionRequestElement}}) edits the workbench's draft request, so closing it loses nothing. The profiles are on the left; once the user changes what the profile names, it is shown as the starting point (\"Starting point · changed: …\"). On the right, a block after the other:\n  - **Agent:** Claude Code, Codex or No agent, then Terminal or ACP. A run mode the agent cannot use is disabled, with the reason. Changing the agent keeps the title, prompt, image, instructions, MCP servers and folder choice.\n  - **Conversation** (hidden without an agent): New conversation, or Continue in a new work session…, a Spotter over the chosen agent's conversations ({{gtMethod:GtLAgentConversationStore>>#gtSearchByTitleFor:}} and its sibling searches: by title, id or folder, a pasted id too). For Claude Code it searches only the session's Claude folder, named under the button ({{gtMethod:GtLClaudeFolderConversations>>#searchCaption}}). Clear goes back to a new conversation.\n  - **Title** and **first prompt**.\n  - **Image:** the image source, the agent image code (three choices on two lines), the window, the control port.\n  - **Claude Code** (\"How Claude Code runs\", {{gtMethod:GtLAgentKind>>#formSectionsFor:}}): the Claude folder (empty means `~/.claude`) with Log in…, and \"Claude settings written for this session\" (None or Bedrock) only when there is a choice. **Model:** model, context, effort, ultracode, mode, language.\n  - **Codex:** the sign-in type (its line instead of a choice when the workbench offers one), the Codex home and Log in…; **Model:** model, reasoning effort, approvals, sandbox, web search.\n  - **Agent folder**, **MCP servers** (with how the agent gets them) and **Instructions** (with the agent's file, `CLAUDE.md` or `AGENTS.md`).\n  - **Folder name** last, collapsed.\n\n  The choices are only those the workbench offers, and [[Agent Workbench: agents (reference)]] explains the Claude folder. The form validates on every change and enables Create only when there are no problems.\n\nChoices in the form come from {{gtClass:GtLFormChoices}}: classes with a class-side `formLabel` and `<gtLWorkbenchFormChoice: n>`. A client's class appears there without a change of the form. The form names no agent: it asks the kind for its sections.\n\n**The Settings view** has, per agent, a row of checkboxes with what the workbench offers ({{gtClass:GtLSetupTypesEditorElement}}): \"Claude Code: Claude settings types offered\" (the setting `claudeSetupTypes`: the checked types first, in the order of the offer, so the first checked is the choice of a new work session, then the others) and Codex's sign-in types (`codexSetupTypes`). The setting `claudeFolder` is the Claude folder new requests and the workbench agent start from, always shown; a relative path is refused with the reason. The four Bedrock settings are shown only while Bedrock is offered. Two settings choose the Codex hooks: `codexWritesHooks` and `codexBypassesHookTrust`, both off."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.78832+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-21T14:21:15.183485+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "NOZbXm3wS++mJ/AbGf230Q=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Extension points\n\nA client package extends the workbench without editing it:\n- **Profiles:** class-side methods of {{gtClass:GtLWorkbenchProfile}} with `<gtLWorkbenchProfile: n>`.\n- **Root layout:** a class-side method of {{gtClass:GtLWorkbenchLayout}} with a higher `<gtLWorkbenchLayout: n>`.\n- **Image sources:** subclasses of {{gtClass:GtLImageSource}}, or a {{gtClass:GtLBlockImageSource}}; pre-copy hooks subclass {{gtClass:GtLPreCopyHook}}.\n- **Claude settings written for a session and Codex sign-in types:** subclasses of {{gtClass:GtLClaudeSetup}} or {{gtClass:GtLAbstractBedrockClaudeSetup}} (what the workbench writes into the agent folder for the session; the Claude folder stays the request's), and of {{gtClass:GtLCodexSetup}}; with a `formLabel` and `<gtLWorkbenchFormChoice: n>`, the setting of their agent can offer them.\n- **MCP servers and deliveries:** subclasses of {{gtClass:GtLMcpServerConfiguration}} (known servers with `<gtLWorkbenchKnownMcpServer: n>`) and {{gtClass:GtLMcpDelivery}}.\n- **Agent folder:** configuration parts ({{gtClass:GtLAgentConfigurationPart}}) and image writers ({{gtClass:GtLImageAgentConfigurationWriter}}, {{gtClass:GtLRenderedFolderConfigurationWriter}}); the spec bootstraps the writer's package into the image.\n- **Startup steps:** actions, subclasses of {{gtClass:GtLStartupAction}}, or a {{gtClass:GtLBlockStartupAction}}.\n- **Lifecycle hooks:** subclasses of {{gtClass:GtLLifecycleHook}}. Each answers typed actions at a point of a plan ({{gtMethod:GtLLifecycleHook>>#actionsAt:for:}}), with a `vendor.name` type; a pre-copy hook is a lifecycle hook that answers at `#beforeCopy`. It is asked while a plan is built, possibly more than once and in the UI process, so it only answers actions and does no work; a hook that cannot be read or fails to answer (its actions, its image arguments or its prompt) adds nothing and is a problem of the session, and a hook action that fails before Stop is recorded while the Stop goes on.\n- **Agents:** a new coding agent is a subclass of {{gtClass:GtLCodingAgentKind}}, as {{gtClass:GtLCodexAgentKind}} is: its own settings ({{gtClass:GtLAgentSettings}}), setup types and setting key (and the nouns its texts use for them, `setupTypeNoun`), folder files, command lines, identity, hooks, entry reader ({{gtMethod:GtLAgentKind>>#entryReaderFor:}}: gt4llm's {{gtClass:GtLSessionEntryReader}} with a {{gtClass:GtLSessionDecoder}} subclass in gt4llm, or an existing one), conversations ({{gtClass:GtLAgentConversationStore}}), form sections ({{gtClass:GtLAgentFieldElement}}) and ACP client and adapter. Run modes subclass {{gtClass:GtLAgentRunMode}}, terminals {{gtClass:GtLTerminalApplication}}.\n- **Naming and workers:** subclasses of {{gtClass:GtLWorkSessionNamingPolicy}} and {{gtClass:GtLWorkerExport}}.\n- **Operation kinds and cards:** class-side methods with `<gtLWorkbenchOperationKind: n>` and `<gtLWorkSessionCard: n>`. A kind with a typed planner names it with `planner:` (a subclass of {{gtClass:GtLWorkSessionPlanner}}), keeping its API selector; {{gtMethod:GtLImageActionExamples>>#aTypedPlannerPlugsIntoItsKind}} shows one. A fact of a work session's plans is a method of {{gtClass:GtLWorkSessionFactSource}} with `<gtLWorkSessionFact>`.\n- **Host:** subclasses of {{gtClass:GtLHost}} and of the services it changes, such as {{gtClass:GtLShellDialect}}; the workbench image takes its environment's host, an agent image `GtLHost current`, which a client may set.\n- **File formats:** a {{gtClass:GtLFileFormat}} with `<gtLJsonFormat:>`.\n- **A UI of its own:** built on {{gtClass:GtLWorkSessionRequest}} and the workbench API, configuring only the parts it needs. An example of such a UI is kept outside the loaded code.\n\nA persisted client strategy declares its own `jsonType` in a `vendor.name` namespace. Client-shaped examples prove each point: {{gtClass:GtLExampleClientPart}}, {{gtClass:GtLExampleClientStartupAction}}, {{gtClass:GtLExampleImageConfigurationWriter}}, {{gtClass:GtLExampleDaemonHook}}, {{gtClass:GtLExampleSnapshotHook}}, {{gtClass:GtLExampleGatewayClaudeSetup}}, {{gtClass:GtLTimestampNamingPolicy}}, {{gtClass:GtLExampleWorkerSubAgentExport}}, {{gtClass:GtLExampleClientMcpServer}} and {{gtClass:GtLExampleOtherHost}}. Example-only choices appear only on workbenches that name them."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.791414+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-25T01:52:21.950882+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "GrRDc9kKR6iFyCL+HGweDQ=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Testing\n\nCI has no Claude Code and no Codex, and starts no images. Every behaviour has an example (`<gtExample>`) that runs the real code against a {{gtClass:GtLWorkbenchSystem}} of fakes:\n- {{gtClass:GtLFakeWorkbenchProcesses}}, a fake operating system: images that write their status and hold ports, agents that write pid files, long commands, installer, copy and download programs (curl and wget, with the checksum published, wrong or missing);\n- {{gtClass:GtLFakeChannelConnector}}, {{gtClass:GtLFakeControlChannel}} and {{gtClass:GtLFakeAcpImage}};\n- {{gtClass:GtLFakePortProbe}}, {{gtClass:GtLFakeClock}}, {{gtClass:GtLFakeConditionPoller}};\n- {{gtClass:GtLFakeHost}} on the macOS, Linux and Windows hosts: each renders an intent as its own command, Windows refuses with the capability it lacks, and Linux reads an in-memory `/proc` ({{gtClass:GtLHostExamples}}, {{gtClass:GtLWorkbenchHostExamples}}). An example environment's host is a fake host whose processes service is that fake ({{gtClass:GtLFakeWorkbenchProcesses}}), so no example runs a real `ps`, `lsof`, `kill` or `df` on its memory installations (the processes of the machine, asked about a file in memory, fail). Real commands run only in the examples that check the real thing: real process trees, links on a disk temp folder and git in temp repositories. {{gtClass:GtLWorkbenchHostMatrixExamples}} runs Create, Stop, Refresh and Delete on the macOS and Linux fakes, refused on Windows. Linux runs on these fakes only;\n- memory file systems;\n- {{gtClass:GtLScriptAgentKind}}, a shell script that writes a Claude-format transcript, which runs the whole agent path without a real agent;\n- Codex homes with rollouts, `config.toml` trust tables and hook records written by the examples ({{gtClass:GtLWorkbenchCodexExamples}}, {{gtClass:GtLWorkbenchCodexSessionExamples}}, {{gtClass:GtLWorkbenchCodexAcpExamples}}).\n- {{gtClass:GtLBeaconExamples}} (`Gt4Llm-Operations-Beacon-Examples`) and {{gtClass:GtLWorkbenchBeaconExamples}}, which pin the signals, the file per origin, the setting, the lease rule, the kept files and the skip in an image without Beacon; with Beacon on, off or absent an operation runs the same way."
+			},
+			{
+				"__type" : "pharoSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.791439+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.791439+01:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "yLNGhYPnTIyNNVTyCmidRw=="
+				},
+				"code" : "GtLWorkbenchExamples new memoryWorkbench."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-13T23:51:17.791842+01:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-20T05:56:24.449819+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "jAr6gaBEQ2Wcsd4iGOEP6w=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "Scripter examples check the UI as GT hosts it. Guard examples pin architecture rules: the agent-image packages need nothing of the other workbench packages, every versioned file declares its format, every strategy declares its type.\n\nLive checks ({{gtClass:GtLWorkbenchLiveExamples}} and its siblings, `<noTest>`) download releases, start images and run real Claude Code. They are extra, tiny, and run on a throw-away root under `GtLWorkbenchLiveExamples root`."
+			},
+			{
+				"__type" : "textSnippet",
+				"children" : {
+					"__type" : "snippets",
+					"items" : [ ]
+				},
+				"createEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"createTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-20T21:47:53.502327+02:00"
+					}
+				},
+				"editEmail" : {
+					"__type" : "email",
+					"emailString" : "<unknown>"
+				},
+				"editTime" : {
+					"__type" : "time",
+					"time" : {
+						"__type" : "dateAndTime",
+						"dateAndTimeString" : "2026-12-25T01:52:21.959494+02:00"
+					}
+				},
+				"uid" : {
+					"__type" : "uid",
+					"uidString" : "Cq1iRwQ6RICTVZwC9NykeA=="
+				},
+				"paragraphStyle" : {
+					"__type" : "textStyle"
+				},
+				"string" : "# Beacon logs\n\n{{gtPackage:Gt4Llm-Operations-Beacon}} turns what the workbench does into Beacon signals ({{gtClass:GtLBeaconSignal}} and its subclasses): operations and their steps and the host calls; the workbench package adds those of launches of agents ({{gtClass:GtLLaunchSignal}}), MCP tool calls, monitor cycles, the lease and the ports. Once the workbench holds its lease, a {{gtClass:GtLBeaconEmitter}} on its operation environment emits them and appends those of the workbench and its hosts to `logs/beacon-workbench-<VM session>-<instance>.jsonl` under the root, one JSON object per line, in the format of GT's Beacon reader ({{gtClass:GtBeaconJsonLogReader}}). The setting `writesBeaconLogs` (on by default) turns the file off: then the workbench writes no file and emits no signal of its own, and the host calls are still signals, which only a logger started by hand takes; the journal of the operations is written either way. A change of the setting applies at the end of its operation, and a lease found held by another, also at admission, stops the file at once. Signals are delivered in the emitting process, so a slow logger slows what emits; none is emitted inside a mutex. No Beacon file is ever deleted: a Delete's step Keep the Beacon files (`session.keepBeaconFiles`, {{gtMethod:GtLWorkbenchBeaconLog>>#keepFilesOf:}}) moves the Beacon files of a work session to `logs/sessions/<name>/` before its folder moves to trash, and the trash sweep keeps any it still finds there first.\n\nThe **Log** view of the Workbench tool ({{gtMethod:GtLWorkbench>>#gtBeaconLogFor:}}) lists every Beacon file under `logs/`, newest first, with its size, and reads a file only when its row is expanded, keeping the reader while the file's size and modification time are the same; it reads past torn lines and unknown classes ({{gtClass:GtLBeaconLogReader}}), and groups the signals per operation, tool call or launch with their start, steps, notes, end and duration ({{gtClass:GtLEventsGrouper}}). The signals of monitor cycles, the lease and the ports are normal-operation signals, which GT's Beacon views can leave out.\n\nThe package needs GT's Beacon. The startup script of an agent image loads it only when the image has every class the package's definitions name (`BeaconSignal`, `GtBeaconSignalsEmitter`, `FileLogger`, `GtBeaconLogEvent` and `TGtBeaconSignalStartEndType`) and skips it otherwise ({{gtMethod:GtLStartupScript>>#optionalPackagesSource}}). {{gtClass:GtLBeaconExamples}} and {{gtClass:GtLWorkbenchBeaconExamples}} show the signals, the file, the setting and the skip."
+			}
+		]
+	},
+	"createEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"createTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.735751+01:00"
+		}
+	},
+	"editEmail" : {
+		"__type" : "email",
+		"emailString" : "<unknown>"
+	},
+	"editTime" : {
+		"__type" : "time",
+		"time" : {
+			"__type" : "dateAndTime",
+			"dateAndTimeString" : "2026-12-13T23:51:17.735751+01:00"
+		}
+	},
+	"pageType" : {
+		"__type" : "namedPage",
+		"title" : "Agent Workbench: enabling, UI, extensions and testing (reference)"
+	},
+	"uid" : {
+		"__type" : "uuid",
+		"uuid" : "96cb8234-50c3-48bd-b5b6-47091d1b448b"
+	}
+}

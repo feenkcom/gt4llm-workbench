@@ -202,6 +202,16 @@ GtLWorkbenchActivation class >> lastError [
 	^ lastError
 ]
 
+{ #category : 'testing' }
+GtLWorkbenchActivation class >> mayManageSessionsOf: aWorkbench [
+	"Whether the entry gate (entryGateOf:) would let aWorkbench be activated in this image, asked without activating it: not while the image's own workbench is disabled or enabled only from the next start, and never in an agent image, unless an example gives its system the answer (GtLWorkbenchSystem>>#managesSessions:)."
+
+	((self enablement decidesAbout: aWorkbench)
+		and: [ self enablement offersTheWorkbench not ]) ifTrue: [ ^ false ].
+	^ aWorkbench system
+		managesSessionsOrRead: [ (self enablement newActivationOn: aWorkbench) shouldManageSessions ]
+]
+
 { #category : 'accessing' }
 GtLWorkbenchActivation class >> requiredGtRelease [
 	"The Glamorous Toolkit release the workbench needs: the first whose gt4llm has the session reading layer (Gt4Llm-AgentSessions), which the workbench reads agent sessions through. The README and HOW-TO-WORK quote it, and so does the refusal of an activation on an older one (missingSessionLayerReason). It names the release once that release is known."

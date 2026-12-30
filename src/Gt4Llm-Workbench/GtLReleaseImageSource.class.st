@@ -18,8 +18,10 @@ Class {
 }
 
 { #category : 'form' }
-GtLReleaseImageSource class >> formDefaultText [
-	^ GtLWorkbenchProfile defaultReleaseTag
+GtLReleaseImageSource class >> formDefaultTextIn: aWorkbench [
+	"The latest release aWorkbench knows; empty, which is a problem of the request, while it knows none."
+
+	^ aWorkbench system latestGtRelease tag ifNil: [ '' ]
 ]
 
 { #category : 'form' }
