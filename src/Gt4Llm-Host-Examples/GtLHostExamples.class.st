@@ -262,6 +262,78 @@ GtLHostExamples >> aFileOpenedDuringASpawnDoesNotLeakIntoTheDetachedProcess [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
+	"Each case is the owner of a folder, the uid of the unmapped accounts (nil outside a sandbox), the mode of its parent (nil for the root folder) and whether the folder is trusted by the account 1000."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-27 in a user namespace that hides root (a Linux sandbox such as bubblewrap) a folder shown with the uid of the unmapped accounts holds secret values only when no other account may write to its parent, and outside of one that uid is another account'>
+	| aStore anUnmappedId theCases |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
+	aStore := FileSystem disk store.
+	self
+		assert: (aStore
+				gtlUnmappedUserIdOf: '         0          0 4294967295' , String lf
+				overflow: 65534)
+		equals: nil.
+	self assert: (aStore gtlUnmappedUserIdOf: '' overflow: 65534) equals: nil.
+	anUnmappedId := aStore
+			gtlUnmappedUserIdOf: '      1000       1000          1' , String lf
+			overflow: 65534.
+	self assert: anUnmappedId equals: 65534.
+	theCases := {{'/tmp, in the root folder'.
+				65534.
+				anUnmappedId.
+				8r40755.
+				true}.
+			{'the root folder'.
+				65534.
+				anUnmappedId.
+				nil.
+				true}.
+			{'made by another account in /tmp'.
+				65534.
+				anUnmappedId.
+				8r41777.
+				false}.
+			{'in a folder its group may write to'.
+				65534.
+				anUnmappedId.
+				8r40775.
+				false}.
+			{'of another account that has a number'.
+				1001.
+				anUnmappedId.
+				8r40755.
+				false}.
+			{'of nobody, outside a sandbox'.
+				65534.
+				nil.
+				8r40755.
+				false}.
+			{'of this account in /tmp'.
+				1000.
+				anUnmappedId.
+				8r41777.
+				true}.
+			{'of root in /tmp, outside a sandbox'.
+				0.
+				nil.
+				8r41777.
+				true}}.
+	theCases
+		do: [ :each | 
+			self
+				assert: each first
+						-> (aStore
+								gtlIsOwner: each second
+								trustedBy: 1000
+								unmapped: each third
+								parentMode: each fourth)
+				equals: each first -> each fifth ].
+	^ theCases
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aPidAboveTheLargestIsNoProcess [
 	"A pid above the largest one macOS gives names no process: ps refuses it as too large, and its identity is none, as a pid that no process has now. So a lock whose owner names such a pid is stale. On another system the example only answers its processes."
 
