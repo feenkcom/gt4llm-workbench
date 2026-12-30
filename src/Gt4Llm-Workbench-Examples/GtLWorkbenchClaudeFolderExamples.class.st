@@ -195,8 +195,8 @@ GtLWorkbenchClaudeFolderExamples >> defaultFormShowsOnlyTheClaudeFolder [
 { #category : 'examples' }
 GtLWorkbenchClaudeFolderExamples >> defaultRequestWritesNoClaudeSettingsAndRemovesNoVariable [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-14.1 agent-workbench/request-14.3 a new request of a workbench with the default offer runs Claude Code with None on Claude''s default folder: the workbench writes no Claude settings for the session (no env key, no Bedrock switch) and sets or removes no Claude, AWS or Anthropic variable, so the folders'' own settings decide; Bedrock''s keys are pinned by bedrockSessionWritesItsSettingsIntoTheAgentFolder'>
-	| aWorkbench aRequest aKind |
+	<gtLRequirement: 'agent-workbench/request-14.1 agent-workbench/request-14.3 a new request of a workbench with the default offer runs Claude Code with None on Claude''s default folder: the workbench writes no Claude settings for the session (no env key, no Bedrock switch) and sets or removes no Claude, AWS or Anthropic variable, so the folders'' own settings decide; the one it inherits is the workbench image''s Claude login token; Bedrock''s keys are pinned by bedrockSessionWritesItsSettingsIntoTheAgentFolder'>
+	| aWorkbench aRequest aKind theClaudeEntries |
 	aWorkbench := self defaultWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aKind := aRequest claudeAgentKind.
@@ -205,11 +205,13 @@ GtLWorkbenchClaudeFolderExamples >> defaultRequestWritesNoClaudeSettingsAndRemov
 				noneSatisfy: [ :each | each keys first = 'env' ]).
 	self assert: aKind setup removedVariableNames isEmpty.
 	self assert: aKind setup literalEntries isEmpty.
+	theClaudeEntries := (aWorkbench agentEnvironmentEntriesFor: aRequest spec)
+			select: [ :each | 
+				#('CLAUDE_' 'AWS_' 'ANTHROPIC_')
+					anySatisfy: [ :aPrefix | each name beginsWith: aPrefix ] ].
 	self
-		assert: ((aWorkbench agentEnvironmentEntriesFor: aRequest spec)
-				noneSatisfy: [ :each | 
-					#('CLAUDE_' 'AWS_' 'ANTHROPIC_')
-						anySatisfy: [ :aPrefix | each name beginsWith: aPrefix ] ]).
+		assert: (theClaudeEntries collect: [ :each | each name -> each source ]) asArray
+		equals: {GtLNoSettingsClaudeSetup loginTokenVariableName -> #inherited}.
 	^ aRequest
 ]
 

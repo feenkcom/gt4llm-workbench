@@ -92,6 +92,30 @@ GtLAgentEnvironmentResolutionExamples >> homeIsTheAgentHomeUnlessTheWorkSessionS
 	^ aLiteral
 ]
 
+{ #category : 'examples' }
+GtLAgentEnvironmentResolutionExamples >> onlyTheNoneSetupInheritsTheClaudeLoginToken [
+	<gtExample>
+	<return: #GtLAgentEnvironmentResolution>
+	| aName anInherited aNone |
+	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
+	anInherited := Dictionary new
+			at: aName put: 'example-login';
+			yourself.
+	aNone := GtLAgentEnvironmentResolution
+			spec: (self specWithNoneSetupAnd: GtLAgentEnvironmentVariables new)
+			inherited: anInherited
+			agentHome: self agentHome.
+	self assert: (aNone passedVariables at: aName) equals: 'example-login'.
+	{GtLBedrockClaudeSetup new.
+		GtLExampleGatewayClaudeSetup new}
+		do: [ :each | 
+			| aVariables |
+			aVariables := GtLAgentEnvironmentVariables new.
+			each addVariablesTo: aVariables.
+			self assert: (aVariables variables includesKey: aName) not ].
+	^ aNone
+]
+
 { #category : 'support' }
 GtLAgentEnvironmentResolutionExamples >> specWithNoneSetupAnd: anAgentEnvironment [
 	| aRequest |
@@ -150,5 +174,23 @@ GtLAgentEnvironmentResolutionExamples >> theWorkSessionsNamesComeFirstAndInherit
 	self
 		assert: ((theEntries detect: [ :each | each name = 'TOKEN' ]) valueText
 				includesSubstring: 'secret') not.
+	^ aResolution
+]
+
+{ #category : 'examples' }
+GtLAgentEnvironmentResolutionExamples >> withoutAClaudeLoginTokenInTheWorkbenchImageNoneIsPassed [
+	<gtExample>
+	<return: #GtLAgentEnvironmentResolution>
+	| aName aResolution anEntry |
+	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
+	aResolution := GtLAgentEnvironmentResolution
+			spec: (self specWithNoneSetupAnd: GtLAgentEnvironmentVariables new)
+			inherited: Dictionary new
+			agentHome: self agentHome.
+	anEntry := aResolution entries detect: [ :each | each name = aName ].
+	self assert: anEntry isPassed not.
+	self
+		assert: (anEntry valueText includesSubstring: 'not in the workbench image').
+	self assert: (aResolution passedVariables includesKey: aName) not.
 	^ aResolution
 ]
