@@ -26,7 +26,8 @@ GtLCannedProcesses >> basicRun: aCommand [
 { #category : 'running' }
 GtLCannedProcesses >> cannedOutputOf: aCommand [
 	aCommand executable = '/bin/sh' ifTrue: [ ^ '4242' ].
-	aCommand executable = '/bin/ps' ifTrue: [ ^ 'Thu Dec  3 01:00:00 2026' ].
+	aCommand executable = self psExecutable
+		ifTrue: [ ^ 'Thu Dec  3 01:00:00 2026' ].
 	^ ''
 ]
 

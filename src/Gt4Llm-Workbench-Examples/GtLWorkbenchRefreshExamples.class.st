@@ -103,7 +103,7 @@ GtLWorkbenchRefreshExamples >> gitWorkThatRefreshWouldLoseInRealRepositories [
 		| aResult |
 		aResult := aProcessService
 				runShort: (GtLCommand
-						executable: '/usr/bin/git'
+						executable: aProcessService gitExecutable
 						arguments: {'-C'.
 								aFolder fullName.
 								'-c'.

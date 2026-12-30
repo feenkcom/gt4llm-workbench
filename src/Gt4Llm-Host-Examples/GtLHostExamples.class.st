@@ -128,19 +128,20 @@ GtLHostExamples >> aDeleteTheSystemRefusesSaysWhy [
 GtLHostExamples >> aDetachedProcessHasAProcessGroupOfItsOwn [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-11 a detached process is not in the process group of the image that started it, so a Ctrl-C or a hangup of the terminal that started GT does not reach it: a session of its own through setsid on Linux, a process group of its own through the shell''s job control on macOS (on the real host, with /bin/sh)'>
-	| aProcesses theLines anImageGroup |
+	| aProcesses theLines aResult |
 	aProcesses := GtLHost current processes.
 	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
 	theLines := self linesOfADetachedProcessWithShell: '/bin/sh'.
-	anImageGroup := (aProcesses
+	aResult := aProcesses
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: aProcesses psExecutable
 					arguments: {'-o'.
 							'pgid='.
 							'-p'.
-							aProcesses currentProcessId printString})) output trimBoth.
+							aProcesses currentProcessId printString}).
+	self assert: aResult isSuccess.
 	self assert: theLines notEmpty.
-	self assert: theLines last ~= anImageGroup.
+	self assert: theLines last ~= aResult output trimBoth.
 	^ theLines
 ]
 
@@ -326,6 +327,22 @@ GtLHostExamples >> aProcessInAFolderWhoseNameIsNotAsciiReadsAsItIs [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aProgramIsFoundOnThePathElseAtItsUsualPlace [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-10 a program that is not at its usual place on every system (ps, git) is found through the PATH, and one that is not found is asked for at its usual place (on the real host)'>
+	| aProcesses aMissing |
+	aProcesses := GtLHost current processes.
+	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
+	self assert: aProcesses psExecutable asFileReference exists.
+	self assert: aProcesses psExecutable asFileReference basename equals: 'ps'.
+	aMissing := 'gtl-no-such-program'.
+	self
+		assert: (GtLProcessService executableNamed: aMissing usually: '/usr/bin/' , aMissing)
+		equals: '/usr/bin/' , aMissing.
+	^ aProcesses psExecutable
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aPsThatFailsIsAnErrorNotAGoneProcess [
 	"ps -p of a pid that no process has exits 1 and says nothing: no identity. A ps that fails otherwise (here it refuses the pid) says nothing about a life, and is an error: a long command whose liveness read failed is asked again at its next look, never judged gone (on macOS, whose processes ps reads)."
 
@@ -416,14 +433,15 @@ GtLHostExamples >> aReadingToolWithATimeoutRunsInTheReadingLocaleToo [
 	<gtLRequirement: 'agent-workbench/rule-10 a reading tool''s output reads the same whatever locale and time zone the image runs in: it runs in the C locale and in UTC, with or without a timeout'>
 	| aProcesses aCommand theValues thePrevious aShort aLong |
 	aProcesses := GtLHost current processes.
-	(aProcesses readingCommandOf: (GtLCommand executable: '/bin/ps' arguments: #()))
-		environment isEmpty ifTrue: [ ^ aProcesses ].
+	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
 	aCommand := GtLCommand
-			executable: '/bin/ps'
+			executable: aProcesses psExecutable
 			arguments: {'-o'.
 					'lstart='.
 					'-p'.
 					aProcesses currentProcessId printString}.
+	(aProcesses readingCommandOf: aCommand) environment isEmpty
+		ifTrue: [ ^ aProcesses ].
 	theValues := {'LC_ALL' -> 'de_DE.UTF-8'.
 			'LANG' -> 'de_DE.UTF-8'.
 			'LC_TIME' -> 'de_DE.UTF-8'}.
