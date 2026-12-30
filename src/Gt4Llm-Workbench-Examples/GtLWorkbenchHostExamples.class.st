@@ -100,7 +100,7 @@ GtLWorkbenchHostExamples >> createAndLaunchOnAnotherHostWriteNoPosixScript [
 { #category : 'examples' }
 GtLWorkbenchHostExamples >> downloadsAreNamedByTheHost [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.7 the host names GT''s downloads and the default terminal: a release asset and a local build''s installer of the workbench image''s host, unless the spec names the release''s platform; the macOS and Linux hosts name them for their system and architecture, and only macOS has a default terminal (Terminal.app)'>
+	<gtLRequirement: 'agent-workbench/request-9.7 the host names GT''s downloads and the default terminal: a release asset and a local build''s installer of the workbench image''s host, unless the spec names the release''s platform; the macOS and Linux hosts name them for their system and architecture, and each has a default terminal'>
 	| aWorkbench aRelease aLocalBuild aMac aLinux |
 	aWorkbench := self workbenchOn: GtLExampleOtherHost new.
 	aRelease := GtLReleaseImageSource tag: 'v1.1.721'.
@@ -129,10 +129,8 @@ GtLWorkbenchHostExamples >> downloadsAreNamedByTheHost [
 		assert: aMac defaultTerminalApplication class
 		equals: GtLMacTerminalApplication.
 	self
-		assert: ([ aLinux defaultTerminalApplication ]
-				on: Error
-				do: [ :anError | anError messageText ])
-		equals: 'the workbench has no default terminal on Linux: give the profile a terminal application'.
+		assert: aLinux defaultTerminalApplication class
+		equals: GtLLinuxTerminalApplication.
 	^ aWorkbench
 ]
 
@@ -181,6 +179,109 @@ GtLWorkbenchHostExamples >> everyIdOfTheCurrentProcessComesFromTheHost [
 	self assert: aRun processIdentity startTime equals: 'started on the other host'.
 	self assert: aHost pidQuestions equals: 4.
 	^ aRun
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostExamples >> linuxTerminalIsTheOneOfTheVariableElseTheFirstInstalled [
+	"TERMINAL wins, as a name in PATH or a full path; one that is not installed is passed over. Then come xdg-terminal-exec, kitty, ghostty, kgx and xterm."
+
+	<gtExample>
+	<return: #GtLLinuxTerminalApplication>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Linux a launch opens the terminal that TERMINAL names, else the first installed one of xdg-terminal-exec, kitty, ghostty, kgx and xterm'>
+	| theNames aTerminal |
+	theNames := #('xdg-terminal-exec' 'kitty' 'ghostty' 'kgx' 'xterm').
+	theNames
+		withIndexDo: [ :each :anIndex | 
+			self
+				assert: (self linuxTerminalWithPrograms: (theNames allButFirst: anIndex - 1)) program
+				equals: '/usr/bin/' , each ].
+	aTerminal := self linuxTerminalWithPrograms: theNames.
+	aTerminal environment at: 'TERMINAL' put: 'xterm'.
+	self assert: aTerminal program equals: '/usr/bin/xterm'.
+	aTerminal environment at: 'TERMINAL' put: '/opt/bin/foot'.
+	self assert: aTerminal program equals: '/opt/bin/foot'.
+	aTerminal host withoutProgram: '/opt/bin/foot'.
+	self assert: aTerminal program equals: '/usr/bin/xdg-terminal-exec'.
+	^ aTerminal
+]
+
+{ #category : 'private' }
+GtLWorkbenchHostExamples >> linuxTerminalWithPrograms: theNames [
+	"The Linux terminal on a fake host whose /usr/bin has, of the known programs, only theNames; no TERMINAL is set."
+
+	| aHost |
+	aHost := GtLFakeHost on: GtLHost linux.
+	GtLLinuxTerminalApplication knownPrograms
+		do: [ :each | (theNames includes: each) ifFalse: [ aHost withoutProgram: '/usr/bin/' , each ] ].
+	^ (GtLLinuxTerminalApplication forHost: aHost)
+		environment: (Dictionary new
+				at: 'PATH' put: '/usr/bin';
+				yourself);
+		yourself
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostExamples >> linuxTerminalsTakeTheTitleAndTheColourTheyCan [
+	<gtExample>
+	<return: #GtLLinuxTerminalApplication>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Linux kitty, ghostty and xterm open with the work session''s title and colour, kgx with its title; every terminal runs the wrapper with /bin/sh'>
+	| aTerminal anAppearance aCommandLine argumentsOf |
+	aTerminal := GtLLinuxTerminalApplication new.
+	anAppearance := GtLWorkSessionAppearance
+			named: 'blue'
+			marker: '3B82F6'
+			tint: 'E8F0FE'
+			terminal: '0F1A33'.
+	aCommandLine := #('/bin/sh' '/my work/launch-1.sh').
+	argumentsOf := [ :aName :aColour | 
+		aTerminal
+			argumentsFor: aName
+			toRun: aCommandLine
+			titled: 'My work'
+			colored: aColour ].
+	self
+		assert: (argumentsOf value: 'kitty' value: anAppearance)
+		equals: #('--title' 'My work' '-o' 'background=#0F1A33') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'kitty' value: nil)
+		equals: #('--title' 'My work') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'ghostty' value: anAppearance)
+		equals: #('--title=My work' '--background=#0F1A33' '-e') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'ghostty' value: nil)
+		equals: #('--title=My work' '-e') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'kgx' value: anAppearance)
+		equals: #('--title' 'My work' '--') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'xterm' value: anAppearance)
+		equals: #('-T' 'My work' '-bg' '#0F1A33' '-fg' 'white' '-e') , aCommandLine.
+	self
+		assert: (argumentsOf value: 'xdg-terminal-exec' value: anAppearance)
+		equals: aCommandLine.
+	self
+		assert: (argumentsOf value: 'foot' value: anAppearance)
+		equals: #('-e') , aCommandLine.
+	^ aTerminal
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostExamples >> linuxWithoutATerminalSaysWhatToInstall [
+	<gtExample>
+	<return: #GtLLinuxTerminalApplication>
+	<gtLRequirement: 'agent-workbench/request-9.7 on a Linux without a known terminal a launch fails with the programs to install and the TERMINAL variable'>
+	| aTerminal |
+	aTerminal := self linuxTerminalWithPrograms: #().
+	self assert: aTerminal program isNil.
+	self
+		assert: ([ aTerminal
+				commandToOpen: FileSystem memory / 'launch-1.sh'
+				titled: 'My work'
+				colored: nil
+				in: nil ] on: Error do: [ :anError | anError messageText ])
+		equals: 'no terminal found on Linux: install one of xdg-terminal-exec, kitty, ghostty, kgx, xterm, or name yours in the TERMINAL variable'.
+	^ aTerminal
 ]
 
 { #category : 'examples' }

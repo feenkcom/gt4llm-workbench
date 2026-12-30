@@ -1,7 +1,7 @@
 "
-I am Terminal.app, the terminal a launch opens on macOS when its profile names none ({{gtMethod:GtLMacTerminalApplication class>>#isDefaultOn:}}): macOS is the one system where the workbench has a default terminal.
+I am Terminal.app, the terminal a launch opens on macOS when its profile names none ({{gtMethod:GtLMacTerminalApplication class>>#isDefaultOn:}}); on Linux that is {{gtClass:GtLLinuxTerminalApplication}}.
 
-I open a Terminal window through osascript that runs the wrapper script with /bin/sh, with the work session's title and, when it has an appearance, its colour as the background. The wrapper's path is quoted for sh, and the command and the title are AppleScript strings ({{gtMethod:GtLMacTerminalApplication>>#appleScriptStringOf:}}), so a quote or a backslash in them cannot break the launch. The first launch may make macOS ask for the Automation permission of Terminal; a launch that times out waiting for the agent's pid file reminds of it.
+I open a Terminal window through osascript that runs the wrapper script with /bin/sh, with the work session's title and, when it has an appearance, its colour as the background. The wrapper's path is quoted for sh, and the command and the title are AppleScript strings ({{gtMethod:GtLMacTerminalApplication>>#appleScriptStringOf:}}), so a quote or a backslash in them cannot break the launch. The first launch may make macOS ask for the Automation permission of Terminal; a launch that times out waiting for the agent's pid file reminds of it ({{gtMethod:GtLMacTerminalApplication>>#launchTimeoutHint}}).
 "
 Class {
 	#name : 'GtLMacTerminalApplication',
@@ -45,6 +45,11 @@ GtLMacTerminalApplication >> commandToOpen: aScriptFile titled: aTitle colored: 
 { #category : 'accessing' }
 GtLMacTerminalApplication >> label [
 	^ 'Terminal.app'
+]
+
+{ #category : 'launching' }
+GtLMacTerminalApplication >> launchTimeoutHint [
+	^ ' (did macOS ask for Automation permission for Terminal?)'
 ]
 
 { #category : 'opening' }

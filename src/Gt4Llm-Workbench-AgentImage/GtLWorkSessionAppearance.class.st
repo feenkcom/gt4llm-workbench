@@ -109,6 +109,13 @@ GtLWorkSessionAppearance >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionAppearance >> terminalBackground [
+	"The background of my terminal, six hex digits."
+
+	^ terminalBackground
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionAppearance >> terminalBackground: aHexString [
 	terminalBackground := aHexString
 ]

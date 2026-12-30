@@ -17,7 +17,14 @@ GtLTerminalApplication class >> defaultOn: aHost [
 
 	^ (self allSubclasses
 		detect: [ :each | each isAbstract not and: [ each isDefaultOn: aHost ] ]
-		ifNone: [ nil ]) ifNotNil: [ :aClass | aClass new ]
+		ifNone: [ nil ]) ifNotNil: [ :aClass | aClass forHost: aHost ]
+]
+
+{ #category : 'instance creation' }
+GtLTerminalApplication class >> forHost: aHost [
+	"An instance that opens terminals on aHost; a subclass that asks the host for its programs keeps it."
+
+	^ self new
 ]
 
 { #category : 'testing' }
@@ -42,4 +49,11 @@ GtLTerminalApplication >> commandToOpen: aScriptFile titled: aTitle colored: anA
 	"Answers the command that opens a terminal running aScriptFile; the launch step spawns it and records it."
 
 	^ self subclassResponsibility
+]
+
+{ #category : 'launching' }
+GtLTerminalApplication >> launchTimeoutHint [
+	"What the user may check when no agent started in my window in time, added to the message of the timeout; empty when there is nothing to say."
+
+	^ ''
 ]
