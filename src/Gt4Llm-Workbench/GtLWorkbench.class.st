@@ -716,7 +716,7 @@ GtLWorkbench >> gtDeleteUnusedActionFor: anAction [
 	<gtAction>
 	^ anAction dropdown
 		target: GtLWorkbenchActionTarget;
-		label: 'Delete unused work sessions…';
+		label: (self registry kindAt: #deleteUnused) label , '…';
 		id: #'workbench-delete-unused';
 		priority: 30;
 		menuItemGroup: (self class menuGroupNamed: #Removal);
@@ -1049,7 +1049,7 @@ GtLWorkbench >> gtStopAllActionFor: anAction [
 	<gtAction>
 	^ anAction button
 		target: GtLWorkbenchActionTarget;
-		label: 'Stop all…';
+		label: (self registry kindAt: #stopAll) label , '…';
 		id: #'workbench-stop-all';
 		priority: 20;
 		menuItemGroup: (self class menuGroupNamed: #Sessions);

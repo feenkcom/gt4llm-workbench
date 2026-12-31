@@ -1,7 +1,9 @@
 "
-I am how the worlds of an agent image show their work session: the window title (title and id), the tint of the root, and a label on the top bar.
+I am how the worlds of an agent image show their work session: the window title (title and id), the tint of the root, and the work session button at the right end of each world's toolbar.
 
-The label opens a dropdown with what the image knows about its work session ({{gtClass:GtLAgentImageInfo}}) and its actions. The startup sets me from the descriptor and marks every open world ({{gtMethod:GtLWorldMarking>>#markAll}}); a watcher process marks the worlds opened later too ({{gtMethod:GtLWorldMarking>>#startWatching}}). The workbench image marks the worlds again through the control channel when the work session is renamed or recoloured, and opens one marked world or closes them all ({{gtMethod:GtLWorldMarking>>#openOneWorld}}, {{gtMethod:GtLWorldMarking>>#closeAll}}). There is one marking per image, {{gtMethod:GtLWorldMarking class>>#current}}; a label saved in a world by earlier code is replaced, never updated in place.
+The button ({{gtMethod:GtLWorldMarking>>#newWorkSessionButton}}) says the title, else the id, cut when it is long, with both whole in its tooltip. Its colour is the work session's marker colour darkened until its white text reads ({{gtMethod:GtLWorkSessionAppearance class>>#colorForWhiteText:}}), and darker still while hovered or pressed. A click opens a dropdown with what the image knows about its work session ({{gtClass:GtLAgentImageInfo}}) and its actions. Each world element keeps me ({{gtMethod:GtLWorldMarking>>#showButtonIn:}}) and its toolbar asks me for the button through a world action ({{gtMethod:GtWorldElement>>#gtLWorkSessionButtonActionFor:}}).
+
+The startup sets me from the descriptor and marks every open world ({{gtMethod:GtLWorldMarking>>#markAll}}); a watcher process marks the worlds opened later too ({{gtMethod:GtLWorldMarking>>#startWatching}}). The workbench image marks the worlds again through the control channel when the work session is renamed or recoloured; the button then takes its colour from the descriptor's appearance as the session folder has it ({{gtMethod:GtLWorldMarking>>#title:tint:}}). It also opens one marked world or closes them all ({{gtMethod:GtLWorldMarking>>#openOneWorld}}, {{gtMethod:GtLWorldMarking>>#closeAll}}). There is one marking per image, {{gtMethod:GtLWorldMarking class>>#current}}; a label that earlier agent-image code put on the top bar, also one a saved world kept, is removed when I mark ({{gtMethod:GtLWorldMarking>>#removeEarlierLabelIn:}}).
 "
 Class {
 	#name : 'GtLWorldMarking',
@@ -10,6 +12,7 @@ Class {
 		'title',
 		'tint',
 		'label',
+		'buttonColor',
 		'watcher',
 		'info'
 	],
@@ -51,8 +54,62 @@ aMarking := (Smalltalk at: #GtLWorldMarking ifAbsent: [ self error: ''no GtLWorl
 ]
 
 { #category : 'constants' }
+GtLWorldMarking class >> maximumButtonLabelSize [
+	^ 28
+]
+
+{ #category : 'constants' }
 GtLWorldMarking class >> watchPeriod [
 	^ 2 seconds
+]
+
+{ #category : 'constants' }
+GtLWorldMarking class >> worldElementKey [
+	"Where a marked world's GtWorldElement keeps me, for its toolbar's work session button (GtWorldElement>>#gtLWorkSessionButtonActionFor:)."
+
+	^ #gtlWorldMarking
+]
+
+{ #category : 'accessing' }
+GtLWorldMarking >> buttonColor [
+	^ buttonColor ifNil: [ GtLWorkSessionAppearance colorForWhiteText: Color gray ]
+]
+
+{ #category : 'accessing' }
+GtLWorldMarking >> buttonColor: aColor [
+	buttonColor := aColor
+]
+
+{ #category : 'building' }
+GtLWorldMarking >> buttonLabelText [
+	"The work session's title, else its id, cut with … so that the button stays short."
+
+	| aSize |
+	aSize := self class maximumButtonLabelSize.
+	label ifNil: [ ^ '' ].
+	^ label size <= aSize
+		ifTrue: [ label ]
+		ifFalse: [ (label first: aSize - 1) , '…' ]
+]
+
+{ #category : 'building' }
+GtLWorldMarking >> buttonPadding [
+	^ BlInsets
+		top: 4
+		left: 10
+		bottom: 4
+		right: 10
+]
+
+{ #category : 'building' }
+GtLWorldMarking >> buttonTooltipText [
+	"The title whole, and the id under it when the title is not the id."
+
+	| anId |
+	anId := info ifNotNil: [ :anInfo | anInfo sessionId ].
+	^ (anId isNil or: [ anId = label ])
+		ifTrue: [ 'Work session ' , label asString ]
+		ifFalse: [ 'Work session ' , label asString , String cr , anId ]
 ]
 
 { #category : 'worlds' }
@@ -61,6 +118,11 @@ GtLWorldMarking >> closeAll [
 	theSpaces := self openSpaces.
 	theSpaces do: [ :each | each close ].
 	^ 'closed ' , theSpaces size printString , ' world(s)'
+]
+
+{ #category : 'accessing' }
+GtLWorldMarking >> hoveredButtonColor [
+	^ self buttonColor darker
 ]
 
 { #category : 'accessing' }
@@ -73,25 +135,15 @@ GtLWorldMarking >> info: anAgentImageInfo [
 	info := anAgentImageInfo
 ]
 
-{ #category : 'building' }
-GtLWorldMarking >> labelBackground [
-	^ (tint ifNil: [ Color gray ]) darker
-]
-
-{ #category : 'building' }
-GtLWorldMarking >> labelPadding [
-	^ BlInsets
-		top: 2
-		left: 8
-		bottom: 2
-		right: 8
-]
-
 { #category : 'marking' }
 GtLWorldMarking >> mark: aSpace [
+	"The window title, the tint of the root, and the work session button in the toolbar of each world element of aSpace. A label that earlier agent-image code put on the top bar, also one a saved world kept, is removed."
+
 	aSpace title = title ifFalse: [ aSpace title: title ].
 	tint ifNotNil: [ aSpace root background: tint ].
-	self replaceLabelIn: aSpace
+	self removeEarlierLabelIn: aSpace.
+	(aSpace root query // GtWorldElement) all
+		do: [ :each | self showButtonIn: each ]
 ]
 
 { #category : 'marking' }
@@ -116,7 +168,44 @@ GtLWorldMarking >> newActionBarFor: aHostElement [
 ]
 
 { #category : 'building' }
+GtLWorldMarking >> newButtonHandle [
+	^ self newButtonShaped: (BrButton new aptitude: self newButtonLabelAptitude)
+]
+
+{ #category : 'building' }
+GtLWorldMarking >> newButtonLabelAptitude [
+	"White bold text in every state: the label aptitude sets its foreground per state, so the colours are set as its state colours. The background darkens while hovered or pressed, so the button answers the mouse as GT's buttons do; white text reads better on it still."
+
+	^ (BrGlamorousButtonLabelAptitude new
+		bold;
+		defaultColor: Color white;
+		hoveredColor: Color white;
+		pressedColor: Color white;
+		yourself)
+		+ (BrLazyStyleCommonAptitude new
+				default: [ :aStyle | aStyle background: self buttonColor ];
+				hovered: [ :aStyle | aStyle background: self hoveredButtonColor ];
+				pressed: [ :aStyle | aStyle background: self hoveredButtonColor darker ])
+]
+
+{ #category : 'building' }
+GtLWorldMarking >> newButtonShaped: aButton [
+	"The settings the work session button and its dropdown handle share."
+
+	^ aButton
+		layout: BlLinearLayout horizontal;
+		fitContent;
+		geometry: (BlRoundedRectangleGeometry cornerRadius: 4);
+		background: self buttonColor;
+		padding: self buttonPadding;
+		label: self buttonLabelText;
+		yourself
+]
+
+{ #category : 'building' }
 GtLWorldMarking >> newInfoPane [
+	"The Title row says what the button says, which follows a rename."
+
 	| aPane |
 	aPane := BrVerticalPane new
 			id: #gtlWorkSessionInfo;
@@ -127,7 +216,8 @@ GtLWorldMarking >> newInfoPane [
 				addChild: (self
 						newInfoRow: 'Session' -> 'no information: the startup has not marked this image').
 			^ aPane ].
-	info rows do: [ :each | aPane addChild: (self newInfoRow: each) ].
+	(info rowsWithTitle: (label ifNil: [ info title ]))
+		do: [ :each | aPane addChild: (self newInfoRow: each) ].
 	aPane addChild: (self newActionBarFor: aPane).
 	^ aPane
 ]
@@ -139,7 +229,7 @@ GtLWorldMarking >> newInfoRow: anAssociation [
 		margin: (BlInsets bottom: 2);
 		addChild: (BrLabel new
 				aptitude: (BrGlamorousLabelAptitude new foreground: Color gray);
-				hExact: 100;
+				hExact: 150;
 				text: anAssociation key);
 		addChild: (BrLabel new
 				id: (#gtlWorkSessionInfo , anAssociation key asCamelCase) asSymbol;
@@ -149,31 +239,24 @@ GtLWorldMarking >> newInfoRow: anAssociation [
 ]
 
 { #category : 'building' }
-GtLWorldMarking >> newLabel [
-	^ BrButton new
-		id: #gtlWorkSessionLabel;
-		layout: BlLinearLayout horizontal;
-		fitContent;
-		aptitude: (BrGlamorousButtonLabelAptitude new bold foreground: Color white)
-				+ (BrGlamorousWithExplicitDropdownAptitude
-						handle: [ self newLabelHandle ]
-						content: [ self newInfoPane ]);
-		background: self labelBackground;
-		padding: self labelPadding;
-		constraintsDo: [ :c | 
-			c ignoreByLayout.
-			c ignored horizontal alignCenter.
-			c ignored vertical alignTop ];
-		zIndex: 100
-]
+GtLWorldMarking >> newWorkSessionButton [
+	"The work session button at the right end of the world's toolbar: the title on the darkened marker colour; a click opens what the image knows about its work session, with its actions."
 
-{ #category : 'building' }
-GtLWorldMarking >> newLabelHandle [
-	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new bold foreground: Color white);
-		background: self labelBackground;
-		padding: self labelPadding;
-		text: label
+	^ (self
+		newButtonShaped: (BrButton new
+				id: #gtlWorkSessionButton;
+				aptitude: self newButtonLabelAptitude
+						+ (BrGlamorousWithExplicitTooltipAptitude
+								content: [ BrLabel new
+										aptitude: BrGlamorousLabelAptitude new;
+										padding: (BlInsets all: 5);
+										text: self buttonTooltipText ])
+						+ (BrGlamorousWithExplicitDropdownAptitude
+								handle: [ self newButtonHandle ]
+								content: [ self newInfoPane ])))
+		constraintsDo: [ :c | c linear vertical alignCenter ];
+		margin: (BlInsets left: 4 right: 4);
+		yourself
 ]
 
 { #category : 'worlds' }
@@ -205,15 +288,17 @@ GtLWorldMarking >> printOn: aStream [
 ]
 
 { #category : 'marking' }
-GtLWorldMarking >> replaceLabelIn: aSpace [
-	"A world saved by an earlier agent-image package keeps the label element that package built: it is replaced, never updated in place."
-
+GtLWorldMarking >> removeEarlierLabelIn: aSpace [
 	(aSpace root query // #gtlWorkSessionLabel) all
-		do: [ :each | each removeFromParent ].
-	aSpace root
-		addChild: (self newLabel
-				label: label;
-				yourself)
+		do: [ :each | each removeFromParent ]
+]
+
+{ #category : 'marking' }
+GtLWorldMarking >> showButtonIn: aWorldElement [
+	"aWorldElement keeps me, and its toolbar is built again with my button (GtWorldElement>>#gtLWorkSessionButtonActionFor:)."
+
+	aWorldElement userData at: self class worldElementKey put: self.
+	aWorldElement requestToolbarUpdate
 ]
 
 { #category : 'marking' }
@@ -242,9 +327,15 @@ GtLWorldMarking >> title [
 
 { #category : 'accessing' }
 GtLWorldMarking >> title: aTitle tint: aColor [
+	"aTitle is what the work session button says and the window title starts with: the work session's title, else its id. The button's colour comes from the appearance the descriptor has now, so a marking again after the work session's colour changed changes the button too."
+
 	title := info
 			ifNil: [ 'GT — ' , aTitle ]
 			ifNotNil: [ :anInfo | anInfo windowTitleFor: aTitle ].
 	label := aTitle.
-	tint := aColor
+	tint := aColor.
+	info
+		ifNotNil: [ :anInfo | 
+			anInfo currentDescriptor appearance
+				ifNotNil: [ :anAppearance | buttonColor := anAppearance buttonColor ] ]
 ]

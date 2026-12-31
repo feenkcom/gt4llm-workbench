@@ -1,7 +1,7 @@
 "
-I am announced by a {{gtClass:GtLTranscript}} after a read that found more of its file: its turns were added or changed.
+I am announced by a {{gtClass:GtLTranscript}} after a read that found more of its file: its chat and its activity grew.
 
-isRestart says whether the file was read again from its start because it was replaced or got shorter, so the activity was built again. A Chat that shows a transcript alone listens for me ({{gtClass:GtLTranscriptOnlyChatSource}}). A work session's Chat hears the work session's own announcement instead.
+isRestart says whether the file was read again from its start because it was replaced or got shorter, so the chat and the activity were built again. A work session's views hear the work session's own announcement ({{gtClass:GtLWorkSessionChanged}}).
 "
 Class {
 	#name : 'GtLTranscriptRead',

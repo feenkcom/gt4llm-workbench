@@ -20,6 +20,32 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'colours' }
+GtLWorkSessionAppearance class >> colorForWhiteText: aColor [
+	"aColor, darkened until white text on it has a contrast of at least 4.5:1, the WCAG level for normal text."
+
+	| aDarker |
+	aDarker := aColor.
+	[ (self contrastOfWhiteOn: aDarker) < 4.5 ]
+		whileTrue: [ aDarker := aDarker adjustBrightness: -0.04 ].
+	^ aDarker
+]
+
+{ #category : 'colours' }
+GtLWorkSessionAppearance class >> contrastOfWhiteOn: aColor [
+	"The WCAG contrast ratio of white text on aColor, from 1 (white on white) to 21 (white on black)."
+
+	| aLinear aLuminance |
+	aLinear := [ :aValue | 
+		aValue <= 0.03928
+			ifTrue: [ aValue / 12.92 ]
+			ifFalse: [ (aValue + 0.055) / 1.055 raisedTo: 2.4 ] ].
+	aLuminance := 0.2126 * (aLinear value: aColor red)
+			+ (0.7152 * (aLinear value: aColor green))
+			+ (0.0722 * (aLinear value: aColor blue)).
+	^ 1.05 / (aLuminance + 0.05)
+]
+
 { #category : 'instance creation' }
 GtLWorkSessionAppearance class >> fromDictionary: aDictionary [
 	| anAppearance |
@@ -57,6 +83,13 @@ GtLWorkSessionAppearance >> agentColorName: aString [
 { #category : 'converting' }
 GtLWorkSessionAppearance >> asDictionary [
 	^ self withUnknownKeys: self writtenDictionary
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionAppearance >> buttonColor [
+	"The background of the work session button of the agent image's worlds: my marker, darkened until its white text reads."
+
+	^ self class colorForWhiteText: self marker
 ]
 
 { #category : 'accessing' }

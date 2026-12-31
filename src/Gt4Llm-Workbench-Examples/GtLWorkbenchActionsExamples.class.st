@@ -1,13 +1,13 @@
 "
 I test the actions a person can ask of a work session and of the workbench.
 
-I check which ones the menus and the toolbar offer, why a refused one is refused, and how an action that destroys or loses work shows its plan before it runs.
+I check which ones the menus and the header offer, why a refused one is refused, and how an action that destroys or loses work shows its plan before it runs.
 
 Each operation kind of the workbench's registry that a state can allow ({{gtMethod:GtLOperationRegistry>>#gatedKinds}}) and that has a menu item (all but Rename, which only a script asks for, and the held processes, which the Processes view offers) is one menu item of the work session, allowed now or not ({{gtMethod:GtLWorkSession>>#menuItems}}, each a {{gtClass:GtLWorkSessionMenuItem}}). My examples check the items as objects on fake work sessions, and click the menus in the work session tool and in the inspector with a BlScripter. They cover:
 - the items: every kind has one, a refused one is a disabled item with a few words why, and the icon or the … says what a click does ({{gtMethod:GtLWorkbenchActionsExamples>>#menuItemsOfAStoppedWorkSession}})
-- the work session's menus: the Lifecycle and Actions menus share no kind, and the toolbar is built from the same items ({{gtMethod:GtLWorkbenchActionsExamples>>#workSessionMenuHasEveryKindAndTheExtraActions}})
+- the work session's menus: the Lifecycle and Actions menus share no kind, their tooltips name their groups, and each header button does what an item of one of them does, with the same label ({{gtMethod:GtLWorkbenchActionsExamples>>#everyHeaderButtonIsAnItemOfOneMenuWithTheSameLabel}})
 - the other menus: those of a conversation, of a run and of the workbench, and the Cancel of a busy work session
-- plans: a plan is the operation with its steps built but not submitted, and Run in the plan's pane submits the plan shown and shows how it ended ({{gtMethod:GtLWorkbenchActionsExamples>>#aPlanIsBuiltButNotSubmitted}})
+- plans: a plan is the operation with its steps built but not submitted, an item keeps its plan while it is current and plans again once it was submitted or is stale, also in a pinned menu and for a header button ({{gtMethod:GtLWorkbenchActionsExamples>>#aMenuItemKeepsItsPlanWhileItIsCurrent}}, {{gtMethod:GtLWorkbenchActionsExamples>>#aPinnedMenuOpensANewPlanOnASecondClick}}, {{gtMethod:GtLWorkbenchActionsExamples>>#aHeaderButtonClickedAfterAChangeRunsANewPlan}}), and Run in the plan's pane submits the plan shown and shows how it ended ({{gtMethod:GtLWorkbenchActionsExamples>>#aPlanIsBuiltButNotSubmitted}})
 - confirmation: a plan that loses work asks first, and a click never runs it without confirmation, also when the facts change before it runs
 
 {{gtExample:GtLWorkbenchActionsExamples>>#aPlanIsBuiltButNotSubmitted|codeExpanded=false|previewExpanded=true|previewHeight=250}}
@@ -68,6 +68,150 @@ GtLWorkbenchActionsExamples >> aDoneOperationOpensOnItsPlanAndAFailedOneOnItsOut
 	^ aDone
 ]
 
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aHeaderButtonClickedAfterAChangeRunsANewPlan [
+	"The header is rebuilt on every change, but a click can come before it is: a Stop agent button made before a Rename plans again at the click and runs; the plan made with the button is stale."
+
+	<gtExample>
+	<return: #GtLWorkSessionOperation>
+	<gtLRequirement: 'agent-workbench/rule-21 a header button never submits a submitted or stale plan: clicked after a change, it plans again and runs'>
+	| aWorkSession aHeader aButton anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aHeader := GtLWorkSessionHeaderElement new workSession: aWorkSession.
+	self assert: aHeader toolbarIds asArray equals: #(#stopAgent).
+	aButton := aHeader toolbar items first.
+	aWorkSession submitOperation: #rename with: 'Renamed meanwhile'.
+	aButton action valueWithPossibleArgs: {aButton}.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation kindKey equals: #stopAgent.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation requestedBy equals: 'header'.
+	^ anOperation
+]
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aMenuItemKeepsItsPlanWhileItIsCurrent [
+	"The plan that decides what a click does (the … of a plan that loses work) is the one the preview shows and Run submits; once submitted, the item plans again."
+
+	<gtExample>
+	<return: #GtLWorkSessionMenuItem>
+	<gtLRequirement: 'agent-workbench/rule-21 agent-workbench/rule-22 a menu item keeps its plan while it is current: the plan that decided its label and its click is the plan its preview shows and Run submits, asked by the menu that built it; after the submit the item plans again'>
+	| aWorkSession anItem aPlan aPreview anOperation |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	anItem := aWorkSession lifecycleMenuItems
+			detect: [ :each | each key = #delete ].
+	anItem asPhlowActionRequestedBy: 'lifecycle menu'.
+	self assert: anItem menuBehaviour equals: #showsItsPlan.
+	aPlan := anItem plan.
+	self assert: anItem plan == aPlan.
+	self assert: aPlan requestedBy equals: 'lifecycle menu'.
+	aPreview := GtLWorkSessionActionPlanElement new
+			action: anItem
+			hostElement: BlElement new
+			menu: nil.
+	self assert: aPreview plan == aPlan.
+	anOperation := aPreview submit.
+	self assert: anOperation == aPlan.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anItem plan ~~ aPlan.
+	self assert: anItem plan isPlan.
+	^ anItem
+]
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aMenuItemPlansAgainWhenItsPlanIsStale [
+	"Another operation runs after the item planned (a Rename, from another menu or an MCP tool): the target's epoch moved on, so the admission would refuse the old plan as stale; the item plans again, from the facts the target has now."
+
+	<gtExample>
+	<return: #GtLWorkSessionMenuItem>
+	<gtLRequirement: 'agent-workbench/rule-21 a menu item never keeps a stale plan: once its target''s epoch or facts moved on it plans again, and its click follows the new plan'>
+	| aWorkSession anItem aPlan anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	anItem := aWorkSession lifecycleMenuItems
+			detect: [ :each | each key = #stopImage ].
+	anItem requestedBy: 'lifecycle menu'.
+	self assert: anItem menuBehaviour equals: #runs.
+	aPlan := anItem plan.
+	aWorkSession submitOperation: #rename with: 'Renamed meanwhile'.
+	self assert: aPlan plan epoch < aPlan target knownEpoch.
+	self assert: anItem plan ~~ aPlan.
+	self assert: anItem plan plan epoch equals: aPlan target knownEpoch.
+	anOperation := anItem performFrom: BlElement new requestedBy: 'lifecycle menu'.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation kindKey equals: #stopImage.
+	^ anItem
+]
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aPinnedMenuItemRunsAfterAnotherOperation [
+	"A pinned Lifecycle menu stays open while another operation runs (a Rename): its Stop image, which runs on a click, runs a plan made from the facts the target has now, and is not refused as stale."
+
+	<gtExample>
+	<return: #GtLWorkSessionOperation>
+	<gtLRequirement: 'agent-workbench/rule-21 a click in a pinned menu never submits a stale plan: an item clicked after another operation ran plans again and runs'>
+	| aWorkSession theMenuItems aMenuItem anOperation |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	theMenuItems := GtLWorkSessionLifecycleTarget
+			menuItemsForObject: aWorkSession
+			hostElement: BlElement new.
+	GtLPinnableMenu openPlansOfPlanFirstItemsIn: theMenuItems of: aWorkSession.
+	aMenuItem := theMenuItems items
+			detect: [ :each | each id = #'work-session-action-stopImage' ].
+	aWorkSession submitOperation: #rename with: 'Renamed meanwhile'.
+	aMenuItem action
+		value: BlElement new
+		value: nil
+		value: nil.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation kindKey equals: #stopImage.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation requestedBy equals: 'lifecycle menu'.
+	^ anOperation
+]
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aPinnedMenuOpensANewPlanOnASecondClick [
+	"A pinned menu has no submenus: Refresh image, which shows its plan first, opens its plan in the next pane. After its Run, a second click opens a new plan with Run, not the operation that ran."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/rule-21 a click in a pinned menu never opens a submitted plan: each click on an item that shows its plan first opens the item''s current plan, with Run'>
+	| aWorkSession theMenuItems aMenuItem anElement theSpawned aFirst aSecond |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	theMenuItems := GtLWorkSessionLifecycleTarget
+			menuItemsForObject: aWorkSession
+			hostElement: BlElement new.
+	GtLPinnableMenu openPlansOfPlanFirstItemsIn: theMenuItems of: aWorkSession.
+	aMenuItem := theMenuItems items
+			detect: [ :each | each id = #'work-session-action-refreshImage' ].
+	theSpawned := OrderedCollection new.
+	anElement := BlElement new.
+	anElement
+		when: GtPhlowObjectToSpawn
+		do: [ :anEvent | theSpawned add: anEvent object ].
+	aMenuItem action value: anElement.
+	aFirst := theSpawned last.
+	self assert: aFirst isPlan.
+	self assert: aFirst kindKey equals: #refreshImage.
+	self
+		assert: ((aFirst gtRunPlanActionFor: GtPhlowAction noAction) isKindOf: GtPhlowNoAction)
+				not.
+	aWorkSession submissions submit: aFirst confirmed: aFirst plan digest.
+	self assert: aFirst isDone description: [ aFirst summary ].
+	aMenuItem action value: anElement.
+	aSecond := theSpawned last.
+	self assert: aSecond ~~ aFirst.
+	self assert: aSecond isPlan.
+	self
+		assert: ((aSecond gtRunPlanActionFor: GtPhlowAction noAction) isKindOf: GtPhlowNoAction)
+				not.
+	aWorkSession submissions submit: aSecond confirmed: aSecond plan digest.
+	self assert: aSecond isDone description: [ aSecond summary ].
+	^ {aFirst.
+		aSecond}
+]
+
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> aPlanIsBuiltButNotSubmitted [
 	<gtExample>
@@ -81,6 +225,84 @@ GtLWorkbenchActionsExamples >> aPlanIsBuiltButNotSubmitted [
 	self assert: aWorkSession directory exists.
 	self assert: (aWorkSession operations includes: aPlan) not.
 	^ aPlan
+]
+
+{ #category : 'examples - plans' }
+GtLWorkbenchActionsExamples >> aPlanSummarySaysAfterWhichStepItIsNotUndone [
+	"The preview, Help and the Plan view say a plan in one line, in grey: its steps, after which step a stop no longer undoes it (its first commit point, numbered as the Plan view numbers it) and whether the person confirms it. Help's pane is titled Help on the item's label."
+
+	<gtExample>
+	<return: #GtLOperationHelp>
+	<gtLRequirement: 'agent-workbench/rule-14 a plan''s summary line says in plain words after which step it is no longer undone, with the step number of the Plan view; the preview and the Plan view show it in the same grey'>
+	| aWorkSession anItem aPlan aHelp anEditor |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	anItem := aWorkSession menuItems detect: [ :each | each key = #delete ].
+	aPlan := anItem plan.
+	self assert: (aPlan steps at: 3) isCommitPoint.
+	self
+		assert: ((aPlan steps first: 2) noneSatisfy: [ :each | each isCommitPoint ]).
+	self
+		assert: aPlan planSummaryText
+		equals: '6 steps; after step 3 it is not undone; you confirm this plan when you run it'.
+	anEditor := aPlan newPlanDescriptionElements last.
+	self assert: anEditor text asString equals: aPlan planSummaryText.
+	self
+		assert: ((anEditor text attributesAt: 1)
+				detect: [ :each | each isKindOf: BlTextForegroundAttribute ]) paint
+		equals: GtLTextStyles hintColor.
+	aHelp := GtLOperationHelp menuItem: anItem plan: aPlan.
+	self assert: aHelp gtInspectorTitleString equals: 'Help on Delete'.
+	^ aHelp
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> aRefusedItemHasNoIconOfAClick [
+	"A refused item is disabled, so it shows no icon of what a click would do; Stop image of a stopped work session is refused, while its Start image and the Stop image of a running one run on a click and show the play icon."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/request-4.7 a refused menu item is disabled with a few words why and no icon of a click; an allowed one shows the icon of what a click does'>
+	| aWorkSession theItems |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	theItems := aWorkSession lifecycleMenuItems.
+	self
+		assert: ((theItems reject: [ :each | each isAllowed ])
+				allSatisfy: [ :each | each menuIconName = #empty ]).
+	self assert: (theItems detect: [ :each | each key = #stopImage ]) isAllowed not.
+	self
+		assert: (theItems detect: [ :each | each key = #startImage ]) menuIconName
+		equals: #play.
+	self
+		assert: (GtLWorkbenchExamples new createdWorkSession lifecycleMenuItems
+				detect: [ :each | each key = #stopImage ]) menuIconName
+		equals: #play.
+	^ theItems
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> aStoppedSessionWithoutAConversationOffersStartImageInTheHeader [
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/request-4.7 a stopped work session that has no conversation to continue, such as one of the profile Image only, shows Start image in its header, the item of the Lifecycle menu with the same label'>
+	| aWorkSession aScripter aHeader |
+	aWorkSession := self stoppedImageOnlyWorkSession.
+	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
+	aHeader := GtLWorkbenchScripterExamples new headerIn: aScripter.
+	self assert: aHeader toolbarIds asArray equals: #(#startImage).
+	self
+		assert: (aHeader toolbar items detect: [ :each | each id asSymbol = #startImage ]) label
+				asString
+		equals: 'Start image'.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Start the image from the header';
+				id: #startImage ].
+	aScripter pulseUntilReady.
+	self assert: aWorkSession status state equals: GtLWorkSessionState running.
+	self assert: aWorkSession operations last requestedBy equals: 'header'.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'examples - menu' }
@@ -265,6 +487,79 @@ GtLWorkbenchActionsExamples >> deleteFromTheInspectorMenuOpensItsPlanWithRun [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchActionsExamples >> everyHeaderButtonIsAnItemOfOneMenuWithTheSameLabel [
+	"In every state that has header buttons, and in two that have none, each header button is the item of the one menu its kind's group is in, under the same label, and no kind is in both menus. The starts and stops are Lifecycle items; Open folder and Debug startup are Actions items."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/request-4.7 every header button of a work session is an item of the menu of its kind''s group with the same label; no kind is in both menus; every start and stop of the image and of the agent is a Lifecycle item'>
+	| theSessions |
+	theSessions := {GtLWorkbenchExamples new createdWorkSession.
+			GtLWorkbenchExamples new stoppedWorkSession.
+			self stoppedImageOnlyWorkSession.
+			GtLWorkbenchExamples new crashedImageWithLiveAgent.
+			self incompleteWorkSession.
+			self startupFailedWorkSession.
+			GtLWorkbenchExamples new brokenDescriptorIsAProblemRow.
+			GtLWorkbenchExamples new unresponsiveImage.
+			GtLWorkSessionStatusExamples new imageNotReadyIsStarting}.
+	self
+		assert: (theSessions collect: [ :each | each status state key ]) asArray
+		equals: #(#running #stopped #stopped #imageDownAgentAlive #incomplete #startupFailed #descriptorProblem #unresponsive #starting).
+	theSessions
+		do: [ :aWorkSession | 
+			| theLifecycle theActions |
+			theLifecycle := self menuOf: aWorkSession from: GtLWorkSessionLifecycleTarget.
+			theActions := self menuOf: aWorkSession from: GtLWorkSessionActionTarget.
+			self
+				assert: ((theLifecycle collect: [ :each | each id ]) asSet
+						intersection: (theActions collect: [ :each | each id ]) asSet) isEmpty.
+			aWorkSession headerMenuItems
+				do: [ :anItem | 
+					| aMenu |
+					aMenu := anItem isInTheLifecycleMenu
+							ifTrue: [ theLifecycle ]
+							ifFalse: [ theActions ].
+					self
+						assert: (self menu: aMenu at: anItem menuItemId) label asString
+						equals: anItem menuLabel ] ].
+	self
+		assert: ((theSessions first lifecycleMenuItems
+				select: [ :each | #(#Start #Stop) includes: each kind menuGroup ])
+				collect: [ :each | each key ]) asArray
+		equals: #(#startAndContinue #startImage #startWithAGtWindow #retry #stopAgent #shutdown #stopImage #stopWithoutSaving #killImage).
+	self
+		assert: (theSessions
+				collect: [ :each | (each headerMenuItems collect: [ :anItem | anItem key ]) asArray ])
+		equals: #(#(#stopAgent) #(#startAndContinue #startImage) #(#startImage) #(#startImage #stopAgent) #(#retry) #(#debugStartup) #(#openFolder) #() #()).
+	self
+		assert: ((theSessions flatCollect: [ :each | each headerMenuItems ])
+				reject: [ :each | each isInTheLifecycleMenu ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #(#debugStartup #openFolder).
+	^ theSessions
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchActionsExamples >> incompleteWorkSession [
+	"A work session whose Create was cancelled: its header offers Retry."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aCreate aWorkSession aFixtures |
+	aCreate := GtLWorkbenchExamples new cancelStopsTheChildProcess.
+	aWorkSession := aCreate workSession.
+	aFixtures := GtLOperationExampleFixtures new.
+	aFixtures waitForTheEndOf: aCreate.
+	aFixtures
+		waitUntil: [ (aWorkSession workbench monitor isProbing: aWorkSession) not ].
+	aWorkSession system scheduler: GtLInlineScheduler new.
+	aWorkSession workbench monitor probeAll.
+	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
 GtLWorkbenchActionsExamples >> inspectorMenuDisablesRefusedKinds [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-7.2 the Actions dropdown of the work session in the inspector (menuItemsForObject:fromTarget:) shows every kind a state can allow that the Lifecycle dropdown does not; a refused kind is a disabled item'>
@@ -286,13 +581,11 @@ GtLWorkbenchActionsExamples >> inspectorMenuDisablesRefusedKinds [
 				ifTrue: [ theItems at: each id asSymbol put: each isEnabled ] ].
 	self
 		assert: theItems keys asSet
-		equals: (aWorkSession nonLifecycleMenuItems
+		equals: (aWorkSession actionsMenuItems
 				collect: [ :each | (#'work-session-action-' , each key) asSymbol ]) asSet.
-	self assert: (theItems at: #'work-session-action-retry') not.
 	self assert: (theItems at: #'work-session-action-openAGtWindow') not.
-	self assert: (theItems at: #'work-session-action-startAndContinue').
+	self assert: (theItems at: #'work-session-action-refreshConfiguration').
 	^ theItems
-
 ]
 
 { #category : 'support' }
@@ -420,6 +713,23 @@ GtLWorkbenchActionsExamples >> menuOf: anObject from: aTargetClass [
 			aTargetClass default
 				actionsForObject: anObject
 				do: [ :each | aStream nextPut: each ] ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchActionsExamples >> menuTooltipsNameTheGroupsOfTheirMenu [
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/request-4.7 the tooltips of the Lifecycle and Actions dropdowns name the groups each holds, in their order'>
+	| aWorkSession theTooltips |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	theTooltips := {(aWorkSession gtLifecycleDropdownFor: GtPhlowAction noAction)
+				tooltipText.
+			(aWorkSession gtActionsDropdownFor: GtPhlowAction noAction) tooltipText}
+			collect: [ :each | each asString ].
+	self
+		assert: theTooltips
+		equals: #('Lifecycle: Start, Stop, Processes, Installation and Removal' 'Actions: Inspection, Operation, Agent, Worlds and Problems').
+	^ theTooltips
 ]
 
 { #category : 'examples' }
@@ -587,10 +897,32 @@ GtLWorkbenchActionsExamples >> runInThePlanPaneShowsTheOutcomeWhenItEnds [
 	^ aResult
 ]
 
+{ #category : 'fixtures' }
+GtLWorkbenchActionsExamples >> startupFailedWorkSession [
+	"A work session whose image reported a fatal startup step: its header offers Debug startup."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkSession |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	(GtLStartupStatus readFromDirectory: aWorkSession directory)
+		step: 'Start MCP server (mcp)'
+			state: #failed
+			fatal: true
+			message: 'port 8300 is taken';
+		state: #failed;
+		writeToDirectory: aWorkSession directory.
+	aWorkSession workbench monitor probe: aWorkSession.
+	self
+		assert: aWorkSession status state
+		equals: GtLWorkSessionState startupFailed.
+	^ aWorkSession
+]
+
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> stopImageFromTheActions [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 Stop image is a lifecycle action: it runs at once from the header''s Lifecycle dropdown, with no plan in between'>
+	<gtLRequirement: 'agent-workbench/request-4.7 Stop image is an item of the Stop group of the Lifecycle menu: it runs at once from the header''s Lifecycle dropdown, with no plan in between'>
 	| aWorkSession aScripter anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
@@ -632,6 +964,20 @@ GtLWorkbenchActionsExamples >> stopThatLosesWorkAsksForConfirmationWithItsPlan [
 	^ aStopPlan
 ]
 
+{ #category : 'fixtures' }
+GtLWorkbenchActionsExamples >> stoppedImageOnlyWorkSession [
+	"A stopped work session of the profile Image only: it has no agent, so no conversation to continue."
+
+	| aWorkbench aWorkSession |
+	aWorkbench := GtLWorkbenchScriptingExamples new workbench.
+	aWorkSession := (aWorkbench
+			create: (aWorkbench newRequest profile: (aWorkbench profileNamed: 'Image only')))
+			workSession.
+	self assert: aWorkSession stopImage isDone.
+	self assert: aWorkSession hasAgent not.
+	^ aWorkSession
+]
+
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> theCopyAJournalReadingKeepsOfALiveOperationOpensItsTabs [
 	"While this image runs an operation, the reading of its work session's journal keeps the copy it read, which has no work session, since the live operation is the one listed. Inspected, that copy opens its tabs; they do not update."
@@ -662,7 +1008,7 @@ GtLWorkbenchActionsExamples >> theTabsOfAnOperationHaveAnOrderOfTheirOwn [
 	| aFailed aDone theTitles |
 	theTitles := [ :anOperation | 
 		| theViews |
-		theViews := #(#gtPlanFor: #gtBasisFor: #gtStepsFor: #gtOutcomeFor: #gtTraceFor: #gtFailureFor:)
+		theViews := #(#gtPlanFor: #gtPlanDetailsFor: #gtBasisFor: #gtStepsFor: #gtOutcomeFor: #gtTraceFor: #gtFailureFor:)
 				collect: [ :each | anOperation perform: each with: GtPhlowEmptyView new ].
 		self
 			assert: (theViews collect: [ :each | each priority ] as: Set) size
@@ -673,28 +1019,31 @@ GtLWorkbenchActionsExamples >> theTabsOfAnOperationHaveAnOrderOfTheirOwn [
 			detect: [ :each | each isDone ].
 	self
 		assert: (theTitles value: aDone)
-		equals: #('Plan' 'Basis' 'Steps' 'Outcome' 'Trace' 'Failure').
+		equals: #('Plan' 'Plan details' 'Basis' 'Steps' 'Outcome' 'Trace' 'Failure').
 	aFailed := GtLWorkbenchExamples new failedLaunch.
 	self assert: aFailed isFailed.
 	self
 		assert: (theTitles value: aFailed)
-		equals: #('Failure' 'Outcome' 'Plan' 'Basis' 'Steps' 'Trace').
+		equals: #('Failure' 'Outcome' 'Plan' 'Plan details' 'Basis' 'Steps' 'Trace').
 	^ aDone
 ]
 
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> toolbarIsBuiltFromTheMenuItems [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/rule-14 agent-workbench/request-4.7 the work session toolbar shows the allowed actions of the toolbar kinds (one source of actions); the toolbar keeps the frequent kinds; the lifecycle kinds (Delete among them) are in the Lifecycle dropdown, where Delete shows its plan and deletes only on Run in its submenu, asked by the Lifecycle menu'>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/rule-14 agent-workbench/request-4.7 the work session header shows the allowed header kinds as buttons (one source of actions), each an item of the Lifecycle dropdown with the same label; the other lifecycle kinds (Delete among them) are only in the Lifecycle dropdown, where Delete shows its plan and deletes only on Run in its submenu, asked by the Lifecycle menu'>
 	| aWorkSession aDirectory aScripter aHeader anOperation |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	aDirectory := aWorkSession directory.
 	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
 	aHeader := GtLWorkbenchScripterExamples new headerIn: aScripter.
 	self
-		assert: (aHeader toolbarIds asArray , aHeader lifecycleIds asArray) asSet
-		equals: (aWorkSession toolbarMenuItems collect: [ :each | each key ]) asSet.
-	self assert: aHeader toolbarIds asArray equals: #(#startAndContinue).
+		assert: aHeader toolbarIds asArray
+		equals: (aWorkSession headerMenuItems collect: [ :each | each key ]) asArray.
+	self
+		assert: aHeader toolbarIds asArray
+		equals: #(#startAndContinue #startImage).
+	self assert: (aHeader lifecycleIds includesAll: aHeader toolbarIds).
 	GtLWorkbenchScripterExamples new clickLifecycleAction: #delete in: aScripter.
 	self assert: aDirectory exists not.
 	anOperation := aWorkSession operations last.
@@ -703,7 +1052,6 @@ GtLWorkbenchActionsExamples >> toolbarIsBuiltFromTheMenuItems [
 	self assert: anOperation requestedBy equals: 'lifecycle menu'.
 	self assert: aScripter element pages size equals: 1.
 	^ aScripter
-
 ]
 
 { #category : 'examples' }
@@ -718,7 +1066,7 @@ GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
 			from: GtLWorkSessionLifecycleTarget.
 	self
 		assert: (theActions count: [ :each | each id beginsWith: 'work-session-action-' ])
-		equals: aWorkSession nonLifecycleMenuItems size.
+		equals: aWorkSession actionsMenuItems size.
 	self
 		assert: ((theActions collect: [ :each | each id ]) asSet
 				intersection: (theLifecycleActions collect: [ :each | each id ]) asSet)
@@ -737,15 +1085,17 @@ GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
 	self
 		assert: ((theActions collect: [ :each | each id ])
 				includesAll: #(#'work-session-session-folder' #'work-session-agent-folder' #'work-session-copy-resume-line' #'work-session-journal' #'work-session-action-openAGtWindow')).
-	aRetry := aWorkSession nonLifecycleMenuItems
-			detect: [ :each | each key = #retry ].
+	aRetry := aWorkSession actionsMenuItems
+			detect: [ :each | each key = #openAGtWindow ].
 	self assert: aRetry isAllowed not.
 	self
-		assert: (self isDisabled: (self menu: theActions at: #'work-session-action-retry')).
+		assert: (self
+				isDisabled: (self menu: theActions at: #'work-session-action-openAGtWindow')).
 	self
-		assert: (self previewOf: (self menu: theActions at: #'work-session-action-retry'))
+		assert: (self
+				previewOf: (self menu: theActions at: #'work-session-action-openAGtWindow'))
 		equals: aRetry shortRefusalReason.
-	self assert: aRetry shortRefusalReason equals: 'needs Incomplete'.
+	self assert: aRetry shortRefusalReason equals: 'not while Stopped'.
 	self
 		assert: (self previewOf: (self menu: theActions at: #'work-session-session-folder'))
 		equals: ''.

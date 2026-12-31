@@ -41,5 +41,5 @@ GtLDeleteUnusedPlanner >> kindKey [
 
 { #category : 'accessing' }
 GtLDeleteUnusedPlanner >> label [
-	^ 'Delete unused'
+	^ 'Delete unused work sessions'
 ]

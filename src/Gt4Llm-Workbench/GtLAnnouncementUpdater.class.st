@@ -1,7 +1,7 @@
 "
 I am Brick's element updater that follows announcers: an element of the workbench updates in the UI process when the object it shows announces a change.
 
-An element holds me with the selector it updates by ({{gtMethod:BrElementUpdater>>#element:selector:}}) and tells me what to follow with {{gtMethod:GtLAnnouncementUpdater>>#follow:on:}} (a work session's {{gtClass:GtLWorkSessionChanged}}, a chat's {{gtClass:GtLConversationChatChanged}}), which stops following what I followed before; {{gtMethod:GtLAnnouncementUpdater>>#alsoFollow:on:}} adds a second announcer. The monitor announces often and from its own process: however many announcements come, at most one update waits, and an element that is not shown runs it once it is shown again (Brick's rule). The subscriptions are weak and the element holds me, so an element that is gone stops following.
+An element holds me with the selector it updates by ({{gtMethod:BrElementUpdater>>#element:selector:}}) and tells me what to follow with {{gtMethod:GtLAnnouncementUpdater>>#follow:on:}} (a work session's {{gtClass:GtLWorkSessionChanged}}, the change of a last answer, {{gtClass:GtLLastAnswerChanged}}), which stops following what I followed before; {{gtMethod:GtLAnnouncementUpdater>>#alsoFollow:on:}} adds a second announcer. The monitor announces often and from its own process: however many announcements come, at most one update waits, and an element that is not shown runs it once it is shown again (Brick's rule). The subscriptions are weak and the element holds me, so an element that is gone stops following.
 "
 Class {
 	#name : 'GtLAnnouncementUpdater',

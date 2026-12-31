@@ -17,8 +17,6 @@ They run on a memory workbench with fake processes ({{gtClass:GtLFakeWorkbenchPr
 - a guard over the workbench packages checks that every class has a comment and that no comment tells the history of the work that made it, such as its plan ids ({{gtMethod:GtLWorkbenchLifecycleExamples>>#everyClassOfTheWorkbenchPackagesSaysWhatItIs}})
 
 Delete is in {{gtClass:GtLWorkbenchDeleteExamples}}.
-
-[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkbenchLifecycleExamples',
@@ -600,7 +598,7 @@ GtLWorkbenchLifecycleExamples >> debugOnAStartupFailedRowOpensTheFailedStepWithI
 		equals: GtLWorkSessionState startupFailed.
 	aKind := aWorkSession workbench registry kindAt: #debugStartup.
 	self assert: (aKind refusalReasonIn: aWorkSession status) isNil.
-	self assert: aKind isToolbarAction.
+	self assert: aKind isHeaderAction.
 	anElement := BlElement new.
 	anElement
 		when: GtPhlowObjectToSpawn
@@ -939,7 +937,7 @@ GtLWorkbenchLifecycleExamples >> openFolderOfADescriptorProblemRowShowsTheFolder
 	aRow := GtLWorkbenchExamples new brokenDescriptorIsAProblemRow.
 	aKind := aRow workbench registry kindAt: #openFolder.
 	self assert: (aKind refusalReasonIn: aRow status) isNil.
-	self assert: aKind isToolbarAction.
+	self assert: aKind isHeaderAction.
 	anElement := BlElement new.
 	anElement
 		when: GtPhlowObjectToSpawn
@@ -1254,8 +1252,8 @@ GtLWorkbenchLifecycleExamples >> retriedIncompleteWorkSession [
 	aWorkSession workbench monitor probeAll.
 	self assert: aWorkSession status state equals: GtLWorkSessionState incomplete.
 	self
-		assert: (aWorkSession toolbarMenuItems collect: [ :each | each key ])
-		equals: #(#retry #changeCodePolicy #delete #deleteWithAgentFolder).
+		assert: (aWorkSession headerMenuItems collect: [ :each | each key ])
+		equals: #(#retry).
 	aRetry := aWorkSession retry.
 	self assert: aRetry isDone description: [ aRetry summary ].
 	self assert: aWorkSession status state equals: GtLWorkSessionState running.
@@ -1751,20 +1749,20 @@ GtLWorkbenchLifecycleExamples >> stopWithoutSavingCountsTheKeptChanges [
 { #category : 'examples - stop' }
 GtLWorkbenchLifecycleExamples >> stopWithoutSavingIsALifecycleActionWithItsPlan [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/request-4.7 stopping without saving is a choice of each stop, not a setting of the session: Lifecycle › Image offers Stop without saving after Stop image, shows its plan first, and quits through the control channel without saving'>
+	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/request-4.7 stopping without saving is a choice of each stop, not a setting of the session: Lifecycle › Stop offers Stop without saving after Stop image, shows its plan first, and quits through the control channel without saving'>
 	| aWorkSession aChannel aStop |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	self
-		assert: ((GtLWorkSessionMenuItem menuGroups detect: [ :each | each key = #Image ]) value
-				copyFrom: 3
-				to: 4)
-		equals: #(#stopImage #stopWithoutSaving).
+		assert: ((aWorkSession lifecycleMenuItems
+				select: [ :each | each kind menuGroup = #Stop ])
+				collect: [ :each | each key ]) asArray
+		equals: #(#stopAgent #shutdown #stopImage #stopWithoutSaving #killImage).
 	self
 		assert: (aWorkSession menuItems detect: [ :each | each key = #stopWithoutSaving ])
 				menuBehaviour
 		equals: #showsItsPlan.
 	self
-		assert: (aWorkSession workbench registry kindAt: #stopWithoutSaving) isToolbarAction not.
+		assert: (aWorkSession workbench registry kindAt: #stopWithoutSaving) isHeaderAction not.
 	aChannel := aWorkSession imageController controlChannel.
 	self assert: aWorkSession stopAgent isDone.
 	aStop := aWorkSession stopImageWithoutSaving.

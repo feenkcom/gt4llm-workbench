@@ -10,7 +10,7 @@ Most examples run on a memory file system with a {{gtClass:GtLFakeAgentImageEnvi
 - the servers: MCP and PharoLink listen on 127.0.0.1 only, a taken port fails in the caller, a starved HTTP server keeps its connection limit and answers 503 ({{gtClass:GtLGuardedHttpServer}})
 - the watchdog ({{gtClass:GtLImageWatchdog}}): the pulse goes on after a failed write, an interrupt suspends the busy process and terminates it on request, a request of an earlier VM session suspends nothing
 - the executed tool calls ({{gtClass:GtLExecutedToolCalls}}): found by tool use id or by name, arguments and time, with the error of a failed one
-- the worlds ({{gtClass:GtLWorldMarking}}): the window title with the title and id, the top-bar dropdown, an older label replaced
+- the worlds ({{gtClass:GtLWorldMarking}}): the window title with the title and id, the work session button at the end of the toolbar with its dropdown, its cut label, its tooltip and its readable colour, an older top-bar label removed
 - the rule that the agent-image packages need no other workbench package ({{gtMethod:GtLAgentImagePackageExamples>>#agentImagePackagesNeedNoOtherWorkbenchPackage}})
 
 My fixtures ({{gtMethod:GtLAgentImagePackageExamples>>#descriptor}}, {{gtMethod:GtLAgentImagePackageExamples>>#descriptorDirectory}}, {{gtMethod:GtLAgentImagePackageExamples>>#agentImageStartupOn:environment:}}) are used by {{gtClass:GtLAgentImageStartupExamples}}, {{gtClass:GtLOwnWorkReplaySessionExamples}}, {{gtClass:GtLCodePolicyExamples}} and {{gtClass:GtLImageContractExamples}}, and by examples of Gt4Llm-Workbench-Examples.
@@ -745,6 +745,81 @@ GtLAgentImagePackageExamples >> interruptRequestOfAnEarlierVmSessionSuspendsNoth
 	^ aWatchdog
 ]
 
+{ #category : 'examples' }
+GtLAgentImagePackageExamples >> markedWorld [
+	"A world whose toolbar the agent image marked for the work session Fix the parser (fix-parser-k3x9): the work session button is the last item of its toolbar."
+
+	<gtExample>
+	<return: #BlScripter>
+	| aMarking aScripter |
+	aMarking := GtLWorldMarking new
+			info: (GtLAgentImageInfo agentImageStartup: self agentImageStartupReachesClientStep);
+			yourself.
+	aMarking title: 'Fix the parser' tint: (Color fromHexString: 'E8F0FE').
+	aMarking
+		buttonColor: (GtLWorkSessionAppearance colorForWhiteText: (Color fromHexString: '3B82F6')).
+	aScripter := BlScripter new
+			extent: 1300 @ 500;
+			element: GtLPlainWorldElement new;
+			yourself.
+	aMarking mark: aScripter space.
+	aScripter pulse.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLAgentImagePackageExamples >> markedWorldShowsTheWorkSessionButtonLastInItsToolbar [
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/client-8.2 a world of an agent image shows its work session as a button at the right end of its toolbar: the title, else the id, cut when it is long, with the title and the id whole in its tooltip, white text on the marker colour also while hovered; a rename changes it; a world the agent image did not mark has no such button'>
+	| aScripter aMarking aButton anUnmarked |
+	aScripter := self markedWorld.
+	aMarking := aScripter element userData at: GtLWorldMarking worldElementKey.
+	aButton := (aScripter element query // #gtlWorkSessionButton) anyOne.
+	self assert: aButton parent children last == aButton.
+	self assert: aButton label asString equals: 'Fix the parser'.
+	self assert: aButton background paint color equals: aMarking buttonColor.
+	aScripter
+		mouseMoveOverStep: [ :aStep | 
+			aStep
+				label: 'Hover the work session button';
+				id: #gtlWorkSessionButton ].
+	self
+		assert: (((aButton query // BlTextElement) anyOne text attributesAt: 1)
+				detect: [ :each | each isKindOf: BlTextForegroundAttribute ]) paint
+		equals: Color white.
+	self
+		assert: aMarking buttonTooltipText
+		equals: 'Work session Fix the parser' , String cr , 'fix-parser-k3x9'.
+	aMarking
+		title: 'A rather long work session title that goes on'
+		tint: (Color fromHexString: 'E8F0FE').
+	aMarking mark: aScripter space.
+	aScripter pulse.
+	self
+		assert: (aScripter element query // #gtlWorkSessionButton) all size
+		equals: 1.
+	aButton := (aScripter element query // #gtlWorkSessionButton) anyOne.
+	self assert: aButton label asString equals: 'A rather long work session …'.
+	self
+		assert: aButton label asString size
+		equals: GtLWorldMarking maximumButtonLabelSize.
+	self
+		assert: aMarking buttonTooltipText
+		equals: 'Work session A rather long work session title that goes on' , String cr
+				, 'fix-parser-k3x9'.
+	aMarking title: 'fix-parser-k3x9' tint: nil.
+	self assert: aMarking buttonLabelText equals: 'fix-parser-k3x9'.
+	self assert: aMarking buttonTooltipText equals: 'Work session fix-parser-k3x9'.
+	anUnmarked := BlScripter new
+			extent: 1300 @ 500;
+			element: GtLPlainWorldElement new;
+			yourself.
+	anUnmarked pulse.
+	self assert: (anUnmarked element query // #gtlWorkSessionButton) isEmpty.
+	^ aScripter
+]
+
 { #category : 'examples - resilience' }
 GtLAgentImagePackageExamples >> mcpServerOnATakenPortFailsInItsCallerAndLeavesNoListener [
 	"The startup's port fallback sees the failure only when the bind happens in its own process; an unhandled bind failure in the server's listener ended a headless image."
@@ -1095,6 +1170,81 @@ GtLAgentImagePackageExamples >> watchdogSuspendsTheProcessItInterruptsAndTermina
 	^ aReport
 ]
 
+{ #category : 'examples' }
+GtLAgentImagePackageExamples >> workSessionButtonFollowsANewTitleAndColour [
+	"The workbench writes a rename or another colour to the descriptor, then marks the worlds again with the title and the tint (GtLWorldMarking class>>#markingSource:title:tint:): the button takes its colour from the appearance the descriptor has now, darkens while hovered, and the dropdown's Title row says what the button says."
+
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/client-8.2 a world marked again after a rename or a change of the work session''s colour shows the new title and the new colour on its work session button, and the new title in the dropdown''s Title row; the button darkens while hovered'>
+	| aScripter aSpace aMarking anAppearance aDescriptor aButton |
+	aScripter := self markedWorld.
+	aSpace := aScripter space.
+	aMarking := aScripter element userData at: GtLWorldMarking worldElementKey.
+	anAppearance := GtLWorkSessionColorPalette default appearances second copy.
+	self assert: anAppearance buttonColor ~= aMarking buttonColor.
+	aDescriptor := GtLWorkSessionDescriptor
+			readFromDirectory: aMarking info directory.
+	aDescriptor
+		title: 'Parser fix';
+		appearance: anAppearance.
+	GtLCanonicalJson
+		write: aDescriptor asDictionary
+		toFile: aMarking info directory / GtLWorkSessionDescriptor fileName.
+	aMarking title: 'Parser fix' tint: anAppearance tint.
+	aMarking mark: aSpace.
+	aScripter pulse.
+	aButton := (aScripter element query // #gtlWorkSessionButton) anyOne.
+	self assert: aButton label asString equals: 'Parser fix'.
+	self assert: aButton background paint color equals: anAppearance buttonColor.
+	aScripter
+		mouseMoveOverStep: [ :aStep | 
+			aStep
+				label: 'Hover the work session button';
+				id: #gtlWorkSessionButton ].
+	self
+		assert: aButton background paint color
+		equals: anAppearance buttonColor darker.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open the work session button';
+				id: #gtlWorkSessionButton ].
+	aScripter pulseUntilReady.
+	self
+		assert: (aSpace root query // #gtlWorkSessionInfoTitle) anyOne text asString
+		equals: 'Parser fix'.
+	self
+		assert: (aSpace root query // #gtlWorkSessionInfoId) anyOne text asString
+		equals: 'fix-parser-k3x9'.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLAgentImagePackageExamples >> workSessionButtonTextReadsOnEveryMarkerColour [
+	"The button is the marker colour darkened until white text on it has a contrast of at least 4.5 to 1; a colour already dark enough stays as it is."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/client-8.2 the work session button of a world has the colour of the work session''s marker, darkened where needed so that its white text has a contrast of at least 4.5 to 1'>
+	| theColors |
+	theColors := GtLWorkSessionColorPalette default appearances
+			collect: [ :each | each buttonColor ].
+	self
+		assert: (theColors
+				allSatisfy: [ :each | (GtLWorkSessionAppearance contrastOfWhiteOn: each) >= 4.5 ]).
+	self
+		assert: (GtLWorkSessionAppearance colorForWhiteText: (Color fromHexString: '1F2937'))
+		equals: (Color fromHexString: '1F2937').
+	self
+		assert: (GtLWorkSessionAppearance contrastOfWhiteOn: (Color fromHexString: 'F08C24'))
+				< 4.5.
+	self
+		assert: (GtLWorkSessionAppearance contrastOfWhiteOn: GtLWorldMarking new buttonColor)
+				>= 4.5.
+	^ theColors
+]
+
 { #category : 'examples - resilience' }
 GtLAgentImagePackageExamples >> workSessionMcpServerListensOnTheLoopbackInterfaceOnly [
 	"The MCP server of an agent image evaluates any code: it takes connections from this machine only."
@@ -1112,27 +1262,22 @@ GtLAgentImagePackageExamples >> workSessionMcpServerListensOnTheLoopbackInterfac
 	^ anAddress
 ]
 
-{ #category : 'examples - worlds' }
-GtLAgentImagePackageExamples >> worldLabelOpensADropdownWithTheSessionAndItsActions [
+{ #category : 'examples' }
+GtLAgentImagePackageExamples >> worldButtonOpensADropdownWithTheSessionAndItsActions [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-8.2 the label on the top bar of an agent image''s world is a dropdown: it shows the title, id, folder, ports, workbench, agent and state the image knows from its startup, and the actions that make sense inside the agent image (session folder, copy id, services and startup)'>
-	| aMarking aScripter aSpace theIds |
-	aMarking := GtLWorldMarking new
-			info: (GtLAgentImageInfo agentImageStartup: self agentImageStartupReachesClientStep);
-			yourself.
-	aMarking title: 'Fix the parser' tint: (Color fromHexString: 'E8F0FE').
-	aScripter := BlScripter new.
-	aScripter element: (BlElement new size: 900 @ 500).
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/client-8.2 the work session button of an agent image''s world opens a dropdown: it shows the title, id, folder, ports, workbench, agent and state the image knows from its startup, and the actions that make sense inside the agent image (session folder, copy id, services and startup)'>
+	| aScripter aSpace theIds |
+	aScripter := self markedWorld.
 	aSpace := aScripter space.
-	aMarking mark: aSpace.
-	self assert: aSpace title equals: aMarking title.
-	aScripter pulse.
+	self
+		assert: aSpace title
+		equals: (aScripter element userData at: GtLWorldMarking worldElementKey) title.
 	aScripter
 		clickStep: [ :s | 
 			s
-				label: 'Open the session label';
-				onSpaceRoot;
-				id: #gtlWorkSessionLabel ].
+				label: 'Open the work session button';
+				id: #gtlWorkSessionButton ].
 	aScripter pulseUntilReady.
 	self
 		assert: (aSpace root query // #gtlWorkSessionInfoId) anyOne text asString
@@ -1170,16 +1315,19 @@ GtLAgentImagePackageExamples >> worldMarkingTitlesTheWindowWithTheTitleAndTheId 
 ]
 
 { #category : 'examples' }
-GtLAgentImagePackageExamples >> worldSavedWithAnOlderLabelIsMarkedWithTheNewOne [
+GtLAgentImagePackageExamples >> worldSavedWithAnOlderLabelShowsTheWorkSessionButtonInstead [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-8.2 agent-workbench/rule-27 a world saved by an earlier agent-image package keeps its old top-bar label (a plain BrLabel with the same id); marking it replaces that label with the session dropdown, once, instead of sending the old element the new API'>
-	| aMarking aScripter aSpace theLabels |
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/client-8.2 agent-workbench/rule-27 a world saved by an earlier agent-image package keeps the label that package put on its top bar (an element with the id gtlWorkSessionLabel); marking it removes that label and shows the work session button in the toolbar, once, however often it is marked'>
+	| aMarking aScripter aSpace |
 	aMarking := GtLWorldMarking new
 			info: (GtLAgentImageInfo agentImageStartup: self agentImageStartupReachesClientStep);
 			yourself.
 	aMarking title: 'Fix the parser' tint: (Color fromHexString: 'E8F0FE').
-	aScripter := BlScripter new.
-	aScripter element: (BlElement new size: 900 @ 500).
+	aScripter := BlScripter new
+			extent: 1300 @ 500;
+			element: GtLPlainWorldElement new;
+			yourself.
 	aSpace := aScripter space.
 	aSpace root
 		addChild: (BrLabel new
@@ -1189,8 +1337,7 @@ GtLAgentImagePackageExamples >> worldSavedWithAnOlderLabelIsMarkedWithTheNewOne 
 	aMarking mark: aSpace.
 	aMarking mark: aSpace.
 	aScripter pulse.
-	theLabels := (aSpace root query // #gtlWorkSessionLabel) all.
-	self assert: theLabels size equals: 1.
-	self assert: (theLabels first isKindOf: BrButton).
+	self assert: (aSpace root query // #gtlWorkSessionLabel) isEmpty.
+	self assert: (aSpace root query // #gtlWorkSessionButton) all size equals: 1.
 	^ aScripter
 ]

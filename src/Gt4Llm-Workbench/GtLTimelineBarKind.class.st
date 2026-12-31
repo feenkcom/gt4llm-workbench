@@ -17,13 +17,14 @@ Class {
 	#tag : 'Agent'
 }
 
-{ #category : 'accessing' }
+{ #category : 'kinds' }
 GtLTimelineBarKind class >> all [
 	"The kinds in the order a track draws them, a later kind over an earlier one (a failed tool call stays visible over the tool calls); the legend lists them in this order."
 
 	^ {self conversation.
 		self run.
 		self turn.
+		self triggeredTurn.
 		self tool.
 		self failedTool.
 		self subagent}
@@ -40,6 +41,8 @@ GtLTimelineBarKind class >> conversation [
 
 { #category : 'kinds' }
 GtLTimelineBarKind class >> failedTool [
+	"A call that failed, or that the user rejected or interrupted."
+
 	^ self
 		key: #failedTool
 		name: 'failed tool call'
@@ -83,6 +86,17 @@ GtLTimelineBarKind class >> tool [
 		name: 'tool call'
 		color: (Color blue alpha: 0.7)
 		isThin: true
+]
+
+{ #category : 'kinds' }
+GtLTimelineBarKind class >> triggeredTurn [
+	"A turn a background task's notification started, in the turns lane: another colour than a turn the user's prompt started, as it often follows that turn at once."
+
+	^ self
+		key: #triggeredTurn
+		name: 'turn a background task started'
+		color: (Color orange alpha: 0.35)
+		isThin: false
 ]
 
 { #category : 'kinds' }

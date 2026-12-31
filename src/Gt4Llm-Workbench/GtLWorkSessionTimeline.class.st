@@ -1,7 +1,7 @@
 "
 I am what happened in a work session over time, as rows of bars: each conversation, its runs, its turns and tool calls, and its subagents.
 
-{{gtMethod:GtLWorkSessionTimeline class>>#of:}} builds me once from the work session's conversations, their runs and their activity, including the turn the agent is working on before its transcript shows it. I do not follow later changes. The work session's Timeline view ({{gtClass:GtLTimelineElement}}) builds me again when what my rows show changes.
+{{gtMethod:GtLWorkSessionTimeline class>>#of:}} builds me once from the work session's conversations, their runs and the turns of their chats ({{gtMethod:GtLWorkSession>>#turnsOf:}}), including the turn the agent is working on before its transcript shows it. I do not follow later changes. The work session's Timeline view ({{gtClass:GtLTimelineElement}}) builds me again when what my rows show changes.
 
 Each row is a {{gtClass:GtLTimelineLane}} of {{gtClass:GtLTimelineBar}}s. To draw a row on a track of a given width, I group its bars into spans ({{gtMethod:GtLWorkSessionTimeline>>#spansOf:width:}}, {{gtClass:GtLTimelineSpan}}). Bars of one kind that overlap there are drawn as one, so a row of thousands of tool calls stays cheap to draw.
 "
@@ -56,9 +56,20 @@ GtLWorkSessionTimeline class >> tickSteps [
 		7 days}
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionTimeline class >> titleOf: aTurn [
+	"What a turn's bar says of it: its prompt as the Chat shows it, else what started it: a background task's notification, or what came before the first prompt."
+
+	aTurn shownPromptText ifNotEmpty: [ :aText | ^ aText ].
+	aTurn trigger ifNotNil: [ ^ '(a background task finished)' ].
+	^ aTurn isBeforeFirstPrompt
+		ifTrue: [ '(before the first prompt)' ]
+		ifFalse: [ '(the prompt''s text is not known)' ]
+]
+
 { #category : 'building' }
 GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number: anInteger [
-	"theTurns are aConversation's turns, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:). The tool calls lane is there only when a turn called a tool other than a subagent."
+	"theTurns are aConversation's turns, those of its chat, with the one the agent works on before its transcript shows it (GtLWorkSession>>#turnsOf:): a turn a background task's notification started is a turn of its own. The tool calls lane is there only when a turn called a tool that starts no sub-agent."
 
 	| aLabel aTurnsLane aToolsLane theToolCalls |
 	aLabel := 'Conversation ' , anInteger printString
@@ -69,8 +80,8 @@ GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number:
 		object: aConversation)
 		addBar: (GtLTimelineBar
 				label: aLabel
-				start: (self startOf: aConversation)
-				end: (self endOf: aConversation)
+				start: (self startOf: aConversation turns: theTurns)
+				end: (self endOf: aConversation turns: theTurns)
 				object: aConversation
 				kind: GtLTimelineBarKind conversation).
 	aConversation runs do: [ :each | self addRun: each ].
@@ -80,7 +91,7 @@ GtLWorkSessionTimeline >> addConversation: aConversation turns: theTurns number:
 			depth: 1
 			object: theTurns asArray.
 	theToolCalls := theTurns
-			flatCollect: [ :each | each toolCalls reject: [ :aCall | aCall isSubagent ] ].
+			flatCollect: [ :each | each toolCalls reject: [ :aCall | aCall startsSubagent ] ].
 	aToolsLane := theToolCalls
 			ifEmpty: [ nil ]
 			ifNotEmpty: [ self
@@ -129,44 +140,51 @@ GtLWorkSessionTimeline >> addRun: aRun [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addSubagent: aToolCall [
-	| aLabel |
-	aLabel := 'subagent: ' , aToolCall summary.
-	(self
-		addLane: aLabel
-		depth: 2
-		object: aToolCall)
-		addBar: (GtLTimelineBar
-				label: aLabel
-				start: aToolCall startedAt
-				end: aToolCall endedAt
-				object: aToolCall
-				kind: GtLTimelineBarKind subagent)
+	"One lane per sub-agent the call started, named by its task (GtLSessionChatToolCall>>#subagentTasks): an Agent or Task call's one, each agent of a Workflow call, over the call's time."
+
+	aToolCall subagentTasks
+		do: [ :aTask | 
+			| aLabel |
+			aLabel := 'subagent: ' , aTask.
+			(self
+				addLane: aLabel
+				depth: 2
+				object: aToolCall)
+				addBar: (GtLTimelineBar
+						label: aLabel
+						start: aToolCall time
+						end: aToolCall endTime
+						object: aToolCall
+						kind: GtLTimelineBarKind subagent) ]
 ]
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> addTurn: aTurn number: anInteger onto: aTurnsLane tools: aToolsLane [
-	"The bar of the turn the agent works on runs on to now (no end). Turn and tool call labels are computed when shown: a prompt's preview costs."
+	"The bar of the turn the agent works on runs on to now (no end); a turn a background task's notification started has a kind of its own, so that it does not look like a part of the turn before it. A call that failed, that the user rejected or interrupted is drawn as failed, as the Chat colours it. Turn and tool call labels are computed when shown: a prompt's preview costs."
 
 	aTurnsLane
 		addBar: (GtLTimelineBar
 				labelComputedBy: [ 'Turn ' , anInteger printString , ': '
-						, (GtLAgentAnswer previewOf: aTurn promptTitle size: 80) ]
-				start: aTurn promptTime
+						, (GtLAgentAnswer previewOf: (self class titleOf: aTurn) size: 80) ]
+				start: aTurn time
 				end: (aTurn == workingTurn ifTrue: [ nil ] ifFalse: [ aTurn lastTime ])
 				object: aTurn
-				kind: GtLTimelineBarKind turn).
-	(aTurn toolCalls reject: [ :each | each isSubagent ])
+				kind: (aTurn trigger
+						ifNil: [ GtLTimelineBarKind turn ]
+						ifNotNil: [ GtLTimelineBarKind triggeredTurn ])).
+	(aTurn toolCalls reject: [ :each | each startsSubagent ])
 		do: [ :each | 
 			aToolsLane
 				addBar: (GtLTimelineBar
 						labelComputedBy: [ each printString ]
-						start: each startedAt
-						end: each endedAt
+						start: each time
+						end: each endTime
 						object: each
-						kind: (each isFailed
+						kind: ((each isError or: [ each isRejected or: [ each isInterrupted ] ])
 								ifTrue: [ GtLTimelineBarKind failedTool ]
 								ifFalse: [ GtLTimelineBarKind tool ])) ].
-	aTurn subagentCalls do: [ :each | self addSubagent: each ]
+	(aTurn toolCalls select: [ :each | each startsSubagent ])
+		do: [ :each | self addSubagent: each ]
 ]
 
 { #category : 'building' }
@@ -196,7 +214,7 @@ GtLWorkSessionTimeline >> end [
 ]
 
 { #category : 'building' }
-GtLWorkSessionTimeline >> endOf: aConversation [
+GtLWorkSessionTimeline >> endOf: aConversation turns: theTurns [
 	"Nil while a run of it has not ended: the bar lasts to the timeline's end."
 
 	| theTimes |
@@ -204,7 +222,7 @@ GtLWorkSessionTimeline >> endOf: aConversation [
 		anySatisfy: [ :each | each startedAt notNil and: [ each endedAt isNil ] ])
 		ifTrue: [ ^ nil ].
 	theTimes := (aConversation runs collect: [ :each | each endedAt ])
-			, (aConversation activity turns collect: [ :each | each lastTime ])
+			, (theTurns collect: [ :each | each lastTime ])
 			reject: [ :each | each isNil ].
 	^ theTimes ifEmpty: [ nil ] ifNotEmpty: [ theTimes max ]
 ]
@@ -268,16 +286,18 @@ GtLWorkSessionTimeline >> printOn: aStream [
 
 { #category : 'building' }
 GtLWorkSessionTimeline >> setWorkSession: aWorkSession [
-	"Each conversation is read under its transcript's lock, as the monitor appends to its activity."
+	"Each conversation's turns are those of its chat (GtLWorkSession>>#turnsOf:), read with their calls and times under its lock (GtLWorkSession>>#turnsOf:do:)."
 
 	lanes := OrderedCollection new.
-	workingTurn := aWorkSession chat workingTurn.
+	workingTurn := aWorkSession workingTurn.
 	aWorkSession agent conversations
 		withIndexDo: [ :each :anIndex | 
-			each transcript
-				critical: [ self
+			aWorkSession
+				turnsOf: each
+				do: [ :theTurns | 
+					self
 						addConversation: each
-						turns: (aWorkSession turnsOf: each)
+						turns: theTurns
 						number: anIndex ] ].
 	self computeSpan
 ]
@@ -339,11 +359,10 @@ GtLWorkSessionTimeline >> start [
 ]
 
 { #category : 'building' }
-GtLWorkSessionTimeline >> startOf: aConversation [
+GtLWorkSessionTimeline >> startOf: aConversation turns: theTurns [
 	| theTimes |
 	theTimes := (aConversation runs collect: [ :each | each startedAt ])
-			, (aConversation activity turns collect: [ :each | each promptTime ])
-			reject: [ :each | each isNil ].
+			, (theTurns collect: [ :each | each time ]) reject: [ :each | each isNil ].
 	^ theTimes ifEmpty: [ nil ] ifNotEmpty: [ theTimes min ]
 ]
 

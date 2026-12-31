@@ -10,8 +10,6 @@ The operations ({{gtClass:GtLWorkSessionOperation}}) and the submissions that ke
 - operations and probes run below the MCP server and the UI ({{gtMethod:GtLWorkbenchOperationExamples>>#backgroundWorkRunsBelowMcpAndUi}})
 - the Failure view leads with the failed step and a readable stack, a failing end action is shown on the operation, and the failure context is kept only while the submissions keep the operation ({{gtMethod:GtLWorkbenchOperationExamples>>#failingEndActionIsShownOnTheOperation}})
 - code checks over the workbench packages: every terminate of a process goes through the guard {{gtMethod:GtLProcessTerminator class>>#terminate:}} ({{gtMethod:GtLWorkbenchOperationExamples>>#everyTerminateOfAProcessGoesThroughTheGuard}}), no code branches on the kind of file system ({{gtMethod:GtLWorkbenchOperationExamples>>#noBranchOnTheKindOfFileSystem}}), and every undo of the production code is of a listed class with a check of its own ({{gtMethod:GtLWorkbenchOperationExamples>>#everyProductionUndoIsOfAListedClassWithACheckOfItsOwn}})
-
-[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkbenchOperationExamples',

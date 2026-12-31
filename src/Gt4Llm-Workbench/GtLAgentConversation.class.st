@@ -19,7 +19,8 @@ Class {
 		'identityMode',
 		'runs',
 		'origin',
-		'transcript'
+		'transcript',
+		'keptAnswerText'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -65,9 +66,28 @@ GtLAgentConversation >> answerReportedBy: aRun [
 
 { #category : 'gt-extensions' }
 GtLAgentConversation >> answerText [
-	"The text of my last answer (lastAnswer), or an empty text."
+	"The text of my last answer (lastAnswer), or an empty text. The Conversations view asks it of every conversation at each refresh: while my chat is gone (an earlier conversation's chat is held weakly) and nothing my answer depends on changed since it was last found (answerTextSignature), it is the text found then, so that my file is not read again for it."
 
-	^ self lastAnswer ifNil: [ '' ] ifNotNil: [ :anAnswer | anAnswer text ]
+	| aSignature aText |
+	aSignature := self answerTextSignature.
+	(self liveChat isNil
+		and: [ keptAnswerText notNil and: [ keptAnswerText key = aSignature ] ])
+		ifTrue: [ ^ keptAnswerText value ].
+	aText := self lastAnswer ifNil: [ '' ] ifNotNil: [ :anAnswer | anAnswer text ].
+	self liveChat ifNotNil: [ keptAnswerText := aSignature -> aText ].
+	^ aText
+]
+
+{ #category : 'gt-extensions' }
+GtLAgentConversation >> answerTextSignature [
+	"What my last answer depends on besides my chat: how far my transcript read its file, and my runs with what the latest one reported (GtLAgentRun>>#eventAnswer) and its end."
+
+	| aRun |
+	aRun := self latestStartedRun.
+	^ {transcript ifNotNil: [ :aTranscript | aTranscript readerOffset ].
+		runs size.
+		aRun ifNotNil: [ :each | each eventAnswer ].
+		aRun ifNotNil: [ :each | each endedAt ]}
 ]
 
 { #category : 'converting' }
@@ -108,6 +128,13 @@ GtLAgentConversation >> captureId: anId transcriptFile: aFileOrNil [
 	aFileOrNil ifNotNil: [ self transcriptFile: aFileOrNil ]
 ]
 
+{ #category : 'accessing' }
+GtLAgentConversation >> chat [
+	"The chat of my transcript (gt4llm's GtLSessionChat), read by the Chat, the condensed chat, the Timeline, the Last answer, the summaries and the workbench MCP tools: kept while I am my work session's current conversation, else made when a view asks and held weakly (GtLTranscript>>#chat). Never asked for under my transcript's lock: making it takes the transcript's reading mutex first."
+
+	^ transcript chat
+]
+
 { #category : 'launching' }
 GtLAgentConversation >> continueRun: aRun after: aStartEvent [
 	"aRun of another conversation goes on in me after the agent started me (aStartEvent): my run of its launch when the agent comes back to me, else a continuation of it. Answers the run that goes on."
@@ -136,15 +163,22 @@ GtLAgentConversation >> currentRun [
 
 { #category : 'testing' }
 GtLAgentConversation >> endReasonOf: aTurn [
-	"Why the agent ended aTurn, or nil while it has not: a later turn follows it in the transcript, the transcript says that it ended (Claude Code's turn_duration, Codex's task_complete), or one of my runs reports its end (GtLAgentRun>>#endReportOf:: a Stop hook, an ACP end of turn). A turn the user interrupted, or that the transcript does not show yet, has not ended."
+	"Why the agent ended aTurn, a turn of my chat, or nil while it has not: a later turn of the agent follows it in the file, the file says that it ended (Claude Code's turn_duration, Codex's task_complete), the run's next prompt follows it before the file shows that prompt (GtLSessionChatRun>>#pendingTurnIn:), or one of my runs reports its end (GtLAgentRun>>#endReportOf:: a Stop hook, an ACP end of turn). A local command (a slash or bash-mode command the agent does not see) is no turn of the agent: it ends none and is ended by none. A turn the user interrupted (isInterrupted:), or that the file does not show yet, has not ended. The one rule of the end of a turn: the Chat's states (GtLWorkSessionChatRun>>#stateOfLastFileTurn:) and the Last answer (lastAnswer) both ask it."
 
 	| theTurns anIndex |
-	theTurns := self activity turns.
-	anIndex := theTurns identityIndexOf: aTurn.
+	aTurn isLocalCommand ifTrue: [ ^ nil ].
+	(self isInterrupted: aTurn) ifTrue: [ ^ nil ].
+	theTurns := aTurn chat turns.
+	anIndex := (aTurn index notNil
+			and: [ (theTurns at: aTurn index ifAbsent: [ nil ]) == aTurn ])
+			ifTrue: [ aTurn index ]
+			ifFalse: [ theTurns identityIndexOf: aTurn ].
 	anIndex = 0 ifTrue: [ ^ nil ].
-	aTurn isInterrupted ifTrue: [ ^ nil ].
-	anIndex < theTurns size ifTrue: [ ^ 'ended by the next turn' ].
-	aTurn isEndedInTranscript ifTrue: [ ^ 'ended in the transcript' ].
+	(anIndex + 1 to: theTurns size)
+		do: [ :i | (theTurns at: i) isLocalCommand ifFalse: [ ^ 'ended by the next turn' ] ].
+	aTurn turnEnd ifNotNil: [ ^ 'ended in the transcript' ].
+	(aTurn chat run ifNotNil: [ :aRun | aRun pendingTurnIn: aTurn chat ])
+		ifNotNil: [ ^ 'ended by the next prompt, which the transcript does not show yet' ].
 	runs
 		do: [ :each | (each endReportOf: aTurn) ifNotNil: [ :aReason | ^ aReason ] ].
 	^ nil
@@ -252,24 +286,26 @@ GtLAgentConversation >> gtTurnsFor: aView [
 	^ aView columnedList
 		title: 'Turns';
 		priority: 12;
-		question: 'Which turns does the transcript show, and did the agent end each, and why (endReasonOf:)?';
+		question: 'Which turns does the chat of the transcript show, and did the agent end each, and why (endReasonOf:)?';
 		items: [ self turns ];
 		column: '#'
-			text: [ :each | transcript critical: [ self activity turns identityIndexOf: each ] ]
+			text: [ :each | each index ]
 			width: 35;
 		column: 'Prompt'
-			text: [ :each | GtLAgentAnswer firstLineOf: each promptTitle ]
+			text: [ :each | GtLAgentAnswer firstLineOf: each shownPromptText ]
 			width: 180;
-		column: 'Texts'
-			text: [ :each | each texts size ]
-			width: 45;
+		column: 'Answers'
+			text: [ :each | each shownAnswers size ]
+			width: 60;
 		column: 'Tool calls'
 			text: [ :each | each toolCalls size ]
 			width: 65;
 		column: 'Ended'
 			text: [ :each | 
-				(transcript critical: [ self endReasonOf: each ])
-					ifNil: [ (each isInterrupted ifTrue: [ 'no: interrupted' ] ifFalse: [ 'not yet' ])
+				(each chat critical: [ self endReasonOf: each ])
+					ifNil: [ ((self isInterrupted: each)
+							ifTrue: [ 'no: interrupted' ]
+							ifFalse: [ each isLocalCommand ifTrue: [ 'a local command' ] ifFalse: [ 'not yet' ] ])
 							asRopedText foreground: GtLTextStyles hintColor ] ];
 		send: [ :each | each ]
 ]
@@ -320,6 +356,14 @@ GtLAgentConversation >> isAwaitingImport [
 	^ origin notNil and: [ origin isResolved and: [ origin isBroughtIn not ] ]
 ]
 
+{ #category : 'testing' }
+GtLAgentConversation >> isInterrupted: aTurn [
+	"Whether the user interrupted aTurn, a turn of my chat: its file says so (an interrupt record, an aborted turn), or one of my runs noted the cancel of its prompt (an ACP session's transcript does not say it: GtLAgentRun>>#hasCancelled:)."
+
+	aTurn isInterrupted ifTrue: [ ^ true ].
+	^ runs anySatisfy: [ :each | each hasCancelled: aTurn ]
+]
+
 { #category : 'merging' }
 GtLAgentConversation >> isPersistedAs: aDictionary [
 	"The same conversation: its id, or, before the id was captured or after another writer replaced it, one of its runs. After /clear two conversations share a run: GtLWorkSessionAgent>>#conversationPersistedAs:among: and #dictionaryIn:persisting: look for the id first."
@@ -333,26 +377,37 @@ GtLAgentConversation >> isPersistedAs: aDictionary [
 ]
 
 { #category : 'accessing' }
-GtLAgentConversation >> lastAnswer [
-	"The last answer: the text of the last turn the agent ended (hasEnded:), with its Markdown and its turn; the latest run's own answer comes first when it is newer (GtLAgentRun>>#answersAfter:), before the transcript shows it, and while a workbench image that read me back reads my transcript up to its end (GtLTranscript>>#isCatchingUp). The texts of a turn the agent has not ended are not an answer."
+GtLAgentConversation >> lastAgentTurnIn: aChat [
+	"The last turn of aChat on the latest branch of its file that the agent worked on: not a local command; nil when there is none."
 
-	| aTurn aRun |
+	aChat turns
+		reverseDo: [ :each | (each isLocalCommand not and: [ each isOnLatestBranch ]) ifTrue: [ ^ each ] ].
+	^ nil
+]
+
+{ #category : 'accessing' }
+GtLAgentConversation >> lastAnswer [
+	"The last answer: the answers on the latest branch of the last turn of my chat that the agent ended (hasEnded:), together, with their Markdown and their turn; a retried answer is not one of them, as the chat shows. The latest run's own answer comes first when it is newer (GtLAgentRun>>#answersAfter:), before the file shows it, and while a workbench image that read me back reads my transcript up to its end (GtLTranscript>>#isCatchingUp). The texts of a turn the agent has not ended are not an answer."
+
+	| aTurn aRun aChat |
 	aRun := self latestStartedRun.
 	(transcript notNil
 		and: [ transcript isCatchingUp
 				and: [ aRun notNil and: [ aRun eventAnswer isEmptyOrNil not ] ] ])
 		ifTrue: [ ^ self answerReportedBy: aRun ].
-	aTurn := self activity turns reversed
-			detect: [ :each | each hasText and: [ self hasEnded: each ] ]
-			ifNone: [ nil ].
-	(aRun notNil and: [ aRun answersAfter: aTurn ])
-		ifTrue: [ ^ self answerReportedBy: aRun ].
-	^ aTurn
-		ifNotNil: [ GtLAgentAnswer
-				text: aTurn answer
-				time: aTurn lastTime
-				turn: aTurn
-				conversation: self ]
+	aChat := self chat.
+	^ aChat
+		critical: [ aTurn := aChat turns reversed
+					detect: [ :each | each shownAnswers notEmpty and: [ self hasEnded: each ] ]
+					ifNone: [ nil ].
+			(aRun notNil and: [ aRun answersAfter: aTurn ])
+				ifTrue: [ self answerReportedBy: aRun ]
+				ifFalse: [ aTurn
+						ifNotNil: [ GtLAgentAnswer
+								text: aTurn shownAnswerText
+								time: aTurn lastTime
+								turn: aTurn
+								conversation: self ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -379,6 +434,13 @@ GtLAgentConversation >> latestStartTime [
 { #category : 'accessing' }
 GtLAgentConversation >> latestStartedRun [
 	^ runs reversed detect: [ :each | each isStarted ] ifNone: [ nil ]
+]
+
+{ #category : 'accessing' }
+GtLAgentConversation >> liveChat [
+	"The chat my transcript grows, or nil when none is made or the one of an earlier conversation is gone: what the monitor's rules read, as they never make a chat (GtLTranscript>>#liveChat)."
+
+	^ transcript liveChat
 ]
 
 { #category : 'printing' }
@@ -425,6 +487,14 @@ GtLAgentConversation >> mergeRunsFrom: theDiskRuns base: theBaseRuns [
 ]
 
 { #category : 'accessing' }
+GtLAgentConversation >> noteCancelsKeptIn: aChat [
+	"My chat was made (GtLTranscript>>#announceChatMade): each of my runs notes the cancel it kept while the chat was not made (GtLAgentRun>>#notePendingCancelIn:chat:)."
+
+	aChat
+		critical: [ runs do: [ :each | each notePendingCancelIn: self chat: aChat ] ]
+]
+
+{ #category : 'accessing' }
 GtLAgentConversation >> origin [
 	"Where the conversation came from when a work session continues one of an agent's own store (a GtLConversationToContinue), else nil."
 
@@ -451,7 +521,7 @@ GtLAgentConversation >> outcomeText [
 
 { #category : 'printing' }
 GtLAgentConversation >> printOn: aStream [
-	"A conversation shown from its transcript alone (GtLTranscriptOnlyChatSource) has no id and no run, and never gets them: it prints as its transcript file."
+	"A conversation shown from its transcript alone has no id and no run, and never gets them: it prints as its transcript file."
 
 	(conversationId isNil and: [ runs isEmpty and: [ self transcriptFile notNil ] ])
 		ifTrue: [ ^ aStream
@@ -579,9 +649,11 @@ GtLAgentConversation >> treeChildren [
 
 { #category : 'accessing' }
 GtLAgentConversation >> turns [
-	"My turns as my transcript shows them, read under its lock (GtLTranscript>>#critical:)."
+	"My turns as the chat of my transcript shows them, without the turn of a prompt it does not show yet, read under its lock."
 
-	^ transcript critical: [ self activity turns asArray ]
+	| aChat |
+	aChat := self chat.
+	^ aChat critical: [ aChat turns asArray ]
 ]
 
 { #category : 'converting' }

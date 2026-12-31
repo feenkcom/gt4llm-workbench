@@ -10,8 +10,6 @@ The image actions of Gt4Llm-Operations-Images ({{gtClass:GtLImageAction}}) act o
 - a host that has not built an action's intent (Windows) refuses the plan shown, and a refused Create adds no row ({{gtMethod:GtLImageActionExamples>>#windowsRefusesTheImageActionsInThePreview}})
 - the copy, the release, the local build and a block source are fragments of typed actions, with the copy's hooks first ({{gtMethod:GtLImageActionExamples>>#theCopyIsAPlanFragmentWithItsHooksFirst}})
 - one planner helper reads the lifecycle hooks, and a typed planner plugs into its kind ({{gtMethod:GtLImageActionExamples>>#aTypedPlannerPlugsIntoItsKind}})
-
-[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLImageActionExamples',

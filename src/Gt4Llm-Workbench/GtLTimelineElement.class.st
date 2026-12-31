@@ -78,15 +78,15 @@ GtLTimelineElement >> newTick: aFractionAndText [
 
 { #category : 'accessing' }
 GtLTimelineElement >> signatureOf: aWorkSession [
-	"What the lanes show: per conversation its runs and how they ended, its turns, and the last turn's time, its tool calls and whether the agent works on it (its bar lasts until now). Each conversation is read under its transcript's lock, as the monitor appends to it."
+	"What the lanes show: per conversation its runs and how they ended, its turns, and the last turn's time, its tool calls and whether the agent works on it (its bar lasts until now). Each conversation's chat is read under its lock, as the monitor grows it (GtLWorkSession>>#turnsOf:do:)."
 
 	| aWorkingTurn |
-	aWorkingTurn := aWorkSession chat workingTurn.
+	aWorkingTurn := aWorkSession workingTurn.
 	^ aWorkSession agent conversations asArray
 		collect: [ :each | 
-			each transcript
-				critical: [ | theTurns |
-					theTurns := aWorkSession turnsOf: each.
+			aWorkSession
+				turnsOf: each
+				do: [ :theTurns | 
 					{each runs size.
 						(each runs collect: [ :aRun | aRun outcomeText ]) asArray.
 						theTurns size.
@@ -94,7 +94,7 @@ GtLTimelineElement >> signatureOf: aWorkSession [
 							ifEmpty: [ nil ]
 							ifNotEmpty: [ {theTurns last lastTime.
 									theTurns last toolCalls size.
-									theTurns last toolCalls count: [ :aCall | aCall hasResult ].
+									theTurns last toolCalls count: [ :aCall | aCall endTime notNil ].
 									theTurns last == aWorkingTurn} ]} ] ]
 ]
 

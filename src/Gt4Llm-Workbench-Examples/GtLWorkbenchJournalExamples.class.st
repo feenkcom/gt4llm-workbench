@@ -254,16 +254,17 @@ GtLWorkbenchJournalExamples >> aRefusedOperationIsJournaled [
 	| aWorkSession anOperation aScanned aRestored aLine |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	anOperation := GtLOperationRequester
-			value: 'toolbar'
+			value: 'header'
 			during: [ aWorkSession stopImage ].
 	self assert: anOperation isRefused.
 	aLine := aWorkSession journal lines last.
 	self assert: (aLine at: 'event') equals: 'refused'.
-	self assert: ((aLine at: 'data') at: 'requester') equals: 'toolbar'.
+	self assert: ((aLine at: 'data') at: 'requester') equals: 'header'.
 	aScanned := self restartedWorkbenchImageOf: aWorkSession.
-	aRestored := aScanned operations detect: [ :each | each plan id = anOperation id ].
+	aRestored := aScanned operations
+			detect: [ :each | each plan id = anOperation id ].
 	self assert: aRestored isRefused.
-	self assert: aRestored requestedBy equals: 'toolbar'.
+	self assert: aRestored requestedBy equals: 'header'.
 	self assert: aRestored summary equals: anOperation summary.
 	^ aRestored
 ]
@@ -377,18 +378,16 @@ GtLWorkbenchJournalExamples >> anOperationCutByAQuitIsInterrupted [
 { #category : 'examples' }
 GtLWorkbenchJournalExamples >> anOperationKeepsWhoAskedForIt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-9.2 the journal says who asked for an operation: the toolbar, an MCP tool, the API'>
+	<gtLRequirement: 'agent-workbench/rule-13 agent-workbench/client-9.2 the journal says who asked for an operation: a header button, an MCP tool, the API'>
 	| aWorkSession anOperation aLine |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	anOperation := GtLOperationRequester
-			value: 'toolbar'
+			value: 'header'
 			during: [ aWorkSession stopAgent ].
-	self assert: anOperation requestedBy equals: 'toolbar'.
+	self assert: anOperation requestedBy equals: 'header'.
 	aLine := aWorkSession journal lines
-			detect: [ :each | 
-				(each at: 'operation') = anOperation id
-					and: [ (each at: 'event') = 'started' ] ].
-	self assert: ((aLine at: 'data') at: 'requester') equals: 'toolbar'.
+			detect: [ :each | (each at: 'operation') = anOperation id and: [ (each at: 'event') = 'started' ] ].
+	self assert: ((aLine at: 'data') at: 'requester') equals: 'header'.
 	self
 		assert: (aWorkSession operations detect: [ :each | each kindKey = #create ]) requestedBy
 		equals: 'API'.

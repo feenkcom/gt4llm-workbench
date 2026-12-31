@@ -1,7 +1,13 @@
 "
 I am one kind of operation a work session or the workbench can be asked for, such as Stop image or Delete: an entry of the workbench's registry.
 
-A kind says what can be asked and when; it does not run anything. I hold my key and label, my gate (the states of a work session that allow me and the conditions I need besides them, {{gtClass:GtLOperationCondition}}), and the typed planner that plans my operations from their facts ({{gtMethod:GtLOperationKind>>#planner:}}). My flags say how the UI and the rules treat me: a toolbar or a lifecycle action, starts or replaces the image, destructive, shows its plan before it runs, offered by no menu ({{gtMethod:GtLOperationKind>>#beWithoutMenuItem}}: Rename, which only a script asks for, and the held processes, which the Processes view offers with its buttons), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
+A kind says what can be asked and when; it does not run anything. I hold my key, my label and my description, my gate (the states of a work session that allow me and the conditions I need besides them, {{gtClass:GtLOperationCondition}}), and the typed planner that plans my operations from their facts ({{gtMethod:GtLOperationKind>>#planner:}}).
+
+- My label is the one every menu, header button, preview and Help shows; my description ({{gtMethod:GtLOperationKind>>#description:}}) says in two or three sentences what I do, for the previews, Help, the Plan view of my operations and my MCP tool.
+- My menu group ({{gtMethod:GtLOperationKind>>#menuGroup:}}), such as Start, Stop or Agent, places my item: the group decides whether I am in the Lifecycle or the Actions menu ({{gtMethod:GtLWorkSessionMenuItem class>>#menuGroups}}).
+- A header action ({{gtMethod:GtLOperationKind>>#beHeaderAction}}) also has a button in the header of the work session tool, the same item as in my menu.
+
+My other flags say how the UI and the rules treat me: starts or replaces the image, destructive, shows its plan before it runs, offered by no menu ({{gtMethod:GtLOperationKind>>#beWithoutMenuItem}}: Rename, which only a script asks for, and the held processes, which the Processes view offers with its buttons), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
 
 Each built-in kind is a class-side method marked with the pragma {{gtPragma:gtLWorkbenchOperationKind:}}, as {{gtMethod:GtLOperationKind class>>#stopImage}}; a client package adds a kind the same way, as an extension method with a planner of its own, and {{gtClass:GtLOperationRegistry}} finds it. {{gtMethod:GtLOperationKind>>#refusalReasonIn:}} answers why a work session's status refuses me now, or nil; the menus, the Gates view and the submissions all ask it.
 "
@@ -11,14 +17,15 @@ Class {
 	#instVars : [
 		'key',
 		'label',
+		'description',
+		'menuGroup',
 		'stateKeys',
 		'conditions',
 		'defaultArguments',
 		'userAction',
-		'isToolbarAction',
+		'isHeaderAction',
 		'startsImage',
 		'isDestructive',
-		'isLifecycleAction',
 		'showsItsPlan',
 		'journalsInParent',
 		'plannerClass',
@@ -40,6 +47,8 @@ GtLOperationKind class >> answerAgent [
 		key: #answerAgent
 		label: 'Answer the agent'
 		states: #(#running #adopted))
+		description: 'Answers a permission request the agent waits on. Its page lists the pending requests with their options, and the agent gets the one you choose.';
+		menuGroup: #Agent;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsPendingRequest;
 		defaultArguments: [ :aWorkSession | nil ];
@@ -57,11 +66,11 @@ GtLOperationKind class >> changeCodePolicy [
 		key: #changeCodePolicy
 		label: 'Change agent image code'
 		states: #(#stopped #incomplete))
+		description: 'Chooses the rule by which the agent image takes the workbench code at its next start. Its page lists each rule with what it would do now; nothing changes in the image until it starts.';
+		menuGroup: #Installation;
 		defaultArguments: [ :aWorkSession | nil ];
 		planner: GtLChangeCodePolicyPlanner;
 		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLCodePolicyPage workSession: aWorkSession) ];
-		beToolbarAction;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -74,6 +83,7 @@ GtLOperationKind class >> changeSetting [
 		key: #changeSetting
 		label: 'Change a setting'
 		states: #())
+		description: 'Changes one setting of the workbench to a new value, written into its settings.json. A value the setting refuses is refused with the reason.';
 		planner: GtLChangeSettingPlanner;
 		beOnTheWorkbench;
 		yourself
@@ -86,6 +96,8 @@ GtLOperationKind class >> closeWorlds [
 		key: #closeWorlds
 		label: 'Close all worlds'
 		states: #(#running #adopted))
+		description: 'Closes every GT window of the running image. The image keeps running headless, with its services up.';
+		menuGroup: #Worlds;
 		needs: GtLOperationCondition needsWindowedVm;
 		planner: GtLCloseWorldsPlanner;
 		yourself
@@ -98,6 +110,8 @@ GtLOperationKind class >> continueConversation [
 		key: #continueConversation
 		label: 'Continue the conversation'
 		states: #(#running #adopted))
+		description: 'Continues the current conversation in the running image: in the live run when it waits for you, else in a new run of the agent. The Chat''s composer sends a prompt with it; from a menu the prompt is empty.';
+		menuGroup: #Agent;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
@@ -112,6 +126,7 @@ GtLOperationKind class >> create [
 		key: #create
 		label: 'Create'
 		states: #())
+		description: 'Makes a new work session from a request: its folder, its installation, the start of its image and the first launch of its agent. The New session form asks for it.';
 		planner: GtLCreatePlanner;
 		beImageStart;
 		beJournalingInParent;
@@ -125,13 +140,15 @@ GtLOperationKind class >> debugStartup [
 		key: #debugStartup
 		label: 'Debug startup'
 		states: #(#startupFailed))
+		description: 'Shows which startup step of the image failed, with its message and stack. It changes nothing.';
+		menuGroup: #Problems;
 		planner: GtLDebugStartupPlanner;
 		userAction: [ :aWorkSession :anElement | 
 			| anOperation |
 			anOperation := aWorkSession submitOperation: #debugStartup.
 			anElement phlow spawnObject: aWorkSession startupFailure.
 			anOperation ];
-		beToolbarAction;
+		beHeaderAction;
 		yourself
 ]
 
@@ -142,9 +159,9 @@ GtLOperationKind class >> delete [
 		key: #delete
 		label: 'Delete'
 		states: #(#stopped #incomplete #descriptorProblem))
+		description: 'Moves the session folder to the trash and takes the work session off the list. Work that exists nowhere else, such as uncommitted git work in its repositories or the image''s own changes, is shown in the plan, and you confirm it.';
+		menuGroup: #Removal;
 		planner: GtLDeletePlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beShowingItsPlan;
 		beDestructive;
 		beJournalingInParent;
@@ -158,8 +175,9 @@ GtLOperationKind class >> deleteUnused [
 	<gtLWorkbenchOperationKind: 210>
 	^ (self
 		key: #deleteUnused
-		label: 'Delete unused'
+		label: 'Delete unused work sessions'
 		states: #())
+		description: 'Deletes every work session nobody used since a date, one Delete each. A Delete that would lose work is refused, and that work session stays.';
 		planner: GtLDeleteUnusedPlanner;
 		beOnTheWorkbench;
 		yourself
@@ -172,9 +190,9 @@ GtLOperationKind class >> deleteWithAgentFolder [
 		key: #deleteWithAgentFolder
 		label: 'Delete with agent folder'
 		states: #(#stopped #incomplete))
+		description: 'Does what Delete does, and also deletes the agent folder when the workbench created it, with its configuration backups. Work that exists nowhere else is shown in the plan, and you confirm it.';
+		menuGroup: #Removal;
 		planner: GtLDeleteWithAgentFolderPlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beShowingItsPlan;
 		beDestructive;
 		beJournalingInParent;
@@ -188,9 +206,10 @@ GtLOperationKind class >> interruptImage [
 		key: #interruptImage
 		label: 'Interrupt the busy process'
 		states: #(#unresponsive))
+		description: 'Asks an image that does not answer to suspend the process that keeps it busy. The image answers again with its memory intact, and holds that process until you resume or terminate it.';
+		menuGroup: #Processes;
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLInterruptImagePlanner;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -209,10 +228,10 @@ GtLOperationKind class >> killImage [
 		key: #killImage
 		label: 'Kill image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
+		description: 'Ends the image''s processes at once, without saving and without the hooks that run before a stop. Use it when Stop image cannot; the own work Epicea had written is kept for the next start.';
+		menuGroup: #Stop;
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLKillImagePlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beDestructive;
 		yourself
 ]
@@ -224,6 +243,8 @@ GtLOperationKind class >> newConversation [
 		key: #newConversation
 		label: 'New conversation'
 		states: #(#running #adopted))
+		description: 'Starts the agent on a new conversation in the running image. The Chat''s composer sends a prompt with it; from a menu the prompt is empty.';
+		menuGroup: #Agent;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsNoLiveAgentRun;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch newConversationWith: '' ];
@@ -233,13 +254,15 @@ GtLOperationKind class >> newConversation [
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> openAGtWindow [
-	"In the Actions menu, not the toolbar: a running image's toolbar is full. The run mode adds what shows in the new world (the ACP tab)."
+	"In the Actions menu, not the header: a running image's header is full. The run mode adds what shows in the new world (the ACP tab)."
 
 	<gtLWorkbenchOperationKind: 95>
 	^ (self
 		key: #openAGtWindow
 		label: 'Open a GT window'
 		states: #(#running #adopted))
+		description: 'Opens one GT window in the running image, marked with this work session''s title and colour. When the agent runs through ACP, the window shows its tab.';
+		menuGroup: #Worlds;
 		needs: (GtLOperationCondition
 				needsWindowedVmHinting: 'stop it and use Start with a GT window');
 		planner: GtLOpenAGtWindowPlanner;
@@ -253,13 +276,15 @@ GtLOperationKind class >> openFolder [
 		key: #openFolder
 		label: 'Open folder'
 		states: #(#descriptorProblem))
+		description: 'Opens the session folder, so that a session.json the workbench cannot read can be repaired by hand. It changes nothing.';
+		menuGroup: #Problems;
 		planner: GtLOpenFolderPlanner;
 		userAction: [ :aWorkSession :anElement | 
 			| anOperation |
 			anOperation := aWorkSession submitOperation: #openFolder.
 			anElement phlow spawnObject: aWorkSession directory.
 			anOperation ];
-		beToolbarAction;
+		beHeaderAction;
 		yourself
 ]
 
@@ -270,9 +295,9 @@ GtLOperationKind class >> reallocatePorts [
 		key: #reallocatePorts
 		label: 'Reallocate ports'
 		states: #(#conflict))
+		description: 'Gives the services of this work session new free ports, when a process the workbench does not know holds one of them. Its Undo puts the earlier ports back.';
+		menuGroup: #Installation;
 		planner: GtLReallocatePortsPlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -283,6 +308,8 @@ GtLOperationKind class >> refreshConfiguration [
 		key: #refreshConfiguration
 		label: 'Refresh configuration'
 		states: #(#running #adopted #stopped #startupFailed #unresponsive #imageDownAgentAlive))
+		description: 'Renders the agent configuration again, reading the instructions and skill pages anew. A running image that answers writes it into the agent folder at once; any other writes it at its next start.';
+		menuGroup: #Agent;
 		needs: GtLOperationCondition needsAgent;
 		planner: GtLRefreshConfigurationPlanner;
 		yourself
@@ -295,10 +322,10 @@ GtLOperationKind class >> refreshImage [
 		key: #refreshImage
 		label: 'Refresh image'
 		states: #(#stopped))
+		description: 'Replaces the stopped image with a new one from its image source and carries this work session''s own work into it. Nothing is removed before the new image exists, and the image stays stopped.';
+		menuGroup: #Installation;
 		needs: GtLOperationCondition needsOwnedImage;
 		planner: GtLRefreshImagePlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beShowingItsPlan;
 		beReplacingTheImage;
 		yourself
@@ -322,6 +349,7 @@ GtLOperationKind class >> rename [
 		key: #rename
 		label: 'Rename'
 		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		description: 'Gives the work session a new title, which the list, the header and the image''s worlds show. A script asks for it; no menu offers it.';
 		needs: GtLOperationCondition needsWritableDescriptor;
 		planner: GtLRenameWorkSessionPlanner;
 		beWithoutMenuItem;
@@ -330,13 +358,15 @@ GtLOperationKind class >> rename [
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> resumeAfterSelfUpdate [
-	"In the Actions menu, not the toolbar: an adopted image's toolbar is full."
+	"In the Actions menu, not the header: an adopted image's header is full."
 
 	<gtLWorkbenchOperationKind: 97>
 	^ (self
 		key: #resumeAfterSelfUpdate
 		label: 'Resume after a self-update'
 		states: #(#adopted))
+		description: 'Takes up again an image that restarted itself after updating its code. The lifecycle hooks then do what they do after such a restart.';
+		menuGroup: #Agent;
 		planner: GtLResumeAfterSelfUpdatePlanner;
 		yourself
 ]
@@ -350,6 +380,7 @@ GtLOperationKind class >> resumeHeldProcesses [
 		key: #resumeHeldProcesses
 		label: 'Resume held processes'
 		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		description: 'Lets the processes the image holds run again: the one its watchdog interrupted and the restored ones it suspended. The image may stop answering again.';
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLResumeHeldProcessesPlanner;
 		beWithoutMenuItem;
@@ -358,43 +389,47 @@ GtLOperationKind class >> resumeHeldProcesses [
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> retry [
-	<gtLWorkbenchOperationKind: 20>
+	<gtLWorkbenchOperationKind: 32>
 	^ (self
 		key: #retry
 		label: 'Retry'
 		states: #(#incomplete))
+		description: 'Takes up a work session whose creation failed: it brings in the conversation it had not brought in yet, provisions the installation and starts the image. The agent does not start.';
+		menuGroup: #Start;
 		planner: GtLRetryPlanner;
-		beToolbarAction;
+		beHeaderAction;
 		beImageStart;
 		yourself
 ]
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> shutdown [
-	<gtLWorkbenchOperationKind: 130>
+	<gtLWorkbenchOperationKind: 37>
 	^ (self
 		key: #shutdown
 		label: 'Shut down'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #imageDownAgentAlive))
+		description: 'Stops the agent''s run, then the image as Stop image does. It also ends an image process the workbench lost track of.';
+		menuGroup: #Stop;
 		planner: GtLShutdownPlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beShowingItsPlan;
 		yourself
 ]
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> startAndContinue [
-	<gtLWorkbenchOperationKind: 85>
+	<gtLWorkbenchOperationKind: 25>
 	^ (self
 		key: #startAndContinue
 		label: 'Start and continue'
 		states: #(#stopped))
+		description: 'Starts the stopped image, then the agent again on the current conversation, the way this work session runs its agent. Start image starts only the image.';
+		menuGroup: #Start;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
 		planner: GtLStartAndContinuePlanner;
-		beToolbarAction;
+		beHeaderAction;
 		beImageStart;
 		yourself
 ]
@@ -406,10 +441,11 @@ GtLOperationKind class >> startImage [
 		key: #startImage
 		label: 'Start image'
 		states: #(#stopped #imageDownAgentAlive))
+		description: 'Starts the image with its MCP servers and its control channel, up to the point where the workbench talks to it. The agent does not start: Start and continue starts both.';
+		menuGroup: #Start;
 		needs: GtLOperationCondition needsFreeInstallation;
 		planner: GtLStartImagePlanner;
-		beToolbarAction;
-		beLifecycleAction;
+		beHeaderAction;
 		beImageStart;
 		yourself
 ]
@@ -421,9 +457,9 @@ GtLOperationKind class >> startMcpServer [
 		key: #startMcpServer
 		label: 'Start MCP server'
 		states: #(#running #adopted))
+		description: 'Starts one more MCP server in the running image, on a free port. The server becomes one of the work session''s services and starts with the image from then on.';
+		menuGroup: #Installation;
 		planner: GtLStartMcpServerPlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -436,26 +472,28 @@ GtLOperationKind class >> startWithAGtWindow [
 		key: #startWithAGtWindow
 		label: 'Start with a GT window'
 		states: #(#stopped #imageDownAgentAlive))
+		description: 'Starts the headless image with a GT window, and it starts with one from then on. The agent does not start.';
+		menuGroup: #Start;
 		needs: GtLOperationCondition needsHeadlessVm;
 		needs: GtLOperationCondition needsFreeInstallation;
 		planner: GtLStartWithAGtWindowPlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beImageStart;
 		yourself
 ]
 
 { #category : 'built-in kinds' }
 GtLOperationKind class >> stopAgent [
-	<gtLWorkbenchOperationKind: 90>
+	<gtLWorkbenchOperationKind: 36>
 	^ (self
 		key: #stopAgent
 		label: 'Stop agent'
 		states: #(#running #adopted #imageDownAgentAlive))
+		description: 'Stops the agent''s run, in its terminal or its ACP session. The image keeps running, and the conversation can be continued later.';
+		menuGroup: #Stop;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsLiveAgentRun;
 		planner: GtLStopAgentPlanner;
-		beToolbarAction;
+		beHeaderAction;
 		yourself
 ]
 
@@ -468,6 +506,7 @@ GtLOperationKind class >> stopAll [
 		key: #stopAll
 		label: 'Stop all'
 		states: #())
+		description: 'Cancels the running operation of every work session, then shuts down each live one. From the workbench menu the plan shows what each would lose, and you confirm it.';
 		planner: GtLStopAllPlanner;
 		beOnTheWorkbench;
 		yourself
@@ -480,10 +519,10 @@ GtLOperationKind class >> stopImage [
 		key: #stopImage
 		label: 'Stop image'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
+		description: 'Saves and quits the image when it can; otherwise it quits without saving and keeps its own work for the next start. An agent that runs in a terminal keeps running: Shut down stops both.';
+		menuGroup: #Stop;
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLStopImagePlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -494,9 +533,10 @@ GtLOperationKind class >> stopWithoutSaving [
 		key: #stopWithoutSaving
 		label: 'Stop without saving'
 		states: #(#running #adopted #starting #startupFailed #unresponsive #descriptorProblem))
+		description: 'Quits the image without saving it. Its own work since its latest start is kept for the next start; anything else changed since its latest save is lost.';
+		menuGroup: #Stop;
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLStopWithoutSavingPlanner;
-		beLifecycleAction;
 		beShowingItsPlan;
 		yourself
 ]
@@ -508,10 +548,11 @@ GtLOperationKind class >> suspendRestoredProcesses [
 		key: #suspendRestoredProcesses
 		label: 'Suspend the restored processes'
 		states: #(#running))
+		description: 'Suspends the processes the saved image brought back, which were running evaluated code when it was saved. Nothing is lost: the image holds them until you resume or terminate them.';
+		menuGroup: #Processes;
 		needs: GtLOperationCondition needsLiveImage;
 		needs: GtLOperationCondition needsRunningRestoredProcess;
 		planner: GtLSuspendRestoredProcessesPlanner;
-		beLifecycleAction;
 		yourself
 ]
 
@@ -524,6 +565,7 @@ GtLOperationKind class >> terminateHeldProcesses [
 		key: #terminateHeldProcesses
 		label: 'Terminate held processes'
 		states: (GtLWorkSessionState all collect: [ :each | each key ]))
+		description: 'Terminates the processes the image holds: the one its watchdog interrupted and the restored ones it suspended. The image keeps running.';
 		needs: GtLOperationCondition needsLiveImage;
 		planner: GtLTerminateHeldProcessesPlanner;
 		beWithoutMenuItem;
@@ -537,10 +579,10 @@ GtLOperationKind class >> updateImage [
 		key: #updateImage
 		label: 'Update image'
 		states: #(#stopped))
+		description: 'Replaces the stopped image with a new one from its image source, carries this work session''s own work into it, and starts it. The old image is gone once the new one is in place.';
+		menuGroup: #Installation;
 		needs: GtLOperationCondition needsOwnedImage;
 		planner: GtLUpdateImagePlanner;
-		beToolbarAction;
-		beLifecycleAction;
 		beShowingItsPlan;
 		beReplacingTheImage;
 		beImageStart;
@@ -550,6 +592,13 @@ GtLOperationKind class >> updateImage [
 { #category : 'initialization' }
 GtLOperationKind >> beDestructive [
 	isDestructive := true
+]
+
+{ #category : 'building' }
+GtLOperationKind >> beHeaderAction [
+	"The work session tool's header shows my menu item as a button while I am allowed, with the label my menu item has."
+
+	isHeaderAction := true
 ]
 
 { #category : 'building' }
@@ -563,11 +612,6 @@ GtLOperationKind >> beJournalingInParent [
 
 	journalsInParent := true
 
-]
-
-{ #category : 'accessing' }
-GtLOperationKind >> beLifecycleAction [
-	isLifecycleAction := true
 ]
 
 { #category : 'initialization' }
@@ -585,11 +629,6 @@ GtLOperationKind >> beReplacingTheImage [
 { #category : 'building' }
 GtLOperationKind >> beShowingItsPlan [
 	showsItsPlan := true
-]
-
-{ #category : 'building' }
-GtLOperationKind >> beToolbarAction [
-	isToolbarAction := true
 ]
 
 { #category : 'initialization' }
@@ -616,6 +655,18 @@ GtLOperationKind >> defaultArgumentsFor: aWorkSession [
 	^ defaultArguments ifNotNil: [ :aBlock | aBlock value: aWorkSession ]
 ]
 
+{ #category : 'accessing' }
+GtLOperationKind >> description [
+	"What I do for a person, in two or three sentences: the preview of my menu item, its Help and my views say it; the workbench MCP tools that submit me say my first sentence (leadSentence)."
+
+	^ description
+]
+
+{ #category : 'building' }
+GtLOperationKind >> description: aString [
+	description := aString
+]
+
 { #category : 'gate' }
 GtLOperationKind >> gateText [
 	^ String
@@ -633,9 +684,10 @@ GtLOperationKind >> gtKindFor: aView [
 	^ aView columnedList
 		title: 'Kind';
 		priority: 5;
-		question: 'Which states and conditions allow this kind, which planner plans it, and how is it offered and run?';
+		question: 'What does this kind do for a person, which states and conditions allow it, which planner plans it, and how is it offered and run?';
 		items: [ {'Key' -> key.
 				'Label' -> label.
+				'Description' -> description.
 				'Allowed in' -> self statesText.
 				'Needs' -> conditions.
 				'Planner' -> plannerClass.
@@ -644,9 +696,9 @@ GtLOperationKind >> gtKindFor: aView [
 				'Replaces the image' -> self replacesTheImage.
 				'On the workbench, not a work session' -> self isOnTheWorkbench.
 				'Journals in the parent journal' -> self journalsInParent.
-				'Lifecycle menu (else Actions)' -> self isLifecycleAction.
 				'Has a menu item' -> self hasMenuItem.
-				'Toolbar action' -> self isToolbarAction.
+				'Menu group' -> menuGroup.
+				'Header button' -> self isHeaderAction.
 				'Shows its plan' -> self showsItsPlan} ];
 		column: 'Fact'
 			text: [ :each | each key ]
@@ -678,10 +730,8 @@ GtLOperationKind >> isDestructive [
 ]
 
 { #category : 'testing' }
-GtLOperationKind >> isLifecycleAction [
-	"A lifecycle kind (start, stop, kill, update, delete) is offered by the Lifecycle menu, not by the toolbar's buttons."
-
-	^ isLifecycleAction == true
+GtLOperationKind >> isHeaderAction [
+	^ isHeaderAction
 ]
 
 { #category : 'testing' }
@@ -694,11 +744,6 @@ GtLOperationKind >> isReadOnly [
 	"A kind whose planner changes nothing: it is judged on the state its work session is in under the operation that holds it, and its plan is admitted while that operation runs."
 
 	^ plannerClass notNil and: [ plannerClass isReadOnly ]
-]
-
-{ #category : 'testing' }
-GtLOperationKind >> isToolbarAction [
-	^ isToolbarAction
 ]
 
 { #category : 'testing' }
@@ -715,6 +760,27 @@ GtLOperationKind >> key [
 { #category : 'accessing' }
 GtLOperationKind >> label [
 	^ label
+]
+
+{ #category : 'accessing' }
+GtLOperationKind >> leadSentence [
+	"The first sentence of my description: what I do, true wherever I am submitted from. The sentences after it are written for a person at a menu."
+
+	^ self sentences
+		ifEmpty: [ nil ]
+		ifNotEmpty: [ :theSentences | theSentences first ]
+]
+
+{ #category : 'accessing' }
+GtLOperationKind >> menuGroup [
+	"The group of the work session's menus I am offered in, such as #Start or #Agent; nil puts me in the group Other of the Actions menu. The group names its menu (GtLWorkSessionMenuItem class>>#menuGroups)."
+
+	^ menuGroup
+]
+
+{ #category : 'building' }
+GtLOperationKind >> menuGroup: aSymbol [
+	menuGroup := aSymbol
 ]
 
 { #category : 'gate' }
@@ -790,13 +856,37 @@ GtLOperationKind >> replacesTheImage [
 	^ replacesTheImage == true
 ]
 
+{ #category : 'accessing' }
+GtLOperationKind >> sentences [
+	"My description cut into its sentences: after each full stop that ends it or that a space and a capital follow."
+
+	| theSentences aStart aSize |
+	description ifNil: [ ^ #() ].
+	theSentences := OrderedCollection new.
+	aStart := 1.
+	aSize := description size.
+	1
+		to: aSize
+		do: [ :anIndex | 
+			((description at: anIndex) = $.
+				and: [ anIndex = aSize
+						or: [ anIndex + 2 <= aSize
+								and: [ (description at: anIndex + 1) = Character space
+										and: [ (description at: anIndex + 2) isUppercase ] ] ] ])
+				ifTrue: [ theSentences add: (description copyFrom: aStart to: anIndex) trimBoth.
+					aStart := anIndex + 2 ] ].
+	aStart <= aSize
+		ifTrue: [ theSentences add: (description copyFrom: aStart to: aSize) trimBoth ].
+	^ theSentences asArray
+]
+
 { #category : 'initialization' }
 GtLOperationKind >> setKey: aSymbol label: aString states: anArray [
 	key := aSymbol.
 	label := aString.
 	stateKeys := anArray.
 	conditions := OrderedCollection new.
-	isToolbarAction := false.
+	isHeaderAction := false.
 	startsImage := false
 ]
 

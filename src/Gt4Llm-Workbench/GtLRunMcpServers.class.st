@@ -1,7 +1,7 @@
 "
 I am the MCP servers of one agent run: what the run gave the agent and what of its own the agent also had.
 
-I hold the names of the workbench MCP services of the run, the name of the configuration file written for its launch, the server names as written for the agent (with their port), the servers of the agent's own configuration read before the run ({{gtClass:GtLAgentOwnMcpServers}}), and whether a strict run could not be strict (an agent image that cannot pass the Claude Code options through ACP). {{gtClass:GtLPrepareLaunchAction}} fills me; a tool call of a server I did not give is flagged ({{gtMethod:GtLAgentToolCall>>#isOfAnOutsideServer}}). The run persists me under its key mcpServers ({{gtMethod:GtLRunMcpServers>>#asDictionary}}), with the keys a newer workbench wrote that I do not know ({{gtClass:TGtLKeepsUnknownKeys}}). My MCP servers view says what the agent got.
+I hold the names of the workbench MCP services of the run, the name of the configuration file written for its launch, the server names as written for the agent (with their port), the servers of the agent's own configuration read before the run ({{gtClass:GtLAgentOwnMcpServers}}), and whether a strict run could not be strict (an agent image that cannot pass the Claude Code options through ACP). {{gtClass:GtLPrepareLaunchAction}} fills me; a tool call of a server I did not give is flagged ({{gtMethod:GtLWorkSession>>#isOfAnOutsideServer:}}). The run persists me under its key mcpServers ({{gtMethod:GtLRunMcpServers>>#asDictionary}}), with the keys a newer workbench wrote that I do not know ({{gtClass:TGtLKeepsUnknownKeys}}). My MCP servers view says what the agent got.
 "
 Class {
 	#name : 'GtLRunMcpServers',

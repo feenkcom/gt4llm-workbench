@@ -301,17 +301,16 @@ GtLWorkSessionAgent >> hasRuns [
 
 { #category : 'prompting' }
 GtLWorkSessionAgent >> isLatestPromptInterrupted [
-	"Whether the user interrupted the transcript's turn of the current run's latest prompt (an interrupt record after that prompt): the agent waits for the user, also when no hook says so (Claude Code runs none on an interrupt)."
+	"Whether the user interrupted the chat's turn of the current run's latest prompt (an interrupt record after that prompt, or a cancel the run noted): the agent waits for the user, also when no hook says so (Claude Code runs none on an interrupt). Read on the chat the transcript grows; nothing when it has none yet."
 
-	| aRun aConversation aTurn |
+	| aRun aConversation aChat aTurn |
 	aRun := self currentRun ifNil: [ ^ false ].
 	aConversation := (self conversationOf: aRun) ifNil: [ ^ false ].
-	aTurn := aConversation transcript
-			critical: [ aConversation activity turns
-					ifEmpty: [ nil ]
-					ifNotEmpty: [ :theTurns | theTurns last ] ].
+	aChat := aConversation liveChat ifNil: [ ^ false ].
+	aTurn := aChat critical: [ aConversation lastAgentTurnIn: aChat ].
 	aTurn ifNil: [ ^ false ].
-	^ aTurn isInterrupted and: [ aRun isTurnOfLatestPrompt: aTurn ]
+	^ (aConversation isInterrupted: aTurn)
+		and: [ aRun isTurnOfLatestPrompt: aTurn ]
 ]
 
 { #category : 'testing' }

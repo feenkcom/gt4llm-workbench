@@ -1,7 +1,7 @@
 "
 I am the condensed chat of a work session's Chat tab: a bar per message, so that a long conversation can be seen at once.
 
-Each prompt and each answer of the conversation is a bar whose length grows with the size of the message. Each bar is a {{gtClass:GtLCondensedMessageElement}} with a line of time, characters, tokens, tools and the turn's state; a click on it opens the turn. Like the full chat ({{gtClass:GtLFullChatElement}}) I show a chat model ({{gtClass:GtLConversationChat}}, {{gtMethod:GtLCondensedChatElement>>#chat:}}), rebuild only when the bars changed, and scroll to the end only when the user saw the last bar. The Condensed toggle of the Chat tab ({{gtClass:GtLWorkSessionChatElement}}) switches between us.
+Each prompt and each answer of the conversation is a bar whose length grows with the size of the message. Each bar is a {{gtClass:GtLCondensedMessageElement}} with a line of time, characters, tokens, tools and the turn's state; a click on it opens the turn. I show the turns of the chat the full chat shows, with what its run says of each ({{gtMethod:GtLCondensedChatElement>>#chat:}}, {{gtMethod:GtLSessionChat>>#stateOf:}}): the same answers, tokens, states, agent name and times. I follow my work session ({{gtMethod:GtLCondensedChatElement>>#workSession:}}), take the chat of its current conversation when that is another, rebuild only when the bars changed, and scroll to the end only when the user saw the last bar. The Condensed toggle of the Chat tab ({{gtClass:GtLWorkSessionChatElement}}) switches between me and the full chat ({{gtClass:GtLWorkSessionLiveChatElement}}).
 "
 Class {
 	#name : 'GtLCondensedChatElement',
@@ -10,7 +10,8 @@ Class {
 		'chat',
 		'list',
 		'shownSignature',
-		'updater'
+		'updater',
+		'workSession'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -24,8 +25,10 @@ GtLCondensedChatElement >> chat [
 
 { #category : 'accessing' }
 GtLCondensedChatElement >> chat: aChat [
+	"Shows aChat (a GtLSessionChat) with what its run says of each turn (GtLSessionChat>>#stateOf:)."
+
 	chat := aChat.
-	updater follow: aChat announcer on: GtLConversationChatChanged.
+	shownSignature := nil.
 	self updateMessages
 ]
 
@@ -37,7 +40,9 @@ GtLCondensedChatElement >> hasPendingUpdate [
 { #category : 'initialization' }
 GtLCondensedChatElement >> initialize [
 	super initialize.
-	updater := GtLAnnouncementUpdater new element: self selector: #updateMessages.
+	updater := GtLAnnouncementUpdater new
+			element: self
+			selector: #updateFromWorkSession.
 	self
 		matchParent;
 		padding: (BlInsets all: 6).
@@ -75,11 +80,11 @@ GtLCondensedChatElement >> messageElements [
 
 { #category : 'accessing' }
 GtLCondensedChatElement >> messages [
-	"Each turn's prompt (#user) and answer (#agent), in order, with the turn the agent works on (GtLConversationChat>>#turns); a turn before the first prompt has only an answer."
+	"Each turn's prompt (#user) and answer (#agent), in order, as the full chat shows them (GtLSessionChat>>#shownTurns): with the turn of a prompt the transcript does not show yet; a turn without a prompt (before the first prompt, or started by a background task's notification) has only an answer."
 
-	^ (chat turns
+	^ (chat shownTurns
 		flatCollect: [ :each | 
-			each isBeforeFirstPrompt
+			each prompt isNil
 				ifTrue: [ {each -> #agent} ]
 				ifFalse: [ {each -> #user.
 						each -> #agent} ] ]) asArray
@@ -87,18 +92,28 @@ GtLCondensedChatElement >> messages [
 
 { #category : 'accessing' }
 GtLCondensedChatElement >> signatureOf: theMessages [
-	"What the bars show changes: their number, and the size, tokens, tools and state of the last answer; the state of an earlier one changes only with the text a turn the agent did not end says (chatNoAnswerText)."
+	"What the bars show changes: their number, the run's version, and the size, tokens, tools, time and state of the last answer."
 
 	| aTurn |
 	theMessages ifEmpty: [ ^ #() ].
 	aTurn := theMessages last key.
 	^ {theMessages size.
-		aTurn answerSize.
+		chat run version.
+		aTurn shownAnswerText size.
 		aTurn outputTokens.
 		aTurn toolCalls size.
 		aTurn lastTime.
-		chat stateOf: aTurn.
-		chat source chatNoAnswerText}
+		chat stateOf: aTurn}
+]
+
+{ #category : 'updating' }
+GtLCondensedChatElement >> updateFromWorkSession [
+	"After a change of my work session: the chat of its current conversation, when that is another chat (a new conversation, /clear), else what changed in it."
+
+	| aChat |
+	aChat := workSession sessionChat.
+	aChat == chat ifFalse: [ ^ self chat: aChat ].
+	self updateMessages
 ]
 
 { #category : 'updating' }
@@ -119,4 +134,18 @@ GtLCondensedChatElement >> updateMessages [
 	list items: theMessages.
 	(isAtTheEnd and: [ theMessages notEmpty ])
 		ifTrue: [ list scrollToIndex: theMessages size ]
+]
+
+{ #category : 'accessing' }
+GtLCondensedChatElement >> workSession [
+	^ workSession
+]
+
+{ #category : 'accessing' }
+GtLCondensedChatElement >> workSession: aWorkSession [
+	"Shows the chat of aWorkSession's current conversation (GtLWorkSession>>#sessionChat), the one the full chat shows, and follows aWorkSession's changes."
+
+	workSession := aWorkSession.
+	updater follow: aWorkSession announcer on: GtLWorkSessionChanged.
+	self chat: aWorkSession sessionChat
 ]

@@ -1,7 +1,7 @@
 "
 I am one work session of a workbench: one task with its own agent image and, usually, its own coding agent.
 
-I am one row of the workbench's list, identified by my folder under the root's `sessions/`. Create makes me from a resolved spec ({{gtClass:GtLWorkSessionSpec}}); every scan reads me back from `session.json` ({{gtClass:GtLWorkSessionDescriptor}}), which {{gtClass:GtLWorkSessionDescriptorFile}} reads, merges and writes. Callers ask my parts directly: my agent with its conversations and runs ({{gtClass:GtLWorkSessionAgent}}: `aWorkSession agent currentRun`), my image's controller ({{gtClass:GtLWorkSessionImageController}}: `aWorkSession imageController controlChannel`), the chat of my current conversation ({{gtClass:GtLConversationChat}}), my submissions ({{gtClass:GtLWorkSessionSubmissions}}), my services ({{gtClass:GtLWorkSessionService}}), what the monitor last saw of me ({{gtClass:GtLWorkSessionProbeLedger}}), my problems ({{gtClass:GtLWorkSessionProblems}}) and my journal. The one-line delegations I keep are the scripting API ({{gtMethod:GtLWorkSession>>#lastAnswer}}, {{gtMethod:GtLWorkSession>>#latestProbe}}, {{gtMethod:GtLWorkSession>>#submit:}}).
+I am one row of the workbench's list, identified by my folder under the root's `sessions/`. Create makes me from a resolved spec ({{gtClass:GtLWorkSessionSpec}}); every scan reads me back from `session.json` ({{gtClass:GtLWorkSessionDescriptor}}), which {{gtClass:GtLWorkSessionDescriptorFile}} reads, merges and writes. Callers ask my parts directly: my agent with its conversations and runs ({{gtClass:GtLWorkSessionAgent}}: `aWorkSession agent currentRun`), my image's controller ({{gtClass:GtLWorkSessionImageController}}: `aWorkSession imageController controlChannel`), the chat of my current conversation ({{gtMethod:GtLWorkSession>>#sessionChat}}, gt4llm's {{gtClass:GtLSessionChat}} with my run's facts), my submissions ({{gtClass:GtLWorkSessionSubmissions}}), my services ({{gtClass:GtLWorkSessionService}}), what the monitor last saw of me ({{gtClass:GtLWorkSessionProbeLedger}}), my problems ({{gtClass:GtLWorkSessionProblems}}) and my journal. The one-line delegations I keep are the scripting API ({{gtMethod:GtLWorkSession>>#lastAnswer}}, {{gtMethod:GtLWorkSession>>#latestProbe}}, {{gtMethod:GtLWorkSession>>#submit:}}) and what the views, the cards and the MCP now read of that chat, each under its lock, so that they read the same ({{gtMethod:GtLWorkSession>>#workingTurn}}, {{gtMethod:GtLWorkSession>>#nowText}}, {{gtMethod:GtLWorkSession>>#nowTextWithoutAnswer}}, {{gtMethod:GtLWorkSession>>#toolCalls}}, {{gtMethod:GtLWorkSession>>#subagentCalls}}, {{gtMethod:GtLWorkSession>>#readChat:}}).
 
 My folders: the session folder `sessions/<name>/` (`session.json`, `journal.jsonl`, `logs/`); my installation, by default `image/` in it ({{gtClass:GtLImageSource}}); the agent folder, where the agent runs, by default under the root's `agents/` ({{gtClass:GtLAgentFolderPolicy}}); the agent's own folder, the Claude folder or the Codex home ({{gtClass:GtLAgentSetup}}); and the agent home, by default that of the account the image runs as.
 
@@ -38,11 +38,15 @@ Class {
 		'directory',
 		'mutex',
 		'deletion',
-		'chat',
 		'operationTarget',
 		'stateLines',
 		'replacement',
-		'probeLedger'
+		'probeLedger',
+		'chatRun',
+		'chatWithoutTranscript',
+		'chatRuns',
+		'chatSource',
+		'chatRunsLock'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -121,6 +125,13 @@ GtLWorkSession class >> unreadableDescriptorText [
 	^ 'The work session''s session.json cannot be read, so its agent and its conversation are not known'
 ]
 
+{ #category : 'actions' }
+GtLWorkSession >> actionsMenuItems [
+	"The kinds of the Actions menu's groups: no kind is in both menus."
+
+	^ self menuItems reject: [ :each | each isInTheLifecycleMenu ]
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> activity [
 	^ agent currentConversation
@@ -129,11 +140,13 @@ GtLWorkSession >> activity [
 
 { #category : 'views' }
 GtLWorkSession >> activityOverviewRows [
-	"Subagents only for an agent that has them (a subagents folder)."
+	"Subagents only for an agent that has them (a subagents folder): one per Agent or Task call, and each agent of a Workflow call."
 
 	^ self activity
 		ifNil: [ #() ]
 		ifNotNil: [ :anActivity | 
+			| theCalls |
+			theCalls := self toolCalls.
 			{GtLWorkSessionOverviewRow
 					label: 'Now'
 					text: self nowDisplayText
@@ -148,13 +161,15 @@ GtLWorkSession >> activityOverviewRows [
 					object: [ anActivity ].
 				GtLWorkSessionOverviewRow
 					label: 'Tool calls'
-					text: anActivity toolCallCount
-					object: [ anActivity allToolCalls asArray ]}
+					text: theCalls size
+					object: [ theCalls ]}
 				, ((spec agentKind notNil and: [ spec agentKind subAgentsFolder notNil ])
-						ifTrue: [ {GtLWorkSessionOverviewRow
+						ifTrue: [ | theSubagentCalls |
+							theSubagentCalls := theCalls select: [ :each | each startsSubagent ].
+							{GtLWorkSessionOverviewRow
 									label: 'Subagents'
-									text: anActivity subagents size
-									object: [ anActivity subagents asArray ]} ]
+									text: self subagentTasks size
+									object: [ theSubagentCalls ]} ]
 						ifFalse: [ #() ]) ]
 ]
 
@@ -568,11 +583,42 @@ GtLWorkSession >> changeCodePolicyTo: aCodePolicy [
 ]
 
 { #category : 'chat' }
-GtLWorkSession >> chat [
-	"The view model of the current conversation as the Chat, the Timeline and the Last answer tab show it."
+GtLWorkSession >> chatRun [
+	"The run of the chat my Chat shows (sessionChat): that of my current conversation (chatRunOf:)."
 
-	^ chat
-		ifNil: [ chat := GtLConversationChat on: (GtLWorkSessionChatSource workSession: self) ]
+	^ self chatRunOf: agent currentConversation
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> chatRunOf: aConversation [
+	"The run of aConversation's chat: the live facts of my agent's run while aConversation is my current conversation, only what its runs reported once it is an earlier one; one per conversation, so two shown chats never share a pending turn, and only for my agent's conversations: the runs of the others are dropped. The monitor and the UI both ask, so under a lock of its own. For no conversation, the run of the chat before any transcript."
+
+	aConversation
+		ifNil: [ ^ chatRun ifNil: [ chatRun := GtLWorkSessionChatRun source: self chatSource ] ].
+	^ self chatRunsLock
+		critical: [ chatRuns ifNil: [ chatRuns := IdentityDictionary new ].
+			chatRuns
+				at: aConversation
+				ifAbsent: [ | theConversations |
+					theConversations := agent conversations.
+					(chatRuns keys reject: [ :each | theConversations includes: each ])
+						do: [ :each | chatRuns removeKey: each ].
+					chatRuns
+						at: aConversation
+						put: (GtLWorkSessionChatRun source: self chatSource conversation: aConversation) ] ]
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> chatRunsLock [
+	^ chatRunsLock ifNil: [ chatRunsLock := Mutex new ]
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> chatSource [
+	"What the run of my Chat asks about my agent's run, the same for each view of the chat (GtLWorkSessionChatSource, GtLWorkSessionChatRun)."
+
+	^ chatSource
+		ifNil: [ chatSource := GtLWorkSessionChatSource workSession: self ]
 ]
 
 { #category : 'agent' }
@@ -854,18 +900,11 @@ GtLWorkSession >> forgetTheRowLeftBy: anOperation [
 ]
 
 { #category : 'actions' }
-GtLWorkSession >> frequentMenuItems [
-	"The toolbar's buttons: the allowed toolbar kinds a user asks for often; the lifecycle kinds are in the Lifecycle menu."
-
-	^ self toolbarMenuItems reject: [ :each | each kind isLifecycleAction ]
-]
-
-{ #category : 'actions' }
 GtLWorkSession >> gtActionsDropdownFor: anAction [
 	<gtAction>
 	^ anAction dropdown
 		label: 'Actions';
-		tooltip: 'Work session actions besides the Lifecycle menu: the agent, the worlds, the folders, the resume line and the journal';
+		tooltip: (GtLWorkSessionMenuItem tooltipOfMenu: #Actions);
 		icon: BrGlamorousVectorIcons hamburger;
 		id: #'work-session-actions';
 		priority: 5;
@@ -945,7 +984,7 @@ GtLWorkSession >> gtCardsFor: aView [
 
 { #category : 'views' }
 GtLWorkSession >> gtChatFor: aView [
-	"The elements follow the chat model (GtLConversationChat) themselves: a view update would rebuild every turn and lose the scroll position. The tab's content element is the GtLWorkSessionChatElement the toggle switches; the tab makes the toggle again each time it is selected, and the toggle is set to the mode the Chat shows once both are shown (GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:)."
+	"The elements follow the work session themselves (GtLWorkSessionLiveChatElement, GtLCondensedChatElement): a view update would rebuild every turn and lose the scroll position. The tab's content element is the GtLWorkSessionChatElement the toggle switches; the tab makes the toggle again each time it is selected, and the toggle is set to the mode the Chat shows once both are shown (GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:)."
 
 	<gtView>
 	^ aView explicit
@@ -971,14 +1010,14 @@ GtLWorkSession >> gtChatFor: aView [
 ]
 
 { #category : 'gt-extensions' }
-GtLWorkSession >> gtChatModelFor: aView [
+GtLWorkSession >> gtChatRunFor: aView [
 	<gtView>
 	^ aView forward
-		title: 'Chat model';
-		priority: 58;
-		question: 'How is the Chat computed: which conversation and run does it show, which turn does the agent work on and why, how many turns in which states, and what is the last answer? The chat''s Turns view lists each turn with its state and why.';
-		object: [ self chat ];
-		view: #gtOverviewFor:
+		title: 'Chat run';
+		priority: 57;
+		question: 'What does the run add to the chat the Chat shows (sessionChat): which conversation it is about, whether it is the current one, and what the extras of the calls depend on?';
+		object: [ self sessionChat run ];
+		view: #gtFactsFor:
 ]
 
 { #category : 'views' }
@@ -1112,11 +1151,9 @@ GtLWorkSession >> gtInspectAgentFolderActionFor: anAction [
 		label: 'Inspect the agent folder';
 		id: #'work-session-agent-folder';
 		priority: 11;
-		menuItemGroup: BrMenuItemGroupConfiguration inspection;
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Inspection);
 		menuDisable: [ agentFolder isNil or: [ agentFolder directory exists not ] ];
-		menuItemPreview: [ agentFolder
-				ifNil: [ 'no agent folder' ]
-				ifNotNil: [ :aFolder | '' ] ];
+		menuItemPreview: [ agentFolder ifNil: [ 'no agent folder' ] ifNotNil: [ :aFolder | '' ] ];
 		action: [ :anElement | anElement phlow spawnObject: agentFolder ]
 ]
 
@@ -1128,11 +1165,9 @@ GtLWorkSession >> gtInspectSessionFolderActionFor: anAction [
 		label: 'Inspect the session folder';
 		id: #'work-session-session-folder';
 		priority: 10;
-		menuItemGroup: BrMenuItemGroupConfiguration inspection;
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Inspection);
 		menuDisable: [ directory isNil or: [ directory exists not ] ];
-		menuItemPreview: [ directory
-				ifNil: [ 'no folder yet' ]
-				ifNotNil: [ :aDirectory | '' ] ];
+		menuItemPreview: [ directory ifNil: [ 'no folder yet' ] ifNotNil: [ :aDirectory | '' ] ];
 		action: [ :anElement | anElement phlow spawnObject: directory ]
 ]
 
@@ -1182,7 +1217,7 @@ GtLWorkSession >> gtLastAnswerFor: aView [
 	<gtView>
 	^ aView forward
 		title: 'Last answer';
-		updateWhen: GtLConversationLastAnswerChanged in: [ self chat announcer ];
+		updateWhen: GtLLastAnswerChanged in: [ self chatSource announcer ];
 		priority: 10;
 		question: 'What did the agent answer last, when, and in which turn?';
 		object: [ self lastAnswer ifNil: [ GtLAgentAnswer none ] ];
@@ -1194,7 +1229,7 @@ GtLWorkSession >> gtLifecycleDropdownFor: anAction [
 	<gtAction>
 	^ anAction dropdown
 		label: 'Lifecycle';
-		tooltip: 'Start, stop, kill or shut down the image, refresh, update or delete';
+		tooltip: (GtLWorkSessionMenuItem tooltipOfMenu: #Lifecycle);
 		withDropdownIndicator;
 		id: #'work-session-lifecycle';
 		priority: 6;
@@ -1317,10 +1352,8 @@ GtLWorkSession >> gtOpenJournalActionFor: anAction [
 		label: 'Open the journal';
 		id: #'work-session-journal';
 		priority: 13;
-		menuItemGroup: BrMenuItemGroupConfiguration inspection;
-		menuItemPreview: [ self journal file
-				ifNil: [ 'no folder yet' ]
-				ifNotNil: [ :aFile | '' ] ];
+		menuItemGroup: (GtLWorkSessionMenuItem menuGroupNamed: #Inspection);
+		menuItemPreview: [ self journal file ifNil: [ 'no folder yet' ] ifNotNil: [ :aFile | '' ] ];
 		action: [ :anElement | anElement phlow spawnObject: self journal ]
 ]
 
@@ -1510,6 +1543,14 @@ GtLWorkSession >> hasOwnFolder [
 	^ directory notNil
 ]
 
+{ #category : 'actions' }
+GtLWorkSession >> headerMenuItems [
+	"The header's buttons: the allowed header kinds (GtLOperationKind>>#beHeaderAction), each also the item of its menu with the same label. Their gate is the submissions', so there are none while another workbench image holds the lease. Agent launches with a prompt are the Chat composer's (agentLaunchChoices)."
+
+	^ self menuItems
+		select: [ :each | each kind isHeaderAction and: [ each isAllowed ] ]
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> id [
 	^ id
@@ -1582,9 +1623,11 @@ GtLWorkSession >> imageRefusalTextIn: aStatus [
 						, '.' ])
 ]
 
-{ #category : 'agent' }
-GtLWorkSession >> imageToolCallFor: anAgentToolCall [
-	^ GtLImageToolCall forToolCall: anAgentToolCall in: self
+{ #category : 'accessing' }
+GtLWorkSession >> imageToolCallFor: aToolCall [
+	"How the agent image ran aToolCall, a tool call of the chat of my transcript (GtLImageToolCall), made when it is asked for: what it looks up lives as long as the view that shows it, and nothing keeps the call, and with it its chat, any longer (an earlier conversation's, or one made again)."
+
+	^ GtLImageToolCall forToolCall: aToolCall in: self
 ]
 
 { #category : 'accessing' }
@@ -1656,6 +1699,19 @@ GtLWorkSession >> isBusy [
 	^ self busyOperation notNil
 ]
 
+{ #category : 'mcp servers' }
+GtLWorkSession >> isOfAnOutsideServer: aToolCall [
+	"Whether the MCP server of aToolCall, a tool call of a chat, is none of the servers the run live at its start gave the agent, names compared after rewriting every character outside [A-Za-z0-9] to _; a call no run holds is not flagged."
+
+	| aRun theNames |
+	aToolCall serverName ifNil: [ ^ false ].
+	aRun := (self runAt: aToolCall time) ifNil: [ ^ false ].
+	theNames := aRun mcpServers givenNames
+			collect: [ :each | GtLAgentOwnMcpServer normalizedName: each ].
+	^ (theNames
+		includes: (GtLAgentOwnMcpServer normalizedName: aToolCall serverName)) not
+]
+
 { #category : 'testing' }
 GtLWorkSession >> isPersisted [
 	^ name notNil
@@ -1665,6 +1721,15 @@ GtLWorkSession >> isPersisted [
 { #category : 'private - operations' }
 GtLWorkSession >> isProbedAfterAnEnd [
 	^ self isBeingDeleted not and: [ self isPersisted ]
+]
+
+{ #category : 'mcp servers' }
+GtLWorkSession >> isServedByTheAgentImage: aToolCall [
+	"Whether aToolCall, a tool call of a chat, called my MCP server that the agent image serves, so that the image knows how it ran (imageToolCallFor:)."
+
+	^ (self mcpServerOfCall: aToolCall)
+		ifNil: [ false ]
+		ifNotNil: [ :aServer | aServer isServedByTheAgentImage ]
 ]
 
 { #category : 'journal' }
@@ -1795,9 +1860,9 @@ GtLWorkSession >> lifecycleHookRecordsKey [
 
 { #category : 'actions' }
 GtLWorkSession >> lifecycleMenuItems [
-	"Every lifecycle kind, allowed now or not: the Lifecycle menu shows a refused one with its reason."
+	"Every kind of the Lifecycle menu's groups (GtLWorkSessionMenuItem class>>#menuGroups), allowed now or not: the menu shows a refused one with its reason."
 
-	^ self menuItems select: [ :each | each kind isLifecycleAction ]
+	^ self menuItems select: [ :each | each isInTheLifecycleMenu ]
 ]
 
 { #category : 'gt-extensions' }
@@ -1830,6 +1895,14 @@ GtLWorkSession >> mcpServerNamed: aName [
 	^ theServers
 		detect: [ :each | each key = aName ]
 		ifNone: [ theServers detect: [ :each | each name = aName ] ifNone: [ nil ] ]
+]
+
+{ #category : 'mcp servers' }
+GtLWorkSession >> mcpServerOfCall: aToolCall [
+	"The configuration of my MCP server that offers aToolCall's tool (a tool call of a chat), or nil for a built-in tool."
+
+	aToolCall serverName ifNil: [ ^ nil ].
+	^ self mcpServerOfTool: aToolCall name
 ]
 
 { #category : 'accessing' }
@@ -1879,15 +1952,17 @@ GtLWorkSession >> menuItems [
 
 { #category : 'agent' }
 GtLWorkSession >> moveSameSecondTurnEndAfterItsPrompt [
-	"Called only by the monitor, under my mutex, after it consumed hook records or read the transcript: a whole turn within one second has its end recorded before its prompt (GtLAgentRun>>#moveSameSecondTurnEndAfterItsPromptIn:); once the transcript shows it, the end moves after the prompt, and is persisted. Answers whether it moved, for the monitor to announce (GtLWorkbenchMonitor>>#announce:of:)."
+	"Called only by the monitor, under my mutex, after it consumed hook records or read the transcript: a whole turn within one second has its end recorded before its prompt (GtLAgentRun>>#moveSameSecondTurnEndAfterItsPromptIn:); once the chat of the transcript shows it, the end moves after the prompt, and is persisted. The turns it looks at are those the agent worked on, on the latest branch, as for the other rules of the end of a turn (GtLAgentConversation>>#lastAgentTurnIn:). Answers whether it moved, for the monitor to announce (GtLWorkbenchMonitor>>#announce:of:)."
 
-	| aRun aConversation |
+	| aRun aConversation aChat |
 	aRun := agent currentRun ifNil: [ ^ false ].
 	aConversation := (agent conversationOf: aRun) ifNil: [ ^ false ].
-	(aConversation transcript
+	aChat := aConversation liveChat ifNil: [ ^ false ].
+	(aChat
 		critical: [ aRun
-				moveSameSecondTurnEndAfterItsPromptIn: aConversation activity turns asArray ])
-		ifFalse: [ ^ false ].
+				moveSameSecondTurnEndAfterItsPromptIn: (aChat turns
+						select: [ :each | each isLocalCommand not and: [ each isOnLatestBranch ] ])
+						asArray ]) ifFalse: [ ^ false ].
 	probeLedger noteLatestAgentEvent: aRun latestEvent.
 	self writeDescriptorUnlessReadOnly.
 	^ true
@@ -1967,13 +2042,6 @@ GtLWorkSession >> noAgentReason [
 	^ 'this work session has no agent'
 ]
 
-{ #category : 'actions' }
-GtLWorkSession >> nonLifecycleMenuItems [
-	"The kinds the Lifecycle menu does not offer: the Actions menu shows these, so no kind is in both."
-
-	^ self menuItems reject: [ :each | each kind isLifecycleAction ]
-]
-
 { #category : 'image' }
 GtLWorkSession >> noteService: aName boundOn: aPort [
 	"A service the agent image started after its startup, on the port it bound."
@@ -1991,10 +2059,28 @@ GtLWorkSession >> now [
 GtLWorkSession >> nowDisplayText [
 	"nowText as the views show it, never empty: while the agent works on its first turn, that it waits for the first answer; else a dash."
 
-	^ self chat nowText
+	^ self nowText
 		ifEmpty: [ self status isAgentWorking
 				ifTrue: [ 'waiting for the first answer' ]
 				ifFalse: [ '—' ] ]
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> nowText [
+	"What the agent does now, as the run of my Chat's chat says it (GtLWorkSessionChatRun>>#nowTextIn:)."
+
+	| aChat |
+	aChat := self sessionChat.
+	^ aChat critical: [ aChat run nowTextIn: aChat ]
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> nowTextWithoutAnswer [
+	"What the agent does now without its answer, for the rows (GtLWorkSessionChatRun>>#nowTextWithoutAnswerIn:)."
+
+	| aChat |
+	aChat := self sessionChat.
+	^ aChat critical: [ aChat run nowTextWithoutAnswerIn: aChat ]
 ]
 
 { #category : 'journal' }
@@ -2278,12 +2364,24 @@ GtLWorkSession >> promptRefusalText [
 	^ self imageRefusalTextIn: aStatus
 ]
 
+{ #category : 'accessing' }
+GtLWorkSession >> readChat: aBlock [
+	"Evaluates aBlock under the lock of the chat my Chat shows (GtLSessionChat>>#critical:, reentrant), so that a view that reads its calls and turns (toolCalls, subagentCalls, turnsOf:) reads their times and outcomes as the monitor grows them, never in the middle of a batch; answers what aBlock answers."
+
+	| aChat |
+	aChat := self sessionChat.
+	^ aChat critical: aBlock
+]
+
 { #category : 'activity' }
 GtLWorkSession >> readTranscriptOf: aConversation maxChunks: aCount [
-	"Called only by the monitor. The activity knows me, so its tool calls can be looked up in my image."
+	"Called only by the monitor. The activity knows me, so its tool calls can be looked up in my image. The transcript gets the run of its conversation's chat (chatRunOf:); that of my current conversation keeps the chat it grows (GtLTranscript>>#keepsChat:), those of the others hold theirs weakly."
 
 	aConversation activity workSession: self.
 	aConversation findTranscriptWith: spec agentKind in: self.
+	aConversation transcript
+		chatRun: (self chatRunOf: aConversation);
+		keepsChat: aConversation == agent currentConversation.
 	^ aConversation readTranscriptWith: spec agentKind maxChunks: aCount
 ]
 
@@ -2604,6 +2702,23 @@ GtLWorkSession >> services [
 	^ services
 ]
 
+{ #category : 'chat' }
+GtLWorkSession >> sessionChat [
+	"The chat of my current conversation as my Chat shows it: its transcript's, with the run of that conversation (chatRunOf:) and, for a transcript not read yet, my agent kind (GtLTranscript>>#chatShownWith:ofAgentKind:); before I have a transcript, a chat without turns, whose run says why."
+
+	| aConversation aTranscript |
+	aConversation := self agent currentConversation.
+	aTranscript := aConversation ifNotNil: [ aConversation transcript ].
+	aTranscript
+		ifNil: [ ^ chatWithoutTranscript
+				ifNil: [ chatWithoutTranscript := (GtLSessionChat on: GtLSessionEntries new)
+							run: (self chatRunOf: nil);
+							yourself ] ].
+	^ aTranscript
+		chatShownWith: (self chatRunOf: aConversation)
+		ofAgentKind: spec agentKind
+]
+
 { #category : 'creating' }
 GtLWorkSession >> setName: aString created: aDateAndTime [
 	name := aString.
@@ -2780,6 +2895,21 @@ GtLWorkSession >> stopImageWithoutSaving [
 	^ self submitOperation: #stopWithoutSaving
 ]
 
+{ #category : 'chat' }
+GtLWorkSession >> subagentCalls [
+	"The tool calls of my current conversation that started a sub-agent (GtLSessionChatToolCall>>#startsSubagent)."
+
+	^ self toolCalls select: [ :each | each startsSubagent ]
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> subagentTasks [
+	"What each sub-agent of my current conversation was given to do, one per sub-agent: an Agent or Task call's one, each agent of a Workflow call (GtLSessionChatToolCall>>#subagentTasks); read under my chat's lock."
+
+	^ self
+		readChat: [ self subagentCalls flatCollect: [ :each | each subagentTasks ] ]
+]
+
 { #category : 'accessing' }
 GtLWorkSession >> submissions [
 	^ submissions
@@ -2887,30 +3017,42 @@ GtLWorkSession >> title [
 	^ name ifNil: [ 'new work session' ]
 ]
 
+{ #category : 'chat' }
+GtLWorkSession >> toolCalls [
+	"The tool calls of my current conversation, as its chat shows them (GtLSessionChatToolCall), in file order; empty without a conversation."
+
+	| aChat |
+	agent currentConversation ifNil: [ ^ #() ].
+	aChat := self sessionChat.
+	^ aChat critical: [ aChat toolCalls asArray ]
+]
+
 { #category : 'mcp servers' }
 GtLWorkSession >> toolCallsOfOutsideServers [
 	"The tool calls of the current conversation whose MCP server is none the run they belong to gave the agent: a server of the agent's own configuration that was not turned off."
 
-	^ self activity
-		ifNil: [ #() ]
-		ifNotNil: [ :anActivity | (anActivity allToolCalls select: [ :each | each isOfAnOutsideServer ]) asArray ]
-]
-
-{ #category : 'actions' }
-GtLWorkSession >> toolbarMenuItems [
-	"The allowed actions of the toolbar kinds; their gate is the submissions', so none while another workbench image holds the lease. Agent launches need a prompt and a choice of MCP service: the Chat's composer offers them (agentLaunchChoices)."
-
-	^ self menuItems
-		select: [ :each | each kind isToolbarAction and: [ each isAllowed ] ]
+	^ (self toolCalls select: [ :each | self isOfAnOutsideServer: each ]) asArray
 ]
 
 { #category : 'accessing' }
 GtLWorkSession >> turnsOf: aConversation [
-	"aConversation's turns as the Timeline shows them: the current conversation's as the Chat shows them, with the turn the agent works on before its transcript shows it (GtLConversationChat>>#turns), another's as its transcript shows them."
+	"aConversation's turns as the Timeline shows them: those of its chat; for my current conversation the chat my Chat shows, with the turn of a prompt its transcript does not show yet (GtLSessionChat>>#shownTurns)."
 
-	^ aConversation == self chat conversation
-		ifTrue: [ self chat turns ]
-		ifFalse: [ aConversation turns ]
+	| aChat |
+	aConversation == agent currentConversation ifFalse: [ ^ aConversation turns ].
+	aChat := self sessionChat.
+	^ aChat critical: [ aChat shownTurns ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSession >> turnsOf: aConversation do: aBlock [
+	"Evaluates aBlock with aConversation's turns (turnsOf:) under the lock of its chat, so that what aBlock reads of them (their calls, times, outcomes) is never read in the middle of a batch the monitor applies; answers what aBlock answers."
+
+	| aChat |
+	aChat := aConversation == agent currentConversation
+			ifTrue: [ self sessionChat ]
+			ifFalse: [ aConversation chat ].
+	^ aChat critical: [ aBlock value: (self turnsOf: aConversation) ]
 ]
 
 { #category : 'api' }
@@ -3051,6 +3193,15 @@ GtLWorkSession >> workSessionsLinkingInto: aDirectory [
 { #category : 'accessing' }
 GtLWorkSession >> workbench [
 	^ workbench
+]
+
+{ #category : 'chat' }
+GtLWorkSession >> workingTurn [
+	"The turn of my Chat's chat the agent works on, or nil (GtLWorkSessionChatRun>>#workingTurnIn:)."
+
+	| aChat |
+	aChat := self sessionChat.
+	^ aChat critical: [ aChat run workingTurnIn: aChat ]
 ]
 
 { #category : 'descriptor' }

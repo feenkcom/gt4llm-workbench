@@ -3,6 +3,7 @@ I test how a Lepiter page becomes a skill of an agent folder ({{gtClass:GtLLepit
 
 My examples cover:
 - the SKILL.md a page renders: the frontmatter name made from the title and the description, the page's text, then its linked pages, each a file of the skill's folder or named as missing ({{gtMethod:GtLWorkbenchSkillPartExamples>>#partRendersTheSkillFileFromItsPage}});
+- a page whose headings hold their sections as children gives one Markdown document, one blank line between two snippets at any depth ({{gtMethod:GtLWorkbenchSkillPartExamples>>#nestedSectionsWriteOneMarkdownDocument}});
 - the files written into any agent folder as the workbench's, and the record that keeps the page's text for the agent image ({{gtMethod:GtLWorkbenchSkillPartExamples>>#partWritesItsSkillFolderIntoAnyAgentFolder}});
 - a name or a description that the skill rules refuse, and a missing page, which writes nothing and gives a note ({{gtMethod:GtLWorkbenchSkillPartExamples>>#invalidSkillNameIsAProblem}});
 - Refresh configuration, which writes the edits of a page and keeps a SKILL.md the user edited ({{gtMethod:GtLWorkbenchSkillPartExamples>>#refreshWritesThePagesEdits}});
@@ -64,6 +65,38 @@ GtLWorkbenchSkillPartExamples >> missingPageWritesNothingAndGivesANote [
 	self
 		assert: (aWorkSession agentFolder directory / '.claude' / 'skills') exists not.
 	^ aRequest
+]
+
+{ #category : 'examples' }
+GtLWorkbenchSkillPartExamples >> nestedSectionsWriteOneMarkdownDocument [
+	"A page whose headings hold their sections as children, a sub-heading nested under its heading, gives SKILL.md the snippets in reading order, one blank line between two of them at any depth, as a Markdown document that a reader of the file cannot tell from one written flat."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-10.15 a Lepiter skill part renders its page as a Claude Code SKILL.md: the frontmatter name (made from the page title) and description, the page''s text, then the pages it links to, each a file of the skill''s folder or named as missing'>
+	| aDatabase aPage aRules aWaiting aPart |
+	aDatabase := LeDatabase new.
+	aPage := LePage named: 'Workbench recipes'.
+	aPage addSnippet: (LeTextSnippet string: 'This page teaches the workbench.').
+	aRules := aPage addSnippet: (LeTextSnippet string: '# Rules').
+	aRules addSnippet: (LeTextSnippet string: 'Ask before deleting.').
+	aRules
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('Two more:' '- stop first' '- keep the folder'))).
+	aWaiting := aRules addSnippet: (LeTextSnippet string: '## Waiting').
+	aWaiting
+		addSnippet: (LePharoSnippet code: 'aWorkSession waitUntilState: #running within: 1 minute').
+	aWaiting
+		addSnippet: (LeTextSnippet string: 'The wait answers the work session.').
+	(aPage addSnippet: (LeTextSnippet string: '# More'))
+		addSnippet: (LeTextSnippet string: 'Ask the user.').
+	aDatabase addPage: aPage.
+	aPart := (GtLLepiterSkillPart pageTitled: 'Workbench recipes')
+			resolvedIn: aDatabase.
+	self
+		assert: aPart skillFileText
+		equals: (String lf
+				join: #('---' 'name: workbench-recipes' '---' '' 'This page teaches the workbench.' '' '# Rules' '' 'Ask before deleting.' '' 'Two more:' '- stop first' '- keep the folder' '' '## Waiting' '' '```pharo' 'aWorkSession waitUntilState: #running within: 1 minute' '```' '' 'The wait answers the work session.' '' '# More' '' 'Ask the user.' '')).
+	^ aPart
 ]
 
 { #category : 'examples' }
@@ -210,15 +243,14 @@ GtLWorkbenchSkillPartExamples >> skillFileViewShowsTheRenderedFile [
 
 { #category : 'fixtures' }
 GtLWorkbenchSkillPartExamples >> skillPageDatabase [
-	"A memory Lepiter database with the workbench's skill page, which links to a page the database has and to one it has not."
+	"A memory Lepiter database with the workbench's skill page, a heading with its paragraph nested under it, which links to a page the database has and to one it has not."
 
 	<gtExample>
 	| aDatabase aPage aLinked |
 	aDatabase := LeDatabase new.
 	aPage := LePage named: GtLWorkbenchSettings defaultWorkbenchAgentSkillPageTitle.
-	aPage
-		addSnippet: (LeTextSnippet string: '# Control work sessions with the workbench MCP tools').
-	aPage
+	(aPage
+		addSnippet: (LeTextSnippet string: '# Control work sessions with the workbench MCP tools'))
 		addSnippet: (LeTextSnippet
 				string: 'Launch with `launchWorkSession`, then wait with `waitUntilWorkSession`. See [[Workbench architecture]] and [[Workbench scripts]].').
 	aDatabase addPage: aPage.

@@ -221,7 +221,7 @@ GtLWorkSessionSummary >> setWorkSession: aWorkSession [
 	status := aStatus label.
 	state := aStatus state key asString.
 	agentState := aStatus agentState asString.
-	now := aWorkSession chat nowText.
+	now := aWorkSession nowText.
 	agentRunning := aWorkSession latestProbe notNil
 			and: [ aWorkSession latestProbe agentRunAlive = true ].
 	workspace := aWorkSession directory

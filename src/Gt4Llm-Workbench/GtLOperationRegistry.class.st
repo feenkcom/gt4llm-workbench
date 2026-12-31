@@ -1,7 +1,7 @@
 "
 I am the list of the operation kinds of one workbench: the one place every part of the workbench learns what can be asked.
 
-The submissions' gates, the toolbar, the Lifecycle and Actions menus, the Menu items and Gates views, the MCP tools and the core's Plan again all read their kinds from me ({{gtMethod:GtLWorkbench>>#registry}}). I collect the kinds from the class-side methods of {{gtClass:GtLOperationKind}} marked {{gtPragma:gtLWorkbenchOperationKind:}}, and collect them again only when those methods changed ({{gtMethod:GtLOperationRegistry>>#registeredKinds}}), so a client package loaded later is in me and the kinds keep their identity otherwise. {{gtMethod:GtLOperationRegistry>>#add:}} adds a kind to this registry only, in place of a registered kind with the same key.
+The submissions' gates, the header buttons, the Lifecycle and Actions menus, the Menu items and Gates views, the MCP tools and the core's Plan again all read their kinds from me ({{gtMethod:GtLWorkbench>>#registry}}). My Kinds view lists each with its gate, its menu group, whether it has a header button, and its description. I collect the kinds from the class-side methods of {{gtClass:GtLOperationKind}} marked {{gtPragma:gtLWorkbenchOperationKind:}}, and collect them again only when those methods changed ({{gtMethod:GtLOperationRegistry>>#registeredKinds}}), so a client package loaded later is in me and the kinds keep their identity otherwise. {{gtMethod:GtLOperationRegistry>>#add:}} adds a kind to this registry only, in place of a registered kind with the same key.
 
 {{gtMethod:GtLOperationRegistry>>#kindAt:}} finds a kind by its key; {{gtMethod:GtLOperationRegistry>>#describe:}} gives a plan what it takes from its kind (its label, whether it is destructive and so needs a confirmation, whether it journals in the parent's journal, whether it counts as an image start in the running limit), in the one place both ways of planning a kind ask.
 "
@@ -62,7 +62,7 @@ GtLOperationRegistry >> gtKindsFor: aView [
 	^ aView columnedList
 		title: 'Operations';
 		priority: 10;
-		question: 'Which operations exist, in which states and on which conditions may each run, which does the toolbar offer, and which show their plan first in a menu (a plan that loses work does too)?';
+		question: 'Which operations exist, what does each do, in which states and on which conditions may each run, in which menu group and in the header is each offered, and which show their plan first in a menu (a plan that loses work does too)?';
 		items: [ self kinds ];
 		column: 'Operation'
 			text: [ :each | each label ]
@@ -71,15 +71,19 @@ GtLOperationRegistry >> gtKindsFor: aView [
 		column: 'Arguments'
 			text: [ :each | each takesArguments ifTrue: [ 'yes' ] ifFalse: [ '' ] ]
 			width: 80;
-		column: 'Toolbar'
-			text: [ :each | each isToolbarAction ifTrue: [ 'yes' ] ifFalse: [ '' ] ]
+		column: 'Group'
+			text: [ :each | each menuGroup ifNil: [ '' ] ]
+			width: 90;
+		column: 'Header'
+			text: [ :each | each isHeaderAction ifTrue: [ 'yes' ] ifFalse: [ '' ] ]
 			width: 60;
 		column: 'Plan first'
 			text: [ :each | (each isDestructive or: [ each showsItsPlan ]) ifTrue: [ 'yes' ] ifFalse: [ '' ] ]
 			width: 70;
 		column: 'Starts an image'
 			text: [ :each | each startsImage ifTrue: [ 'yes' ] ifFalse: [ '' ] ]
-			width: 100
+			width: 100;
+		column: 'Description' text: [ :each | each description ifNil: [ '' ] ]
 ]
 
 { #category : 'initialization' }

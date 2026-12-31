@@ -1,9 +1,9 @@
 "
-I am what an agent did in one conversation, as its transcript says: the turns, the title, the tokens, the context size and what the agent is doing.
+I am the facts of what an agent did in one conversation, as its transcript says: the title, the tokens by model, the context size and its samples, the tool it runs, the first prompt, the counts of messages and records, the malformed lines and the agent version. I keep no turn, no tool call and no record: the turns are those of the transcript's chat ({{gtMethod:GtLTranscript>>#chat}}, {{gtMethod:GtLAgentConversation>>#chat}}), which every view reads.
 
-A {{gtClass:GtLAgentActivityBuilder}} fills me from the entries of the transcript. It uses my agent-neutral messages ({{gtMethod:GtLAgentActivity>>#addPrompt:}}, {{gtMethod:GtLAgentActivity>>#addAnswerText:}}, {{gtMethod:GtLAgentActivity>>#addToolCall:}}, {{gtMethod:GtLAgentActivity>>#noteTurnEnded}} and the others), so I know no agent's format. My turns ({{gtClass:GtLAgentTurn}}) hold the prompts, the texts and the tool calls. My title is the agent's custom or AI title, else the first line of the first prompt. The work session that reads me gives me itself, and I pass it on to the tool calls I record, so they can be looked up in its image.
+A {{gtClass:GtLAgentActivityBuilder}} fills me from the entries of the transcript. It uses my agent-neutral messages ({{gtMethod:GtLAgentActivity>>#addPrompt:}}, {{gtMethod:GtLAgentActivity>>#addAnswerText:}}, {{gtMethod:GtLAgentActivity>>#noteToolStarted:id:}}, {{gtMethod:GtLAgentActivity>>#noteTurnEnded}} and the others), so I know no agent's format. My title is the agent's custom or AI title, else the first line of the first prompt ({{gtMethod:GtLAgentActivity>>#firstPrompt}}).
 
-My tokens are those of the main conversation, each request counted once. Claude Code counts a subagent's requests apart, in the subagent's own file. My Tokens with subagents view adds them; my transcript reads them when the view is shown ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). My Turns view marks what a rewind or a retry left off the latest branch, which is the one Claude Code resumes. A workbench image persists only my {{gtMethod:GtLAgentActivity>>#snapshot}}, which a row needs before the transcript is read again.
+My tokens are those of the main conversation, each request counted once. Claude Code counts a subagent's requests apart, in the subagent's own file. My Tokens with subagents view adds them; my transcript reads them when the view is shown ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}). A workbench image persists only my {{gtMethod:GtLAgentActivity>>#snapshot}}, which a row needs before the transcript is read again.
 "
 Class {
 	#name : 'GtLAgentActivity',
@@ -13,6 +13,7 @@ Class {
 		'aiTitle',
 		'messageCount',
 		'currentTool',
+		'runningCalls',
 		'tokensByModel',
 		'latestModel',
 		'contextSize',
@@ -20,7 +21,7 @@ Class {
 		'agentVersion',
 		'malformedLines',
 		'recordCount',
-		'turns',
+		'firstPrompt',
 		'contextSamples',
 		'workSession',
 		'agentColor',
@@ -44,33 +45,29 @@ GtLAgentActivity class >> totalOf: theCountsByModel [
 
 { #category : 'consuming' }
 GtLAgentActivity >> addAnswerText: aString [
-	"An answer of the agent in the current turn, after the texts it has: an agent that records one answer in several records has the copies left out before (GtLCodexDecoder marks them isRepeat)."
+	"An answer of the agent: one message more (an agent that records one answer in several records has the copies left out before: GtLCodexDecoder marks them isRepeat)."
 
-	| aTurn |
 	(aString isNil or: [ aString trimBoth isEmpty ]) ifTrue: [ ^ self ].
-	aTurn := self currentTurn.
-	aTurn noteTime: lastActivity.
-	messageCount := messageCount + 1.
-	aTurn addText: aString
+	messageCount := messageCount + 1
 ]
 
 { #category : 'consuming' }
 GtLAgentActivity >> addCommand: aString [
-	"A slash command the user typed (GtLClaudeCodeDecoder>>#commandOf:) starts a turn as a prompt does, marked as a command."
+	"A slash command the user typed (GtLClaudeCodeDecoder>>#commandOf:): one message more; no tool runs any more."
 
 	aString isEmpty ifTrue: [ ^ self ].
-	self addPrompt: aString.
-	turns last beCommand
+	messageCount := messageCount + 1.
+	self forgetRunningCalls
 ]
 
 { #category : 'consuming' }
 GtLAgentActivity >> addPrompt: aString [
-	"A prompt of the user starts a turn; what its agent injects is left out before (GtLClaudeCodeDecoder class>>#injectedTagNames)."
+	"A prompt of the user: one message more, no tool runs any more, and the first prompt names the conversation until the agent titles it; what its agent injects is left out before (GtLClaudeCodeDecoder class>>#injectedTagNames)."
 
 	aString isEmpty ifTrue: [ ^ self ].
 	messageCount := messageCount + 1.
-	currentTool := nil.
-	turns add: (GtLAgentTurn prompt: aString at: lastActivity)
+	self forgetRunningCalls.
+	firstPrompt ifNil: [ firstPrompt := aString ]
 ]
 
 { #category : 'consuming' }
@@ -90,20 +87,7 @@ GtLAgentActivity >> addTokens: theCounts model: aModel contextSize: anInteger [
 	theCounts
 		keysAndValuesDo: [ :aKey :aCount | theTotals at: aKey put: (theTotals at: aKey ifAbsent: [ 0 ]) + aCount ].
 	contextSize := anInteger.
-	self contextSamples add: lastActivity -> contextSize.
-	self currentTurn
-		addOutputTokens: (theCounts at: 'output' ifAbsent: [ 0 ])
-		contextSize: contextSize
-]
-
-{ #category : 'consuming' }
-GtLAgentActivity >> addToolCall: aToolCall [
-	"A tool call the agent started in the current turn."
-
-	currentTool := aToolCall name.
-	self currentTurn
-		noteTime: lastActivity;
-		addToolCall: aToolCall
+	self contextSamples add: lastActivity -> contextSize
 ]
 
 { #category : 'accessing' }
@@ -139,11 +123,6 @@ GtLAgentActivity >> aiTitle: aString [
 ]
 
 { #category : 'accessing' }
-GtLAgentActivity >> allToolCalls [
-	^ turns flatCollect: [ :each | each toolCalls ]
-]
-
-{ #category : 'accessing' }
 GtLAgentActivity >> contextSamples [
 	"Context size after each message, with its time: the series of the overview's context chart."
 
@@ -173,12 +152,6 @@ GtLAgentActivity >> currentTool [
 ]
 
 { #category : 'accessing' }
-GtLAgentActivity >> currentTurn [
-	turns ifEmpty: [ turns add: (GtLAgentTurn beforeFirstPromptAt: lastActivity) ].
-	^ turns last
-]
-
-{ #category : 'accessing' }
 GtLAgentActivity >> customTitle [
 	^ customTitle
 ]
@@ -188,50 +161,19 @@ GtLAgentActivity >> customTitle: aString [
 	customTitle := aString
 ]
 
-{ #category : 'consuming' }
-GtLAgentActivity >> endToolCall: aToolCall result: aContent failed: aBoolean [
-	aToolCall
-		result: aContent failed: aBoolean;
-		endedAt: lastActivity.
-	currentTool = aToolCall name ifTrue: [ currentTool := nil ].
-	self currentTurn noteTime: lastActivity
-]
-
-{ #category : 'consuming' }
-GtLAgentActivity >> endToolCallWithId: anId result: aContent failed: aBoolean [
-	"The result of a tool call of the current turn: no tool runs any more, and the call of anId, when the turn has it, ends with aContent."
-
-	currentTool := nil.
-	turns ifEmpty: [ ^ self ].
-	turns last noteTime: lastActivity.
-	(turns last toolCallWithId: anId)
-		ifNotNil: [ :aToolCall | 
-			aToolCall
-				result: aContent failed: aBoolean;
-				endedAt: lastActivity ]
-]
-
 { #category : 'accessing' }
 GtLAgentActivity >> firstPrompt [
-	^ turns
-		detect: [ :each | each prompt notNil ]
-		ifFound: [ :aTurn | aTurn prompt ]
-		ifNone: [ nil ]
+	"The first prompt the transcript shows, or nil: it names the conversation until the agent titles it (title)."
+
+	^ firstPrompt
 ]
 
-{ #category : 'gt-extensions' }
-GtLAgentActivity >> gtPromptsFor: aView [
-	<gtView>
-	^ aView columnedList
-		title: 'Prompts';
-		priority: 20;
-		question: 'What did the user ask the agent, and when?';
-		items: [ self prompts ];
-		column: 'Time'
-			text: [ :each | each key ifNil: [ '' ] ]
-			width: 160;
-		column: 'Prompt' text: [ :each | GtLAgentAnswer firstLineOf: each value ];
-		send: [ :each | each value ]
+{ #category : 'consuming' }
+GtLAgentActivity >> forgetRunningCalls [
+	"No call runs any more: a prompt, a command or the end of the turn came."
+
+	runningCalls := OrderedCollection new.
+	currentTool := nil
 ]
 
 { #category : 'gt-extensions' }
@@ -240,13 +182,11 @@ GtLAgentActivity >> gtSummaryFor: aView [
 	^ aView columnedList
 		title: 'Activity';
 		priority: 10;
-		question: 'What is the agent doing now, how big is its context and how much has it done?';
+		question: 'What does the transcript say of the conversation as a whole: its title, the running tool, how big is its context and how much has it done? Its turns are those of its chat (GtLTranscript>>#chat).';
 		items: [ {'Title' -> self title.
-				'Now in the transcript' -> (self nowText ifEmpty: [ 'no prompt yet' ]).
+				'Running tool' -> currentTool.
 				'Context size' -> contextSize.
 				'Messages' -> messageCount.
-				'Tool calls' -> self toolCallCount.
-				'Subagents' -> self subagents size.
 				'Tokens of the main conversation' -> self totalTokens.
 				'Last activity' -> lastActivity.
 				'Agent version' -> agentVersion.
@@ -318,76 +258,10 @@ GtLAgentActivity >> gtTokensWithSubagentsFor: aView [
 			width: 90
 ]
 
-{ #category : 'gt-extensions' }
-GtLAgentActivity >> gtToolsFor: aView [
-	<gtView>
-	^ aView columnedList
-		title: 'Tools';
-		priority: 30;
-		question: 'Which tools did the agent call, how often, and which subagents did it start?';
-		items: [ | theCounts |
-			theCounts := self toolCounts.
-			(theCounts asSet
-				asSortedCollection: [ :a :b | (theCounts occurrencesOf: a) >= (theCounts occurrencesOf: b) ])
-				asArray , (self subagents collect: [ :each | 'subagent: ' , each ]) asArray ];
-		column: 'Tool' text: [ :each | each ];
-		column: 'Calls'
-			text: [ :each | self toolCounts occurrencesOf: each ]
-			width: 60
-]
-
-{ #category : 'gt-extensions' }
-GtLAgentActivity >> gtTurnsFor: aView [
-	<gtView>
-	^ aView columnedList
-		title: 'Turns';
-		priority: 15;
-		question: 'Which turns did the transcript give, as read, before a chat adds the turn the agent works on, and which of them a rewind or a retry left off the latest branch?';
-		items: [ turns asArray ];
-		column: '#'
-			text: [ :each | turns identityIndexOf: each ]
-			width: 35;
-		column: 'Prompt'
-			text: [ :each | 
-				| aText |
-				aText := (GtLAgentAnswer firstLineOf: each promptTitle) asRopedText.
-				(self isOnLatestBranch: each)
-					ifTrue: [ aText ]
-					ifFalse: [ aText foreground: BrGlamorousColors disabledButtonTextColor ] ];
-		column: 'Asked'
-			text: [ :each | 
-				each promptTime
-					ifNil: [ '' ]
-					ifNotNil: [ :aTime | aTime asLocal asTime print24 ] ]
-			width: 65;
-		column: 'Last record'
-			text: [ :each | each lastTime ifNil: [ '' ] ifNotNil: [ :aTime | aTime asLocal asTime print24 ] ]
-			width: 75;
-		column: 'Texts'
-			text: [ :each | each texts size ]
-			width: 45;
-		column: 'Tool calls'
-			text: [ :each | each toolCalls size ]
-			width: 65;
-		column: 'In the transcript'
-			text: [ :each | each transcriptEndText ]
-			width: 100;
-		column: 'Latest branch'
-			text: [ :each | self latestBranchTextOf: each ]
-			width: 220
-]
-
 { #category : 'initialization' }
 GtLAgentActivity >> initialize [
 	super initialize.
 	self reset
-]
-
-{ #category : 'branches' }
-GtLAgentActivity >> isOnLatestBranch: anObject [
-	"Whether one of my turns, texts or tool calls is on the latest branch of the transcript, the one Claude Code resumes; without a transcript everything is."
-
-	^ transcript isNil or: [ transcript isOnLatestBranch: anObject ]
 ]
 
 { #category : 'accessing' }
@@ -400,44 +274,6 @@ GtLAgentActivity >> isWorking [
 { #category : 'accessing' }
 GtLAgentActivity >> lastActivity [
 	^ lastActivity
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> lastPrompt [
-	^ turns reversed
-		detect: [ :each | each prompt notNil ]
-		ifFound: [ :aTurn | aTurn prompt ]
-		ifNone: [ nil ]
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> lastTool [
-	^ self allToolCalls
-		ifEmpty: [ nil ]
-		ifNotEmpty: [ :theCalls | theCalls last name ]
-]
-
-{ #category : 'branches' }
-GtLAgentActivity >> latestBranchTextOf: aTurn [
-	"What of aTurn is not on the latest branch: empty when all of it is, 'not on it' when its prompt is not (a rewind left the turn), else its texts and tool calls that are not (a retried answer): 1 text not on it."
-
-	| theParts aTextCount aCallCount |
-	(self isOnLatestBranch: aTurn) ifFalse: [ ^ 'not on it' ].
-	aTextCount := (aTurn texts reject: [ :each | self isOnLatestBranch: each ])
-			size.
-	aCallCount := (aTurn toolCalls reject: [ :each | self isOnLatestBranch: each ])
-			size.
-	theParts := OrderedCollection new.
-	aTextCount > 0
-		ifTrue: [ theParts
-				add: aTextCount printString
-						, (aTextCount = 1 ifTrue: [ ' text' ] ifFalse: [ ' texts' ]) ].
-	aCallCount > 0
-		ifTrue: [ theParts
-				add: aCallCount printString
-						, (aCallCount = 1 ifTrue: [ ' tool call' ] ifFalse: [ ' tool calls' ]) ].
-	theParts ifEmpty: [ ^ '' ].
-	^ (' and ' join: theParts) , ' not on it'
 ]
 
 { #category : 'accessing' }
@@ -458,17 +294,6 @@ GtLAgentActivity >> messageCount [
 ]
 
 { #category : 'consuming' }
-GtLAgentActivity >> noteLocalCommand [
-	"The prompt of the current turn was a command the agent ran itself, without the model (Claude Code's /model or /cost): a command turn without a text or a tool call is no turn, and the turn before it stays the last. The output of such a command after a prompt removes nothing."
-
-	| aTurn |
-	turns ifEmpty: [ ^ self ].
-	aTurn := turns last.
-	(aTurn isCommand and: [ aTurn texts isEmpty and: [ aTurn toolCalls isEmpty ] ])
-		ifTrue: [ turns removeLast ]
-]
-
-{ #category : 'consuming' }
 GtLAgentActivity >> noteRecords: aCount malformed: aMalformedCount lastAt: aDateAndTimeOrNil [
 	"A read gave aCount more records and aMalformedCount lines that are no records; its last record time, when there is one, is the last activity."
 
@@ -485,38 +310,41 @@ GtLAgentActivity >> noteTime: aDateAndTime [
 ]
 
 { #category : 'consuming' }
-GtLAgentActivity >> noteTurnActivity [
-	"A record of the agent in the current turn, whatever it holds: the turn lasts at least until its time."
+GtLAgentActivity >> noteToolEndedOf: aToolUseId [
+	"A result came for the call of aToolUseId: its tool runs no more, and the running tool is the last call started that has no result yet (runningCalls), so that, when the agent runs calls in parallel, the result of either leaves the other running. A result of no known call (without an id, or while a call started without one runs) ends them all."
 
-	self currentTurn noteTime: lastActivity
+	| aRunning |
+	aRunning := self runningCalls
+			detect: [ :each | each key = aToolUseId ]
+			ifNone: [ nil ].
+	(aToolUseId isNil
+		or: [ aRunning isNil
+				and: [ self runningCalls anySatisfy: [ :each | each key isNil ] ] ])
+		ifTrue: [ ^ self forgetRunningCalls ].
+	aRunning ifNotNil: [ self runningCalls remove: aRunning ].
+	currentTool := self runningCalls
+			ifEmpty: [ nil ]
+			ifNotEmpty: [ :theCalls | theCalls last value ]
+]
+
+{ #category : 'consuming' }
+GtLAgentActivity >> noteToolStarted: aToolName id: aToolUseId [
+	"The agent started the call aToolUseId of aToolName: it is the running tool until its result comes, or until a call started after it while it runs has no result yet (noteToolEndedOf:)."
+
+	self runningCalls add: aToolUseId -> aToolName.
+	currentTool := aToolName
 ]
 
 { #category : 'consuming' }
 GtLAgentActivity >> noteTurnEnded [
-	"The transcript says that the agent ended its current turn (Claude Code's turn_duration, Codex's task_complete)."
+	"The transcript says that the agent ended its current turn (Claude Code's turn_duration, Codex's task_complete): no tool runs any more."
 
-	turns ifNotEmpty: [ turns last noteEnded ]
-]
-
-{ #category : 'consuming' }
-GtLAgentActivity >> noteTurnInterrupted [
-	"The transcript says that the user interrupted the current turn (Claude Code's interrupt record, Codex's turn_aborted)."
-
-	turns ifNotEmpty: [ turns last noteInterrupted ]
+	self forgetRunningCalls
 ]
 
 { #category : 'consuming' }
 GtLAgentActivity >> noteWorking: aBoolean [
 	working := aBoolean
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> nowText [
-	currentTool
-		ifNotNil: [ ^ 'running ' , (GtLAgentToolCall displayNameOf: currentTool) ].
-	^ self lastPrompt
-		ifNil: [ '' ]
-		ifNotNil: [ :aString | 'prompt: ' , (GtLAgentAnswer firstLineOf: aString) ]
 ]
 
 { #category : 'accessing' }
@@ -536,14 +364,6 @@ GtLAgentActivity >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
-GtLAgentActivity >> prompts [
-	"Each prompt of my turns with its time."
-
-	^ (turns select: [ :each | each prompt notNil ])
-		collect: [ :each | each promptTime -> each prompt ]
-]
-
-{ #category : 'accessing' }
 GtLAgentActivity >> recordCount [
 	^ recordCount
 ]
@@ -553,16 +373,23 @@ GtLAgentActivity >> reset [
 	customTitle := nil.
 	aiTitle := nil.
 	messageCount := 0.
-	currentTool := nil.
+	self forgetRunningCalls.
 	tokensByModel := OrderedDictionary new.
 	latestModel := nil.
 	contextSize := 0.
 	malformedLines := 0.
 	recordCount := 0.
-	turns := OrderedCollection new.
+	firstPrompt := nil.
 	contextSamples := OrderedCollection new.
 	working := nil.
 	contextWindow := nil
+]
+
+{ #category : 'accessing' }
+GtLAgentActivity >> runningCalls [
+	"The calls the agent started that have no result yet, in the order it started them, each its tool use id -> its tool's name: the last is the running tool (currentTool)."
+
+	^ runningCalls ifNil: [ runningCalls := OrderedCollection new ]
 ]
 
 { #category : 'converting' }
@@ -577,14 +404,6 @@ GtLAgentActivity >> snapshot [
 		at: 'lastActivity' put: (lastActivity ifNotNil: [ lastActivity printString ]);
 		at: 'agentVersion' put: agentVersion;
 		yourself
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> subagents [
-	"What each subagent the agent started was given to do (the description of its Task or Agent tool call)."
-
-	^ (self allToolCalls select: [ :each | each isSubagent ])
-		collect: [ :each | (each input ifNil: [ Dictionary new ]) at: 'description' ifAbsent: [ each name ] ]
 ]
 
 { #category : 'accessing' }
@@ -618,16 +437,6 @@ GtLAgentActivity >> tokensWithSubagentsRows [
 ]
 
 { #category : 'accessing' }
-GtLAgentActivity >> toolCallCount [
-	^ turns inject: 0 into: [ :aSum :each | aSum + each toolCalls size ]
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> toolCounts [
-	^ (self allToolCalls collect: [ :each | each name ]) asBag
-]
-
-{ #category : 'accessing' }
 GtLAgentActivity >> totalTokens [
 	"All the tokens of the main conversation, input and output together: its subagents' are counted apart (GtLTranscript>>#tokensByModelWithSubagents)."
 
@@ -644,11 +453,6 @@ GtLAgentActivity >> transcript [
 { #category : 'accessing' }
 GtLAgentActivity >> transcript: aTranscript [
 	transcript := aTranscript
-]
-
-{ #category : 'accessing' }
-GtLAgentActivity >> turns [
-	^ turns
 ]
 
 { #category : 'accessing' }

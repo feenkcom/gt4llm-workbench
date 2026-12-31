@@ -1,7 +1,7 @@
 "
 I make a work session's Lifecycle and Actions menus, and the New session form, pinnable like GT's context menus.
 
-Dragging the handle at the top middle detaches them into the space. {{gtMethod:GtLPinnableMenu class>>#decorate:for:}} decorates a work session's menu; {{gtMethod:GtLPinnableMenu class>>#makePinnable:menu:whenPinned:}} makes any dropdown content pinnable (the New session form of {{gtClass:GtLWorkSessionRequestElement}}). A pinned menu shows the items as they were when it opened, but an item still checks whether it is allowed when clicked. A pinned menu has no submenus, so an item that shows its plan first opens that plan, built at the click, with Run in the next pane.
+Dragging the handle at the top middle detaches them into the space. {{gtMethod:GtLPinnableMenu class>>#decorate:for:}} decorates a work session's menu; {{gtMethod:GtLPinnableMenu class>>#makePinnable:menu:whenPinned:}} makes any dropdown content pinnable (the New session form of {{gtClass:GtLWorkSessionRequestElement}}). A pinned menu shows the items as they were when it opened, but an item still checks whether it is allowed when clicked. A pinned menu has no submenus, so an item that shows its plan first opens its current plan with Run in the next pane ({{gtMethod:GtLWorkSessionMenuItem>>#clickInPinnedMenuFrom:}}): after a Run, or after another operation changed the work session, a click opens a new plan, never the one that ran or a stale one.
 "
 Class {
 	#name : 'GtLPinnableMenu',
@@ -37,8 +37,6 @@ GtLPinnableMenu class >> makePinnable: anElement menu: aMenuModel whenPinned: aB
 
 { #category : 'private' }
 GtLPinnableMenu class >> openPlansOfPlanFirstItemsIn: aMenuItems of: aWorkSession [
-	"A pinned menu has no submenus, so an item whose submenu showed its plan opens that plan, built at the click, with Run in the next pane."
-
 	| thePlanFirstActions |
 	thePlanFirstActions := Dictionary new.
 	aWorkSession menuItems
@@ -52,5 +50,5 @@ GtLPinnableMenu class >> openPlansOfPlanFirstItemsIn: aMenuItems of: aWorkSessio
 				ifPresent: [ :anAction | 
 					eachItem
 						hideOnClick: false;
-						action: [ :anElement | anElement phlow spawnObject: anAction plan ] ] ]
+						action: [ :anElement | anAction clickInPinnedMenuFrom: anElement ] ] ]
 ]

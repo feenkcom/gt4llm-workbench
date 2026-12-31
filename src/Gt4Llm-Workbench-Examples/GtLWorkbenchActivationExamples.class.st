@@ -268,6 +268,35 @@ GtLWorkbenchActivationExamples >> olderGlamorousToolkitRefusesTheActivation [
 	^ aRefusal
 ]
 
+{ #category : 'examples - older GT' }
+GtLWorkbenchActivationExamples >> olderGt4LlmChatRefusesTheActivation [
+	"On a Glamorous Toolkit whose gt4llm has the session reading layer but not the shared chat the workbench shows its Chat with, the activation is refused with what is missing and the release it needs; this image's gt4llm has all of it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-14.5 agent-workbench/client-11.1 the workbench loads into a GT whose gt4llm has no session reading layer (Gt4Llm-AgentSessions), and every entry point refuses its activation there with the GT release it needs'>
+	<return: #ByteString>
+	| aWorkSession aWorkbench aRefusal |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aWorkbench := GtLWorkbench
+			root: aWorkSession workbench layout root
+			system: aWorkSession system.
+	self
+		assert: (GtLWorkbenchActivation
+				workbench: aWorkbench
+				imageDirectory: aWorkbench layout root parent / 'workbench-image')
+				missingSessionLayerReason isNil.
+	aRefusal := (GtLFakeOlderGt4LlmActivation
+			workbench: aWorkbench
+			imageDirectory: aWorkbench layout root parent / 'workbench-image')
+			missingSessionLayerReason.
+	self
+		assert: aRefusal
+		equals: 'The Agent Workbench needs ' , GtLWorkbenchActivation requiredGtRelease
+				, ': this image''s gt4llm lacks GtLSessionChatElement>>#aSelectorOfANewerGt4Llm.'.
+	aWorkbench monitor stop.
+	^ aRefusal
+]
+
 { #category : 'examples - activation' }
 GtLWorkbenchActivationExamples >> quitLeavesWorkSessionsRunning [
 	<gtExample>

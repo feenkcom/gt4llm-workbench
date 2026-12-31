@@ -146,7 +146,7 @@ GtLWorkbenchLevelOperationExamples >> aPlanShownIsJudgedAgainOnlyWhenWhatItsRule
 			aWorkSession announceAspect: each.
 			aPlan summary ].
 	self assert: aCount equals: 1.
-	aWorkSession operationTarget noteFactsChanged: #startupStatus.
+	aWorkSession operationTarget recordChangeOfFact: #startupStatus.
 	aPlan summary.
 	aPlan printString.
 	self assert: aCount equals: 2.

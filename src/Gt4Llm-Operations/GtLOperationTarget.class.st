@@ -286,14 +286,6 @@ GtLOperationTarget >> nextEpoch [
 	^ epoch + 1
 ]
 
-{ #category : 'facts' }
-GtLOperationTarget >> noteFactsChanged: aFactKey [
-	"A cached fact of mine changed (the monitor's probe): the generation rises, and the fact is kept with it, so a refusal names what changed. Copy on write: the runner reads it in its mutex without a lock of mine; the last 20 changes are kept."
-
-	factsGeneration := factsGeneration + 1.
-	factsChanges := ((factsChanges copyWith: factsGeneration -> aFactKey) last: (factsChanges size + 1 min: 20)) asArray
-]
-
 { #category : 'running' }
 GtLOperationTarget >> noteOutcomeOf: anOperation [
 	"After the runner's mutex (a subclass persists lastOutcome); never for an operation that lost the lease."
@@ -398,6 +390,15 @@ GtLOperationTarget >> plan: aPlan repairsTheLastOperationOfKind: aKindKey [
 { #category : 'printing' }
 GtLOperationTarget >> printOn: aStream [
 	aStream nextPutAll: 'Target '; nextPutAll: id
+]
+
+{ #category : 'facts' }
+GtLOperationTarget >> recordChangeOfFact: aFactKey [
+	"A cached fact of mine changed (the monitor's probe): the generation rises, and the fact is kept with it, so a refusal names what changed. Copy on write: the runner reads it in its mutex without a lock of mine; the last 20 changes are kept."
+
+	factsGeneration := factsGeneration + 1.
+	factsChanges := ((factsChanges copyWith: factsGeneration -> aFactKey)
+			last: (factsChanges size + 1 min: 20)) asArray
 ]
 
 { #category : 'repairing' }

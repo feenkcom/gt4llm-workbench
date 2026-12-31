@@ -361,8 +361,9 @@ GtLWorkbenchScripterExamples >> chatComposerStartsAConversationOnTheChosenMcpSer
 { #category : 'tool' }
 GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.2 the Chat view shows each question and answer with an overview of the work in a collapsed expander; expanded, it lists the tool calls and opens the turn'>
-	| aWorkSession aScripter theTurns |
+	<gtLRequirement: 'agent-workbench/request-4.2 the Chat view shows each question and answer with an overview of the work in a collapsed expander; expanded, it lists the tool calls, and a click on a call opens it'>
+	| aWorkSession aScripter theTurns aViews |
+	aViews := GtLWorkSessionViewsExamples new.
 	aWorkSession := GtLWorkbenchExamples new workSessionWithConversation.
 	aScripter := self
 			scripterOn: aWorkSession gtDefaultInspectorTool
@@ -373,42 +374,40 @@ GtLWorkbenchScripterExamples >> chatShowsQuestionsAnswersAndWork [
 				label: 'Open the Chat tab';
 				onChildFromBlock: [ :anElement | (anElement query // BrTab) all detect: [ :each | each label asString = 'Chat' ] ] ].
 	aScripter pulseUntilReady.
-	theTurns := (aScripter element query // GtLFullChatElement) anyOne turnElements.
+	theTurns := aViews turnElementsIn: aScripter element.
 	self assert: theTurns size equals: 2.
 	self
-		assert: theTurns first promptString
+		assert: theTurns first turn promptText
 		equals: 'Fix the debugger stack filter'.
 	self
-		assert: theTurns first answerString
+		assert: (aViews answerTextOf: theTurns first)
 		equals: 'Fixed: the filter now keeps the example frames.'.
-	self assert: (theTurns first workString endsWith: '1 failed').
-	self assert: (theTurns first answerCaptionString includesSubstring: ' · 30 s').
-	self assert: theTurns second answerString equals: 'working…'.
+	self
+		assert: (((theTurns first query // #'session-chat-work-badge') all
+				collect: [ :each | each text asString ]) includes: '1 failed').
+	self
+		assert: ((aViews agentDetailsOf: theTurns first) includesSubstring: '30 s').
+	self assert: ((aViews agentDetailsOf: theTurns second) endsWith: 'working…').
+	aViews expandWorkOf: theTurns first in: aScripter.
+	self assert: (theTurns first query // #'session-chat-tool-call') all notEmpty.
 	aScripter
 		clickStep: [ :s | 
 			s
-				label: 'Expand the tool calls of the first turn: a click on their summary';
-				onChildFromBlock: [ :anElement | (theTurns first query // #work) anyOne ] ].
-	aScripter pulseUntilReady.
-	self assert: theTurns first toolCallElements notEmpty.
-	aScripter
-		clickStep: [ :s | 
-			s
-				label: 'Open the work of the first turn';
-				onChildFromBlock: [ :anElement | (theTurns first query // #'open-work') anyOne ] ].
+				label: 'Open the first tool call of the first turn';
+				onChildFromBlock: [ :anElement | (theTurns first query // #'session-chat-tool-call') all first ] ].
 	aScripter pulseUntilReady.
 	self assert: aScripter element pages size equals: 2.
 	self
-		assert: (((aScripter element pages last contentElement query // BrTab) all
-				collect: [ :each | each label asString ]) asArray includes: 'Tool calls').
+		assert: (GtLImageToolCallExamples new objectOfTheLastPageIn: aScripter) class
+		equals: GtLSessionChatToolCall.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
 
 { #category : 'support' }
 GtLWorkbenchScripterExamples >> chatTurnsIn: aScripter [
-	^ (aScripter element pages last contentElement query // GtLFullChatElement)
-		anyOne turnElements
+	^ GtLWorkSessionViewsExamples new
+		turnElementsIn: aScripter element pages last contentElement
 ]
 
 { #category : 'support' }
@@ -488,7 +487,7 @@ GtLWorkbenchScripterExamples >> clickMenuItem: anItemId of: aMenuId in: aScripte
 { #category : 'examples - chat' }
 GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.2 the tool that Create opens has the Chat, Activity, Facts and Descriptor tabs from the start; the Chat shows the first prompt, then the answer'>
+	<gtLRequirement: 'agent-workbench/request-4.2 the tool that Create opens has the Chat, Activity, Facts and Descriptor tabs from the start; the Chat shows the first promptText, then the answer'>
 	| aWorkbench aScheduler aScripter aWorkSession aTranscript theTabs |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aScheduler := GtLSteppedScheduler new.
@@ -513,7 +512,7 @@ GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer 
 	aScripter pulseUntilReady.
 	self assert: (self chatTurnsIn: aScripter) size equals: 1.
 	self
-		assert: (self chatTurnsIn: aScripter) first promptString
+		assert: (self chatTurnsIn: aScripter) first turn promptText
 		equals: 'Reply with the word READY and nothing else.'.
 	aTranscript := aWorkSession agentHome / 'transcript.jsonl'.
 	aTranscript
@@ -533,7 +532,10 @@ GtLWorkbenchScripterExamples >> createdToolShowsTheChatFromThePromptToTheAnswer 
 	aWorkbench monitor tick.
 	aScripter pulseUntilReady.
 	self assert: (self chatTurnsIn: aScripter) size equals: 1.
-	self assert: (self chatTurnsIn: aScripter) first answerString equals: 'READY'.
+	self
+		assert: (GtLWorkSessionViewsExamples new
+				answerTextOf: (self chatTurnsIn: aScripter) first)
+		equals: 'READY'.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]
@@ -738,7 +740,7 @@ GtLWorkbenchScripterExamples >> formIn: aScripter [
 { #category : 'tool' }
 GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the toolbar and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Start and continue with a continuable conversation; Shut down is offered where the registry allows it; a running image offers Kill image; the toolbar keeps the frequent kinds (Stop agent, Start and continue); the Lifecycle dropdown offers the lifecycle kinds the state allows'>
+	<gtLRequirement: 'agent-workbench/client-3.9 agent-workbench/client-10.4 agent-workbench/client-9 agent-workbench/request-4.7 the header and the agent launches (the Chat composer) show only the operations the state allows; Stopped allows Refresh image, Update image and Start and continue with a continuable conversation; Shut down is offered where the registry allows it; a running image offers Kill image; the header shows the allowed header kinds (Stop agent; Start and continue and Start image), each also in the Lifecycle dropdown, which offers the lifecycle kinds the state allows'>
 	| aWorkSession aScripter aHeader theLaunchIds |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := self toolOn: aWorkSession.
@@ -748,7 +750,7 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds asArray equals: #(#stopAgent).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #stopWithoutSaving #killImage #startMcpServer #shutdown).
+		equals: #(#stopAgent #shutdown #stopImage #stopWithoutSaving #killImage #startMcpServer).
 	self assert: theLaunchIds value isEmpty.
 	aScripter
 		clickStep: [ :aStep | 
@@ -760,14 +762,18 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 	self assert: aHeader toolbarIds isEmpty.
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#stopImage #stopWithoutSaving #killImage #startMcpServer #shutdown).
-	self assert: theLaunchIds value equals: #(#'newConversation-mcp' #continueConversation).
+		equals: #(#shutdown #stopImage #stopWithoutSaving #killImage #startMcpServer).
+	self
+		assert: theLaunchIds value
+		equals: #(#'newConversation-mcp' #continueConversation).
 	self clickLifecycleAction: #stopImage in: aScripter.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
-	self assert: aHeader toolbarIds asArray equals: #(#startAndContinue).
+	self
+		assert: aHeader toolbarIds asArray
+		equals: #(#startAndContinue #startImage).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
+		equals: #(#startAndContinue #startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
 	self assert: theLaunchIds value isEmpty.
 	self assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
@@ -813,10 +819,10 @@ GtLWorkbenchScripterExamples >> headerDetailsLineShowsTheRowProblemsAndWhatTheAg
 	aWorkbench catalog scan.
 	aWorkbench monitor probe: aWorkSession.
 	self assert: aWorkSession problems notes size equals: 1.
-	self assert: aWorkSession chat nowText notEmpty.
+	self assert: aWorkSession nowText notEmpty.
 	aScripter := self toolOn: aWorkSession.
 	aHeader := self headerIn: aScripter.
-	self assert: aWorkSession statusBadge reason equals: aWorkSession chat nowText.
+	self assert: aWorkSession statusBadge reason equals: aWorkSession nowText.
 	self
 		assert: aHeader details summaryText
 		equals: aWorkSession problems notes first.
@@ -1018,6 +1024,54 @@ GtLWorkbenchScripterExamples >> headerShowsTheTerminalSessionPropertiesForTheNex
 	^ aScripter
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> helpExplainsThePlanThePreviewShowsAndInspectsIt [
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/request-4.7 Help in the preview of a menu item opens on the plan the preview shows: what the kind does, where it is allowed, whether it is allowed now, a summary of the plan with what it loses, and its numbered steps; its Inspect plan opens that plan'>
+	| aWorkSession aScripter aSubmenu aPlan aHelp aText |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := self toolOn: aWorkSession.
+	aSubmenu := self openLifecycleSubmenuOf: #updateImage in: aScripter.
+	aPlan := aSubmenu plan.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Open Help';
+				onSpaceRoot;
+				id: #'plan-help' ].
+	aScripter pulseUntilReady.
+	self assert: aScripter element pages size equals: 2.
+	aHelp := GtLImageToolCallExamples new objectOfTheLastPageIn: aScripter.
+	self assert: aHelp class equals: GtLOperationHelp.
+	self assert: aHelp plan == aPlan.
+	self
+		assert: ((self tabLabelsOfTheLastPageIn: aScripter) copyFrom: 2 to: 3)
+		equals: #('Help' 'Steps').
+	aText := aHelp helpText asString.
+	self
+		assert: (aText
+				includesSubstring: (aWorkSession workbench registry kindAt: #updateImage) description).
+	self assert: (aText includesSubstring: 'Allowed in').
+	self assert: (aText includesSubstring: aPlan planSummaryText asString).
+	self openTab: 'Steps' ofTheLastPageIn: aScripter.
+	self
+		assert: (aScripter element pages last contentElement query // GtLPlanStepsElement)
+				anyOne children size
+		equals: aPlan steps size.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Inspect the plan of the help';
+				onChildFromBlock: [ :anElement | (anElement pages last contentElement query // #'help-inspect-plan') anyOne ] ].
+	aScripter pulseUntilReady.
+	self assert: aScripter element pages size equals: 3.
+	self
+		assert: (GtLImageToolCallExamples new objectOfTheLastPageIn: aScripter) == aPlan.
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
 { #category : 'accessing' }
 GtLWorkbenchScripterExamples >> idOfProfileNamed: aName in: aWorkbench [
 	^ ('profile-'
@@ -1033,6 +1087,42 @@ GtLWorkbenchScripterExamples >> inTheUiProcess: aBlock [
 	aMarker := BlHostPulseLoopMarker soleInstance.
 	^ [ BlHostPulseLoopMarker markAsUIProcess.
 	aBlock value ] ensure: [ aMarker value: nil ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> inspectPlanOpensTheOperationOnItsDescribedSteps [
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/request-4.7 Inspect plan in the preview of a menu item opens the plan shown on its Plan view: what the kind does, a summary, and the numbered steps with their intent; the table of its steps is the Plan details view'>
+	| aWorkSession aScripter aSubmenu aPlan aPage theTabs |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := self toolOn: aWorkSession.
+	aSubmenu := self openLifecycleSubmenuOf: #updateImage in: aScripter.
+	aPlan := aSubmenu plan.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Inspect plan';
+				onSpaceRoot;
+				id: #'plan-inspect' ].
+	aScripter pulseUntilReady.
+	self assert: aScripter element pages size equals: 2.
+	self
+		assert: (GtLImageToolCallExamples new objectOfTheLastPageIn: aScripter) == aPlan.
+	theTabs := self tabLabelsOfTheLastPageIn: aScripter.
+	self assert: theTabs second equals: 'Plan'.
+	self assert: (theTabs includes: 'Plan details').
+	aPage := aScripter element pages last contentElement.
+	self
+		assert: (aPage query // GtLPlanStepsElement) anyOne children size
+		equals: aPlan steps size.
+	self
+		assert: ((aPage query // BrEditor) all
+				anySatisfy: [ :each | 
+					each text asString
+						= (aWorkSession workbench registry kindAt: #updateImage) description ]).
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'fixtures' }
@@ -1075,7 +1165,7 @@ GtLWorkbenchScripterExamples >> listRowWrapsItsStateToTwoLinesAndShowsAllOfItAsA
 { #category : 'list' }
 GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-3.5 a row of the Sessions list shows no answer text, however long the answer: the title, the state, what the agent does now (a running tool or the last prompt) and the details; after a turn that answered its prompt the row shows the prompt, and the work session''s Now still names the answer'>
+	<gtLRequirement: 'agent-workbench/request-3.5 a row of the Sessions list shows no answer text, however long the answer: the title, the state, what the agent does now (a running tool or the last promptText) and the details; after a turn that answered its prompt the row shows the prompt, and the work session''s Now still names the answer'>
 	| aWorkSession aScripter aRow aWorking anAnswered aTranscript anAnsweredRow |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	GtLWorkbenchExamples new
@@ -1085,8 +1175,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 					-> 'The test depends on the hash order. I sorted the keys first, and the example is green now.'}
 				asDictionary.
 	aWorkSession workbench monitor tick.
-	self
-		assert: (aWorkSession chat nowText beginsWith: 'answered: The test depends').
+	self assert: (aWorkSession nowText beginsWith: 'answered: The test depends').
 	aScripter := self listScripterOn: aWorkSession workbench.
 	aRow := (self listElementIn: aScripter) rows first.
 	self
@@ -1118,8 +1207,7 @@ GtLWorkbenchScripterExamples >> listRowsLeaveTheAnswerToTheChat [
 		data: {'last_assistant_message'
 					-> 'Fixed: the filter now keeps the example frames.'} asDictionary.
 	anAnswered workbench monitor tick.
-	self
-		assert: (anAnswered chat nowText beginsWith: 'answered: Fixed: the filter').
+	self assert: (anAnswered nowText beginsWith: 'answered: Fixed: the filter').
 	anAnsweredRow := GtLWorkSessionRowElement new workSession: anAnswered.
 	self
 		assert: (anAnsweredRow shownLines includes: 'prompt: Fix the debugger stack filter').
@@ -1279,13 +1367,13 @@ GtLWorkbenchScripterExamples >> operationInspectedBeforeItRunsShowsItsWholePlan 
 	aScripter := self
 			scripterOn: (GtInspectorTool forObject: anOperation)
 			model: aWorkSession workbench.
-	theCountBefore := (aScripter element query // BrColumnedList) anyOne viewModel
-			itemCount.
+	theCountBefore := (aScripter element query // GtLPlanStepsElement) anyOne
+			children size.
 	aScheduler runNext.
 	aScripter pulseUntilReady.
 	self assert: anOperation isDone description: [ anOperation summary ].
-	theCountAfter := (aScripter element query // BrColumnedList) anyOne viewModel
-			itemCount.
+	theCountAfter := (aScripter element query // GtLPlanStepsElement) anyOne
+			children size.
 	self assert: theCountBefore equals: anOperation steps size.
 	self assert: theCountAfter equals: anOperation steps size.
 	self assertNoRenderingErrorsIn: aScripter.
@@ -1456,6 +1544,72 @@ GtLWorkbenchScripterExamples >> pinnedNewSessionFormCreatesAndOffersAFreshDraft 
 	^ aScripter
 ]
 
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> previewOfAPlanThatLosesWorkListsItsLossesAndRunsIt [
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/rule-22 the preview of a plan that loses work says, one line each, what it loses; Run submits that plan, confirmed by its digest'>
+	| aWorkSession aScripter aSubmenu aPlan anOperation |
+	aWorkSession := GtLWorkbenchLifecycleExamples new
+			stoppedWorkSessionWithOwnChanges.
+	aScripter := self toolOn: aWorkSession.
+	aSubmenu := self openLifecycleSubmenuOf: #delete in: aScripter.
+	aPlan := aSubmenu plan.
+	self assert: aPlan lossTexts notEmpty.
+	self
+		assert: ((aSubmenu query // #'plan-summary') anyOne text asString
+				endsWith: '; you confirm this plan when you run it').
+	self
+		assert: ((aSubmenu query // #'plan-loss') all collect: [ :each | each text asString ])
+				asArray
+		equals: (aPlan lossTexts collect: [ :each | 'Loses ' , each ]) asArray.
+	aScripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Run the plan shown';
+				onSpaceRoot;
+				id: #'plan-run' ].
+	aScripter pulseUntilReady.
+	anOperation := aWorkSession operations last.
+	self assert: anOperation == aPlan.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: anOperation requestedBy equals: 'lifecycle menu'.
+	^ aScripter
+]
+
+{ #category : 'examples' }
+GtLWorkbenchScripterExamples >> previewOfAnItemSaysWhatItDoesAndSummarisesItsPlan [
+	"The submenu of Update image, a kind that shows its plan: its label, its description and a summary of its plan, then its buttons. The steps are not listed there: Help and Inspect plan show them."
+
+	<gtExample>
+	<return: #BlScripter>
+	<gtLRequirement: 'agent-workbench/request-4.7 agent-workbench/rule-22 the preview of a menu item shows its label, the description of its kind, a summary of its plan (its steps, its commit points, and, for a plan that loses work, that you confirm it when you run it) and the buttons Run, Run and inspect, Inspect plan and Help'>
+	| aWorkSession aScripter aSubmenu aPlan theTexts |
+	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
+	aScripter := self toolOn: aWorkSession.
+	aSubmenu := self openLifecycleSubmenuOf: #updateImage in: aScripter.
+	aPlan := aSubmenu plan.
+	self assert: aPlan kindKey equals: #updateImage.
+	theTexts := [ :anId | ((aSubmenu query // anId) all collect: [ :each | each text asString ]) asArray ].
+	self assert: (theTexts value: #'plan-label') equals: #('Update image').
+	self
+		assert: (theTexts value: #'plan-description')
+		equals: {(aWorkSession workbench registry kindAt: #updateImage) description}.
+	self
+		assert: (theTexts value: #'plan-summary')
+		equals: {aPlan planSummaryText asString}.
+	self
+		assert: (aPlan planSummaryText asString includesSubstring: 'you confirm') not.
+	self assert: (aSubmenu query // GtLPlanStepsElement) isEmpty.
+	self assert: (aSubmenu query // #'plan-refusal') isEmpty.
+	self
+		assert: (#(#'plan-run' #'plan-run-and-inspect' #'plan-inspect' #'plan-help')
+				collect: [ :each | (aSubmenu query // each) all size ])
+		equals: #(1 1 1 1).
+	self assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
 { #category : 'form' }
 GtLWorkbenchScripterExamples >> previewTextsOf: aForm [
 	^ (aForm request preview steps collect: [ :each | each label ]) asArray
@@ -1584,7 +1738,7 @@ GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 	"The probe is read before it tells the status (GtLWorkbenchMonitor>>#probe:), so the header shows the cancelled creation after a later pulse: the example waits for it, pulsing."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.2 agent-workbench/client-3.8 progress shows the steps, the toolbar is hidden while busy, Cancel stops the operation'>
+	<gtLRequirement: 'agent-workbench/client-14.2 agent-workbench/client-3.8 progress shows the steps, the header buttons are hidden while busy, Cancel stops the operation'>
 	<gtLRequirement: 'agent-workbench/request-15.7 a cancelled creation is Incomplete, not Failed, and the header says at which step it was cancelled'>
 	| aWorkbench aProcessService aPoller anOperation aScripter aHeader aProgress |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
@@ -2726,7 +2880,7 @@ GtLWorkbenchScripterExamples >> visibleViewTextsIn: aScripter [
 { #category : 'examples - work session' }
 GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every toolbar button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the frequent buttons and the Lifecycle and Actions dropdowns; the status badge sits right after the session name, then what the badge does not say (the status''s reason, nothing for a working agent without a running tool); a long title is cut before the state is pushed away'>
+	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every header button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the header buttons and the Lifecycle and Actions dropdowns; the status badge sits right after the session name, then what the badge does not say (the status''s reason, nothing for a working agent without a running tool); a long title is cut before the state is pushed away'>
 	| theScripters aLongTitle |
 	aLongTitle := 'A very long work session title that does not fit into the header of a pane'.
 	theScripters := {GtLWorkbenchExamples new stoppedWorkSession.

@@ -9,13 +9,11 @@ The UI examples host the elements in a scripter as GT hosts them, with the helpe
 - the categories ({{gtClass:GtLWorkSessionCategories}}) group the rows, a drop moves a session, and the header menu renames and removes a category
 - a removed category moves its sessions to Uncategorised, folds survive a rename, and a `categories.json` that does not read keeps the list and is not written over ({{gtMethod:GtLWorkSessionGlanceExamples>>#categoriesAreWorkbenchDataAndARemovedOneMovesItsSessionsToUncategorised}})
 - the header has its details expander and no Last answer expander, and says the running tool once
-- the header's Lifecycle dropdown groups the kinds and disables each refused kind, saying why ({{gtMethod:GtLWorkSessionGlanceExamples>>#lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans}})
+- the header's Lifecycle dropdown has every start and stop in its Start and Stop groups, disables each refused kind, saying why, and previews the plan of an allowed one ({{gtMethod:GtLWorkSessionGlanceExamples>>#lifecycleMenuHasEveryStartAndStopOfTheImageAndTheAgent}})
 - the Create plan is a snapshot of its request, inspected from the New session dropdown and run only through the workbench ({{gtMethod:GtLWorkSessionGlanceExamples>>#createPlanIsASnapshotOfItsRequest}})
 - the Overview's rows open their objects, an image-only session has no agent rows, and the resume row opens the resume command that runs
 - a new session id carries its creation minute ({{gtMethod:GtLWorkSessionGlanceExamples>>#newSessionIdsCarryTheCreationMinute}})
 - the playground evaluates in the agent image in the background, keeps a failure as a result, and answers at once for an image that does not respond ({{gtMethod:GtLWorkSessionGlanceExamples>>#playgroundEvaluatesInTheAgentImage}})
-
-[the `gtExample` preview line(s) at the end stay as they are]
 "
 Class {
 	#name : 'GtLWorkSessionGlanceExamples',
@@ -24,6 +22,103 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'Status'
 }
+
+{ #category : 'examples - cards' }
+GtLWorkSessionGlanceExamples >> aBackgroundAgentIsFoundWhenItsFileIsWritten [
+	"An Agent call run in the background has its result at once (async_launched), and its sub-agent writes its file later. The monitor's tick finds it once it is written, since the stored session reads its sub-agents' files again whenever the names in their folders changed, and announces the activity; the Chat's button says Sub-agent: running until then."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkSession aFixtures aFile aSubagents theAspects aLabel |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aFixtures := GtLSessionFixtures new.
+	aFile := GtLWorkSessionViewsExamples new
+			write: {aFixtures
+						lineOf: ((aFixtures
+								record: 'user'
+								uuid: 'u1'
+								parent: nil
+								message: 'Go.')
+								at: 'cwd' put: '/tmp/l';
+								yourself).
+					aFixtures
+						lineOf: ((aFixtures
+								record: 'assistant'
+								uuid: 'a1'
+								parent: 'u1'
+								message: nil)
+								at: 'message'
+									put: (aFixtures
+											assistantMessage: 'm1'
+											blocks: {(aFixtures toolUse: 'c1' name: 'Agent')
+														at: 'input'
+															put: (Dictionary new
+																	at: 'description' put: 'Find the tests';
+																	at: 'run_in_background' put: true;
+																	yourself);
+														yourself});
+								yourself).
+					aFixtures
+						lineOf: ((aFixtures
+								record: 'user'
+								uuid: 'r1'
+								parent: 'a1'
+								message: {aFixtures toolResult: 'c1'})
+								at: 'toolUseResult'
+									put: (Dictionary new
+											at: 'status' put: 'async_launched';
+											at: 'agentId' put: 'ag1';
+											at: 'isAsync' put: true;
+											yourself);
+								yourself)}
+			intoTranscriptOf: aWorkSession.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
+				at: 'transcript_path' put: aFile fullName;
+				yourself).
+	aLabel := [ aWorkSession
+			readChat: [ GtLSessionChatWorkElement new
+					subagentButtonLabelOf: aWorkSession subagentCalls first ] ].
+	aWorkSession workbench monitor tick.
+	self assert: aLabel value equals: 'Sub-agent: running'.
+	aWorkSession workbench monitor tick.
+	self assert: aLabel value equals: 'Sub-agent: running'.
+	theAspects := OrderedCollection new.
+	aWorkSession announcer
+		when: GtLWorkSessionChanged
+		do: [ :anAnnouncement | theAspects add: anAnnouncement aspect ]
+		for: self.
+	aSubagents := (aFile parent / aFile basenameWithoutExtension / 'subagents')
+			ensureCreateDirectory.
+	aSubagents / 'agent-ag1.jsonl'
+		writeStreamDo: [ :aStream | 
+			aStream
+				nextPutAll: (aFixtures
+						lineOf: ((aFixtures
+								record: 'user'
+								uuid: 'v1'
+								parent: nil
+								message: 'Find the tests.')
+								at: 'isSidechain' put: true;
+								at: 'agentId' put: 'ag1';
+								yourself));
+				lf ].
+	aSubagents / 'agent-ag1.meta.json'
+		writeStreamDo: [ :aStream | 
+			aStream
+				nextPutAll: '{"toolUseId":"c1","agentType":"Explore","description":"Find the tests"}' ].
+	aWorkSession workbench monitor tick.
+	self assert: (theAspects includes: #activity).
+	self assert: aLabel value equals: 'Sub-agent'.
+	theAspects removeAll.
+	aWorkSession workbench monitor tick.
+	self assert: theAspects isEmpty.
+	aWorkSession announcer unsubscribe: self.
+	^ aWorkSession
+]
 
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> aChannelCallThatFailsWithoutAMessageSaysWhatFailed [
@@ -129,19 +224,13 @@ GtLWorkSessionGlanceExamples >> aQuestionToolIsAskedYou [
 	| aWorkSession anActivity |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	anActivity := GtLAgentActivity new.
-	anActivity
-		addToolCall: (GtLAgentToolCall
-				fromDictionary: (Dictionary new
-						at: 'name' put: 'AskUserQuestion';
-						yourself)).
+	anActivity noteToolStarted: 'AskUserQuestion' id: 'q1'.
 	self
 		assert: (GtLStatusBadge fromStatus: aWorkSession status activity: anActivity) key
 		equals: #asked.
 	anActivity
-		addToolCall: (GtLAgentToolCall
-				fromDictionary: (Dictionary new
-						at: 'name' put: 'Bash';
-						yourself)).
+		noteToolEndedOf: 'q1';
+		noteToolStarted: 'Bash' id: 'b1'.
 	self
 		assert: (GtLStatusBadge fromStatus: aWorkSession status activity: anActivity) key
 		equals: #working.
@@ -169,6 +258,68 @@ GtLWorkSessionGlanceExamples >> aRepairedCategoriesFileShowsItsOwnFolds [
 	^ aWorkbench categories
 ]
 
+{ #category : 'examples - cards' }
+GtLWorkSessionGlanceExamples >> aRunningWorkflowIsCountedAsItsAgentsFilesShow [
+	"While a Workflow call runs, its agents write their files and the transcript waits: each tick of the monitor reads the sub-agents' files again, outside the chat's lock, and announces the activity when they changed, so that the Subagents card counts the agents found so far. Once the call has its result and nothing runs, the files are not read again: a refresh of the card reads no file."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkSession aSource theLines aFile aRun theAspects |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aSource := GtLTranscriptExamples new workflowSubagentFile.
+	theLines := aSource contents lines.
+	aFile := GtLWorkSessionViewsExamples new
+			write: (theLines first: 2)
+			intoTranscriptOf: aWorkSession.
+	aSource parent / aSource basenameWithoutExtension
+		copyAllTo: aFile parent / aFile basenameWithoutExtension.
+	aRun := aFile parent / aFile basenameWithoutExtension / 'subagents'
+			/ 'workflows' / 'run1'.
+	(aRun / 'agent-wb.jsonl') ensureDelete.
+	(aRun / 'agent-wb.meta.json') ensureDelete.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
+				at: 'transcript_path' put: aFile fullName;
+				yourself).
+	aWorkSession workbench monitor tick.
+	self
+		assert: (GtLWorkSessionCard subagentsCardFor: aWorkSession) figure
+		equals: '1'.
+	self
+		assert: (GtLWorkSessionCard subagentsCardFor: aWorkSession) detail
+		equals: 'Check the docs.'.
+	theAspects := OrderedCollection new.
+	aWorkSession announcer
+		when: GtLWorkSessionChanged
+		do: [ :anAnnouncement | theAspects add: anAnnouncement aspect ]
+		for: self.
+	#('agent-wb.jsonl' 'agent-wb.meta.json')
+		do: [ :aName | 
+			aSource parent / aSource basenameWithoutExtension / 'subagents' / 'workflows'
+				/ 'run1' / aName copyTo: aRun / aName ].
+	aWorkSession workbench monitor tick.
+	self assert: (theAspects includes: #activity).
+	self
+		assert: (GtLWorkSessionCard subagentsCardFor: aWorkSession) figure
+		equals: '2'.
+	GtLWorkSessionViewsExamples new
+		write: {theLines third}
+		intoTranscriptOf: aWorkSession.
+	aWorkSession workbench monitor tick.
+	aRun deleteAll.
+	self
+		assert: (GtLWorkSessionCard subagentsCardFor: aWorkSession) figure
+		equals: '2'.
+	self
+		assert: (GtLWorkSessionCard subagentsCardFor: aWorkSession) detail
+		equals: 'Check the docs., Check the tests.'.
+	aWorkSession announcer unsubscribe: self.
+	^ aWorkSession
+]
+
 { #category : 'examples - categories' }
 GtLWorkSessionGlanceExamples >> aSessionDroppedOnACollapsedCategoryMovesThere [
 	<gtExample>
@@ -190,6 +341,39 @@ GtLWorkSessionGlanceExamples >> aSessionDroppedOnACollapsedCategoryMovesThere [
 		equals: #('Parser (2)' 'Uncategorised (0)').
 	self assert: aList rows isEmpty.
 	^ aScripter
+]
+
+{ #category : 'examples - cards' }
+GtLWorkSessionGlanceExamples >> aSubagentCallSaysWhatItGaveItsSubagent [
+	"A sub-agent call is labelled, in the Subagents card and its Timeline lane, by the description of its input, else by the first line of its prompt, else by its tool."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.10 the Subagents card names what each sub-agent was given to do'>
+	<return: #Array>
+	| aCallOf theCalls |
+	aCallOf := [ :anInput | 
+		GtLImageToolCallExamples new
+			chatToolCallOf: (Dictionary new
+					at: 'name' put: 'Task';
+					at: 'input' put: anInput;
+					yourself)
+			at: DateAndTime now ].
+	theCalls := {aCallOf
+				value: (Dictionary new
+						at: 'description' put: 'Find the tests';
+						at: 'prompt' put: 'Look for the tests.';
+						yourself).
+			aCallOf
+				value: (Dictionary new
+						at: 'prompt'
+							put: 'Inline the method.
+Keep its comment.';
+						yourself).
+			aCallOf value: Dictionary new}.
+	self
+		assert: (theCalls collect: [ :each | each subagentTasks first ])
+		equals: #('Find the tests' 'Inline the method.' 'Task').
+	^ theCalls
 ]
 
 { #category : 'examples - categories' }
@@ -227,6 +411,41 @@ GtLWorkSessionGlanceExamples >> aWorkbenchImageThatMayWriteAgainShowsTheFoldsOfT
 		equals: #('Parser').
 	aSecond lease release.
 	^ aScripter
+]
+
+{ #category : 'examples - cards' }
+GtLWorkSessionGlanceExamples >> aWorkflowsSubagentsAreCountedAndNamedOnTheCardAndTheTimeline [
+	"A Workflow call starts several sub-agents: the Subagents card counts each of them, as it counts one for an Agent or Task call, and names each by what it was given to do; the Timeline has a lane for each, and the work session's row counts them."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.10 the Subagents card names what each sub-agent was given to do'>
+	<return: #GtLWorkSession>
+	| aWorkSession aSource aFile aCard theLanes |
+	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
+	aSource := GtLTranscriptExamples new workflowSubagentFile.
+	aFile := GtLWorkSessionViewsExamples new
+			write: aSource contents lines
+			intoTranscriptOf: aWorkSession.
+	aSource parent / aSource basenameWithoutExtension
+		copyAllTo: aFile parent / aFile basenameWithoutExtension.
+	GtLWorkbenchExamples new
+		writeHookRecord: 'sessionstart'
+		of: aWorkSession
+		data: (Dictionary new
+				at: 'session_id' put: aWorkSession agent currentConversation conversationId;
+				at: 'transcript_path' put: aFile fullName;
+				yourself).
+	aWorkSession workbench monitor tick.
+	aCard := GtLWorkSessionCard subagentsCardFor: aWorkSession.
+	self assert: aCard figure equals: '2'.
+	self assert: aCard detail equals: 'Check the docs., Check the tests.'.
+	theLanes := (GtLWorkSessionTimeline of: aWorkSession) lanes
+			select: [ :each | each label beginsWith: 'subagent: ' ].
+	self
+		assert: (theLanes collect: [ :each | each label ]) asArray
+		equals: #('subagent: Check the docs.' 'subagent: Check the tests.').
+	self assert: aWorkSession subagentTasks size equals: 2.
+	^ aWorkSession
 ]
 
 { #category : 'examples - categories' }
@@ -643,7 +862,7 @@ GtLWorkSessionGlanceExamples >> emptyValuesShowADashOrAPhrase [
 	<gtLRequirement: 'agent-workbench/request-15.7 a value the views have nothing for shows a dash or a phrase, never a blank: the Now of a session whose agent has not started a turn, the Table''s activity columns before an activity, any Overview or Details row without a text'>
 	| aStopped |
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
-	self assert: aStopped chat nowText isEmpty.
+	self assert: aStopped nowText isEmpty.
 	self assert: aStopped nowDisplayText equals: '—'.
 	self
 		assert: (GtLWorkbenchExamples new tableCell: 'Output tokens' of: aStopped)
@@ -828,7 +1047,7 @@ GtLWorkSessionGlanceExamples >> headerSaysTheRunningToolOnce [
 { #category : 'examples' }
 GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisablesTheRefused [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle dropdown of the header (menuItemsForObject:fromTarget:) lists every lifecycle kind; a refused one is a disabled item with a few words why beside it; the toolbar no longer has them'>
+	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle dropdown of the header (menuItemsForObject:fromTarget:) lists every kind of its groups (Start, Stop, Processes, Installation and Removal); a refused one is a disabled item with a few words why beside it'>
 	| aWorkSession aScripter aHeader theEnabled theTexts |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aScripter := GtLWorkbenchScripterExamples new toolOn: aWorkSession.
@@ -848,7 +1067,8 @@ GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisab
 				ifTrue: [ theEnabled at: each id asSymbol put: each isEnabled.
 					theTexts
 						at: each id asSymbol
-						put: (' ' join: ((each query // BrLabel) all collect: [ :aLabel | aLabel text asString ])) ] ].
+						put: (' '
+								join: ((each query // BrLabel) all collect: [ :aLabel | aLabel text asString ])) ] ].
 	self
 		assert: theEnabled keys asSet
 		equals: (aWorkSession lifecycleMenuItems
@@ -856,19 +1076,24 @@ GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisab
 	self assert: (theEnabled at: #'work-session-action-stopImage').
 	self assert: (theEnabled at: #'work-session-action-startImage') not.
 	self assert: (theEnabled at: #'work-session-action-delete') not.
-	self assert: ((theTexts at: #'work-session-action-delete') includesSubstring: 'not while Running').
-	self assert: ((theTexts at: #'work-session-action-stopImage') includesSubstring: 'while') not.
+	self
+		assert: ((theTexts at: #'work-session-action-delete')
+				includesSubstring: 'not while Running').
+	self
+		assert: ((theTexts at: #'work-session-action-stopImage') includesSubstring: 'while') not.
 	self
 		assert: ((aWorkSession lifecycleMenuItems detect: [ :each | each key = #delete ])
 				refusalReason includesSubstring: 'Running').
 	^ theTexts
-
 ]
 
 { #category : 'examples' }
-GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans [
+GtLWorkSessionGlanceExamples >> lifecycleMenuHasEveryStartAndStopOfTheImageAndTheAgent [
+	"The Lifecycle menu of a running work session whose image does not respond: the Start and Stop groups hold every start and stop of the image and of the agent. The submenu of Stop image shows the summary of its plan, whose steps say it quits without saving; Stop without saving keeps the unsaved work."
+
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle menu groups its kinds as Image, Processes, Installation and Removal; an item''s submenu shows the steps of its plan, so Stop on an image that does not respond says it quits without saving, and Stop without saving says it keeps the unsaved work'>
+	<return: #OrderedDictionary>
+	<gtLRequirement: 'agent-workbench/request-4.7 the Lifecycle menu groups its kinds as Start, Stop, Processes, Installation and Removal, with every start and stop of the image and of the agent; an item''s submenu shows its label, its description and a summary of its plan, so Stop on an image that does not respond plans to quit without saving, and Stop without saving keeps the unsaved work'>
 	| aWorkSession theResilience aScripter theGroups aSubmenu theSteps |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	theResilience := GtLWorkbenchResilienceExamples new.
@@ -891,10 +1116,13 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 				ifNotNil: [ :anId | theGroups values last add: anId ] ].
 	self
 		assert: theGroups keys asArray
-		equals: #('Image' 'Processes' 'Installation' 'Removal').
+		equals: #('Start' 'Stop' 'Processes' 'Installation' 'Removal').
 	self
-		assert: (theGroups at: 'Image') asArray
-		equals: #(#'work-session-action-startImage' #'work-session-action-startWithAGtWindow' #'work-session-action-stopImage' #'work-session-action-stopWithoutSaving' #'work-session-action-killImage' #'work-session-action-shutdown').
+		assert: (theGroups at: 'Start') asArray
+		equals: #(#'work-session-action-startAndContinue' #'work-session-action-startImage' #'work-session-action-startWithAGtWindow' #'work-session-action-retry').
+	self
+		assert: (theGroups at: 'Stop') asArray
+		equals: #(#'work-session-action-stopAgent' #'work-session-action-shutdown' #'work-session-action-stopImage' #'work-session-action-stopWithoutSaving' #'work-session-action-killImage').
 	self
 		assert: (theGroups at: 'Processes') asArray
 		equals: #(#'work-session-action-interruptImage' #'work-session-action-suspendRestoredProcesses').
@@ -902,10 +1130,8 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuGroupsTheKindsAndPreviewsTheirPlans
 	self
 		assert: (theSteps includes: 'Quit image (cannot save: the image does not respond)').
 	self
-		assert: ((aSubmenu query // BrEditor) all
-				anySatisfy: [ :each | 
-					each text asString
-						includesSubstring: 'Quit image (cannot save: the image does not respond)' ]).
+		assert: ((aSubmenu query // #'plan-summary') anyOne text asString
+				beginsWith: theSteps size printString , ' steps').
 	aScripter
 		mouseMoveOverStep: [ :aStep | 
 			aStep
@@ -1088,7 +1314,7 @@ GtLWorkSessionGlanceExamples >> overviewRowsOpenTheirObjects [
 	self assert: (theObjects at: 'Tool calls') size equals: 6.
 	self
 		assert: ((theObjects at: 'Tool calls')
-				allSatisfy: [ :each | each class = GtLAgentToolCall ]).
+				allSatisfy: [ :each | each class = GtLSessionChatToolCall ]).
 	self
 		assert: (theObjects at: 'Context size') size
 		equals: aWorkSession activity contextSamples size.

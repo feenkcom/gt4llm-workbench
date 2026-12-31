@@ -5,7 +5,7 @@ It walks from all the answers at once, breadth first, through the slots of workb
 
 On every object a view's content is read as a person would see it ({{gtMethod:GtLViewCheck>>#read:into:}}): every row up to {{gtMethod:GtLViewCheck>>#rowLimit}}, the columns, the children of a tree up to {{gtMethod:GtLViewCheck>>#treeDepthLimit}} levels, what a click sends, a text, and the announcers its updates listen to ({{gtMethod:GtLViewCheck>>#readUpdatesOf:}}); an error in any of them is the view's failure. A view whose content reading cannot see (a stencil, a painting) is also rendered on every object; the others on the first object of each class, and on every object after {{gtMethod:GtLViewCheck>>#renderEverything}}, at about 40 ms a view. A view empty on every object ({{gtMethod:GtLViewCheck>>#emptyViews}}) and a class no object reaches ({{gtMethod:GtLViewCheck>>#notReachedClasses}}) have views of their own.
 
-{{gtExample:GtLViewCheckExamples>>#everyViewOfTheWorkbenchOpensOnTheObjectsItsExamplesAnswer|codeExpanded=false|previewExpanded=true|previewHeight=300}}
+{{gtClass:GtLViewCheckExamples}} runs me on the answers of its fixtures, on demand during development ({{gtMethod:GtLViewCheckExamples>>#checkEveryView}}).
 "
 Class {
 	#name : 'GtLViewCheck',

@@ -108,7 +108,7 @@
 	{
 		#id : 'agent-workbench/request-4.7',
 		#title : 'Lifecycle and action menus',
-		#text : 'The rare lifecycle actions (start, stop, stop without saving, kill) are in their own dropdown; the other actions are behind a burger icon. These menus and the New session form can be pinned like GT\'s context menus.'
+		#text : 'Every start and stop of the image and of the agent, and the rarer actions on the image (its processes, its installation, its removal), are in the Lifecycle dropdown; the other actions are behind a burger icon. The header\'s buttons are items of these menus with the same labels. An item\'s preview says what its kind does and sums up its plan, and Help explains that plan step by step. These menus and the New session form can be pinned like GT\'s context menus.'
 	},
 	{
 		#id : 'agent-workbench/request-4.8',
@@ -298,7 +298,7 @@
 	{
 		#id : 'agent-workbench/request-14.5',
 		#title : 'The workbench has its own repository',
-		#text : 'The workbench\'s code, documents and Lepiter pages live in their own public repository, gt4llm-workbench, not in gt4llm: its packages under src/, the documents under doc/, the Lepiter database under lepiter/. Its baseline BaselineOfGt4LlmWorkbench lists only its packages and names no baseline of GT or gt4llm, so it is loaded on demand with Metacello into a GT that has gt4llm; the group Core is every package a workbench image runs (Host, Operations, Operations-Images, the agent-image package and the workbench), default adds the requirements layer, the example client package and the group Examples. The examples of each package, with the fakes and fixtures they use, are in its examples package (Gt4Llm-Host-Examples for Gt4Llm-Host, and so on); no other package names their classes or sends a selector only they implement, so Core loads and runs without them. The baseline is the one list of the workbench\'s packages. The package names stay. It needs a GT whose gt4llm has the session reading layer (Gt4Llm-AgentSessions): on an older GT it loads, and its activation refuses and names the release it needs. Loaded without its baseline, as from Tonel folders that leave it out, its activation refuses and says to load the baseline.'
+		#text : 'The workbench\'s code, documents and Lepiter pages live in their own public repository, gt4llm-workbench, not in gt4llm: its packages under src/, the documents under doc/, the Lepiter database under lepiter/. Its baseline BaselineOfGt4LlmWorkbench lists only its packages and names no baseline of GT or gt4llm, so it is loaded on demand with Metacello into a GT that has gt4llm; the group Core is every package a workbench image runs (Host, Operations, Operations-Images, the agent-image package and the workbench), default adds the requirements layer, the example client package and the group Examples. The examples of each package, with the fakes and fixtures they use, are in its examples package (Gt4Llm-Host-Examples for Gt4Llm-Host, and so on); no other package names their classes or sends a selector only they implement, so Core loads and runs without them. The baseline is the one list of the workbench\'s packages. The package names stay. It needs a GT whose gt4llm has the session reading layer (Gt4Llm-AgentSessions) and its shared chat (Gt4Llm-AgentSessions-UI), without which Gt4Llm-Workbench cannot load; on a gt4llm whose chat lacks part of what the Chat uses it loads, and its activation refuses and names the release it needs. Loaded without its baseline, as from Tonel folders that leave it out, its activation refuses and says to load the baseline.'
 	},
 	{
 		#id : 'agent-workbench/request-14.6',
@@ -323,7 +323,7 @@
 	{
 		#id : 'agent-workbench/request-15.2',
 		#title : 'A turn has an answer once the agent ended it',
-		#text : 'A turn ends when the agent ended it: a later prompt follows it in the transcript, the transcript says so (Claude Code\'s turn_duration record, Codex\'s task completion), or a turn-end event at or after its last record arrived (a Stop hook, the end of an ACP turn), compared at the whole seconds of hook event times. While the agent works, its turn is the open turn, also before the transcript shows its prompt. A turn the agent stopped, ended, crashed or failed in has no answer, and the Chat says why; with the agent state unknown its answer is unknown. The last answer is the answer of the last ended turn, or the latest run\'s reported answer when it is newer; the Last answer view, the card, the summary\'s lastAnswer and now, the Chat, the condensed Chat and the Timeline read the same.'
+		#text : 'A turn ends when the agent ended it: a later prompt follows it in the transcript, the transcript says so (Claude Code\'s turn_duration record, Codex\'s task completion), or a turn-end event at or after its last record arrived (a Stop hook, the end of an ACP turn), compared at the whole seconds of hook event times. While the agent works, its turn is the open turn, also before the transcript shows its prompt. A local command (a slash or bash-mode command the agent does not see) is a turn of its own and ends no turn of the agent: the turn before it ends by its own end, a Stop hook after the command included. A turn the agent stopped, ended, crashed or failed in has no answer, and the Chat says why; with the agent state unknown its answer is unknown. A retry or a rewind leaves its earlier answer off the latest branch, the one the agent resumes, so a left answer is never the last answer. The last answer is the answer of the last ended turn, or the latest run\'s reported answer when it is newer; the Last answer view, the card, the summary\'s lastAnswer and now, the Chat, the condensed Chat and the Timeline read the same.'
 	},
 	{
 		#id : 'agent-workbench/request-15.3',
@@ -362,8 +362,8 @@
 	},
 	{
 		#id : 'agent-workbench/request-15.10',
-		#title : 'A conversation shown from its transcript file alone',
-		#text : 'A chat model shows a conversation from its transcript file without a work session or a run: its turns, what each says of its answer and why (answered, ended by the next turn; no answer while nothing ends the last one), and its full or condensed Chat, which updates when the file is read again. The work session\'s Chat is the same model with the run\'s facts: whether the agent works or waits for a permission, the turn it works on before the transcript shows it, and the turn ends its runs report. The chat\'s Overview says how many turns it shows and in which states; a conversation shown from its transcript alone is named by its file.'
+		#title : 'A conversation is the chat of its transcript file',
+		#text : 'A conversation\'s transcript owns its file, its reader, the chat it grows with each read and the activity of its facts, also without a work session or a run: the chat\'s turns and what each says of its answer (answered, ended by the next turn; no answer while nothing ends the last one) follow the file as it is read again, and a file that was only touched is not read. The work session\'s views share that one chat with the run\'s facts added: the Chat, the condensed Chat, the Timeline, the cards, the Last answer and now read whether the agent works or waits for a permission, the turn it works on before the transcript shows it, the turn ends its runs report and the turns a cancel interrupted from it, so they read the same. A conversation whose file is gone keeps the activity the workbench image persisted, and one whose file is not known yet reads nothing.'
 	},
 	{
 		#id : 'agent-workbench/request-15.11',
@@ -479,6 +479,11 @@
 		#id : 'agent-workbench/request-17.7',
 		#title : 'The core keeps its invariants under random sequences',
 		#text : 'A seeded random checker runs sequences of plans, repairs, restores, rotations, restarts, refused lines, lease moves, cancels and terminates at random moments between two images on three journals, and checks after each action that no update is lost, no undo is applied twice, every admitted operation ends or reads back interrupted, one image writes at a time, the epoch never goes back, no process waits beyond its timeout, repairs are exclusive, an undo is journaled before its step, every operation undoes its own steps, an Undo runs every pending undo, and a plan runs only at the epoch it was planned at. A write by an image that has not noted a takeover yet, allowed under its old lease, is counted apart. The seeds that once found a violation stay as examples.'
+	},
+	{
+		#id : 'agent-workbench/request-18.1',
+		#title : 'The pages in fine-grained snippets',
+		#text : 'The pages of the workbench favour fine-grained snippets: every heading is a snippet of its own, the content of its section is indented under it, a sub-heading under its heading the same way, and a paragraph, a list of one-line items, each item of a list of longer items, or a code is a snippet. The text an agent reads from a page, its SKILL.md or its instructions file, stays one Markdown document.'
 	},
 	{
 		#id : 'agent-workbench/rule-1',
@@ -903,7 +908,7 @@
 	{
 		#id : 'agent-workbench/client-8.2',
 		#title : 'Mark every world',
-		#text : 'MUST The agent image marks every world it opens: the session title in the window title, the background tint and a coloured label in the top bar (a dropdown with the session\'s information and actions), retrying until the world exists; the workbench image tints the session\'s tool.'
+		#text : 'MUST The agent image marks every world it opens: the session title in the window title, the background tint and the work session button at the right end of the world toolbar (its title in the marker colour, readable, opening a dropdown with the session\'s information and actions), retrying until the world exists; the workbench image tints the session\'s tool.'
 	},
 	{
 		#id : 'agent-workbench/client-8.3',

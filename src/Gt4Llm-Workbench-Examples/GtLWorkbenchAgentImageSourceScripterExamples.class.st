@@ -111,15 +111,20 @@ GtLWorkbenchAgentImageSourceScripterExamples >> toolbarUpdatesAStoppedCopy [
 	<gtLRequirement: 'agent-workbench/client-10.4 a stopped copy offers Refresh image and Update image in its tool; Update copies the installation again and starts the image'>
 	| aWorkbench aWorkSession aScripter aHeader |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkSession := GtLWorkbenchAgentImageSourceExamples new stoppedCopyIn: aWorkbench.
+	aWorkSession := GtLWorkbenchAgentImageSourceExamples new
+			stoppedCopyIn: aWorkbench.
 	aScripter := self scripterExamples toolOn: aWorkSession.
 	aHeader := self scripterExamples headerIn: aScripter.
-	self assert: aHeader toolbarIds asArray equals: #(#startAndContinue).
+	self
+		assert: aHeader toolbarIds asArray
+		equals: #(#startAndContinue #startImage).
 	self
 		assert: aHeader lifecycleIds asArray
-		equals: #(#startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
+		equals: #(#startAndContinue #startImage #refreshImage #updateImage #changeCodePolicy #delete #deleteWithAgentFolder).
 	self scripterExamples clickLifecycleAction: #updateImage in: aScripter.
-	self assert: aWorkSession submissions lastOperation kindKey equals: #updateImage.
+	self
+		assert: aWorkSession submissions lastOperation kindKey
+		equals: #updateImage.
 	self assert: aWorkSession submissions lastOperation isDone.
 	self
 		assert: (aWorkSession installation directory / 'GlamorousToolkit.changes') contents

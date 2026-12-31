@@ -1,22 +1,20 @@
 "
 I test how a conversation is shown live from its transcript file.
 
-- The transcript file: Claude Code's JSON lines are read in chunks into turns ({{gtClass:GtLTranscript}}), also when the file grows, is only touched, or is replaced by a longer one.
-- Turns: some texts are no prompt (a compact summary, a local slash command and its output, texts that start with a tag); an answer said again later in the turn is the answer, and a transcript may start with an answer.
+- The transcript file: Claude Code's JSON lines are read in chunks into the turns of the transcript's chat ({{gtClass:GtLTranscript}}, {{gtMethod:GtLTranscript>>#chat}}), also when the file grows, is only touched, or is replaced by a longer one.
+- Turns: some texts are no prompt (a compact summary, texts that start with a tag) and a local slash command is a turn of its own; an answer said again later in the turn is the answer, and a transcript may start with an answer.
 - A conversation and its runs ({{gtClass:GtLAgentConversation}}, {{gtClass:GtLAgentRun}}): they say which turns ended and why, and a run's turn end ends the last one.
-- The chat model ({{gtClass:GtLConversationChat}}) of a transcript alone and of a work session: it says the state of each turn and why ({{gtMethod:GtLConversationChat>>#stateOf:}}) and which turn is working, and computes the last answer only for the changes that can change it.
-- The chat elements ({{gtClass:GtLFullChatElement}}, {{gtClass:GtLCondensedChatElement}}) follow the growing file, keep the user's scroll position, and keep at most one update while hidden.
+- The chat of a work session: it says the state of each turn and why ({{gtMethod:GtLSessionChat>>#stateOf:}}, with the run {{gtClass:GtLWorkSessionChatRun}}) and which turn is working, a turn without an answer says whether the agent ended it ({{gtMethod:GtLConversationTranscriptExamples>>#turnStatesTellAnEndWithoutATextFromATurnThatDidNotEnd}}), the Overview counts the turns by state ({{gtMethod:GtLConversationTranscriptExamples>>#chatOverviewSaysHowManyTurnsInWhichStates}}), and the last answer is computed only for the changes that can change it.
+- The chat elements (the full chat, gt4llm's {{gtClass:GtLSessionChatElement}} on the transcript's chat, and {{gtClass:GtLCondensedChatElement}}) follow the growing file, keep the user's scroll position, and keep at most one update while hidden.
 - The views: the Chat tab keeps its mode, and the Last answer and Timeline views stay while what they show does not change.
 - A conversation changes: another transcript file is another transcript, and a new conversation can start in the same run, also when the agent goes back to an earlier one.
 
 The files are in a memory file system, with records from {{gtClass:GtLClaudeTranscriptRecords}}; the work sessions are those of the examples' workbench, with a fake operating system and a fake clock. No agent runs.
 
-{{gtExample:GtLConversationChatExamples>>#chatOfATranscriptAlone|codeExpanded=false|previewExpanded=true|previewShow=#gtTurnsFor:|previewHeight=200}}
-
-{{gtExample:GtLConversationChatExamples>>#chatOfAWorkSession|codeExpanded=false|previewExpanded=true|previewShow=#gtTurnsFor:|previewHeight=250}}
+{{gtExample:GtLConversationTranscriptExamples>>#chatOfAWorkSession|codeExpanded=false|previewExpanded=true|previewShow=#gtTurnsFor:|previewHeight=250}}
 "
 Class {
-	#name : 'GtLConversationChatExamples',
+	#name : 'GtLConversationTranscriptExamples',
 	#superclass : 'Object',
 	#category : 'Gt4Llm-Workbench-Examples-Agent',
 	#package : 'Gt4Llm-Workbench-Examples',
@@ -24,7 +22,7 @@ Class {
 }
 
 { #category : '10 - a new conversation in the run' }
-GtLConversationChatExamples >> aStaleWriteKeepsTheConversationTheAgentWentBackTo [
+GtLConversationTranscriptExamples >> aStaleWriteKeepsTheConversationTheAgentWentBackTo [
 	"Which conversation is current is a fact of the runs (when the agent last started in each), not of where a writer put it in the list: a copy of the work session read before the agent went back to its earlier conversation writes, and a workbench image that reads the file then still finds the earlier conversation current, its run going on, and the resume line naming it."
 
 	<gtExample>
@@ -63,45 +61,8 @@ GtLConversationChatExamples >> aStaleWriteKeepsTheConversationTheAgentWentBackTo
 	^ aReadBack
 ]
 
-{ #category : '3 - turns' }
-GtLConversationChatExamples >> activityTurnsFromTranscript [
-	"Step 3: the activity holds the transcript as turns: a prompt, the texts of the agent with its answer last, and the tool calls in between."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity reads the transcript as turns: prompt, answer (the last text), tool calls with failures, work summary'>
-	| aFile anActivity theTurns aFirst aSecond |
-	aFile := self
-			append: self records twoTurnsTheSecondRunning
-			to: FileSystem memory / 'transcript.jsonl'.
-	anActivity := (self readTranscript: aFile) activity.
-	theTurns := anActivity turns.
-	self assert: theTurns size equals: 2.
-	aFirst := theTurns first.
-	self assert: aFirst prompt equals: 'Fix the debugger stack filter'.
-	self
-		assert: aFirst answer
-		equals: 'Fixed: the filter now keeps the example frames.'.
-	self assert: aFirst hasText.
-	self
-		assert: (aFirst toolCalls collect: [ :each | each shortName ]) asArray
-		equals: #('Bash' 'gt-image: compileMethods').
-	self
-		assert: (aFirst toolCalls collect: [ :each | each statusText ]) asArray
-		equals: #('failed' 'done').
-	self assert: aFirst toolCalls first summary equals: 'List the sources'.
-	self assert: (aFirst workSummary beginsWith: '2 tool calls · ').
-	self assert: (aFirst workSummary endsWith: ' · 1 failed · 30 s').
-	aSecond := theTurns second.
-	self assert: aSecond prompt equals: 'Run the examples'.
-	self assert: aSecond hasText not.
-	self assert: aSecond toolCalls first statusText equals: 'running'.
-	self assert: anActivity messageCount equals: 4.
-	self assert: anActivity toolCounts size equals: 3.
-	^ anActivity
-]
-
 { #category : '9 - another file' }
-GtLConversationChatExamples >> anotherTranscriptFileIsAnotherTranscript [
+GtLConversationTranscriptExamples >> anotherTranscriptFileIsAnotherTranscript [
 	"When a conversation's transcript file changes, its transcript changes whole: the reader, the turns read and the snapshot; the turns of the two files are never mixed."
 
 	<gtExample>
@@ -120,23 +81,23 @@ GtLConversationChatExamples >> anotherTranscriptFileIsAnotherTranscript [
 			to: aTranscript file parent / 'other.jsonl'.
 	aConversation transcriptFile: anotherFile.
 	self assert: aConversation transcript ~~ aTranscript.
-	self assert: aConversation activity turns isEmpty.
+	self assert: aConversation turns isEmpty.
 	self assert: aConversation transcript snapshot isNil.
 	self assert: (aConversation readTranscriptWith: nil maxChunks: 10).
 	self
-		assert: (aConversation activity turns collect: [ :each | each prompt ]) asArray
+		assert: (aConversation turns collect: [ :each | each promptText ]) asArray
 		equals: #('Question 1').
-	self assert: aTranscript turns size equals: 3.
+	self assert: aTranscript chat turns size equals: 3.
 	^ aConversation
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> answerSaidAgainLaterInTheTurnIsTheAnswer [
-	"Claude Code writes each text of a turn once: a text the turn had before and the agent writes again is the turn's last text, its answer, and counts as a message."
+GtLConversationTranscriptExamples >> answerSaidAgainLaterInTheTurnIsTheAnswer [
+	"Claude Code writes each text of a turn once: a text the turn had before and the agent writes again is the turn's last text, its answer, and the activity counts it as a message."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
-	| theLines anActivity aTurn |
+	| theLines aTranscript aTurn |
 	theLines := {self records
 				user: 'Run the tests and update the docs'
 				at: self start}
@@ -158,21 +119,17 @@ GtLConversationChatExamples >> answerSaidAgainLaterInTheTurnIsTheAnswer [
 					context: 10
 					output: 1
 					at: self start + 3 seconds).
-	anActivity := (self
-			readTranscript: (self append: theLines to: FileSystem memory / 'transcript.jsonl'))
-			activity.
-	self assert: anActivity turns size equals: 1.
-	aTurn := anActivity turns first.
-	self
-		assert: aTurn texts asArray
-		equals: #('All tests pass.' 'Now the docs.' 'All tests pass.').
-	self assert: aTurn answer equals: 'All tests pass.'.
-	self assert: anActivity messageCount equals: 4.
-	^ anActivity
+	aTranscript := self
+			readTranscript: (self append: theLines to: FileSystem memory / 'transcript.jsonl').
+	self assert: aTranscript chat turns size equals: 1.
+	aTurn := aTranscript chat turns first.
+	self assert: (aTurn shownAnswerText endsWith: 'All tests pass.').
+	self assert: aTranscript activity messageCount equals: 4.
+	^ aTranscript
 ]
 
 { #category : 'private' }
-GtLConversationChatExamples >> append: theLines to: aFile [
+GtLConversationTranscriptExamples >> append: theLines to: aFile [
 	aFile
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
@@ -185,8 +142,8 @@ GtLConversationChatExamples >> append: theLines to: aFile [
 ]
 
 { #category : '8 - the file grows' }
-GtLConversationChatExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
-	"Step 8, for a user who scrolled up: the agent writes, the transcript is read again, and the Chat stays at the turns the user reads; it follows the end again once the user is back at the last turn."
+GtLConversationTranscriptExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
+	"Step 8, for a user who scrolled up: the agent writes, the transcript is read again, and the Chat stays at the turns the user reads; once the user scrolled back down to the end, the next content shows the end again (GtLSessionChatElement>>#wasAtTheEndBeforeTheChange)."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.9 the Chat keeps what the user reads while the agent writes'>
@@ -194,11 +151,12 @@ GtLConversationChatExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
 	aViews := GtLWorkSessionViewsExamples new.
 	aWorkSession := aViews workSessionWithThreeHundredTurns.
 	aScripter := aViews scripterOn: aWorkSession tab: 'Chat'.
-	aChat := (aScripter element query // GtLFullChatElement) anyOne.
-	aShownPrompts := [ (aChat turnElements collect: [ :each | each promptString ])
-			asSet ].
+	aChat := aViews liveChatIn: aScripter.
+	aShownPrompts := [ ((aViews turnElementsIn: aChat)
+			collect: [ :each | each turn promptText ]) asSet ].
 	self assert: (aShownPrompts value includes: 'Question 300').
-	(aChat instVarNamed: #list) scrollToIndex: 20.
+	aChat scrollable scrollBy: 0 @ -1.
+	aChat list scrollToIndex: 20.
 	aScripter pulseUntilReady.
 	self assert: (aShownPrompts value includes: 'Question 20').
 	aViews
@@ -206,10 +164,10 @@ GtLConversationChatExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
 		intoTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
-	self assert: aWorkSession chat turns size equals: 301.
+	self assert: aChat chat turns size equals: 301.
 	self assert: (aShownPrompts value includes: 'Question 20').
 	self assert: (aShownPrompts value includes: 'Question 301') not.
-	(aChat instVarNamed: #list) scrollToIndex: 301.
+	aChat scrollable scrollBy: 0 @ 1000000.
 	aScripter pulseUntilReady.
 	aViews
 		write: (self linesOfTurn: 302 at: aWorkSession now + 1 second)
@@ -220,85 +178,83 @@ GtLConversationChatExamples >> chatKeepsTheScrollPositionWhenTheFileGrows [
 	^ aScripter
 ]
 
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> chatOfATranscriptAlone [
-	"Step 6: the chat model shows the conversation as the Chat does, here from its transcript alone, with no work session and no run (GtLTranscriptOnlyChatSource): each turn says what it has of an answer, and why."
+{ #category : '6 - the chat of a work session' }
+GtLConversationTranscriptExamples >> chatOfAWorkSession [
+	"Step 6, in a work session: the chat of the transcript has the run of the work session (GtLWorkSessionChatRun), which says that the agent works on the last turn."
 
 	<gtExample>
-	<return: #GtLConversationChat>
-	<gtLRequirement: 'agent-workbench/request-15.10 a conversation shown from its transcript file alone'>
-	| aChat theTurns |
-	aChat := GtLConversationChat onTranscript: self transcriptOfThreeTurns.
-	theTurns := aChat turns.
-	self assert: theTurns size equals: 3.
-	self assert: aChat workingTurn isNil.
-	self assert: (aChat stateOf: theTurns first) isAnswer.
-	self
-		assert: (aChat stateOf: theTurns first) reason
-		equals: 'ended by the next turn'.
-	self assert: (aChat stateOf: theTurns third) isAnswer not.
-	self assert: (aChat stateOf: theTurns third) text equals: 'no answer'.
-	self assert: ((aChat stateOf: theTurns third) reason beginsWith: 'not ended').
-	self assert: aChat lastAnswer turn == theTurns second.
-	^ aChat
-]
-
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> chatOfATranscriptAloneNamesItsFile [
-	"A conversation shown from its transcript alone has no id and no run, and never gets them: the chat's Overview names it by its file, as its source does."
-
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.10 a conversation shown from its transcript file alone'>
-	| aChat |
-	aChat := self chatOfATranscriptAlone.
-	self
-		assert: aChat conversation printString
-		equals: 'Conversation of the transcript file ' , aChat transcript file basename.
-	self
-		assert: aChat source printString
-		equals: 'Transcript file ' , aChat transcript file basename.
-	^ aChat
-]
-
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> chatOfAWorkSession [
-	"Step 6, in a work session: the work session is the chat's source; its run and status say that the agent works on the last turn."
-
-	<gtExample>
-	<return: #GtLConversationChat>
-	<gtLRequirement: 'agent-workbench/request-15.10 the work session''s Chat is the chat model with the run''s facts'>
+	<return: #GtLSessionChat>
+	<gtLRequirement: 'agent-workbench/request-15.10 the work session''s Chat is the chat of its transcript with the run''s facts'>
 	| aWorkSession aChat theTurns |
 	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
-	aChat := aWorkSession chat.
-	self assert: aChat source workSession == aWorkSession.
-	self assert: aChat conversation == aWorkSession agent currentConversation.
+	aChat := aWorkSession sessionChat.
+	self assert: aChat run == aWorkSession chatRun.
+	self assert: aChat run conversation == aWorkSession agent currentConversation.
 	theTurns := aChat turns.
 	self assert: theTurns size equals: 3.
-	self assert: aChat workingTurn == theTurns third.
-	self assert: (aChat stateOf: theTurns third) isWorking.
+	self assert: aWorkSession workingTurn == theTurns third.
+	self assert: (aChat stateOf: theTurns third) kind equals: #working.
 	self assert: (aChat stateOf: theTurns third) text equals: 'working…'.
-	self assert: (aChat stateOf: theTurns second) isAnswer.
-	self assert: aWorkSession chat turns asArray equals: theTurns asArray.
+	self assert: (aChat stateOf: theTurns second) kind equals: #answered.
+	self
+		assert: aWorkSession sessionChat shownTurns asArray
+		equals: theTurns asArray.
 	^ aChat
 ]
 
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> chatOverviewSaysHowManyTurnsInWhichStates [
-	"The chat's Overview says how many turns it shows and in which states, as its Turns view names them; the Turns view lists each with why."
+{ #category : '6 - the chat of a work session' }
+GtLConversationTranscriptExamples >> chatOverviewSaysHowManyTurnsInWhichStates [
+	"The chat's Overview says how many turns it shows and in which states, as the Chat names them: here two answered and the one the agent works on."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.10 the work session''s Chat is the chat model with the run''s facts'>
+	<gtLRequirement: 'agent-workbench/request-15.10 the work session''s Chat is the chat of its transcript with the run''s facts'>
+	<return: #GtLSessionChat>
 	| aChat |
 	aChat := self chatOfAWorkSession.
-	self assert: aChat turnsText equals: '3 turns: 2 answered, 1 working…'.
 	self
-		assert: (aChat turns collect: [ :each | aChat stateTextOf: each ]) asArray
-		equals: #('answered' 'answered' 'working…').
+		assert: (aChat critical: [ aChat run turnsTextIn: aChat ])
+		equals: '3 turns: 2 answered, 1 working'.
+	self
+		assert: (aChat turns collect: [ :each | (aChat stateOf: each) kind ]) asArray
+		equals: #(#answered #answered #working).
 	^ aChat
+]
+
+{ #category : '3 - turns' }
+GtLConversationTranscriptExamples >> chatTurnsFromTranscript [
+	"Step 3: the chat of the transcript holds it as turns: a prompt, the texts of the agent with its answer last, and the tool calls in between; the activity keeps the facts (the messages)."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-7.4 the chat reads the transcript as turns: prompt, answer (the last text), tool calls with failures, work summary'>
+	<return: #GtLTranscript>
+	| aFile aTranscript theTurns aFirst aSecond |
+	aFile := self
+			append: self records twoTurnsTheSecondRunning
+			to: FileSystem memory / 'transcript.jsonl'.
+	aTranscript := self readTranscript: aFile.
+	theTurns := aTranscript chat turns.
+	self assert: theTurns size equals: 2.
+	aFirst := theTurns first.
+	self assert: aFirst promptText equals: 'Fix the debugger stack filter'.
+	self
+		assert: aFirst shownAnswerText
+		equals: 'Fixed: the filter now keeps the example frames.'.
+	self
+		assert: (aFirst toolCalls collect: [ :each | each displayName ]) asArray
+		equals: #('Bash' 'gt-image: compileMethods').
+	self
+		assert: (aFirst toolCalls collect: [ :each | each status ]) asArray
+		equals: #('failed' 'done').
+	aSecond := theTurns second.
+	self assert: aSecond promptText equals: 'Run the examples'.
+	self assert: aSecond shownAnswers isEmpty.
+	self assert: aSecond toolCalls first status equals: 'no result'.
+	self assert: aTranscript activity messageCount equals: 4.
+	^ aTranscript
 ]
 
 { #category : '1 - the transcript file' }
-GtLConversationChatExamples >> claudeTranscriptFile [
+GtLConversationTranscriptExamples >> claudeTranscriptFile [
 	"Step 1: Claude Code writes the conversation as JSON lines, one record per user text, tool result and content block of a message."
 
 	<gtExample>
@@ -312,8 +268,8 @@ GtLConversationChatExamples >> claudeTranscriptFile [
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> compactSummaryIsNoPrompt [
-	"When Claude Code compacts the conversation (/compact, or when the context is full) it writes the summary as a user record marked isCompactSummary: it is no prompt, so /compact leaves the turns as they were."
+GtLConversationTranscriptExamples >> compactSummaryIsNoPrompt [
+	"When Claude Code compacts the conversation (/compact, or when the context is full) it writes the summary as a user record marked isCompactSummary: it is no prompt: /compact is a local command, a turn of its own that the agent did not answer."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
@@ -351,13 +307,14 @@ GtLConversationChatExamples >> compactSummaryIsNoPrompt [
 					to: FileSystem memory / 'transcript.jsonl').
 	aTranscript readWith: nil maxChunks: 10.
 	self
-		assert: (aTranscript turns collect: [ :each | each prompt ]) asArray
-		equals: #('First question').
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
+		equals: #('First question' '/compact').
+	self assert: aTranscript chat turns last isLocalCommand.
 	^ aTranscript
 ]
 
 { #category : '8 - the file grows' }
-GtLConversationChatExamples >> condensedChatKeepsTheScrollPositionWhenTheFileGrows [
+GtLConversationTranscriptExamples >> condensedChatKeepsTheScrollPositionWhenTheFileGrows [
 	"Step 8, condensed: as the full Chat, the condensed one keeps the user's place, and an announcement that changes nothing it shows does not move it."
 
 	<gtExample>
@@ -368,7 +325,7 @@ GtLConversationChatExamples >> condensedChatKeepsTheScrollPositionWhenTheFileGro
 	aScripter := aViews condensedChatScripterOn: aWorkSession.
 	aCondensed := (aScripter element query // GtLCondensedChatElement) anyOne.
 	aShownPrompts := [ (aCondensed messageElements
-			collect: [ :each | each turn prompt ]) asSet ].
+			collect: [ :each | each turn promptText ]) asSet ].
 	self assert: (aShownPrompts value includes: 'Question 300').
 	(aCondensed instVarNamed: #list) scrollToIndex: 20.
 	aScripter pulseUntilReady.
@@ -389,7 +346,7 @@ GtLConversationChatExamples >> condensedChatKeepsTheScrollPositionWhenTheFileGro
 ]
 
 { #category : '11 - the tab' }
-GtLConversationChatExamples >> condensedToggleShowsTheModeAfterATabSwitch [
+GtLConversationTranscriptExamples >> condensedToggleShowsTheModeAfterATabSwitch [
 	"The Chat tab makes its Condensed toggle again each time it is selected; the Chat, which keeps its mode, sets the toggle to it, so one click switches back."
 
 	<gtExample>
@@ -414,7 +371,7 @@ GtLConversationChatExamples >> condensedToggleShowsTheModeAfterATabSwitch [
 ]
 
 { #category : '4 - a conversation' }
-GtLConversationChatExamples >> conversationOfThreeTurns [
+GtLConversationTranscriptExamples >> conversationOfThreeTurns [
 	"Step 4: a conversation on that transcript decides whether the agent ended a turn, and why: a later turn ends the one before; with no run, nothing ends the last one."
 
 	<gtExample>
@@ -424,7 +381,7 @@ GtLConversationChatExamples >> conversationOfThreeTurns [
 			identityMode: #preAssigned)
 			transcript: self transcriptOfThreeTurns;
 			yourself.
-	theTurns := aConversation activity turns.
+	theTurns := aConversation turns.
 	self
 		assert: (aConversation endReasonOf: theTurns first)
 		equals: 'ended by the next turn'.
@@ -437,54 +394,43 @@ GtLConversationChatExamples >> conversationOfThreeTurns [
 ]
 
 { #category : '8 - the file grows' }
-GtLConversationChatExamples >> fullChatFollowsTheGrowingFile [
-	"Step 8: the agent writes a fourth turn; once the transcript is read again, the chat announces it and the element, which showed the last turn, shows the new last turn."
+GtLConversationTranscriptExamples >> fullChatFollowsTheGrowingFile [
+	"Step 8: the agent writes a fourth turn; once the monitor read the transcript again, its chat grew with the read (GtLTranscript>>#chat), and the element, sent update, shows the new last turn; the turns it showed stay the same objects."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.10 the Chat of a transcript alone updates when the file is read again'>
-	| aScripter anElement aChat aFile |
-	aScripter := self fullChatOfATranscriptAlone.
-	anElement := aScripter element.
-	aChat := anElement chat.
-	aFile := aChat transcript file.
-	self append: (self linesOfTurn: 4 at: self start + 10 minutes) to: aFile.
-	self assert: (aChat transcript readWith: nil maxChunks: 10).
-	aScripter pulseUntilReady.
-	self assert: aChat turns size equals: 4.
-	self
-		assert: ((anElement turnElements collect: [ :each | each promptString ])
-				includes: 'Question 4').
-	self
-		assert: (aChat stateOf: aChat turns third) reason
-		equals: 'ended by the next turn'.
-	self assert: anElement hasPendingUpdate not.
-	^ aScripter
-]
-
-{ #category : '7 - the element' }
-GtLConversationChatExamples >> fullChatOfATranscriptAlone [
-	"Step 7: the full Chat element on the chat model: a turn element per turn, the state in the caption of the answer, or in its body when the turn has no text."
-
-	<gtExample>
-	| aChat aScripter anElement theTurnElements |
-	aChat := self chatOfATranscriptAlone.
-	anElement := GtLFullChatElement new chat: aChat.
+	<gtLRequirement: 'agent-workbench/request-15.10 the Chat shows what the file holds once it is read again and its element is updated'>
+	<return: #BlScripter>
+	| aWorkSession aScripter anElement aChat aFirst aViews |
+	aViews := GtLWorkSessionViewsExamples new.
+	aWorkSession := aViews workSessionWithThreeTurns.
+	aChat := aWorkSession sessionChat.
+	anElement := GtLSessionChatElement new chat: aChat.
 	aScripter := BlScripter new
 			extent: 900 @ 1600;
 			element: anElement;
 			yourself.
 	aScripter pulseUntilReady.
-	theTurnElements := anElement turnElements
-			sorted: [ :a :b | a index <= b index ].
-	self assert: theTurnElements size equals: 3.
+	aFirst := aChat turns first.
 	self
-		assert: (theTurnElements first answerCaptionString includesSubstring: 'no answer') not.
-	self assert: theTurnElements last answerString equals: 'no answer'.
+		append: (self linesOfTurn: 4 at: aWorkSession now + 10 minutes)
+		to: aWorkSession agent currentConversation transcriptFile.
+	aWorkSession workbench monitor tick.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Update the chat after the read';
+				block: [ anElement update ] ].
+	aScripter pulseUntilReady.
+	self assert: aChat turns size equals: 4.
+	self assert: aChat turns first == aFirst.
+	self
+		assert: ((aViews turnElementsIn: anElement)
+				anySatisfy: [ :each | each turn promptText = 'Question 4' ]).
 	^ aScripter
 ]
 
 { #category : '10 - a new conversation in the run' }
-GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
+GtLConversationTranscriptExamples >> goingBackToAnEarlierConversationContinuesIt [
 	"After /clear the agent may go back to the conversation before (/resume inside Claude Code): Claude Code ends the conversation it leaves (SessionEnd, reason resume), then starts the earlier one again (a start with its id). The end ends the conversation, not the run. The work session continues that conversation, no second one with the same id: the run goes on in it and it is current again, and the agent waits for your prompt there; the conversations stay in the order they first started, and the one after the clear stays, ended by the switch. A workbench image that reads the work session back shows the same two and the same current one."
 
 	<gtExample>
@@ -526,7 +472,7 @@ GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
 	self
 		assert: anAfter runs last endReason
 		equals: 'the agent started conversation ' , aBefore conversationId , ' in the same run'.
-	self assert: aWorkSession chat turns size equals: 3.
+	self assert: aWorkSession sessionChat shownTurns size equals: 3.
 	aSecondWorkbenchImage := GtLWorkbenchExamples new
 			secondWorkbenchImageOn: aWorkSession workbench.
 	aSecondWorkbenchImage catalog scan.
@@ -543,7 +489,7 @@ GtLConversationChatExamples >> goingBackToAnEarlierConversationContinuesIt [
 ]
 
 { #category : '11 - the tab' }
-GtLConversationChatExamples >> hiddenChatKeepsAtMostOneUpdate [
+GtLConversationTranscriptExamples >> hiddenChatKeepsAtMostOneUpdate [
 	"The mode of the Chat that is not shown still follows the chat, but keeps at most one update waiting, however many changes come; it runs it when shown again."
 
 	<gtExample>
@@ -568,46 +514,45 @@ GtLConversationChatExamples >> hiddenChatKeepsAtMostOneUpdate [
 	^ aScripter
 ]
 
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> lastAnswerIsComputedOnlyForAspectsThatCanChangeIt [
-	"A change of an aspect that cannot change the last answer (here #imageToolCall, a tool call of the image) is passed to the elements, but the chat does not compute the last answer for it, under the transcript's lock; an aspect that can change it (#activity, #agent) does."
+{ #category : '6 - the chat of a work session' }
+GtLConversationTranscriptExamples >> lastAnswerIsComputedOnlyForAspectsThatCanChangeIt [
+	"A change of a work session's aspect that cannot change the last answer (here #imageToolCall, a tool call of the image) does not compute it (GtLWorkSessionChatSource class>>#aspectsThatKeepTheLastAnswer), so the Last answer view is not told, although the transcript was read meanwhile; an aspect that can change it (#agent) computes it, and the view is told once."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.13 the Chat tab keeps its mode and its views stay while nothing they show changed'>
-	| aChat theChanges theAnswerChanges |
-	aChat := self chatOfATranscriptAlone.
-	theChanges := OrderedCollection new.
+	<return: #GtLWorkSession>
+	| aWorkSession aBefore theAnswerChanges aTranscript |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aBefore := aWorkSession lastAnswer text.
 	theAnswerChanges := OrderedCollection new.
-	aChat announcer
-		when: GtLConversationChatChanged
-			do: [ :anAnnouncement | theChanges add: anAnnouncement aspect ]
-			for: self;
-		when: GtLConversationLastAnswerChanged
-			do: [ :anAnnouncement | theAnswerChanges add: anAnnouncement ]
-			for: self.
-	aChat transcript activity
-		addAnswerText: 'A later answer';
-		addPrompt: 'And then?'.
-	aChat
-		sourceChanged: (GtLWorkSessionChanged new
+	aWorkSession chatSource announcer
+		when: GtLLastAnswerChanged
+		do: [ :anAnnouncement | theAnswerChanges add: anAnnouncement ]
+		for: self.
+	aTranscript := aWorkSession agent currentConversation transcript.
+	self
+		append: (self linesOfTurn: 4 at: aWorkSession now + 10 minutes)
+				, (self linesOfTurn: 5 at: aWorkSession now + 11 minutes)
+		to: aTranscript file.
+	aTranscript readWith: nil maxChunks: 100.
+	self assert: aWorkSession lastAnswer text ~= aBefore.
+	aWorkSession announcer
+		announce: (GtLWorkSessionChanged new
 				aspect: #imageToolCall;
 				yourself).
-	self assert: theChanges asArray equals: #(#imageToolCall).
 	self assert: theAnswerChanges isEmpty.
-	aChat
-		sourceChanged: (GtLWorkSessionChanged new
+	aWorkSession announcer
+		announce: (GtLWorkSessionChanged new
 				aspect: #agent;
 				yourself).
 	self assert: theAnswerChanges size equals: 1.
-	self
-		assert: aChat printString
-		equals: 'Chat of Transcript file transcript.jsonl'.
-	^ aChat
+	self assert: theAnswerChanges first workSession == aWorkSession.
+	^ aWorkSession
 ]
 
 { #category : '11 - the tab' }
-GtLConversationChatExamples >> lastAnswerViewStaysWhileTheAnswerDoesNotChange [
-	"A change of the work session that does not change the last answer leaves the Last answer view as it is, with the user's selection; a new answer builds it again."
+GtLConversationTranscriptExamples >> lastAnswerViewStaysWhileTheAnswerDoesNotChange [
+	"A change of the work session that does not change the last shownAnswerText leaves the Last answer view as it is, with the user's selection; a new answer builds it again."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.13 the Last answer view is built again only when the answer changed'>
@@ -634,13 +579,14 @@ GtLConversationChatExamples >> lastAnswerViewStaysWhileTheAnswerDoesNotChange [
 				yourself).
 	aWorkSession workbench monitor tick.
 	aScripter pulseUntilReady.
-	self assert: aWorkSession lastAnswer turn == aWorkSession chat turns last.
+	self
+		assert: aWorkSession lastAnswer turn == aWorkSession sessionChat shownTurns last.
 	self assert: (theEditors value includes: anEditor) not.
 	^ aScripter
 ]
 
 { #category : 'private' }
-GtLConversationChatExamples >> linesOfTurn: aNumber at: aDateAndTime [
+GtLConversationTranscriptExamples >> linesOfTurn: aNumber at: aDateAndTime [
 	^ {self records user: 'Question ' , aNumber printString at: aDateAndTime}
 		, (self records
 				assistant: 'm' , aNumber printString
@@ -651,7 +597,7 @@ GtLConversationChatExamples >> linesOfTurn: aNumber at: aDateAndTime [
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> localCommandOutputAfterAPromptKeepsThePrompt [
+GtLConversationTranscriptExamples >> localCommandOutputAfterAPromptKeepsThePrompt [
 	"Only the turn of a slash command the user typed is removed by the output of a command Claude Code ran itself: such an output after a prompt the agent has not answered yet (a /cost typed while it works) leaves that prompt's turn."
 
 	<gtExample>
@@ -673,14 +619,14 @@ GtLConversationChatExamples >> localCommandOutputAfterAPromptKeepsThePrompt [
 					to: FileSystem memory / 'transcript.jsonl').
 	aTranscript readWith: nil maxChunks: 10.
 	self
-		assert: (aTranscript turns collect: [ :each | each prompt ]) asArray
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
 		equals: #('First question' 'Second question').
 	^ aTranscript
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> localSlashCommandIsNoTurn [
-	"A slash command Claude Code runs itself, without the model (/model, /cost), writes the command and its output, and no answer: it is no turn, so the Chat, what the agent does now and the last answer stay those of the turn before. Alone, it leaves no turn."
+GtLConversationTranscriptExamples >> localSlashCommandIsATurnOfItsOwn [
+	"A slash command Claude Code runs itself, without the model (/model, /cost), writes the command and its output, and no answer: it is a turn of its own, a local command, and what the agent does now and the last answer stay those of the turn before. Alone, it is the one turn."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
@@ -723,10 +669,12 @@ GtLConversationChatExamples >> localSlashCommandIsNoTurn [
 		intoTranscriptOf: aWorkSession.
 	aWorkSession workbench monitor tick.
 	self
-		assert: (aWorkSession chat turns collect: [ :each | each prompt ]) asArray
-		equals: #('First question').
+		assert: (aWorkSession sessionChat shownTurns collect: [ :each | each promptText ])
+				asArray
+		equals: #('First question' '/model').
+	self assert: aWorkSession sessionChat turns last isLocalCommand.
 	self assert: aWorkSession lastAnswer text equals: 'First answer.'.
-	self assert: aWorkSession chat nowText equals: 'answered: First answer.'.
+	self assert: aWorkSession nowText equals: 'answered: First answer.'.
 	aCostOnly := GtLTranscript
 			on: (self
 					append: {self records
@@ -742,12 +690,14 @@ GtLConversationChatExamples >> localSlashCommandIsNoTurn [
 								at: self start + 2 seconds}
 					to: FileSystem memory / 'transcript.jsonl').
 	aCostOnly readWith: nil maxChunks: 10.
-	self assert: aCostOnly turns isEmpty.
+	self
+		assert: (aCostOnly chat turns collect: [ :each | each isLocalCommand ]) asArray
+		equals: #(true).
 	^ aWorkSession
 ]
 
 { #category : '10 - a new conversation in the run' }
-GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
+GtLConversationTranscriptExamples >> newConversationInTheSameRunIsANewConversation [
 	"After /clear, Claude Code ends the conversation (SessionEnd, reason clear) and starts a new one in the same run: a start with a new session id and a new transcript. The end ends the conversation, not the run; the work session gets a new conversation, which the Chat shows and Continue resumes, and the run goes on in it, not ended; the one before stays, with its turns and the run as it was until then."
 
 	<gtExample>
@@ -786,9 +736,10 @@ GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
 		assert: aWorkSession agent currentConversation transcriptFile basename
 		equals: 'cleared.jsonl'.
 	self
-		assert: (aWorkSession chat turns collect: [ :each | each prompt ]) asArray
+		assert: (aWorkSession sessionChat shownTurns collect: [ :each | each promptText ])
+				asArray
 		equals: #('Question 1').
-	self assert: aBefore activity turns size equals: 3.
+	self assert: aBefore chat turns size equals: 3.
 	self assert: aBefore transcriptFile basename equals: 'transcript.jsonl'.
 	self
 		assert: aBefore runs last endReason
@@ -808,19 +759,19 @@ GtLConversationChatExamples >> newConversationInTheSameRunIsANewConversation [
 	aSecondWorkbenchImage monitor tick.
 	self assert: aReadBack agent conversations size equals: 2.
 	self
-		assert: (aReadBack chat turns collect: [ :each | each prompt ]) asArray
+		assert: (aReadBack sessionChat turns collect: [ :each | each promptText ]) asArray
 		equals: #('Question 1').
-	self assert: aReadBack agent conversations first activity turns size equals: 3.
+	self assert: aReadBack agent conversations first chat turns size equals: 3.
 	^ aWorkSession
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> promptThatQuotesTheCommandTagsIsTheUsersPrompt [
+GtLConversationTranscriptExamples >> promptThatQuotesTheCommandTagsIsTheUsersPrompt [
 	"Only a user text that starts with Claude Code's command tags is a slash command: a prompt that quotes them stays the user's prompt."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
-	| aPrompt theLines anActivity |
+	| aPrompt theLines aChat |
 	aPrompt := 'Why does the reader treat <command-name>/x</command-name> as a command?'.
 	theLines := {self records user: aPrompt at: self start}
 			, (self records
@@ -829,17 +780,17 @@ GtLConversationChatExamples >> promptThatQuotesTheCommandTagsIsTheUsersPrompt [
 					context: 10
 					output: 1
 					at: self start + 1 second).
-	anActivity := (self
+	aChat := (self
 			readTranscript: (self append: theLines to: FileSystem memory / 'transcript.jsonl'))
-			activity.
+			chat.
 	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
+		assert: (aChat turns collect: [ :each | each promptText ]) asArray
 		equals: {aPrompt}.
-	^ anActivity
+	^ aChat
 ]
 
 { #category : 'accessing' }
-GtLConversationChatExamples >> readTranscript: aFile [
+GtLConversationTranscriptExamples >> readTranscript: aFile [
 	"The transcript of a whole Claude Code file, read to its end: its activity is built from gt4llm's entries."
 
 	^ (GtLTranscript on: aFile)
@@ -848,18 +799,18 @@ GtLConversationChatExamples >> readTranscript: aFile [
 ]
 
 { #category : 'accessing' }
-GtLConversationChatExamples >> records [
+GtLConversationTranscriptExamples >> records [
 	^ GtLClaudeTranscriptRecords new
 ]
 
 { #category : '5 - a run\'s events' }
-GtLConversationChatExamples >> runReportsTheEndOfTheLastTurn [
+GtLConversationTranscriptExamples >> runReportsTheEndOfTheLastTurn [
 	"Step 5: a run of the conversation reports the agent's events (here a turn end, as a Stop hook writes it): the last turn ends at that event, which the reason names."
 
 	<gtExample>
 	| aConversation aRun theTurns anEndTime |
 	aConversation := self conversationOfThreeTurns.
-	theTurns := aConversation activity turns.
+	theTurns := aConversation turns.
 	anEndTime := theTurns third lastTime + 1 second.
 	aRun := GtLAgentRun new
 			launchId: 'L1';
@@ -879,12 +830,34 @@ GtLConversationChatExamples >> runReportsTheEndOfTheLastTurn [
 ]
 
 { #category : 'accessing' }
-GtLConversationChatExamples >> start [
+GtLConversationTranscriptExamples >> start [
 	^ DateAndTime fromString: '2026-12-02T10:00:00Z'
 ]
 
+{ #category : '6 - the chat of a work session' }
+GtLConversationTranscriptExamples >> theLastAnswerOfAnEarlierConversationIsNotReadAgain [
+	"The Conversations view asks every conversation for its last answer at each refresh. Once the chat of an earlier conversation is gone, its last answer is the text found while it was there, and its file is not read again (no chat is made); a read of more of its file finds it again."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkSession anEarlier aText |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	anEarlier := aWorkSession agent currentConversation.
+	GtLWorkSessionChatExamples new clear: aWorkSession named: 'after-clear'.
+	aText := anEarlier answerText.
+	self assert: aText notEmpty.
+	Smalltalk garbageCollect.
+	self assert: anEarlier liveChat isNil.
+	self assert: anEarlier answerText equals: aText.
+	self assert: anEarlier liveChat isNil.
+	(aWorkSession gtConversationsFor: GtPhlowEmptyView new)
+		asElementDo: [ :each | each ].
+	self assert: anEarlier liveChat isNil.
+	^ aWorkSession
+]
+
 { #category : '11 - the tab' }
-GtLConversationChatExamples >> timelineStaysWhileItsLanesDoNotChange [
+GtLConversationTranscriptExamples >> timelineStaysWhileItsLanesDoNotChange [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.13 the Timeline is built again only when its lanes changed'>
 	| aViews aWorkSession aScripter aTimelineElement aTimeline |
@@ -906,7 +879,7 @@ GtLConversationChatExamples >> timelineStaysWhileItsLanesDoNotChange [
 ]
 
 { #category : 'examples' }
-GtLConversationChatExamples >> touchedTranscriptIsNotRead [
+GtLConversationTranscriptExamples >> touchedTranscriptIsNotRead [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.10 a transcript file that was only touched (a new modification time, no new bytes) is not read: its Last read time stays and no read is announced'>
 	| aFile aTranscript aReadAt theReads |
@@ -930,17 +903,21 @@ GtLConversationChatExamples >> touchedTranscriptIsNotRead [
 ]
 
 { #category : '2 - read in chunks' }
-GtLConversationChatExamples >> transcriptOfThreeTurns [
-	"Step 2, for a conversation: its transcript owns the file, the reader and the activity the reader fills; until it read the file to its end it is not caught up, and it announces each read."
+GtLConversationTranscriptExamples >> transcriptOfThreeTurns [
+	"Step 2, for a conversation: its transcript owns the file, the reader, the chat it grows and the activity of its facts; until it read the file to its end it is not caught up, and it announces each read."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.10 a conversation shown from its transcript file alone'>
+	<return: #GtLTranscript>
 	| aTranscript theReads |
 	aTranscript := GtLTranscript on: self claudeTranscriptFile.
 	aTranscript
 		reader: ((GtLSessionEntryReader claudeCodeOn: aTranscript file)
 				chunkSize: 2000;
 				yourself).
+	aTranscript
+		keepsChat: true;
+		chat.
 	theReads := OrderedCollection new.
 	aTranscript announcer
 		when: GtLTranscriptRead
@@ -952,7 +929,7 @@ GtLConversationChatExamples >> transcriptOfThreeTurns [
 	self assert: (aTranscript readWith: nil maxChunks: 100).
 	self assert: aTranscript isCaughtUp.
 	self assert: (aTranscript readWith: nil maxChunks: 100) not.
-	self assert: aTranscript turns size equals: 3.
+	self assert: aTranscript chat turns size equals: 3.
 	self
 		assert: (theReads collect: [ :each | each transcript ]) asArray
 		equals: {aTranscript.
@@ -962,12 +939,12 @@ GtLConversationChatExamples >> transcriptOfThreeTurns [
 ]
 
 { #category : '2 - read in chunks' }
-GtLConversationChatExamples >> transcriptReadInChunks [
+GtLConversationTranscriptExamples >> transcriptReadInChunks [
 	"Step 2: the reader reads only what was appended since its last read, in bounded chunks; a torn last line waits for its end, and a shorter file is read again from its start."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.5 first transcript read is chunked; incremental; partial line kept; reset on truncation'>
-	| aFile aReader anActivity aTranscript |
+	| aFile aReader anActivity aTranscript aChat |
 	aFile := FileSystem memory / 'transcript.jsonl'.
 	aFile
 		writeStreamDo: [ :aStream | 
@@ -984,15 +961,18 @@ GtLConversationChatExamples >> transcriptReadInChunks [
 			reader: aReader;
 			yourself.
 	anActivity := aTranscript activity.
+	aChat := aTranscript chat.
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
 	self assert: aReader chunksRead > 5.
 	self assert: anActivity title equals: 'Debugger stack filter'.
-	self assert: anActivity prompts size equals: 1.
+	self assert: aChat turns size equals: 1.
 	self assert: anActivity contextSize equals: 21010.
 	self assert: anActivity outputTokens equals: 5.
-	self assert: anActivity subagents asArray equals: #('Find the filter').
+	self
+		assert: ((aChat toolCalls select: [ :each | each startsSubagent ])
+				collect: [ :each | each inputSummary ]) asArray
+		equals: #('Find the filter').
 	self assert: anActivity currentTool isNil.
-	self assert: anActivity lastTool equals: 'Agent'.
 	self assert: anActivity agentVersion equals: '2.1.334'.
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal) not.
 	aFile
@@ -1002,7 +982,7 @@ GtLConversationChatExamples >> transcriptReadInChunks [
 				nextPutAll: ' done"}}';
 				nextPut: Character lf ].
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
-	self assert: anActivity lastPrompt equals: 'half done'.
+	self assert: aChat turns last promptText equals: 'half done'.
 	aFile
 		ensureDelete;
 		writeStreamDo: [ :aStream | 
@@ -1010,16 +990,16 @@ GtLConversationChatExamples >> transcriptReadInChunks [
 				nextPutAll: self records oneTurnWithASubAgentAndATitle first;
 				nextPut: Character lf ].
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
-	self assert: anActivity prompts size equals: 1.
+	self assert: aChat turns size equals: 1.
 	^ anActivity
 ]
 
 { #category : '2 - read in chunks' }
-GtLConversationChatExamples >> transcriptReplacedByALongerOneIsReadFromItsStart [
+GtLConversationTranscriptExamples >> transcriptReplacedByALongerOneIsReadFromItsStart [
 	"A transcript replaced by another file, longer than what was read of it, is read again from its start, as a shorter one is."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.14 a transcript file replaced by another, longer one is read again from its start: the activity has only the turns of the new file'>
+	<gtLRequirement: 'agent-workbench/request-15.14 a transcript file replaced by another, longer one is read again from its start: the chat has only the turns of the new file'>
 	| aFile aReader anActivity aStart aTranscript |
 	aStart := DateAndTime now.
 	aFile := FileSystem memory / 'transcript.jsonl'.
@@ -1032,35 +1012,38 @@ GtLConversationChatExamples >> transcriptReplacedByALongerOneIsReadFromItsStart 
 	aTranscript := (GtLTranscript on: aFile)
 			reader: aReader;
 			yourself.
-	anActivity := aTranscript activity.
+	aTranscript
+		keepsChat: true;
+		chat.
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
 	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
 		equals: #('Only').
 	aFile
 		ensureDelete;
 		writeStreamDo: [ :aStream | 
 			aStream
 				nextPutAll: (self records
-						user: 'Another conversation, with a longer first prompt'
+						user: 'Another conversation, with a longer first promptText'
 						at: aStart);
 				nextPut: Character lf;
-				nextPutAll: (self records user: 'Its second prompt' at: aStart + 3 seconds);
+				nextPutAll: (self records user: 'Its second promptText' at: aStart + 3 seconds);
 				nextPut: Character lf ].
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
 	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
-		equals: #('Another conversation, with a longer first prompt' 'Its second prompt').
-	self assert: anActivity malformedLines equals: 0.
-	^ anActivity
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
+		equals: #('Another conversation, with a longer first promptText' 'Its second promptText').
+	self assert: aTranscript activity malformedLines equals: 0.
+	^ aTranscript
 ]
 
 { #category : '3 - turns' }
-GtLConversationChatExamples >> transcriptThatStartsWithAnAnswerHasATurnBeforeTheFirstPrompt [
-	"A transcript that starts with what the agent wrote, as after a resume, has a turn before the first prompt it shows: the reader makes it as one (GtLAgentTurn class>>#beforeFirstPromptAt:), though it has a time, and the Chats show no prompt for it."
+GtLConversationTranscriptExamples >> transcriptThatStartsWithAnAnswerHasATurnBeforeTheFirstPrompt [
+	"A transcript that starts with what the agent wrote, as after a resume, has a turn before the first prompt it shows: the chat makes it one, though it has a time, and the Chats show no prompt for it."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
+	<return: #GtLSessionChat>
 	| theLines aTranscript aChat aTurn |
 	theLines := (self records
 			assistant: 'm0'
@@ -1076,13 +1059,15 @@ GtLConversationChatExamples >> transcriptThatStartsWithAnAnswerHasATurnBeforeThe
 					at: self start + 6 seconds).
 	aTranscript := GtLTranscript
 			on: (self append: theLines to: FileSystem memory / 'transcript.jsonl').
+	aTranscript
+		keepsChat: true;
+		chat.
 	aTranscript readWith: nil maxChunks: 10.
-	aChat := GtLConversationChat onTranscript: aTranscript.
+	aChat := aTranscript chat.
 	aTurn := aChat turns first.
 	self assert: aTurn prompt isNil.
-	self assert: aTurn promptTime notNil.
+	self assert: aTurn time notNil.
 	self assert: aTurn isBeforeFirstPrompt.
-	self assert: aTurn promptTitle equals: '(before the first prompt)'.
 	self assert: aChat turns second isBeforeFirstPrompt not.
 	self
 		assert: ((GtLCondensedChatElement new chat: aChat) messages
@@ -1091,43 +1076,43 @@ GtLConversationChatExamples >> transcriptThatStartsWithAnAnswerHasATurnBeforeThe
 	^ aChat
 ]
 
-{ #category : '6 - the chat model' }
-GtLConversationChatExamples >> turnStatesTellAnEndWithoutATextFromATurnThatDidNotEnd [
-	"Two turns without an answer say different things: the agent ended the first without a text (the next turn ended it), and it did not end the last; the reason of the last names what the agent does, here that there is no agent, only the transcript."
+{ #category : '4 - a conversation' }
+GtLConversationTranscriptExamples >> turnStatesTellAnEndWithoutATextFromATurnThatDidNotEnd [
+	"Two turns without an answer say different things: the agent ended the first without a text (the next turn ended it, and the file shows no answer after its last call), and it did not end the last one, which it works on."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.17 a turn without an answer says whether the agent ended it'>
-	| theLines aTranscript aChat theTurns aFirstState aLastState |
-	theLines := {self records user: 'Look at the failing example' at: self start.
-			self records user: 'Fix it' at: self start + 5 seconds}
-			, (self records
-					assistant: 'm1'
-					content: {self records text: 'Working on it.'}
-					context: 10
-					output: 1
-					at: self start + 6 seconds).
-	aTranscript := GtLTranscript
-			on: (self append: theLines to: FileSystem memory / 'transcript.jsonl').
-	aTranscript readWith: nil maxChunks: 10.
-	aChat := GtLConversationChat onTranscript: aTranscript.
+	<return: #GtLWorkSession>
+	| aWorkSession aConversation aStart theLines aChat theTurns aFirst aLast |
+	aWorkSession := GtLWorkSessionViewsExamples new workSessionWithThreeTurns.
+	aConversation := aWorkSession agent currentConversation.
+	aStart := aWorkSession now + 1 hour.
+	theLines := {self records user: 'Look at the failing example' at: aStart.
+			self records user: 'Fix it' at: aStart + 5 seconds}.
+	aConversation transcriptFile ensureDelete.
+	self append: theLines to: aConversation transcriptFile.
+	aWorkSession workbench monitor tick.
+	aChat := aWorkSession sessionChat.
 	theTurns := aChat turns.
-	aFirstState := aChat stateOf: theTurns first.
-	aLastState := aChat stateOf: theTurns last.
-	self assert: aFirstState kind equals: #endedWithoutText.
-	self assert: aFirstState reason equals: 'ended by the next turn'.
-	self assert: aLastState kind equals: #notEnded.
-	self assert: aLastState text equals: 'no answer'.
 	self
-		assert: aLastState reason
-		equals: 'not ended (no agent: only the transcript): no turn follows it, the transcript does not end it, and no run reports its end'.
-	^ aChat
+		assert: (theTurns collect: [ :each | each promptText ]) asArray
+		equals: #('Look at the failing example' 'Fix it').
+	aFirst := aChat stateOf: theTurns first.
+	aLast := aChat stateOf: theTurns last.
+	self assert: aFirst kind equals: #noAnswer.
+	self
+		assert: (aConversation endReasonOf: theTurns first)
+		equals: 'ended by the next turn'.
+	self assert: aLast kind equals: #working.
+	self assert: (aConversation hasEnded: theTurns last) not.
+	^ aWorkSession
 ]
 
 { #category : 'examples - prompts' }
-GtLConversationChatExamples >> userTextsThatStartWithATagArePromptsUnlessClaudeCodeWroteThem [
+GtLConversationTranscriptExamples >> userTextsThatStartWithATagArePromptsUnlessClaudeCodeWroteThem [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 a user text that starts with a tag is a prompt, unless it is what Claude Code writes itself (a command''s output, a reminder, the shell mode); a slash command the user typed is a turn whose prompt is the command'>
-	| aRecords aFile anActivity aStart |
+	| aRecords aFile aChat aStart |
 	aRecords := GtLClaudeTranscriptRecords new.
 	aStart := self start.
 	aFile := FileSystem memory root / 'transcript.jsonl'.
@@ -1167,20 +1152,21 @@ GtLConversationChatExamples >> userTextsThatStartWithATagArePromptsUnlessClaudeC
 					aStream
 						nextPutAll: each;
 						lf ] ].
-	anActivity := (self readTranscript: aFile) activity.
+	aChat := (self readTranscript: aFile) chat.
 	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
+		assert: (aChat turns collect: [ :each | each promptText ]) asArray
 		equals: #('First question' '/review src' '<div class="x"> why is this div not centred?').
 	self
-		assert: (anActivity turns collect: [ :each | each answer ]) asArray
+		assert: (aChat turns collect: [ :each | each shownAnswerText ]) asArray
 		equals: #('FIRST ANSWER' 'REVIEW ANSWER' 'CSS ANSWER').
-	^ anActivity
+	^ aChat
 ]
 
 { #category : 'examples' }
-GtLConversationChatExamples >> workingTurnLastsAtLeastUntilItsLastRecord [
+GtLConversationTranscriptExamples >> workingTurnLastsAtLeastUntilItsLastRecord [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turn the agent works on lasts until now, and never less than until its last record, also when the clock is behind the agent''s records'>
+	<return: #GtLSessionChatTurn>
 	| aStart aTurn |
 	aStart := DateAndTime
 			year: 2026
@@ -1189,15 +1175,22 @@ GtLConversationChatExamples >> workingTurnLastsAtLeastUntilItsLastRecord [
 			hour: 11
 			minute: 5
 			second: 0.
-	aTurn := (GtLAgentTurn prompt: 'Run the examples' at: aStart)
-			noteTime: aStart + 2 seconds;
-			yourself.
+	aTurn := (GtLSessionChatFixtures new
+			chatOfRecords: ({self records user: 'Run the examples' at: aStart}
+					, (self records
+							assistant: 'm1'
+							content: {self records text: 'Running them.'}
+							context: 10
+							output: 1
+							at: aStart + 2 seconds) collect: [ :each | STONJSON fromString: each ]))
+			turns first.
 	self
-		assert: ((GtLTurnState working: 'working…' until: aStart + 7 seconds)
+		assert: ((GtLSessionChatTurnState working: 'working…' until: aStart + 7 seconds)
 				durationTextOf: aTurn)
 		equals: '7 s'.
 	self
-		assert: ((GtLTurnState working: 'working…' until: aStart - 1 hour) durationTextOf: aTurn)
+		assert: ((GtLSessionChatTurnState working: 'working…' until: aStart - 1 hour)
+				durationTextOf: aTurn)
 		equals: '2 s'.
 	^ aTurn
 ]

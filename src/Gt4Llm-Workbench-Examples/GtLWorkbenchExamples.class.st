@@ -487,7 +487,7 @@ GtLWorkbenchExamples >> secondWorkbenchImageOnTheSameRootIsReadOnly [
 	self assert: aSecond isReadOnly.
 	aSecond refresh.
 	aScanned := aSecond workSessionNamed: aWorkSession name.
-	self assert: aScanned toolbarMenuItems isEmpty.
+	self assert: aScanned headerMenuItems isEmpty.
 	self assert: aScanned stopImage isRefused.
 	self
 		assert: (aScanned submissions lastOperation refusalReason
@@ -617,7 +617,7 @@ GtLWorkbenchExamples >> workSessionWithConversation [
 				at: 'transcript_path' put: aTranscript fullName;
 				yourself).
 	aWorkSession workbench monitor tick.
-	self assert: aWorkSession activity turns size equals: 2.
+	self assert: aWorkSession sessionChat turns size equals: 2.
 	^ aWorkSession
 ]
 

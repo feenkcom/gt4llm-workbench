@@ -65,7 +65,7 @@ GtLWorkSessionCharts class >> label: aString size: aNumber color: aColor [
 { #category : 'charts' }
 GtLWorkSessionCharts class >> toolBar: aKind calls: theCalls max: aMax [
 	| theFailed |
-	theFailed := theCalls count: [ :each | each isFailed ].
+	theFailed := theCalls count: [ :each | each isError ].
 	^ BrHorizontalPane new
 		hMatchParent;
 		vFitContent;
@@ -97,10 +97,12 @@ GtLWorkSessionCharts class >> toolBar: aKind calls: theCalls max: aMax [
 ]
 
 { #category : 'charts' }
-GtLWorkSessionCharts class >> toolBarsFor: anActivity [
+GtLWorkSessionCharts class >> toolBarsFor: theToolCalls [
+	"theToolCalls are tool calls of a chat (GtLSessionChatToolCall), grouped by their kind (GtLSessionChatToolCall>>#toolKind)."
+
 	| theGroups aMax |
-	theGroups := (anActivity allToolCalls groupedBy: [ :each | each kindName ])
-			associations asSortedCollection: [ :a :b | a value size >= b value size ].
+	theGroups := (theToolCalls groupedBy: [ :each | each toolKind ]) associations
+			asSortedCollection: [ :a :b | a value size >= b value size ].
 	theGroups ifEmpty: [ ^ self emptyLabel: 'no tool calls yet' ].
 	aMax := theGroups first value size.
 	^ BrVerticalPane new

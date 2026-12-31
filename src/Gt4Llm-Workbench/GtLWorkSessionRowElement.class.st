@@ -75,11 +75,10 @@ GtLWorkSessionRowElement >> detailsText [
 			anActivity contextSize > 0
 				ifTrue: [ theParts
 						add: 'context ' , (GtLWorkSessionCard contextSizeText: anActivity contextSize) ].
-			anActivity subagents
-				ifNotEmpty: [ :theSubagents | 
+			workSession subagentTasks
+				ifNotEmpty: [ :theTasks | 
 					theParts
-						add: theSubagents size printString , ' '
-								, ('subagent' asPluralBasedOn: theSubagents size) ] ].
+						add: theTasks size printString , ' ' , ('subagent' asPluralBasedOn: theTasks size) ] ].
 	workSession createdDate ifNotNil: [ :aDate | theParts add: aDate yyyymmdd ].
 	theParts add: workSession versionComparison label.
 	^ ' · ' join: (theParts reject: [ :each | each isEmpty ])
@@ -203,8 +202,7 @@ GtLWorkSessionRowElement >> updateContent [
 		visibility: (aStatusBadge reason isEmpty
 				ifTrue: [ BlVisibility gone ]
 				ifFalse: [ BlVisibility visible ]).
-	aNowText := aStatusBadge
-			textBesideReason: workSession chat nowTextWithoutAnswer.
+	aNowText := aStatusBadge textBesideReason: workSession nowTextWithoutAnswer.
 	nowLabel
 		text: aNowText;
 		visibility: ((isCompact == true or: [ aNowText isEmpty ])

@@ -589,8 +589,8 @@ GtLWorkbenchOneWriterExamples >> staleRowWriteKeepsTheConversationAfterAClear [
 			system: aWorkSession system.
 	aSecond catalog scan.
 	aStaleRow := aSecond workSessionNamed: aWorkSession name.
-	aFile := GtLConversationChatExamples new
-			append: (GtLConversationChatExamples new linesOfTurn: 1 at: aWorkSession now)
+	aFile := GtLConversationTranscriptExamples new
+			append: (GtLConversationTranscriptExamples new linesOfTurn: 1 at: aWorkSession now)
 			to: aWorkSession agentHome / 'cleared.jsonl'.
 	GtLWorkbenchExamples new
 		writeHookRecord: 'sessionstart'

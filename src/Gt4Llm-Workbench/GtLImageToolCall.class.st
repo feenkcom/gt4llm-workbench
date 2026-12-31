@@ -1,7 +1,7 @@
 "
 I am the link from a tool call in the agent's transcript to the call that the agent image's MCP server ran for it.
 
-The transcript says only what the agent sent and what it got back. The agent image knows how its MCP server ran the call: the port, the outcome, the error, and the tool message it kept (a {{gtClass:GtLToolMessage}}). {{gtMethod:GtLAgentToolCall>>#imageToolCall}} makes me for a tool call of the transcript. I ask the image in the background, through its control channel ({{gtMethod:GtLImageToolCall>>#refresh}}), for the call with the same tool use id, or else the call with the same tool, arguments and time.
+The transcript says only what the agent sent and what it got back. The agent image knows how its MCP server ran the call: the port, the outcome, the error, and the tool message it kept (a {{gtClass:GtLToolMessage}}). {{gtMethod:GtLWorkSession>>#imageToolCallFor:}} makes me for a tool call of the transcript's chat (gt4llm's {{gtClass:GtLSessionChatToolCall}}) when a view asks for me: I keep what I looked up for as long as that view shows me, and nothing else keeps me, so I keep no chat of an earlier conversation or of one made again. I ask the image in the background, through its control channel ({{gtMethod:GtLImageToolCall>>#refresh}}), for the call with the same tool use id, or else the call with the same tool, arguments and time.
 
 My In the image view shows what the image recorded. If the call cannot be found, it says why: a tool the image does not serve, an image that is not running or does not respond, a call of an earlier run of the image, or a call the image did not keep.
 
@@ -24,8 +24,10 @@ Class {
 }
 
 { #category : 'instance creation' }
-GtLImageToolCall class >> forToolCall: anAgentToolCall in: aWorkSession [
-	^ self new setWorkSession: aWorkSession toolCall: anAgentToolCall
+GtLImageToolCall class >> forToolCall: aToolCall in: aWorkSession [
+	"aToolCall is a tool call of the chat of a work session's transcript (gt4llm's GtLSessionChatToolCall)."
+
+	^ self new setWorkSession: aWorkSession toolCall: aToolCall
 ]
 
 { #category : 'accessing' }
@@ -187,7 +189,7 @@ GtLImageToolCall >> isOfTheCurrentImageProcess [
 
 { #category : 'testing' }
 GtLImageToolCall >> isServedByTheAgentImage [
-	^ toolCall isServedByTheAgentImage
+	^ workSession isServedByTheAgentImage: toolCall
 ]
 
 { #category : 'looking up' }
@@ -203,7 +205,7 @@ GtLImageToolCall >> lookupId [
 	"Only an id of letters, digits, _ and - goes into the code sent to the image; a call without one is found by name, arguments and time."
 
 	| anId |
-	anId := toolCall id.
+	anId := toolCall toolUseId.
 	^ (anId notNil
 		and: [ anId notEmpty
 				and: [ anId allSatisfy: [ :each | each isAlphaNumeric or: [ '_-' includes: each ] ] ] ])
@@ -218,9 +220,10 @@ GtLImageToolCall >> lookupSourceAnswering: aSummaryBoolean [
 	^ GtLExecutedToolCalls
 		detectIdSource: self lookupId
 		name: toolCall toolName
-		arguments: (GtLCanonicalJson lineOf: toolCall input)
-		from: toolCall startedAt
-		to: toolCall endedAt
+		arguments: (GtLCanonicalJson
+				lineOf: (toolCall input ifNil: [ Dictionary new ]))
+		from: toolCall time
+		to: toolCall endTime
 		answering: (aSummaryBoolean
 				ifTrue: [ #summaryString ]
 				ifFalse: [ #toolMessage ])
@@ -250,7 +253,7 @@ GtLImageToolCall >> notFoundReason [
 
 { #category : 'private' }
 GtLImageToolCall >> notServedReason [
-	^ toolCall mcpServer
+	^ (workSession mcpServerOfCall: toolCall)
 		ifNil: [ toolCall serverName
 				ifNil: [ toolCall name , ' is a tool of the agent itself, not of an MCP server' ]
 				ifNotNil: [ :aName | 'no MCP server of this work session is named ' , aName ] ]
@@ -262,7 +265,7 @@ GtLImageToolCall >> notServedReason [
 { #category : 'printing' }
 GtLImageToolCall >> printOn: aStream [
 	aStream
-		nextPutAll: toolCall shortName;
+		nextPutAll: toolCall displayName;
 		nextPutAll: ' in the agent image (';
 		nextPutAll: self state;
 		nextPut: $)
@@ -273,8 +276,7 @@ GtLImageToolCall >> ranBeforeTheImageStarted [
 	| aStart |
 	aStart := workSession imageController imageProcess
 			ifNotNil: [ :aProcess | aProcess startedAt ].
-	^ aStart notNil
-		and: [ toolCall startedAt notNil and: [ toolCall startedAt < aStart ] ]
+	^ aStart notNil and: [ toolCall time notNil and: [ toolCall time < aStart ] ]
 ]
 
 { #category : 'accessing' }
@@ -339,7 +341,7 @@ GtLImageToolCall >> remoteObjectThen: aBlock [
 GtLImageToolCall >> rows [
 	| theFacts aServer |
 	theFacts := self facts.
-	aServer := toolCall mcpServer.
+	aServer := workSession mcpServerOfCall: toolCall.
 	^ Array
 		streamContents: [ :aStream | 
 			aStream
@@ -353,10 +355,10 @@ GtLImageToolCall >> rows [
 						self matchedByText.
 						theFacts};
 				nextPut: {'Tool use id'.
-						toolCall id ifNil: [ 'none' ].
+						toolCall toolUseId ifNil: [ 'none' ].
 						toolCall};
 				nextPut: {'Tool'.
-						toolCall shortName.
+						toolCall displayName.
 						toolCall};
 				nextPut: {'MCP server'.
 						aServer ifNil: [ '' ] ifNotNil: [ :each | each summaryText ].
@@ -389,9 +391,9 @@ GtLImageToolCall >> rows [
 ]
 
 { #category : 'initialization' }
-GtLImageToolCall >> setWorkSession: aWorkSession toolCall: anAgentToolCall [
+GtLImageToolCall >> setWorkSession: aWorkSession toolCall: aToolCall [
 	workSession := aWorkSession.
-	toolCall := anAgentToolCall
+	toolCall := aToolCall
 ]
 
 { #category : 'accessing' }

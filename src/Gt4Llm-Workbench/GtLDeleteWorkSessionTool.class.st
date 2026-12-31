@@ -16,7 +16,7 @@ GtLDeleteWorkSessionTool class >> deleteOne [
 	^ self
 		kindKey: #delete
 		name: 'deleteWorkSession'
-		description: 'Deletes one stopped or incomplete work session: its folder goes to the trash. Its agent folder is kept, but one inside the session folder goes with it, and a folder of the user''s own loses what the workbench wrote into it. Work that exists nowhere else refuses it, and the error says what would be lost.'
+		description: 'Nobody confirms a plan through this tool, so work that exists nowhere else (uncommitted git work in its repositories, the image''s own changes) refuses it, and the error says what would be lost. Its agent folder is kept, but one inside the session folder goes with it, and a folder of the user''s own loses what the workbench wrote into it.'
 ]
 
 { #category : 'private' }

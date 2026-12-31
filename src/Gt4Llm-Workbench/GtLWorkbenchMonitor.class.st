@@ -426,8 +426,9 @@ GtLWorkbenchMonitor >> isStale: aStartupStatus of: anIdentity [
 
 { #category : 'agents' }
 GtLWorkbenchMonitor >> isTurnEndIn: aRunModeLiveness of: aRun in: aWorkSession [
-	"Whether a run mode that tells whether the agent works (ACP) reports that the agent ended a turn of aRun since the previous probe. An agent image that counts the prompts that ended says it: more than at the previous probe, the latest with a stop reason other than cancelled (a cancelled prompt is an interrupted turn); at the first probe (after a restart of the workbench image), any, while the session does not prompt and aRun has not ended a turn since it was asked; a session that prompts gives the count of the next probe. An older one only says whether the session prompts: it stopped prompting since the previous probe, or aRun was asked, the transcript shows the turn of that prompt and aRun has not ended a turn since."
+	"Whether a run mode that tells whether the agent works (ACP) reports that the agent ended a turn of aRun since the previous probe. An agent image that counts the prompts that ended says it: more than at the previous probe, the latest with a stop reason other than cancelled (a cancelled prompt is an interrupted turn); at the first probe (after a restart of the workbench image), any, while the session does not prompt and aRun has not ended a turn since it was asked; a session that prompts gives the count of the next probe. An older one only says whether the session prompts: it stopped prompting since the previous probe, or aRun was asked, the chat of the transcript shows the turn of that prompt and aRun has not ended a turn since."
 
+	| aConversation aChat |
 	aRunModeLiveness completedPrompts
 		ifNotNil: [ :aCount | 
 			^ aRunModeLiveness isLatestStopReasonATurnEnd
@@ -440,12 +441,13 @@ GtLWorkbenchMonitor >> isTurnEndIn: aRunModeLiveness of: aRun in: aWorkSession [
 		and: [ aWorkSession latestProbe agentLiveness notNil
 				and: [ aWorkSession latestProbe agentLiveness isWorking = true ] ])
 		ifTrue: [ ^ true ].
-	^ aRun isAsked
-		and: [ aRun isTurnEndedSinceAsked not
-				and: [ (aWorkSession activity
-						ifNotNil: [ :anActivity | 
-							anActivity turns notEmpty
-								and: [ aRun isTurnOfLatestPrompt: anActivity turns last ] ]) == true ] ]
+	(aRun isAsked and: [ aRun isTurnEndedSinceAsked not ]) ifFalse: [ ^ false ].
+	aConversation := (aWorkSession agent conversationOf: aRun) ifNil: [ ^ false ].
+	aChat := aConversation liveChat ifNil: [ ^ false ].
+	^ aChat
+		critical: [ (aConversation lastAgentTurnIn: aChat)
+				ifNil: [ false ]
+				ifNotNil: [ :aTurn | aRun isTurnOfLatestPrompt: aTurn ] ]
 ]
 
 { #category : 'identities' }
@@ -540,15 +542,12 @@ GtLWorkbenchMonitor >> noteBacklogOf: aConversation [
 
 { #category : 'agents' }
 GtLWorkbenchMonitor >> noteCancelOf: aRun in: aWorkSession [
-	"The transcript of an ACP session does not say that the user cancelled a prompt: its turn, when the transcript shows the turn of the run's latest prompt, is interrupted."
+	"The transcript of an ACP session does not say that the user cancelled a prompt: the run notes the cancel of the turn of its latest prompt (GtLAgentRun>>#noteCancelOfLatestPromptIn:chat:). While the chat of its conversation is not made, the run keeps the cancel until it is (GtLAgentRun>>#notePendingCancel), as the monitor's tick never makes a chat."
 
-	| aConversation |
+	| aConversation aChat |
 	aConversation := (aWorkSession agent conversationOf: aRun) ifNil: [ ^ self ].
-	aConversation transcript
-		critical: [ aConversation activity turns
-				ifNotEmpty: [ :theTurns | 
-					(aRun isTurnOfLatestPrompt: theTurns last)
-						ifTrue: [ theTurns last noteInterrupted ] ] ]
+	aChat := aConversation liveChat ifNil: [ ^ aRun notePendingCancel ].
+	aChat critical: [ aRun noteCancelOfLatestPromptIn: aConversation chat: aChat ]
 ]
 
 { #category : 'running' }
@@ -753,7 +752,8 @@ GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
 	theFacts := self factsFor: aWorkSession.
 	theChanges := theFacts changedFactNamesFrom: aWorkSession latestProbe.
 	aWorkSession probeLedger latestProbe: theFacts.
-	theChanges do: [ :each | aWorkSession operationTarget noteFactsChanged: each ].
+	theChanges
+		do: [ :each | aWorkSession operationTarget recordChangeOfFact: each ].
 	aWorkSession observeState.
 	aWorkSession workbench mayWrite
 		ifTrue: [ aWorkSession imageController remarkWorldsIfChanged ].
@@ -763,7 +763,7 @@ GtLWorkbenchMonitor >> readFactsOf: aWorkSession [
 
 { #category : 'transcripts' }
 GtLWorkbenchMonitor >> readTranscripts [
-	"At most transcriptChunksPerTick chunks per conversation and tick: a first read of a big transcript is spread over ticks and never delays hooks or probes. A turn end of the same second as the prompt after it may belong after it (GtLWorkSession>>#moveSameSecondTurnEndAfterItsPrompt). A changed agent title or agent colour is persisted, never into a busy work session: the write waits until its operation ended."
+	"At most transcriptChunksPerTick chunks per conversation and tick: a first read of a big transcript is spread over ticks and never delays hooks or probes, and a chat asked for after the first reads catches up in its own process, not in the tick (GtLTranscriptChat>>#buildInTheBackground). A turn end of the same second as the prompt after it may belong after it (GtLWorkSession>>#moveSameSecondTurnEndAfterItsPrompt). A changed agent title or agent colour is persisted, never into a busy work session: the write waits until its operation ended."
 
 	workbench workSessions
 		do: [ :aWorkSession | 

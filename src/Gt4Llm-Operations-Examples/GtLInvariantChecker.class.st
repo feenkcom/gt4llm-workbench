@@ -546,7 +546,7 @@ GtLInvariantChecker >> factsChange [
 				self violate: 'error in a submit: ' , anError messageText.
 				anError return: nil ] ] forkAt: 21 named: 'checker submit'.
 	(Delay forMilliseconds: (random nextInteger: 3) - 1) wait.
-	aTarget noteFactsChanged: nil.
+	aTarget recordChangeOfFact: nil.
 	(self waitUpTo: 3000 until: [ aProcess isTerminated ])
 		ifFalse: [ self violate: 'I6 a submit did not return within 3 s' ]
 ]

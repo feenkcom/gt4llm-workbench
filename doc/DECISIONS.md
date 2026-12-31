@@ -99,6 +99,11 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 | [DEC-88](#dec-88-the-ui-in-parts-fields-of-one-protocol-bricks-updater-pages-as-models-one-place-for-text-looks) | The UI in parts: fields of one protocol, Brick's updater, pages as models, one place for text looks |
 | [DEC-89](#dec-89-names-for-humans) | Names for humans |
 | [DEC-90](#dec-90-the-largest-objects-split-where-a-part-has-a-name-of-its-own) | The largest objects: split where a part has a name of its own |
+| [DEC-91](#dec-91-a-kind-carries-its-label-description-and-menu-group-one-plan-per-menu-item-help-on-that-plan) | A kind carries its label, description and menu group; one plan per menu item; Help on that plan |
+| [DEC-92](#dec-92-the-work-session-button-in-the-world-toolbar) | The work session button in the world toolbar |
+| [DEC-93](#dec-93-the-pages-in-fine-grained-snippets-each-section-under-its-heading) | The pages in fine-grained snippets, each section under its heading |
+| [DEC-94](#dec-94-one-chat-in-gt4llm-agentsessions-ui-the-live-part-in-the-workbench) | One chat in Gt4Llm-AgentSessions-UI; the live part in the workbench |
+| [DEC-95](#dec-95-one-model-of-turns-the-chat-with-its-run-the-activity-keeps-facts) | One model of turns: the chat with its run; the activity keeps facts |
 
 ---
 
@@ -172,8 +177,9 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   agents add types freely.
 - **Consequences:** the reader resets on truncation; an activity snapshot is persisted so a row is right after a
   restart; the agent version is recorded per run.
-- **In the code:** `GtLAgentActivityBuilder`, `GtLTranscript`, `GtLAgentActivity`, `GtLAgentTurn`, `GtLAgentToolCall`,
-  `GtLContextUsage`, `GtLWorkbenchMonitor`.
+- **In the code:** `GtLAgentActivityBuilder`, `GtLTranscript`, `GtLAgentActivity`, `GtLContextUsage`,
+  `GtLWorkbenchMonitor`.
+- **Status:** the same batches grow the chat of the transcript, gt4llm's `GtLSessionChat`, whose turns and tool calls every view reads (DEC-94, DEC-95); the activity keeps only facts: title, tokens, context size, the running tool, the first prompt, counts.
 
 ### DEC-06 Hooks drop records into a registry folder
 
@@ -592,14 +598,15 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 
 - **Decision:** every object has views that answer its questions, and actions where they help. The entry points are
   the Start card (`gtLWorkbenchCard`), the Workbench tool with a narrow Sessions list, and the work session tool with a
-  tinted header (title, badge, context %, toolbar, Lifecycle, Actions), Details and Properties expanders, and the Chat
-  tab first. Status badges use reserved colours no session colour uses.
+  tinted header (title, badge, context %, header buttons, Lifecycle, Actions), Details and Properties expanders, and
+  the Chat tab first. Status badges use reserved colours no session colour uses.
 - **Reason:** the user reads a session at a glance and acts from where they look; a pinned menu keeps the item states
   it opened with, so the gate is checked again at click.
 - **Consequences:** UI choices are pinned by scripter examples; clients add cards by pragma; the Start card exists only
   while the workbench is enabled (DEC-43); answers are shown as Markdown; a trace command has a Command line view.
 - **In the code:** `GtHomeMultiCardGetStartedSection>>gtLWorkbenchCard`, `GtLStartCardElement`,
   `GtLWorkbenchPhlowTool`, `GtLWorkSessionTool`, `GtLWorkSessionHeaderElement`, `GtLStatusBadge`, `GtLPinnableMenu`.
+- **Status:** the header's buttons and the two menus follow DEC-91.
 
 ### DEC-42 Stop saves only through a verified channel; unsaved work is kept
 
@@ -904,7 +911,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLWorkbenchAgent`, the Claude transcript files on `GtLClaudeFolder`, the Codex MCP configuration on
   `GtLCodexMcpDelivery`, the shared setup protocol on `GtLAgentSetup`, agent-specific questions on the agent kind, the
   journal on `GtLJournal`, which reports unreadable lines instead of dropping them. A conversation is shown live from its
-  files through objects of its own (`GtLTranscript`, gt4llm's entry reader, `GtLConversationChat`, `GtLTurnState`) and
+  files through objects of its own (`GtLTranscript`, gt4llm's entry reader and chat, `GtLWorkSessionChatRun`) and
   elements that update through `GtLAnnouncementUpdater`. The UI says one status in the same words everywhere, orders
   the views by use with the diagnostic ones last, and says why a menu item is refused ("needs Stopped"). The continues
   are told apart: Continue the conversation (a running image), Start and continue (a stopped one), Continue in a new
@@ -915,9 +922,10 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   a list; a workbench image that runs work sessions is restarted after a new version is loaded into it, because the
   objects it holds keep their old slots.
 - **In the code:** `GtLAgentSetup`, `GtLAgentAnswer`, `GtLWorkbenchAgent`, `GtLJournal`, `GtLTranscript`,
-  `GtLConversationChat`, `GtLTurnState`, `GtLAnnouncementUpdater`, `GtLStatusBadge`, `GtLWorkSession>>#gtMenuItemsFor:`,
+  `GtLWorkSessionChatRun`, `GtLAnnouncementUpdater`, `GtLStatusBadge`, `GtLWorkSession>>#gtMenuItemsFor:`,
   `GtLWorkbenchActivation class>>#entryGateOf:`, `GtLWorkSessionAgent>>#currentConversation`,
   `GtLAgentRun>>#latestStartTime`.
+- **Status:** the Chat, the condensed chat, the Timeline and the Last answer show gt4llm's chat (`GtLSessionChat`) with the run of the work session (DEC-94, DEC-95).
 
 ### DEC-60 The Timeline draws each lane in one element
 
@@ -985,7 +993,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 ### DEC-63 Stop saves when it can; stopping without saving is an action
 
 - **Decision:** the spec has no "save on stop". Stop image, Shut down and Stop all save when the image can (DEC-42),
-  else quit keeping the own work. Lifecycle › Image has Stop without saving (`#stopWithoutSaving`): the lifecycle
+  else quit keeping the own work. Lifecycle › Stop has Stop without saving (`#stopWithoutSaving`): the lifecycle
   hooks' actions at `#beforeStop`, then a quit without saving that keeps the own work; its menu item shows its plan
   first. A hook that cannot answer adds nothing and is a problem of the session, so a hook never refuses a stop. The MCP
   tool `stopImage` saves when it can; no tool stops without saving.
@@ -995,6 +1003,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **In the code:** `GtLOperationKind class>>#stopWithoutSaving`, `GtLStopWithoutSavingPlanner`,
   `GtLEndImagePlanner>>#addQuitKeepingTheWorkTo:because:for:from:`, `GtLWorkSession>>#stopImageWithoutSaving`;
   `GtLWorkbenchLifecycleExamples>>#stopWithoutSavingIsALifecycleActionWithItsPlan`.
+- **Status:** its menu group is Stop, with every other stop of the image and of the agent (DEC-91).
 
 ### DEC-64 An operation runs a plan of typed actions
 
@@ -1225,8 +1234,10 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   its own model with `GtLAgentActivityBuilder`. `GtLTranscript` keeps the file, the entry reader the agent kind makes
   (`entryReaderFor:`), the activity, the snapshot, the lock between the monitor and a Chat, and the announcement; each
   chunk is decoded outside the lock and applied under it. The workbench requires the GT release that ships the layer
-  (`GtLWorkbenchActivation class>>#requiredGtRelease`): no class definition names a layer class, so it loads on an
-  older GT and every activation refuses there. The activity's rules: a prompt queued while the agent works starts its
+  and the shared chat (`GtLWorkbenchActivation class>>#requiredGtRelease`, README *Requirements*): two classes of
+  `Gt4Llm-Workbench` are subclasses of gt4llm's chat, so that package needs `Gt4Llm-AgentSessions-UI` to load; on a
+  gt4llm whose chat lacks part of `GtLWorkbenchActivation>>#sessionLayerProtocol` it loads and every activation refuses
+  there. The activity's rules: a prompt queued while the agent works starts its
   own turn, `turn_duration` ends a Claude Code turn, a task notification ends its call, and subagents' tokens are kept
   apart from the main conversation's, as Claude Code reports them. What only the whole file tells is read when a view
   asks, never on a monitor tick.
@@ -1237,10 +1248,11 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   delegate their lookups to the layer's stores, while copying a transcript and setting copies aside stay the
   workbench's.
 - **In the code:** `GtLAgentActivityBuilder`, `GtLTranscript>>#readWith:maxChunks:`,
-  `GtLTranscript>>#tokensByModelWithSubagents`, `GtLSubagentUsage`, `GtLAgentKind>>#entryReaderFor:`,
+  `GtLTranscript>>#tokensByModelWithSubagents`, `GtLAgentKind>>#entryReaderFor:`,
   `GtLWorkbenchActivation class>>#requiredGtRelease`, `GtLWorkbenchActivation>>#missingSessionLayerReason`,
   `GtLClaudeFolder>>#transcriptsOf:`, `GtLCodexHome>>#sessionStore`;
   `GtLWorkbenchActivationExamples>>#olderGlamorousToolkitRefusesTheActivation`.
+- **Status:** the layer goes on past entries for the Chat: gt4llm's chat of a stored session (`GtLSessionChat`) grows with the transcript's batches and is the full Chat of a work session (DEC-94).
 
 ### DEC-76 All branches are read; entries say which are on the latest; side chains are the subagent's content
 
@@ -1251,11 +1263,17 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   the call that started it, never prompts of the conversation.
 - **Reason:** marking rather than dropping lets each consumer choose (ACP replays the latest branch only); a
   subagent's task is not a prompt of the user.
-- **Consequences:** the Turns view marks what is off the latest branch; an Agent, Task or Workflow call shows its
-  subagents' content.
+- **Consequences:** the chat shows the latest branch and keeps what a rewind or a retry left behind Left branches; an
+  Agent, Task or Workflow call opens its subagents' chats, and its Sub-agent entries say which subagent wrote each entry;
+  a Workflow call that runs and has no result yet has the agents of the runs that no link names and that started
+  after it, as its files show them.
 - **In the code:** `GtLSessionEntries>>#isOnLatestBranch:`, `GtLSessionEntries>>#subagentEntriesOfCall:`,
-  `GtLClaudeCodeDecoder`, `GtLAgentActivity>>#latestBranchTextOf:`, `GtLTranscript>>#objectsOffTheLatestBranch`,
-  `GtLAgentToolCall>>#subagentEntries`; `GtLTranscriptExamples>>#aRewoundTurnIsMarkedOffTheLatestBranch`.
+  `GtLClaudeCodeDecoder`, `GtLSessionChat>>#subagentsOfCall:`, `GtLSessionChatToolCall>>#subagentEntries`;
+  `GtLTranscriptExamples>>#aRewoundTurnIsLeftOffTheLatestBranch`,
+  `GtLTranscriptExamples>>#aWorkflowCallShowsWhichSubagentWroteEachEntry`,
+  `GtLSessionChatExamples>>#aRunningWorkflowCallHasTheAgentsFoundSoFar`,
+  `GtLSessionChatExamples>>#aWorkflowAgentWithoutATitleYetIsNamedByTheCallsTask`,
+  `GtLSessionChatExamples>>#aRunningWorkflowHasOnlyTheRunsThatStartedAfterIt`.
 
 ### DEC-77 Listing and viewing stored sessions never build an ACP session
 
@@ -1636,3 +1654,261 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **In the code:** `GtLWorkSessionDescriptorFile`, `GtLWorkSession>>#descriptorFile`,
   `GtLWorkSessionDescriptorFile>>#writeUnlessReadOnly`, `GtLWorkbenchBeaconLog`, `GtLWorkbench>>#beaconLog`,
   `GtLAcpTabs`, `GtLAcpSessionDriver>>#tabs`, `GtLWorkSession>>#agent`, `GtLWorkSessionStatus>>#probe`.
+
+### DEC-91 A kind carries its label, description and menu group; one plan per menu item; Help on that plan
+
+- **Decision:**
+  - **One label per kind.** Every menu item, header button, preview, Help and the workbench menu show the kind's
+    label; a planner that names its plan uses the same label (Delete unused work sessions).
+  - **A description per kind.** Each kind says in two or three sentences what it does, for a person
+    (`GtLOperationKind>>#description:`). The previews, Help, the Plan view of its operations, the Kinds view of the
+    registry show that text. The MCP tool that runs it is read by the calling agent: it takes only the description's
+    first sentence (`GtLOperationKind>>#leadSentence`), then says what the tool does further and answers, naming only
+    tools and states that exist and no menu label.
+  - **The kind names its menu group** (`GtLOperationKind>>#menuGroup:`), and the group decides the menu
+    (`GtLWorkSessionMenuItem class>>#menuGroups`): Lifecycle holds Start (Start and continue, Start image, Start with
+    a GT window, Retry), Stop (Stop agent, Shut down, Stop image, Stop without saving, Kill image), Processes,
+    Installation and Removal; Actions holds Inspection, Operation, Agent, Worlds and Problems. A kind is in one menu
+    only, and each menu's tooltip names its groups.
+  - **Header buttons are menu items.** A header action (`GtLOperationKind>>#beHeaderAction`) also has a button in the
+    work session header while its state allows it: an item of the same kind, made for the header, with the same label
+    as in its menu. A stopped work session with a conversation shows Start and continue and Start image; one without,
+    Start image.
+  - **One plan per menu item, kept while it is current.** An item keeps its plan (`GtLWorkSessionMenuItem>>#plan`);
+    that plan decides its "…" and its click, and its preview, Help and Run use it. Once the plan was submitted, or the
+    target's epoch or facts moved on (the admission would refuse it as stale), the item plans again and its click
+    follows that plan, so a pinned menu's click and a header button never submit a submitted or stale plan.
+  - **The preview is short; Help explains.** The preview shows the label, the description, a summary line in grey
+    (steps, after which step it is not undone, and for a plan that loses work that you confirm it), one line per loss or the refusal, and the
+    buttons Run, Run and inspect, Inspect plan and Help. Help (`GtLOperationHelp`) opens on the same plan: what the
+    kind does, where it is allowed, whether it is allowed now, the summary, the losses and the numbered steps, with
+    Inspect plan. Inspect plan opens the operation on its Plan view (description, the same summary, numbered steps); the table
+    is Plan details. One element draws the steps for both (`GtLPlanStepsElement`).
+  - A refused item shows no icon of a click.
+- **Reason:** a person reads the same words for an operation wherever it is offered, finds every start and stop in
+  one place, and reads what a click will do before it runs; one plan per item makes the plan shown the plan run.
+  The toolbar and lifecycle flags and the key lists of the menu groups said the same thing in three places.
+- **Consequences:** a client kind names its group and its description, and says `beHeaderAction` for a header
+  button; a kind without a group, other than Create and the workbench's kinds, is in the Actions menu, in the group
+  Other. Resume in a terminal keeps its own place.
+- **In the code:** `GtLOperationKind>>#description`, `GtLOperationKind>>#menuGroup`,
+  `GtLOperationKind>>#isHeaderAction`, `GtLWorkSessionMenuItem class>>#menuGroups`,
+  `GtLWorkSessionMenuItem class>>#tooltipOfMenu:`, `GtLWorkSessionMenuItem>>#plan`,
+  `GtLWorkSession>>#headerMenuItems`, `GtLWorkSession>>#lifecycleMenuItems`, `GtLWorkSession>>#actionsMenuItems`,
+  `GtLWorkSessionActionPlanElement`, `GtLOperationHelp`, `GtLPlanStepsElement`,
+  `GtLWorkSessionOperation>>#gtPlanFor:`, `GtLWorkSessionOperationTool>>#description`;
+  `GtLWorkbenchActionsExamples>>#everyHeaderButtonIsAnItemOfOneMenuWithTheSameLabel`,
+  `GtLWorkbenchActionsExamples>>#aMenuItemKeepsItsPlanWhileItIsCurrent`,
+  `GtLWorkbenchActionsExamples>>#aPinnedMenuOpensANewPlanOnASecondClick`,
+  `GtLWorkbenchActionsExamples>>#aPinnedMenuItemRunsAfterAnotherOperation`,
+  `GtLWorkbenchActionsExamples>>#aHeaderButtonClickedAfterAChangeRunsANewPlan`,
+  `GtLWorkbenchMcpToolsExamples>>#operationToolDescriptionsNameOnlyToolsAndStatesThatExist`,
+  `GtLWorkbenchRegistryExamples>>#everyKindSaysWhatItDoesInTwoOrThreeSentences`,
+  `GtLWorkbenchScripterExamples>>#helpExplainsThePlanThePreviewShowsAndInspectsIt`.
+
+### DEC-92 The work session button in the world toolbar
+
+- **Decision:** an agent image shows its work session as a button at the right end of each world's toolbar, through
+  a world action (`<gtWorldAction>`, an extension method of `GtWorldElement`). Its label is the title, else the id,
+  cut at 28 characters; its tooltip says the title and the id whole; a click opens the dropdown with what the image
+  knows of its work session and its actions. Its colour is the work session's marker colour darkened until white text
+  on it has a contrast of at least 4.5 to 1, darker still while hovered or pressed. The dropdown's Title row says
+  what the button says. Marking a world removes the label that earlier agent-image code put at
+  the top of the world, also in a saved world.
+- **Reason:** a label laid over the middle of the top bar is apart from what GT shows for the whole world, and white
+  text on a light marker colour does not read; the world toolbar is where GT puts what belongs to the whole world, and a
+  world action needs no element of GT to be replaced.
+- **Consequences:** the button needs only what GT's world toolbar offers from v1.1.721 on (world actions and the
+  toolbar's update). It is built in the agent image from what the image has: each marking, at startup and when the
+  workbench marks the worlds again after a rename or a change of colour, reads the colour from the descriptor's
+  appearance in the session folder (`GtLWorldMarking>>#title:tint:`), so the remote source stays the one message it
+  is and the code version does not depend on it.
+- **In the code:** `GtWorldElement>>#gtLWorkSessionButtonActionFor:`, `GtLWorldMarking>>#newWorkSessionButton`,
+  `GtLWorldMarking>>#showButtonIn:`, `GtLWorldMarking>>#removeEarlierLabelIn:`,
+  `GtLWorkSessionAppearance class>>#colorForWhiteText:`;
+  `GtLAgentImagePackageExamples>>#markedWorldShowsTheWorkSessionButtonLastInItsToolbar`,
+  `GtLAgentImagePackageExamples>>#workSessionButtonTextReadsOnEveryMarkerColour`,
+  `GtLAgentImagePackageExamples>>#workSessionButtonFollowsANewTitleAndColour`.
+
+### DEC-93 The pages in fine-grained snippets, each section under its heading
+
+- **Decision:** the pages of the workbench's Lepiter database are written in fine-grained snippets. A heading is a text
+  snippet that holds only the heading; the content of its section is the children of that snippet, and a sub-heading
+  is nested under its heading the same way. A paragraph, a list or a code is a snippet of its own; an introduction
+  before the first heading stays at the top level. A list whose items are each one line is one snippet; a list with an
+  item of more than one sentence, a sub-list or a continuation paragraph is one snippet per item, siblings after their
+  lead-in, each keeping its marker. A lead-in of one sentence stays with its list; of a longer lead-in only the last
+  sentence does, and the sentences before it are a paragraph snippet. A placeholder in angle brackets is written so that
+  it renders (in backticks). A page the
+  workbench creates from a text (an instructions page) is written the same way. The text an agent reads from a page
+  (`SKILL.md`, the instructions file) is one Markdown document: the snippets in reading order, one blank line between
+  two of them at any depth and none after the last; gt4llm's exporter writes it so for every page it exports.
+- **Reason:** in Lepiter a heading that holds its section folds it and moves it as one, and a page whose sections are
+  nested shows its outline; a snippet per paragraph, and per item of a list of long items, is what a reader edits,
+  links to and moves, while a list of one-line items reads best as one block. An export that wrote extra blank lines at
+  the end of each nested section would leave artefacts of the nesting, which an agent reading the raw file sees.
+- **Consequences:** a snippet added to a section is created as a child of its heading (`parentSnippetUid` of
+  `createLepiterSnippets`); a guard example fails on a page out of that layout and names each snippet out of place.
+  The text of a page does not depend on its nesting, so the skill page gives the same `SKILL.md` written flat or
+  nested. The workbench requires a `Gt4LlmCore` whose `GtLAbstractLepiterContentExporter` has `visitInReadingOrder:`
+  (README, *Requirements*); with an older one the text of a nested page gets extra blank lines at the end of each
+  section.
+- **In the code:** gt4llm's `GtLAbstractLepiterContentExporter>>#visitInReadingOrder:`; `GtLInstructionsPage>>#text`,
+  `GtLInstructionsPage>>#createWithText:`, `GtLInstructionsPage>>#paragraphsOf:`,
+  `GtLInstructionsPage class>>#headingLevelOf:` (the one rule of headings, as Lepiter parses them); `GtLPageLayoutCheck`,
+  `GtLWorkbenchRepositoryExamples>>#workbenchPagesNestEachSectionUnderItsHeading`,
+  `GtLWorkbenchRepositoryExamples>>#aFlatPageNamesEachMisplacedSnippetAndWhy`,
+  `GtLWorkbenchSkillPartExamples>>#nestedSectionsWriteOneMarkdownDocument`,
+  `GtLWorkbenchInstructionsExamples>>#aPageCreatedFromATextNestsEachSectionUnderItsHeading`,
+  `GtLWorkbenchInstructionsExamples>>#aFencedBlockOfTheTextStaysOneSnippet`,
+  `GtLWorkbenchInstructionsExamples>>#aHeadingFollowedByItsTextIsASnippetOfItsOwn`,
+  `GtLWorkbenchInstructionsExamples>>#aLineLepiterReadsAsAHeadingIsAHeadingOfThePage`;
+  `GtLLepiterContentExporterExamples>>#nestedSnippetsAreSeparatedOnceAtAnyDepth`,
+  `GtLLepiterContentExporterExamples>>#pagesGivenOneByOneAreSeparatedOnce`.
+
+### DEC-94 One chat in Gt4Llm-AgentSessions-UI; the live part in the workbench
+
+- **Decision:** the full Chat of a work session is gt4llm's chat element (`GtLSessionChatElement`) on gt4llm's chat of
+  the transcript (`GtLSessionChat`), the one the stored-session viewer shows. What it shows follows the viewer's rules:
+  local and bash-mode commands and background-task continuations are turns, what a rewind or a retry left is hidden
+  behind Left branches, what the agent said before its calls is shown, interrupted and rejected calls say so, the agent
+  is named by its kind. The live part stays in the workbench: `GtLTranscript` grows the chat with each batch it reads,
+  under its own lock, which is the chat's (`GtLTranscript>>#chat`); the chat's life is one holder's
+  (`GtLTranscriptChat`): the transcript of the current conversation keeps its chat, the others hold theirs weakly, so
+  that an earlier conversation's chat lives while a view shows it.
+  `GtLWorkSessionChatRun`, the chat's run, says what the file does not: the turn the agent works on, waiting for
+  permission, a turn that did not end or that a Stop hook or an ACP end of turn ended, the prompt the transcript does
+  not show yet, the outside-server flag and the In the image button of a call; a click on a call in any view opens the
+  chat's call, and the button the call as the agent image ran it, made when it is clicked and found by its tool use id
+  in the chat of the moment, so that nothing keeps a chat for it (`GtLWorkSession>>#imageToolCallFor:`).
+  `GtLWorkSessionLiveChatElement` follows the work session and sends the element `update`, or `chat:` when the current
+  conversation changed. Following is decided when content arrives, as in the ACP chat: when the end was in view just
+  before an update (to within a point, `GtLSessionChatElement class>>#endTolerance`), the element shows the end again
+  (`GtLSessionChatElement>>#showTheEnd`) and keeps it in view on the rows' real heights through the next layouts, also
+  when a row grows a frame later, until the user scrolls up or presses the mouse in the list, its scrollbar too
+  (`GtLSessionChatElement>>#stopReachingTheEnd`); a series of scrolls that never reaches the end stops after
+  `GtLSessionChatElement class>>#endScrollsInARowLimit`. Last turn, a prompt sent from the composer and a
+  resize that keeps the end in view show the end. Each conversation's chat has a run of its own
+  (`GtLWorkSession>>#chatRunOf:`): an earlier conversation's chat shows only what its runs reported, never the current
+  prompt. A Codex chat grows on the agent kind's entry reader (`GtLSessionChat class>>#growingWith:`), named by the
+  kind; a chat made after part of the file was read catches up (`GtLSessionChat>>#readUpTo:`). The extras of a tool
+  call are data (`GtLSessionChatToolCallExtra`), which the element renders.
+- **Reason:** what the workbench shows is the stored session with what the run adds; one implementation means one set
+  of rules for both chats, and the viewer's rules are the right ones for a file. Growing the chat with the activity's
+  batches reads the file once; the chat's lock being the transcript's means a view waits for one batch at most.
+- **Consequences:** a live chat keeps the entries of its file in memory, without the data of a pasted image or
+  document (`GtLSessionPrompt>>#forgetAttachmentData`): between 1.3 and 1.9 times the file's size
+  (measured on generated real-shaped files of 29 and 33 MB, the larger share for files whose tool results are long),
+  and the activity only its facts (DEC-95: 1.5 MB for a 29 MB file); only the current conversation's is kept. A chat asked for after part
+  of the file was read catches up in a background process below the monitor's priority
+  (`GtLTranscriptChat>>#buildInTheBackground`), never in the UI process nor in the monitor's tick, one build at a
+  time (the tick asks no chat: while the current conversation's chat is not made, the Last answer's signature says so,
+  `GtLWorkSessionChatSource>>#lastAnswerSignature`, and the views hear it once it is made,
+  `GtLTranscript>>#announceChatMade`): it reads the file without the transcript's reading mutex (`GtLTranscriptChat>>#catchUp:`) and takes the mutex,
+  at the monitor's priority, only for what the transcript read meanwhile; a chat asked for in another process is made
+  there the same way (`GtLTranscriptChat>>#make`). Until it is made, an empty chat with the run stands for it and says
+  that the file is read for it; a build that fails says why and is tried at most
+  `GtLTranscriptChat class>>#buildFailuresLimit` times until the file is read again. The chat made is held until it
+  is asked for, or until its conversation stops being the current one (`GtLTranscriptChat>>#keepsChat:`), then the next
+  read or the announcement of a read shows it; a chat made for an earlier conversation is held, over the monitor's
+  ticks, until the view that asked for it has it, so it is made once, but for
+  `GtLTranscriptChat class>>#madeChatTicksLimit` ticks at most, so that a view closed before it was made leaves nothing
+  held (`GtLWorkSessionChatExamples>>#aChatMadeForAnEarlierConversationNobodyAsksForIsLetGo`); the transcript announces
+  a chat only when one was made. The Conversations view's Last answer column finds an earlier conversation's answer
+  once, while its chat is there (`GtLAgentConversation>>#answerText`), and does not read its file again for it. The Chat, the condensed chat, the Timeline, the Last answer, the cards,
+  the summaries, the status badge and the workbench MCP tools read the same turns with the same run (DEC-95), so Full
+  and Condensed show the same answers, tokens, states, agent name and times
+  (`GtLWorkSessionChatExamples>>#condensedAndFullAgreeOnEveryFixture`): the condensed line is the Chat's caption part
+  for part (`GtLSessionChatTurn>>#agentCaptionPartsWith:`, `GtLSessionChatTurn>>#promptCaptionParts`), then what only
+  it says, as it shows no text (the characters, the work, what the Chat says in the place of the answer). A last turn
+  that did not end says "did not end", and an answered turn never says "no answer".
+- **In the code:** `GtLTranscript>>#chat`, `GtLTranscript>>#keepsChat:`, `GtLTranscriptChat`,
+  `GtLWorkSession>>#sessionChat`, `GtLWorkSession>>#chatRun`, `GtLWorkSessionChatRun`, `GtLWorkSessionLiveChatElement`,
+  `GtLWorkSession>>#chatRunOf:`, `GtLSessionChatElement>>#showTheEnd`;
+  `GtLWorkSessionChatExamples>>#theTranscriptsChatEqualsTheChatOfTheWholeFile`,
+  `GtLWorkSessionChatExamples>>#theOutsideServerFlagFollowsTheRunAfterAnUpdate`,
+  `GtLWorkSessionChatExamples>>#theCurrentConversationKeepsItsChatAndANewOneGetsANewChat`,
+  `GtLWorkSessionChatExamples>>#theChatFollowsTheAgentThroughLongAnswers`,
+  `GtLWorkSessionChatExamples>>#theChatOfAnEarlierConversationKeepsItsOwnRun`,
+  `GtLWorkSessionChatExamples>>#aTurnABackgroundTaskStartedEndsWithItsStopHook`,
+  `GtLWorkSessionChatExamples>>#aTurnEndedWithoutAnAnswerAfterAnAnsweredOneHasNoAnswer`,
+  `GtLTranscriptExamples>>#aChatAskedForAfterAReadIsMadeInTheBackground`,
+  `GtLWorkSessionChatExamples>>#aLastAnswerViewMakesNoChatInTheMonitorsTick`,
+  `GtLWorkSessionChatExamples>>#aChatMadeForAnEarlierConversationLivesUntilAViewAsksForIt`,
+  `GtLImageToolCallExamples>>#anImageToolCallKeepsNoChatOfAnEarlierConversation`,
+  `GtLTranscriptExamples>>#aPastedImageIsNotKeptByTheChat`, `GtLSessionChatExamples>>#aGrowingChatKeepsNoPastedImage`.
+
+### DEC-95 One model of turns: the chat with its run; the activity keeps facts
+
+- **Decision:** every view of a work session reads one model of its turns: the chat of the transcript (gt4llm's
+  `GtLSessionChat`, its turns and tool calls) with the run of its conversation (`GtLWorkSessionChatRun`). The Chat,
+  the condensed chat (`GtLCondensedChatElement`), the Timeline (`GtLWorkSessionTimeline`), the Last answer
+  (`GtLAgentConversation>>#lastAnswer`), the cards, the summaries (`GtLWorkSessionSummary`), the status badge and the
+  workbench MCP tools take the same turns, the same states (`GtLSessionChat>>#stateOf:`) and the same answers. The
+  live rules are one set, on the conversation and its runs: why a turn ended (`GtLAgentConversation>>#endReasonOf:`: a
+  later turn of the agent, the file's turn end, the run's next prompt before the file shows it, a run's Stop hook or
+  ACP end of turn; the Chat's states and the Last answer both ask it), whether the user interrupted it
+  (`GtLAgentConversation>>#isInterrupted:`), which turn is the agent's last (`GtLAgentConversation>>#lastAgentTurnIn:`:
+  a local command is no turn of the agent), whether a turn answers a run's latest prompt
+  (`GtLAgentRun>>#isTurnOfLatestPrompt:`); the run of the chat says the rest (the working turn, the prompt the file
+  does not show yet, the answer a Stop hook carried before the file has it). An ACP cancel is a fact of the run
+  (`GtLAgentRun>>#noteCancelOf:`), since the transcript of an ACP session does not say it; a cancel the monitor sees
+  while the chat is not made is kept by the run until the chat is made (`GtLAgentRun>>#notePendingCancel`). The turn
+  is interrupted in every view: the captions of the Chat and the condensed chat say so
+  (`GtLSessionChatTurnState>>#isInterrupted`, part of `GtLWorkbenchActivation>>#sessionLayerProtocol`), and so does the
+  now text, with what started the turn: the state's text, gt4llm's
+  (`GtLSessionChatTurnState class>>#interruptedText`), then the prompt or "a background task finished"
+  (`GtLWorkSessionChatRun>>#startTextOf:`). The activity (`GtLAgentActivity`) keeps only facts of the records it reads: the title, the tokens by
+  model, the context size and its samples, the running tool, the first prompt, message and record counts, malformed
+  lines, the agent version; no turn, no tool call, no record. A call of the agent image's MCP server opens as the image
+  ran it (`GtLImageToolCall` on the chat's `GtLSessionChatToolCall`, made when it is asked for:
+  `GtLWorkSession>>#imageToolCallFor:`); a click on a call in any view opens the chat's call.
+  The Last answer view is told when the last answer is another (`GtLLastAnswerChanged`, from
+  `GtLWorkSessionChatSource>>#announcer`). The row, the Subagents card, the Overview and the Timeline count one
+  sub-agent per Agent or Task call and each agent of a Workflow call (`GtLSessionChatToolCall>>#subagentTasks`), each
+  named as the call's Sub-agents view names it (`GtLSessionChatToolCall>>#taskLineOfSubagent:`). They find them among
+  the files the monitor read last (`GtLClaudeCodeStoredSession>>#knownSubagentSessions`): after each read of the
+  transcript, outside the chat's lock, the monitor has them read again when the folders that hold them changed
+  (`GtLSessionChat>>#refreshSubagentSessions`, from `GtLTranscript>>#refreshSubagentsOfChat`;
+  `GtLClaudeCodeStoredSession>>#subagentFilesSignature`: the times of the subagents folder, its workflows folder and
+  each run's folder, which change when a file is added or removed, and the sizes of the files that had no title or
+  record yet), and announces the activity when they changed; a refresh of a view reads no file. The rule asks the
+  folders, not which call still runs: a background Agent call has its result at once (async_launched) and writes its
+  file later, a nested sub-agent's file comes from a call of another sub-agent, a Workflow's agents come before its
+  result; each writes into one of those folders, so one rule finds them all, for about 0.5 ms a tick with 350
+  sidecars. A folder changed in the last two seconds is read again at each tick, since its time is kept to the second.
+  A chat made of a stored session reads them again if they changed (`GtLSessionChat class>>#on:includingLeftBranches:`),
+  so the stored-session viewer's Refresh finds them as they are.
+- **Reason:** two models of the same file disagreed: the condensed chat, the Timeline and the Last answer took a
+  retried answer, merged a background task's turn into the one before, kept only the last of several answers, named
+  the agent and the times their own way. One model means one set of rules and views that agree.
+- **Consequences:** a conversation's turns are its chat's: the current conversation's is kept, an earlier one's is
+  made when a view asks and held weakly (DEC-94), so a Timeline of several conversations may read their files. Local
+  commands and background-task turns are turns in every view. A cancel is kept in memory only: a workbench image
+  restarted after it shows the turn as not ended, and once the next prompt comes, as ended by that prompt; then a turn
+  whose text was not followed by a call shows as answered, and its text can be the last answer while the next turn
+  works. The memory of an open conversation is its chat: 1.9 times the size of
+  a generated real-shaped 29 MB file, with 1.5 MB for the activity's facts.
+- **In the code:** `GtLAgentConversation>>#endReasonOf:`, `GtLAgentConversation>>#lastAnswer`,
+  `GtLAgentConversation>>#lastAgentTurnIn:`, `GtLAgentRun>>#noteCancelOf:`, `GtLWorkbenchMonitor>>#noteCancelOf:in:`,
+  `GtLWorkSessionChatRun>>#stateOf:in:`, `GtLWorkSessionChatRun>>#imageToolCallOf:`, `GtLWorkSession>>#toolCalls`,
+  `GtLWorkSession>>#turnsOf:`, `GtLCondensedChatElement`, `GtLAgentActivity`;
+  `GtLWorkSessionChatExamples>>#condensedAndFullAgreeOnEveryFixture`,
+  `GtLWorkSessionChatExamples>>#aRetriedAnswerIsNotTheLastAnswer`,
+  `GtLWorkSessionChatExamples>>#severalAnswersAreTheLastAnswerTogether`,
+  `GtLWorkSessionChatExamples>>#aBackgroundTasksTurnIsATurnOfItsOwnInTheTimeline`,
+  `GtLWorkSessionChatExamples>>#aStopHookEndsTheTurnBeforeABashCommand`,
+  `GtLWorkSessionChatExamples>>#anAcpCancelIsInterruptedEverywhere`,
+  `GtLWorkSessionChatExamples>>#anAcpCancelWhileTheChatIsNotMadeIsKept`,
+  `GtLWorkSessionChatExamples>>#aTurnTheNextPromptEndsHasEndedForTheLastAnswerToo`,
+  `GtLWorkSessionChatExamples>>#rejectedAndInterruptedCallsAreFailedInTheTimeline`,
+  `GtLWorkSessionGlanceExamples>>#aSubagentCallSaysWhatItGaveItsSubagent`,
+  `GtLWorkSessionGlanceExamples>>#aWorkflowsSubagentsAreCountedAndNamedOnTheCardAndTheTimeline`,
+  `GtLWorkSessionGlanceExamples>>#aRunningWorkflowIsCountedAsItsAgentsFilesShow`,
+  `GtLWorkSessionGlanceExamples>>#aBackgroundAgentIsFoundWhenItsFileIsWritten`,
+  `GtLSessionChatExamples>>#aChatMadeAgainFindsTheSubagentsAsTheyAre`,
+  `GtLSessionChatExamples>>#aCallsSubagentsAreFoundAmongTheFilesLastRead`,
+  `GtLTranscriptExamples>>#theRunningToolStaysWhileAnotherCallsResultComes`,
+  `GtLWorkSessionChatExamples>>#aStopHooksAnswerBeforeTheFileHasItIsTheSameInEveryView`,
+  `GtLWorkSessionChatExamples>>#aFirstTurnAfterClearTheNextPromptEndedIsAnsweredEverywhere`,
+  `GtLTranscriptExamples>>#theActivityKeepsNoContentOfTheRecords`.

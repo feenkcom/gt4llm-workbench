@@ -50,8 +50,8 @@ The code also keeps the rules of `PLAN.md` §4 *Rules and invariants*; a change 
   `Examples`, their examples packages and that of `Gt4Llm-Workbench-Requirements`, `ExampleClient`, and `default`, which
   adds `Gt4Llm-Workbench-Requirements`, `ExampleClient` and `Examples`). The baseline is the one list of the workbench's packages:
   the code (`GtLWorkbenchPackages`) and the tools read it, so a new package is added to the baseline only. The baseline names only its own packages: it is loaded
-  into a GT whose gt4llm has `Gt4Llm-AgentSessions`
-  (`GtLWorkbenchActivation class>>#requiredGtRelease`; on an older GT the workbench loads and its activation refuses),
+  into a GT whose gt4llm has `Gt4Llm-AgentSessions` and `Gt4Llm-AgentSessions-UI` with the shared chat of
+  `GtLWorkbenchActivation>>#sessionLayerProtocol` (README, *Requirements*; `GtLWorkbenchActivation class>>#requiredGtRelease`),
   and names no GT or gt4llm baseline.
 - `doc/`: these documents and [`tools/`](tools/);
 - `lepiter/`: the Lepiter database "Agent Workbench";
@@ -64,7 +64,16 @@ adds `lepiter/` of the checkout that Iceberg holds the package `Gt4Llm-Workbench
 with a URL relative to the image directory when the checkout is inside it, and does nothing when the logical database
 has the checkout's database already, by the uuid or name of its `lepiter.properties`. Nothing
 registers it on its own. GT's baselines do not load the workbench: it is loaded on demand. The workbench depends on
-gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depends on it.
+gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-AgentSessions-UI`, `Gt4Llm-ACP`); gt4llm never depends on it. Its `Gt4LlmCore` must have
+`GtLAbstractLepiterContentExporter>>#visitInReadingOrder:` (README, *Requirements*; DEC-93): with an older one the
+text of a nested page gets extra blank lines and the page examples fail. Its `Gt4Llm-AgentSessions-UI` must have
+the shared chat of `GtLWorkbenchActivation>>#sessionLayerProtocol` (README, *Requirements*; DEC-94): the Chat is
+gt4llm's chat element on the chat each transcript grows, and two classes of `Gt4Llm-Workbench` are subclasses of that
+chat's, so without `Gt4Llm-AgentSessions-UI` the package cannot load; with a chat that lacks part of the list it loads
+and the activation refuses, naming the first method missing.
+Every view of a conversation reads the turns of that chat with the run of its conversation (DEC-95): a view that
+needs a turn, a tool call or an answer asks the chat (`GtLAgentConversation>>#chat`, `GtLWorkSession>>#toolCalls`),
+never the activity, which keeps only facts (`GtLAgentActivity`).
 
 **The packages** (`PLAN.md` §3.1 *Packages*):
 
@@ -132,6 +141,9 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depend
   left out) into the new folder `{{DIR}}`;
 - [`build-workbench-image.st`](tools/build-workbench-image.st): builds a workbench image from an export (section 6 *Make sure
   the code works*).
+- [`viewcheck.st`](tools/viewcheck.st): runs the view check (section 5 *Views*) in a protected fork and writes the
+  number of problems, the wall time and each problem to `{{OUT}}`, or `view check: failed:` and the error when the
+  check itself fails; `--var RENDER=all` renders every view on every object too;
 - [`refs.py`](tools/refs.py) and [`refs-check.st`](tools/refs-check.st): check that the names of the documents
   resolve. `python3 -I doc/tools/refs.py <the folder of README.md> <file>` collects from README, `doc/*.md`,
   `requirements.ston` and the Lepiter pages (their texts and the code of their Pharo snippets) every
@@ -145,7 +157,7 @@ gt4llm (`Gt4LlmCore`, `Gt4Llm-AgentSessions`, `Gt4Llm-ACP`); gt4llm never depend
 `runall.st` and `export.st` read the packages from the loaded baseline and refuse without it; the build script loads
 every package of the export, which must hold the baseline.
 
-`runall.st`, `runlist.st`, `export.st` and `refs-check.st` are evaluated in a running image through its MCP server,
+`runall.st`, `runlist.st`, `viewcheck.st`, `export.st` and `refs-check.st` are evaluated in a running image through its MCP server,
 by a client that replaces `{{NAME}}` with a value first (`--var NAME=value`). The build script runs at the command line
 of a GT installation, and `refs.py` with Python 3.
 
@@ -195,9 +207,25 @@ live data.
   (`getLepiterPageContents`), then change it (`editLepiterSnippets`, `createLepiterSnippets`, `createLepiterPage`). A
   new page goes into `lepiter/`, gets a title that starts with "Agent Workbench:", and is linked from the
   pages that should lead to it.
-- **Snippets.**
-  - A paragraph is one text snippet; a list stays with the sentence before it; a table is a text snippet with the table
-    in Markdown. A heading starts the text snippet of its part.
+- **Snippets.** A page is written in fine-grained snippets (DEC-93):
+  - A heading is a text snippet that holds only the heading. The content of its section is the children of that
+    snippet, and a sub-heading is nested under its heading the same way; an introduction before the first heading
+    stays at the top level. A snippet added to a section is created as a child of its heading (`parentSnippetUid` of
+    `createLepiterSnippets`; `getLepiterPageContents` with the format `structure` gives the ids).
+  - A paragraph is one text snippet; a table is a text snippet with the table in Markdown.
+  - A list whose items are each one line is one snippet. A list with an item of more than one sentence, a sub-list or
+    a continuation paragraph is one snippet per item, siblings after their lead-in, each keeping its `- ` or `1.`
+    marker; a sub-list or a continuation stays in the snippet of its item.
+  - A lead-in of one sentence stays with its list. A lead-in of several sentences keeps only its last sentence with the
+    list; the sentences before it are a paragraph snippet of their own.
+  - A placeholder in angle brackets is written in backticks (`` `<name>` ``), or in italics where the page writes its
+    placeholders so, because Markdown drops a bare `<name>` as an HTML tag.
+  - `GtLWorkbenchRepositoryExamples>>#workbenchPagesNestEachSectionUnderItsHeading` fails on a page out of this layout;
+    the Problems view of its `GtLPageLayoutCheck` names each snippet out of place and why. The check reads headings as
+    Lepiter parses them, as a page created from a text does (`GtLInstructionsPage class>>#headingLevelOf:`), ignores the lines of a fenced code block, and finds a list with a sub-list or a continued item
+    in one snippet; whether an item has more than one sentence is left to the reader. The text an agent reads from a
+    page (`SKILL.md`, an instructions file) does not depend on the nesting: it is the snippets in reading order, one
+    blank line between two of them at any depth (gt4llm's `GtLLepiterContentExporter`).
   - Links to other pages are `[[Agent Workbench: …]]`, by exact title. Classes and methods are Lepiter annotations,
     `{{gtClass:Name}}` and `{{gtMethod:Class>>#selector}}`, which a reader can open. Code has no annotations, and plain
     names in backticks stay code text.
@@ -307,16 +335,19 @@ session header).
 **Views.**
 - Every `<gtView>` has a `question:` that says what it answers, and a priority that puts the important views first.
 - Every view, `<gtView>` and `<gtClassView>`, opens without an error on every object the examples answer, and its
-  rows, tree children, columns, texts, what a click sends and the announcers it updates on read without an error
-  (`GtLViewCheckExamples>>#everyViewOfTheWorkbenchOpensOnTheObjectsItsExamplesAnswer`). A view that reading cannot
+  rows, tree children, columns, texts, what a click sends and the announcers it updates on read without an error.
+  The view check holds this (`GtLViewCheckExamples>>#checkEveryView`, the object `GtLViewCheck`). It is a development
+  check, not an example: it takes about a minute, so the full run leaves it out. Run it with `tools/viewcheck.st`
+  (`--var OUT=<absolute file>`) after a change of a view, a fixture or an object with views; it answers 0 problems.
+  A view that reading cannot
   see (a stencil, a painting) is rendered on every object; the others on the first object of each class. A view empty
   on every object the fixtures give, and a class no fixture reaches, are listed there
   (`GtLViewCheckExamples>>#viewsEmptyOnEveryFixture`, `GtLViewCheckExamples>>#classesNoFixtureReaches`). The lists are
   exact, so the check fails when an entry is missing and when an entry is stale: give it an example that answers such
   an object, in the state that fills the view, or take out the entry whose gap closed.
-- Before a release, render every view on every object too, in a fork (about a quarter of an hour):
-  `GtLViewCheckExamples new newCheck renderEverything; check; failures` answers no failure
-  (`GtLViewCheck>>#renderEverything`).
+- Before a release, render every view on every object too (about a quarter of an hour): `tools/viewcheck.st` with
+  `--var RENDER=all` (`GtLViewCheckExamples>>#checkEveryViewRenderingEverything`, `GtLViewCheck>>#renderEverything`)
+  answers 0 problems.
 - A view that opens something opens an object with its own views, never a dead string.
 - Answers that an agent reads (the workbench MCP tools' summaries) have LLM data views (`<gtLlmDataView>`).
 
@@ -349,8 +380,9 @@ plan, a spec) and read their views. Many defects were found by looking at a view
   Their handlers write to `Transcript`, never to the file the block writes (the fork rule, section 8 *Work safely*).
 - Run it **alone, on a quiet image**: no other agent compiling or running examples in that image. Timing examples fail
   under load. When one fails, rerun it alone and report both runs.
-- About 434 s for the 2064 non-live examples of the baseline's packages (2049 of the examples packages of the `Core`
-  packages, 15 of `Gt4Llm-Workbench-Requirements-Examples`). A run that got much slower is a finding: find out why.
+- About 380 s for the 2079 non-live examples of the baseline's packages (2064 of the examples packages of the `Core`
+  packages, 15 of `Gt4Llm-Workbench-Requirements-Examples`); the view check (about a minute) is not part of it. A run
+  that got much slower is a finding: find out why.
 - Keep every existing example green. Change an example only when the behaviour it pins changes on purpose, and list it
   in `changes.md`.
 - Compare with a baseline from before the change, so existing failures are not counted as new.
@@ -784,8 +816,12 @@ Each list adds to sections 5–7, which always apply.
 - [ ] A scripter example drives the change as the user would (click, type, open the dropdown) and asserts the result,
       with `assertNoRenderingErrorsIn:`.
 - [ ] Rendered as GT hosts it (inspector, pager, world, the Start card in GT's home), exported to a PNG, looked at.
-- [ ] Refused actions are disabled with a few words why. Allowed ones offer their plan (Run, Run and inspect, Inspect
-      plan), and kinds that lose work show it first.
+- [ ] Refused actions are disabled with a few words why and no icon. Allowed ones offer their preview (the label, the
+      kind's description, a summary of the plan and its losses; Run, Run and inspect, Inspect plan, Help), and kinds
+      that lose work show it first. The plan a menu item shows is the plan it runs (`GtLWorkSessionMenuItem>>#plan`).
+- [ ] A header button is the item of a menu with the same label; a label is the kind's, wherever it is shown.
+- [ ] A change of a view, a fixture or an object with views: the view check (`tools/viewcheck.st`) answers 0
+      problems.
 - [ ] Status colours stay reserved (`GtLStatusBadge`). Session colours do not take them.
 - [ ] Views update live from the monitor's announcements (`updateWhen: GtLWorkSessionChanged`), not by polling. An
       element that follows an announcer holds a `GtLAnnouncementUpdater` (Brick's `BrElementUpdater`) with the
@@ -907,8 +943,13 @@ Each list adds to sections 5–7, which always apply.
       (`GtLPlanStep>>#beLosing:`): what, of which work session and which process; losses are compared by those, never by
       their text. A planner names the work session of every loss; `GtLLoss class>>#text:` is for the examples and the
       invariant checker only.
+- [ ] The kind has a label, a description of two or three sentences that says what it does for a person, as its
+      planner really plans it (`description:`), and a menu group (`menuGroup:`), which decides its menu; a header
+      button only through `beHeaderAction`, for a kind a user asks for often in that state
+      (`GtLWorkbenchRegistryExamples>>#everyKindSaysWhatItDoesInTwoOrThreeSentences`,
+      `GtLWorkbenchRegistryExamples>>#everyKindOfAWorkSessionMenuIsInAGroupOfOneMenu`).
 - [ ] An example on the fake host of each system (`GtLWorkbenchHostMatrixExamples` when the host gains an intent), the
-      Plan and Steps views looked at, and a revert check of the example.
+      preview, Help, Plan and Steps views looked at, and a revert check of the example.
 - [ ] A change of a rule of the core (`PLAN.md` §4) runs the invariant checker on new seeds
       (`GtLInvariantChecker`), with chaos and calm.
 - [ ] The comments of the changed classes and the page "Agent Workbench: workbench, work sessions and operations
@@ -962,8 +1003,9 @@ Each list adds to sections 5–7, which always apply.
 - [ ] Every change of behaviour has an example that failed without it (revert-checked).
 - [ ] Changed examples are listed with the reason.
 - [ ] Changed UI rendered as GT hosts it, PNGs looked at.
-- [ ] A change of views: the view check with every view rendered on every object answers no failure (section 5,
-      *Views*).
+- [ ] A change of a view, a fixture or an object with views: the view check (`tools/viewcheck.st`, about a minute)
+      answers 0 problems; before a release, with every view rendered on every object (`--var RENDER=all`) too
+      (section 5, *Views*).
 - [ ] Live checks, if any, cleaned up: processes stopped, throw-away sessions and folders deleted, PIDs recorded.
 - [ ] Compatibility checked (section 7.1 *Ask these questions for every change*). Versions raised where needed.
 - [ ] Class comments of new and changed classes state the intent.
@@ -972,7 +1014,7 @@ Each list adds to sections 5–7, which always apply.
 - [ ] The documentation pages and the skill page say what the code does (section 3.2 *The documentation pages*): the
       Lepiter pages edited with the Lepiter tools in a development image, their snippets rerun in order on a memory
       workbench, each scripting snippet doing what its example checks, the skill page's title equal to the default of
-      `workbenchAgentSkillPages`, its rules at the top.
+      `workbenchAgentSkillPages`, its rules at the top, every page in its layout of headings and sections.
 - [ ] Important decisions are in `DECISIONS.md`. Minor fixes are not.
 - [ ] No client name and no secret value anywhere in what you wrote. A search for both is empty.
 - [ ] An export of the packages exists in your work folder, with a diff against the previous one.

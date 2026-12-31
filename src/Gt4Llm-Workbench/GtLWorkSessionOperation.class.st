@@ -10,7 +10,7 @@ The rules a caller relies on:
 - I own the processes my steps start ({{gtClass:GtLOwnedProcesses}}); one that survives me is a note of the work session until it is gone.
 - {{gtMethod:GtLWorkSessionOperation>>#outcome}} says how I ended. When I did not end done I offer Undo, Plan again and Accept as is ({{gtMethod:GtLWorkSessionOperation>>#repair:}}), each an operation of its own.
 
-My views say it in the workbench's terms: Plan, Basis (the facts my plan read), Steps, Outcome, Trace and Failure, then the core's. While I did not end done the Outcome comes before the Plan ({{gtMethod:GtLWorkSessionOperation>>#gtOutcomeFor:}}), and when I failed or was abandoned the Failure comes first ({{gtMethod:GtLWorkSessionOperation>>#gtFailureFor:}}).
+My views say it in the workbench's terms: Plan (my kind's description, a summary and the numbered steps a person reads before running me, {{gtMethod:GtLWorkSessionOperation>>#gtPlanFor:}}), Plan details (the table of the steps with their markers), Basis (the facts my plan read), Steps, Outcome, Trace and Failure, then the core's. While I did not end done the Outcome comes before the Plan ({{gtMethod:GtLWorkSessionOperation>>#gtOutcomeFor:}}), and when I failed or was abandoned the Failure comes first ({{gtMethod:GtLWorkSessionOperation>>#gtFailureFor:}}).
 "
 Class {
 	#name : 'GtLWorkSessionOperation',
@@ -436,11 +436,11 @@ GtLWorkSessionOperation >> gtPlanAgainActionFor: anAction [
 ]
 
 { #category : 'views' }
-GtLWorkSessionOperation >> gtPlanFor: aView [
+GtLWorkSessionOperation >> gtPlanDetailsFor: aView [
 	<gtView>
 	^ aView columnedList
-		title: 'Plan';
-		priority: 8;
+		title: 'Plan details';
+		priority: 8.5;
 		question: 'What will this operation do, with what, which steps only check, after which step is it no longer undone by stopping it, and which steps does the host refuse?';
 		items: [ self stepRuns ];
 		column: '#'
@@ -462,6 +462,23 @@ GtLWorkSessionOperation >> gtPlanFor: aView [
 			text: [ :each | (self hostRefusalOf: each) ifNil: [ each intent ifNil: [ '' ] ] ];
 		column: 'Holds' text: [ :each | self heldTextOf: each ];
 		updateWhen: GtLWorkSessionChanged in: [ self workSessionAnnouncer ]
+]
+
+{ #category : 'views' }
+GtLWorkSessionOperation >> gtPlanFor: aView [
+	<gtView>
+	^ aView explicit
+		title: 'Plan';
+		priority: 8;
+		question: 'What does this operation do, and what are its steps, in the words a person reads before running it?';
+		stencil: [ BrVerticalPane new
+				hMatchParent;
+				vFitContent;
+				padding: (BlInsets all: 10);
+				cellSpacing: 8;
+				addChildren: self newPlanDescriptionElements;
+				addChild: (GtLPlanStepsElement new operation: self);
+				asScrollableElement ]
 ]
 
 { #category : 'actions' }
@@ -659,6 +676,14 @@ GtLWorkSessionOperation >> leavesNoRow [
 		and: [ (self endedWithoutDoingIt or: [ self isCancelled ]) and: [ workSession isPersisted not ] ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionOperation >> lossTexts [
+	"What my plan loses, one text per loss (GtLPlan>>#losses): what a person confirms."
+
+	plan ifNil: [ ^ #() ].
+	^ plan losses collect: [ :each | each text ]
+]
+
 { #category : 'private' }
 GtLWorkSessionOperation >> methodOfFrame: aText [
 	"The method a frame line of failureStack names, so the Failure view opens it; nil when the line names no method of this image."
@@ -682,6 +707,22 @@ GtLWorkSessionOperation >> methodOfFrame: aText [
 	aClass compiledMethodAt: aSelector asSymbol ifAbsent: [ nil ] ]
 		on: Error
 		do: [ :anError | nil ]
+]
+
+{ #category : 'views' }
+GtLWorkSessionOperation >> newPlanDescriptionElements [
+	"The kind's description and my plan's summary line in grey, as the preview of a menu item shows them, above the steps of my Plan view."
+
+	^ {self kind ifNotNil: [ :aKind | aKind description asRopedText ].
+		self planSummaryText asRopedText foreground: GtLTextStyles hintColor}
+		select: [ :each | each notNil ]
+		thenCollect: [ :each | 
+			BrEditor new
+				aptitude: BrGlamorousRegularEditorAptitude new;
+				beReadOnlyWithoutSelection;
+				hMatchParent;
+				vFitContent;
+				text: each ]
 ]
 
 { #category : 'running' }
@@ -721,6 +762,27 @@ GtLWorkSessionOperation >> planRefusal [
 	"Why my plan is refused already, before it is submitted, or nil."
 
 	^ plan ifNotNil: [ :aPlan | aPlan refusal ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionOperation >> planSummaryText [
+	"My plan in one line, as a preview says it: how many steps, after which step a stop no longer undoes what I did (my first commit point, numbered as the Plan view numbers it), and whether a person confirms the plan when running it."
+
+	| aStepCount aCommitIndex |
+	aStepCount := self steps size.
+	aCommitIndex := self steps findFirst: [ :each | each isCommitPoint ].
+	^ String
+		streamContents: [ :aStream | 
+			aStream
+				print: aStepCount;
+				nextPutAll: (aStepCount = 1 ifTrue: [ ' step' ] ifFalse: [ ' steps' ]).
+			aCommitIndex > 0
+				ifTrue: [ aStream
+						nextPutAll: '; after step ';
+						print: aCommitIndex;
+						nextPutAll: ' it is not undone' ].
+			(plan notNil and: [ plan needsConfirmation ])
+				ifTrue: [ aStream nextPutAll: '; you confirm this plan when you run it' ] ]
 ]
 
 { #category : 'running' }

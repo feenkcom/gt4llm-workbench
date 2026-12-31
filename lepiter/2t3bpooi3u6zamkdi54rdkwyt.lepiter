@@ -45,7 +45,230 @@
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.59077+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.59077+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "DYmdnSY9QhqDto4mzfUTwg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Every agent that reads this page uses it only when the user explicitly asks for the workbench:\n- to use the Agent Workbench;\n- to create work sessions, or subagents that each run in their own GT image;\n- to inspect or debug work sessions."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.593164+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.559338+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "RmMxzntyShORZo1jh+psFg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The page reaches three kinds of agents:"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.559854+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.559854+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "FGkgEtT5TUmlTHWpjTqAFA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **The workbench agent** (Open the workbench agent) gets it as a Claude Code skill in its folder, `.claude/skills/<name>/SKILL.md`, written from this page when the workbench MCP tools are served. Its rules file `.claude/rules/workbench.md` tells it to control the workbench through its tools when the user asks, and never to create work sessions on its own initiative."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.560231+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.560231+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "YcJ/UleUTDWZ59cMwN7uFA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Another agent of the workbench image**, such as one attached to it through a gt-image MCP server, reads it as this Lepiter page. Name the page in that agent's own instructions (its `CLAUDE.md`), so it reads the page only when the user asks for the workbench."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.560557+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.560557+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "B7QasC+xT/OyzqJJC9AHqw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **The agent of a work session** gets it as a skill when its profile has a {{gtClass:GtLLepiterSkillPart}} for this page."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.593397+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.593397+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "ZjG9BwqmRIqUQ3aTocvbIQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Creating work sessions is not the usual way to create subagents. Without such a request, an agent uses its usual subagents. A work session costs a whole GT image (disk, memory, a VM) and starts in minutes, not seconds."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -66,7 +289,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.281868+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:23.589714+02:00"
 					}
 				},
 				"uid" : {
@@ -76,13 +299,273 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Who reads it, and when to use it\n\nEvery agent that reads this page uses it only when the user explicitly asks for the workbench:\n- to use the Agent Workbench;\n- to create work sessions, or subagents that each run in their own GT image;\n- to inspect or debug work sessions.\n\nThe page reaches three kinds of agents:\n- **The workbench agent** (Open the workbench agent) gets it as a Claude Code skill in its folder, `.claude/skills/<name>/SKILL.md`, written from this page when the workbench MCP tools are served. Its rules file `.claude/rules/workbench.md` tells it to control the workbench through its tools when the user asks, and never to create work sessions on its own initiative.\n- **Another agent of the workbench image**, such as one attached to it through a gt-image MCP server, reads it as this Lepiter page. Name the page in that agent's own instructions (its `CLAUDE.md`), so it reads the page only when the user asks for the workbench.\n- **The agent of a work session** gets it as a skill when its profile has a {{gtClass:GtLLepiterSkillPart}} for this page.\n\nCreating work sessions is not the usual way to create subagents. Without such a request, an agent uses its usual subagents. A work session costs a whole GT image (disk, memory, a VM) and starts in minutes, not seconds."
+				"string" : "# Who reads it, and when to use it"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.600557+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.564215+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "TcOTBy6XT3+Trg5U70R8ow=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Ask before deleting anything the user made.** That includes work sessions, agent folders, conversations and code changes. Delete only the work sessions you created in this task, and only when the user asked you to clean up or agreed to it."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.56473+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.56473+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "NSR28SqqQf+Pe2q8wOM0Pw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Never touch a work session the user did not ask about.** Always pass a `workSessionId`. `shutdownWorkSessions` without an id stops every work session, and `deleteUnusedWorkSessions` deletes every unused one: use them only when the user asks for exactly that."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.564988+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.564988+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "cTXgMgTRQkqy81irVqaJFg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Never print secrets.** Do not show the values of environment variables, MCP headers, AWS or Bedrock settings, `.claude/settings.local.json`, a Codex home's `auth.json`, or the agent environment files. Names are fine; values are not."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565129+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565129+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "rlPkSPnRQdKTCX2RsukMVg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Prefer the tools.** Use the workbench MCP tools below when you have them. Use Smalltalk only where they do not reach, such as debugging."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565359+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565359+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "SJoBBXyDQbmavlnpekxH3A=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Wait the right way.** With the tools, wait with `waitUntilWorkSession`. In Smalltalk, wait only in a process of your own that handles `Error`, never in the UI process; the waits refuse the UI process."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.56552+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.56552+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "saU/Lih1TzKkPNxuAteCUQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Report outcomes faithfully.** Say what each work session answered, what was refused and why, what failed, and what is still running. Never present a timeout, a refusal or a stale status as a success. Quote the reason the workbench gave."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565702+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:53.565702+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "A1iAFl7aRdiWrl6AUqkXFA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- **Leave the workbench's settings alone** unless the user asks: do not enable or disable the workbench, change its settings, or serve or stop the workbench MCP tools on your own."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -103,7 +586,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.800415+01:00"
+						"dateAndTimeString" : "2026-12-30T04:53:23.59699+02:00"
 					}
 				},
 				"uid" : {
@@ -113,13 +596,1265 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Rules\n\n- **Ask before deleting anything the user made.** That includes work sessions, agent folders, conversations and code changes. Delete only the work sessions you created in this task, and only when the user asked you to clean up or agreed to it.\n- **Never touch a work session the user did not ask about.** Always pass a `workSessionId`. `shutdownWorkSessions` without an id stops every work session, and `deleteUnusedWorkSessions` deletes every unused one: use them only when the user asks for exactly that.\n- **Never print secrets.** Do not show the values of environment variables, MCP headers, AWS or Bedrock settings, `.claude/settings.local.json`, a Codex home's `auth.json`, or the agent environment files. Names are fine; values are not.\n- **Prefer the tools.** Use the workbench MCP tools below when you have them. Use Smalltalk only where they do not reach, such as debugging.\n- **Wait the right way.** With the tools, wait with `waitUntilWorkSession`. In Smalltalk, wait only in a process of your own that handles `Error`, never in the UI process; the waits refuse the UI process.\n- **Report outcomes faithfully.** Say what each work session answered, what was refused and why, what failed, and what is still running. Never present a timeout, a refusal or a stale status as a success. Quote the reason the workbench gave.\n- **Leave the workbench's settings alone** unless the user asks: do not enable or disable the workbench, change its settings, or serve or stop the workbench MCP tools on your own."
+				"string" : "# Rules"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.636356+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.636356+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "oKZu99hSSlGm+M8dwuX1uQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "When the workbench image serves its tools, you have an MCP server named `workbench` (in Claude Code the tools are `mcp__workbench__<name>`). By default it is the only MCP server the workbench agent sees. Every tool answers a summary, or an error with the reason. A mutating tool only submits an operation and answers at once; wait for its effect with `waitUntilWorkSession`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.638905+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.568912+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "xrKbRkfiTcqmNNgcrTd3sg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "A work session summary has `workSessionId`, `agent` (`claude`, `codex` or `none`), `runMode` (`terminal` or `acp`; `detached` for the script agents of the examples), `conversationId` (the agent's conversation: Claude's session id, Codex's thread id), `title`, `status`, `state`, `agentState`, `agentRunning`, `now` (what the agent does now: while the agent does not work, \"answered: `<first line>`\" only for the answer of the latest turn, else the turn's state and its prompt, such as \"no answer: the agent stopped (prompt: …)\"), `workspace`, `agentFolder`, `ports`, `mcpUrl`, `lastAnswer` (the answer of the latest ended turn, the one the Last answer view shows: all its answer messages together, never one a retry left; it may belong to an earlier prompt when the agent stopped or was interrupted in a later turn) and `lastOutcome`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.64036+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.574604+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "CqsCHYhyT7yK3iHGn+pr2A=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Finding things:**"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.575225+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.575225+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "DJPH6NrLTYOoW4CuTHSxyA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `listProfiles`: the profiles a work session can start from, what each starts (image source, `agent`, `runMode`, and for Claude Code the `claudeFolder` it runs with, as `~/…`), and which one `launchWorkSession` uses without a `profileName`. There are profiles for both agents, for example \"GT release + Codex in Terminal\"."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.575357+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.575357+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "IsBsrjoIRfS0evk3ENnmrQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `listWorkSessions`: the summaries of all work sessions, from what the monitor last observed."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.649725+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.583915+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "MnNUq2utRVWCMQjWZ2XNjg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Launching and prompting:**"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.590593+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.590593+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "G1qcwfi6Squgschd/R73rQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `launchWorkSession`: starts a new work session with its own image and agent, and answers its summary at once while the session goes on in the background. Arguments:\n  - `prompt` (required): the agent's first message;\n  - `profileName`: a name from `listProfiles`;\n  - `agent`: `claude` (Claude Code) or `codex` (Codex), instead of the profile's agent; the run mode, title, prompt, image, instructions, MCP servers and folder choice stay, and the agent's own settings are its defaults. Ask the user which agent when it matters and the profile does not say;\n  - `runMode`: `terminal` (the agent in a terminal window) or `acp` (inside the agent image, in its ACP tab), instead of the profile's; applied after `agent`, refused with the reason when the agent cannot run there. Neither `agent` nor `runMode` goes with `noAgent`;\n  - `title`: by default the first line of the prompt;\n  - `folderName`: `a-z`, digits and `-`, at most 64 characters, not an existing folder;\n  - `window`: `gtWindow`, `windowLater` (a GT VM that can open a window later) or `headless`;\n  - `releaseTag`: a GT release such as `v1.1.721`; `existingInstallation`: a GT installation to use in place;\n  - `existingAgentFolder`: run the agent in this folder; `instructions`: the text of the instructions file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex) instead of the profile's page;\n  - `noAgent`: true for an image without an agent (a worker);\n  - `mcpPort`: the port of the image's MCP server;\n  - `setup`: Smalltalk run in the agent image once it is ready; its string answer replaces `{setup}` in the prompt, or is appended;\n  - `continueConversation`: the id of a conversation the agent keeps, to continue it in the new work session. Claude Code looks it up only in the Claude folder the new work session runs with, the `claudeFolder` of its profile in `listProfiles` (the folder of the profile's own setup, else its `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`, else `~/.claude` of the agent's HOME), and copies it into the new agent folder; there is no folder parameter: the profile decides. Codex looks it up in its Codex home."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.591015+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.591015+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "aHHd/s5eS+KELztVlyfn+g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `sendPrompt` (`workSessionId`, `prompt`; `newConversation`, `mcpServiceName`): sends a prompt, which must not be empty, to the agent of a work session, starting a stopped image first. By default it continues the current conversation; `newConversation: true` starts a new one. It is refused while the agent works, and while an agent in Terminal still runs, even when it waits for you in its terminal: stop it first. An agent through ACP that waits for you is continued directly."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.654009+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.595487+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "VGd2pmyITYChnRbsXS8DLg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Waiting:**"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.600755+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.600755+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "DVq1p/M0Q+S0QbSJDWyH1A=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `waitUntilWorkSession` (`workSessionId`; `state`, `agentState`, `timeoutSeconds`): waits until the work session is in that state and/or its agent in that agent state, and answers the summary. It first waits for the operation you just submitted to end and be probed, so it never answers from the state before it.\n  - States: `unknown`, `busy`, `deleted` (its Delete passed its commit point; a wait on it answers an error at once), `descriptorProblem`, `starting`, `startupFailed`, `unresponsive`, `running` (also matches an adopted running image), `adopted`, `incomplete`, `conflict`, `imageDownAgentAlive`, `stopped`.\n  - Agent states: `none`, `working`, `waitingForYou`, `needsPermission`, `unknown`, `ended`, `launchFailed`.\n  - The timeout is by default the image start timeout of the settings (120 s). A timeout is an error that says the state it is in; the work may still be going on. An error that says the target can no longer come (the operation failed or was refused, the session stopped, the agent ended) is final."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.657759+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.604666+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "SEOMtqdGTNCY3uiA/pUhbg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Stopping and deleting:**"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.604967+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.604967+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "so0yY/umQECCEpLKhfL7xQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `stopAgent` (`workSessionId`): stops the agent; the image keeps running, so a later `sendPrompt` continues the conversation."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605157+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605157+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "zTsSXjzpQzesNWqlpPRLwA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `startImage` (`workSessionId`): starts only the image of a stopped work session, not its agent; `sendPrompt` alone starts the image and continues."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605311+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605311+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "9UnUUoj/Tn+FrixglXpFpA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `stopImage` (`workSessionId`): stops only the image, saving it when it can; refused, with what would be lost, when the plan would lose work."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605518+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605518+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "lQtgkcvFTr6UUxX/+COUDg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `shutdownWorkSessions` (`workSessionId`, `blocking`): stops the agent and the image; the folders stay. `blocking: true` answers when the stops ended."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605714+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.605714+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "r20CjxoQReOlg+/6YBfxWA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `deleteWorkSession` (`workSessionId`): deletes one stopped or incomplete work session; its folder goes to the trash. Its agent folder is kept, but one inside the session folder goes with it, and a folder of the user's own loses what the workbench wrote into it. Refused, with what would be lost, when work exists nowhere else."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.606242+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.606242+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "kTzoxrFPQNuzgPTDHqFsMA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `deleteUnusedWorkSessions` (`since`, ISO 8601 such as `2026-12-01T00:00:00+01:00`, `blocking`): deletes the stopped or incomplete work sessions nobody used since then (no creation, run or agent activity since); one whose deletion would lose work is refused with what it would lose. It answers at once, each work session with its outcome so far (Delete pending until its Delete ended); `blocking: true` answers when the Deletes ended, or after the Stop all timeout."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.658113+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.658113+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "imUJxAHjQTaQW400/RKAwA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Image:**\n- `updateImage` (`workSessionId`): replaces the image of a stopped work session with a fresh one of its source, carrying the session's own work."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.659228+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.607865+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "Y/0YIkMQQTafCkmBBSoPVg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Refusals.** The tools never confirm a plan. A tool whose plan needs a confirmation, because it loses work or is destructive, is refused with \"`<operation>` needs a confirmation: `<each step that loses work, with what it does>`\" (a Delete: \"it would lose work that exists nowhere else: `<the work>`\"): tell the user, who can run it from the work session's menu after seeing its plan. While another operation of the work session runs, a tool is refused with \"busy with `<operation>`\". No tool repairs an operation that did not end done (Undo, Plan again, Accept as is): tell the user which operation waits, so they choose its repair in the workbench."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.659612+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.659612+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "n1Cc+TtgQtCf+0Y4Ypc2Vw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "The tools cannot answer a permission prompt. `needsPermission` means the agent waits for a person: tell the user which work session asks. A Codex agent in Terminal without the workbench's hooks reports no permission prompts: while it asks in its terminal, its state stays `working` (its rollout has a turn that has not ended), so when a Codex agent in Terminal works much longer than expected, tell the user to look at its terminal."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.820827+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.635914+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "k/tfl65BS0edmfJRp0GOKg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## The workbench MCP tools"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.661838+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.661838+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "vG5WwQmhQjy/oiSoYttaPg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Without the workbench MCP tools, or to look deeper than they show, you can evaluate Smalltalk in the workbench image when you have a gt-image MCP server connected to it. The workbench agent has none by default. The scripting API is in [[Agent Workbench: scripting]]."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.662871+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.662871+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "vW716uJiQoqLFq3cz0qS9A=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Through a gt-image server, each evaluation starts with no variables:\n- declare the variables you use (`| aWorkbench aWorkSession |`); an assignment to an undeclared one is refused;\n- begin each evaluation with `aWorkbench := GtLWorkbenchActivation workbench.`, then find the work session again by its folder name (`aWorkbench workSessionNamed: '…'`);\n- to use an object of an earlier evaluation, keep the `objectId` of that answer and pass it back in `bindings`, with the name the code uses for it."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.662989+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.662989+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "lEDdz2WqSyanyZoNxYaaMw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "The one entry point is `GtLWorkbenchActivation workbench`:"
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "7hvQUfa0Tj2ftZep+Uc0SA=="
+										},
+										"code" : "\"Needs a gt-image MCP server of the workbench image; reads only\"\rGtLWorkbenchActivation isEnabled."
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "cWmTnJkRS/K0Zm8GAfIwtA=="
+										},
+										"code" : "\"Needs an enabled workbench; reads only\"\r| aWorkbench |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkbench workSessions collect: [ :each | each name -> each status ]."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.823791+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.664579+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "S2Ov3Ij9R1iNnoLdW2a+iQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "When the workbench is not enabled, `GtLWorkbenchActivation workbench` signals `GtLWorkbenchNotActivated`, whose text says why: the workbench is disabled in this image, enabled only from the next start, being disabled, this is an agent image, or another live workbench image holds the root's lease. Tell the user that reason and stop there. Do not run `GtLWorkbenchActivation enable` unless the user asks you to: it makes this image the workbench image of the workbench's root (it takes the lease, starts the monitor, shows the card in every world). Never take over a root another workbench image holds."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.665932+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.612605+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "Jec7f7kuSoucc4ov2fMrPw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "In Smalltalk:"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.612901+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.612901+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "WJKtG1STQ7uPxxfpLIb58w=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- every mutating call (`create:`, `sendPrompt:`, `stopAgent`, `shutdown`, `delete`, …) answers an operation at once;"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.613017+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.613017+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "xTMffp0YQe+Aekcfcvb7IA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- `whenEnded: [ :anOperation | … ]` runs once the operation ended and the monitor probed the work session again;"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.613172+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.613172+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "WDjytEt/TS2LBpVFdQynIQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- waits block their process. Never block an MCP evaluation for minutes: fork the wait in a process that handles `Error`, and keep its result in an object you can read again later."
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.823816+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-16T12:48:14.626953+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "qSpBaJ3kSZi6KDdGSEGqVg=="
+										},
+										"code" : "\"Needs an enabled workbench and a work session with an agent; replace the folder name with the work session's\"\n| aWorkbench aWorkSession theAnswers |\naWorkbench := GtLWorkbenchActivation workbench.\naWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\ntheAnswers := OrderedCollection new.\n[ [ aWorkSession sendPrompt: 'Run the parser examples and report the failures.'.\n\taWorkSession waitUntilAgentState: #waitingForYou within: 30 minutes.\n\ttheAnswers add: aWorkSession lastAnswer text ]\n\ton: Error\n\tdo: [ :anError | theAnswers add: 'not answered: ' , anError description ] ] fork.\ntheAnswers"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "78Z2CbNkScyNDwFujq93nA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Keep the `objectId` of the answer, the collection `theAnswers`. Later, evaluate `theAnswers` with that `objectId` bound to the name `theAnswers` in `bindings`. Keep the handler as simple as possible: an error inside it is not handled any more, and an unhandled error in a fork of a headless image can quit the image."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.822203+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.661459+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "os7XaqayTpex/0VIjhA2zw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Smalltalk, through a gt-image MCP server of the workbench image"
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -156,257 +1891,1335 @@
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.820827+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:36:13.042259+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "k/tfl65BS0edmfJRp0GOKg=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## The workbench MCP tools\n\nWhen the workbench image serves its tools, you have an MCP server named `workbench` (in Claude Code the tools are `mcp__workbench__<name>`). By default it is the only MCP server the workbench agent sees. Every tool answers a summary, or an error with the reason. A mutating tool only submits an operation and answers at once; wait for its effect with `waitUntilWorkSession`.\n\nA work session summary has `workSessionId`, `agent` (`claude`, `codex` or `none`), `runMode` (`terminal` or `acp`; `detached` for the script agents of the examples), `conversationId` (the agent's conversation: Claude's session id, Codex's thread id), `title`, `status`, `state`, `agentState`, `agentRunning`, `now` (what the agent does now: while the agent does not work, \"answered: <first line>\" only for the answer of the latest turn, else the turn's state and its prompt, such as \"no answer: the agent stopped (prompt: …)\"), `workspace`, `agentFolder`, `ports`, `mcpUrl`, `lastAnswer` (the answer of the latest ended turn, the one the Last answer view shows; it may belong to an earlier prompt when the agent stopped or was interrupted in a later turn) and `lastOutcome`.\n\n**Finding things:**\n- `listProfiles`: the profiles a work session can start from, what each starts (image source, `agent`, `runMode`, and for Claude Code the `claudeFolder` it runs with, as `~/…`), and which one `launchWorkSession` uses without a `profileName`. There are profiles for both agents, for example \"GT release + Codex in Terminal\".\n- `listWorkSessions`: the summaries of all work sessions, from what the monitor last observed.\n\n**Launching and prompting:**\n- `launchWorkSession`: starts a new work session with its own image and agent, and answers its summary at once while the session goes on in the background. Arguments:\n  - `prompt` (required): the agent's first message;\n  - `profileName`: a name from `listProfiles`;\n  - `agent`: `claude` (Claude Code) or `codex` (Codex), instead of the profile's agent; the run mode, title, prompt, image, instructions, MCP servers and folder choice stay, and the agent's own settings are its defaults. Ask the user which agent when it matters and the profile does not say;\n  - `runMode`: `terminal` (the agent in a terminal window) or `acp` (inside the agent image, in its ACP tab), instead of the profile's; applied after `agent`, refused with the reason when the agent cannot run there. Neither `agent` nor `runMode` goes with `noAgent`;\n  - `title`: by default the first line of the prompt;\n  - `folderName`: `a-z`, digits and `-`, at most 64 characters, not an existing folder;\n  - `window`: `gtWindow`, `windowLater` (a GT VM that can open a window later) or `headless`;\n  - `releaseTag`: a GT release such as `v1.1.721`; `existingInstallation`: a GT installation to use in place;\n  - `existingAgentFolder`: run the agent in this folder; `instructions`: the text of the instructions file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex) instead of the profile's page;\n  - `noAgent`: true for an image without an agent (a worker);\n  - `mcpPort`: the port of the image's MCP server;\n  - `setup`: Smalltalk run in the agent image once it is ready; its string answer replaces `{setup}` in the prompt, or is appended;\n  - `continueConversation`: the id of a conversation the agent keeps, to continue it in the new work session. Claude Code looks it up only in the Claude folder the new work session runs with, the `claudeFolder` of its profile in `listProfiles` (the folder of the profile's own setup, else its `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`, else `~/.claude` of the agent's HOME), and copies it into the new agent folder; there is no folder parameter: the profile decides. Codex looks it up in its Codex home.\n- `sendPrompt` (`workSessionId`, `prompt`; `newConversation`, `mcpServiceName`): sends a prompt, which must not be empty, to the agent of a work session, starting a stopped image first. By default it continues the current conversation; `newConversation: true` starts a new one. It is refused while the agent works, and while an agent in Terminal still runs, even when it waits for you in its terminal: stop it first. An agent through ACP that waits for you is continued directly.\n\n**Waiting:**\n- `waitUntilWorkSession` (`workSessionId`; `state`, `agentState`, `timeoutSeconds`): waits until the work session is in that state and/or its agent in that agent state, and answers the summary. It first waits for the operation you just submitted to end and be probed, so it never answers from the state before it.\n  - States: `unknown`, `busy`, `deleted` (its Delete passed its commit point; a wait on it answers an error at once), `descriptorProblem`, `starting`, `startupFailed`, `unresponsive`, `running` (also matches an adopted running image), `adopted`, `incomplete`, `conflict`, `imageDownAgentAlive`, `stopped`.\n  - Agent states: `none`, `working`, `waitingForYou`, `needsPermission`, `unknown`, `ended`, `launchFailed`.\n  - The timeout is by default the image start timeout of the settings (120 s). A timeout is an error that says the state it is in; the work may still be going on. An error that says the target can no longer come (the operation failed or was refused, the session stopped, the agent ended) is final.\n\n**Stopping and deleting:**\n- `stopAgent` (`workSessionId`): stops the agent; the image keeps running, so a later `sendPrompt` continues the conversation.\n- `startImage` (`workSessionId`): starts only the image of a stopped work session, not its agent; `sendPrompt` alone starts the image and continues.\n- `stopImage` (`workSessionId`): stops only the image, saving it when it can; refused, with what would be lost, when the plan would lose work.\n- `shutdownWorkSessions` (`workSessionId`, `blocking`): stops the agent and the image; the folders stay. `blocking: true` answers when the stops ended.\n- `deleteWorkSession` (`workSessionId`): deletes one stopped or incomplete work session; its folder goes to the trash. Its agent folder is kept, but one inside the session folder goes with it, and a folder of the user's own loses what the workbench wrote into it. Refused, with what would be lost, when work exists nowhere else.\n- `deleteUnusedWorkSessions` (`since`, ISO 8601 such as `2026-12-01T00:00:00+01:00`, `blocking`): deletes the stopped or incomplete work sessions nobody used since then (no creation, run or agent activity since); one whose deletion would lose work is refused with what it would lose. It answers at once, each work session with its outcome so far (Delete pending until its Delete ended); `blocking: true` answers when the Deletes ended, or after the Stop all timeout.\n\n**Image:**\n- `updateImage` (`workSessionId`): replaces the image of a stopped work session with a fresh one of its source, carrying the session's own work.\n\n**Refusals.** The tools never confirm a plan. A tool whose plan needs a confirmation, because it loses work or is destructive, is refused with \"<operation> needs a confirmation: <each step that loses work, with what it does>\" (a Delete: \"it would lose work that exists nowhere else: <the work>\"): tell the user, who can run it from the work session's menu after seeing its plan. While another operation of the work session runs, a tool is refused with \"busy with <operation>\". No tool repairs an operation that did not end done (Undo, Plan again, Accept as is): tell the user which operation waits, so they choose its repair in the workbench.\n\nThe tools cannot answer a permission prompt. `needsPermission` means the agent waits for a person: tell the user which work session asks. A Codex agent in Terminal without the workbench's hooks reports no permission prompts: while it asks in its terminal, its state stays `working` (its rollout has a turn that has not ended), so when a Codex agent in Terminal works much longer than expected, tell the user to look at its terminal."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822203+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822203+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "os7XaqayTpex/0VIjhA2zw=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Smalltalk, through a gt-image MCP server of the workbench image\n\nWithout the workbench MCP tools, or to look deeper than they show, you can evaluate Smalltalk in the workbench image when you have a gt-image MCP server connected to it. The workbench agent has none by default. The scripting API is in [[Agent Workbench: scripting]].\n\nThrough a gt-image server, each evaluation starts with no variables:\n- declare the variables you use (`| aWorkbench aWorkSession |`); an assignment to an undeclared one is refused;\n- begin each evaluation with `aWorkbench := GtLWorkbenchActivation workbench.`, then find the work session again by its folder name (`aWorkbench workSessionNamed: '…'`);\n- to use an object of an earlier evaluation, keep the `objectId` of that answer and pass it back in `bindings`, with the name the code uses for it.\n\nThe one entry point is `GtLWorkbenchActivation workbench`:"
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822254+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "7hvQUfa0Tj2ftZep+Uc0SA=="
-				},
-				"code" : "\"Needs a gt-image MCP server of the workbench image; reads only\"\rGtLWorkbenchActivation isEnabled."
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.822275+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "cWmTnJkRS/K0Zm8GAfIwtA=="
-				},
-				"code" : "\"Needs an enabled workbench; reads only\"\r| aWorkbench |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkbench workSessions collect: [ :each | each name -> each status ]."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.823791+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.823791+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "S2Ov3Ij9R1iNnoLdW2a+iQ=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "When the workbench is not enabled, `GtLWorkbenchActivation workbench` signals `GtLWorkbenchNotActivated`, whose text says why: the workbench is disabled in this image, enabled only from the next start, being disabled, this is an agent image, or another live workbench image holds the root's lease. Tell the user that reason and stop there. Do not run `GtLWorkbenchActivation enable` unless the user asks you to: it makes this image the workbench image of the workbench's root (it takes the lease, starts the monitor, shows the card in every world). Never take over a root another workbench image holds.\n\nIn Smalltalk:\n- every mutating call (`create:`, `sendPrompt:`, `stopAgent`, `shutdown`, `delete`, …) answers an operation at once;\n- `whenEnded: [ :anOperation | … ]` runs once the operation ended and the monitor probed the work session again;\n- waits block their process. Never block an MCP evaluation for minutes: fork the wait in a process that handles `Error`, and keep its result in an object you can read again later."
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.823816+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-16T12:48:14.626953+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "qSpBaJ3kSZi6KDdGSEGqVg=="
-				},
-				"code" : "\"Needs an enabled workbench and a work session with an agent; replace the folder name with the work session's\"\n| aWorkbench aWorkSession theAnswers |\naWorkbench := GtLWorkbenchActivation workbench.\naWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\ntheAnswers := OrderedCollection new.\n[ [ aWorkSession sendPrompt: 'Run the parser examples and report the failures.'.\n\taWorkSession waitUntilAgentState: #waitingForYou within: 30 minutes.\n\ttheAnswers add: aWorkSession lastAnswer text ]\n\ton: Error\n\tdo: [ :anError | theAnswers add: 'not answered: ' , anError description ] ] fork.\ntheAnswers"
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.824159+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "78Z2CbNkScyNDwFujq93nA=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "Keep the `objectId` of the answer, the collection `theAnswers`. Later, evaluate `theAnswers` with that `objectId` bound to the name `theAnswers` in `bindings`. Keep the handler as simple as possible: an error inside it is not handled any more, and an unhandled error in a fork of a headless image can quit the image."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.671152+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616004+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "17yWsZk7SI+/tFFFfXgwtQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "1. `listProfiles`. Take the profile the user named, else the one `launchWorkSession` uses by default. Ask the user when the choice matters (Claude Code or Codex, a release or a local build, Terminal or ACP, a window or not)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616326+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616326+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "/S2211bcTU+vUaay5B/o0g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "2. Write a self-contained prompt. A launched agent has no callback: its final message is all you get back, so ask it to end with the result you need, in a form you can use."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616637+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616637+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "VGCJ+t53SBq24Mv4SSY/Uw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "3. `launchWorkSession` with `prompt`, `profileName` and a short `title`. Keep the `workSessionId` of the answer. A refusal (running limit, ports, a problem of the settings) is an error with the reason: report it."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616989+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.616989+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "hb44lpAqSX2e3nhkbMBcoA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "4. `waitUntilWorkSession` with `workSessionId`, `agentState: waitingForYou` and a generous `timeoutSeconds` (for example 900; the first start of a release downloads and unpacks it). On a timeout, call it again while the user's time allows; on a final error, debug (below)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.61708+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.61708+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "YztzQ+Z8RySAhbQNLUjASg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "5. The answer is `lastAnswer` of that summary."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.671298+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.671298+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "b55Jm4lEQKuK8bm7MkzJAQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "With Smalltalk the same is a request, `create:`, then a wait in a process of its own:"
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "SPuaejthRQKUhP+Q+EbfLQ=="
+										},
+										"code" : "\"Needs an enabled workbench; starts an agent image\"\r| aWorkbench aRequest |\raWorkbench := GtLWorkbenchActivation workbench.\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Claude in Terminal');\r\ttitle: 'Parser fix';\r\tfolderName: 'parser-fix';\r\tprompt: 'Make the parser examples green. End with a list of the methods you changed.'.\raRequest validate ifEmpty: [ aWorkbench create: aRequest ]"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "LXLMgQSgQmG0guukm19X9g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "The answer is the Create operation, or the request's problems when it has some. Give the request its folder name, as here: the next evaluations find the work session by it (`aWorkbench workSessionNamed: 'parser-fix'`) once the Create has made the folder. The work session has no name before that, so `name` right after `create:` answers nil. A refused Create says why (`isRefused`, `refusalReason`)."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.826595+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.668783+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "h7SGrhDvRVaX0JPxI8VErA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Launch a work session with a prompt and wait for its answer"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.67691+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.619764+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "fDpfzI4dRnmIABA4Klsreg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "1. Split the task into independent parts, one per work session. At most `maxRunningImages` images run at once (6 by default); a launch beyond that is refused with the reason."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620118+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620118+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "atWZdZroQJSEoH+Gj0pCCw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "2. `launchWorkSession` for each part, with its own `title` and a self-contained `prompt` that ends with the result. Keep every `workSessionId`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620256+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620256+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "yutPjXrURGqIc8nId3aFuQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "3. `waitUntilWorkSession` for each, with `agentState: waitingForYou`. Collect each `lastAnswer`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620413+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.620413+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "W1fn3wfOSyCX7sGwB+uzVw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "4. Code does not come back through the workbench: put in each `prompt` that the worker commits and pushes its code from its own repositories, and say where. Tell the user which branches or commits each work session reports; you merge nothing."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.621886+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.621886+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "9T0uDRCNSluTcdhHSYMF2g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "5. When the user wants them gone: `shutdownWorkSessions` with each `workSessionId` and `blocking: true`, then `deleteWorkSession` for each. Delete keeps each agent folder. A refusal says what would be lost: report it, do not force it."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.621986+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.621986+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "dxS+0b9kRhWwV7Ma55eilw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "6. Report per work session: its title, its answer, what was refused or failed, and what is still running."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.828919+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.674883+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "ra8ZEwaESuaMCF1KZAHKaw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Fan out several work sessions as subagents"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.694358+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.630785+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "/RKEjNTfSEeWZcXsutgHwA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **The same work session, image running.** `sendPrompt` with `workSessionId` and `prompt`, then wait for `waitingForYou` again."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.631444+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.631444+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "X2L5C0vOST6sKIqQQfQK+Q=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **An agent in Terminal still running.** `sendPrompt` is refused while its run is alive: `stopAgent`, wait for `agentState: ended`, then `sendPrompt`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.631706+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.631706+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "qc/dlD2CSOmeYBmkAc+nIw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **The work session is stopped.** `sendPrompt` starts its image and continues (Start and continue)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.632413+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.632413+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "xnbWx8asSLSTR5pG54eR7A=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **\"No conversation to continue\".** On a running work session `sendPrompt` starts a new one, as it does with `newConversation: true`. A stopped work session is not started for a new conversation: `sendPrompt` is refused as \"Continue the conversation refused\" (it needs Running), so `startImage` first, wait for `state: running`, then `sendPrompt`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.63377+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.63377+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "g2qMZCFqRlSPvPusjDfkhw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **A conversation whose work session is gone.** `launchWorkSession` with `continueConversation` set to its id (a `conversationId`, or an id the user gives), and the same `agent` it ran with. For Claude Code the id is looked up only in the Claude folder the new work session runs with (the `claudeFolder` `listProfiles` gives for the profile). When it is not there the launch is refused with \"the Claude folder … has no conversation …\": tell the user which folder was searched and ask them either for the `profileName` of a profile whose `claudeFolder` has that conversation, or to start it from the New session form with that Claude folder. Never search other Claude folders yourself. Create copies the transcript into the new agent folder; for Codex, the first run resumes it by id in the new folder. The agent continues it with the prompt. A conversation whose run is still alive is refused: stop that agent first."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.832565+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.685739+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "h25ZTZXUTRip2YiI6hA8tQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Continue a conversation"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.699119+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.699119+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "8Hf7GOg3Seybt9XJwYEkGQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Start with what the tools show, then look deeper with Smalltalk if you have it."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.704084+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.638068+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "Unfdv0FvR1aBXsqhMHRAGw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "1. `listWorkSessions`: the work session's `status`, `state`, `agentState`, `now` and `lastOutcome`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.638629+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.638629+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "SV/FUPRbT8KiQzF1dixRCA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "2. Its **status** and its **gates**: why it is in its state, and why an operation is refused. A stale status (the last probe failed) says so with its reason."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.638843+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.638843+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "YeWTASJQTpmkMvUiTYu0tg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "3. Its **facts**: the last probe (process alive, ports listening, MCP answering, channel verified, pulse, crash)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639004+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639004+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "2XRajp2kTqqGqc94j4/Avw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "4. Its **operations**: the last one's plan, steps, trace, failure and outcome. Traces hold variable names, never values. One that did not end done waits for a repair, which the user chooses."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639144+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639144+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "/ue/pQIaTduvwpiBw0EezQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "5. Its **journal**: every operation and state change, also from earlier workbench images."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639278+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.639278+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "/MjUeK10R3iYJRI2lYB79g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "6. The **monitor's errors**: what went wrong in the background."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.640055+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.640055+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "20Ow8i2aQFSiJSFYO+WRdQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "7. The **startup status**, the **agent image's journal** and the **logs** when the image did not start: `startup-status.json`, `logs/agent-image-journal.jsonl` (the startup and the single steps as operations of the agent image), `logs/startup.log` and `logs/image.log` in the session folder. The row of the startup step that failed has its stack."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.704407+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:23.704407+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "ELk1d2GnRCiwMjPKvN07pg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "In GT, each of these is an inspector view: the work session's Probe (what the monitor's latest probe saw), Problems, Menu items (each operation and why it is not allowed now), Operations, Journal, Services, Processes and Descriptor views; an operation's Plan, Steps, Trace, Failure and Outcome views, with its repairs as its actions; the workbench's Monitor view. Through a gt-image MCP server, read the same views with its view tool, or evaluate:"
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "5Ot197J6RbGIMVvf/QG+yQ=="
+										},
+										"code" : "\"Needs an enabled workbench; replace the folder name with the work session's; reads only\"\r| aWorkbench aWorkSession |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\r{\r\t'status' -> aWorkSession status.\r\t'reason' -> aWorkSession status reason.\r\t'stale' -> aWorkSession status isStale.\r\t'latest probe' -> aWorkSession latestProbe.\r\t'problems' -> aWorkSession problems.\r\t'last operation' -> aWorkSession operations last.\r\t'its outcome' -> aWorkSession operations last summary.\r\t'its failed step' -> aWorkSession operations last failedStep.\r\t'startup failure' -> aWorkSession startupFailure.\r\t'monitor errors' -> aWorkbench monitor errors }"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "QwF1vZmpQ82Hd9NPCr02nQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "The answer is one array, because an evaluation answers only its last statement."
+									},
+									{
+										"__type" : "pharoSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "CdzpxsnlTY+k88EH9xJofA=="
+										},
+										"code" : "\"Needs an enabled workbench; the last lines of the image's log, which its VM writes; reads only\"\r| aWorkSession aLog aLines |\raWorkSession := GtLWorkbenchActivation workbench workSessionNamed: 'session-20261212-0930-ab12'.\raLog := aWorkSession directory / 'logs' / 'image.log'.\raLines := aLog exists ifTrue: [ aLog contents lines ] ifFalse: [ #() ].\raLines last: (aLines size min: 40)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "P8bl1aoISXS64KA/ayvuzQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "A work session whose image is not responding is not the same as a stopped one: `unresponsive` means the image runs but its pulse is silent. Report what you found and ask the user before you stop, kill or delete anything."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.836776+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.698942+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "MnRLbvJtS9ekkHiFN3gYQg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Debug a work session"
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -443,368 +3256,45 @@
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.826595+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.826595+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "h7SGrhDvRVaX0JPxI8VErA=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Launch a work session with a prompt and wait for its answer\n\n1. `listProfiles`. Take the profile the user named, else the one `launchWorkSession` uses by default. Ask the user when the choice matters (Claude Code or Codex, a release or a local build, Terminal or ACP, a window or not).\n2. Write a self-contained prompt. A launched agent has no callback: its final message is all you get back, so ask it to end with the result you need, in a form you can use.\n3. `launchWorkSession` with `prompt`, `profileName` and a short `title`. Keep the `workSessionId` of the answer. A refusal (running limit, ports, a problem of the settings) is an error with the reason: report it.\n4. `waitUntilWorkSession` with `workSessionId`, `agentState: waitingForYou` and a generous `timeoutSeconds` (for example 900; the first start of a release downloads and unpacks it). On a timeout, call it again while the user's time allows; on a final error, debug (below).\n5. The answer is `lastAnswer` of that summary.\n\nWith Smalltalk the same is a request, `create:`, then a wait in a process of its own:"
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.826623+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "SPuaejthRQKUhP+Q+EbfLQ=="
-				},
-				"code" : "\"Needs an enabled workbench; starts an agent image\"\r| aWorkbench aRequest |\raWorkbench := GtLWorkbenchActivation workbench.\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Claude in Terminal');\r\ttitle: 'Parser fix';\r\tfolderName: 'parser-fix';\r\tprompt: 'Make the parser examples green. End with a list of the methods you changed.'.\raRequest validate ifEmpty: [ aWorkbench create: aRequest ]"
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.827137+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "LXLMgQSgQmG0guukm19X9g=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "The answer is the Create operation, or the request's problems when it has some. Give the request its folder name, as here: the next evaluations find the work session by it (`aWorkbench workSessionNamed: 'parser-fix'`) once the Create has made the folder. The work session has no name before that, so `name` right after `create:` answers nil. A refused Create says why (`isRefused`, `refusalReason`)."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.828919+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.325948+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "ra8ZEwaESuaMCF1KZAHKaw=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Fan out several work sessions as subagents\n\n1. Split the task into independent parts, one per work session. At most `maxRunningImages` images run at once (6 by default); a launch beyond that is refused with the reason.\n2. `launchWorkSession` for each part, with its own `title` and a self-contained `prompt` that ends with the result. Keep every `workSessionId`.\n3. `waitUntilWorkSession` for each, with `agentState: waitingForYou`. Collect each `lastAnswer`.\n4. Code does not come back through the workbench: put in each `prompt` that the worker commits and pushes its code from its own repositories, and say where. Tell the user which branches or commits each work session reports; you merge nothing.\n5. When the user wants them gone: `shutdownWorkSessions` with each `workSessionId` and `blocking: true`, then `deleteWorkSession` for each. Delete keeps each agent folder. A refusal says what would be lost: report it, do not force it.\n6. Report per work session: its title, its answer, what was refused or failed, and what is still running."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.832565+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.32833+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "h25ZTZXUTRip2YiI6hA8tQ=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Continue a conversation\n\n- **The same work session, image running.** `sendPrompt` with `workSessionId` and `prompt`, then wait for `waitingForYou` again.\n- **An agent in Terminal still running.** `sendPrompt` is refused while its run is alive: `stopAgent`, wait for `agentState: ended`, then `sendPrompt`.\n- **The work session is stopped.** `sendPrompt` starts its image and continues (Start and continue).\n- **\"No conversation to continue\".** On a running work session `sendPrompt` starts a new one, as it does with `newConversation: true`. A stopped work session is not started for a new conversation: `sendPrompt` is refused as \"Continue the conversation refused\" (it needs Running), so `startImage` first, wait for `state: running`, then `sendPrompt`.\n- **A conversation whose work session is gone.** `launchWorkSession` with `continueConversation` set to its id (a `conversationId`, or an id the user gives), and the same `agent` it ran with. For Claude Code the id is looked up only in the Claude folder the new work session runs with (the `claudeFolder` `listProfiles` gives for the profile). When it is not there the launch is refused with \"the Claude folder … has no conversation …\": tell the user which folder was searched and ask them either for the `profileName` of a profile whose `claudeFolder` has that conversation, or to start it from the New session form with that Claude folder. Never search other Claude folders yourself. Create copies the transcript into the new agent folder; for Codex, the first run resumes it by id in the new folder. The agent continues it with the prompt. A conversation whose run is still alive is refused: stop that agent first."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836776+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-23T15:35:52.566608+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "MnRLbvJtS9ekkHiFN3gYQg=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Debug a work session\n\nStart with what the tools show, then look deeper with Smalltalk if you have it.\n\n1. `listWorkSessions`: the work session's `status`, `state`, `agentState`, `now` and `lastOutcome`.\n2. Its **status** and its **gates**: why it is in its state, and why an operation is refused. A stale status (the last probe failed) says so with its reason.\n3. Its **facts**: the last probe (process alive, ports listening, MCP answering, channel verified, pulse, crash).\n4. Its **operations**: the last one's plan, steps, trace, failure and outcome. Traces hold variable names, never values. One that did not end done waits for a repair, which the user chooses.\n5. Its **journal**: every operation and state change, also from earlier workbench images.\n6. The **monitor's errors**: what went wrong in the background.\n7. The **startup status**, the **agent image's journal** and the **logs** when the image did not start: `startup-status.json`, `logs/agent-image-journal.jsonl` (the startup and the single steps as operations of the agent image), `logs/startup.log` and `logs/image.log` in the session folder. The row of the startup step that failed has its stack.\n\nIn GT, each of these is an inspector view: the work session's Probe (what the monitor's latest probe saw), Problems, Menu items (each operation and why it is not allowed now), Operations, Journal, Services, Processes and Descriptor views; an operation's Plan, Steps, Trace, Failure and Outcome views, with its repairs as its actions; the workbench's Monitor view. Through a gt-image MCP server, read the same views with its view tool, or evaluate:"
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836806+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "5Ot197J6RbGIMVvf/QG+yQ=="
-				},
-				"code" : "\"Needs an enabled workbench; replace the folder name with the work session's; reads only\"\r| aWorkbench aWorkSession |\raWorkbench := GtLWorkbenchActivation workbench.\raWorkSession := aWorkbench workSessionNamed: 'session-20261212-0930-ab12'.\r{\r\t'status' -> aWorkSession status.\r\t'reason' -> aWorkSession status reason.\r\t'stale' -> aWorkSession status isStale.\r\t'latest probe' -> aWorkSession latestProbe.\r\t'problems' -> aWorkSession problems.\r\t'last operation' -> aWorkSession operations last.\r\t'its outcome' -> aWorkSession operations last summary.\r\t'its failed step' -> aWorkSession operations last failedStep.\r\t'startup failure' -> aWorkSession startupFailure.\r\t'monitor errors' -> aWorkbench monitor errors }"
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836899+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "QwF1vZmpQ82Hd9NPCr02nQ=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "The answer is one array, because an evaluation answers only its last statement."
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.836922+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "CdzpxsnlTY+k88EH9xJofA=="
-				},
-				"code" : "\"Needs an enabled workbench; the last lines of the image's log, which its VM writes; reads only\"\r| aWorkSession aLog aLines |\raWorkSession := GtLWorkbenchActivation workbench workSessionNamed: 'session-20261212-0930-ab12'.\raLog := aWorkSession directory / 'logs' / 'image.log'.\raLines := aLog exists ifTrue: [ aLog contents lines ] ifFalse: [ #() ].\raLines last: (aLines size min: 40)."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.837105+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "P8bl1aoISXS64KA/ayvuzQ=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "A work session whose image is not responding is not the same as a stopped one: `unresponsive` means the image runs but its pulse is silent. Report what you found and ask the user before you stop, kill or delete anything."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.706726+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:23.706726+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Xk4GbV1NSMyfTdb0gA+5sA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- [[Agent Workbench: architecture]]: the concepts and the life of a work session.\n- [[Agent Workbench: scripting]]: the scripts of the Smalltalk API.\n- [[Agent Workbench: reference]]: every part in detail, on four linked pages.\n- [[Agent Workbench: workbench, work sessions and operations (reference)]]: the states, operations, ports and files a debugging session meets.\n- [[Agent Workbench: agents (reference)]]: Claude Code and Codex, the agent folder, hooks, conversations and the workbench MCP tools."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -825,7 +3315,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.838105+01:00"
+						"dateAndTimeString" : "2026-12-30T04:53:23.705786+02:00"
 					}
 				},
 				"uid" : {
@@ -835,7 +3325,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# More\n\n- [[Agent Workbench: architecture]]: the concepts and the life of a work session.\n- [[Agent Workbench: scripting]]: the scripts of the Smalltalk API.\n- [[Agent Workbench: reference]]: every part in detail, on four linked pages.\n- [[Agent Workbench: workbench, work sessions and operations (reference)]]: the states, operations, ports and files a debugging session meets.\n- [[Agent Workbench: agents (reference)]]: Claude Code and Codex, the agent folder, hooks, conversations and the workbench MCP tools."
+				"string" : "# More"
 			}
 		]
 	},

@@ -204,9 +204,9 @@ GtLWorkbenchActivation class >> lastError [
 
 { #category : 'accessing' }
 GtLWorkbenchActivation class >> requiredGtRelease [
-	"The Glamorous Toolkit release the workbench needs: the first whose gt4llm has the session reading layer (Gt4Llm-AgentSessions), which the workbench reads agent sessions through. The README and HOW-TO-WORK quote it, and so does the refusal of an activation on an older one (missingSessionLayerReason). It names the release once that release is known."
+	"The Glamorous Toolkit release the workbench needs: the first whose gt4llm has the session reading layer (Gt4Llm-AgentSessions) with the shared chat the Chat shows, every method of sessionLayerProtocol. The README and HOW-TO-WORK quote it, and so does the refusal of an activation on an older one (missingSessionLayerReason). It names the release once that release is known."
 
-	^ 'a Glamorous Toolkit whose gt4llm has Gt4Llm-AgentSessions'
+	^ 'a Glamorous Toolkit whose gt4llm has Gt4Llm-AgentSessions with its shared chat (GtLSessionChatElement>>#stopReachingTheEnd)'
 ]
 
 { #category : 'enabling' }
@@ -399,13 +399,35 @@ GtLWorkbenchActivation >> missingBaselineReason [
 		, self baselineClassName , ' of the export.'
 ]
 
-{ #category : 'testing' }
-GtLWorkbenchActivation >> missingSessionLayerReason [
-	"Why the workbench cannot be activated in this image, or nil: it reads agent sessions through gt4llm's session reading layer, which an older Glamorous Toolkit does not have. The workbench's packages load there all the same, since no class definition of theirs names a layer class."
+{ #category : 'accessing' }
+GtLWorkbenchActivation >> missingSessionLayerProtocol [
+	"The parts of sessionLayerProtocol this image's gt4llm lacks, as Class>>#selector texts."
 
-	(Smalltalk globals includesKey: self sessionLayerClassName) ifTrue: [ ^ nil ].
-	^ 'The Agent Workbench needs ' , self class requiredGtRelease
-		, ': this image''s gt4llm has no Gt4Llm-AgentSessions.'
+	^ (self sessionLayerProtocol
+		reject: [ :each | 
+			| aName aClass |
+			aName := each key asString.
+			aClass := Smalltalk globals
+					at: (aName copyReplaceAll: ' class' with: '') asSymbol
+					ifAbsent: [ nil ].
+			aClass notNil
+				and: [ ((aName endsWith: ' class') ifTrue: [ aClass class ] ifFalse: [ aClass ])
+						includesSelector: each value ] ])
+		collect: [ :each | each key asString , '>>#' , each value ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchActivation >> missingSessionLayerReason [
+	"Why the workbench cannot be activated in this image, or nil: it reads agent sessions through gt4llm's session reading layer and shows its Chat with gt4llm's shared chat (sessionLayerProtocol). Two classes of Gt4Llm-Workbench are subclasses of gt4llm's chat (GtLWorkSessionChatRun, GtLWorkSessionLiveChatElement), so the package needs Gt4Llm-AgentSessions-UI to load; on a gt4llm whose chat lacks part of that protocol it loads, and the activation refuses with the first method missing."
+
+	(Smalltalk globals includesKey: self sessionLayerClassName)
+		ifFalse: [ ^ 'The Agent Workbench needs ' , self class requiredGtRelease
+				, ': this image''s gt4llm has no Gt4Llm-AgentSessions.' ].
+	^ self missingSessionLayerProtocol
+		ifEmpty: [ nil ]
+		ifNotEmpty: [ :theMissing | 
+			'The Agent Workbench needs ' , self class requiredGtRelease
+				, ': this image''s gt4llm lacks ' , (', ' join: theMissing) , '.' ]
 ]
 
 { #category : 'accessing' }
@@ -446,6 +468,27 @@ GtLWorkbenchActivation >> runningOperations [
 { #category : 'accessing' }
 GtLWorkbenchActivation >> sessionLayerClassName [
 	^ #GtLSessionEntryReader
+]
+
+{ #category : 'private' }
+GtLWorkbenchActivation >> sessionLayerProtocol [
+	"What the workbench uses of gt4llm's shared chat beyond its session reading layer, as class name -> selector pairs (a class-side selector after a class name ending with ' class'), the requirement of the README: missingSessionLayerReason names the first one this image's gt4llm lacks. GtLSessionChatElement>>#stopReachingTheEnd marks the chat that reaches its end on the rows' real heights, which the Chat's following needs; GtLSessionChatTurnState>>#isInterrupted lets the Chat mark a turn that only the run knows was interrupted (an ACP cancel); GtLSessionChatTurn>>#agentCaptionPartsWith:, #promptRole and #promptCaptionParts are the one rule of the captions, which the condensed chat follows too; GtLSessionPrompt>>#forgetAttachmentData keeps no pasted image in a chat that follows a file; GtLSessionChat>>#refreshSubagentSessions has the sub-agents' files read outside the chat's lock, and GtLSessionChatToolCall>>#taskLine and #taskLineOfSubagent: name a sub-agent as the call's Sub-agents view does."
+
+	^ {#GtLSessionChatElement -> #showTheEnd.
+		#GtLSessionChatElement -> #stopReachingTheEnd.
+		#GtLSessionChatWorkElement -> #fitPartsOf:.
+		#'GtLSessionChat class' -> #growingWith:.
+		#GtLSessionChat -> #readUpTo:.
+		#GtLSessionChat -> #refreshSubagentSessions.
+		#GtLSessionChatToolCallExtra -> #isButton.
+		#'GtLSessionChatToolCall class' -> #displayNameOf:.
+		#GtLSessionChatToolCall -> #taskLine.
+		#GtLSessionChatToolCall -> #taskLineOfSubagent:.
+		#GtLSessionChatTurnState -> #isInterrupted.
+		#GtLSessionChatTurn -> #agentCaptionPartsWith:.
+		#GtLSessionChatTurn -> #promptRole.
+		#GtLSessionChatTurn -> #promptCaptionParts.
+		#GtLSessionPrompt -> #forgetAttachmentData}
 ]
 
 { #category : 'initialization' }

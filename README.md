@@ -8,18 +8,34 @@ The workbench is off by default: loading it changes nothing until it is enabled 
 
 ## Requirements
 
-- a Glamorous Toolkit whose gt4llm has `Gt4Llm-AgentSessions` (with `Gt4LlmCore` and `Gt4Llm-ACP`): the workbench reads
-  agent sessions through gt4llm's session reading layer. On an older GT the workbench loads, and its activation refuses
-  and names the release it needs (`GtLWorkbenchActivation class>>#requiredGtRelease`). Agent images, which the workbench starts, may run older GT releases (from v1.1.721). By default
+- a Glamorous Toolkit whose gt4llm has `Gt4Llm-AgentSessions` and `Gt4Llm-AgentSessions-UI` (with `Gt4LlmCore` and
+  `Gt4Llm-ACP`) with the shared chat the Chat shows: the workbench reads agent sessions through gt4llm's session reading
+  layer, and its Chat is gt4llm's chat element on the chat its transcript grows, with the run's facts (DEC-94). What it
+  uses of that chat is one list, `GtLWorkbenchActivation>>#sessionLayerProtocol`; its
+  `GtLSessionChatElement>>#stopReachingTheEnd` marks the chat that reaches its end on the rows' real heights. Two
+  classes of `Gt4Llm-Workbench` are subclasses of gt4llm's chat (`GtLWorkSessionChatRun`,
+  `GtLWorkSessionLiveChatElement`), so that package cannot load without `Gt4Llm-AgentSessions-UI`; on a gt4llm whose
+  chat lacks part of the list it loads, and its activation refuses, naming the release it needs
+  (`GtLWorkbenchActivation class>>#requiredGtRelease`) and the first method missing. Agent images, which the workbench
+  starts, may run older GT releases (from v1.1.721). By default
   they load the workbench image's code; one that keeps its own workbench code (the choice Keep its own code) needs code
   version 7 or above: the number of the image-side protocol of the agent-image packages
   (`GtLAgentImageStartup class>>#codeVersion`). GT loads
   gt4llm itself, and this repository's baseline names no GT or gt4llm baseline, so loading it never fetches GT's or
   gt4llm's code.
+- a `Gt4LlmCore` (gt4llm) whose `GtLAbstractLepiterContentExporter` has `visitInReadingOrder:`: the text an agent reads
+  from a page (`SKILL.md`, an instructions file) is then one Markdown document, one blank line between two snippets at
+  any depth. With an older `Gt4LlmCore` the workbench loads, but the text of a page whose sections are nested gets
+  extra blank lines at the end of each section, and the examples that compare a page's text fail.
 - macOS or Linux, with Claude Code or Codex installed for the agents. Linux is checked on fakes only, and on Linux a
   profile names its terminal. On Windows the workbench refuses to enable, with the reason.
 
 ## Loading
+
+Load it into a GT whose gt4llm meets the requirements above, `Gt4LlmCore` with
+`GtLAbstractLepiterContentExporter>>#visitInReadingOrder:` and the shared chat of
+`GtLWorkbenchActivation>>#sessionLayerProtocol` included: the baseline names no gt4llm baseline, so it cannot load that
+code for you.
 
 From GitHub:
 
@@ -73,6 +89,84 @@ a Tonel load over loaded packages, drop the pragmas of the classes it made obsol
 `Pragma pragmaCache`, as the build script does, or lists collected from pragmas (the file formats, the cards) hold the
 old methods too. A first load, or a load into an image whose workbench is disabled, also
 one where it was enabled before, needs nothing more: enabling it reads its settings and work sessions again from disk.
+A Tonel load also leaves in `Undeclared` the names of the classes a version removed when nothing refers to them any
+more; remove only those, after checking that no method refers to them (`SystemNavigation default allReferencesTo:`).
+
+## The Chat
+
+The Chat of a work session is gt4llm's chat of its transcript, the one the stored-session viewer shows, with what the
+run adds (DEC-94):
+- a header with the number of turns and tool calls, a Last turn button and, when a rewind or a retry left turns, a
+  Left branches toggle; a retried answer is behind it;
+- the turns are named "You", "You (while the agent worked)", and the agent by its kind ("Claude Code", "Codex"),
+  where the Chat said "Agent";
+- the layout is the viewer's: the agent's cards are on the left, at most 900 px wide, and the prompts are aligned to
+  the right, so that in a wide pane the turns alternate between the two edges;
+- a turn's caption gives the date to the minute, the duration and the output tokens, as gt4llm counts them, and
+  "working…" or "waiting for your permission" while the agent works on it;
+- the work of a turn is a line of badges with its latest step, the step's tool in a badge before its input; open, its
+  first 100 steps, then Show all, which adds the other steps after them in the same rows, in their order, with the
+  reader's place kept; a tool call's row shows the command of a Bash call (its description is in the call's own view) and the main argument of an
+  MCP call; a call that started sub-agents has one Sub-agent button, which opens the sub-agent of an Agent or Task call and,
+  for a Workflow call, the call's list of its agents (Sub-agents: 2); while the call runs, the button says how many
+  sub-agents were found so far (Sub-agents: 2 so far) or that it runs (a background Agent call runs until its
+  notification), and "file gone" only for a call that ended; the call's Sub-agents view names each sub-agent on one
+  line, the first line of its title cut after 100 characters, else the call's task; a call of an MCP server the run did not give the
+  agent is flagged, and a call of the agent image has an In the image button, at the right end of the row, the status just after the
+  input; the parts of a row keep their natural
+  width while the row has room; in a narrow pane the input shrinks first, down to a few characters, then the tool's
+  name and the flags, the widest first, each ending with an ellipsis; a latest step that wraps to a line of its own
+  has no dot before it;
+- what the agent said before its calls, local and bash-mode commands, compactions, interrupted and rejected calls
+  are shown;
+- the Chat opens at its end; when content arrives while the end is in view, it shows the end again, as the ACP chat
+  does, on the rows' real heights; a user who scrolled up, dragged the scrollbar or opened a section stays where they
+  are; Last turn, a
+  prompt sent from the composer and a resize that keeps the end in view show the end again;
+- a turn that did not end says so ("did not end"), and a turn with an answer never says "no answer";
+- a Chat asked for after the transcript was read in part is made in the background, never in the monitor's tick:
+  until it is made, the Chat says that the file is read for it;
+- the chat keeps of a pasted image or document its type, its media type and its size, not its data;
+- the diagnostic tab of the Chat's run, which says what the run adds to the chat, is named "Chat run" (it was "Chat
+  model").
+
+The Condensed toggle shows the condensed chat: a bar per prompt and per answer, on the same turns as the Chat. The line
+under each bar is the Chat's caption, part for part (one rule: the agent's name, the time, the duration, the output
+tokens, interrupted, did not end, working…; "You (while the agent worked)" for a prompt typed while the agent worked),
+then what only the condensed chat says, as it shows no text: the characters, the work, and what the Chat says in the
+place of the answer (DEC-95).
+
+### The other views of a conversation
+
+The Timeline, the Last answer, the cards, the summaries, the status badge and the workbench MCP tools read the turns of
+the Chat too:
+
+- the last answer is everything the agent ended its latest ended turn with, its several answer messages together; an
+  answer a retry left is not the last answer; while the transcript does not have the final message yet, the answer a
+  Stop hook carried is the last answer, and the Chat says of the turn that it was answered and that the answer is not
+  in the transcript yet;
+- a turn a background task started (its notification, without a prompt) is a turn of its own in the Timeline, the
+  Chat and the condensed chat; so is a local or bash-mode command, which never ends the agent's turn: the Stop hook
+  after it does;
+- a prompt cancelled in an ACP session is an interrupted turn in every view, although its transcript does not say so:
+  the Chat, the condensed chat and the now text of the summaries and of the rows say interrupted ("no answer: the turn
+  was interrupted (prompt: …)"),
+  and the turn is not the last answer; a cancel seen while the chat is not made is kept until it is;
+- while the agent works on a turn a background task started, the now text says "a background task finished";
+- the Timeline draws a call that failed, or that the user rejected or interrupted, as a failed call, and a turn a
+  background task started in a colour of its own;
+- the Subagents card and the Timeline name a sub-agent by the description of its call, else by the first line of its
+  prompt; they count one sub-agent for an Agent or Task call and each agent of a Workflow call, named by its title,
+  else by the call's task, as the call's Sub-agents view names it; while a Workflow call runs, they count the agents
+  of the runs that started after it whose files are there;
+- the row, the cards, the Overview and the Timeline count and name sub-agents from the files the monitor read last:
+  the monitor reads them again, outside the chat's lock, when the folders that hold them changed, so a refresh reads
+  no file; a chat made again of a stored session (the viewer's Refresh) reads them again if they changed;
+- a tool call opened from the Chat, the Timeline or a card is the chat's call, with the In the agent image view for a
+  call of the agent image's MCP server; in the Chat such a call has an In the image button, which opens the call as the
+  agent image ran it, also for a call that a rewind or a retry left (shown with Left branches);
+- the Conversations view finds the last answer of an earlier conversation once, while its chat is there, and does not
+  read its file again for it until more of the file is read.
 
 ## The documentation pages
 

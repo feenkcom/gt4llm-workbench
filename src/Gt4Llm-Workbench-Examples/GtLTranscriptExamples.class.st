@@ -2,10 +2,10 @@
 I test how a transcript is read, through gt4llm's session reading layer, into the activity of a conversation.
 
 My examples use small fixture files in a memory file system, and no agent runs. They cover:
-- the activity: a {{gtClass:GtLAgentActivityBuilder}} builds it from a Claude Code transcript and from a Codex rollout of the shapes the agents write ({{gtMethod:GtLTranscriptExamples>>#claudeCodeTranscriptOfTheRealShape}})
-- the builder's rules: a queued prompt starts its own turn, turn_duration ends a turn, and a task notification ends its background call ({{gtMethod:GtLTranscriptExamples>>#aQueuedPromptStartsItsOwnTurn}})
-- subagents: an Agent, Task or Workflow call shows what its subagent did, read from the subagent's file or an inline side chain, and their tokens count apart from the main conversation's, as Claude Code counts them ({{gtMethod:GtLTranscriptExamples>>#anAgentCallShowsWhatItsSubagentDid}})
-- branches: what a rewind or a retry left is marked as off the latest branch, and parallel tool calls are not ({{gtMethod:GtLTranscriptExamples>>#aRewoundTurnIsMarkedOffTheLatestBranch}})
+- the chat and the activity: the transcript's chat grows with the entries of a Claude Code transcript and of a Codex rollout of the shapes the agents write ({{gtMethod:GtLTranscriptExamples>>#chatIsBuiltFromTheEntries}}, {{gtMethod:GtLTranscriptExamples>>#claudeCodeTranscriptOfTheRealShape}}), and a {{gtClass:GtLAgentActivityBuilder}} keeps their facts, no content ({{gtMethod:GtLTranscriptExamples>>#theActivityKeepsNoContentOfTheRecords}})
+- the chat's rules as the workbench reads them: a queued prompt starts its own turn, turn_duration ends a turn, and a task notification ends its background call ({{gtMethod:GtLTranscriptExamples>>#aQueuedPromptStartsItsOwnTurn}})
+- subagents: their tokens count apart from the main conversation's, as Claude Code counts them, and each call has Claude Code's line for its subagent ({{gtMethod:GtLTranscriptExamples>>#subagentTokensAreCountedApartAsClaudeCodeDoes}}); an Agent, Task or Workflow call shows what its subagents did ({{gtMethod:GtLTranscriptExamples>>#anAgentCallShowsWhatItsSubagentDid}}), and a workflow's entries say which subagent wrote each ({{gtMethod:GtLTranscriptExamples>>#aWorkflowCallShowsWhichSubagentWroteEachEntry}})
+- branches: what a rewind or a retry left is a left branch of the chat, and parallel tool calls are not ({{gtMethod:GtLTranscriptExamples>>#aRewoundTurnIsLeftOffTheLatestBranch}})
 - the {{gtClass:GtLTranscript}} itself: it follows a growing file, reads a replaced file again from its start, and keeps its persisted snapshot until it has caught up ({{gtMethod:GtLTranscriptExamples>>#transcriptFollowsTheGrowingFileKeepingItsTurns}})
 - its lock: it reads and decodes outside the lock, one read at a time, and refuses a read from a process that holds the lock
 
@@ -13,7 +13,7 @@ The files are made from gt4llm's session fixtures ({{gtClass:GtLSessionFixtures}
 
 {{gtExample:GtLTranscriptExamples>>#subagentTokensAreCountedApartAsClaudeCodeDoes|codeExpanded=false|previewExpanded=true|previewHeight=250}}
 
-{{gtExample:GtLTranscriptExamples>>#aRewoundTurnIsMarkedOffTheLatestBranch|codeExpanded=false|previewExpanded=true|previewShow=#gtTurnsFor:|previewHeight=200}}
+{{gtExample:GtLTranscriptExamples>>#aRewoundTurnIsLeftOffTheLatestBranch|codeExpanded=false|previewExpanded=true|previewShow=#gtTurnsFor:|previewHeight=200}}
 "
 Class {
 	#name : 'GtLTranscriptExamples',
@@ -22,6 +22,125 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'Agent'
 }
+
+{ #category : 'examples - chat' }
+GtLTranscriptExamples >> aChatAskedForAfterAReadIsMadeInTheBackground [
+	"The chat of a transcript that read part of its file, asked for the way the UI process asks (GtLTranscriptChat>>#chatWhileItIsMade), is not made in the asking process: an empty chat with the run stands for it, whose run says that the file is read for it, while a background process catches up with the transcript's reader; then the chat holds what the chat of the whole file holds, the transcript announces it, and its next read counts it as a read, so the monitor shows it. No monitor is needed for the chat to be made."
+
+	<gtExample>
+	<return: #GtLTranscript>
+	| aFixtures theRecords aFile aTranscript aRun aStandIn aDeadline theReads aWhole |
+	aFixtures := GtLSessionChatFixtures new.
+	theRecords := aFixtures largeClaudeRecordsOfTurns: 60 callsPerTurn: 3.
+	aFile := aFixtures fileWithRecords: theRecords.
+	aTranscript := GtLTranscript on: aFile.
+	[ aTranscript readWith: nil maxChunks: 1000 ] whileTrue.
+	aRun := GtLSessionChatRun new.
+	aTranscript chatRun: aRun.
+	theReads := OrderedCollection new.
+	aTranscript announcer
+		when: GtLTranscriptRead
+		do: [ :anAnnouncement | theReads add: anAnnouncement ]
+		for: self.
+	aStandIn := aTranscript transcriptChat chatWhileItIsMade.
+	self assert: (aStandIn turns isEmpty or: [ aStandIn == aTranscript liveChat ]).
+	self assert: aStandIn run == aRun.
+	aDeadline := DateAndTime now + 20 seconds.
+	[ aTranscript isMakingItsChat and: [ DateAndTime now < aDeadline ] ]
+		whileTrue: [ (Delay forMilliseconds: 20) wait ].
+	self assert: aTranscript isMakingItsChat not.
+	self assert: aTranscript transcriptChat buildError isNil.
+	aWhole := GtLSessionChat
+			on: (GtLSessionEntryReader claudeCodeOn: aFile) readAll.
+	self assert: aTranscript liveChat notNil.
+	self assert: aTranscript liveChat turns size equals: aWhole turns size.
+	self assert: aTranscript liveChat run == aRun.
+	self assert: theReads size equals: 1.
+	self assert: aTranscript transcriptChat noteRead.
+	self assert: aTranscript transcriptChat noteRead not.
+	self
+		assert: aTranscript transcriptChat chatWhileItIsMade == aTranscript liveChat.
+	^ aTranscript
+]
+
+{ #category : 'examples' }
+GtLTranscriptExamples >> aChatIsAnnouncedOnlyWhenItIsMade [
+	"The transcript announces its chat when the chat is made (GtLTranscriptChat>>#finish:), and not when an asker finishes after the chat was made already: the views of its work session refresh once."
+
+	<gtExample>
+	<return: #GtLTranscript>
+	| aTranscript theAnnouncements |
+	aTranscript := self
+			readTranscriptOf: (self fixtures fileWithRecords: self fixtures claudeRecords).
+	theAnnouncements := OrderedCollection new.
+	aTranscript announcer
+		when: GtLTranscriptRead
+		do: [ :each | theAnnouncements add: each ]
+		for: self.
+	aTranscript transcriptChat reset.
+	self assert: aTranscript chat notNil.
+	self assert: theAnnouncements size equals: 1.
+	aTranscript transcriptChat make.
+	self assert: theAnnouncements size equals: 1.
+	aTranscript announcer unsubscribe: self.
+	^ aTranscript
+]
+
+{ #category : 'examples - chat' }
+GtLTranscriptExamples >> aChatMadeOutsideTheUiProcessReadsTheFileWithoutTheReadingMutex [
+	"A chat made in the asking process (GtLTranscriptChat>>#make) reads what the transcript read before it takes the transcript's reading mutex (catchUp:), so that the transcript's next read does not wait for the catch-up; finish: then reads only what came since."
+
+	<gtExample>
+	<return: #GtLTranscript>
+	| aFixtures aTranscript aHolder aChat |
+	aFixtures := GtLSessionChatFixtures new.
+	aTranscript := GtLTranscript
+			on: (aFixtures
+					fileWithRecords: (aFixtures largeClaudeRecordsOfTurns: 40 callsPerTurn: 3)).
+	[ aTranscript readWith: nil maxChunks: 1000 ] whileTrue.
+	aHolder := GtLTranscriptChat on: aTranscript.
+	aChat := aHolder newChat.
+	aHolder catchUp: aChat.
+	self assert: aChat readOffset equals: aTranscript readerOffset.
+	self assert: aChat turns size equals: 40.
+	aHolder finish: aChat.
+	self assert: aHolder liveChat == aChat.
+	self assert: aHolder liveChat turns size equals: 40.
+	^ aTranscript
+]
+
+{ #category : 'examples - chat' }
+GtLTranscriptExamples >> aChatWhoseBuildFailsSaysSoAndIsNotBuiltAgainWithoutEnd [
+	"A chat whose background build fails is not retried on every ask: after buildFailuresLimit failures no build starts until the transcript reads its file again, and the Chat's notice says what went wrong (GtLWorkSessionChatRun>>#noticeIn:)."
+
+	<gtExample>
+	<return: #GtLTranscript>
+	| aFixtures aFile aTranscript aHolder aWait |
+	aFixtures := GtLSessionChatFixtures new.
+	aFile := aFixtures
+			fileWithRecords: (aFixtures largeClaudeRecordsOfTurns: 5 callsPerTurn: 1).
+	aTranscript := GtLTranscript on: aFile.
+	aHolder := GtLFailingTranscriptChat on: aTranscript.
+	aTranscript transcriptChat: aHolder.
+	[ aTranscript readWith: nil maxChunks: 1000 ] whileTrue.
+	aWait := [ | aDeadline |
+		aDeadline := DateAndTime now + 10 seconds.
+		[ aTranscript isMakingItsChat and: [ DateAndTime now < aDeadline ] ]
+			whileTrue: [ (Delay forMilliseconds: 10) wait ] ].
+	1
+		to: 6
+		do: [ :i | 
+			self assert: aHolder chatWhileItIsMade turns isEmpty.
+			aWait value ].
+	self assert: aHolder builds equals: GtLTranscriptChat buildFailuresLimit.
+	self
+		assert: (aTranscript chatBuildError includesSubstring: 'cannot be decoded').
+	aHolder reset.
+	aHolder chatWhileItIsMade.
+	aWait value.
+	self assert: aHolder builds equals: GtLTranscriptChat buildFailuresLimit + 1.
+	^ aTranscript
+]
 
 { #category : 'examples - final rules' }
 GtLTranscriptExamples >> aClaudeTurnEndsAtItsTurnDuration [
@@ -54,22 +173,56 @@ GtLTranscriptExamples >> aClaudeTurnEndsAtItsTurnDuration [
 								uuid: 'u2'
 								parent: 'd1'
 								message: 'And the folders?'}).
-	theTurns := aTranscript turns.
+	theTurns := aTranscript chat turns.
 	self assert: theTurns size equals: 2.
-	self assert: theTurns first isEndedInTranscript.
-	self assert: theTurns first transcriptEndText equals: 'ended'.
-	self assert: theTurns first answer equals: 'Two.'.
-	self assert: theTurns second isEndedInTranscript not.
+	self assert: theTurns first turnEnd notNil.
+	self assert: theTurns first shownAnswerText equals: 'Two.'.
+	self assert: theTurns second turnEnd notNil not.
 	^ aTranscript
 ]
 
-{ #category : 'examples - branches' }
-GtLTranscriptExamples >> aPastedImageIsNotKeptForTheBranches [
-	"A prompt may hold a pasted image or document, in base64 in its record. For the branches the builder keeps the record each turn, text and tool call came from, which holds no content, so a pasted image is not kept once its turn is built, although the monitor follows a conversation for as long as the workbench image runs."
+{ #category : 'examples - chat' }
+GtLTranscriptExamples >> aKeptChatAfterAReadIsMadeOffTheRead [
+	"The chat a read keeps (GtLTranscript>>#keepsChat:, the current conversation's), when the transcript already read part of its file, is made in the background, not in the read: the read takes no longer, and a later read finds the chat made and grows it."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 what the activity keeps of a record for its branches holds no content: no pasted image or document'>
-	| anImage aBuilder |
+	<return: #GtLTranscript>
+	| aFixtures theRecords aFile aTranscript aDeadline aWhole |
+	aFixtures := GtLSessionChatFixtures new.
+	theRecords := aFixtures largeClaudeRecordsOfTurns: 60 callsPerTurn: 3.
+	aFile := aFixtures fileWithRecords: (theRecords first: theRecords size - 8).
+	aTranscript := GtLTranscript on: aFile.
+	[ aTranscript readWith: nil maxChunks: 1000 ] whileTrue.
+	aTranscript keepsChat: true.
+	aTranscript readWith: nil maxChunks: 1000.
+	self assert: (aTranscript isMakingItsChat or: [ aTranscript liveChat notNil ]).
+	aDeadline := DateAndTime now + 20 seconds.
+	[ aTranscript isMakingItsChat and: [ DateAndTime now < aDeadline ] ]
+		whileTrue: [ (Delay forMilliseconds: 20) wait ].
+	self assert: aTranscript liveChat notNil.
+	aFile
+		writeStreamDo: [ :aStream | 
+			aStream setToEnd.
+			(theRecords last: 8)
+				do: [ :each | 
+					aStream
+						nextPutAll: (STONJSON toString: each);
+						lf ] ].
+	self assert: (aTranscript readWith: nil maxChunks: 1000).
+	aWhole := GtLSessionChat
+			on: (GtLSessionEntryReader claudeCodeOn: aFile) readAll.
+	self assert: aTranscript liveChat turns size equals: aWhole turns size.
+	^ aTranscript
+]
+
+{ #category : 'examples - reading' }
+GtLTranscriptExamples >> aPastedImageIsNotKeptByTheChat [
+	"A prompt may hold a pasted image or document, in base64 in its record. The transcript's chat follows the file for as long as the workbench image runs, so it keeps the attachment's type, media type and size, not its data (GtLSessionPrompt>>#forgetAttachmentData); the activity keeps no record, only facts of them."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-7.4 the chat of a transcript keeps no pasted image or document, only its type and size'>
+	<return: #GtLSessionChat>
+	| anImage aChat aSource |
 	anImage := Dictionary new
 			at: 'type' put: 'image';
 			at: 'source'
@@ -79,25 +232,24 @@ GtLTranscriptExamples >> aPastedImageIsNotKeptForTheBranches [
 						at: 'data' put: (String new: 1000000 withAll: $A);
 						yourself);
 			yourself.
-	aBuilder := GtLAgentActivityBuilder on: GtLAgentActivity new.
-	(GtLSessionEntryReader
-		claudeCodeOn: (self fixtures
-				fileWithRecords: {self fixtures
-							record: 'user'
-							uuid: 'u1'
-							parent: nil
-							message: {self fixtures text: 'Look at this chart.'.
-									anImage}.
-						self
-							answerRecord: 'a1'
-							parent: 'u1'
-							text: 'It rises.'
-							message: 'm1'})) readAll entries do: [ :each | aBuilder apply: each ].
-	self assert: aBuilder activity turns first prompt equals: 'Look at this chart.'.
-	self assert: aBuilder branchRecords size equals: 2.
-	self
-		assert: (aBuilder branchRecords allSatisfy: [ :each | each class == GtLSessionRecord ]).
-	^ aBuilder
+	aChat := (self
+			readTranscriptOf: (self fixtures
+					fileWithRecords: {self fixtures
+								record: 'user'
+								uuid: 'u1'
+								parent: nil
+								message: {self fixtures text: 'Look at this chart.'.
+										anImage}.
+							self
+								answerRecord: 'a1'
+								parent: 'u1'
+								text: 'It rises.'
+								message: 'm1'})) chat.
+	self assert: aChat turns first promptText equals: 'Look at this chart.'.
+	aSource := aChat turns first prompt attachments first at: 'source'.
+	self assert: (aSource includesKey: 'data') not.
+	self assert: (aSource at: 'dataSize') equals: 1000000.
+	^ aChat
 ]
 
 { #category : 'examples - final rules' }
@@ -129,23 +281,26 @@ GtLTranscriptExamples >> aQueuedPromptStartsItsOwnTurn [
 								parent: 'q1'
 								text: 'The docs are fine.'
 								message: 'm2'}).
-	theTurns := aTranscript turns.
+	theTurns := aTranscript chat turns.
 	self
-		assert: (theTurns collect: [ :each | each prompt ]) asArray
+		assert: (theTurns collect: [ :each | each promptText ]) asArray
 		equals: #('Look around.' 'Also check the docs.').
 	self
-		assert: (theTurns collect: [ :each | each texts asArray ]) asArray
+		assert: (theTurns
+				collect: [ :each | (each shownAnswers collect: [ :anAnswer | anAnswer text ]) asArray ])
+				asArray
 		equals: #(#('Looking.') #('The docs are fine.')).
 	^ aTranscript
 ]
 
-{ #category : 'examples - branches' }
-GtLTranscriptExamples >> aRewindIsMarkedOnceTheActivityHasReadIt [
-	"The marks follow the transcript as the activity reads it. The user rewinds to before the second prompt and asks again. While the new prompt's line has no newline yet, the monitor has not read it, and nothing is marked; nor while the file grew and the activity has not read it. Once the activity has read the new turn, the turn the rewind left is marked: the marks found before are not kept."
+{ #category : 'examples' }
+GtLTranscriptExamples >> aRewindIsLeftOnceTheChatHasReadIt [
+	"What a rewind left follows the transcript as its chat reads it. The user rewinds to before the second prompt and asks again. While the new prompt's line has no newline yet, the monitor has not read it, and nothing is left; nor while the file grew and the chat has not read it. Once the chat has read the new turn, the turn the rewind left is a left branch."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 what is not on the latest branch is marked over the records the activity read, and found again once it read more'>
-	| aFile aTranscript theMarks |
+	<gtLRequirement: 'agent-workbench/client-7.4 what is not on the latest branch is found over the records the chat read, and found again once it read more'>
+	<return: #GtLSessionChat>
+	| aFile aTranscript theShape |
 	aFile := self fixtures
 			fileWithRecords: {self fixtures
 						record: 'user'
@@ -168,9 +323,13 @@ GtLTranscriptExamples >> aRewindIsMarkedOnceTheActivityHasReadIt [
 						text: 'Rain.'
 						message: 'm2'}.
 	aTranscript := self readTranscriptOf: aFile.
-	theMarks := [ (aTranscript turns
-			collect: [ :each | aTranscript activity latestBranchTextOf: each ]) asArray ].
-	self assert: theMarks value equals: #('' '').
+	theShape := [ {(aTranscript chat turns collect: [ :each | each promptText ])
+				asArray.
+			aTranscript chat leftBranchCount} ].
+	self
+		assert: theShape value
+		equals: {#('Write a poem.' 'Make it sad.').
+				0}.
 	aFile
 		writeStreamDo: [ :aStream | 
 			aStream
@@ -182,8 +341,10 @@ GtLTranscriptExamples >> aRewindIsMarkedOnceTheActivityHasReadIt [
 								parent: 'a1'
 								message: 'Make it happy.')) ].
 	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
-	self assert: aTranscript turns size equals: 2.
-	self assert: theMarks value equals: #('' '').
+	self
+		assert: theShape value
+		equals: {#('Write a poem.' 'Make it sad.').
+				0}.
 	aFile
 		writeStreamDo: [ :aStream | 
 			aStream
@@ -196,64 +357,32 @@ GtLTranscriptExamples >> aRewindIsMarkedOnceTheActivityHasReadIt [
 								text: 'Sun.'
 								message: 'm3'));
 				lf ].
-	self assert: theMarks value equals: #('' '').
+	self
+		assert: theShape value
+		equals: {#('Write a poem.' 'Make it sad.').
+				0}.
 	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
-	self assert: aTranscript turns size equals: 3.
-	self assert: theMarks value equals: #('' 'not on it' '').
-	^ aTranscript activity
+	self
+		assert: theShape value
+		equals: {#('Write a poem.' 'Make it happy.').
+				1}.
+	^ aTranscript chat
 ]
 
-{ #category : 'examples - branches' }
-GtLTranscriptExamples >> aRewoundTurnIsMarkedOffTheLatestBranch [
-	"The user rewound the conversation to before the second prompt and asked again: Claude Code keeps the turn it left in the file. Every turn is read and shown, and the activity's Turns view marks the left one as not on the latest branch, the one Claude Code resumes."
+{ #category : 'examples' }
+GtLTranscriptExamples >> aRewoundTurnIsLeftOffTheLatestBranch [
+	"The user rewound the conversation to before the second prompt and asked again: Claude Code keeps the turn it left in the file. The transcript's chat shows the turns of the latest branch, the one Claude Code resumes, and counts the left one as a left branch."
 
 	<gtExample>
-	<return: #GtLAgentActivity>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity shows every branch of a Claude Code transcript and marks what is not on the latest one'>
-	| aTranscript anActivity |
-	aTranscript := self
-			readTranscriptOf: (self fixtures
-					fileWithRecords: {self fixtures
-								record: 'user'
-								uuid: 'u1'
-								parent: nil
-								message: 'Write a poem.'.
-							self
-								answerRecord: 'a1'
-								parent: 'u1'
-								text: 'Roses.'
-								message: 'm1'.
-							self fixtures
-								record: 'user'
-								uuid: 'u2'
-								parent: 'a1'
-								message: 'Make it sad.'.
-							self
-								answerRecord: 'a2'
-								parent: 'u2'
-								text: 'Rain.'
-								message: 'm2'.
-							self fixtures
-								record: 'user'
-								uuid: 'u3'
-								parent: 'a1'
-								message: 'Make it happy.'.
-							self
-								answerRecord: 'a3'
-								parent: 'u3'
-								text: 'Sun.'
-								message: 'm3'}).
-	anActivity := aTranscript activity.
+	<gtLRequirement: 'agent-workbench/client-7.4 the chat of a Claude Code transcript reads every branch and shows what is not on the latest one apart'>
+	<return: #GtLSessionChat>
+	| aChat |
+	aChat := (self readTranscriptOf: self rewoundFile) chat.
 	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
-		equals: #('Write a poem.' 'Make it sad.' 'Make it happy.').
-	self
-		assert: (anActivity turns collect: [ :each | anActivity latestBranchTextOf: each ])
-				asArray
-		equals: #('' 'not on it' '').
-	self
-		assert: (anActivity isOnLatestBranch: anActivity turns second texts first) not.
-	^ anActivity
+		assert: (aChat turns collect: [ :each | each promptText ]) asArray
+		equals: #('Write a poem.' 'Make it happy.').
+	self assert: aChat leftBranchCount equals: 1.
+	^ aChat
 ]
 
 { #category : 'examples - final rules' }
@@ -306,100 +435,83 @@ GtLTranscriptExamples >> aTaskNotificationEndsItsBackgroundCall [
 										status: 'completed'
 										result: 'Found 3 files.')
 								mode: 'task-notification'}).
-	aCall := aTranscript turns first toolCalls first.
-	self assert: aTranscript turns size equals: 1.
-	self assert: aCall resultText equals: 'Found 3 files.'.
-	self assert: aCall isFailed not.
-	self assert: aCall endedAt equals: '2026-12-02T08:00:05Z' asDateAndTime.
+	aCall := aTranscript chat turns first toolCalls first.
+	self assert: aTranscript chat turns size equals: 1.
+	self assert: aCall status equals: 'completed'.
+	self assert: aCall isError not.
+	self assert: aCall endTime equals: '2026-12-02T08:00:05Z' asDateAndTime.
 	self
-		assert: aCall subagentUsageText
+		assert: aCall subagentUsage printString
 		equals: '5 tool uses · 1.2k tokens · 1.0 s'.
 	^ aCall
 ]
 
 { #category : 'examples' }
 GtLTranscriptExamples >> aWorkflowCallShowsWhichSubagentWroteEachEntry [
-	"A workflow starts several subagents, which write in turn: the call's Subagent view names, for each entry, the subagent file that wrote it by its agent id, so two subagents' entries are told apart."
+	"A workflow starts several subagents, which write in turn: the call's Sub-agent entries view names, for each entry, the subagent that wrote it by its agent id, so two subagents' entries are told apart."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.4 the Subagent view of a workflow call says which subagent wrote each entry'>
+	<return: #Array>
 	| aWorkflowCall theRows theAgents aView |
-	aWorkflowCall := (self readTranscriptOf: self workflowSubagentFile) turns first
+	aWorkflowCall := (self readTranscriptOf: self workflowSubagentFile) chat
 			toolCalls first.
-	theRows := aWorkflowCall subagentEntriesByAgent.
-	self assert: theRows size equals: aWorkflowCall subagentEntries size.
+	self assert: aWorkflowCall name equals: 'Workflow'.
+	theRows := aWorkflowCall subagentEntries.
 	theAgents := (theRows collect: [ :each | each key agentId ]) asSet.
 	self
 		assert: theAgents
-		equals: (aWorkflowCall subagentSessions collect: [ :each | each agentId ]) asSet.
+		equals: (aWorkflowCall subagents collect: [ :each | each agentId ]) asSet.
 	self assert: theAgents size equals: 2.
 	self
 		assert: ((theRows
 				select: [ :each | (each value respondsTo: #text) and: [ each value text = 'Check the docs.' ] ])
-				collect: [ :each | each key agentId ]) size
-		equals: 1.
-	aView := aWorkflowCall gtSubagentFor: GtPhlowView empty.
+				collect: [ :each | each key agentId ]) asArray
+		equals: #('wa').
+	aView := aWorkflowCall gtSubagentEntriesFor: GtPhlowEmptyView new.
 	self
 		assert: (aView columns collect: [ :each | each title asString ]) asArray
-		equals: #('Agent' 'Time' 'Kind' 'Entry').
+		equals: #('Sub-agent' 'Time' 'Kind' 'Entry').
 	^ theRows
 ]
 
-{ #category : 'examples - activity' }
-GtLTranscriptExamples >> activityIsBuiltFromTheEntries [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity of a Claude Code transcript is built from the entries gt4llm''s session reading layer decodes: one turn per prompt, with its tool calls and its answer'>
-	| aFile aTranscript anActivity |
-	aFile := self fixtures fileWithRecords: self fixtures claudeRecords.
-	aTranscript := (GtLTranscript on: aFile)
-			reader: ((GtLSessionEntryReader claudeCodeOn: aFile)
-					chunkSize: 7;
-					yourself);
-			yourself.
-	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
-	anActivity := aTranscript activity.
-	self assert: anActivity turns size equals: 3.
-	self
-		assert: (anActivity turns collect: [ :each | each prompt ]) asArray
-		equals: #('Read the file.' '/review src' 'Thanks.').
-	^ anActivity
-]
-
-{ #category : 'examples - subagents' }
+{ #category : 'examples' }
 GtLTranscriptExamples >> anAgentCallShowsWhatItsSubagentDid [
 	"The content of a subagent is on the call that started it, read when it is asked for: from the subagent's own file (where Claude Code writes one), or from its side chain in the transcript (where it writes none). A Workflow call shows what each of its agents did, from their files in the workflow's run folder. A call whose subagent file is gone has none. Each is shown as a plain view of a conversation shows it, so a side chain and a file show the same kinds of entries."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.4 a subagent''s conversation is shown on the Agent, Task or Workflow call that started it, from its own files or from its side chain'>
+	<return: #GtLSessionChatToolCall>
 	| theCalls anInlineCall aWorkflowCall theTexts theKinds |
-	theCalls := (self readTranscriptOf: self sidecarSubagentFile) turns first
+	theCalls := (self readTranscriptOf: self sidecarSubagentFile) chat turns first
 			toolCalls.
 	theTexts := [ :aCall | 
 		(aCall subagentEntries
-			select: [ :each | (each respondsTo: #text) and: [ each text notNil ] ]
-			thenCollect: [ :each | each text ]) asArray ].
-	theKinds := [ :aCall | (aCall subagentEntries collect: [ :each | each kindName ]) asArray ].
+			select: [ :each | (each value respondsTo: #text) and: [ each value text notNil ] ]
+			thenCollect: [ :each | each value text ]) asArray ].
+	theKinds := [ :aCall | (aCall subagentEntries collect: [ :each | each value kindName ]) asArray ].
 	self
 		assert: (theTexts value: theCalls first)
 		equals: #('Count the files.' 'Counting.' 'Two.').
 	self
 		assert: (theKinds value: theCalls first)
 		equals: #('Prompt' 'Usage' 'Answer' 'Usage' 'Answer').
-	self assert: theCalls first subagentSessions size equals: 1.
+	self assert: theCalls first subagents size equals: 1.
 	self assert: theCalls second subagentEntries isEmpty.
-	anInlineCall := (self readTranscriptOf: self inlineSubagentFile) turns first
-			toolCalls first.
+	anInlineCall := (self readTranscriptOf: self inlineSubagentFile) chat turns
+			first toolCalls first.
 	self
 		assert: (theTexts value: anInlineCall)
 		equals: #('Count the files.' 'Two.').
 	self
 		assert: (theKinds value: anInlineCall)
 		equals: #('Prompt' 'Usage' 'Answer').
-	self assert: anInlineCall subagentSessions isEmpty.
-	aWorkflowCall := (self readTranscriptOf: self workflowSubagentFile) turns first
-			toolCalls first.
+	self
+		assert: (anInlineCall subagents allSatisfy: [ :each | each isKindOf: GtLSessionChat ]).
+	aWorkflowCall := (self readTranscriptOf: self workflowSubagentFile) chat turns
+			first toolCalls first.
 	self assert: aWorkflowCall name equals: 'Workflow'.
-	self assert: aWorkflowCall subagentSessions size equals: 2.
+	self assert: aWorkflowCall subagents size equals: 2.
 	self
 		assert: (theTexts value: aWorkflowCall) asSortedCollection asArray
 		equals: #('Check the docs.' 'Check the tests.' 'Checked.' 'Green.').
@@ -458,38 +570,62 @@ GtLTranscriptExamples >> caughtUpOnlyOnceTheChunkIsApplied [
 				'Snapshot title'.
 				true}.
 	self assert: aTranscript isCaughtUp.
-	self assert: aTranscript turns notEmpty.
+	self assert: aTranscript chat turns notEmpty.
 	self assert: (aTranscript snapshotToWrite == aSnapshot) not.
 	^ aTranscript
 ]
 
-{ #category : 'examples - activity' }
+{ #category : 'examples' }
+GtLTranscriptExamples >> chatIsBuiltFromTheEntries [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-7.4 the chat of a Claude Code transcript is built from the entries gt4llm''s session reading layer decodes: one turn per prompt and per local command, with its tool calls and its answer; the activity keeps the facts of the same entries'>
+	<return: #GtLTranscript>
+	| aFile aTranscript |
+	aFile := self fixtures fileWithRecords: self fixtures claudeRecords.
+	aTranscript := (GtLTranscript on: aFile)
+			reader: ((GtLSessionEntryReader claudeCodeOn: aFile)
+					chunkSize: 7;
+					yourself);
+			yourself.
+	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
+	self
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
+		equals: #('Read the file.' '/model' '/review src' 'Thanks.').
+	self assert: aTranscript chat turns second isLocalCommand.
+	self assert: aTranscript activity firstPrompt equals: 'Read the file.'.
+	^ aTranscript
+]
+
+{ #category : 'examples' }
 GtLTranscriptExamples >> claudeCodeTranscriptOfTheRealShape [
-	"A transcript of the shape Claude Code writes, with request records, parallel tool calls, a background Agent call and a background command, a queued prompt, task notifications, a retried answer, a turn duration and a compaction. The queued prompt is a turn of its own, which its turn_duration ends; the task notifications give their calls the final result (the background command failed) and are no prompts, nor is the compaction summary; the retried answer is the one text off the latest branch."
+	"A transcript of the shape Claude Code writes, with request records, parallel tool calls, a background Agent call and a background command, a queued prompt, task notifications, a retried answer, a turn duration and a compaction. The queued prompt is a turn of its own, which its turn_duration ends; the task notifications give their calls the final result (the background command failed) and are no prompts, nor is the compaction summary; the retried answer is the one answer off the latest branch. The activity keeps the facts, as its first prompt."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 the activity of a Claude Code transcript of the shape it writes follows the final rules'>
-	| anActivity theTurns theCalls |
-	anActivity := (self
-			readTranscriptOf: (self fixtures fileWithRecords: self fixtures realShapeRecords))
-			activity.
-	theTurns := anActivity turns.
+	<gtLRequirement: 'agent-workbench/client-7.4 the chat and the activity of a Claude Code transcript of the shape it writes follow the final rules'>
+	<return: #GtLSessionChat>
+	| aTranscript aChat theTurns theCalls |
+	aTranscript := self
+			readTranscriptOf: (self fixtures fileWithRecords: self fixtures realShapeRecords).
+	aChat := aTranscript chat.
+	theTurns := aChat turns.
 	self
-		assert: (theTurns collect: [ :each | each prompt ]) asArray
+		assert: (theTurns collect: [ :each | each promptText ]) asArray
 		equals: #('Look around.' 'Also check the docs.' 'Go on.').
 	theCalls := theTurns first toolCalls.
 	self
-		assert: (theCalls collect: [ :each | each id ]) asArray
+		assert: (theCalls collect: [ :each | each toolUseId ]) asArray
 		equals: #('t1' 't2' 'call-agent' 'call-bash').
 	self
-		assert: (theCalls detect: [ :each | each id = 'call-agent' ]) resultText
-		equals: 'Found 3 files.'.
-	self assert: (theCalls detect: [ :each | each id = 'call-bash' ]) isFailed.
-	self assert: theTurns second isEndedInTranscript.
+		assert: (theCalls collect: [ :each | each status ]) asArray
+		equals: #('done' 'done' 'completed' 'failed').
+	self assert: theTurns second turnEnd notNil.
+	self assert: aChat leftBranchCount equals: 1.
 	self
-		assert: (theTurns collect: [ :each | anActivity latestBranchTextOf: each ]) asArray
-		equals: #('' '1 text not on it' '').
-	^ anActivity
+		assert: ((aChat withLeftBranches: true) turns collect: [ :each | each leftAnswers size ])
+				asArray
+		equals: #(0 1 0).
+	self assert: aTranscript activity firstPrompt equals: 'Look around.'.
+	^ aChat
 ]
 
 { #category : 'examples - activity' }
@@ -504,9 +640,12 @@ GtLTranscriptExamples >> codexRolloutOfTheRealShape [
 			reader: (GtLSessionEntryReader codexOn: aFile);
 			yourself.
 	aTranscript readWith: GtLCodexAgentKind new maxChunks: SmallInteger maxVal.
-	self assert: aTranscript turns size equals: 1.
-	self assert: aTranscript turns first toolCalls size equals: 2.
-	self assert: aTranscript turns first texts asArray equals: #('Two files.').
+	self assert: aTranscript chat turns size equals: 1.
+	self assert: aTranscript chat turns first toolCalls size equals: 2.
+	self
+		assert: (aTranscript chat turns first shownAnswers collect: [ :each | each text ])
+				asArray
+		equals: #('Two files.').
 	self
 		assert: aTranscript activity recordCount
 		equals: self fixtures codexRealShapeRecords size.
@@ -618,7 +757,7 @@ GtLTranscriptExamples >> parallelToolCallsLeaveNothingOffTheLatestBranch [
 	"Parallel tool calls look like forks in the file and are none. Claude Code writes one record per tool use of an answer, and hangs each result off its own call (the layer's fixture), or the next result off the first, which leaves the second call's record off the chain of parents. Neither marks a turn, a text or a tool call as off the latest branch."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-7.4 parallel tool calls are no branch: the activity marks nothing of them as off the latest branch'>
+	<gtLRequirement: 'agent-workbench/client-7.4 parallel tool calls are no branch: the chat marks nothing of them as off the latest branch'>
 	| theTranscripts |
 	theTranscripts := {self fixtures claudeRecords.
 			{self fixtures
@@ -659,12 +798,12 @@ GtLTranscriptExamples >> parallelToolCallsLeaveNothingOffTheLatestBranch [
 	theTranscripts
 		do: [ :aTranscript | 
 			self
-				assert: (aTranscript turns first toolCalls collect: [ :each | each id ]) asArray
+				assert: (aTranscript chat turns first toolCalls collect: [ :each | each toolUseId ])
+						asArray
 				equals: #('t1' 't2').
-			self assert: aTranscript objectsOffTheLatestBranch isEmpty.
+			self assert: aTranscript chat leftBranchCount equals: 0.
 			self
-				assert: (aTranscript turns
-						allSatisfy: [ :each | (aTranscript activity latestBranchTextOf: each) isEmpty ]) ].
+				assert: (aTranscript chat turns allSatisfy: [ :each | each isOnLatestBranch ]) ].
 	^ theTranscripts
 ]
 
@@ -716,7 +855,7 @@ GtLTranscriptExamples >> readDecodesOutsideTheLock [
 			aDone waitTimeoutMilliseconds: 5000 ].
 	self assert: isPaused.
 	self assert: hasGotTheLock.
-	self assert: aTranscript turns notEmpty.
+	self assert: aTranscript chat turns notEmpty.
 	^ aTranscript
 ]
 
@@ -745,6 +884,43 @@ GtLTranscriptExamples >> readingWhileHoldingTheLockIsRefused [
 	^ aTranscript
 ]
 
+{ #category : 'fixtures' }
+GtLTranscriptExamples >> rewoundFile [
+	"A transcript whose second prompt the user rewound: the third prompt goes on from the first answer."
+
+	^ self fixtures
+		fileWithRecords: {self fixtures
+					record: 'user'
+					uuid: 'u1'
+					parent: nil
+					message: 'Write a poem.'.
+				self
+					answerRecord: 'a1'
+					parent: 'u1'
+					text: 'Roses.'
+					message: 'm1'.
+				self fixtures
+					record: 'user'
+					uuid: 'u2'
+					parent: 'a1'
+					message: 'Make it sad.'.
+				self
+					answerRecord: 'a2'
+					parent: 'u2'
+					text: 'Rain.'
+					message: 'm2'.
+				self fixtures
+					record: 'user'
+					uuid: 'u3'
+					parent: 'a1'
+					message: 'Make it happy.'.
+				self
+					answerRecord: 'a3'
+					parent: 'u3'
+					text: 'Sun.'
+					message: 'm3'}
+]
+
 { #category : 'private' }
 GtLTranscriptExamples >> sideChain: aRecord [
 	^ aRecord
@@ -757,7 +933,7 @@ GtLTranscriptExamples >> sideChain: aRecord [
 GtLTranscriptExamples >> sideChainIsSubagentContentNeverAPrompt [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.4 a subagent''s records in the main transcript (a side chain) are the content of its Task call, never a prompt of the conversation'>
-	| aContent aBuilder |
+	| aContent aBuilder aChat |
 	aContent := (GtLSessionEntryReader
 			claudeCodeOn: (self fixtures
 					fileWithRecords: {self fixtures
@@ -809,12 +985,12 @@ GtLTranscriptExamples >> sideChainIsSubagentContentNeverAPrompt [
 	self assert: (aContent subagentEntriesOfCall: 'task1') size equals: 4.
 	aBuilder := GtLAgentActivityBuilder on: GtLAgentActivity new.
 	aContent entries do: [ :each | aBuilder apply: each ].
-	self assert: aBuilder activity turns size equals: 1.
-	self assert: aBuilder activity turns first prompt equals: 'Delegate.'.
-	self
-		assert: aBuilder activity turns first toolCalls first resultText
-		equals: 'done'.
-	^ aBuilder activity
+	self assert: aBuilder activity firstPrompt equals: 'Delegate.'.
+	aChat := GtLSessionChat on: aContent.
+	self assert: aChat turns size equals: 1.
+	self assert: aChat turns first promptText equals: 'Delegate.'.
+	self assert: aChat turns first toolCalls first status equals: 'done'.
+	^ aChat
 ]
 
 { #category : 'private' }
@@ -922,13 +1098,13 @@ GtLTranscriptExamples >> subagentResultRecord: aUuid parent: aParent call: aCall
 
 { #category : 'examples - subagents' }
 GtLTranscriptExamples >> subagentTokensAreCountedApartAsClaudeCodeDoes [
-	"Claude Code counts a subagent apart: the main transcript holds only the main conversation's requests, each subagent file its own. The activity's tokens are the main conversation's (two requests); the total with subagents adds every subagent file's own requests, as Claude Code's session totals do, and says how many calls are not counted because their file is gone. Each call shows Claude Code's line for its subagent, whose tokens are its final context and are never added up."
+	"Claude Code counts a subagent apart: the main transcript holds only the main conversation's requests, each subagent file its own. The activity's tokens are the main conversation's (two requests); the total with subagents adds every subagent file's own requests, as Claude Code's session totals do, and says how many calls are not counted because their file is gone. Each call of the chat shows Claude Code's line for its subagent, whose tokens are its final context and are never added up."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.4 the subagents'' tokens are counted apart from the main conversation''s, with a total that includes them and the number of calls whose file is gone, as Claude Code reports them'>
 	| aTranscript theCalls |
 	aTranscript := self readTranscriptOf: self sidecarSubagentFile.
-	theCalls := aTranscript turns first toolCalls.
+	theCalls := aTranscript chat turns first toolCalls.
 	self
 		assert: (self sortedCounts: (aTranscript activity tokensByModel at: 'claude-test'))
 		equals: (self countsInput: 6 output: 14).
@@ -940,7 +1116,7 @@ GtLTranscriptExamples >> subagentTokensAreCountedApartAsClaudeCodeDoes [
 				asArray
 		equals: #('call-2').
 	self
-		assert: (theCalls collect: [ :each | each subagentUsageText ]) asArray
+		assert: (theCalls collect: [ :each | each subagentUsage printString ]) asArray
 		equals: #('3 tool uses · 4.3k tokens · 2.5 s' '3 tool uses · 4.3k tokens · 2.5 s').
 	self
 		assert: (aTranscript activity tokensWithSubagentsRows collect: [ :each | each key ])
@@ -951,24 +1127,24 @@ GtLTranscriptExamples >> subagentTokensAreCountedApartAsClaudeCodeDoes [
 
 { #category : 'examples - subagents' }
 GtLTranscriptExamples >> subagentUsageIsRoundedBeforeItsUnit [
-	"Claude Code's line for a subagent rounds a count or a duration before it chooses the unit: 999 950 tokens are 1.0M, and 59 960 ms are 1 min. A part that is no number is not known, and a result whose tokens are no number gives its call no line."
+	"Claude Code's line for a subagent rounds a count or a duration before it chooses the unit: 999 950 tokens are 1.0M, and 59 960 ms are 1 min. A part that is no number is not known, and a result whose tokens are no number gives its call no usage."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.4 each subagent call shows Claude Code''s line for its subagent, rounded before its unit is chosen'>
 	| aUsage aResult aTranscript |
-	aUsage := GtLSubagentUsage
+	aUsage := GtLSessionChatSubagentUsage
 			toolUses: 2
 			tokens: 999950
 			durationMs: 59960.
 	self assert: aUsage printString equals: '2 tool uses · 1.0M tokens · 1 min'.
 	self
-		assert: (GtLSubagentUsage
+		assert: (GtLSessionChatSubagentUsage
 				toolUses: 1
 				tokens: 999949
 				durationMs: 59940) printString
 		equals: '1 tool use · 999.9k tokens · 59.9 s'.
 	self
-		assert: (GtLSubagentUsage
+		assert: (GtLSessionChatSubagentUsage
 				toolUses: 3
 				tokens: 'many'
 				durationMs: 133000) printString
@@ -996,9 +1172,7 @@ GtLTranscriptExamples >> subagentUsageIsRoundedBeforeItsUnit [
 										yourself)
 								message: 'm1'.
 							aResult}).
-	self
-		assert: aTranscript turns first toolCalls first subagentUsageText
-		equals: ''.
+	self assert: aTranscript chat turns first toolCalls first subagentUsage isNil.
 	^ aUsage
 ]
 
@@ -1023,6 +1197,91 @@ GtLTranscriptExamples >> subagentUsageStaysOutOfTheMainConversation [
 	^ anActivity
 ]
 
+{ #category : 'examples' }
+GtLTranscriptExamples >> theActivityKeepsNoContentOfTheRecords [
+	"A prompt may hold a pasted image or document, in base64 in its record. The activity keeps only facts of the records it reads (the first prompt, tokens, the running tool, answer and command texts, tool use counts), no record: a pasted image is not kept once its batch is read, although the monitor follows a conversation for as long as the workbench image runs."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-7.4 the activity keeps facts of the records, no content: no pasted image or document'>
+	<return: #GtLAgentActivity>
+	| anImage aBuilder anActivity |
+	anImage := Dictionary new
+			at: 'type' put: 'image';
+			at: 'source'
+				put: (Dictionary new
+						at: 'type' put: 'base64';
+						at: 'media_type' put: 'image/png';
+						at: 'data' put: (String new: 1000000 withAll: $A);
+						yourself);
+			yourself.
+	aBuilder := GtLAgentActivityBuilder on: GtLAgentActivity new.
+	(GtLSessionEntryReader
+		claudeCodeOn: (self fixtures
+				fileWithRecords: {self fixtures
+							record: 'user'
+							uuid: 'u1'
+							parent: nil
+							message: {self fixtures text: 'Look at this chart.'.
+									anImage}.
+						self
+							answerRecord: 'a1'
+							parent: 'u1'
+							text: 'It rises.'
+							message: 'm1'})) readAll entries do: [ :each | aBuilder apply: each ].
+	anActivity := aBuilder activity.
+	self assert: anActivity firstPrompt equals: 'Look at this chart.'.
+	self
+		assert: ((1 to: anActivity class instSize)
+				noneSatisfy: [ :i | 
+					| aValue |
+					aValue := anActivity instVarAt: i.
+					aValue isString and: [ aValue size > 1000 ] ]).
+	^ anActivity
+]
+
+{ #category : 'examples' }
+GtLTranscriptExamples >> theRunningToolStaysWhileAnotherCallsResultComes [
+	"The agent runs two calls in parallel, a Read and then a Bash command, and their results come in either order, as result records: the result of one leaves the other running, so the running tool is the last call started that has no result yet; once both results came, none runs."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-4.2 the running tool is the last call the agent started that has no result yet, also when it runs calls in parallel, whichever result comes first'>
+	<return: #GtLAgentActivity>
+	| aCall aResult anActivityAfter |
+	aCall := [ :anId :aName | 
+		self fixtures
+			record: 'assistant'
+			uuid: anId
+			parent: 'u1'
+			message: {self fixtures toolUse: anId name: aName} ].
+	aResult := [ :anId :anIndex | 
+		self fixtures
+			record: 'user'
+			uuid: 'res' , anIndex printString
+			parent: 'b1'
+			message: {self fixtures toolResult: anId} ].
+	anActivityAfter := [ :theIds | 
+		| theRecords |
+		theRecords := OrderedCollection new.
+		theRecords
+			add: (self fixtures
+					record: 'user'
+					uuid: 'u1'
+					parent: nil
+					message: 'Look.');
+			add: (aCall value: 'r1' value: 'Read');
+			add: (aCall value: 'b1' value: 'Bash').
+		theIds
+			doWithIndex: [ :anId :anIndex | theRecords add: (aResult value: anId value: anIndex) ].
+		(self readTranscriptOf: (self fixtures fileWithRecords: theRecords asArray))
+			activity ].
+	self assert: (anActivityAfter value: #()) currentTool equals: 'Bash'.
+	self assert: (anActivityAfter value: #('r1')) currentTool equals: 'Bash'.
+	self assert: (anActivityAfter value: #('b1')) currentTool equals: 'Read'.
+	self assert: (anActivityAfter value: #('b1' 'r1')) currentTool isNil.
+	self assert: (anActivityAfter value: #('r1' 'b1')) currentTool isNil.
+	^ anActivityAfter value: #('b1')
+]
+
 { #category : 'private' }
 GtLTranscriptExamples >> toolUseRecord: aUuid parent: aParent call: aCallId name: aName input: anInput message: aMessageId [
 	^ (self fixtures
@@ -1041,20 +1300,23 @@ GtLTranscriptExamples >> toolUseRecord: aUuid parent: aParent call: aCallId name
 
 { #category : 'examples - transcript' }
 GtLTranscriptExamples >> transcriptAnnouncesARestartWhenTheFileIsReplaced [
-	"A file replaced by a shorter one is read again from its start: the activity is rebuilt and the one announcement says isRestart, so a view drops what it showed."
+	"A file replaced by a shorter one is read again from its start: its chat is built again and the one announcement says isRestart, so a view drops what it showed."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-7.5 a transcript file that was replaced by a shorter one is read again from its start, and its announcement says so'>
 	| aFile aTranscript theAnnouncements |
 	aFile := self fixtures fileWithRecords: self fixtures claudeRecords.
 	aTranscript := GtLTranscript on: aFile.
+	aTranscript
+		keepsChat: true;
+		chat.
 	theAnnouncements := OrderedCollection new.
 	aTranscript announcer
 		when: GtLTranscriptRead
 		do: [ :each | theAnnouncements add: each ]
 		for: self.
 	aTranscript readWith: nil maxChunks: 10.
-	self assert: aTranscript activity turns size equals: 3.
+	self assert: aTranscript chat turns size equals: 4.
 	aFile ensureDelete.
 	aFile
 		writeStreamDo: [ :aStream | 
@@ -1067,7 +1329,7 @@ GtLTranscriptExamples >> transcriptAnnouncesARestartWhenTheFileIsReplaced [
 	self
 		assert: (theAnnouncements collect: [ :each | each isRestart ]) asArray
 		equals: #(false true).
-	self assert: aTranscript activity turns size equals: 1.
+	self assert: aTranscript chat turns size equals: 1.
 	^ aTranscript
 ]
 
@@ -1078,14 +1340,17 @@ GtLTranscriptExamples >> transcriptFollowsTheGrowingFileKeepingItsTurns [
 	| aFile aTranscript aFirstTurn theAnnouncements |
 	aFile := self fixtures fileWithRecords: (self fixtures claudeRecords first: 7).
 	aTranscript := GtLTranscript on: aFile.
+	aTranscript
+		keepsChat: true;
+		chat.
 	theAnnouncements := OrderedCollection new.
 	aTranscript announcer
 		when: GtLTranscriptRead
 		do: [ :each | theAnnouncements add: each ]
 		for: self.
 	self assert: (aTranscript readWith: nil maxChunks: 2).
-	aFirstTurn := aTranscript activity turns first.
-	self assert: aTranscript activity turns size equals: 1.
+	aFirstTurn := aTranscript chat turns first.
+	self assert: aTranscript chat turns size equals: 1.
 	aFile
 		writeStreamDo: [ :aStream | 
 			aStream setToEnd.
@@ -1096,8 +1361,8 @@ GtLTranscriptExamples >> transcriptFollowsTheGrowingFileKeepingItsTurns [
 						lf ] ].
 	self assert: (aTranscript readWith: nil maxChunks: 2).
 	self assert: (aTranscript readWith: nil maxChunks: 2) not.
-	self assert: aTranscript activity turns size equals: 3.
-	self assert: aTranscript activity turns first == aFirstTurn.
+	self assert: aTranscript chat turns size equals: 4.
+	self assert: aTranscript chat turns first == aFirstTurn.
 	self assert: theAnnouncements size equals: 2.
 	^ aTranscript
 ]
@@ -1154,11 +1419,11 @@ GtLTranscriptExamples >> twoReadersReadEachRecordOnce [
 	self assert: (aDone waitTimeoutMilliseconds: 5000) not.
 	self assert: theProblems isEmpty.
 	self
-		assert: (aTranscript turns collect: [ :each | each prompt ]) asArray
-		equals: (aReference turns collect: [ :each | each prompt ]) asArray.
+		assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
+		equals: (aReference chat turns collect: [ :each | each promptText ]) asArray.
 	self
-		assert: (aTranscript turns collect: [ :each | each texts asArray ]) asArray
-		equals: (aReference turns collect: [ :each | each texts asArray ]) asArray.
+		assert: (aTranscript chat turns collect: [ :each | each shownAnswerText ]) asArray
+		equals: (aReference chat turns collect: [ :each | each shownAnswerText ]) asArray.
 	self
 		assert: aTranscript activity recordCount
 		equals: aReference activity recordCount.

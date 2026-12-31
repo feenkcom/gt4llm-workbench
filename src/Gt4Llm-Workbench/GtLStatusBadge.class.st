@@ -276,7 +276,7 @@ GtLStatusBadge class >> workingReasonOf: anActivity [
 
 	^ (anActivity ifNotNil: [ anActivity currentTool ])
 		ifNil: [ '' ]
-		ifNotNil: [ :aTool | 'running ' , (GtLAgentToolCall displayNameOf: aTool) ]
+		ifNotNil: [ :aTool | 'running ' , (GtLSessionChatToolCall displayNameOf: aTool) ]
 ]
 
 { #category : 'comparing' }

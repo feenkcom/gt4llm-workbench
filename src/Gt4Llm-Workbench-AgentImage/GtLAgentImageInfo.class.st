@@ -1,7 +1,7 @@
 "
 I am what an agent image knows about its own work session: its title, id, folders, bound ports, agent and startup state.
 
-I read it all from the image's {{gtClass:GtLAgentImageStartup}}: its descriptor and the status the image wrote. {{gtClass:GtLWorldMarking}} shows me in the dropdown of the label on the top bar of the image's worlds, with the actions that make sense inside the agent image: my methods marked {{gtPragma:gtAgentImageAction}} ({{gtMethod:GtLAgentImageInfo>>#imageActions}}), which open the session folder or the agent folder, copy the id, or inspect me or the startup in a window of their own.
+I read it all from the image's {{gtClass:GtLAgentImageStartup}}: its descriptor and the status the image wrote. {{gtClass:GtLWorldMarking}} shows me in the dropdown of the work session button in the toolbar of the image's worlds, with the actions that make sense inside the agent image: my methods marked {{gtPragma:gtAgentImageAction}} ({{gtMethod:GtLAgentImageInfo>>#imageActions}}), which open the session folder or the agent folder, copy the id, or inspect me or the startup in a window of their own.
 "
 Class {
 	#name : 'GtLAgentImageInfo',
@@ -36,6 +36,15 @@ GtLAgentImageInfo >> agentText [
 	^ self agentFolder
 		ifNil: [ aKind asString ]
 		ifNotNil: [ :aFolder | aKind asString , ' in ' , aFolder fullName ]
+]
+
+{ #category : 'accessing' }
+GtLAgentImageInfo >> currentDescriptor [
+	"The descriptor as the session folder has it now: the workbench writes a rename or another appearance there before it marks the worlds again. The startup's when the file cannot be read."
+
+	^ [ GtLWorkSessionDescriptor readFromDirectory: self directory ]
+		on: Error
+		do: [ :anError | self descriptor ]
 ]
 
 { #category : 'accessing' }
@@ -129,7 +138,7 @@ GtLAgentImageInfo >> imageActions [
 
 { #category : 'actions' }
 GtLAgentImageInfo >> open: anObject from: anElement [
-	"The top bar of a world has no pager to spawn into: the object opens in its own window."
+	"The dropdown of a world's work session button has no pager to spawn into: the object opens in its own window."
 
 	BlSpace new
 		withCommonSettings;
@@ -156,7 +165,12 @@ GtLAgentImageInfo >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLAgentImageInfo >> rows [
-	^ {'Title' -> self title.
+	^ self rowsWithTitle: self title
+]
+
+{ #category : 'accessing' }
+GtLAgentImageInfo >> rowsWithTitle: aTitle [
+	^ {'Title' -> aTitle.
 		'Id' -> self sessionId.
 		'Folder' -> self directory fullName.
 		'Ports' -> self portsText.

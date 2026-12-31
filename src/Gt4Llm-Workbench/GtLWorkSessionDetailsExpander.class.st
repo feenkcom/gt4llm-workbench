@@ -169,7 +169,7 @@ GtLWorkSessionDetailsExpander >> update [
 	aStatusBadge := workSession statusBadge.
 	theParts := OrderedCollection new.
 	hiddenReason ifNotNil: [ theParts add: hiddenReason ].
-	(aStatus problemNotes asArray copyWith: workSession chat nowText)
+	(aStatus problemNotes asArray copyWith: workSession nowText)
 		do: [ :each | 
 			| aPart |
 			aPart := aStatusBadge textBesideReason: each.

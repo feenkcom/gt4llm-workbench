@@ -110,8 +110,8 @@ GtLAgentAnswer >> headerText [
 				ifNil: [ 'reported by the agent''s Stop hook' ]
 				ifNotNil: [ :aNumber | 'turn ' , aNumber printString ]).
 	turn
-		ifNotNil: [ turn prompt
-				ifNotNil: [ :aPrompt | 
+		ifNotNil: [ turn shownPromptText
+				ifNotEmpty: [ :aPrompt | 
 					theParts
 						add: '“' , ((aPrompt lines ifEmpty: [ #('') ]) first truncateWithElipsisTo: 60) , '”' ] ].
 	^ ' · ' join: theParts
@@ -149,7 +149,7 @@ GtLAgentAnswer >> styledText [
 	self hasText
 		ifFalse: [ ^ 'No answer yet: the agent has not finished a turn.' asRopedText italic
 				foreground: GtLTextStyles hintColor ].
-	aText := GtLAnswerStyler
+	aText := GtLSessionChatElement
 			styledTextOf: self headerText , String cr , String cr , self text.
 	(aText from: 1 to: self headerText size)
 		foreground: GtLTextStyles hintColor;
@@ -174,10 +174,7 @@ GtLAgentAnswer >> turn [
 
 { #category : 'accessing' }
 GtLAgentAnswer >> turnNumber [
-	"The position of my turn in its conversation, nil when only a hook reported me."
+	"The position of my turn in the chat of its conversation, nil when only a hook reported me."
 
-	| anIndex |
-	(turn isNil or: [ conversation isNil ]) ifTrue: [ ^ nil ].
-	anIndex := conversation activity turns indexOf: turn.
-	^ anIndex = 0 ifTrue: [ nil ] ifFalse: [ anIndex ]
+	^ turn ifNotNil: [ turn index ]
 ]

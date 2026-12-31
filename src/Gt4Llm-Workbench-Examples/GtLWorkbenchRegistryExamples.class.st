@@ -22,13 +22,13 @@ Class {
 { #category : 'examples' }
 GtLWorkbenchRegistryExamples >> aClientKindIsGatedOfferedAndRuns [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 a kind added to the workbench''s registry is gated by the status, offered by the toolbar and runs, because all of them read that one registry'>
+	<gtLRequirement: 'agent-workbench/rule-4 a kind added to the workbench''s registry is gated by the status, offered by the header and runs, because all of them read that one registry'>
 	| aWorkSession anOperation |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkSession workbench registry add: self snapshotKind.
 	self assert: (aWorkSession status allows: #snapshotDaemon).
 	self
-		assert: (aWorkSession toolbarMenuItems anySatisfy: [ :each | each key = #snapshotDaemon ]).
+		assert: (aWorkSession headerMenuItems anySatisfy: [ :each | each key = #snapshotDaemon ]).
 	anOperation := aWorkSession submitOperation: #snapshotDaemon.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: anOperation steps first message equals: 'snapshot of session-0001'.
@@ -51,7 +51,7 @@ GtLWorkbenchRegistryExamples >> aClientKindLoadedAfterTheWorkbenchExistsIsOffere
 		classified: 'examples - client kind'.
 	self assert: (aWorkSession status allows: #snapshotDaemon).
 	self
-		assert: (aWorkSession toolbarMenuItems anySatisfy: [ :each | each key = #snapshotDaemon ]).
+		assert: (aWorkSession headerMenuItems anySatisfy: [ :each | each key = #snapshotDaemon ]).
 	anOperation := aWorkSession submitOperation: #snapshotDaemon.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	self assert: anOperation steps first message equals: 'snapshot of session-0001' ]
@@ -161,7 +161,7 @@ GtLWorkbenchRegistryExamples >> clientKindSource [
 	^ (self key: #snapshotDaemon label: ''Snapshot daemon'' states: #(#running))
 		needs: GtLOperationCondition needsLiveAgentRun;
 		planner: GtLExampleSnapshotPlanner;
-		beToolbarAction;
+		beHeaderAction;
 		yourself'
 ]
 
@@ -194,9 +194,71 @@ GtLWorkbenchRegistryExamples >> everyKindIncludingCreateBuildsItsStepsThroughThe
 ]
 
 { #category : 'examples' }
+GtLWorkbenchRegistryExamples >> everyKindOfAWorkSessionMenuIsInAGroupOfOneMenu [
+	"A kind names its menu group, and the group decides the menu: Start, Stop, Processes, Installation and Removal are in Lifecycle, the others in Actions. The kinds without a group are offered elsewhere: Create by the New session form, the others by the workbench's menu."
+
+	<gtExample>
+	<return: #GtLOperationRegistry>
+	<gtLRequirement: 'agent-workbench/request-4.7 agent-workbench/rule-4 every kind of a work session menu names its group, and its group decides whether it is in the Lifecycle or the Actions menu'>
+	| aRegistry theGroups |
+	aRegistry := GtLOperationRegistry default.
+	theGroups := (GtLWorkSessionMenuItem menuGroups collect: [ :each | each key ])
+			asArray.
+	self
+		assert: (aRegistry kinds
+				select: [ :each | each hasMenuItem and: [ each menuGroup isNil ] ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #(#create #stopAll #deleteUnused #changeSetting).
+	self
+		assert: (aRegistry kinds
+				select: [ :each | each menuGroup notNil and: [ (theGroups includes: each menuGroup) not ] ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #().
+	self
+		assert: ((aRegistry kinds select: [ :each | #(#Start #Stop) includes: each menuGroup ])
+				collect: [ :each | GtLWorkSessionMenuItem menuOfGroup: each menuGroup ])
+				asSet
+		equals: #(#Lifecycle) asSet.
+	self
+		assert: (aRegistry kinds
+				select: [ :each | each isOnTheWorkbench ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #(#stopAll #deleteUnused #changeSetting).
+	^ aRegistry
+]
+
+{ #category : 'examples' }
+GtLWorkbenchRegistryExamples >> everyKindSaysWhatItDoesInTwoOrThreeSentences [
+	"The description of a kind is what its menu item's preview, its Help, its Plan view and its MCP tool say it does: two or three sentences for a person, short enough for a submenu."
+
+	<gtExample>
+	<return: #GtLOperationRegistry>
+	<gtLRequirement: 'agent-workbench/rule-4 every operation kind has a description of two or three sentences that says what it does, which the previews, Help, the Plan view of its operations and its MCP tool show'>
+	| aRegistry |
+	aRegistry := GtLOperationRegistry default.
+	self
+		assert: (aRegistry kinds
+				reject: [ :each | 
+					each description notNil
+						and: [ (each description size between: 60 and: 320)
+								and: [ each sentences size between: 2 and: 3 ] ] ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #().
+	self
+		assert: (aRegistry kinds
+				reject: [ :each | each description last = $. ]
+				thenCollect: [ :each | each key ]) asArray
+		equals: #().
+	self
+		assert: (aRegistry kindAt: #stopImage) sentences
+		equals: #('Saves and quits the image when it can; otherwise it quits without saving and keeps its own work for the next start.' 'An agent that runs in a terminal keeps running: Shut down stops both.').
+	^ aRegistry
+]
+
+{ #category : 'examples' }
 GtLWorkbenchRegistryExamples >> gatesOnlyForImplementedOperations [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-4.4 one operation registry: the state table, the gates and the toolbar offer only operations that exist; each gated kind has a typed planner; Worlds are registry kinds now'>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-4.4 one operation registry: the state table, the gates and the header offer only operations that exist; each gated kind has a typed planner; Worlds are registry kinds now'>
 	| aRegistry theKeys |
 	aRegistry := GtLOperationRegistry default.
 	theKeys := aRegistry kinds collect: [ :each | each key ].
@@ -227,7 +289,7 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 			collect: [ :each | each key ].
 	self
 		assert: theKeys asArray
-		equals: #(#newConversation #continueConversation #startAndContinue #answerAgent #changeCodePolicy).
+		equals: #(#startAndContinue #newConversation #continueConversation #answerAgent #changeCodePolicy).
 	self
 		assert: ((aRegistry kindAt: #newConversation) defaultArgumentsFor: aWorkSession)
 				isContinuation not.
@@ -245,7 +307,7 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 { #category : 'examples' }
 GtLWorkbenchRegistryExamples >> operationLabelsAreTheRegistryLabels [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 (: an operation, its summary and its toolbar button use the label of its kind in the workbench''s registry (Shut down, Start MCP server, New conversation, Continue the conversation)'>
+	<gtLRequirement: 'agent-workbench/rule-4 (: an operation, its summary and its menu item use the label of its kind in the workbench''s registry (Shut down, Start MCP server, New conversation, Continue the conversation)'>
 	| aWorkSession |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aWorkSession workbench registry kinds
@@ -254,7 +316,7 @@ GtLWorkbenchRegistryExamples >> operationLabelsAreTheRegistryLabels [
 				assert: (GtLWorkSessionOperation kindKey: aKind key workSession: aWorkSession) label
 				equals: aKind label ].
 	self
-		assert: (aWorkSession toolbarMenuItems detect: [ :each | each key = #shutdown ]) label
+		assert: (aWorkSession lifecycleMenuItems detect: [ :each | each key = #shutdown ]) label
 		equals: 'Shut down'.
 	self assert: aWorkSession shutdown summary equals: 'Shut down done'.
 	^ aWorkSession
@@ -286,7 +348,7 @@ GtLWorkbenchRegistryExamples >> snapshotKind [
 		states: #(#running))
 		needs: GtLOperationCondition needsLiveAgentRun;
 		planner: GtLExampleSnapshotPlanner;
-		beToolbarAction;
+		beHeaderAction;
 		yourself
 ]
 
@@ -305,4 +367,27 @@ GtLWorkbenchRegistryExamples >> theKindsThatReplaceTheImageAreFlaggedInTheRegist
 	self assert: (aRegistry replacesTheImage: #startImage) not.
 	self assert: (aRegistry replacesTheImage: #noSuchKind) not.
 	^ theKeys
+]
+
+{ #category : 'examples' }
+GtLWorkbenchRegistryExamples >> workbenchMenuLabelsAreTheLabelsOfTheirKinds [
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/rule-4 the label of an operation is its kind''s label wherever it is offered: the workbench menu says Delete unused work sessions and Stop all as their kinds and planners do'>
+	| aWorkbench theLabels |
+	aWorkbench := GtLWorkbenchScriptingExamples new workbench.
+	theLabels := {(aWorkbench gtDeleteUnusedActionFor: GtPhlowAction noAction)
+				label asString.
+			(aWorkbench gtStopAllActionFor: GtPhlowAction noAction) label asString}.
+	self
+		assert: theLabels
+		equals: {(aWorkbench registry kindAt: #deleteUnused) label , '…'.
+				(aWorkbench registry kindAt: #stopAll) label , '…'}.
+	self
+		assert: (aWorkbench registry kindAt: #deleteUnused) label
+		equals: 'Delete unused work sessions'.
+	self
+		assert: GtLDeleteUnusedPlanner new label
+		equals: (aWorkbench registry kindAt: #deleteUnused) label.
+	^ theLabels
 ]

@@ -331,13 +331,13 @@ GtLWorkSessionStatus >> label [
 
 { #category : 'accessing' }
 GtLWorkSessionStatus >> noAnswerText [
-	"What a turn the agent did not end says: it has no answer, and why; its texts are not an answer. A turn the user interrupted says so itself (GtLTurnState class>>#interrupted)."
+	"What a turn the agent did not end says: it has no answer, and why; its texts are not an answer. A turn the user interrupted, also by an ACP cancel, says so in its own state's text (GtLSessionChatTurnState class>>#interrupted), which the now text takes (GtLWorkSessionChatRun>>#nowTextIn:)."
 
 	agentState = #unknown ifTrue: [ ^ 'answer unknown' ].
 	agentState = #ended ifTrue: [ ^ 'no answer: the agent stopped' ].
 	agentState = #launchFailed ifTrue: [ ^ 'no answer: the launch failed' ].
 	agentState = #waitingForYou ifTrue: [ ^ 'no answer: the turn did not end' ].
-	^ GtLTurnState noAnswerText
+	^ GtLSessionChatTurnState noAnswerText
 ]
 
 { #category : 'printing' }

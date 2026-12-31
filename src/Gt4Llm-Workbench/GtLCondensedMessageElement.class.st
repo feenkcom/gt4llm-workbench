@@ -20,8 +20,31 @@ Class {
 }
 
 { #category : 'accessing' }
+GtLCondensedMessageElement class >> agentInfoPartsOf: aTurn state: aState [
+	"What the line under an answer's bar says: the agent's name and the full chat's caption of the agent (GtLSessionChatTurn>>#agentCaptionPartsWith:, the one rule both follow); then what only the condensed chat says, as it shows no text: the answer's characters, the work, and what the full chat says in the place of an answer (GtLSessionChatTurnState>>#noAnswerText), unless the caption says it already (a working turn)."
+
+	| theCaption aText |
+	theCaption := aTurn agentCaptionPartsWith: aState.
+	aText := aState noAnswerText.
+	^ {aTurn chat agentName} , theCaption
+		, {aTurn shownAnswerText size printString , ' characters'.
+				aTurn workSummary}
+		, ((aText isEmpty or: [ theCaption includes: aText ])
+				ifTrue: [ #() ]
+				ifFalse: [ {aText} ])
+]
+
+{ #category : 'accessing' }
 GtLCondensedMessageElement class >> maxBarWidth [
 	^ 520
+]
+
+{ #category : 'accessing' }
+GtLCondensedMessageElement class >> promptInfoPartsOf: aTurn [
+	"What the line under a prompt's bar says: the full chat's caption of the prompt (GtLSessionChatTurn>>#promptRole, #promptCaptionParts), then the prompt's characters."
+
+	^ {aTurn promptRole} , aTurn promptCaptionParts
+		, {aTurn shownPromptText size printString , ' characters'}
 ]
 
 { #category : 'accessing' }
@@ -29,11 +52,6 @@ GtLCondensedMessageElement class >> widthFor: aSize [
 	"Grows with the square root of the size: a 10 000 character answer is long, not 100 times a short one."
 
 	^ (aSize sqrt * 6 max: 6) min: self maxBarWidth
-]
-
-{ #category : 'accessing' }
-GtLCondensedMessageElement >> answerStateTexts [
-	^ state text ifEmpty: [ #() ] ifNotEmpty: [ :aText | {aText} ]
 ]
 
 { #category : 'accessing' }
@@ -82,36 +100,24 @@ GtLCondensedMessageElement >> initialize [
 { #category : 'accessing' }
 GtLCondensedMessageElement >> showAnswer [
 	bar
-		size: (self class widthFor: turn answerSize) @ 10;
-		background: (turn failedToolCalls isEmpty
-				ifTrue: [ Color gray alpha: 0.45 ]
-				ifFalse: [ BrGlamorousColors errorBackgroundColor ]);
+		size: (self class widthFor: turn shownAnswerText size) @ 10;
+		background: ((turn toolCalls anySatisfy: [ :each | each isError ])
+				ifFalse: [ Color gray alpha: 0.45 ]
+				ifTrue: [ BrGlamorousColors errorBackgroundColor ]);
 		constraintsDo: [ :c | c linear horizontal alignLeft ].
 	info
-		text: (' · '
-				join: {'Agent'.
-						turn lastTime
-							ifNil: [ '' ]
-							ifNotNil: [ :aTime | aTime asLocal asTime print24 ].
-						turn answerSize printString , ' characters'.
-						turn outputTokens printString , ' output tokens'.
-						turn workSummary} , self answerStateTexts);
+		text: (' · ' join: (self class agentInfoPartsOf: turn state: state));
 		constraintsDo: [ :c | c linear horizontal alignLeft ]
 ]
 
 { #category : 'accessing' }
 GtLCondensedMessageElement >> showPrompt [
 	bar
-		size: (self class widthFor: turn promptSize) @ 10;
+		size: (self class widthFor: turn shownPromptText size) @ 10;
 		background: (BrGlamorousColors primaryBorderColor alpha: 0.6);
 		constraintsDo: [ :c | c linear horizontal alignRight ].
 	info
-		text: (' · '
-				join: {'You'.
-						turn promptTime
-							ifNil: [ '' ]
-							ifNotNil: [ :aTime | aTime asLocal asTime print24 ].
-						turn promptSize printString , ' characters'});
+		text: (' · ' join: (self class promptInfoPartsOf: turn));
 		constraintsDo: [ :c | c linear horizontal alignRight ]
 ]
 
@@ -122,7 +128,7 @@ GtLCondensedMessageElement >> turn [
 
 { #category : 'accessing' }
 GtLCondensedMessageElement >> turn: aTurn role: aSymbol at: anIndex state: aTurnState [
-	"aTurnState is what aTurn says of its answer (GtLConversationChat>>#stateOf:)."
+	"aTurn is a turn of a chat (GtLSessionChatTurn), aTurnState what it says of its answer (GtLSessionChat>>#stateOf:)."
 
 	turn := aTurn.
 	role := aSymbol.

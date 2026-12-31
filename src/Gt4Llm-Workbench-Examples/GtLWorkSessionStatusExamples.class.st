@@ -165,7 +165,7 @@ GtLWorkSessionStatusExamples >> readOnlyComposerSaysReadOnlyOnce [
 { #category : 'examples - gates' }
 GtLWorkSessionStatusExamples >> readOnlyWorkbenchImageShowsEveryActionRefusedWithTheLeaseReason [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 the gate an action shows is the admission gate; in a read-only workbench image every action is refused with the lease reason, the toolbar and the menu agree, and a submit is refused with the same reason'>
+	<gtLRequirement: 'agent-workbench/rule-4 the gate an action shows is the admission gate; in a read-only workbench image every action is refused with the lease reason, the header and the menu agree, and a submit is refused with the same reason'>
 	| aSecond aWorkSession theReasons aStop |
 	aSecond := GtLWorkbenchExamples new secondWorkbenchImageOnTheSameRootIsReadOnly.
 	aWorkSession := aSecond workSessions first.
@@ -175,7 +175,7 @@ GtLWorkSessionStatusExamples >> readOnlyWorkbenchImageShowsEveryActionRefusedWit
 			asSet.
 	self assert: theReasons size equals: 1.
 	self assert: theReasons anyOne equals: aSecond lease readOnlyReason.
-	self assert: aWorkSession toolbarMenuItems isEmpty.
+	self assert: aWorkSession headerMenuItems isEmpty.
 	aStop := aWorkSession submitOperation: #stopImage.
 	self assert: aStop isRefused.
 	self assert: aStop refusalReason equals: theReasons anyOne.

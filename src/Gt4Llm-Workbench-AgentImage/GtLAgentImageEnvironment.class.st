@@ -100,7 +100,8 @@ GtLAgentImageEnvironment >> markWorldsWithRetriesFor: anAgentImageStartup [
 	aMarking := GtLWorldMarking current.
 	aMarking info: (GtLAgentImageInfo agentImageStartup: anAgentImageStartup).
 	aMarking
-		title: (anAgentImageStartup descriptor title ifNil: [ anAgentImageStartup descriptor name ])
+		title: (anAgentImageStartup descriptor title
+				ifNil: [ anAgentImageStartup descriptor name ])
 		tint: (anAppearance ifNotNil: [ :anObject | anObject tint ]).
 	aMarking markAll.
 	aMarking startWatching.

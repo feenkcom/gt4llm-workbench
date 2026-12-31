@@ -1,9 +1,9 @@
 "
 I am the Chat tab of a work session ({{gtMethod:GtLWorkSession>>#gtChatFor:}}): the conversation with its agent, above the composer that sends the agent a prompt ({{gtClass:GtLAgentComposerElement}}).
 
-I show the work session's chat model ({{gtMethod:GtLWorkSession>>#chat}}, a {{gtClass:GtLConversationChat}}) in one of two modes: the full chat ({{gtClass:GtLFullChatElement}}), with the prompts, answers and tool calls, or the condensed chat ({{gtClass:GtLCondensedChatElement}}), a bar per message by its length. The tab's Condensed toggle switches the mode.
+I show the conversation in one of two modes. The full chat ({{gtClass:GtLWorkSessionLiveChatElement}}) is gt4llm's chat element on the chat the current conversation's transcript grows ({{gtMethod:GtLWorkSession>>#sessionChat}}), with the prompts, answers and tool calls and the facts of the run ({{gtClass:GtLWorkSessionChatRun}}). The condensed chat ({{gtClass:GtLCondensedChatElement}}) is a bar per message by its length, on the same chat and run. The tab's Condensed toggle switches the mode.
 
-Each mode is built once and keeps its scroll position while the other is shown; both follow the chat model themselves, so the tab is never rebuilt. The tab makes its toggle again each time it is selected, and I set it to the mode I show ({{gtMethod:GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:}}).
+Each mode is built once and keeps its scroll position while the other is shown; both follow what they show themselves, so the tab is never rebuilt. The tab makes its toggle again each time it is selected, and I set it to the mode I show ({{gtMethod:GtLWorkSessionChatElement class>>#showModeOfTheChatIn:in:}}).
 "
 Class {
 	#name : 'GtLWorkSessionChatElement',
@@ -35,6 +35,7 @@ GtLWorkSessionChatElement >> initialize [
 	self matchParent.
 	modePane := BrFrame new matchParent.
 	composer := GtLAgentComposerElement new.
+	composer whenSent: [ self showTheEndOfTheChat ].
 	self
 		addChildren: {modePane.
 				composer}.
@@ -61,13 +62,14 @@ GtLWorkSessionChatElement >> show: aModeElement [
 { #category : 'modes' }
 GtLWorkSessionChatElement >> showCondensed [
 	condensed
-		ifNil: [ condensed := GtLCondensedChatElement new chat: workSession chat ].
+		ifNil: [ condensed := GtLCondensedChatElement new workSession: workSession ].
 	self show: condensed
 ]
 
 { #category : 'modes' }
 GtLWorkSessionChatElement >> showFull [
-	full ifNil: [ full := GtLFullChatElement new chat: workSession chat ].
+	full
+		ifNil: [ full := GtLWorkSessionLiveChatElement new workSession: workSession ].
 	self show: full
 ]
 
@@ -89,6 +91,14 @@ GtLWorkSessionChatElement >> showModeInToggle [
 			(aParent query // #'chat-condensed') all
 				do: [ :aToggle | self showModeIn: aToggle ] ]
 		ifNone: [  ]
+]
+
+{ #category : 'actions' }
+GtLWorkSessionChatElement >> showTheEndOfTheChat [
+	"Shows the end of the full chat, when it is shown (GtLSessionChatElement>>#showTheEnd)."
+
+	(modePane query // GtLWorkSessionLiveChatElement) all
+		do: [ :each | each showTheEnd ]
 ]
 
 { #category : 'accessing' }

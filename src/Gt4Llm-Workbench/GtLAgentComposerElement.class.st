@@ -12,7 +12,8 @@ Class {
 		'sendButton',
 		'otherChoices',
 		'reasonLabel',
-		'updater'
+		'updater',
+		'whenSent'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -89,15 +90,16 @@ GtLAgentComposerElement >> initialize [
 
 { #category : 'actions' }
 GtLAgentComposerElement >> launch: anAgentLaunch [
-	"Send needs a prompt; the typed prompt stays when the launch is refused, so it is not lost."
+	"Send needs a prompt; the typed prompt stays when the launch is refused, so it is not lost. After a prompt was sent, my holder hears it (whenSent:): the Chat shows its end, so that it follows the turn the prompt starts, as the ACP chat does after a send."
 
 	| aPrompt anOperation |
 	aPrompt := self prompt trimBoth.
 	aPrompt ifEmpty: [ ^ nil ].
 	anOperation := workSession launch: (anAgentLaunch withPrompt: aPrompt).
-	(anOperation notNil and: [ anOperation isRefused ]) ifFalse: [ editor text: '' ].
+	(anOperation notNil and: [ anOperation isRefused ])
+		ifFalse: [ editor text: ''.
+			whenSent ifNotNil: [ :aBlock | aBlock value ] ].
 	^ anOperation
-
 ]
 
 { #category : 'accessing' }
@@ -167,6 +169,13 @@ GtLAgentComposerElement >> updateChoices [
 				label: aChoice label.
 			reasonLabel text: '' ]
 
+]
+
+{ #category : 'accessing' }
+GtLAgentComposerElement >> whenSent: aBlock [
+	"aBlock runs after a prompt was sent (launch:): the Chat that holds me shows its end with it (GtLWorkSessionChatElement>>#initialize)."
+
+	whenSent := aBlock
 ]
 
 { #category : 'accessing' }

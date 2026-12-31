@@ -27,6 +27,41 @@ Class {
 	#tag : 'Agent'
 }
 
+{ #category : 'examples - prompt' }
+GtLWorkbenchAcpExamples >> aBashCommandInTheSecondOfACancelledPromptIsALocalCommand [
+	"A bash-mode command written in the same second as a prompt the user cancelled in the ACP tab is a local command, and the cancelled prompt stays interrupted: the run noted the cancel by the second of the prompt's turn (GtLAgentRun>>#hasCancelled:), and a local command is a turn of its own, which the agent did not work on (GtLAgentConversation>>#lastAgentTurnIn:), so it is neither interrupted nor the agent's turn."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkSession aRun aViews aChat theTurns |
+	aWorkSession := self acpPromptCancelledInTheTabEndsNoTurn.
+	aRun := aWorkSession agent currentRun.
+	aViews := GtLWorkSessionViewsExamples new.
+	aWorkSession agent currentConversation transcriptFile
+		writeStreamDo: [ :aStream | 
+			aStream setToEnd.
+			{aViews records
+					user: '<bash-input>git status</bash-input>'
+					at: aRun startedAt + 1 second.
+				aViews records
+					user: '<bash-stdout>On branch main</bash-stdout><bash-stderr></bash-stderr>'
+					at: aRun startedAt + 1 second}
+				do: [ :each | 
+					aStream
+						nextPutAll: each;
+						lf ] ].
+	aWorkSession workbench monitor tick.
+	aChat := aWorkSession sessionChat.
+	theTurns := aChat turns.
+	self assert: theTurns size equals: 2.
+	self assert: theTurns last promptLine equals: '! git status'.
+	self assert: (aChat stateOf: theTurns last) kind equals: #localCommand.
+	self assert: (aChat stateOf: theTurns first) kind equals: #interrupted.
+	GtLWorkSessionChatExamples new
+		assertTheChatsOfTheWorkSessionAgree: aWorkSession.
+	^ aWorkSession
+]
+
 { #category : 'examples - continue' }
 GtLWorkbenchAcpExamples >> aContinuePlanShownWhileTheRunLivedIsStaleOnceTheRunEnded [
 	"Continue the conversation, shown while the ACP run lives, prompts that run. When the adapter loses the session outside the workbench, the next probe changes the fact promptableLiveRun, so the shown plan is refused as stale instead of failing at its prompt; a fresh plan starts a new run."
@@ -282,16 +317,17 @@ GtLWorkbenchAcpExamples >> acpContinueReadsTheTranscriptOnce [
 	<gtLRequirement: 'agent-workbench/request-1.7 a continued ACP conversation keeps its transcript and what the monitor read of it: no turn is read twice (seen live: 3 prompts became 6 turns)'>
 	| aWorkSession |
 	aWorkSession := self acpTranscriptReadIntoTheChat.
-	self assert: aWorkSession activity turns size equals: 2.
+	self assert: aWorkSession sessionChat turns size equals: 2.
 	self workSessions
 		writeHookRecord: 'stop'
 		of: aWorkSession
 		data: Dictionary new.
 	aWorkSession workbench monitor tick.
 	self
-		assert: (aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?')) isDone.
+		assert: (aWorkSession launch: (GtLAgentLaunch continueConversationWith: 'And now?'))
+				isDone.
 	aWorkSession workbench monitor tick.
-	self assert: aWorkSession activity turns size equals: 2.
+	self assert: aWorkSession sessionChat turns size equals: 2.
 	^ aWorkSession
 ]
 
@@ -384,8 +420,8 @@ GtLWorkbenchAcpExamples >> acpEndOfTurnKeepsTheAnswerAfterTheSessionEnds [
 		answer: 'All 12 parser examples pass.'
 		at: aWorkSession agent currentRun startedAt + 1 second.
 	aMonitor tick.
-	aTurn := aWorkSession activity turns last.
-	self assert: aWorkSession chat workingTurn == aTurn.
+	aTurn := aWorkSession sessionChat turns last.
+	self assert: aWorkSession workingTurn == aTurn.
 	self assert: aWorkSession lastAnswer isNil.
 	aWorkSession system clock advance: 10 seconds.
 	anAcpImage beWorking: false.
@@ -402,7 +438,8 @@ GtLWorkbenchAcpExamples >> acpEndOfTurnKeepsTheAnswerAfterTheSessionEnds [
 	self
 		assert: aWorkSession lastAnswer text
 		equals: 'All 12 parser examples pass.'.
-	self assert: (aWorkSession chat stateOf: aTurn) textOrNil isNil.
+	self assert: (aWorkSession sessionChat stateOf: aTurn) text isEmptyOrNil.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -696,7 +733,7 @@ GtLWorkbenchAcpExamples >> acpPromptCancelledInTheTabEndsNoTurn [
 						nextPutAll: each;
 						lf ] ].
 	aMonitor tick.
-	aTurn := aWorkSession activity turns last.
+	aTurn := aWorkSession sessionChat turns last.
 	aWorkSession system clock advance: 10 seconds.
 	anAcpImage endAPromptBecause: 'cancelled'.
 	aMonitor
@@ -707,8 +744,9 @@ GtLWorkbenchAcpExamples >> acpPromptCancelledInTheTabEndsNoTurn [
 	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
-		assert: (aWorkSession chat stateOf: aTurn) textOrNil
+		assert: (aWorkSession sessionChat stateOf: aTurn) text
 		equals: 'no answer: the turn was interrupted'.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -737,7 +775,7 @@ GtLWorkbenchAcpExamples >> acpPromptThatStopsForAnotherReasonThanACancelEndsItsT
 						at: aRun startedAt + 2 seconds)
 		toTranscriptOf: aWorkSession.
 	aMonitor tick.
-	aTurn := aWorkSession activity turns last.
+	aTurn := aWorkSession sessionChat turns last.
 	aWorkSession system clock advance: 10 seconds.
 	anAcpImage endAPromptBecause: 'max_tokens'.
 	aMonitor
@@ -751,6 +789,7 @@ GtLWorkbenchAcpExamples >> acpPromptThatStopsForAnotherReasonThanACancelEndsItsT
 		equals: 'the ACP session ended its turn (max_tokens)'.
 	self assert: (aWorkSession agent currentConversation hasEnded: aTurn).
 	self assert: aWorkSession lastAnswer text equals: 'The answer was cut here'.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -1081,7 +1120,7 @@ GtLWorkbenchAcpExamples >> acpTranscriptReadIntoTheChat [
 						nextPutAll: each;
 						lf ] ].
 	aWorkSession workbench monitor tick.
-	self assert: aWorkSession activity turns size equals: 2.
+	self assert: aWorkSession sessionChat turns size equals: 2.
 	self
 		assert: (aWorkSession gtChatFor: GtPhlowEmptyView new) title
 		equals: 'Chat'.
@@ -1127,6 +1166,7 @@ GtLWorkbenchAcpExamples >> acpTurnEndedBetweenProbesKeepsItsAnswer [
 	self
 		assert: (aRun events collect: [ :each | each kind ]) asArray
 		equals: #(#turnEnded).
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -1270,7 +1310,9 @@ GtLWorkbenchAcpExamples >> acpWorkbenchImageRestartedWhileAPromptWorksEndsNoTurn
 	self
 		assert: (aRun events collect: [ :each | each kind ]) asArray
 		equals: #(#turnEnded #prompted #turnEnded).
-	self assert: aWorkSession lastAnswer text equals: 'SECOND DONE'.
+	self assert: (aWorkSession lastAnswer text includesSubstring: 'Looking at it.').
+	self assert: (aWorkSession lastAnswer text endsWith: 'SECOND DONE').
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -1606,7 +1648,7 @@ GtLWorkbenchAcpExamples >> claudeThroughAcpStrictSendsStrictMcpConfig [
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> conversationCopiesItsLastAnswer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.14 a conversation''s Copy the last answer copies the text of its last answer'>
+	<gtLRequirement: 'agent-workbench/request-15.14 a conversation''s Copy the last shownAnswerText copies the text of its last shownAnswerText'>
 	| aWorkSession aConversation |
 	aWorkSession := self acpTurnEndedBetweenProbesKeepsItsAnswer.
 	aConversation := aWorkSession agent currentConversation.

@@ -488,7 +488,7 @@ GtLWorkbenchEnablementExamples >> enableADisabledWorkbenchAfter: aBlock [
 	aWorkbench monitor tick.
 	self assert: aWorkbench monitor errors size equals: theErrors.
 	self assert: aRow status agentState equals: anAgentState.
-	self assert: aRow chat nowText equals: 'running gt-image: examplesInClassesRun'.
+	self assert: aRow nowText equals: 'running gt-image: examplesInClassesRun'.
 	aScripter := BlScripter new
 			extent: 600 @ 60;
 			element: (GtLWorkSessionRowElement new workSession: aRow);

@@ -384,7 +384,7 @@ GtLMcpServerConfiguration >> toolNamesText [
 
 	| aRawName |
 	aRawName := self toolPrefix , '__<tool>'.
-	^ (GtLAgentToolCall displayNameOf: aRawName) asRopedText
+	^ (GtLSessionChatToolCall displayNameOf: aRawName) asRopedText
 		, (('  ' , aRawName) asRopedText
 				foreground: GtLTextStyles hintColor;
 				yourself)

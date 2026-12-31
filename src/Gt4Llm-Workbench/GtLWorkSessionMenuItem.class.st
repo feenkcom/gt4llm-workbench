@@ -1,9 +1,9 @@
 "
-I am one entry of a work session's Lifecycle or Actions menu: one operation kind offered to a person, with why it is refused now when it is.
+I am one entry of a work session's Lifecycle or Actions menu, or a button of its header: one operation kind offered to a person, with why it is refused now when it is.
 
-{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the gate: the lease, a read-only workbench, the state and conditions, the running limit). An allowed one is a submenu with its plan ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}: the operation it would submit, planned and not submitted), and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or a plan that loses work, the way GT previews a refactoring.
+{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. My kind's menu group decides my menu ({{gtMethod:GtLWorkSessionMenuItem>>#isInTheLifecycleMenu}}); a header button is an item of the same kind, made for the header, with the same label as the menu's. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the gate: the lease, a read-only workbench, the state and conditions, the running limit) and no icon. An allowed one is a submenu with its preview, and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or a plan that loses work, the way GT previews a refactoring.
 
-Confirming submits the operation that was shown, not a new one, with the digest of its plan ({{gtMethod:GtLWorkSessionMenuItem>>#confirm:}}), so what runs is what the person saw; a click that runs at once confirms nothing. The work session's Menu items view lists my instances with what each does or why it is refused.
+I keep my plan while it is current ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}: the operation I would submit, planned and not submitted, in the scope of the menu that built me): the plan that decides my label and my click is the one my preview and Help show. Once it was submitted, or my target's epoch or facts moved on, so that the admission would refuse it as stale, I plan again and my click follows the new plan ({{gtMethod:GtLWorkSessionMenuItem>>#isCurrent:}}); a pinned menu and a header button, which outlive the click that built them, never submit an old plan. Confirming submits that plan, not a new one, with the digest of its plan ({{gtMethod:GtLWorkSessionMenuItem>>#confirm:}}), so what runs is what the person saw. A click that runs at once confirms nothing. The work session's Menu items view lists my instances with what each does or why it is refused.
 "
 Class {
 	#name : 'GtLWorkSessionMenuItem',
@@ -11,6 +11,9 @@ Class {
 	#instVars : [
 		'workSession',
 		'kind',
+		'requester',
+		'plan',
+		'planKey',
 		'menuBehaviour'
 	],
 	#category : 'Gt4Llm-Workbench-Operations',
@@ -37,24 +40,43 @@ GtLWorkSessionMenuItem class >> menuGroupNamed: aSymbol [
 
 { #category : 'menu' }
 GtLWorkSessionMenuItem class >> menuGroups [
-	"The groups of the Lifecycle and Actions menus in their order, with the kinds of each: the Lifecycle kinds first, then the Actions menu's. A group without kinds holds only actions of the work session itself (menuGroupNamed:)."
+	"The groups of a work session's two menus in their order, each with the menu it is in: the Lifecycle menu has every start and stop of the image and of the agent, its processes, its installation and its removal; the Actions menu has the rest. A kind names its group (GtLOperationKind>>#menuGroup:), as an action of the work session itself does (menuGroupNamed:); a kind of no group listed here is in the group Other of the Actions menu."
 
-	^ {#Image
-			-> #(#startImage #startWithAGtWindow #stopImage #stopWithoutSaving #killImage #shutdown).
-		#Processes -> #(#interruptImage #suspendRestoredProcesses).
-		#Installation
-			-> #(#refreshImage #updateImage #changeCodePolicy #reallocatePorts #startMcpServer).
-		#Removal -> #(#delete #deleteWithAgentFolder).
-		#Operation -> #().
-		#Agent
-			-> #(#newConversation #continueConversation #startAndContinue #retry #stopAgent #answerAgent #resumeAfterSelfUpdate #refreshConfiguration).
-		#Worlds -> #(#openAGtWindow #closeWorlds).
-		#Problems -> #(#debugStartup #openFolder)}
+	^ {#Start -> #Lifecycle.
+		#Stop -> #Lifecycle.
+		#Processes -> #Lifecycle.
+		#Installation -> #Lifecycle.
+		#Removal -> #Lifecycle.
+		#Inspection -> #Actions.
+		#Operation -> #Actions.
+		#Agent -> #Actions.
+		#Worlds -> #Actions.
+		#Problems -> #Actions}
+]
+
+{ #category : 'menu' }
+GtLWorkSessionMenuItem class >> menuOfGroup: aSymbol [
+	"#Lifecycle or #Actions: the menu the group aSymbol is in (menuGroups); an unknown group is in the Actions menu."
+
+	^ (self menuGroups
+		detect: [ :each | each key = aSymbol ]
+		ifNone: [ #Other -> #Actions ]) value
 ]
 
 { #category : 'constants' }
 GtLWorkSessionMenuItem class >> menuPriorityBase [
 	^ 100
+]
+
+{ #category : 'menu' }
+GtLWorkSessionMenuItem class >> tooltipOfMenu: aSymbol [
+	"The tooltip of the menu aSymbol: the names of its groups, in their order (menuGroups)."
+
+	| theNames |
+	theNames := (self menuGroups select: [ :each | each value = aSymbol ])
+			collect: [ :each | each key asString ].
+	^ aSymbol asString , ': ' , (', ' join: theNames allButLast) , ' and '
+		, theNames last
 ]
 
 { #category : 'converting' }
@@ -76,16 +98,16 @@ GtLWorkSessionMenuItem >> asPhlowAction [
 
 { #category : 'converting' }
 GtLWorkSessionMenuItem >> asPhlowActionRequestedBy: aRequesterName [
-	"An item of a work session menu, performed from the menu's host element (the header, the inspector). A refused kind is a disabled item with a few words why, the only grey words of my items; an allowed one is a submenu with its plan (GtLWorkSessionActionPlanElement), as a menu item has no tooltip. The icon says what a click does (menuBehaviour): play runs at once, playinspect runs and opens a page, none pins the submenu so the user runs the plan from there, as GT's refactorings do (pinning replaces the item's own action), and its label ends with …."
+	"An item of a work session menu, performed from the menu's host element (the header, the inspector). A refused kind is a disabled item with a few words why, the only grey words of my items; an allowed one is a submenu with the preview of its plan (GtLWorkSessionActionPlanElement), as a menu item has no tooltip. The icon says what a click does (menuBehaviour): play runs at once, playinspect runs and opens a page, none pins the submenu so the user runs the plan from there, as GT's refactorings do (pinning replaces the item's own action), and its label ends with …."
 
 	| aPhlowAction |
+	self requestedBy: aRequesterName.
 	self isAllowed ifFalse: [ ^ self asDisabledPhlowAction ].
 	aPhlowAction := self
 			describeMenuItem: (GtPhlowAction noAction dropdown
 					content: [ :anActionElement :aHostElement :aMenu | 
 						GtLWorkSessionActionPlanElement new
 							action: self
-							requester: aRequesterName
 							hostElement: (aHostElement ifNil: [ anActionElement ])
 							menu: aMenu ]).
 	self runsOnClick
@@ -100,12 +122,36 @@ GtLWorkSessionMenuItem >> asPhlowActionRequestedBy: aRequesterName [
 ]
 
 { #category : 'actions' }
+GtLWorkSessionMenuItem >> clickInPinnedMenuFrom: anElement [
+	"A pinned menu has no submenus: a click opens my current plan, with Run, in the next pane when I show my plan first, and otherwise does what my menu item's click does."
+
+	^ GtLOperationRequester
+		value: requester
+		during: [ | aPlan |
+			aPlan := self plan.
+			self menuBehaviour = #showsItsPlan
+				ifTrue: [ anElement phlow spawnObject: aPlan.
+					aPlan ]
+				ifFalse: [ self submitPlan: aPlan from: anElement ] ]
+]
+
+{ #category : 'actions' }
 GtLWorkSessionMenuItem >> confirm: aPlannedOperation [
 	"Submits the operation that was shown, not a new one, with the digest of its plan: the person who pressed Run confirmed it."
 
 	^ workSession submissions
 		submit: aPlannedOperation
 		confirmed: aPlannedOperation plan digest
+]
+
+{ #category : 'private' }
+GtLWorkSessionMenuItem >> currencyKeyOf: aPlan [
+	"What the admission judges a shown plan stale from: its target's epoch and facts generation."
+
+	^ aPlan target
+		ifNotNil: [ :aTarget | 
+			{aTarget knownEpoch.
+				aTarget factsGeneration} ]
 ]
 
 { #category : 'converting' }
@@ -118,6 +164,11 @@ GtLWorkSessionMenuItem >> describeMenuItem: aPhlowAction [
 		priority: self menuPriority;
 		menuItemGroup: self menuItemGroup;
 		yourself
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionMenuItem >> description [
+	^ kind description
 ]
 
 { #category : 'views' }
@@ -134,6 +185,21 @@ GtLWorkSessionMenuItem >> gtPlanFor: aView [
 { #category : 'testing' }
 GtLWorkSessionMenuItem >> isAllowed [
 	^ self refusalReason isNil
+]
+
+{ #category : 'testing' }
+GtLWorkSessionMenuItem >> isCurrent: aPlan [
+	"Still a plan, not submitted (or a plan whose steps could not be built), and planned from the facts my target has now."
+
+	^ (aPlan isPlan
+		or: [ aPlan isRefused
+				and: [ aPlan refusingRuleName = GtLOperationAdmission planRefusalRuleName ] ])
+		and: [ (self currencyKeyOf: aPlan) = planKey ]
+]
+
+{ #category : 'menu' }
+GtLWorkSessionMenuItem >> isInTheLifecycleMenu [
+	^ (self class menuOfGroup: kind menuGroup) = #Lifecycle
 ]
 
 { #category : 'accessing' }
@@ -153,8 +219,9 @@ GtLWorkSessionMenuItem >> label [
 
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> menuBehaviour [
-	"What a click on my menu item does: #runs runs me, #opensAPage runs my kind's own user action and opens its page (the code policy choice), #showsItsPlan pins the submenu with my plan, because my kind asks for it or my plan loses work."
+	"What a click on my menu item does: #runs runs me, #opensAPage runs my kind's own user action and opens its page (the code policy choice), #showsItsPlan pins the submenu with my plan, because my kind asks for it or my plan loses work. It follows my plan: a plan made again decides again."
 
+	plan ifNotNil: [ self plan ].
 	^ menuBehaviour
 		ifNil: [ menuBehaviour := (kind showsItsPlan or: [ self needsConfirmation ])
 					ifTrue: [ #showsItsPlan ]
@@ -178,18 +245,17 @@ GtLWorkSessionMenuItem >> menuIcon [
 
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> menuIconName [
+	"What a click does, as an icon: none on a refused item, which a click does not run."
+
+	self isAllowed ifFalse: [ ^ #empty ].
 	^ {#runs -> #play.
 		#opensAPage -> #playinspect.
 		#showsItsPlan -> #empty} asDictionary at: self menuBehaviour
-
 ]
 
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> menuItemGroup [
-	^ self class
-		menuGroupNamed: (self class menuGroups
-				detect: [ :each | each value includes: kind key ]
-				ifNone: [ #Other -> #() ]) key
+	^ self class menuGroupNamed: (kind menuGroup ifNil: [ #Other ])
 ]
 
 { #category : 'menu' }
@@ -218,24 +284,8 @@ GtLWorkSessionMenuItem >> needsConfirmation [
 	^ self isAllowed and: [ self plan plan needsConfirmation ]
 ]
 
-{ #category : 'actions' }
-GtLWorkSessionMenuItem >> performFrom: anElement requestedBy: aRequesterName [
-	"An operation whose plan is destructive or loses work opens that plan, with Run, in the next pane, as GT shows a refactoring's changes before they are applied; any other runs the kind's own user action, or submits the plan it was decided on."
-
-	^ GtLOperationRequester
-		value: aRequesterName
-		during: [ | aPlan |
-			aPlan := self plan.
-			aPlan plan needsConfirmation
-				ifTrue: [ anElement phlow spawnObject: aPlan.
-					aPlan ]
-				ifFalse: [ self submitPlan: aPlan from: anElement ] ]
-]
-
 { #category : 'planning' }
-GtLWorkSessionMenuItem >> plan [
-	"The operation the action would submit, with its steps planned and not submitted."
-
+GtLWorkSessionMenuItem >> newPlan [
 	| anOperation |
 	anOperation := workSession
 			newOperation: kind key
@@ -249,6 +299,38 @@ GtLWorkSessionMenuItem >> plan [
 						admissionRuleNamed: GtLOperationAdmission planRefusalRuleName)
 				journaled: false ].
 	^ anOperation
+]
+
+{ #category : 'actions' }
+GtLWorkSessionMenuItem >> performFrom: anElement requestedBy: aRequesterName [
+	"An operation whose plan is destructive or loses work opens that plan, with Run, in the next pane, as GT shows a refactoring's changes before they are applied; any other runs the kind's own user action, or submits the plan it was decided on."
+
+	^ GtLOperationRequester
+		value: aRequesterName
+		during: [ | aPlan |
+			self requestedBy: aRequesterName.
+			aPlan := self plan.
+			aPlan plan needsConfirmation
+				ifTrue: [ anElement phlow spawnObject: aPlan.
+					aPlan ]
+				ifFalse: [ self submitPlan: aPlan from: anElement ] ]
+]
+
+{ #category : 'planning' }
+GtLWorkSessionMenuItem >> plan [
+	"The operation I would submit, with its steps planned and not submitted, in the scope of who asks (requestedBy:). I keep it only while it is current, so the plan that decides what a click does is the plan the preview shows, Help explains and Run submits; once it was submitted, or my target's epoch or facts moved on (the admission would refuse it as stale), I plan again and my click follows the new plan."
+
+	(plan notNil and: [ self isCurrent: plan ]) ifFalse: [ self planAgain ].
+	^ plan
+]
+
+{ #category : 'private' }
+GtLWorkSessionMenuItem >> planAgain [
+	menuBehaviour := nil.
+	plan := requester
+			ifNil: [ self newPlan ]
+			ifNotNil: [ GtLOperationRequester value: requester during: [ self newPlan ] ].
+	planKey := self currencyKeyOf: plan
 ]
 
 { #category : 'printing' }
@@ -269,6 +351,18 @@ GtLWorkSessionMenuItem >> refusalReason [
 		ifNotNil: [ :aReason | ^ aReason ].
 	(aWorkbench registry startsImage: kind key) ifFalse: [ ^ nil ].
 	^ aWorkbench imageRunningLimit refusalFor: nil
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionMenuItem >> requestedBy: aRequesterName [
+	"Who asks for my plan (GtLOperationRequester): a menu or the header. Set before my plan is made, so the operation records it."
+
+	requester := aRequesterName
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionMenuItem >> requester [
+	^ requester
 ]
 
 { #category : 'menu' }
@@ -298,6 +392,8 @@ GtLWorkSessionMenuItem >> shortRefusalReason [
 
 { #category : 'private' }
 GtLWorkSessionMenuItem >> submitPlan: aPlan from: anElement [
+	"Submits my plan, or runs my kind's own user action."
+
 	^ kind hasUserAction
 		ifTrue: [ kind performOn: workSession from: anElement ]
 		ifFalse: [ workSession submit: aPlan ]

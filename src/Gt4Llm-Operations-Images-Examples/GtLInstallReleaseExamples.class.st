@@ -41,7 +41,7 @@ GtLInstallReleaseExamples >> aFactThatChangesWhileThePlanIsJudgedMakesItStale [
 		at: 'neededBytes'
 		put: [ isJudging
 				ifTrue: [ isJudging := false.
-					aTarget noteFactsChanged: nil ].
+					aTarget recordChangeOfFact: nil ].
 			1024 * 1024 * 1024 ].
 	anOperation := anEnvironment runner submit: aPlan.
 	self assert: anOperation isRefused.
@@ -218,7 +218,7 @@ GtLInstallReleaseExamples >> aStaleRefusalNamesTheFactThatChanged [
 		at: 'neededBytes'
 		put: [ isJudging
 				ifTrue: [ isJudging := false.
-					aTarget noteFactsChanged: 'neededBytes' ].
+					aTarget recordChangeOfFact: 'neededBytes' ].
 			1024 * 1024 * 1024 ].
 	anOperation := anEnvironment runner submit: aPlan.
 	self

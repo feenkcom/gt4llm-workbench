@@ -171,11 +171,11 @@ GtLWorkbenchPlanExamples >> planOf: aKey in: aWorkSession [
 { #category : 'examples' }
 GtLWorkbenchPlanExamples >> planViewNumberColumnFitsTwoDigits [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-25 a plan of ten steps or more shows its step numbers whole in the Plan view; at width 30 the numbers 10 to 17 were cut to one digit and a bracket'>
+	<gtLRequirement: 'agent-workbench/rule-25 a plan of ten steps or more shows its step numbers whole in the Plan details view; at width 30 the numbers 10 to 17 were cut to one digit and a bracket'>
 	| aPlan aColumn |
 	aPlan := GtLWorkbenchExamples new request preview.
 	self assert: aPlan steps size >= 10.
-	aColumn := (aPlan gtPlanFor: GtPhlowView empty) columns first.
+	aColumn := (aPlan gtPlanDetailsFor: GtPhlowView empty) columns first.
 	self assert: aColumn title asString equals: '#'.
 	self assert: aColumn cellWidth width >= 40.
 	^ aPlan

@@ -41,7 +41,7 @@ GtLWorkbenchMcpToolsExamples >> call: aTool with: aDictionary [
 { #category : 'examples - delete' }
 GtLWorkbenchMcpToolsExamples >> deletePlanShowsTheWholeIntentOfEachStep [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-14 the Plan view has one row per step with its whole intent; a step''s Intent view shows a long intent, such as the list of work a Delete loses, one part per line, so the list is never cut'>
+	<gtLRequirement: 'agent-workbench/rule-14 the Plan view, the first an inspector shows, has one row per step with its whole intent; a step''s Intent view shows a long intent, such as the list of work a Delete loses, one part per line, so the list is never cut'>
 	| aWorkSession aPlan aStep theLines aScripter aList theTexts |
 	aWorkSession := GtLWorkbenchLifecycleExamples new
 			stoppedWorkSessionWithOwnChanges.
@@ -62,11 +62,11 @@ GtLWorkbenchMcpToolsExamples >> deletePlanShowsTheWholeIntentOfEachStep [
 	aScripter := GtLWorkbenchScripterExamples new
 			scripterOn: (GtInspectorTool forObject: aPlan)
 			model: aWorkSession workbench.
-	aList := (aScripter element query // BrColumnedList) anyOne.
-	self assert: aList viewModel itemCount equals: aPlan steps size.
-	theTexts := (aList query // BlTextElement) all
+	aList := (aScripter element query // GtLPlanStepsElement) anyOne.
+	self assert: aList children size equals: aPlan steps size.
+	theTexts := (aList query // BrEditor) all
 			collect: [ :each | each text asString ].
-	self assert: (theTexts includes: aStep intent).
+	self assert: (theTexts anySatisfy: [ :each | each endsWith: aStep intent ]).
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aStep
 ]
@@ -595,6 +595,71 @@ GtLWorkbenchMcpToolsExamples >> mcpShutdownRefusesAPlanThatLosesWorkAndNamesIt [
 		assert: (aWorkSession system host processes processesOfKind: #image) size
 		equals: 1.
 	^ aCall
+]
+
+{ #category : 'examples' }
+GtLWorkbenchMcpToolsExamples >> operationToolDescriptionsNameOnlyToolsAndStatesThatExist [
+	"A description is read by the calling agent: every name in it (a word in camel case) is one of the workbench's tools or a state of a work session, and no label of a menu item is in it, since no tool has one."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/client-13.1 the description of an MCP tool that runs an operation kind names only tools and states that exist, and no label of a menu item'>
+	| aWorkbench theTools theKnownNames theLabels theNames |
+	aWorkbench := GtLWorkbenchScriptingExamples new workbench.
+	theTools := self operationToolsOf: aWorkbench.
+	theKnownNames := ((GtLWorkbenchMcpTool allFor: aWorkbench)
+			collect: [ :each | each name ]) asSet.
+	theKnownNames
+		addAll: (GtLWorkSessionState keys collect: [ :each | each asString ]).
+	theLabels := aWorkbench registry kinds collect: [ :each | each label ].
+	theNames := theTools
+			collect: [ :aTool | 
+				| theUnknown |
+				theUnknown := (aTool description allRegexMatches: '[a-z]+[A-Z][A-Za-z]*')
+						reject: [ :each | theKnownNames includes: each ].
+				self
+					assert: theUnknown isEmpty
+					description: [ aTool name , ' names ' , theUnknown printString ].
+				self
+					assert: (theLabels select: [ :each | aTool description includesSubstring: each ])
+							isEmpty
+					description: [ aTool name , ' says a menu label' ].
+				aTool name
+					-> (aTool description allRegexMatches: '[a-z]+[A-Z][A-Za-z]*') asArray ].
+	self
+		assert: (theNames detect: [ :each | each key = 'stopImage' ]) value
+		equals: #('imageDownAgentAlive' 'shutdownWorkSessions').
+	^ theNames
+]
+
+{ #category : 'support' }
+GtLWorkbenchMcpToolsExamples >> operationToolsOf: aWorkbench [
+	^ (GtLWorkbenchMcpTool allFor: aWorkbench)
+		select: [ :each | each isKindOf: GtLWorkSessionOperationTool ]
+]
+
+{ #category : 'examples' }
+GtLWorkbenchMcpToolsExamples >> operationToolsSayWhatTheirKindDoesAsTheMenusDo [
+	"An MCP operation tool's description starts with the first sentence of its kind's description, which the menus and their previews start with too, then says what the tool does further and answers. The kind's other sentences speak to a person at a menu and are not in it."
+
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/client-13.1 agent-workbench/rule-4 the description of an MCP tool that runs an operation kind starts with the first sentence of the kind''s description, as the menus show it, then says what the tool answers; the sentences written for a person at a menu are not in it'>
+	| aWorkbench theTools |
+	aWorkbench := GtLWorkbenchScriptingExamples new workbench.
+	theTools := self operationToolsOf: aWorkbench.
+	theTools
+		do: [ :aTool | 
+			| aKind |
+			aKind := aWorkbench registry kindAt: aTool kindKey.
+			self assert: (aTool description beginsWith: aKind leadSentence , ' ').
+			self assert: aTool description size > (aKind leadSentence size + 20).
+			aKind sentences allButFirst
+				do: [ :aSentence | self assert: (aTool description includesSubstring: aSentence) not ] ].
+	self
+		assert: (theTools collect: [ :each | each kindKey ])
+		equals: #(#stopAgent #startImage #updateImage #stopImage #delete).
+	^ theTools
 ]
 
 { #category : 'examples' }

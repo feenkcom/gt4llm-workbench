@@ -45,7 +45,1044 @@
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.093887+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.093887+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "TnCp+hbsQLqrwEOM6He0eA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "A request chooses the agent (Claude Code, Codex or none) and where it runs (Terminal or ACP), as two choices. The agent kind ({{gtClass:GtLAgentKind}}) is a strategy: it writes the agent folder's configuration, builds the command lines, says how a conversation gets its id, finds and reads the transcripts, trusts a folder, and gives the New session form its sections. The two built-in agents are coding agents ({{gtClass:GtLCodingAgentKind}}): each holds its own **settings** (a {{gtClass:GtLAgentSettings}}) and its **setup**: for Claude Code how it runs (its Claude folder and the Claude settings the workbench writes for the session), for Codex its sign-in type. They share only the model, a summary, the command-line arguments, the ACP entries and whether the run acts without asking; everything else is the agent's own."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.095356+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.095356+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "RnN9SpQWTXK5fEFni9SwNA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**What a workbench offers.** Each agent has a workbench setting with the setup choices the workbench offers, in order. `claudeSetupTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings types, the Claude settings the workbench can write for a session; by default `none` (None) alone, so the New session form shows only the Claude folder. `codexSetupTypes` lists Codex's sign-in types, by default `plain, codexHome`. The first one is the choice of a new request. The form and the Settings view show only offered choices, so a plain GT user never sees Bedrock. Listing `bedrock` offers it; listing only `bedrock` makes a Bedrock-only workbench, without Log in. `settings.json` keeps the same names. A work session or a script that uses a choice no longer offered keeps it, shown as *not offered by this workbench*."
+						},
+						{
+							"__type" : "pharoSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "RWqPzFp7TQuQJANUKY996A=="
+							},
+							"code" : "GtLWorkbenchSettings all collect: [ :each | each key ]."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.174774+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.998363+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "7hETAm0QTSKu8qbfBFehVw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "{{gtClass:GtLClaudeCodeAgentKind}} (executable `claude`)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.99868+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.99868+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "vPhapl/4SvqyUsrsns3xTA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Its files are `CLAUDE.md`, `.claude/` and `.mcp.json`; its transcripts are in the Claude folder."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.999798+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:53.999798+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "qeMTVGdCTZSwKZ+ZAi6mLw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Settings** ({{gtClass:GtLClaudeCodeSettings}}): model, context size (model default, 1M or 200K), effort, ultracode, permission mode ({{gtClass:GtLClaudePermissionMode}}) and language (English by default). For Terminal they become `--model`, `--effort`, `--permission-mode` and `--settings '{…}'`; for ACP, request entries and configuration options. A setting at its default is not passed, except language and permission mode, which are explicit unless left to the agent folder."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.033638+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.033638+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "O4IPYmX1R/ql7ENLWqZkTw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **How Claude Code runs** ({{gtClass:GtLClaudeSetup}}), two things:\n  - **the Claude folder** it runs with (`CLAUDE_CONFIG_DIR`): its login, user settings, skills and transcripts, and the conversations a new work session can continue. By default Claude's own, `~/.claude` of the agent home, which the workbench stores as no folder and sets no `CLAUDE_CONFIG_DIR` for (Claude Code then keeps its `.claude.json` in the home); otherwise the folder the request types (`~` is the HOME of the agent: the agent home, or the HOME its profile sets), else a profile's `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`. That folder's settings and the agent folder's own decide the provider: a `~/.claude-bedrock` with Bedrock in its `settings.json` runs Bedrock with nothing written by the workbench. {{gtMethod:GtLClaudeCodeAgentKind>>#claudeFolderFor:in:}} answers the folder a request will use, and `claudeFolderText` names it as `~/…` (a relative one as typed, which Create refuses). A chosen folder without its `.claude.json` gives a note: \"the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code stops at its first-run onboarding\". While the editor is empty or holds Claude's default and the agent's environment chooses another folder, a note under it names that folder ({{gtMethod:GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:}}): a profile's `CLAUDE_CONFIG_DIR` wins over a typed `~/.claude`, and the note says so, \"~/.claude is Claude's default, but this profile sets CLAUDE_CONFIG_DIR=~/.claude-own, which Claude Code uses: type another folder, or use a profile without it\". Log in… ({{gtClass:GtLClaudeLogin}}, from {{gtMethod:GtLWorkSessionRequest>>#claudeLogin}}) opens a terminal running Claude Code on the folder, with the work session's HOME, where the user types `/login` once; the form offers it for None only, and a request without Claude Code has none. The workbench agent has the same login in the workbench's actions menu (see the workbench agent below);\n  - **the Claude settings written for this session**, one choice, the setup's class:\n    - None ({{gtClass:GtLNoSettingsClaudeSetup}}, `none`, the default, also its record type): writes no key, sets no variable but the Claude folder's and removes none, so variables the agent inherits (such as `CLAUDE_CODE_USE_BEDROCK` from a shell profile) still reach it; it offers Log in…;\n    - Bedrock ({{gtClass:GtLBedrockClaudeSetup}}, `bedrock`), when offered: writes `CLAUDE_CODE_USE_BEDROCK`, the AWS profile and region, the model id per family and the auth refresh command into the agent folder's `.claude/settings.local.json`. Missing values come from the workbench's Bedrock settings, then `~/.aws/config` of the agent home ({{gtClass:GtLAwsConfiguration}}), then the model ids of the region, never from the Claude folder's settings; the region check still counts a region those settings give. Since the agent folder's `settings.local.json` comes first, Bedrock chosen on a Claude folder that has Bedrock settings of its own replaces their profile, region and model ids: such a folder runs with None. {{gtClass:GtLAbstractBedrockClaudeSetup}} is the root for a client's own Bedrock variant, and a client's own choice (such as a gateway) is one more subclass of {{gtClass:GtLClaudeSetup}}.\n  \n  A work session's Overview row How Claude Code runs opens its Setup view ({{gtClass:GtLResolvedClaudeSetup}}), how it runs: the Claude settings type (None, Bedrock), the Claude folder and which HOME `~` is (\"~/.claude (Claude's default; ~ is /home)\", \"~/.claude-own (the profile's; ~ is /home)\"), the trust file, the settings written, and the variables set, inherited and removed (\"none\" when none is set; all of the agent's environment but the removed ones is inherited)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.034371+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.034371+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "FjnWcpgqRXGUIyRl9rXing=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Command lines.** Terminal: `claude` with `--session-id <id>` (the id given in advance) and the run's MCP file; Continue uses `--resume <id>`. Through ACP: the adapter `claude-agent-acp`, client {{gtClass:GtLACPClaudeCodeClient}}."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.034687+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.034687+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "WAUc+dViRReUki3gkRb+Bg=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **An MCP delivery** (next section), the agent colour (`/color`), and the workbench agent: only Claude Code has them."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.682504+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.135279+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "vRab1pYjRgG8ilBkGOp7JQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Claude Code"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.215485+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.0551+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "/gdNO6WMR6SvKwffraD9Pw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "{{gtClass:GtLCodexAgentKind}} (executable `codex`)."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.05545+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.05545+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "y7YiBA1nRWaIC3ElyqMpeA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "Its files are `AGENTS.md`, `.agents/skills/` and `.codex/`; its conversations (rollouts) are in the Codex home."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.056773+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.056773+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "3TLAJRO/RaujFUKZfhpG7w=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Settings** ({{gtClass:GtLCodexSettings}}): the model (any model Codex knows; the form suggests those of the Codex home's `models_cache.json`), the reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, or Codex's default), the approvals (`on-request`, \"Asks first\", the default; or `never`, \"Never asks\"), the sandbox (`read-only`, `workspace-write`, the default; `danger-full-access`) and web search."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.058963+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.058963+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "uw8dx3VRRd2OqjAaoayAIw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Sign-in types** ({{gtClass:GtLCodexSetup}}), each naming the **Codex home** (`CODEX_HOME`, by default the account's `~/.codex`, where the user is logged in already):\n  - Codex login ({{gtClass:GtLPlainCodexSetup}}, `plain`): the home's own login; Log in runs `codex login` there once ({{gtClass:GtLCodexLogin}}), and a note says when the home has no `auth.json` yet;\n  - Model from the Codex home ({{gtClass:GtLCodexHomeConfigSetup}}, `codexHome`): the model, effort and provider of the home's `config.toml`; the workbench passes no model.\n  \n  Codex has no Bedrock type."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.05954+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.05954+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "znTDSKRkQTmZK9juOGuaSA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Command lines** (Terminal): `codex -C <agent folder> [-m <model>] -a <approvals> -s <sandbox> [-c model_reasoning_effort=\"<effort>\"] [--search] -- \"<prompt>\"`, with `CODEX_HOME` set. Continue: `codex resume <id> -C <agent folder> …`. The approvals and sandbox are always passed, so a run does not depend on the home's `config.toml`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.061366+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.061366+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "mNJCncLwTtWlxvzz39VkZw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721, the default release tag, have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.061792+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.061792+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "HOWnEoDQQW2aqJw8e/j0Gw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Identity and state.** Codex takes no id at launch. Through ACP the id is the adapter's session id. In Terminal the monitor finds the run's rollout in `$CODEX_HOME/sessions/YYYY/MM/DD/` (the oldest session started in the agent folder since the launch that no other conversation has) and takes its id; the state follows the rollout: a task started and not completed is working, else the agent waits for you. This is a few seconds late, and permission prompts are not seen in Terminal."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.062346+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.062346+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "46BNb0fwTLa5ab+K32ftHQ=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Hooks, when chosen.** The setting `codexWritesHooks` (off by default) makes new Codex runs in Terminal write the workbench's hooks into `.codex/hooks.json`, for immediate states and permission prompts. Codex stops at the first start until the user reviews them in `/hooks`; the hook command is the same text in every folder, so it is reviewed once. `codexBypassesHookTrust` adds `--dangerously-bypass-hook-trust`, which skips the review of every hook of that run. A work session records the choice when it is created."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.062484+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.062484+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "qxmu9w7qRtq+MKZ3piXsRA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- **Not for Codex:** the workbench agent, the agent colour, subagents and Bedrock."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.701739+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.195461+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "h2OkYtmjRUKk7FSlNiSpEg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## Codex"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.22125+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.22125+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "cHJQ/RK6S0C2dMT7f9awaw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "The agent's environment ({{gtClass:GtLAgentEnvironmentVariables}}) is resolved at each launch. Values go into a private file ({{gtClass:GtLAgentEnvironmentFile}}, mode 0600 in a 0700 folder) that the wrapper reads and deletes before the agent starts, so no value is written into a wrapper, a trace or a journal. The agent's HOME comes from the account, never from the workbench image's `$HOME`."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.226585+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.067651+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "k0qOUGBvQG60S4N4fbIRuw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "**Run modes** ({{gtClass:GtLAgentRunMode}}), the run mode of the form:"
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.068495+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.068495+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "zvl7LCbyQJeRmEvAPG4Dig=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- {{gtClass:GtLTerminalRunMode}} (`#terminal`): trusts the agent folder, opens a terminal ({{gtClass:GtLMacTerminalApplication}} on macOS; on Linux the profile names one) with a wrapper script in the host's shell dialect ({{gtClass:GtLAgentWrapperScript}}), and waits for the agent's pid file."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069238+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069238+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "Oqy5jUsvST6L9p4TQfp7EA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- {{gtClass:GtLAcpRunMode}} (`#acp`): installs the agent's ACP adapter once per pinned version under `downloads/acp/`, then drives {{gtClass:GtLAcpSessionDriver}} in the agent image through the channel, which opens a chat tab with the client the request names. Continue is a new run, allowed while the agent waits: a Claude Code conversation is loaded by id, a Codex conversation is resumed by id (`session/resume`) when the agent image's gt4llm can resume, and an adapter that cannot resume then fails the start with the reason; an agent image whose gt4llm cannot resume loads it (`session/load`), and the launch says so."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069386+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069386+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "M0TXy2I0QSWXxLU2+/cB2g=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- {{gtClass:GtLDetachedRunMode}}: the wrapper as a detached background process with no terminal."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069583+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T06:26:54.069583+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "wZSEDVJbTQKxJEH0gKaHtA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "- {{gtClass:GtLNoAgentRunMode}}: no agent. Every agent call answers *this work session has no agent*."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [ ]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.226735+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2026-12-30T04:53:24.226735+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "W6tm9eAuShaYF+htaWKURw=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "`sendPrompt:` is refused while a Terminal run is alive, also when it waits for you in its terminal: stop the agent first, then send. An agent through ACP that waits for you is continued directly."
+									}
+								]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-13T23:51:17.705451+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.220746+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "iEZTrH2PRNy/Jq8VDR9H/Q=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "## The agent's environment and run modes"
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -66,7 +1103,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-23T10:07:37.464906+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.092071+02:00"
 					}
 				},
 				"uid" : {
@@ -76,158 +1113,421 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The agents: Claude Code and Codex\n\nA request chooses the agent (Claude Code, Codex or none) and where it runs (Terminal or ACP), as two choices. The agent kind ({{gtClass:GtLAgentKind}}) is a strategy: it writes the agent folder's configuration, builds the command lines, says how a conversation gets its id, finds and reads the transcripts, trusts a folder, and gives the New session form its sections. The two built-in agents are coding agents ({{gtClass:GtLCodingAgentKind}}): each holds its own **settings** (a {{gtClass:GtLAgentSettings}}) and its **setup**: for Claude Code how it runs (its Claude folder and the Claude settings the workbench writes for the session), for Codex its sign-in type. They share only the model, a summary, the command-line arguments, the ACP entries and whether the run acts without asking; everything else is the agent's own.\n\n**What a workbench offers.** Each agent has a workbench setting with the setup choices the workbench offers, in order. `claudeSetupTypes` (\"Claude Code: Claude settings types offered\") lists the Claude settings types, the Claude settings the workbench can write for a session; by default `none` (None) alone, so the New session form shows only the Claude folder. `codexSetupTypes` lists Codex's sign-in types, by default `plain, codexHome`. The first one is the choice of a new request. The form and the Settings view show only offered choices, so a plain GT user never sees Bedrock. Listing `bedrock` offers it; listing only `bedrock` makes a Bedrock-only workbench, without Log in. `settings.json` keeps the same names. A work session or a script that uses a choice no longer offered keeps it, shown as *not offered by this workbench*."
-			},
-			{
-				"__type" : "pharoSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.671619+01:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "RWqPzFp7TQuQJANUKY996A=="
-				},
-				"code" : "GtLWorkbenchSettings all collect: [ :each | each key ]."
+				"string" : "# The agents: Claude Code and Codex"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.682504+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-23T10:07:37.512719+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "vRab1pYjRgG8ilBkGOp7JQ=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Claude Code\n\n{{gtClass:GtLClaudeCodeAgentKind}} (executable `claude`). Its files are `CLAUDE.md`, `.claude/` and `.mcp.json`; its transcripts are in the Claude folder.\n- **Settings** ({{gtClass:GtLClaudeCodeSettings}}): model, context size (model default, 1M or 200K), effort, ultracode, permission mode ({{gtClass:GtLClaudePermissionMode}}) and language (English by default). For Terminal they become `--model`, `--effort`, `--permission-mode` and `--settings '{…}'`; for ACP, request entries and configuration options. A setting at its default is not passed, except language and permission mode, which are explicit unless left to the agent folder.\n- **How Claude Code runs** ({{gtClass:GtLClaudeSetup}}), two things:\n  - **the Claude folder** it runs with (`CLAUDE_CONFIG_DIR`): its login, user settings, skills and transcripts, and the conversations a new work session can continue. By default Claude's own, `~/.claude` of the agent home, which the workbench stores as no folder and sets no `CLAUDE_CONFIG_DIR` for (Claude Code then keeps its `.claude.json` in the home); otherwise the folder the request types (`~` is the HOME of the agent: the agent home, or the HOME its profile sets), else a profile's `CLAUDE_CONFIG_DIR`, else the workbench setting `claudeFolder`. That folder's settings and the agent folder's own decide the provider: a `~/.claude-bedrock` with Bedrock in its `settings.json` runs Bedrock with nothing written by the workbench. {{gtMethod:GtLClaudeCodeAgentKind>>#claudeFolderFor:in:}} answers the folder a request will use, and `claudeFolderText` names it as `~/…` (a relative one as typed, which Create refuses). A chosen folder without its `.claude.json` gives a note: \"the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code stops at its first-run onboarding\". While the editor is empty or holds Claude's default and the agent's environment chooses another folder, a note under it names that folder ({{gtMethod:GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:}}): a profile's `CLAUDE_CONFIG_DIR` wins over a typed `~/.claude`, and the note says so, \"~/.claude is Claude's default, but this profile sets CLAUDE_CONFIG_DIR=~/.claude-own, which Claude Code uses: type another folder, or use a profile without it\". Log in… ({{gtClass:GtLClaudeLogin}}, from {{gtMethod:GtLWorkSessionRequest>>#claudeLogin}}) opens a terminal running Claude Code on the folder, with the work session's HOME, where the user types `/login` once; the form offers it for None only, and a request without Claude Code has none. The workbench agent has the same login in the workbench's actions menu (see the workbench agent below);\n  - **the Claude settings written for this session**, one choice, the setup's class:\n    - None ({{gtClass:GtLNoSettingsClaudeSetup}}, `none`, the default, also its record type): writes no key, sets no variable but the Claude folder's and removes none, so variables the agent inherits (such as `CLAUDE_CODE_USE_BEDROCK` from a shell profile) still reach it; it offers Log in…;\n    - Bedrock ({{gtClass:GtLBedrockClaudeSetup}}, `bedrock`), when offered: writes `CLAUDE_CODE_USE_BEDROCK`, the AWS profile and region, the model id per family and the auth refresh command into the agent folder's `.claude/settings.local.json`. Missing values come from the workbench's Bedrock settings, then `~/.aws/config` of the agent home ({{gtClass:GtLAwsConfiguration}}), then the model ids of the region, never from the Claude folder's settings; the region check still counts a region those settings give. Since the agent folder's `settings.local.json` comes first, Bedrock chosen on a Claude folder that has Bedrock settings of its own replaces their profile, region and model ids: such a folder runs with None. {{gtClass:GtLAbstractBedrockClaudeSetup}} is the root for a client's own Bedrock variant, and a client's own choice (such as a gateway) is one more subclass of {{gtClass:GtLClaudeSetup}}.\n  \n  A work session's Overview row How Claude Code runs opens its Setup view ({{gtClass:GtLResolvedClaudeSetup}}), how it runs: the Claude settings type (None, Bedrock), the Claude folder and which HOME `~` is (\"~/.claude (Claude's default; ~ is /home)\", \"~/.claude-own (the profile's; ~ is /home)\"), the trust file, the settings written, and the variables set, inherited and removed (\"none\" when none is set; all of the agent's environment but the removed ones is inherited).\n- **Command lines.** Terminal: `claude` with `--session-id <id>` (the id given in advance) and the run's MCP file; Continue uses `--resume <id>`. Through ACP: the adapter `claude-agent-acp`, client {{gtClass:GtLACPClaudeCodeClient}}.\n- **An MCP delivery** (next section), the agent colour (`/color`), and the workbench agent: only Claude Code has them."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.701739+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.482183+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "h2OkYtmjRUKk7FSlNiSpEg=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## Codex\n\n{{gtClass:GtLCodexAgentKind}} (executable `codex`). Its files are `AGENTS.md`, `.agents/skills/` and `.codex/`; its conversations (rollouts) are in the Codex home.\n- **Settings** ({{gtClass:GtLCodexSettings}}): the model (any model Codex knows; the form suggests those of the Codex home's `models_cache.json`), the reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, or Codex's default), the approvals (`on-request`, \"Asks first\", the default; or `never`, \"Never asks\"), the sandbox (`read-only`, `workspace-write`, the default; `danger-full-access`) and web search.\n- **Sign-in types** ({{gtClass:GtLCodexSetup}}), each naming the **Codex home** (`CODEX_HOME`, by default the account's `~/.codex`, where the user is logged in already):\n  - Codex login ({{gtClass:GtLPlainCodexSetup}}, `plain`): the home's own login; Log in runs `codex login` there once ({{gtClass:GtLCodexLogin}}), and a note says when the home has no `auth.json` yet;\n  - Model from the Codex home ({{gtClass:GtLCodexHomeConfigSetup}}, `codexHome`): the model, effort and provider of the home's `config.toml`; the workbench passes no model.\n  \n  Codex has no Bedrock type.\n- **Command lines** (Terminal): `codex -C <agent folder> [-m <model>] -a <approvals> -s <sandbox> [-c model_reasoning_effort=\"<effort>\"] [--search] -- \"<prompt>\"`, with `CODEX_HOME` set. Continue: `codex resume <id> -C <agent folder> …`. The approvals and sandbox are always passed, so a run does not depend on the home's `config.toml`.\n- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721, the default release tag, have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts.\n- **Identity and state.** Codex takes no id at launch. Through ACP the id is the adapter's session id. In Terminal the monitor finds the run's rollout in `$CODEX_HOME/sessions/YYYY/MM/DD/` (the oldest session started in the agent folder since the launch that no other conversation has) and takes its id; the state follows the rollout: a task started and not completed is working, else the agent waits for you. This is a few seconds late, and permission prompts are not seen in Terminal.\n- **Hooks, when chosen.** The setting `codexWritesHooks` (off by default) makes new Codex runs in Terminal write the workbench's hooks into `.codex/hooks.json`, for immediate states and permission prompts. Codex stops at the first start until the user reviews them in `/hooks`; the hook command is the same text in every folder, so it is reviewed once. `codexBypassesHookTrust` adds `--dangerously-bypass-hook-trust`, which skips the review of every hook of that run. A work session records the choice when it is created.\n- **Not for Codex:** the workbench agent, the agent colour, subagents and Bedrock."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
-				},
-				"createEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"createTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-13T23:51:17.705451+01:00"
-					}
-				},
-				"editEmail" : {
-					"__type" : "email",
-					"emailString" : "<unknown>"
-				},
-				"editTime" : {
-					"__type" : "time",
-					"time" : {
-						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-21T05:02:24.082013+02:00"
-					}
-				},
-				"uid" : {
-					"__type" : "uid",
-					"uidString" : "iEZTrH2PRNy/Jq8VDR9H/Q=="
-				},
-				"paragraphStyle" : {
-					"__type" : "textStyle"
-				},
-				"string" : "## The agent's environment and run modes\n\nThe agent's environment ({{gtClass:GtLAgentEnvironmentVariables}}) is resolved at each launch. Values go into a private file ({{gtClass:GtLAgentEnvironmentFile}}, mode 0600 in a 0700 folder) that the wrapper reads and deletes before the agent starts, so no value is written into a wrapper, a trace or a journal. The agent's HOME comes from the account, never from the workbench image's `$HOME`.\n\n**Run modes** ({{gtClass:GtLAgentRunMode}}), the run mode of the form:\n- {{gtClass:GtLTerminalRunMode}} (`#terminal`): trusts the agent folder, opens a terminal ({{gtClass:GtLMacTerminalApplication}} on macOS; on Linux the profile names one) with a wrapper script in the host's shell dialect ({{gtClass:GtLAgentWrapperScript}}), and waits for the agent's pid file.\n- {{gtClass:GtLAcpRunMode}} (`#acp`): installs the agent's ACP adapter once per pinned version under `downloads/acp/`, then drives {{gtClass:GtLAcpSessionDriver}} in the agent image through the channel, which opens a chat tab with the client the request names. Continue is a new run, allowed while the agent waits: a Claude Code conversation is loaded by id, a Codex conversation is resumed by id (`session/resume`) when the agent image's gt4llm can resume, and an adapter that cannot resume then fails the start with the reason; an agent image whose gt4llm cannot resume loads it (`session/load`), and the launch says so.\n- {{gtClass:GtLDetachedRunMode}}: the wrapper as a detached background process with no terminal.\n- {{gtClass:GtLNoAgentRunMode}}: no agent. Every agent call answers *this work session has no agent*.\n\n`sendPrompt:` is refused while a Terminal run is alive, also when it waits for you in its terminal: stop the agent first, then send. An agent through ACP that waits for you is continued directly."
-			},
-			{
-				"__type" : "textSnippet",
-				"children" : {
-					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.237449+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.237449+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "dg3coLejSBSObRnsfYRy5w=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLMcpServerConfiguration}} is one MCP server of a run:\n- {{gtClass:GtLAgentImageMcpServer}}: the agent image's own MCP service, one per service, never stored;\n- {{gtClass:GtLHttpMcpServer}}: a URL with headers, which hold `${NAME}` references to the agent environment, never secret values;\n- {{gtClass:GtLStdioMcpServer}}: a command."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.237588+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.237588+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "5A0XFlhSQo2v/5bD912V+w=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Known servers are class-side `default` methods with `<gtLWorkbenchKnownMcpServer: n>`; the form offers them."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.239659+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.072844+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "ufjpa2T0Qrub3/TY8cvPUw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLMcpDelivery}} says how a run's servers reach Claude Code:"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.073304+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.073304+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Uj7PsBAmR0+5PUKZdsN7yA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLStrictRunMcpDelivery}} (the default): Terminal passes the run's own file with `--mcp-config` and `--strict-mcp-config`, so Claude sees only the run's servers; ACP passes the run's servers in its request and asks claude-agent-acp for `strictMcpConfig` in its Claude Code options. An agent image whose gt4llm cannot pass these options runs not strict, and the start step says so."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.07347+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.07347+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Sr5BKJUDSv287mtkTEYvnw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLRunMcpDelivery}}: the run's file without strict, so the folder's and the user's servers load too; a run server wins over a folder server of the same name. Through ACP the adapter also loads them."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.073726+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.073726+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "cp8NkHqYQ6y3KfPhCdOSVQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLFolderMcpDelivery}}: the agent image writes its own MCP server into the agent folder's `.mcp.json` at every start, and the run's other servers are written there before each launch. A launch never writes the image's server: a folder without it is the work session's Agent configuration problem."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.243588+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.077894+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "/L98MQxVRFuYJVs4X3V02A=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Codex has two ways."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.078203+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.078203+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "67hcM6n8S1ChSZ5c197AOA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "In both, in Terminal the run's servers are tables `[mcp_servers.<name>]` of the agent folder's `.codex/config.toml`, written before each launch (headers and stdio variables by name only), and through ACP they go in the ACP request:"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.079129+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.079129+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "LZAbDeRyTzigHU6FLnIssg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}} (the default, `#codexRunOnly`): only the run's servers. Before each launch the step *Read the agent's own MCP servers* lists Codex's own (`codex mcp list --json`, else its configuration files) and the launch turns them off for the run: `-c 'mcp_servers={…}'` in Terminal, also on the resume line, `CODEX_CONFIG` through ACP. A server of its own named like one of the work session's is refused, with the remedies; the check runs once the image runs (a server name may hold the image's port), so the agent image keeps running and a New conversation starts once it is fixed."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.079333+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.079333+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "6J4VVhX0RA+B1P0wkD+ECA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLCodexMcpDelivery}} (`#codexConfig`): the run's servers and the Codex configuration's."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.244174+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.244174+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "6Wh+6Ch1T9Sv1EeAbQX5vw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Only names, transports, places and sources of the agent's own servers are kept, never their secret values. The MCP servers view of a work session lists the servers the agent gets, its own included, with what each is for the run, and a tool call of a server its run did not give is flagged ({{gtMethod:GtLWorkSession>>#isOfAnOutsideServer:}}). When the run never asks (approvals `never`), each of these servers gets `default_tools_approval_mode = \"approve\"`, because Codex asks for MCP tools even then and would refuse the call."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -248,7 +1548,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-23T10:07:37.619374+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.236579+02:00"
 					}
 				},
 				"uid" : {
@@ -258,13 +1558,495 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# MCP servers and their delivery\n\n{{gtClass:GtLMcpServerConfiguration}} is one MCP server of a run:\n- {{gtClass:GtLAgentImageMcpServer}}: the agent image's own MCP service, one per service, never stored;\n- {{gtClass:GtLHttpMcpServer}}: a URL with headers, which hold `${NAME}` references to the agent environment, never secret values;\n- {{gtClass:GtLStdioMcpServer}}: a command.\n\nKnown servers are class-side `default` methods with `<gtLWorkbenchKnownMcpServer: n>`; the form offers them.\n\n{{gtClass:GtLMcpDelivery}} says how a run's servers reach Claude Code:\n- {{gtClass:GtLStrictRunMcpDelivery}} (the default): Terminal passes the run's own file with `--mcp-config` and `--strict-mcp-config`, so Claude sees only the run's servers; ACP passes the run's servers in its request and asks claude-agent-acp for `strictMcpConfig` in its Claude Code options. An agent image whose gt4llm cannot pass these options runs not strict, and the start step says so.\n- {{gtClass:GtLRunMcpDelivery}}: the run's file without strict, so the folder's and the user's servers load too; a run server wins over a folder server of the same name. Through ACP the adapter also loads them.\n- {{gtClass:GtLFolderMcpDelivery}}: the agent image writes its own MCP server into the agent folder's `.mcp.json` at every start, and the run's other servers are written there before each launch. A launch never writes the image's server: a folder without it is the work session's Agent configuration problem.\n\nCodex has two ways. In both, in Terminal the run's servers are tables `[mcp_servers.<name>]` of the agent folder's `.codex/config.toml`, written before each launch (headers and stdio variables by name only), and through ACP they go in the ACP request:\n- {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}} (the default, `#codexRunOnly`): only the run's servers. Before each launch the step *Read the agent's own MCP servers* lists Codex's own (`codex mcp list --json`, else its configuration files) and the launch turns them off for the run: `-c 'mcp_servers={…}'` in Terminal, also on the resume line, `CODEX_CONFIG` through ACP. A server of its own named like one of the work session's is refused, with the remedies; the check runs once the image runs (a server name may hold the image's port), so the agent image keeps running and a New conversation starts once it is fixed.\n- {{gtClass:GtLCodexMcpDelivery}} (`#codexConfig`): the run's servers and the Codex configuration's.\n\nOnly names, transports, places and sources of the agent's own servers are kept, never their secret values. The MCP servers view of a work session lists the servers the agent gets, its own included, with what each is for the run, and a tool call of a server its run did not give is flagged ({{gtMethod:GtLAgentToolCall>>#isOfAnOutsideServer}}). When the run never asks (approvals `never`), each of these servers gets `default_tools_approval_mode = \"approve\"`, because Codex asks for MCP tools even then and would refuse the call."
+				"string" : "# MCP servers and their delivery"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.257526+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.257526+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "nqyaCAzsSZGrNkIsUD8S9Q=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLAgentFolder}} is the agent's working directory, with its manifest `.gtl-workbench.json` ({{gtClass:GtLAgentFolderManifest}}). The manifest records the configuration owner, whether the workbench created and trusted the folder, and what each writer owns ({{gtClass:GtLAgentFolderRecord}}). Every write starts from the manifest on disk."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.257753+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.257753+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "NYuLMWP/T9GrWYyz6OU0Vw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The folder is one of three ({{gtClass:GtLAgentFolderPolicy}}): a new folder under `agents/`, a folder inside the session folder, or an existing folder, never deleted with the session."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.259917+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.259917+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "+6mLletaSLuFV+mjQ5QpSg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Key by key.** Structured files (`.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`) are written key by key ({{gtClass:GtLClaudeSettingsFile}}, {{gtClass:GtLClaudeSettingsEntry}}), and list elements such as hooks and permissions one by one ({{gtClass:GtLClaudeSettingsListEntry}}). A key the user changed or removed stays so. A required key the folder sets otherwise is a conflict that the request refuses. Whole files are recorded with their digest, and a file the user edited is never overwritten. An existing folder's instructions file (`CLAUDE.md`, `AGENTS.md`), the folder's own or another writer's, is kept as it is too: the instructions, and for Codex the rules, are not written into it, and the New session form notes it ({{gtMethod:GtLAgentConfigurationPart>>#ownInstructionsFileNotesFor:}})."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.263511+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.087738+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Y2zYNsm8T7qSurThEMtpWw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Configuration parts** ({{gtClass:GtLAgentConfigurationPart}}) are what a profile puts into the folder."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.088195+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.088195+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "an3RPUwtTbG5RWG9ja3XLQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Each asks the agent kind where it writes; what the agent does not read is a note of the part, not a problem:"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.088638+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.088638+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "68vKqQS+QMGgqHsTwBNC2A=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLInstructionsPart}}: `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex) from a Lepiter page ({{gtClass:GtLInstructionsPage}}, \"Agent Workbench session instructions\" by default), naming the pages it links to for the agent to read in the image;"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.08882+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.08882+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "8JY+g3HfR8S9NN7zoZt9Ng=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLLepiterSkillPart}}: a Lepiter page as a skill, `<skills folder>/<name>/SKILL.md`, with each page it links to as a file next to it;"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.089385+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.089385+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "0MDk09csRmO2TC4jkaEQqw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLSkillsPart}}, {{gtClass:GtLSubAgentsPart}}, {{gtClass:GtLRulesPart}}: files copied from explicit paths only. Claude Code: `.claude/skills`, `.claude/agents`, `.claude/rules`. Codex: skills in `.agents/skills`, rules as sections of `AGENTS.md`, no subagents;"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.089523+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.089523+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "3/UQmftERC6f8t6fE6l+bw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- {{gtClass:GtLSettingsPart}}: keys of a Claude settings file."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.264057+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.264057+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Y/+6U2bYR9OcTcO+YAkmcA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Codex's own files.** `.codex/config.toml` is written whole before each Terminal launch: the run's MCP servers, the reasoning effort and web search. A file the user edited is kept, and the launch says so. `.codex/hooks.json` is written only when the work session chose the hooks. Codex reads `.codex/` only in a folder its home trusts, and only a Terminal launch trusts it, so a Codex folder through ACP has no `.codex` files."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.266196+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.266196+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "wkws4KgpTTS6EH4ZO4Q2gw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Rendered and written.** At every start and at Refresh configuration the workbench image renders the agent configuration ({{gtClass:GtLAgentConfigurationRenderer}}) into `agent-configuration.json` in the session folder ({{gtClass:GtLRenderedAgentConfiguration}}); at every start the agent image writes the agent folder from it, through a {{gtClass:GtLWriteAgentConfigurationAction}} with the built-in {{gtClass:GtLWorkbenchConfigurationWriter}}, with the ports it bound. A failed write does not stop the image and is a problem of the work session. A client writer subclasses {{gtClass:GtLImageAgentConfigurationWriter}}; its contributions are data, and a plan ({{gtClass:GtLAgentConfigurationPlan}}) decides each file against the writer's own record `.gtl-image-configuration.json`."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.266728+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.266728+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "BzRMFbj4SZSDa+U/cej3EA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Refresh configuration** ({{gtClass:GtLRefreshConfigurationPlanner}}) renders again; a running agent image then says what it would write (a dry run) and writes it, the keys the user removed included, and keeps a file the user edited. An image that is not running gets the render only and writes it at its next start."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.268757+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.268757+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "hOTbDNpfTOKcQcZXKiSA0w=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Trust.** {{gtClass:GtLClaudeTrustFile}} changes only `projects[<folder>].hasTrustDialogAccepted` in the `.claude.json` of the run's Claude folder when it is not Claude's default (`CLAUDE_CONFIG_DIR` set), else in `.claude.json` of the agent's HOME, atomically, keeping every other key, and retries when Claude rewrote the file meanwhile. {{gtClass:GtLCodexTrustFile}} appends `[projects.\"<folder>\"]` with `trust_level = \"trusted\"` to the Codex home's `config.toml` for a Terminal run and, at delete, removes exactly the text it appended; a table the user had for the folder is never touched."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -285,7 +2067,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.506192+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.256973+02:00"
 					}
 				},
 				"uid" : {
@@ -295,13 +2077,273 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The agent folder, its writers and ownership\n\n{{gtClass:GtLAgentFolder}} is the agent's working directory, with its manifest `.gtl-workbench.json` ({{gtClass:GtLAgentFolderManifest}}). The manifest records the configuration owner, whether the workbench created and trusted the folder, and what each writer owns ({{gtClass:GtLAgentFolderRecord}}). Every write starts from the manifest on disk.\n\nThe folder is one of three ({{gtClass:GtLAgentFolderPolicy}}): a new folder under `agents/`, a folder inside the session folder, or an existing folder, never deleted with the session.\n\n**Key by key.** Structured files (`.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`) are written key by key ({{gtClass:GtLClaudeSettingsFile}}, {{gtClass:GtLClaudeSettingsEntry}}), and list elements such as hooks and permissions one by one ({{gtClass:GtLClaudeSettingsListEntry}}). A key the user changed or removed stays so. A required key the folder sets otherwise is a conflict that the request refuses. Whole files are recorded with their digest, and a file the user edited is never overwritten. An existing folder's instructions file (`CLAUDE.md`, `AGENTS.md`), the folder's own or another writer's, is kept as it is too: the instructions, and for Codex the rules, are not written into it, and the New session form notes it ({{gtMethod:GtLAgentConfigurationPart>>#ownInstructionsFileNotesFor:}}).\n\n**Configuration parts** ({{gtClass:GtLAgentConfigurationPart}}) are what a profile puts into the folder. Each asks the agent kind where it writes; what the agent does not read is a note of the part, not a problem:\n- {{gtClass:GtLInstructionsPart}}: `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex) from a Lepiter page ({{gtClass:GtLInstructionsPage}}, \"Agent Workbench session instructions\" by default), naming the pages it links to for the agent to read in the image;\n- {{gtClass:GtLLepiterSkillPart}}: a Lepiter page as a skill, `<skills folder>/<name>/SKILL.md`, with each page it links to as a file next to it;\n- {{gtClass:GtLSkillsPart}}, {{gtClass:GtLSubAgentsPart}}, {{gtClass:GtLRulesPart}}: files copied from explicit paths only. Claude Code: `.claude/skills`, `.claude/agents`, `.claude/rules`. Codex: skills in `.agents/skills`, rules as sections of `AGENTS.md`, no subagents;\n- {{gtClass:GtLSettingsPart}}: keys of a Claude settings file.\n\n**Codex's own files.** `.codex/config.toml` is written whole before each Terminal launch: the run's MCP servers, the reasoning effort and web search. A file the user edited is kept, and the launch says so. `.codex/hooks.json` is written only when the work session chose the hooks. Codex reads `.codex/` only in a folder its home trusts, and only a Terminal launch trusts it, so a Codex folder through ACP has no `.codex` files.\n\n**Rendered and written.** At every start and at Refresh configuration the workbench image renders the agent configuration ({{gtClass:GtLAgentConfigurationRenderer}}) into `agent-configuration.json` in the session folder ({{gtClass:GtLRenderedAgentConfiguration}}); at every start the agent image writes the agent folder from it, through a {{gtClass:GtLWriteAgentConfigurationAction}} with the built-in {{gtClass:GtLWorkbenchConfigurationWriter}}, with the ports it bound. A failed write does not stop the image and is a problem of the work session. A client writer subclasses {{gtClass:GtLImageAgentConfigurationWriter}}; its contributions are data, and a plan ({{gtClass:GtLAgentConfigurationPlan}}) decides each file against the writer's own record `.gtl-image-configuration.json`.\n\n**Refresh configuration** ({{gtClass:GtLRefreshConfigurationPlanner}}) renders again; a running agent image then says what it would write (a dry run) and writes it, the keys the user removed included, and keeps a file the user edited. An image that is not running gets the render only and writes it at its next start.\n\n**Trust.** {{gtClass:GtLClaudeTrustFile}} changes only `projects[<folder>].hasTrustDialogAccepted` in the `.claude.json` of the run's Claude folder when it is not Claude's default (`CLAUDE_CONFIG_DIR` set), else in `.claude.json` of the agent's HOME, atomically, keeping every other key, and retries when Claude rewrote the file meanwhile. {{gtClass:GtLCodexTrustFile}} appends `[projects.\"<folder>\"]` with `trust_level = \"trusted\"` to the Codex home's `config.toml` for a Terminal run and, at delete, removes exactly the text it appended; a table the user had for the folder is never touched."
+				"string" : "# The agent folder, its writers and ownership"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.276969+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.096267+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "ufhVAVxUQAGlYDT0LNVpAQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Claude Code's hooks are list elements of the agent folder's Claude settings; Codex's, when chosen, are `.codex/hooks.json`. Each hook command writes its input into the root's `registry/` as `<launchId>.<event>.<epoch>-<pid>.json`, atomically."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.098333+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.098333+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "KJ4h2teYTemqZys0BxAMOw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The monitor consumes the records and maps them to agent events ({{gtClass:GtLAgentEvent}}):\n- `SessionStart`: started;\n- `UserPromptSubmit`: prompted;\n- `Stop`: the turn ended;\n- `Notification` (Claude Code): needs permission for a permission prompt, else the turn ended;\n- `PermissionRequest` (Codex): needs permission;\n- `SessionEnd`: ended; for Claude Code's `/clear` and `/resume` (reasons `clear` and `resume`), the conversation the user leaves ends and the run goes on (`#conversationEnded`), and the `SessionStart` that follows starts a new conversation with its own transcript in the same run, or goes back to one the work session has."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.277085+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.277085+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Q3uJb+/LTtiQaMq9k7+Wzw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "A Codex run without hooks has no records: the monitor takes its id and its state from its rollout."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.279687+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.10115+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "YbnICfuJSDyLXei+Wv2quQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLWorkbenchMonitor}} is the only background worker of a workbench and the only one that probes."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.103632+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.103632+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "urLsU4zbR26FCXGE35ThRA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "It ticks every `monitorPeriod`, and:\n- probes each work session in a protected process of its own (ports, status files, identities, channel, pulse, crash reports), stopping a probe that outlives `probeTimeout`;\n- notes the lease in each cycle (only the lease holder runs operations; another holder noted stops this image's operations at once, without undo), probes the port ranges, renews the lease, consumes the hook records, and captures the id of a Codex run without hooks from its rollout;\n- reads the transcripts in bounded chunks, through gt4llm's entry reader ({{gtMethod:GtLTranscript>>#readWith:maxChunks:}});\n- ends runs whose agent process is gone without a `SessionEnd`;\n- measures resources, sweeps the trash, and re-reserves the ports of live images after a workbench image restart.\n- probes a work session once more after each of its operations ended, before that operation's `whenEnded:` blocks are told (the end hook of its target, {{gtMethod:GtLWorkSession>>#operationEnded:thenDo:}}), so a reaction reads a status that shows the operation's effect; when that probe does not come within the setting `endHookTimeout` (60 s by default), the blocks run anyway and the operation notes that its status may be stale."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.280155+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.280155+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "617kvuWFTdaioZQmwURMJA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Views, gates and the workbench MCP tools read only what it cached. It announces a change per work session only when something changed, and only after it persisted the change and deleted the record ({{gtMethod:GtLWorkbenchMonitor>>#announce:of:}}): the records it applied, an id it captured, a same-second turn end it moved. A subscriber that fails is noted as an error and stops nothing. Its errors are in the workbench's Monitor view (`aWorkbench monitor errors`)."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.280538+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.280538+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "FZH9FZ07QTilXdXplWxenw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "Through ACP the agent image's driver counts the prompts that ended (`completedPrompts`, with the `stopReason` of the latest): the monitor records a turn end when the count grows, for every stop reason except `cancelled`, which marks the turn of the latest prompt interrupted. A workbench image that restarted has seen no count yet: at its first probe, a session that does not prompt and has ended prompts ends the turn of a run that has not ended one since it was asked; a session that prompts then is counted from the next probe."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -322,7 +2364,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-20T17:20:11.081786+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.274744+02:00"
 					}
 				},
 				"uid" : {
@@ -332,13 +2374,421 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Hooks, the registry and the monitor\n\nClaude Code's hooks are list elements of the agent folder's Claude settings; Codex's, when chosen, are `.codex/hooks.json`. Each hook command writes its input into the root's `registry/` as `<launchId>.<event>.<epoch>-<pid>.json`, atomically. The monitor consumes the records and maps them to agent events ({{gtClass:GtLAgentEvent}}):\n- `SessionStart`: started;\n- `UserPromptSubmit`: prompted;\n- `Stop`: the turn ended;\n- `Notification` (Claude Code): needs permission for a permission prompt, else the turn ended;\n- `PermissionRequest` (Codex): needs permission;\n- `SessionEnd`: ended; for Claude Code's `/clear` and `/resume` (reasons `clear` and `resume`), the conversation the user leaves ends and the run goes on (`#conversationEnded`), and the `SessionStart` that follows starts a new conversation with its own transcript in the same run, or goes back to one the work session has.\n\nA Codex run without hooks has no records: the monitor takes its id and its state from its rollout.\n\n{{gtClass:GtLWorkbenchMonitor}} is the only background worker of a workbench and the only one that probes. It ticks every `monitorPeriod`, and:\n- probes each work session in a protected process of its own (ports, status files, identities, channel, pulse, crash reports), stopping a probe that outlives `probeTimeout`;\n- notes the lease in each cycle (only the lease holder runs operations; another holder noted stops this image's operations at once, without undo), probes the port ranges, renews the lease, consumes the hook records, and captures the id of a Codex run without hooks from its rollout;\n- reads the transcripts in bounded chunks, through gt4llm's entry reader ({{gtMethod:GtLTranscript>>#readWith:maxChunks:}});\n- ends runs whose agent process is gone without a `SessionEnd`;\n- measures resources, sweeps the trash, and re-reserves the ports of live images after a workbench image restart.\n- probes a work session once more after each of its operations ended, before that operation's `whenEnded:` blocks are told (the end hook of its target, {{gtMethod:GtLWorkSession>>#operationEnded:thenDo:}}), so a reaction reads a status that shows the operation's effect; when that probe does not come within the setting `endHookTimeout` (60 s by default), the blocks run anyway and the operation notes that its status may be stale.\n\nViews, gates and the workbench MCP tools read only what it cached. It announces a change per work session only when something changed, and only after it persisted the change and deleted the record ({{gtMethod:GtLWorkbenchMonitor>>#announce:of:}}): the records it applied, an id it captured, a same-second turn end it moved. A subscriber that fails is noted as an error and stops nothing. Its errors are in the workbench's Monitor view (`aWorkbench monitor errors`).\n\nThrough ACP the agent image's driver counts the prompts that ended (`completedPrompts`, with the `stopReason` of the latest): the monitor records a turn end when the count grows, for every stop reason except `cancelled`, which marks the turn of the latest prompt interrupted. A workbench image that restarted has seen no count yet: at its first probe, a session that does not prompt and has ended prompts ends the turn of a run that has not ended one since it was asked; a session that prompts then is counted from the next probe."
+				"string" : "# Hooks, the registry and the monitor"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.314377+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.314377+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "81e9ksc/Sq+3lQbO5oU0UA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLWorkSessionAgent}} holds the conversations ({{gtClass:GtLAgentConversation}}, one per Claude session id or Codex thread id) and their runs ({{gtClass:GtLAgentRun}}, one per launch). The source of activity is the transcript: Claude's JSONL file in `projects/<slug>/<id>.jsonl` of the Claude folder, or the Codex rollout `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` of the Codex home. gt4llm's session reading layer reads it: a {{gtClass:GtLSessionEntryReader}}, which the agent kind makes ({{gtMethod:GtLAgentKind>>#entryReaderFor:}}), reads it incrementally by byte offset, and its decoder ({{gtClass:GtLClaudeCodeDecoder}}, {{gtClass:GtLCodexDecoder}}) turns the agent's records into entries, which a {{gtClass:GtLAgentActivityBuilder}} turns into the activity. {{gtClass:GtLTranscript}} owns the file, the entry reader and the activity, and the snapshot the workbench image persisted; it reads one chunk at a time outside its lock and applies it under the lock, so a Chat waits for one apply at most, and it announces each read. {{gtClass:GtLClaudeFolderConversations}} and {{gtClass:GtLCodexHomeConversations}} find conversations through the layer's stores ({{gtClass:GtLClaudeCodeSessionStore}}, {{gtClass:GtLCodexSessionStore}}). {{gtClass:GtLAgentActivity}} keeps the facts of the main conversation: its title, its first prompt, its tokens and context size, and no turn: the conversation's turns are those of gt4llm's chat ({{gtClass:GtLSessionChat}}, made by {{gtMethod:GtLTranscript>>#chat}}), and the run of a work session's chat ({{gtClass:GtLWorkSessionChatRun}}) adds what the file does not say yet; the Chat, the condensed chat, the Timeline, the Last answer, the cards and the status badge all show these turns, each with its {{gtClass:GtLSessionChatTurnState}}. After Claude Code's `/clear` the run goes on with a new conversation of its own; the Chat shows it, the old one stays listed, and Continue resumes the current one. After `/resume` back to a conversation the work session has, that one goes on and is current again, and the agent waits for your prompt there. The conversations stay in the order they first started; the current one is the one the agent last started in ({{gtMethod:GtLWorkSessionAgent>>#currentConversation}}), which a run records (`wentOnAt` in `session.json`), so a stale writer cannot change it."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T20:40:00.000000+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T20:40:00.000000+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "Owy0dCletZwjyU7vVh0hhg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The same batches grow the chat of the transcript, gt4llm's {{gtClass:GtLSessionChat}} ({{gtMethod:GtLTranscript>>#chat}}), under the transcript's lock: the Chat shows it with gt4llm's {{gtClass:GtLSessionChatElement}}, as the stored-session viewer shows a file, and {{gtClass:GtLWorkSessionChatRun}} adds what the run knows: the turn the agent works on, waiting for permission, a turn a Stop hook ended, the prompt the transcript does not show yet, the outside-server flag and the In the image button of a call. The transcript of the current conversation keeps its chat; the others hold theirs only while a view shows it, each with a run of its own conversation ({{gtMethod:GtLWorkSession>>#chatRunOf:}}), so an earlier conversation's chat never shows the current prompt. A Codex rollout has no stored session in gt4llm: its chat grows on the agent kind's entry reader ({{gtMethod:GtLSessionChat class>>#growingWith:}}). A chat asked for after part of the file was read catches up ({{gtMethod:GtLSessionChat>>#readUpTo:}}); asked for in the UI process, or kept by the reads, it catches up in a background process, never in the UI process nor in the monitor's tick, and an empty chat says until then that the file is read for it ({{gtMethod:GtLTranscriptChat>>#buildInTheBackground}})."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.316019+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.316019+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "RwZ6cCxHTBi68Z9c7Ur8YQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**What is a turn.** A Claude Code user text that starts with a tag is a prompt unless Claude Code wrote it in a tag of its own (local command output and caveat, command, bash, system reminder, prompt-submit hook, task notification); records marked `isMeta`, and the summary Claude Code writes when it compacts the conversation (`isCompactSummary`), are no prompt. A slash command the user typed is the prompt `/name args`, a command turn; a command Claude Code runs itself, without the model (`/model`, `/cost`), writes only its output, and its turn is no turn. Codex writes each text in several records one after the other: they are one text, and the same words after another text are a text of their own. A prompt the user queued while the agent worked starts its own turn when the agent takes it. A turn ends in the transcript at Claude Code's `turn_duration` record, as at Codex's task completion. A task notification gives its call (an Agent call or a command run in the background) the final result and ends it, also in an earlier turn. The context usage is exact through ACP and estimated for Terminal."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.320719+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.320719+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "S0UvRjkQT6yFbQisFLGyOg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Subagents and their tokens.** They are counted as Claude Code reports them. Claude Code writes the main conversation's requests into the main transcript and each subagent's into its own file (`<id>/subagents/agent-<agentId>.jsonl`); its context and prompt-cache figures are the main conversation's, and its session totals (`/usage`) add every subagent's requests. For each subagent call it reports tool uses, tokens and duration, and those tokens are the subagent's final context, not what it used. So the activity's tokens, its context and the Output tokens card are the main conversation's; each Agent or Task call shows Claude Code's line, `3 tool uses · 4.3k tokens · 2.5 s` ({{gtClass:GtLSessionChatSubagentUsage}}, rounded before its unit is chosen: `1.0M`, `1 min`); and the activity's **Tokens with subagents** view gives the totals as Claude Code counts them ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}), read from the subagents' files when the view is shown, with the number of calls whose file is gone (Claude Code deletes them after its cleanup period). The call's **Sub-agents** view lists the subagents it started ({{gtMethod:GtLSessionChatToolCall>>#gtSubagentsFor:}}), an Agent or Task call's one and each agent of a Workflow call, from their own files or, in an older transcript, from the inline side chain, with Claude Code's line for the subagent of an Agent or Task call and the tokens each subagent's file records; its **Sub-agent entries** view says which subagent wrote each entry ({{gtMethod:GtLSessionChatToolCall>>#gtSubagentEntriesFor:}}). The Subagents card and the Timeline count and name each of them. See {{gtMethod:GtLTranscriptExamples>>#subagentTokensAreCountedApartAsClaudeCodeDoes}} and {{gtMethod:GtLTranscriptExamples>>#aWorkflowCallShowsWhichSubagentWroteEachEntry}}."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.323591+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.323591+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "n39vWjDGS7ieUr6uPUqAHA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Branches.** A rewind or a retried answer leaves its earlier branch in a Claude Code transcript. The transcript's chat reads every branch and shows the turns of the latest one, the one Claude Code resumes; it counts the others as left branches ({{gtMethod:GtLSessionChat>>#leftBranchCount}}), so a retried answer is never the last answer. What is left follows the records the chat has read: a last line without its newline leaves nothing yet. The activity keeps no record, only facts of them, and the chat keeps of a pasted image or document its type, its media type and its size, not its data ({{gtMethod:GtLSessionPrompt>>#forgetAttachmentData}}, {{gtMethod:GtLTranscriptExamples>>#aPastedImageIsNotKeptByTheChat}}). Parallel tool calls are no branch; see {{gtMethod:GtLTranscriptExamples>>#aRewoundTurnIsLeftOffTheLatestBranch}} and {{gtMethod:GtLTranscriptExamples>>#aRewindIsLeftOnceTheChatHasReadIt}}."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.323806+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.323806+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "yYX6Zfg8ScylBHWFgo6puw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "`lastAnswer` answers the agent's last answer ({{gtClass:GtLAgentAnswer}}): the Stop hook's while the transcript lags behind, then the transcript's turn."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.324053+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.324053+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "fCt6nKIvQeWC24OItALIng=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Continuing within a work session.** Continue the conversation runs again on the current conversation; Start and continue starts a stopped image first. `sendPrompt:` chooses between them and a new conversation."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.32853+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.127779+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "LyuTO4lMTgWRjjRW7g9wYw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Continuing a conversation of the agent's own store** in a new work session. {{gtClass:GtLAgentConversationStore}} lists the conversations a store keeps, latest first, with a Spotter by title, id, folder and a pasted id: {{gtClass:GtLClaudeFolderConversations}} for the Claude folder the new work session runs with (only that folder; the New session form names it, \"Searches the conversations of the Claude folder ~/.claude (set under Claude Code)\", and follows a folder typed there), {{gtClass:GtLCodexHomeConversations}} for a Codex home."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.129372+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.129372+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "idculPVIR/KNrgBZvtxkZw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The request's `continueConversationWithId:` or `continueConversation:` takes one ({{gtClass:GtLConversationToContinue}}); a conversation whose run is alive is refused with the reason."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.129905+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.129905+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "n36EWNW6TDu0ATMMAhGvjA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- Claude Code: at Create, the step `agent.importConversation` ({{gtClass:GtLImportConversationAction}}) copies the latest transcript and its sidecar folder into the new agent folder's project in the session's Claude folder before any process starts; a conversation chosen in another folder (the folder changed after it was chosen) is copied across, with a note. Through ACP the other copies are renamed aside (`<id>.superseded-<time>.jsonl`), never deleted."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.130083+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.130083+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "n6RXkaN1Q/eIcQkFV5pGLA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- Codex: nothing is copied. The first run resumes the conversation by id in the new folder (`codex resume <id> -C <new folder>`), and Codex appends to the same rollout in its home."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -359,7 +2809,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.520335+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.305735+02:00"
 					}
 				},
 				"uid" : {
@@ -369,13 +2819,236 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# Conversations: transcripts, continuing a conversation\n\n{{gtClass:GtLWorkSessionAgent}} holds the conversations ({{gtClass:GtLAgentConversation}}, one per Claude session id or Codex thread id) and their runs ({{gtClass:GtLAgentRun}}, one per launch). The source of activity is the transcript: Claude's JSONL file in `projects/<slug>/<id>.jsonl` of the Claude folder, or the Codex rollout `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` of the Codex home. gt4llm's session reading layer reads it: a {{gtClass:GtLSessionEntryReader}}, which the agent kind makes ({{gtMethod:GtLAgentKind>>#entryReaderFor:}}), reads it incrementally by byte offset, and its decoder ({{gtClass:GtLClaudeCodeDecoder}}, {{gtClass:GtLCodexDecoder}}) turns the agent's records into entries, which a {{gtClass:GtLAgentActivityBuilder}} turns into the activity. {{gtClass:GtLTranscript}} owns the file, the entry reader and the activity, and the snapshot the workbench image persisted; it reads one chunk at a time outside its lock and applies it under the lock, so a Chat waits for one apply at most, and it announces each read. {{gtClass:GtLClaudeFolderConversations}} and {{gtClass:GtLCodexHomeConversations}} find conversations through the layer's stores ({{gtClass:GtLClaudeCodeSessionStore}}, {{gtClass:GtLCodexSessionStore}}). {{gtClass:GtLAgentActivity}} collects the turns, the title, the tokens and context size of the main conversation; its prompts, tool calls and subagents come from the turns. {{gtClass:GtLAgentTurn}} and {{gtClass:GtLAgentToolCall}} make the chat, which {{gtClass:GtLConversationChat}} shows from its source (a work session, or {{gtClass:GtLTranscriptOnlyChatSource}} for a transcript file alone), each turn with its {{gtClass:GtLTurnState}}. After Claude Code's `/clear` the run goes on with a new conversation of its own; the Chat shows it, the old one stays listed, and Continue resumes the current one. After `/resume` back to a conversation the work session has, that one goes on and is current again, and the agent waits for your prompt there. The conversations stay in the order they first started; the current one is the one the agent last started in ({{gtMethod:GtLWorkSessionAgent>>#currentConversation}}), which a run records (`wentOnAt` in `session.json`), so a stale writer cannot change it.\n\n**What is a turn.** A Claude Code user text that starts with a tag is a prompt unless Claude Code wrote it in a tag of its own (local command output and caveat, command, bash, system reminder, prompt-submit hook, task notification); records marked `isMeta`, and the summary Claude Code writes when it compacts the conversation (`isCompactSummary`), are no prompt. A slash command the user typed is the prompt `/name args`, a command turn; a command Claude Code runs itself, without the model (`/model`, `/cost`), writes only its output, and its turn is no turn. Codex writes each text in several records one after the other: they are one text, and the same words after another text are a text of their own. A prompt the user queued while the agent worked starts its own turn when the agent takes it. A turn ends in the transcript at Claude Code's `turn_duration` record, as at Codex's task completion. A task notification gives its call (an Agent call or a command run in the background) the final result and ends it, also in an earlier turn. The context usage is exact through ACP and estimated for Terminal.\n\n**Subagents and their tokens.** They are counted as Claude Code reports them. Claude Code writes the main conversation's requests into the main transcript and each subagent's into its own file (`<id>/subagents/agent-<agentId>.jsonl`); its context and prompt-cache figures are the main conversation's, and its session totals (`/usage`) add every subagent's requests. For each subagent call it reports tool uses, tokens and duration, and those tokens are the subagent's final context, not what it used. So the activity's tokens, its context and the Output tokens card are the main conversation's; each Agent or Task call shows Claude Code's line, `3 tool uses · 4.3k tokens · 2.5 s` ({{gtClass:GtLSubagentUsage}}, rounded before its unit is chosen: `1.0M`, `1 min`); and the activity's **Tokens with subagents** view gives the totals as Claude Code counts them ({{gtMethod:GtLTranscript>>#tokensByModelWithSubagents}}), read from the subagents' files when the view is shown, with the number of calls whose file is gone (Claude Code deletes them after its cleanup period). The call's **Subagent** view shows what its subagent did ({{gtMethod:GtLAgentToolCall>>#subagentEntries}}), from its own files or, in an older transcript, from its inline side chain, both as a plain view of a conversation shows them; a Workflow call's shows what each of its agents did; see {{gtMethod:GtLTranscriptExamples>>#subagentTokensAreCountedApartAsClaudeCodeDoes}}.\n\n**Branches.** A rewind or a retried answer leaves its earlier branch in a Claude Code transcript. Every branch is read and shown, and the activity's **Turns** view marks what is not on the latest branch, the one Claude Code resumes: a whole turn a rewind left, or the texts and tool calls a retry left ({{gtMethod:GtLAgentActivity>>#latestBranchTextOf:}}). It is found when the view is shown, outside the transcript's lock, once after each change of the file, from the file read to its end through gt4llm's stored session of the transcript ({{gtMethod:GtLTranscript>>#storedSession}}), over the records the activity has read: a last line without its newline marks nothing yet. For it the activity keeps each turn's record, never its prompt, so a pasted image is not kept. Parallel tool calls are no branch; see {{gtMethod:GtLTranscriptExamples>>#aRewoundTurnIsMarkedOffTheLatestBranch}}.\n\n`lastAnswer` answers the agent's last answer ({{gtClass:GtLAgentAnswer}}): the Stop hook's while the transcript lags behind, then the transcript's turn.\n\n**Continuing within a work session.** Continue the conversation runs again on the current conversation; Start and continue starts a stopped image first. `sendPrompt:` chooses between them and a new conversation.\n\n**Continuing a conversation of the agent's own store** in a new work session. {{gtClass:GtLAgentConversationStore}} lists the conversations a store keeps, latest first, with a Spotter by title, id, folder and a pasted id: {{gtClass:GtLClaudeFolderConversations}} for the Claude folder the new work session runs with (only that folder; the New session form names it, \"Searches the conversations of the Claude folder ~/.claude (set under Claude Code)\", and follows a folder typed there), {{gtClass:GtLCodexHomeConversations}} for a Codex home. The request's `continueConversationWithId:` or `continueConversation:` takes one ({{gtClass:GtLConversationToContinue}}); a conversation whose run is alive is refused with the reason.\n- Claude Code: at Create, the step `agent.importConversation` ({{gtClass:GtLImportConversationAction}}) copies the latest transcript and its sidecar folder into the new agent folder's project in the session's Claude folder before any process starts; a conversation chosen in another folder (the folder changed after it was chosen) is copied across, with a note. Through ACP the other copies are renamed aside (`<id>.superseded-<time>.jsonl`), never deleted.\n- Codex: nothing is copied. The first run resumes the conversation by id in the new folder (`codex resume <id> -C <new folder>`), and Codex appends to the same rollout in its home."
+				"string" : "# Conversations: transcripts, continuing a conversation"
 			},
 			{
 				"__type" : "textSnippet",
 				"children" : {
 					"__type" : "snippets",
-					"items" : [ ]
+					"items" : [
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.346627+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T06:26:54.135164+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "3A4Q3bONQN6wBAJ1pETi1w=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "{{gtClass:GtLWorkbenchMcpToolsService}} is the workbench image's own MCP server, on `workbenchMcpToolsPort`. It serves only the workbench MCP tools ({{gtClass:GtLWorkbenchMcpTool}}). Serving prepares the workbench agent folder (`~/gt/Claude-workbench` for the root `~/gt/workbench`, `Claude-workbench-<folder name>` beside another root, or the setting `workbenchAgentFolder`): `.mcp.json` with the server `workbench`, the rules file `.claude/rules/workbench.md`, which lists every tool and tells the agent to control the workbench through them when the user asks, never on its own initiative, the Claude settings its setup writes (none for None), and one skill per title of the setting `workbenchAgentSkillPages` (by default [[Agent Workbench: controlling work sessions (skill)]]). {{gtClass:GtLWorkbenchAgent}} runs Claude Code (only Claude Code can be the workbench agent) on that folder, with the kind, environment and terminal of the first profile that is for the workbench agent. Its setup is not stored: it is the first Claude settings type the workbench offers, on the Claude folder of the setting `claudeFolder` (by default None on `~/.claude`, whose login and trust it uses). By default it runs with the strict delivery, so it sees only the `workbench` server. Log in Claude Code for the workbench agent, in the workbench's actions menu ({{gtMethod:GtLWorkbench>>#gtLogInWorkbenchAgentActionFor:}}), opens the login of the New session form on that Claude folder ({{gtMethod:GtLWorkbenchAgent>>#claudeLogin}}): a terminal running Claude Code, where the user types `/login` once. Its preview names the folder, \"Terminal with /login into the Claude folder `<path>`\". As in the form, a workbench agent that runs with Bedrock has none: the item is disabled and says why."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.349453+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.349453+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "jGwYEp7VTQKEoG9PeIz6Wg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The tools work over the API, read only cached facts, and never lose work:\n- `listProfiles`, `listWorkSessions` (each row names its `agent`, `claude`, `codex` or `none`, and its `runMode`);\n- `launchWorkSession` (a prompt, and optionally a profile, the agent `claude` or `codex`, the run mode `terminal` or `acp`, a title, folder name, window, release, installation, agent folder, instructions, MCP port, setup code and a conversation to continue);\n- `waitUntilWorkSession` (a state and/or an agent state, with a timeout);\n- `sendPrompt`, `stopAgent`, `startImage`, `shutdownWorkSessions`, `deleteUnusedWorkSessions`;\n- `updateImage`, `stopImage`, `deleteWorkSession`."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.34956+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.34956+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "L68uJi2iSvqq0MbOJ8vGzQ=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "No tool moves code between images: a worker commits and pushes its code from its own repositories."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.349973+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.349973+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "1SiRURP/Twa4jKgcm17Jjg=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "They answer summaries ({{gtClass:GtLWorkSessionSummary}}, {{gtClass:GtLProfileSummary}}) with LLM data views, or an error with the reason. A launched agent has no callback: it is done when its `agentState` is `waitingForYou`, and `lastAnswer` is then its final message."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.351457+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.351457+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "hm0C6l57Rdew3s+PPT1K7g=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Workers.** {{gtClass:GtLWorkerOrchestrator}} launches several worker images (no agent) within the running limit, waits until they are ready, and reports them through a {{gtClass:GtLWorkerExport}}: a JSON file per worker, or one Claude subagent per worker in a controlling agent's folder ({{gtClass:GtLClaudeSubAgentWorkerExport}}). The workers it could not launch, refused (over the running limit) or failed, are its {{gtMethod:GtLWorkerOrchestrator>>#leftOutWorkers}}, each with why in its summary."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.354991+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T04:53:24.354991+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "gZUaYc7qSNSPjPK6ajIhGA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Lifecycle hooks** ({{gtClass:GtLLifecycleHook}}) answer typed actions at fixed points of the plans ({{gtMethod:GtLLifecycleHook>>#actionsAt:for:}}): before a copy, before every start (where a hook can start a service of the workbench image and pass its port to the image), after the image is ready, after the launch, before the image stops, and when an image that updated itself is resumed. The plan reads the spec's hooks as a fact and shows their actions before they run; a hook that answers none adds nothing, and one that cannot be read or fails to answer adds none either: it is a problem of the session's row, never a refusal of its operation. The same holds for its image arguments and its prompt (`imageArgumentsFor:`, `promptFor:given:`), and for a hook record read back from `session.json` that this workbench image cannot read: the session still starts and stops. A problem names the hook's type and what failed, so a hook whose message varies does not make a plan shown stale, and the hooks are asked once per set of hook records. A hook action that fails before Stop is recorded on the session's row and the Stop goes on to save and quit; at the other points a hook action that fails fails its operation. A value an action makes reaches a later operation as a fact it persisted. {{gtClass:GtLSetupThenPromptHook}} runs setup code in the image once it is ready, persists its answer in `session.json` (`setupResult`), and puts it into the first prompt ({{gtMethod:GtLSetupThenPromptHook>>#promptFor:given:}})."
+						}
+					]
 				},
 				"createEmail" : {
 					"__type" : "email",
@@ -396,7 +3069,7 @@
 					"__type" : "time",
 					"time" : {
 						"__type" : "dateAndTime",
-						"dateAndTimeString" : "2026-12-29T13:35:31.545881+02:00"
+						"dateAndTimeString" : "2026-12-30T04:53:24.341779+02:00"
 					}
 				},
 				"uid" : {
@@ -406,7 +3079,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "# The workbench agent, its tools and workers\n\n{{gtClass:GtLWorkbenchMcpToolsService}} is the workbench image's own MCP server, on `workbenchMcpToolsPort`. It serves only the workbench MCP tools ({{gtClass:GtLWorkbenchMcpTool}}). Serving prepares the workbench agent folder (`~/gt/Claude-workbench` for the root `~/gt/workbench`, `Claude-workbench-<folder name>` beside another root, or the setting `workbenchAgentFolder`): `.mcp.json` with the server `workbench`, the rules file `.claude/rules/workbench.md`, which lists every tool and tells the agent to control the workbench through them when the user asks, never on its own initiative, the Claude settings its setup writes (none for None), and one skill per title of the setting `workbenchAgentSkillPages` (by default [[Agent Workbench: controlling work sessions (skill)]]). {{gtClass:GtLWorkbenchAgent}} runs Claude Code (only Claude Code can be the workbench agent) on that folder, with the kind, environment and terminal of the first profile that is for the workbench agent. Its setup is not stored: it is the first Claude settings type the workbench offers, on the Claude folder of the setting `claudeFolder` (by default None on `~/.claude`, whose login and trust it uses). By default it runs with the strict delivery, so it sees only the `workbench` server. Log in Claude Code for the workbench agent, in the workbench's actions menu ({{gtMethod:GtLWorkbench>>#gtLogInWorkbenchAgentActionFor:}}), opens the login of the New session form on that Claude folder ({{gtMethod:GtLWorkbenchAgent>>#claudeLogin}}): a terminal running Claude Code, where the user types `/login` once. Its preview names the folder, \"Terminal with /login into the Claude folder <path>\". As in the form, a workbench agent that runs with Bedrock has none: the item is disabled and says why.\n\nThe tools work over the API, read only cached facts, and never lose work:\n- `listProfiles`, `listWorkSessions` (each row names its `agent`, `claude`, `codex` or `none`, and its `runMode`);\n- `launchWorkSession` (a prompt, and optionally a profile, the agent `claude` or `codex`, the run mode `terminal` or `acp`, a title, folder name, window, release, installation, agent folder, instructions, MCP port, setup code and a conversation to continue);\n- `waitUntilWorkSession` (a state and/or an agent state, with a timeout);\n- `sendPrompt`, `stopAgent`, `startImage`, `shutdownWorkSessions`, `deleteUnusedWorkSessions`;\n- `updateImage`, `stopImage`, `deleteWorkSession`.\n\nNo tool moves code between images: a worker commits and pushes its code from its own repositories.\n\nThey answer summaries ({{gtClass:GtLWorkSessionSummary}}, {{gtClass:GtLProfileSummary}}) with LLM data views, or an error with the reason. A launched agent has no callback: it is done when its `agentState` is `waitingForYou`, and `lastAnswer` is then its final message.\n\n**Workers.** {{gtClass:GtLWorkerOrchestrator}} launches several worker images (no agent) within the running limit, waits until they are ready, and reports them through a {{gtClass:GtLWorkerExport}}: a JSON file per worker, or one Claude subagent per worker in a controlling agent's folder ({{gtClass:GtLClaudeSubAgentWorkerExport}}). The workers it could not launch, refused (over the running limit) or failed, are its {{gtMethod:GtLWorkerOrchestrator>>#leftOutWorkers}}, each with why in its summary.\n\n**Lifecycle hooks** ({{gtClass:GtLLifecycleHook}}) answer typed actions at fixed points of the plans ({{gtMethod:GtLLifecycleHook>>#actionsAt:for:}}): before a copy, before every start (where a hook can start a service of the workbench image and pass its port to the image), after the image is ready, after the launch, before the image stops, and when an image that updated itself is resumed. The plan reads the spec's hooks as a fact and shows their actions before they run; a hook that answers none adds nothing, and one that cannot be read or fails to answer adds none either: it is a problem of the session's row, never a refusal of its operation. The same holds for its image arguments and its prompt (`imageArgumentsFor:`, `promptFor:given:`), and for a hook record read back from `session.json` that this workbench image cannot read: the session still starts and stops. A problem names the hook's type and what failed, so a hook whose message varies does not make a plan shown stale, and the hooks are asked once per set of hook records. A hook action that fails before Stop is recorded on the session's row and the Stop goes on to save and quit; at the other points a hook action that fails fails its operation. A value an action makes reaches a later operation as a fact it persisted. {{gtClass:GtLSetupThenPromptHook}} runs setup code in the image once it is ready, persists its answer in `session.json` (`setupResult`), and puts it into the first prompt ({{gtMethod:GtLSetupThenPromptHook>>#promptFor:given:}})."
+				"string" : "# The workbench agent, its tools and workers"
 			}
 		]
 	},

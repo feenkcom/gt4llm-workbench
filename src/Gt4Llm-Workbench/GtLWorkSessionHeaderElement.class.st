@@ -4,9 +4,9 @@ I am the header of the work session tool: the work session at a glance, and the 
 My title row holds, from the left:
 - the work session's colour bar ({{gtClass:GtLWorkSessionBarElement}}), its title and its status badge ({{gtClass:GtLStatusBadgeElement}});
 - the words the badge does not say (the running tool, waiting for your prompt, a failure, or why the workbench is deactivated), and the context the conversation uses (a click opens it);
-- on the right, the buttons of the operations a user asks for often ({{gtMethod:GtLWorkSession>>#frequentMenuItems}}), the Lifecycle dropdown and the Actions dropdown.
+- on the right, the buttons of the header actions the state allows ({{gtMethod:GtLWorkSession>>#headerMenuItems}}), the Lifecycle dropdown and the Actions dropdown.
 
-The two dropdowns are the work session's own actions ({{gtMethod:GtLWorkSession>>#gtLifecycleDropdownFor:}}, {{gtMethod:GtLWorkSession>>#gtActionsDropdownFor:}}), so the header and the inspector offer the same menus. Under the title row come the Details expander ({{gtClass:GtLWorkSessionDetailsExpander}}), the agent session properties expander ({{gtClass:GtLAgentSessionPropertiesExpander}}), and the progress of the running operation, or of the last one when it failed, with Cancel ({{gtClass:GtLOperationProgressElement}}).
+Each button does what an item of one of the two dropdowns does, with the same label, so a person finds every operation in a menu ({{gtMethod:GtLWorkSessionHeaderElement>>#newButtonFor:}}). The two dropdowns are the work session's own actions ({{gtMethod:GtLWorkSession>>#gtLifecycleDropdownFor:}}, {{gtMethod:GtLWorkSession>>#gtActionsDropdownFor:}}), so the header and the inspector offer the same menus. Under the title row come the Details expander ({{gtClass:GtLWorkSessionDetailsExpander}}), the agent session properties expander ({{gtClass:GtLAgentSessionPropertiesExpander}}), and the progress of the running operation, or of the last one when it failed, with Cancel ({{gtClass:GtLOperationProgressElement}}).
 
 - My background is the work session's world tint, the tint of its agent image's worlds.
 - Words beside the badge that do not fit whole are hidden rather than cut, and the Details line says them ({{gtMethod:GtLWorkSessionHeaderElement>>#updateStateReasonVisibility}}).
@@ -160,13 +160,14 @@ GtLWorkSessionHeaderElement >> newActionsDropdown [
 
 { #category : 'instance creation' }
 GtLWorkSessionHeaderElement >> newButtonFor: anAction [
-	"An action gets me, not its button: the toolbar is rebuilt on every change, so a button may be gone when an operation shows its result."
+	"An action gets me, not its button: the toolbar is rebuilt on every change, so a button may be gone when an operation shows its result. My label is the action's menu label, so the button and its menu item read the same. A click before the rebuild plans again when the plan is no longer current (GtLWorkSessionMenuItem>>#plan)."
 
+	anAction requestedBy: 'header'.
 	^ BrButton new
 		aptitude: BrGlamorousButtonWithLabelAptitude new;
-		label: anAction label;
+		label: anAction menuLabel;
 		id: anAction key;
-		action: [ anAction performFrom: self requestedBy: 'toolbar' ]
+		action: [ anAction performFrom: self requestedBy: 'header' ]
 ]
 
 { #category : 'instance creation' }
@@ -291,7 +292,7 @@ GtLWorkSessionHeaderElement >> updateToolbar [
 	"A deleted work session offers no action, since each would be refused: no buttons, and its two menus are hidden."
 
 	toolbar removeAllItems.
-	workSession frequentMenuItems
+	workSession headerMenuItems
 		do: [ :each | toolbar addItem: (self newButtonFor: each) ].
 	(titleRow children asArray allButFirst: (titleRow children indexOf: toolbar))
 		do: [ :each | 

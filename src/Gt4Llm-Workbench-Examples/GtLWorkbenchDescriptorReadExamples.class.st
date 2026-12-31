@@ -237,7 +237,7 @@ GtLWorkbenchDescriptorReadExamples >> descriptorWithMissingKeysIsAProblemRow [
 		assert: aRow status allowedOperations
 		equals: #(#delete #openFolder #rename).
 	self assert: aRow printString notEmpty.
-	self assert: aRow chat nowText notNil.
+	self assert: aRow nowText notNil.
 	self assert: aRow portsText notNil.
 	self assert: aRow title equals: 'bare'.
 	theSummaries := GtLWorkbenchMcpToolsExamples new summariesOf: aWorkbench.

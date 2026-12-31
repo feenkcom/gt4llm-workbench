@@ -176,7 +176,7 @@ GtLWorkSessionCard class >> operationsCardFor: aWorkSession [
 
 { #category : 'cards' }
 GtLWorkSessionCard class >> subagentsCardFor: aWorkSession [
-	"None for an agent kind without subagents (no subagents folder, as Codex)."
+	"None for an agent kind without subagents (no subagents folder, as Codex). One sub-agent per Agent or Task call, and each agent of a Workflow call."
 
 	<gtLWorkSessionCard: 25>
 	(aWorkSession spec agentKind
@@ -184,13 +184,15 @@ GtLWorkSessionCard class >> subagentsCardFor: aWorkSession [
 		ifNotNil: [ :aKind | aKind subAgentsFolder ]) ifNil: [ ^ nil ].
 	^ aWorkSession activity
 		ifNotNil: [ :anActivity | 
-			| theCalls |
-			theCalls := anActivity allToolCalls select: [ :each | each isSubagent ].
-			self
-				title: 'Subagents'
-				figure: theCalls size printString
-				detail: (', ' join: (theCalls collect: [ :each | each summary ]))
-				target: theCalls asArray ]
+			| theCalls theTasks |
+			aWorkSession
+				readChat: [ theCalls := aWorkSession subagentCalls.
+					theTasks := theCalls flatCollect: [ :each | each subagentTasks ].
+					self
+						title: 'Subagents'
+						figure: theTasks size printString
+						detail: (', ' join: theTasks)
+						target: theCalls asArray ] ]
 ]
 
 { #category : 'instance creation' }
@@ -225,8 +227,10 @@ GtLWorkSessionCard class >> toolCallsCardFor: aWorkSession [
 	^ aWorkSession activity
 		ifNotNil: [ :anActivity | 
 			| theCalls theKinds |
-			theCalls := anActivity allToolCalls.
-			theKinds := (theCalls collect: [ :each | each kindName ]) asBag sortedCounts.
+			aWorkSession
+				readChat: [ theCalls := aWorkSession toolCalls.
+					theKinds := (theCalls collect: [ :each | each toolKind ]) asBag
+							sortedCounts ].
 			self
 				title: 'Tool calls'
 				figure: theCalls size printString
@@ -239,14 +243,15 @@ GtLWorkSessionCard class >> toolCallsCardFor: aWorkSession [
 { #category : 'cards' }
 GtLWorkSessionCard class >> toolKindsCardFor: aWorkSession [
 	<gtLWorkSessionCard: 110>
-	| anActivity |
-	anActivity := aWorkSession activity ifNil: [ ^ nil ].
+	| theCalls |
+	aWorkSession activity ifNil: [ ^ nil ].
+	theCalls := aWorkSession toolCalls.
 	^ (self
 		title: 'Tool calls by kind'
-		figure: anActivity allToolCalls size printString , ' calls'
+		figure: theCalls size printString , ' calls'
 		detail: 'a bar per kind, red when one failed; a bar opens its calls'
-		target: anActivity allToolCalls asArray)
-		chart: [ GtLWorkSessionCharts toolBarsFor: anActivity ];
+		target: theCalls asArray)
+		chart: [ aWorkSession readChat: [ GtLWorkSessionCharts toolBarsFor: theCalls ] ];
 		yourself
 ]
 

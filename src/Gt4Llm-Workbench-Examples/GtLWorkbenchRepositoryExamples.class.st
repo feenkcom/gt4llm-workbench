@@ -1,10 +1,11 @@
 "
-I test the workbench's own repository: its baseline, where its examples are, its class comments, and the registration of its Lepiter database.
+I test the workbench's own repository: its baseline, where its examples are, its class comments, the layout of its pages, and the registration of its Lepiter database.
 
 - the baseline lists only the repository's own packages, each after the packages it requires, and loads them in one atomic load ({{gtMethod:GtLWorkbenchRepositoryExamples>>#workbenchBaselineListsOnlyItsOwnPackages}}); its groups are Core, ExampleClient, Examples and default
 - each package keeps its examples, with the fakes and fixtures they use, in its examples package `<package>-Examples`, as gt4llm's Gt4Llm-AgentSessions does ({{gtMethod:GtLWorkbenchRepositoryExamples>>#examplesAreInTheirOwnPackages}})
 - no other package has an Examples tag or a class with examples, and no method of one names a class of an examples package or sends a selector only an examples package implements, so the packages load and run without their examples (comments may name them)
 - every class, method, example, package and pragma a class comment links to exists, and every annotation is one the Comment view can show: {{gtClass:GtLWorkbenchClassCommentReferences}} and {{gtClass:GtLWorkbenchClassCommentAnnotations}} run GT's two rules on class comments, which GT's architectural report runs only on the packages of GT's baseline, on the repository's packages ({{gtMethod:GtLWorkbenchRepositoryExamples>>#classCommentsLinkToExistingCode}}, {{gtMethod:GtLWorkbenchRepositoryExamples>>#classCommentsHoldOnlyValidAnnotations}})
+- the pages of its Lepiter database are written in fine-grained snippets, each heading a snippet of its own with its section nested under it ({{gtMethod:GtLWorkbenchRepositoryExamples>>#workbenchPagesNestEachSectionUnderItsHeading}}); {{gtClass:GtLPageLayoutCheck}} names each snippet out of place and why ({{gtMethod:GtLWorkbenchRepositoryExamples>>#aFlatPageNamesEachMisplacedSnippetAndWhy}})
 - the Lepiter registration ({{gtClass:GtLWorkbenchLepiterRegistration}}) adds the checkout's database once, whatever the checkout's folder or the database's name, and saves its URL relative to the image directory for a checkout inside it ({{gtMethod:GtLWorkbenchRepositoryExamples>>#registrationAddsTheDatabaseOfTheCheckoutOnce}})
 - it does nothing when the database is there, and says why when there is no checkout or no database
 
@@ -19,6 +20,64 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'McpTools'
 }
+
+{ #category : 'examples - pages' }
+GtLWorkbenchRepositoryExamples >> aFlatPageNamesEachMisplacedSnippetAndWhy [
+	"A page out of the layout: a heading with its paragraph in one snippet, two paragraphs in one, the content of a section and a sub-heading after their heading instead of under it, a list whose items have a sub-list in one snippet, a heading nested under one of its own level, content nested under a paragraph, and a heading without a section. An introduction before the first heading is not a problem, and a snippet out of place in two ways is named twice."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-18.1 the pages of the workbench are written in fine-grained snippets: every heading is a snippet of its own, the content of its section is nested under it, a sub-heading under its heading the same way'>
+	| aPage aDebug aCheck |
+	aPage := LePage named: 'Flat recipes'.
+	aPage addSnippet: (LeTextSnippet string: 'This page teaches the workbench.').
+	aPage
+		addSnippet: (LeTextSnippet string: (String lf join: #('# Rules' '' 'Ask before deleting.'))).
+	aPage addSnippet: (LeTextSnippet string: '# Recipes').
+	aPage
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('Launch one work session.' '' 'Then wait.'))).
+	aDebug := aPage addSnippet: (LeTextSnippet string: '## Debug').
+	aDebug
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('- Read the status.' '  - its state' '- Read the journal.'))).
+	(aPage addSnippet: (LeTextSnippet string: '# More'))
+		addSnippet: (LeTextSnippet string: '# Links').
+	(aPage addSnippet: (LeTextSnippet string: 'A paragraph.'))
+		addSnippet: (LePharoSnippet code: '1 + 2').
+	aCheck := GtLPageLayoutCheck pages: {aPage}.
+	self
+		assert: (aCheck problems collect: [ :each | each snippetStart -> each reason ]) asArray
+		equals: {'# Rules' -> 'holds a heading and more: a heading is a snippet of its own'.
+				'# Recipes' -> 'a heading without a section'.
+				'Launch one work session.'
+					-> 'holds several paragraphs: each is a snippet of its own'.
+				'Launch one work session.'
+					-> 'follows the heading ''# Recipes'' instead of being its child'.
+				'## Debug'
+					-> 'a sub-heading that follows the heading ''# Recipes'' instead of being its child'.
+				'- Read the status.'
+					-> 'holds a list with a sub-list or a continued item: each item is a snippet of its own'.
+				'# Links'
+					-> 'a heading of level 1 inside the section of a heading of level 1'.
+				'# Links' -> 'a heading without a section'.
+				'A paragraph.'
+					-> 'follows the heading ''# More'' instead of being its child'.
+				'A paragraph.' -> 'has children but is not a heading'}.
+	self assert: aCheck problems first pageTitle equals: 'Flat recipes'.
+	^ aCheck
+]
+
+{ #category : 'examples - pages' }
+GtLWorkbenchRepositoryExamples >> aPageInSectionsHasNoLayoutProblem [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-18.1 the pages of the workbench are written in fine-grained snippets: every heading is a snippet of its own, the content of its section is nested under it, a sub-heading under its heading the same way'>
+	| aCheck |
+	aCheck := GtLPageLayoutCheck pages: {self pageInSections}.
+	self
+		assert: aCheck problems isEmpty
+		description: [ aCheck problems printString ].
+	^ aCheck
+]
 
 { #category : 'fixtures' }
 GtLWorkbenchRepositoryExamples >> checkoutAt: aDirectory [
@@ -161,6 +220,33 @@ GtLWorkbenchRepositoryExamples >> logicalDatabaseIn: aRoot [
 		properties: (LeLogicalDatabaseProperties new
 				localFile: aRoot / 'logical-database.properties');
 		yourself
+]
+
+{ #category : 'fixtures' }
+GtLWorkbenchRepositoryExamples >> pageInSections [
+	"A page in the layout of the workbench's pages: an introduction, then each heading a snippet of its own with its section as its children, a sub-heading nested the same way; a list of one-line items is one snippet, a list with a sub-list one snippet per item, and a fenced code block may hold blank lines and # comments."
+
+	| aPage aRules aRecipes aDebug |
+	aPage := LePage named: 'Recipes in sections'.
+	aPage addSnippet: (LeTextSnippet string: 'This page teaches the workbench.').
+	aRules := aPage addSnippet: (LeTextSnippet string: '# Rules').
+	aRules addSnippet: (LeTextSnippet string: 'Ask before deleting.').
+	aRules
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('Two more:' '- stop first' '- keep the folder'))).
+	aRecipes := aPage addSnippet: (LeTextSnippet string: '# Recipes').
+	aRecipes addSnippet: (LeTextSnippet string: 'Launch one work session.').
+	aRecipes
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('```bash' 'make' '' '# then install' 'make install' '```'))).
+	aDebug := aRecipes addSnippet: (LeTextSnippet string: '## Debug').
+	aDebug addSnippet: (LeTextSnippet string: 'Read, in this order:').
+	aDebug
+		addSnippet: (LeTextSnippet
+				string: (String lf join: #('- the status' '  - its state' '  - its gates'))).
+	aDebug addSnippet: (LeTextSnippet string: '- the journal').
+	aDebug addSnippet: (LePharoSnippet code: '1 + 2').
+	^ aPage
 ]
 
 { #category : 'examples' }
@@ -511,4 +597,21 @@ GtLWorkbenchRepositoryExamples >> workbenchBaselineLoadsItsPackagesInOneGo [
 	self assert: aBaseline project loadType equals: #atomic.
 	self assert: aBaseline project version spec project loadType equals: #atomic.
 	^ aBaseline project
+]
+
+{ #category : 'examples - pages' }
+GtLWorkbenchRepositoryExamples >> workbenchPagesNestEachSectionUnderItsHeading [
+	"Every page of the workbench's Lepiter database is written in fine-grained snippets: a heading is a text snippet that holds only the heading, the content of its section is its children, a sub-heading nested under its heading the same way, and a paragraph, a list or a code is a snippet of its own. It reads the pages as the page examples do (GtLWorkbenchScriptingExamples>>#workbenchPages), so it fails when this image has them nowhere."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-18.1 the pages of the workbench are written in fine-grained snippets: every heading is a snippet of its own, the content of its section is nested under it, a sub-heading under its heading the same way'>
+	| aCheck |
+	aCheck := GtLPageLayoutCheck
+			pages: GtLWorkbenchScriptingExamples new workbenchPages.
+	self assert: aCheck pages notEmpty.
+	self
+		assert: aCheck problems isEmpty
+		description: [ 'pages out of their layout: '
+				, (aCheck problems first: (aCheck problems size min: 5)) asArray printString ].
+	^ aCheck
 ]

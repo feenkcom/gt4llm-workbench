@@ -2,8 +2,8 @@
 
 This plan is the map of the Agent Workbench as it is now: what it is for, its main concepts and how they relate, how
 it is built, the rules that span several classes, where it can be extended, and what is known to be missing. It
-describes the code of 2026-12-29: 663 classes and two traits in the six packages of the group `Core`, 248 classes in
-the examples packages of the `Core` packages with 2060 examples, 11 of them live (`<noTest>`), all green; the optional
+describes the code of 2026-12-30: 665 classes and two traits in the six packages of the group `Core`, 251 classes in
+the examples packages of the `Core` packages with 2092 examples, 11 of them live (`<noTest>`), all green; the optional
 `Gt4Llm-Workbench-Requirements` has 7 classes, and its examples package (3 classes, 15 examples) is in the group
 `Examples` too, so loading that group loads it. The counts include each package's manifest class.
 
@@ -121,12 +121,15 @@ operations on images").
 | Settings | `GtLWorkbenchSettings`, `GtLWorkbenchSettingsFile` | The user's choices in `settings.json`, each a `GtLWorkbenchSetting` with a type | a change is an operation |
 | Work session | `GtLWorkSession` | One task: its folder is its identity; its parts are its descriptor file, image controller, agent, chat and submissions (`GtLWorkSessionSubmissions`) | one row of the list |
 | Profile, request, spec | `GtLWorkbenchProfile`, `GtLWorkSessionRequest`, `GtLWorkSessionSpec` | A template; what the user asks for, edited part by part; what a work session is made of, frozen at Create | the spec is saved in `session.json` (`GtLWorkSessionDescriptor`) |
-| Operation kind | `GtLOperationKind` | What can be asked of a work session or the workbench: key, label, gate, planner | the registry every caller reads |
+| Operation kind | `GtLOperationKind` | What can be asked of a work session or the workbench: key, label, description, menu group, header button, gate, planner | the registry every caller reads |
 | Work session operation | `GtLWorkSessionOperation` | An operation of a work session, with its menu, gate and views | planned by a `GtLWorkSessionPlanner` |
+| Menu item, preview, Help | `GtLWorkSessionMenuItem`, `GtLWorkSessionActionPlanElement`, `GtLOperationHelp` | One kind offered in the Lifecycle or Actions menu or as a header button, with the one plan it would run; its short preview; the explanation of that plan | the kind's group decides the menu |
+| Work session button | `GtLWorldMarking` | The button at the right end of an agent image's world toolbar: the work session's title in its marker colour, opening what the image knows of it | a world action of `GtWorldElement` |
 | Probe and monitor | `GtLWorkSessionProbe`, `GtLWorkbenchMonitor` | One immutable probe of a work session; the only background worker, which probes | views and gates read the latest probe |
 | Image source | `GtLImageSource` | Where an agent image comes from; adds its provisioning to Create as typed actions | release, local build, copy, existing installation |
 | Agent kind and run mode | `GtLAgentKind`, `GtLAgentRunMode` | Which agent runs (`GtLClaudeCodeAgentKind`, `GtLCodexAgentKind`) and where (Terminal, ACP, detached) | settings per kind (`GtLAgentSettings`) and setup types (`GtLClaudeSetup`, `GtLCodexSetup`) |
-| Conversation, run, turn | `GtLAgentConversation`, `GtLAgentRun`, `GtLAgentTurn` | One agent conversation; one launch for it; one prompt and its answer | read from the transcript through gt4llm's session layer |
+| Conversation, run, turn | `GtLAgentConversation`, `GtLAgentRun`, `GtLSessionChatTurn` | One agent conversation; one launch for it; one turn of its chat, gt4llm's, which every view reads with the run (`GtLWorkSessionChatRun`, DEC-95) | read from the transcript through gt4llm's session layer |
+| Activity | `GtLAgentActivity` | The facts of a conversation's records: title, tokens, context size, running tool, first prompt, counts; no turn | built by `GtLAgentActivityBuilder` from the transcript's batches |
 | Agent folder | `GtLAgentFolder` | The agent's working directory, written key by key with ownership records | rendered by the workbench image (`GtLRenderedAgentConfiguration`), written by the agent image |
 | Agent image startup | `GtLAgentImageStartup` | The startup operation inside an agent image: its steps (`GtLStartupAction`), its status and pulse | started by `startup.st` |
 | Control channel | `GtLControlChannel` | PharoLink to a running agent image, verified to reach that image | only literals cross it (`GtLRemoteSource`) |
@@ -158,8 +161,10 @@ package (`GtLWorkbenchRepositoryExamples>>#examplesAreInTheirOwnPackages`).
 **The repository** gt4llm-workbench holds the packages, `doc/` and `lepiter/` (DEC-58). `BaselineOfGt4LlmWorkbench`
 is the one list of the packages (`GtLWorkbenchPackages` reads it); its groups are `Core`, `Examples`, `ExampleClient`
 and `default`. It names no baseline of GT or gt4llm, so loading it never fetches their code; the workbench needs a GT
-whose gt4llm has `Gt4Llm-AgentSessions`, and its activation refuses on an older one
-(`GtLWorkbenchActivation class>>#requiredGtRelease`). The Lepiter database is registered explicitly
+whose gt4llm has `Gt4Llm-AgentSessions` and `Gt4Llm-AgentSessions-UI` with the shared chat of
+`GtLWorkbenchActivation>>#sessionLayerProtocol` (README *Requirements*; `GtLWorkbenchActivation class>>#requiredGtRelease`):
+`Gt4Llm-Workbench` cannot load without `Gt4Llm-AgentSessions-UI`, and on a gt4llm whose chat lacks part of that list
+the activation refuses, naming the first method missing. The Lepiter database is registered explicitly
 (`GtLWorkbenchLepiterRegistration current register`).
 
 ### 3.2 The two images
@@ -235,9 +240,12 @@ There is no Claude, no Codex and no image on CI (DEC-29). The examples run the r
 world: `GtLFakeHost` (macOS, Linux and Windows on a memory file system), the workbench's `GtLWorkbenchSystem` of fakes
 (processes, channels, ports, clock, poller), and the agent image's `GtLFakeAgentImageEnvironment`. The invariant
 checker (`GtLInvariantChecker`) runs seeded random sequences of plans, failures, restarts and lease moves against the
-core's invariants. Guard examples pin the architecture (the rules of section 4 name them); the view check opens every
-view on the objects the examples answer (`GtLViewCheckExamples`); the page examples run the pages' snippets
-(`GtLWorkbenchScriptingExamples`). Live checks (`<noTest>`) start real images and agents on a throw-away root. The
+core's invariants. Guard examples pin the architecture (the rules of section 4 name them); the page examples run the
+pages' snippets (`GtLWorkbenchScriptingExamples`), and
+`GtLWorkbenchRepositoryExamples>>#workbenchPagesNestEachSectionUnderItsHeading` keeps every page in fine-grained
+snippets, each section nested under its heading (DEC-93). The view check opens every view on the objects the examples answer
+(`GtLViewCheckExamples>>#checkEveryView`); it takes about a minute, so it is a development check run with
+`doc/tools/viewcheck.st` after a change of a view, a fixture or an object with views, not an example of the full run. Live checks (`<noTest>`) start real images and agents on a throw-away root. The
 run tools are in `doc/tools/` (HOW-TO-WORK §6).
 
 ## 4. Rules and invariants
@@ -265,10 +273,15 @@ holds it and an example that shows it. Rules 1 to 27 are the design rules the re
    `GtLOperationLeaseExamples>>#aLineRefusedByTheLeaseStopsEveryOperationOfTheImage` and
    `GtLWorkbenchOneWriterExamples>>#aWriteWithoutTheLeaseFailsAStepAndIsSkippedOutsideOne`.
 4. **Gates from one registry.** Each operation kind is registered once (`<gtLWorkbenchOperationKind: n>`) with its
-   planner, so a kind a client loads later is offered too; the menus, toolbar, gates, submissions and MCP tools read
-   that registry, and an action shows the refusal the submission would give. Held in `GtLOperationKind`,
+   planner, label, description and menu group, so a kind a client loads later is offered too; the menus, header
+   buttons, previews, Help, gates, submissions and MCP tools read that registry, and an action shows the refusal the
+   submission would give. The kind's group decides its menu, a header button is an item of the same kind with the
+   label of that menu's item, and a menu item keeps its plan while it is current, so the plan it shows is the plan it
+   runs, and plans again once that plan was submitted or is stale (DEC-91). Held in `GtLOperationKind`,
+   `GtLWorkSessionMenuItem class>>#menuGroups`, `GtLWorkSessionMenuItem>>#plan`,
    `GtLWorkSessionOperation>>#kindStateRefusalIn:`. Shown by
-   `GtLWorkSessionStatusExamples>>#readOnlyWorkbenchImageShowsEveryActionRefusedWithTheLeaseReason`.
+   `GtLWorkSessionStatusExamples>>#readOnlyWorkbenchImageShowsEveryActionRefusedWithTheLeaseReason` and
+   `GtLWorkbenchActionsExamples>>#everyHeaderButtonIsAnItemOfOneMenuWithTheSameLabel`.
 5. **Plan outside, change nothing; run once.** A planner makes the plan from facts and changes nothing; a plan that
    cannot be made fails its operation, never the caller; the plan id is the idempotency key, so a second submit, also
    after a restart, is refused "already submitted" (DEC-68). Held in `GtLPlanner>>#planFor:on:`,
@@ -379,8 +392,9 @@ holds it and an example that shows it. Rules 1 to 27 are the design rules the re
     `GtLOperationRunnerExamples>>#aStepRunsItsCommandsThroughTheHostAndTracesThem` and
     `GtLWorkSessionAgentExamples>>#mcpServerSecretsStayVariableReferences`.
 25. **Views tell the truth, live.** Every view states its question and answers it; tabs are always present, with an
-    empty state; views follow the model live. Shown by
-    `GtLViewCheckExamples>>#everyViewOfTheWorkbenchOpensOnTheObjectsItsExamplesAnswer`.
+    empty state; views follow the model live. Checked by the view check, a development check (`doc/tools/viewcheck.st`
+    runs `GtLViewCheckExamples>>#checkEveryView`), and shown by
+    `GtLWorkSessionStatusExamples>>#workObjectsHaveViewsWithQuestions`.
 26. **Comments say what the code does.** Class comments state the responsibility and intent, without history; a
     method comment states a hidden assumption only. Shown by
     `GtLWorkbenchRepositoryExamples>>#classCommentsLinkToExistingCode`.
@@ -447,7 +461,7 @@ prove each point; the page "Agent Workbench: enabling, UI, extensions and testin
 |---|---|
 | Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>` |
 | Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>` |
-| Operation kinds | Class-side methods of `GtLOperationKind` with `<gtLWorkbenchOperationKind: n>`, naming a `GtLWorkSessionPlanner` subclass (`GtLExampleEvaluationPlanner`) |
+| Operation kinds | Class-side methods of `GtLOperationKind` with `<gtLWorkbenchOperationKind: n>`, naming a `GtLWorkSessionPlanner` subclass (`GtLExampleEvaluationPlanner`), with a label, a description of two or three sentences and a menu group (`menuGroup:`; the group decides the menu), and `beHeaderAction` for a button in the work session header |
 | Image sources | Subclass `GtLImageSource` (or `GtLBlockImageSource`) and add the provisioning as typed actions (`addProvisioningActionsTo:from:planner:`); `GtLPreCopyHook` for a copy |
 | Claude settings written for a session, Codex sign-in types | Subclass `GtLClaudeSetup` (`GtLExampleGatewayClaudeSetup`) or `GtLCodexSetup` |
 | MCP servers and their delivery | Subclass `GtLMcpServerConfiguration` (known servers with `<gtLWorkbenchKnownMcpServer: n>`), `GtLMcpDelivery` |
@@ -561,6 +575,10 @@ network share (rule 39).
   profile sets; Log in does not unset a `CLAUDE_CONFIG_DIR` the terminal's shell exports.
 - **Chat:** a whole turn within one second may stay after its prompt; a transcript replaced by another with the same
   first 1024 bytes is not noticed.
+- **The Chat on gt4llm's chat** (DEC-94, DEC-95): a live chat keeps the entries of its file, 1.3 to 1.9 times the
+  file's size, and the activity only its facts; an ACP cancel is kept in memory, so a workbench image restarted after
+  it shows the turn as not ended; a Timeline of several conversations makes the chat of each earlier one when it
+  opens.
 - **Codex:** not yet aligned with Claude Code's one explicit folder; no Bedrock sign-in type, workbench agent, agent
   colour or subagents; in Terminal without hooks permission prompts are not seen; the reasoning levels are one list
   for every model; Refresh configuration does not rewrite `.codex/config.toml`.

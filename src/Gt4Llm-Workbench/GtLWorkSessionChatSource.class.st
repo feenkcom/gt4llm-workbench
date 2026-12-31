@@ -1,22 +1,44 @@
 "
-I am the source of the Chat ({{gtClass:GtLConversationChat}}) of a work session: its current conversation, the run of it, and what the work session's status says of its agent.
+I am the source of the facts of a work session's run for the chat of its current conversation ({{gtClass:GtLWorkSessionChatRun}}): its current conversation, the run of it, and what the work session's status says of its agent.
 
-{{gtMethod:GtLWorkSession>>#chat}} makes the Chat on me. I answer the small protocol a chat source answers (chatConversation, chatRun, chatIsAgentWorking, chatIsWaitingForPermission, chatAgentText, chatNoAnswerText, chatNoAgentText, chatNow, subscribeChat:), as {{gtClass:GtLTranscriptOnlyChatSource}} answers it for a transcript file alone, and the Chat hears every change of the work session ({{gtClass:GtLWorkSessionChanged}}).
+I answer the small protocol the chat's run asks (chatConversation, chatRun, chatIsAgentWorking, chatIsWaitingForPermission, chatAgentText, chatNoAnswerText, chatNoAgentText, chatNow). For the Last answer view I announce a {{gtClass:GtLLastAnswerChanged}} when the work session's last answer is another ({{gtMethod:GtLWorkSessionChatSource>>#announcer}}); a change of an aspect that cannot change it does not compute it ({{gtMethod:GtLWorkSessionChatSource class>>#aspectsThatKeepTheLastAnswer}}).
 "
 Class {
 	#name : 'GtLWorkSessionChatSource',
 	#superclass : 'Object',
 	#instVars : [
-		'workSession'
+		'workSession',
+		'announcer',
+		'lastAnswerSignature'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
 
+{ #category : 'accessing' }
+GtLWorkSessionChatSource class >> aspectsThatKeepTheLastAnswer [
+	"The aspects of a work session's change that cannot change its last answer: a change of them computes it not again."
+
+	^ #(#settings #agentSessionProperties #imageToolCall #title #codePolicy #pendingRequests)
+]
+
 { #category : 'instance creation' }
 GtLWorkSessionChatSource class >> workSession: aWorkSession [
 	^ self new setWorkSession: aWorkSession
+]
+
+{ #category : 'announcing' }
+GtLWorkSessionChatSource >> announcer [
+	"Announces a GtLLastAnswerChanged when my work session's last answer changed, its text or its turn, for the Last answer view (GtLWorkSession>>#gtLastAnswerFor:); made the first time a view asks, then I follow my work session's changes."
+
+	^ announcer
+		ifNil: [ lastAnswerSignature := self lastAnswerSignature.
+			workSession announcer weak
+				when: GtLWorkSessionChanged
+				send: #workSessionChanged:
+				to: self.
+			announcer := Announcer new ]
 ]
 
 { #category : 'chat source' }
@@ -67,6 +89,21 @@ GtLWorkSessionChatSource >> chatRun [
 	^ workSession agent currentRun
 ]
 
+{ #category : 'chat source' }
+GtLWorkSessionChatSource >> chatToolCallFacts [
+	"What the extras of the Chat's tool calls depend on (GtLWorkSessionChatRun>>#extrasOfToolCall:): when each run of my work session was live and which MCP servers it gave the agent, and which of my work session's MCP servers the agent image serves."
+
+	^ {(workSession agent conversations flatCollect: [ :each | each runs ])
+			collect: [ :aRun | 
+				{aRun startedAt.
+					aRun endedAt.
+					aRun mcpServers ifNotNil: [ :theServers | theServers givenNames ]} ].
+		workSession mcpServers
+			collect: [ :aServer | 
+				{aServer name.
+					aServer isServedByTheAgentImage} ]}
+]
+
 { #category : 'views' }
 GtLWorkSessionChatSource >> gtChatSourceFor: aView [
 	<gtView>
@@ -89,6 +126,19 @@ GtLWorkSessionChatSource >> gtChatSourceFor: aView [
 		send: [ :each | each value ]
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionChatSource >> lastAnswerSignature [
+	"What says that the last answer is another: its text and its turn; #chatNotMade while the chat of my work session's current conversation is not made (GtLAgentConversation>>#liveChat), as I am asked in the monitor's tick, which never makes a chat (GtLTranscriptChat>>#buildInTheBackground makes it, and the transcript announces it: GtLTranscript>>#announceChatMade)."
+
+	(workSession agent currentConversation
+		ifNotNil: [ :aConversation | aConversation transcript notNil and: [ aConversation liveChat isNil ] ]
+		ifNil: [ false ]) ifTrue: [ ^ #chatNotMade ].
+	^ workSession lastAnswer
+		ifNotNil: [ :anAnswer | 
+			{anAnswer text.
+				anAnswer turn} ]
+]
+
 { #category : 'printing' }
 GtLWorkSessionChatSource >> printOn: aStream [
 	aStream nextPutAll: 'Current conversation of '.
@@ -100,15 +150,23 @@ GtLWorkSessionChatSource >> setWorkSession: aWorkSession [
 	workSession := aWorkSession
 ]
 
-{ #category : 'chat source' }
-GtLWorkSessionChatSource >> subscribeChat: aChat [
-	workSession announcer weak
-		when: GtLWorkSessionChanged
-		send: #sourceChanged:
-		to: aChat
-]
-
 { #category : 'accessing' }
 GtLWorkSessionChatSource >> workSession [
 	^ workSession
+]
+
+{ #category : 'announcing' }
+GtLWorkSessionChatSource >> workSessionChanged: anAnnouncement [
+	"My work session changed: when its last answer is another, its text or its turn, I announce it; an aspect that cannot change it (aspectsThatKeepTheLastAnswer) does not compute it."
+
+	| aSignature |
+	(self class aspectsThatKeepTheLastAnswer includes: anAnnouncement aspect)
+		ifTrue: [ ^ self ].
+	aSignature := self lastAnswerSignature.
+	aSignature = lastAnswerSignature ifTrue: [ ^ self ].
+	lastAnswerSignature := aSignature.
+	announcer
+		announce: (GtLLastAnswerChanged new
+				workSession: workSession;
+				yourself)
 ]

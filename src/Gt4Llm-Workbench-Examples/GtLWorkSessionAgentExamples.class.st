@@ -23,26 +23,23 @@ Class {
 	#tag : 'Agent'
 }
 
-{ #category : 'examples - mcp servers' }
+{ #category : 'examples' }
 GtLWorkSessionAgentExamples >> aCallOfAnOutsideServerIsFlaggedInTheChatAndTheMcpServersView [
-	"Strict delivery (DEC-20): the chat's tool call carries a flag, and the MCP servers view counts the calls of each server of the agent's own configuration that was not turned off. Computing the view reads no transcript, in the UI process or elsewhere: it counts in the activity the monitor read before, so the transcript's last read stays as it was."
+	"Strict delivery (DEC-20): the chat's tool call carries a flag (GtLWorkSessionChatRun>>#extrasOfToolCall:), and the MCP servers view counts the calls of each server of the agent's own configuration that was not turned off. Computing the view reads no transcript, in the UI process or elsewhere: it counts the calls of the chat the monitor grew with its reads, so the transcript's last read stays as it was."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 a tool call whose MCP server is none of the servers its run gave the agent is of an outside server (one of the agent''s own that was not turned off) and the work session lists it; the run''s own server and a built-in tool are not flagged'>
-	| anOutside aWorkSession anElement anOwn aView theRows aTranscript aReadAt |
-	anOutside := self toolCallOfAnOutsideServerIsFlagged.
-	aWorkSession := anOutside workSession.
-	anElement := GtLAgentToolCallElement new toolCall: anOutside.
+	<return: #GtLSessionChatToolCallExtra>
+	| anOutside aWorkSession aFlag anOwn aView theRows aTranscript aReadAt |
+	aWorkSession := self toolCallOfAnOutsideServerIsFlagged.
+	anOutside := aWorkSession toolCallsOfOutsideServers first.
+	aFlag := aWorkSession chatRun outsideServerFlagOf: anOutside.
+	self assert: aFlag label equals: 'outside server docs'.
+	self assert: aFlag isButton not.
 	self
-		assert: (anElement childWithId: #outsideServer) text asString
-		equals: 'outside server docs'.
-	anElement := GtLAgentToolCallElement new
-			toolCall: (self
-					toolCall: 'mcp__gtoolkit__evaluate'
-					at: anOutside startedAt
-					in: aWorkSession).
+		assert: ((aWorkSession chatRun extrasOfToolCall: anOutside) includes: aFlag) not.
 	self
-		assert: (anElement children noneSatisfy: [ :each | each id asSymbol = #outsideServer ]).
+		assert: ((aWorkSession chatRun extrasOfToolCall: anOutside)
+				anySatisfy: [ :each | (each isKindOf: GtLSessionChatToolCallExtra) and: [ each label = aFlag label ] ]).
 	anOwn := GtLAgentOwnMcpServers
 			servers: {GtLAgentOwnMcpServer
 						name: 'docs'
@@ -61,7 +58,7 @@ GtLWorkSessionAgentExamples >> aCallOfAnOutsideServerIsFlaggedInTheChatAndTheMcp
 	self
 		assert: ((theRows detect: [ :each | each key isKindOf: GtLAgentOwnMcpServer ]) value
 				endsWith: ' · called 1 time').
-	^ anElement
+	^ aFlag
 ]
 
 { #category : 'examples' }
@@ -366,7 +363,7 @@ GtLWorkSessionAgentExamples >> agentIsRebuiltFromTheDescriptor [
 { #category : 'examples - title' }
 GtLWorkSessionAgentExamples >> agentRenameWinsWhenTheUserGaveNoTitle [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-8.3 agent-workbench/request-9.14 title precedence: launched without a title (Workbench tool), the row shows the first prompt, then the agent''s rename; the prompt is never persisted as the title, and the folder is named session-<stamp>, never after the prompt or the rename'>
+	<gtLRequirement: 'agent-workbench/client-8.3 agent-workbench/request-9.14 title precedence: launched without a title (Workbench tool), the row shows the first promptText, then the agent''s rename; the prompt is never persisted as the title, and the folder is named session-<stamp>, never after the prompt or the rename'>
 	| anExamples aWorkbench aWorkSession aTranscript |
 	anExamples := GtLWorkbenchExamples new.
 	aWorkbench := anExamples memoryWorkbench.
@@ -410,7 +407,7 @@ GtLWorkSessionAgentExamples >> agentRenameWinsWhenTheUserGaveNoTitle [
 { #category : 'examples - persistence' }
 GtLWorkSessionAgentExamples >> agentStateAndLastAnswerSurviveAWorkbenchImageRestart [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-13 persist before forgetting: the latest agent event, the turn state and the last answer survive a workbench image restart; the image is taken over as Running'>
+	<gtLRequirement: 'agent-workbench/rule-13 persist before forgetting: the latest agent event, the turn state and the last shownAnswerText survive a workbench image restart; the image is taken over as Running'>
 	| anExamples aWorkSession aSecond aScanned |
 	anExamples := GtLWorkbenchExamples new.
 	aWorkSession := anExamples createdWorkSession.
@@ -1060,6 +1057,15 @@ GtLWorkSessionAgentExamples >> inheritedBedrockNamesDoNotLeakIntoASetupThatRemov
 	^ aResolved
 ]
 
+{ #category : 'support' }
+GtLWorkSessionAgentExamples >> isOfAnOutsideServer: aName at: aDateAndTime in: aWorkSession [
+	^ aWorkSession
+		isOfAnOutsideServer: (self
+				toolCall: aName
+				at: aDateAndTime
+				in: aWorkSession)
+]
+
 { #category : 'examples - agent' }
 GtLWorkSessionAgentExamples >> launchOnAnUnknownMcpServiceFails [
 	<gtExample>
@@ -1311,10 +1317,11 @@ GtLWorkSessionAgentExamples >> opusplanHasItsOwnContextWindow [
 	^ anUsage
 ]
 
-{ #category : 'examples - agent runs' }
+{ #category : 'examples' }
 GtLWorkSessionAgentExamples >> pendingTurnOfAPromptWithoutTextHasNoPrompt [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.2 the turn of a prompt the agent got without its text (a #prompted event that does not say it) has no prompt: the model holds no text the views would show as the user''s prompt'>
+	<return: #GtLAgentRun>
 	| aRun aTime |
 	aTime := DateAndTime fromString: '2026-12-02T10:00:00+01:00'.
 	aRun := GtLAgentRun new
@@ -1327,9 +1334,8 @@ GtLWorkSessionAgentExamples >> pendingTurnOfAPromptWithoutTextHasNoPrompt [
 				kind: #prompted
 				time: aTime + 5 seconds).
 	self assert: aRun isAsked.
-	self assert: aRun pendingTurn prompt isNil.
-	self assert: aRun pendingTurn promptTime equals: aTime + 5 seconds.
-	self assert: aRun pendingTurn == aRun pendingTurn.
+	self assert: aRun latestPrompt isNil.
+	self assert: aRun askedAt equals: aTime + 5 seconds.
 	^ aRun
 ]
 
@@ -1456,7 +1462,7 @@ GtLWorkSessionAgentExamples >> runReadBackWithoutItsTurnEndTimeKnowsItsLatestTur
 		of: aWorkSession
 		data: Dictionary new.
 	aWorkSession workbench monitor tick.
-	aTurn := aWorkSession activity turns last.
+	aTurn := aWorkSession sessionChat turns last.
 	aDictionary := aWorkSession agent currentRun writtenDictionary.
 	aDictionary removeKey: 'latestTurnEndAt'.
 	aRun := GtLAgentRun fromDictionary: aDictionary.
@@ -1595,12 +1601,12 @@ GtLWorkSessionAgentExamples >> terminalRunStartedWithoutAPromptWaitsUntilAPrompt
 
 { #category : 'support' }
 GtLWorkSessionAgentExamples >> toolCall: aName at: aDateAndTime in: aWorkSession [
-	^ (GtLAgentToolCall
-		fromDictionary: {'id' -> 'tool-1'.
-				'name' -> aName} asDictionary)
-		startedAt: aDateAndTime;
-		workSession: aWorkSession;
-		yourself
+	"A tool call of a chat whose agent called aName at aDateAndTime (GtLImageToolCallExamples>>#chatToolCallOf:at:)."
+
+	^ GtLImageToolCallExamples new
+		chatToolCallOf: {'id' -> 'tool-1'.
+				'name' -> aName} asDictionary
+		at: aDateAndTime
 ]
 
 { #category : 'examples - mcp servers' }
@@ -1625,50 +1631,69 @@ GtLWorkSessionAgentExamples >> toolCallOfAnEarlierRunOnAnotherPortIsNotFlagged [
 	self assert: (aWorkSession runAt: aStart + 7 minutes) isNil.
 	self
 		assert: (self
-				toolCall: 'mcp__gt-8301__run'
+				isOfAnOutsideServer: 'mcp__gt-8301__run'
 				at: aStart + 1 minute
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession) not.
 	self
 		assert: (self
-				toolCall: 'mcp__gt-8301__run'
+				isOfAnOutsideServer: 'mcp__gt-8301__run'
 				at: aStart + 11 minutes
-				in: aWorkSession) isOfAnOutsideServer.
+				in: aWorkSession).
 	self
 		assert: (self
-				toolCall: 'mcp__gt-8301__run'
+				isOfAnOutsideServer: 'mcp__gt-8301__run'
 				at: aStart + 7 minutes
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession) not.
 	^ aWorkSession
 ]
 
-{ #category : 'examples - mcp servers' }
+{ #category : 'examples' }
 GtLWorkSessionAgentExamples >> toolCallOfAnOutsideServerIsFlagged [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.3 a tool call whose MCP server is none of the servers its run gave the agent is of an outside server (one of the agent''s own that was not turned off) and the work session lists it; the run''s own server and a built-in tool are not flagged'>
-	| aWorkSession aRun aTime anOutside |
+	<return: #GtLWorkSession>
+	| aWorkSession aRun aTime theRecords |
 	aWorkSession := GtLWorkbenchExamples new createdWorkSession.
 	aRun := aWorkSession agent currentRun.
 	self assert: aRun mcpServers givenNames asArray equals: #('gtoolkit').
 	aTime := aRun startedAt + 1 minute.
-	anOutside := self
-			toolCall: 'mcp__docs__search'
-			at: aTime
-			in: aWorkSession.
-	self assert: anOutside isOfAnOutsideServer.
 	self
 		assert: (self
-				toolCall: 'mcp__gtoolkit__examplesInClassesRun'
+				isOfAnOutsideServer: 'mcp__docs__search'
 				at: aTime
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession).
 	self
 		assert: (self
-				toolCall: 'Bash'
+				isOfAnOutsideServer: 'mcp__gtoolkit__examplesInClassesRun'
 				at: aTime
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession) not.
+	self
+		assert: (self
+				isOfAnOutsideServer: 'Bash'
+				at: aTime
+				in: aWorkSession) not.
 	self assert: aWorkSession toolCallsOfOutsideServers isEmpty.
-	aWorkSession activity addToolCall: anOutside.
-	self assert: aWorkSession toolCallsOfOutsideServers asArray equals: {anOutside}.
-	^ anOutside
+	theRecords := GtLClaudeTranscriptRecords new.
+	GtLWorkSessionChatExamples new
+		workSession: aWorkSession
+		withLines: {theRecords user: 'Search the docs' at: aTime}
+				, (theRecords
+						assistant: 'm1'
+						content: {theRecords
+									tool: 'mcp__docs__search'
+									id: 'tool-1'
+									input: {'query' -> 'filter'} asOrderedDictionary.
+								theRecords
+									tool: 'mcp__gtoolkit__evaluate'
+									id: 'tool-2'
+									input: {'code' -> '3 + 4'} asOrderedDictionary}
+						context: 1000
+						output: 10
+						at: aTime + 1 second).
+	self
+		assert: (aWorkSession toolCallsOfOutsideServers collect: [ :each | each name ]) asArray
+		equals: #('mcp__docs__search').
+	^ aWorkSession
 ]
 
 { #category : 'examples - mcp servers' }
@@ -1681,19 +1706,19 @@ GtLWorkSessionAgentExamples >> toolCallWithDashRewrittenToUnderscoreIsNotFlagged
 	aRun mcpServers givenNames: #('gt-mcp').
 	self
 		assert: (self
-				toolCall: 'mcp__gt_mcp__evaluate'
+				isOfAnOutsideServer: 'mcp__gt_mcp__evaluate'
 				at: aRun startedAt
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession) not.
 	self
 		assert: (self
-				toolCall: 'mcp__gt-mcp__evaluate'
+				isOfAnOutsideServer: 'mcp__gt-mcp__evaluate'
 				at: aRun startedAt
-				in: aWorkSession) isOfAnOutsideServer not.
+				in: aWorkSession) not.
 	self
 		assert: (self
-				toolCall: 'mcp__gt_mcp2__evaluate'
+				isOfAnOutsideServer: 'mcp__gt_mcp2__evaluate'
 				at: aRun startedAt
-				in: aWorkSession) isOfAnOutsideServer.
+				in: aWorkSession).
 	^ aRun
 ]
 
@@ -1722,13 +1747,14 @@ GtLWorkSessionAgentExamples >> trustGoesToTheClaudeFolderOfTheAgentEnvironment [
 	^ aTrustFile
 ]
 
-{ #category : 'examples - agent runs' }
+{ #category : 'examples' }
 GtLWorkSessionAgentExamples >> turnBeforeTheFirstPromptIsNotTheTurnOfTheLatestPrompt [
 	"The turn before the first prompt a transcript shows has the time of its first record, which may come after the run was asked; it is still not the turn of the run's latest prompt, so its interrupt or its end never stands for that prompt's."
 
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-15.14 the turns and prompts are those the agent recorded'>
-	| aStart aRun aTurn |
+	<return: #GtLAgentRun>
+	| aStart aRun theRecords aChat |
 	aStart := DateAndTime fromString: '2026-12-02T10:00:00Z'.
 	aRun := GtLAgentRun new
 			launchId: 'L1';
@@ -1739,11 +1765,18 @@ GtLWorkSessionAgentExamples >> turnBeforeTheFirstPromptIsNotTheTurnOfTheLatestPr
 				launchId: 'L1'
 				kind: #prompted
 				time: aStart + 1 second).
-	aTurn := GtLAgentTurn beforeFirstPromptAt: aStart + 5 seconds.
-	self assert: (aRun isTurnOfLatestPrompt: aTurn) not.
-	self
-		assert: (aRun
-				isTurnOfLatestPrompt: (GtLAgentTurn prompt: 'Go on' at: aStart + 5 seconds)).
+	theRecords := GtLClaudeTranscriptRecords new.
+	aChat := GtLSessionChatFixtures new
+			chatOfRecords: ((theRecords
+					assistant: 'm1'
+					content: {theRecords text: 'Resumed.'}
+					context: 1000
+					output: 10
+					at: aStart + 5 seconds) , {theRecords user: 'Go on' at: aStart + 5 seconds}
+					collect: [ :each | STONJSON fromString: each ]).
+	self assert: aChat turns first isBeforeFirstPrompt.
+	self assert: (aRun isTurnOfLatestPrompt: aChat turns first) not.
+	self assert: (aRun isTurnOfLatestPrompt: aChat turns second).
 	^ aRun
 ]
 

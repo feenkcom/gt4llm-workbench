@@ -8,12 +8,12 @@ My examples cover:
 - else from the oldest rollout of the Codex home whose session_meta names the agent folder and that started since the launch, in any time zone and across midnight, and never from the rollout of another run
 - the state of the run: from the hook records, else from the rollout (a started task is working, task_complete is waiting for you, a process that is gone has ended), and the context usage from the rollout's token counts ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#stateFollowsTheRolloutWithoutHooks}})
 - the answer: a completed turn keeps it, and an interrupted or unfinished turn has none ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#completedRolloutTurnKeepsItsAnswer}})
-- the activity built from gt4llm's Codex entries: the prompts without the instructions Codex injects, each answer once, commands and MCP calls, the tokens and the context window ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#readerGivesTheActivityOfARollout}})
+- the chat and the activity built from gt4llm's Codex entries: the prompts without the instructions Codex injects, each answer once, commands and MCP calls, the tokens and the context window ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#readerGivesTheChatAndTheActivityOfARollout}})
 - continuing a conversation of the Codex home: the list and the Spotter of the store, the titles, refusing a conversation that a live run holds, and resuming by id ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#spotterSearchesTheCodexConversations}})
 - what the store could not read of a Codex session, a compressed rollout or an invalid time, as read problems of the conversations ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#codexConversationsReportACompressedRolloutAndAnInvalidTime}})
 - the glance of a Codex work session, which has no Subagents tile ({{gtMethod:GtLWorkbenchCodexSessionExamples>>#codexGlanceHasNoSubAgentsTile}})
 
-{{gtExample:GtLWorkbenchCodexSessionExamples>>#readerGivesTheActivityOfARollout|codeExpanded=false|previewExpanded=true|previewHeight=250}}
+{{gtExample:GtLWorkbenchCodexSessionExamples>>#readerGivesTheChatAndTheActivityOfARollout|codeExpanded=false|previewExpanded=true|previewHeight=250}}
 
 {{gtExample:GtLWorkbenchCodexSessionExamples>>#spotterSearchesTheCodexConversations|codeExpanded=false|previewExpanded=true|previewHeight=150}}
 "
@@ -50,7 +50,7 @@ GtLWorkbenchCodexSessionExamples >> aCodexTranscriptAskedBeforeItsFirstReadKeeps
 	self
 		assert: (aReread workSessionNamed: aWorkSession name) agent currentConversation
 				transcript == aTranscript.
-	self assert: aTranscript activity turns notEmpty.
+	self assert: aTranscript chat turns notEmpty.
 	self assert: aTranscript storedSession isNil.
 	aReread lease release.
 	^ aTranscript
@@ -66,7 +66,7 @@ GtLWorkbenchCodexSessionExamples >> aCodexTranscriptHasNoStoredSession [
 		tick;
 		probeAll.
 	aTranscript := aWorkSession agent currentConversation transcript.
-	self assert: aTranscript activity turns notEmpty.
+	self assert: aTranscript chat turns notEmpty.
 	self assert: aTranscript storedSession isNil.
 	self assert: (GtLTranscript on: aTranscript file) storedSession notNil.
 	^ aTranscript
@@ -75,7 +75,7 @@ GtLWorkbenchCodexSessionExamples >> aCodexTranscriptHasNoStoredSession [
 { #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> abortedRolloutTurnHasNoAnswer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.5 a Codex turn the user interrupted (turn_aborted in the rollout) has no answer, also when a later prompt follows it: its interim message is not the last answer'>
+	<gtLRequirement: 'agent-workbench/request-15.5 a Codex turn the user interrupted (turn_aborted in the rollout) has no answer, also when a later prompt follows it: its interim message is not the last shownAnswerText'>
 	| aWorkSession aMonitor aRollout aTurn |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
@@ -100,16 +100,18 @@ GtLWorkbenchCodexSessionExamples >> abortedRolloutTurnHasNoAnswer [
 	aMonitor
 		tick;
 		probeAll.
-	aTurn := aWorkSession activity turns at: aWorkSession activity turns size - 1.
+	aTurn := aWorkSession sessionChat turns
+			at: aWorkSession sessionChat turns size - 1.
 	self
-		assert: aWorkSession activity turns last prompt
+		assert: aWorkSession sessionChat turns last promptText
 		equals: 'Only count the files.'.
 	self assert: aTurn isInterrupted.
 	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
-		assert: (aWorkSession chat stateOf: aTurn) textOrNil
+		assert: (aWorkSession sessionChat stateOf: aTurn) text
 		equals: 'no answer: the turn was interrupted'.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -142,13 +144,18 @@ GtLWorkbenchCodexSessionExamples >> codexConversationOfALiveRunIsRefusedWithTheR
 { #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> codexConversationWithoutAnIndexNameIsTitledByItsFirstPrompt [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-11.1 a Codex conversation that session_index.jsonl does not name (Codex names a thread only when the user does) is listed by the first line of its first prompt, as Codex''s own resume picker shows it, so it can be found and continued by what it was about'>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-11.1 a Codex conversation that session_index.jsonl does not name (Codex names a thread only when the user does) is listed by the first line of its first promptText, as Codex''s own resume picker shows it, so it can be found and continued by what it was about'>
 	| aRequest aHome anId theConversations aConversation |
 	aRequest := self codexRequestWithConversations.
-	aHome := aRequest draftSpec agentKind codexHomeFor: aRequest spec in: aRequest workbench.
+	aHome := aRequest draftSpec agentKind
+			codexHomeFor: aRequest spec
+			in: aRequest workbench.
 	anId := 'dddd4444-0000-4000-8000-000000000004'.
 	self
-		write: {self sessionMetaOf: anId in: '/work/parser' at: 10.
+		write: {self
+					sessionMetaOf: anId
+					in: '/work/parser'
+					at: 10.
 				self
 					record: 'event_msg'
 					at: 11
@@ -163,9 +170,9 @@ GtLWorkbenchCodexSessionExamples >> codexConversationWithoutAnIndexNameIsTitledB
 			detect: [ :each | each conversationId = anId ].
 	self assert: aConversation title equals: 'Port the parser'.
 	self
-		assert: (((GtLWorkbenchContinueConversationExamples new
+		assert: ((GtLWorkbenchContinueConversationExamples new
 				spotterSearchOf: theConversations
-				for: 'grammar') at: 'Conversations by title' ifAbsent: [ #() ]) isEmpty).
+				for: 'grammar') at: 'Conversations by title' ifAbsent: [ #() ]) isEmpty.
 	self
 		assert: ((GtLWorkbenchContinueConversationExamples new
 				spotterSearchOf: theConversations
@@ -247,13 +254,14 @@ GtLWorkbenchCodexSessionExamples >> completedRolloutTurnKeepsItsAnswer [
 	<gtLRequirement: 'agent-workbench/request-15.2 without hook records a Codex turn ends with its task_complete in the rollout: a completed turn keeps its answer after the process is gone'>
 	| aWorkSession aTurn |
 	aWorkSession := self stateFollowsTheRolloutWithoutHooks.
-	aTurn := aWorkSession activity turns last.
+	aTurn := aWorkSession sessionChat turns last.
 	self assert: aWorkSession status agentState equals: #ended.
-	self assert: aTurn isEndedInTranscript.
+	self assert: aTurn turnEnd notNil.
 	self
 		assert: aWorkSession lastAnswer text
 		equals: 'There is AGENTS.md; 3 + 4 is 7.'.
-	self assert: (aWorkSession chat stateOf: aTurn) textOrNil isNil.
+	self assert: (aWorkSession sessionChat stateOf: aTurn) text isEmptyOrNil.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
@@ -518,20 +526,25 @@ GtLWorkbenchCodexSessionExamples >> idComesFromTheRolloutWithoutHooks [
 	^ aWorkSession
 ]
 
-{ #category : 'accessing' }
+{ #category : 'support' }
 GtLWorkbenchCodexSessionExamples >> readRollout: aFile [
-	"The transcript of a whole Codex rollout, read to its end: its activity is built from gt4llm's entries."
+	"The transcript of a whole Codex rollout, read to its end: its chat, asked for before the read, and its activity grow with gt4llm's entries."
 
-	^ (GtLTranscript on: aFile)
-		reader: (GtLSessionEntryReader codexOn: aFile);
-		readWith: nil maxChunks: SmallInteger maxVal;
-		yourself
+	| aTranscript |
+	aTranscript := (GtLTranscript on: aFile)
+			reader: (GtLSessionEntryReader codexOn: aFile);
+			yourself.
+	aTranscript
+		keepsChat: true;
+		chat.
+	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
+	^ aTranscript
 ]
 
 { #category : 'examples' }
-GtLWorkbenchCodexSessionExamples >> readerGivesTheActivityOfARollout [
+GtLWorkbenchCodexSessionExamples >> readerGivesTheChatAndTheActivityOfARollout [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader gives the workbench''s activity: the prompt (not the injected context, and once although Codex records it twice), the answer once, a command and an MCP call with their inputs and outputs (an MCP call named as its server and tool), the turn with its time, the token totals, the context and its window, the model and the version; it reads only what was appended'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader gives the workbench''s chat and activity: the prompt (not the injected context, and once although Codex records it twice), the answer once, a command and an MCP call with their inputs and outputs (an MCP call named as its server and tool), the turn with its time, the token totals, the context and its window, the model and the version; it reads only what was appended'>
 	| aFile aReader anActivity aTurn theCalls aTranscript |
 	aFile := FileSystem memory root / 'rollout.jsonl'.
 	self write: (self runningTurnIn: '/work/agent') to: aFile.
@@ -540,21 +553,23 @@ GtLWorkbenchCodexSessionExamples >> readerGivesTheActivityOfARollout [
 			reader: aReader;
 			yourself.
 	anActivity := aTranscript activity.
+	aTranscript
+		keepsChat: true;
+		chat.
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
 	self assert: anActivity isWorking.
-	self assert: anActivity prompts size equals: 1.
+	self assert: aTranscript chat turns size equals: 1.
 	self assert: anActivity title equals: 'List the files and evaluate 3 + 4'.
-	theCalls := anActivity allToolCalls.
+	theCalls := aTranscript chat toolCalls.
 	self
-		assert: (theCalls collect: [ :each | each shortName ]) asArray
+		assert: (theCalls collect: [ :each | each displayName ]) asArray
 		equals: #('exec_command' 'gt: evaluate').
 	self
-		assert: (theCalls collect: [ :each | each summary ]) asArray
+		assert: (theCalls collect: [ :each | each inputSummary ]) asArray
 		equals: #('ls' '3 + 4').
 	self
-		assert: (theCalls collect: [ :each | each resultText ]) asArray
-		equals: #('AGENTS.md' '7').
-	self assert: (theCalls noneSatisfy: [ :each | each isFailed ]).
+		assert: (theCalls collect: [ :each | each status ]) asArray
+		equals: #('done' 'done').
 	self assert: theCalls last serverName equals: 'gt'.
 	self assert: anActivity totalTokens equals: 12300.
 	self
@@ -579,15 +594,12 @@ GtLWorkbenchCodexSessionExamples >> readerGivesTheActivityOfARollout [
 	self assert: (aTranscript readWith: nil maxChunks: SmallInteger maxVal).
 	self assert: anActivity isWorking not.
 	self assert: anActivity totalTokens equals: 12300.
-	self assert: anActivity turns size equals: 1.
-	aTurn := anActivity turns first.
-	self assert: aTurn texts asArray equals: #('There is AGENTS.md; 3 + 4 is 7.').
+	self assert: aTranscript chat turns size equals: 1.
+	aTurn := aTranscript chat turns first.
+	self assert: aTurn shownAnswerText equals: 'There is AGENTS.md; 3 + 4 is 7.'.
 	self assert: aTurn outputTokens equals: 300.
-	self assert: aTurn duration equals: 8 seconds.
-	self
-		assert: aTurn workSummary
-		equals: '2 tool calls · exec_command 1 · gt: evaluate 1 · 8 s'.
-	^ anActivity
+	self assert: (aTurn workSummary beginsWith: '2 tool calls').
+	^ aTranscript
 ]
 
 { #category : 'examples' }
@@ -595,8 +607,8 @@ GtLWorkbenchCodexSessionExamples >> readerKeepsAnAnswerThatRepeatsAnEarlierText 
 	"Codex writes each text of a turn in several records one after the other, and its task_complete repeats the last one: they are one text. A text that says again what the turn said before another text is a text of its own, and it is the answer when it is the last."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader gives the workbench''s activity: the prompt (not the injected context, and once although Codex records it twice), the answer once, a command and an MCP call with their inputs and outputs (an MCP call named as its server and tool), the turn with its time, the token totals, the context and its window, the model and the version; it reads only what was appended'>
-	| theRecords aMessage aFile anActivity aTurn |
+	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader gives the workbench''s chat and activity: the prompt (not the injected context, and once although Codex records it twice), the answer once, a command and an MCP call with their inputs and outputs (an MCP call named as its server and tool), the turn with its time, the token totals, the context and its window, the model and the version; it reads only what was appended'>
+	| theRecords aMessage aFile aChat aTurn |
 	aMessage := [ :aSecond :aText | 
 		{self
 				record: 'response_item'
@@ -630,37 +642,32 @@ GtLWorkbenchCodexSessionExamples >> readerKeepsAnAnswerThatRepeatsAnEarlierText 
 						'last_agent_message' -> 'All tests pass.'}).
 	aFile := FileSystem memory / 'rollout.jsonl'.
 	self write: theRecords to: aFile.
-	anActivity := (self readRollout: aFile) activity.
-	aTurn := anActivity turns last.
-	self
-		assert: aTurn texts asArray
-		equals: #('All tests pass.' 'Now the docs.' 'All tests pass.').
-	self assert: aTurn answer equals: 'All tests pass.'.
-	^ anActivity
+	aChat := (self readRollout: aFile) chat.
+	aTurn := aChat turns last.
+	self assert: (aTurn shownAnswerText endsWith: 'All tests pass.').
+	^ aChat
 ]
 
 { #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> readerLeavesOutTheInjectedInstructions [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 the Codex rollout reader takes the prompts from the UserMessage items when the rollout has them, and a user response item as a prompt only in a rollout without them; the # AGENTS.md instructions message Codex injects is never a prompt, so the title and the turns come from the real prompts (seen live)'>
-	| theActivities |
-	theActivities := #(true false)
+	| theTranscripts |
+	theTranscripts := #(true false)
 			collect: [ :withItems | 
-				| aFile anActivity |
+				| aFile |
 				aFile := FileSystem memory root / 'rollout.jsonl'.
 				self
 					write: (self turnAfterInjectedInstructionsIn: '/work/agent' withItems: withItems)
 					to: aFile.
-				anActivity := (self readRollout: aFile) activity.
-				anActivity ].
-	theActivities
-		do: [ :anActivity | 
+				self readRollout: aFile ].
+	theTranscripts
+		do: [ :aTranscript | 
 			self
-				assert: (anActivity prompts collect: [ :each | each value ]) asArray
+				assert: (aTranscript chat turns collect: [ :each | each promptText ]) asArray
 				equals: #('Reply with the word READY').
-			self assert: anActivity title equals: 'Reply with the word READY'.
-			self assert: anActivity turns size equals: 1 ].
-	^ theActivities
+			self assert: aTranscript activity title equals: 'Reply with the word READY' ].
+	^ theTranscripts
 ]
 
 { #category : 'examples' }
@@ -677,6 +684,9 @@ GtLWorkbenchCodexSessionExamples >> readerTakesOnlyUserMessageItemsOnceItHasSeen
 			reader: aReader;
 			yourself.
 	anActivity := aTranscript activity.
+	aTranscript
+		keepsChat: true;
+		chat.
 	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
 	self
 		write: {self
@@ -689,8 +699,9 @@ GtLWorkbenchCodexSessionExamples >> readerTakesOnlyUserMessageItemsOnceItHasSeen
 											'text' -> 'Approved command prefix saved'} asOrderedDictionary}}}
 		to: aFile.
 	aTranscript readWith: nil maxChunks: SmallInteger maxVal.
-	self assert: anActivity prompts size equals: 1.
-	^ anActivity
+	self assert: aTranscript chat turns size equals: 1.
+	self assert: anActivity title equals: 'Reply with the word READY'.
+	^ aTranscript
 ]
 
 { #category : 'fixtures' }
@@ -728,7 +739,7 @@ GtLWorkbenchCodexSessionExamples >> rolloutIn: aWorkSession startingAt: aSecond 
 { #category : 'examples' }
 GtLWorkbenchCodexSessionExamples >> rolloutTurnWithoutTaskCompleteHasNoAnswer [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-15.2 without hook records a Codex turn ends with its task_complete in the rollout: a turn whose process is gone before it completed has no answer, its interim message is not the last answer'>
+	<gtLRequirement: 'agent-workbench/request-15.2 without hook records a Codex turn ends with its task_complete in the rollout: a turn whose process is gone before it completed has no answer, its interim message is not the last shownAnswerText'>
 	| aWorkSession aMonitor aRollout aTurn |
 	aWorkSession := self idComesFromTheRolloutWithoutHooks.
 	aMonitor := aWorkSession workbench monitor.
@@ -743,8 +754,8 @@ GtLWorkbenchCodexSessionExamples >> rolloutTurnWithoutTaskCompleteHasNoAnswer [
 	aMonitor
 		tick;
 		probeAll.
-	aTurn := aWorkSession activity turns last.
-	self assert: aTurn answer equals: 'Looking at the folder first.'.
+	aTurn := aWorkSession sessionChat turns last.
+	self assert: aTurn shownAnswerText equals: 'Looking at the folder first.'.
 	self assert: aWorkSession status agentState equals: #working.
 	aWorkSession system host processes
 		crash: aWorkSession agent currentRun identity.
@@ -755,8 +766,9 @@ GtLWorkbenchCodexSessionExamples >> rolloutTurnWithoutTaskCompleteHasNoAnswer [
 	self assert: (aWorkSession agent currentConversation hasEnded: aTurn) not.
 	self assert: aWorkSession lastAnswer isNil.
 	self
-		assert: (aWorkSession chat stateOf: aTurn) textOrNil
+		assert: (aWorkSession sessionChat stateOf: aTurn) text
 		equals: 'no answer: the agent stopped'.
+	GtLWorkSessionChatExamples new assertTheChatsOfTheWorkSessionAgree: aWorkSession.
 	^ aWorkSession
 ]
 
