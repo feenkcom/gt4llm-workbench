@@ -1689,7 +1689,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:53.688005+02:00"
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 								}
 							},
 							"uid" : {
@@ -1699,7 +1699,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Image:** the image source, the agent image code (three choices on two lines), the window, the control port."
+							"string" : "- **Image:** the image source, the agent image code (three choices on two lines), the window, the control port. The release tag starts as the latest GT release known. Showing the form looks for a newer one in the background, and an open form then shows it, unless you chose the image source. Click the highlighted profile to go back to its image source and the latest release; your other edits stay."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2060,7 +2060,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:53.719821+02:00"
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 								}
 							},
 							"uid" : {
@@ -2070,7 +2070,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Profiles:** class-side methods of {{gtClass:GtLWorkbenchProfile}} with `<gtLWorkbenchProfile: n>`."
+							"string" : "- **Profiles:** class-side methods of {{gtClass:GtLWorkbenchProfile}} with `<gtLWorkbenchProfile: n>`. Answer a {{gtClass:GtLLatestReleaseProfile}} to follow the latest GT release, or a {{gtClass:GtLWorkbenchProfile}} to keep the tag you name. A {{gtClass:GtLLatestReleaseProfile}} needs a release image source; with another one it follows nothing."
 						},
 						{
 							"__type" : "textSnippet",

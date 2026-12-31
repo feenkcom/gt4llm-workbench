@@ -108,7 +108,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T03:52:15.788779+02:00"
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 								}
 							},
 							"uid" : {
@@ -118,7 +118,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "{{gtClass:GtLWorkbenchSystem}} holds every seam to the outside world: port probe, clock, poller, id generator, channel connector, scheduler, inherited environment, package exporter and host ({{gtClass:GtLHost}}: the operating system, one object per system). Examples replace each one with a fake."
+							"string" : "{{gtClass:GtLWorkbenchSystem}} holds every seam to the outside world: port probe, clock, poller, id generator, channel connector, scheduler, inherited environment, package exporter, the latest GT release ({{gtClass:GtLLatestGtRelease}}, looked up in the background), host ({{gtClass:GtLHost}}: the operating system, one object per system) and, for examples, whether the image manages work sessions. Examples replace each one with a fake."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1066,7 +1066,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:53.801022+02:00"
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 								}
 							},
 							"uid" : {
@@ -1076,7 +1076,44 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "Built-in profiles are class-side methods with `<gtLWorkbenchProfile: n>`, in this order:\n- 5: GT local build + Claude in Terminal (the default of New session);\n- 10: GT release + Claude in Terminal;\n- 15: GT release + Claude through ACP;\n- 20: GT local build + Claude through ACP;\n- 25: GT local build + Codex in Terminal;\n- 26: GT release + Codex in Terminal;\n- 27: GT release + Codex through ACP;\n- 28: GT local build + Codex through ACP;\n- 35: Copy of an installation + Claude in Terminal;\n- 40: Existing installation + Claude in Terminal;\n- 50: Worker image (no agent);\n- 60: Image only."
+							"string" : "Built-in profiles are class-side methods with `<gtLWorkbenchProfile: n>`, in this order:\n- 5: GT local build + Claude in Terminal;\n- 10: GT release + Claude in Terminal (the default of New session);\n- 15: GT release + Claude through ACP;\n- 20: GT local build + Claude through ACP;\n- 25: GT local build + Codex in Terminal;\n- 26: GT release + Codex in Terminal;\n- 27: GT release + Codex through ACP;\n- 28: GT local build + Codex through ACP;\n- 35: Copy of an installation + Claude in Terminal;\n- 40: Existing installation + Claude in Terminal;\n- 50: Worker image (no agent);\n- 60: Image only."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "M3foWXFE+hETXJT8Go/1Zw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "The release profiles are {{gtClass:GtLLatestReleaseProfile}}s: each names the latest GT release the workbench knows, and is made again when a newer one is found."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1140,7 +1177,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:23.89323+02:00"
+									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 								}
 							},
 							"uid" : {
@@ -1150,7 +1187,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "{{gtClass:GtLWorkSessionRequest}} is what the user asks for: a profile, a title, a first prompt, an optional folder name, and its draft spec (`draftSpec`), which starts as a copy of the profile's template. A profile is never looked up again. Every field of the New session form is an edit of the request (`useReleaseImage:`, `useAgentKindChoice:`, `useRunModeChoice:`, `useWindowChoice:`, `claudeModel:`, `codexReasoningEffort:`, `continueConversationWithId:`, `useCodePolicyChoice:`, …), and every edit answers the request. `offeredChoicesOf:` lists the keys each choice edit takes now."
+							"string" : "{{gtClass:GtLWorkSessionRequest}} is what the user asks for: a profile, a title, a first prompt, an optional folder name, and its draft spec (`draftSpec`), which starts as a copy of the profile's template. The template is not read again, except that {{gtMethod:GtLWorkSessionRequest>>#bringUpToDate}}, which the New session form sends, takes the profile of the same name offered now and its GT release, unless the image source was chosen; every other edit stays. Every field of the New session form is an edit of the request (`useReleaseImage:`, `useAgentKindChoice:`, `useRunModeChoice:`, `useWindowChoice:`, `claudeModel:`, `codexReasoningEffort:`, `continueConversationWithId:`, `useCodePolicyChoice:`, …), and every edit answers the request. `offeredChoicesOf:` lists the keys each choice edit takes now."
 						},
 						{
 							"__type" : "textSnippet",

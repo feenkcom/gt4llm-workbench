@@ -629,7 +629,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.061366+02:00"
+												"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
 											}
 										},
 										"uid" : {
@@ -639,7 +639,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721, the default release tag, have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts."
+										"string" : "- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721 have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts."
 									},
 									{
 										"__type" : "textSnippet",

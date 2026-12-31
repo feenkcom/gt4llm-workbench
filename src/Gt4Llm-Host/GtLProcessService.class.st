@@ -14,10 +14,28 @@ A fake service answers its own process objects ({{gtMethod:GtLProcessService>>#h
 Class {
 	#name : 'GtLProcessService',
 	#superclass : 'GtLHostService',
+	#classVars : [
+		'Executables',
+		'ExecutablesSession'
+	],
 	#category : 'Gt4Llm-Host-Processes',
 	#package : 'Gt4Llm-Host',
 	#tag : 'Processes'
 }
+
+{ #category : 'accessing' }
+GtLProcessService class >> executableNamed: aName usually: aPathString [
+	"The path of the program aName, found once per image start through the PATH of a login shell (GtOsSystemInfo>>#findExecutable:): not every system has it at its usual place aPathString (NixOS and its sandboxes do not). Where the search finds none, aPathString, so that the command that needs it says what is missing."
+
+	(Executables notNil and: [ ExecutablesSession == Smalltalk session ])
+		ifFalse: [ Executables := Dictionary new.
+			ExecutablesSession := Smalltalk session ].
+	^ Executables
+		at: aName
+		ifAbsentPut: [ [ (GtOsSystemInfo current findExecutable: aName) fullName ]
+				on: Error
+				do: [ :anError | anError return: aPathString ] ]
+]
 
 { #category : 'querying' }
 GtLProcessService class >> readingToolNames [
@@ -133,6 +151,11 @@ GtLProcessService >> frozenTreeOf: theIdentities [
 	aRound := aRound + 1.
 	theNew notEmpty and: [ aRound < 20 ] ] whileTrue.
 	^ theKnown
+]
+
+{ #category : 'accessing' }
+GtLProcessService >> gitExecutable [
+	^ GtLProcessService executableNamed: 'git' usually: '/usr/bin/git'
 ]
 
 { #category : 'processes' }

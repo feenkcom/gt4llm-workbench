@@ -71,18 +71,25 @@ DiskStore >> gtlCreateEmptyFileExclusively: aFile [
 
 { #category : '*Gt4Llm-Host' }
 DiskStore >> gtlEnsurePrivateDirectory: aPath [
-	"aPath as a folder for files with secret values, that no other account can read or change: made when missing, closed to others (0700), and every folder of its real path owned by this account or by root and writable by no other account, unless it is sticky (as /tmp, where only an entry's owner may rename or remove it). Signals otherwise, for example when another account made a folder of that name in a shared temporary folder first: then nothing is written there."
+	"aPath as a folder for files with secret values, that no other account can read or change: made when missing, closed to others (0700), and every folder of its real path owned by this account or by root (gtlIsOwner:trustedBy:unmapped:parentMode: tells, also in a sandbox that hides root) and writable by no other account, unless it is sticky (as /tmp, where only an entry's owner may rename or remove it). Signals otherwise, for example when another account made a folder of that name in a shared temporary folder first: then nothing is written there."
 
-	| aUserId |
+	| aUserId anUnmappedId |
 	self ensureCreateDirectory: aPath.
 	self gtlMakeOwnerOnly: aPath.
 	aUserId := self gtlUserId.
+	anUnmappedId := self gtlUnmappedUserId.
 	(self gtlRealPathOf: aPath) withParents reverse
 		do: [ :each | 
-			| anOwner aMode |
-			anOwner := self uidOf: each.
+			| aMode aParentMode |
 			aMode := File modeOf: (self stringFromPath: each).
-			(anOwner = aUserId or: [ anOwner = 0 ])
+			aParentMode := each isRoot
+					ifTrue: [ nil ]
+					ifFalse: [ File modeOf: (self stringFromPath: each parent) ].
+			(self
+				gtlIsOwner: (self uidOf: each)
+				trustedBy: aUserId
+				unmapped: anUnmappedId
+				parentMode: aParentMode)
 				ifFalse: [ ^ self
 						error: (self stringFromPath: each)
 								, ' belongs to another account: no secret is written below it' ].
@@ -104,6 +111,16 @@ DiskStore >> gtlIsDescriptor: aDescriptor theFileAt: aFile [
 	^ [ (File fileAttribute: aFile fullName number: 3) = anOpenInode ]
 		on: Error
 		do: [ :anError | anError return: false ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlIsOwner: anOwner trustedBy: aUserId unmapped: anUnmappedIdOrNil parentMode: aModeOrNil [
+	"Whether a folder of anOwner may stand above a file with secret values of aUserId: it belongs to that account or to root. In a user namespace root can read as anUnmappedIdOrNil, and so does every other account: such a folder is trusted only when no group and no other account may write to its parent, whose mode is aModeOrNil (nil for the root folder, which has none), so that no ordinary account can have made it there. A folder another account made in /tmp is refused."
+
+	(anOwner = aUserId or: [ anOwner = 0 ]) ifTrue: [ ^ true ].
+	(anUnmappedIdOrNil isNil or: [ anOwner ~= anUnmappedIdOrNil ])
+		ifTrue: [ ^ false ].
+	^ aModeOrNil isNil or: [ (aModeOrNil bitAnd: 8r022) = 0 ]
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -209,6 +226,33 @@ DiskStore >> gtlReplace: aFile with: aTemporary [
 				on: Error
 				do: [ :anError | anError return: nil ].
 			self error: 'the system refused to replace ' , aFile fullName ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlUnmappedUserId [
+	"The uid the system shows for an account that has no number in the user namespace of this process, root among them (Linux sandboxes such as bubblewrap, and rootless containers), or nil when every account has its own. Nil too where /proc does not tell, as on macOS. The files of /proc read as empty by their size, so a fixed number of bytes is asked for."
+
+	| aReader |
+	aReader := [ :aPathString | 
+		aPathString asFileReference
+			binaryReadStreamDo: [ :aStream | (aStream next: 4096) asByteArray utf8Decoded ] ].
+	^ [ self
+		gtlUnmappedUserIdOf: (aReader value: '/proc/self/uid_map')
+		overflow: (aReader value: '/proc/sys/kernel/overflowuid') trimBoth asInteger ]
+		on: Error
+		do: [ :anError | anError return: nil ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlUnmappedUserIdOf: aUidMapString overflow: anInteger [
+	"The uid that stands for every account without a number in the user namespace of aUidMapString (the text of /proc/self/uid_map), or nil when the map gives every account its own number, as outside a sandbox."
+
+	| theNumbers |
+	theNumbers := (aUidMapString
+			substrings: String space , String tab , String cr , String lf) asArray.
+	^ (theNumbers isEmpty or: [ theNumbers = #('0' '0' '4294967295') ])
+		ifTrue: [ nil ]
+		ifFalse: [ anInteger ]
 ]
 
 { #category : '*Gt4Llm-Host' }

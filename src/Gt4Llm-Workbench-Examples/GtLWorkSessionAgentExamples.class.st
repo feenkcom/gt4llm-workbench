@@ -613,6 +613,40 @@ GtLWorkSessionAgentExamples >> chosenClaudeFolderHoldsTheTrustAndTheTranscripts 
 	^ aTrustFile
 ]
 
+{ #category : 'examples' }
+GtLWorkSessionAgentExamples >> claudeLoginTokenOfTheWorkbenchImageReachesTheAgent [
+	<gtExample>
+	<return: #GtLWorkSession>
+	| aWorkbench aRequest aWorkSession aName anEntry aFile aWrapper anUnsetLine |
+	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aWorkbench system inheritedEnvironment
+		at: aName put: 'example-login-4711';
+		at: 'CLAUDE_CODE_SESSION_ID' put: 'example-harness-session'.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
+	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
+	aWorkSession := (aWorkbench create: aRequest) workSession.
+	anEntry := aWorkSession agentEnvironmentEntries
+			detect: [ :each | each name = aName ].
+	self assert: anEntry isPassed.
+	self assert: anEntry valueText equals: 'inherited from the workbench image'.
+	aFile := aWorkSession spec runMode
+			environmentFileOf: aWorkSession agent currentRun
+			in: aWorkSession.
+	self assert: (aFile contents includesSubstring: 'export ' , aName , '=').
+	self assert: (aFile contents includesSubstring: 'CLAUDE_CODE_SESSION_ID') not.
+	aWrapper := aWorkSession directory files
+			detect: [ :each | each extension = 'sh' ].
+	anUnsetLine := aWrapper contents lines
+			detect: [ :each | each beginsWith: 'unset ' ].
+	self assert: (anUnsetLine includesSubstring: aName) not.
+	self assert: (anUnsetLine includesSubstring: 'CLAUDE_CODE_SESSION_ID').
+	self
+		assert: ((aWorkSession directory allChildren select: [ :each | each isFile ])
+				noneSatisfy: [ :each | each contents includesSubstring: 'example-login-4711' ]).
+	^ aWorkSession
+]
+
 { #category : 'examples - mcp servers' }
 GtLWorkSessionAgentExamples >> claudeOwnServersKeepNoSecretValues [
 	<gtExample>

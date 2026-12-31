@@ -25,7 +25,7 @@ GtLRepositoryWork class >> processes: aProcessService [
 GtLRepositoryWork >> git: theArguments in: aRepository [
 	^ processes
 		runShort: (GtLCommand
-				executable: '/usr/bin/git'
+				executable: processes gitExecutable
 				arguments: {'-C'.
 						aRepository fullName} , theArguments)
 ]

@@ -48,7 +48,13 @@ GtLWorkbenchExamples >> builtInProfiles [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.11 built-in profiles by pragma; the first is the local build; New session and launchWorkSession start from the quick-start profile, a release'>
 	| theProfiles aWorkbench |
-	theProfiles := GtLWorkbenchProfile builtIns.
+	aWorkbench := GtLWorkbench
+			root: FileSystem memory / 'workbench'
+			system: (self fakeEnvironmentWithHome: FileSystem memory / 'home').
+	theProfiles := aWorkbench profiles.
+	self
+		assert: (theProfiles collect: [ :each | each name ]) asArray
+		equals: (GtLWorkbenchProfile builtIns collect: [ :each | each name ]) asArray.
 	self
 		assert: theProfiles first name
 		equals: 'GT local build + Claude in Terminal'.
@@ -62,9 +68,6 @@ GtLWorkbenchExamples >> builtInProfiles [
 					(each template problemsFor: nil) isEmpty
 						or: [ #(#existingInstallation #copyOfInstallation)
 								includes: each template imageSource formChoice ] ]).
-	aWorkbench := GtLWorkbench
-			root: FileSystem memory / 'workbench'
-			system: (self fakeEnvironmentWithHome: FileSystem memory / 'home').
 	self
 		assert: aWorkbench newRequest profile name
 		equals: 'GT release + Claude in Terminal'.
@@ -226,30 +229,31 @@ GtLWorkbenchExamples >> fakeEnvironmentWithHome: aHomeDirectory [
 
 { #category : 'fixtures' }
 GtLWorkbenchExamples >> fakeEnvironmentWithHome: aHomeDirectory host: aHost [
-	"An environment of fakes whose host is aHost as it is: its processes service is a GtLFakeWorkbenchProcesses, which the port probe and the channel connector of the environment share."
+	"An environment of fakes whose host is aHost as it is: its processes service is a GtLFakeWorkbenchProcesses, which the port probe and the channel connector of the environment share. Its latest GT release is a fixed tag, never looked up."
 
-	| theProcesses aClock |
+	| theProcesses aClock aSystem |
 	theProcesses := aHost processes.
 	theProcesses fileSystem: aHomeDirectory fileSystem.
 	aClock := GtLFakeClock new.
-	^ GtLWorkbenchSystem new
-		portProbe: (GtLFakePortProbe processes: theProcesses);
-		channelConnector: (GtLFakeChannelConnector processes: theProcesses);
-		clock: aClock;
-		poller: (GtLFakeConditionPoller clock: aClock);
-		idGenerator: GtLSequentialIdGenerator new;
-		scheduler: GtLInlineScheduler new;
-		packageExporter: GtLFakePackageExporter new;
-		workbenchImageGtBase: GtLWorkbenchImageGtBase unknown;
-		host: aHost;
-		agentHome: aHomeDirectory;
-		privateDirectory: aHomeDirectory / '.gtl-private';
-		inheritedEnvironment: (Dictionary new
-				at: 'HOME' put: aHomeDirectory fullName;
-				at: 'AWS_PROFILE' put: 'example';
-				at: 'CLAUDECODE' put: '1';
-				yourself);
-		yourself
+	aSystem := GtLWorkbenchSystem new
+			portProbe: (GtLFakePortProbe processes: theProcesses);
+			channelConnector: (GtLFakeChannelConnector processes: theProcesses);
+			clock: aClock;
+			poller: (GtLFakeConditionPoller clock: aClock);
+			idGenerator: GtLSequentialIdGenerator new;
+			scheduler: GtLInlineScheduler new;
+			packageExporter: GtLFakePackageExporter new;
+			workbenchImageGtBase: GtLWorkbenchImageGtBase unknown;
+			host: aHost;
+			agentHome: aHomeDirectory;
+			privateDirectory: aHomeDirectory / '.gtl-private';
+			inheritedEnvironment: (Dictionary new
+					at: 'HOME' put: aHomeDirectory fullName;
+					at: 'AWS_PROFILE' put: 'example';
+					at: 'CLAUDECODE' put: '1';
+					yourself);
+			yourself.
+	^ aSystem latestGtRelease: (GtLFakeLatestGtRelease system: aSystem)
 ]
 
 { #category : 'fixtures' }

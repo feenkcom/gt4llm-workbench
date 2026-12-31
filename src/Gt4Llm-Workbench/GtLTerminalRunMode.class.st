@@ -139,12 +139,9 @@ GtLTerminalRunMode >> refuseLateStartOf: aRun in: aWorkSession [
 
 { #category : 'launching' }
 GtLTerminalRunMode >> start: aRun in: aWorkSession step: aContext [
-	| aTerminal |
-	aTerminal := aWorkSession spec terminalApplication
-			ifNil: [ aWorkSession system host defaultTerminalApplication ].
 	aContext
 		message: (aContext
-				spawn: (aTerminal
+				spawn: ((self terminalApplicationOf: aWorkSession)
 						commandToOpen: (self wrapperFileOf: aRun in: aWorkSession)
 						titled: aWorkSession title
 						colored: aWorkSession appearance
@@ -183,6 +180,14 @@ GtLTerminalRunMode >> stop: aRun in: aWorkSession [
 	^ aResult
 ]
 
+{ #category : 'launching' }
+GtLTerminalRunMode >> terminalApplicationOf: aWorkSession [
+	"The terminal the spec names, else the default one of the host."
+
+	^ aWorkSession spec terminalApplication
+		ifNil: [ aWorkSession system host defaultTerminalApplication ]
+]
+
 { #category : 'testing' }
 GtLTerminalRunMode >> trustsTheAgentFolder [
 	^ true
@@ -208,7 +213,7 @@ GtLTerminalRunMode >> waitForProcessOf: aRun in: aWorkSession step: aContext [
 			ifFalse: [ GtLLaunchOutcome
 					timedOut: 'no pid file after '
 							, aWorkSession workbench settings agentLaunchTimeout printString
-							, ' (did macOS ask for Automation permission for Terminal?)' ].
+							, (self terminalApplicationOf: aWorkSession) launchTimeoutHint ].
 	aRun identity: anOutcome identity.
 	^ anOutcome
 ]

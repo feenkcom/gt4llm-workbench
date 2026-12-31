@@ -34,6 +34,7 @@ GtLWorkbenchAcpLiveExamples >> liveAcpProfile [
 	<noTest>
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeThroughAcp template snapshot.
+	aSpec image source: GtLWorkbenchLiveExamples oldestSupportedReleaseSource.
 	aSpec agent environment: GtLWorkbenchLiveExamples new bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	^ GtLWorkbenchProfile

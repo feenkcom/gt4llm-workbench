@@ -185,6 +185,18 @@ GtLWorkbench >> addWorkbenchMcpToolsTo: aMcpServer [
 				reject: [ :each | theServedNames includes: each name ]) asArray
 ]
 
+{ #category : 'profiles' }
+GtLWorkbench >> addedProfiles [
+	"An added profile that follows the latest GT release gives way to its copy for a new release, at its place; every other one stays the same object."
+
+	profiles copy
+		do: [ :each | 
+			| aCurrentOne |
+			aCurrentOne := each forWorkbench: self.
+			aCurrentOne == each ifFalse: [ profiles replaceAll: each with: aCurrentOne ] ].
+	^ profiles copy
+]
+
 { #category : 'admitting' }
 GtLWorkbench >> admissionRefusalReasonFor: anOperation [
 	"Read at every admission, from the lease file itself. While I am being deactivated, only the operations of my quit policy are admitted (kindsOfTheQuitPolicy). The typed actions name the host intent they need (GtLAction>>#hostIntent), so a plan the host cannot run is refused already when it is made (GtLPlan>>#add:)."
@@ -321,13 +333,15 @@ GtLWorkbench >> beginDeactivation [
 
 { #category : 'profiles' }
 GtLWorkbench >> builtInProfiles [
-	"Made again only when the <gtLWorkbenchProfile: n> methods changed, so that a profile stays the same object while a form or a request holds it."
+	"Made again only when the <gtLWorkbenchProfile: n> methods or the latest GT release I know changed, so that a profile stays the same object while a form or a request holds it."
 
-	| theSelectors |
-	theSelectors := GtLWorkbenchProfile builtInSelectors.
-	(builtInProfiles notNil and: [ builtInProfiles key = theSelectors ])
-		ifFalse: [ builtInProfiles := theSelectors
-					-> (theSelectors collect: [ :each | GtLWorkbenchProfile perform: each ]) ].
+	| theKey |
+	theKey := {GtLWorkbenchProfile builtInSelectors.
+			self system latestGtRelease tag}.
+	(builtInProfiles notNil and: [ builtInProfiles key = theKey ])
+		ifFalse: [ builtInProfiles := theKey
+					-> (theKey first
+							collect: [ :each | (GtLWorkbenchProfile perform: each) forWorkbench: self ]) ].
 	^ builtInProfiles value
 ]
 
@@ -472,7 +486,7 @@ GtLWorkbench >> create: aRequest [
 
 { #category : 'private' }
 GtLWorkbench >> create: aRequest previewed: aCreateOperation [
-	"Submits the operation whose steps were shown (its builder already ran), asked by whoever submits it now. An operation submitted before is refused by a record of its own and stays as it is. A root written by another workbench version (rootProblem), a plan the host refuses (a step whose intent it has not built), a request with problems or a name taken since the plan was made is refused before the catalogue holds its work session, by the admission's rule plan refusal: a refused Create adds no row. The name is checked and the row added under one lock, so two Creates never hold one name."
+	"Submits the operation whose steps were shown (its builder already ran), asked by whoever submits it now. An operation submitted before is refused by a record of its own and stays as it is. A root written by another workbench version (rootProblem), a plan the host refuses (a step whose intent it has not built), a request with problems or a name taken since the plan was made is refused before the catalogue holds its work session, by the admission's rule plan refusal: a refused Create adds no row. The name is checked and the row added under one lock, so two Creates never hold one name. From the submit on no new GT release changes the request (GtLWorkSessionRequest>>#bringUpToDate)."
 
 	| theSubmissions theProblems aRule aWorkSession aTaken |
 	aCreateOperation isRefused ifTrue: [ ^ aCreateOperation ].
@@ -515,6 +529,7 @@ GtLWorkbench >> create: aRequest previewed: aCreateOperation [
 				by: aRule
 				journaled: false.
 			^ aCreateOperation ].
+	aRequest noteHandedToCreate.
 	self ensureRootForTheWorkbenchJournal.
 	^ theSubmissions submit: aCreateOperation confirmed: nil
 ]
@@ -524,6 +539,19 @@ GtLWorkbench >> createRefusal [
 	"Why New session, Continue a conversation and Create are refused now, or nil: the root's problem first (rootProblem), then why this workbench image writes nothing (readOnlyRefusal)."
 
 	^ self rootProblem ifNil: [ self readOnlyRefusal ]
+]
+
+{ #category : 'profiles' }
+GtLWorkbench >> currentProfileFor: aProfile [
+	"aProfile while I offer it, else the profile I offer by its name now, such as the one made again for a new GT release; of several, the only one of its class; else aProfile."
+
+	| theProfiles theNamesakes |
+	theProfiles := self profiles.
+	(theProfiles identityIncludes: aProfile) ifTrue: [ ^ aProfile ].
+	theNamesakes := theProfiles select: [ :each | each name = aProfile name ].
+	theNamesakes size > 1
+		ifTrue: [ theNamesakes := theNamesakes select: [ :each | each class == aProfile class ] ].
+	^ theNamesakes size = 1 ifTrue: [ theNamesakes first ] ifFalse: [ aProfile ]
 ]
 
 { #category : 'activation' }
@@ -1584,9 +1612,9 @@ GtLWorkbench >> profileNamed: aString [
 
 { #category : 'accessing' }
 GtLWorkbench >> profiles [
-	"The profiles added to me, the latest first, then those of the <gtLWorkbenchProfile: n> methods loaded now, client ones included."
+	"The profiles added to me, the latest first, then those of the <gtLWorkbenchProfile: n> methods loaded now, client ones included. All name the latest GT release I know, if they follow it."
 
-	^ profiles , self builtInProfiles
+	^ self addedProfiles , self builtInProfiles
 ]
 
 { #category : 'categories' }
@@ -1645,6 +1673,15 @@ GtLWorkbench >> refreshContinuableConversations [
 
 	continuableConversations
 		ifNotNil: [ :theLists | theLists do: [ :each | each isRead ifTrue: [ each refresh ] ] ]
+]
+
+{ #category : 'profiles' }
+GtLWorkbench >> refreshLatestGtRelease [
+	"Looks up the latest GT release in the background when it is due, for a New session form that is shown; answers at once. Nothing is looked up while I may not create work sessions (createRefusal) or this image manages none (GtLWorkbenchActivation class>>#mayManageSessionsOf:)."
+
+	self createRefusal ifNotNil: [ ^ self ].
+	(GtLWorkbenchActivation mayManageSessionsOf: self) ifFalse: [ ^ self ].
+	self system latestGtRelease refreshIfDue
 ]
 
 { #category : 'operations' }

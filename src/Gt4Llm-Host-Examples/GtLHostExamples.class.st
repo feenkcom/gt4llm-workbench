@@ -128,19 +128,20 @@ GtLHostExamples >> aDeleteTheSystemRefusesSaysWhy [
 GtLHostExamples >> aDetachedProcessHasAProcessGroupOfItsOwn [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-11 a detached process is not in the process group of the image that started it, so a Ctrl-C or a hangup of the terminal that started GT does not reach it: a session of its own through setsid on Linux, a process group of its own through the shell''s job control on macOS (on the real host, with /bin/sh)'>
-	| aProcesses theLines anImageGroup |
+	| aProcesses theLines aResult |
 	aProcesses := GtLHost current processes.
 	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
 	theLines := self linesOfADetachedProcessWithShell: '/bin/sh'.
-	anImageGroup := (aProcesses
+	aResult := aProcesses
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: aProcesses psExecutable
 					arguments: {'-o'.
 							'pgid='.
 							'-p'.
-							aProcesses currentProcessId printString})) output trimBoth.
+							aProcesses currentProcessId printString}).
+	self assert: aResult isSuccess.
 	self assert: theLines notEmpty.
-	self assert: theLines last ~= anImageGroup.
+	self assert: theLines last ~= aResult output trimBoth.
 	^ theLines
 ]
 
@@ -261,6 +262,78 @@ GtLHostExamples >> aFileOpenedDuringASpawnDoesNotLeakIntoTheDetachedProcess [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
+	"Each case is the owner of a folder, the uid of the unmapped accounts (nil outside a sandbox), the mode of its parent (nil for the root folder) and whether the folder is trusted by the account 1000."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-27 in a user namespace that hides root (a Linux sandbox such as bubblewrap) a folder shown with the uid of the unmapped accounts holds secret values only when no other account may write to its parent, and outside of one that uid is another account'>
+	| aStore anUnmappedId theCases |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
+	aStore := FileSystem disk store.
+	self
+		assert: (aStore
+				gtlUnmappedUserIdOf: '         0          0 4294967295' , String lf
+				overflow: 65534)
+		equals: nil.
+	self assert: (aStore gtlUnmappedUserIdOf: '' overflow: 65534) equals: nil.
+	anUnmappedId := aStore
+			gtlUnmappedUserIdOf: '      1000       1000          1' , String lf
+			overflow: 65534.
+	self assert: anUnmappedId equals: 65534.
+	theCases := {{'/tmp, in the root folder'.
+				65534.
+				anUnmappedId.
+				8r40755.
+				true}.
+			{'the root folder'.
+				65534.
+				anUnmappedId.
+				nil.
+				true}.
+			{'made by another account in /tmp'.
+				65534.
+				anUnmappedId.
+				8r41777.
+				false}.
+			{'in a folder its group may write to'.
+				65534.
+				anUnmappedId.
+				8r40775.
+				false}.
+			{'of another account that has a number'.
+				1001.
+				anUnmappedId.
+				8r40755.
+				false}.
+			{'of nobody, outside a sandbox'.
+				65534.
+				nil.
+				8r40755.
+				false}.
+			{'of this account in /tmp'.
+				1000.
+				anUnmappedId.
+				8r41777.
+				true}.
+			{'of root in /tmp, outside a sandbox'.
+				0.
+				nil.
+				8r41777.
+				true}}.
+	theCases
+		do: [ :each | 
+			self
+				assert: each first
+						-> (aStore
+								gtlIsOwner: each second
+								trustedBy: 1000
+								unmapped: each third
+								parentMode: each fourth)
+				equals: each first -> each fifth ].
+	^ theCases
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aPidAboveTheLargestIsNoProcess [
 	"A pid above the largest one macOS gives names no process: ps refuses it as too large, and its identity is none, as a pid that no process has now. So a lock whose owner names such a pid is stale. On another system the example only answers its processes."
 
@@ -323,6 +396,22 @@ GtLHostExamples >> aProcessInAFolderWhoseNameIsNotAsciiReadsAsItIs [
 	self assert: (theArguments endsWith: anImage fullName).
 	self assert: isInTheFolder.
 	^ theArguments
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aProgramIsFoundOnThePathElseAtItsUsualPlace [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/rule-10 a program that is not at its usual place on every system (ps, git) is found through the PATH, and one that is not found is asked for at its usual place (on the real host)'>
+	| aProcesses aMissing |
+	aProcesses := GtLHost current processes.
+	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
+	self assert: aProcesses psExecutable asFileReference exists.
+	self assert: aProcesses psExecutable asFileReference basename equals: 'ps'.
+	aMissing := 'gtl-no-such-program'.
+	self
+		assert: (GtLProcessService executableNamed: aMissing usually: '/usr/bin/' , aMissing)
+		equals: '/usr/bin/' , aMissing.
+	^ aProcesses psExecutable
 ]
 
 { #category : 'examples' }
@@ -416,14 +505,15 @@ GtLHostExamples >> aReadingToolWithATimeoutRunsInTheReadingLocaleToo [
 	<gtLRequirement: 'agent-workbench/rule-10 a reading tool''s output reads the same whatever locale and time zone the image runs in: it runs in the C locale and in UTC, with or without a timeout'>
 	| aProcesses aCommand theValues thePrevious aShort aLong |
 	aProcesses := GtLHost current processes.
-	(aProcesses readingCommandOf: (GtLCommand executable: '/bin/ps' arguments: #()))
-		environment isEmpty ifTrue: [ ^ aProcesses ].
+	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
 	aCommand := GtLCommand
-			executable: '/bin/ps'
+			executable: aProcesses psExecutable
 			arguments: {'-o'.
 					'lstart='.
 					'-p'.
 					aProcesses currentProcessId printString}.
+	(aProcesses readingCommandOf: aCommand) environment isEmpty
+		ifTrue: [ ^ aProcesses ].
 	theValues := {'LC_ALL' -> 'de_DE.UTF-8'.
 			'LANG' -> 'de_DE.UTF-8'.
 			'LC_TIME' -> 'de_DE.UTF-8'}.

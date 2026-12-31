@@ -5,6 +5,8 @@ The draft spec starts as a copy of the profile's template. The edits of those pa
 
 The New session form edits me, and so can a script or a client's own UI, with the same edits: every field of the form is one of my intention-revealing edits, such as useAgentKindChoice:, useRunModeChoice:, useWindowChoice:, claudeModel: or continueConversationWithId:. {{gtMethod:GtLWorkbench>>#newRequest}} starts one from the default profile; the profile itself is never edited.
 
+I can be older than what my workbench offers, such as a draft kept while its form was closed. {{gtMethod:GtLWorkSessionRequest>>#bringUpToDate}} takes the profile offered now by the name of mine, and the latest GT release while my image source is still the profile's ({{gtMethod:GtLWorkSessionRequest>>#usesProfileImage}}). I record whether it is, rather than compare tags: who chose the very tag on offer keeps it, until a profile is chosen afresh or {{gtMethod:GtLWorkSessionRequest>>#useProfileImageSource}} gives the profile's image source back, as a click on the highlighted profile does. Every other edit stays, and nothing changes once a Create took me ({{gtMethod:GtLWorkSessionRequest>>#isHandedToCreate}}).
+
 - Every edit answers me, so edits cascade. An edit that cannot apply changes nothing and stays one of my problems ({{gtClass:GtLRequestProblem}}), labelled by its part, until that part is edited or replaced; {{gtMethod:GtLWorkSessionRequest>>#lastRefusal}} answers it at once, {{gtMethod:GtLWorkSessionRequest>>#forgetRefusals}} clears them.
 - {{gtMethod:GtLWorkSessionRequest>>#offeredChoicesOf:}} lists what each choice edit takes now, following the request: a Codex request offers no Claude Code choice, and the setup choices are only those the workbench offers.
 - {{gtMethod:GtLWorkSessionRequest>>#validate}} asks every strategy, the naming policy and the port allocator; Create is refused while there is a problem. {{gtMethod:GtLWorkSessionRequest>>#notes}} tells what should be seen without refusing Create.
@@ -31,7 +33,9 @@ Class {
 		'agentPartsSetAside',
 		'kindsSetAside',
 		'draftSpec',
-		'chosenName'
+		'chosenName',
+		'usesProfileImage',
+		'isHandedToCreate'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -420,6 +424,19 @@ GtLWorkSessionRequest >> bedrockSettingsFile: aRelativePath [
 		edit: 'bedrockSettingsFile:'
 		of: #bedrockSettingsFile
 		do: [ self editBedrock: [ :aSetup | aSetup settingsFile: aRelativePath ] ]
+]
+
+{ #category : 'specs' }
+GtLWorkSessionRequest >> bringUpToDate [
+	"I may be older than the profiles my workbench offers now, which are made again for a new GT release: takes the one of my profile's name, and its release while my image source is still the profile's. Every edit stays, unlike with profile:. Changes nothing once a Create took me, or when no profile of that name is offered any more. Answers whether something changed."
+
+	| aProfile |
+	self isHandedToCreate ifTrue: [ ^ false ].
+	aProfile := workbench currentProfileFor: profile.
+	aProfile == profile ifTrue: [ ^ false ].
+	profile := aProfile.
+	self usesProfileImage ifTrue: [ profile giveReleaseTo: draftSpec ].
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -1117,7 +1134,10 @@ GtLWorkSessionRequest >> hasAgent [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> imageSource: anImageSource [
-	draftSpec image source: anImageSource
+	"A choice of the user or a script, also when it names what the profile names: bringUpToDate leaves it alone."
+
+	draftSpec image source: anImageSource.
+	usesProfileImage := false
 ]
 
 { #category : 'claude settings' }
@@ -1214,6 +1234,13 @@ GtLWorkSessionRequest >> isDefaultCodePolicy [
 
 	^ self codePolicy class
 		== (draftSpec imageSource defaultCodePolicyIn: workbench) class
+]
+
+{ #category : 'testing' }
+GtLWorkSessionRequest >> isHandedToCreate [
+	"Whether a Create took me: from then on only an edit changes me, never bringUpToDate."
+
+	^ isHandedToCreate == true
 ]
 
 { #category : 'conversation' }
@@ -1326,6 +1353,11 @@ GtLWorkSessionRequest >> newBedrockSetupLike: aBedrockSetup [
 		claudeFolder: aBedrockSetup claudeFolder;
 		settingsFile: aBedrockSetup settingsFile;
 		yourself
+]
+
+{ #category : 'creating' }
+GtLWorkSessionRequest >> noteHandedToCreate [
+	isHandedToCreate := true
 ]
 
 { #category : 'validating' }
@@ -1479,10 +1511,11 @@ GtLWorkSessionRequest >> profile [
 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> profile: aProfile [
-	"The settings start again from the profile's template: what was edited, and refused, before is forgotten."
+	"The settings start again from the profile's template, on the GT release my workbench knows now if the profile follows it: what was edited, and refused, before is forgotten."
 
-	profile := aProfile.
-	draftSpec := aProfile specIn: workbench.
+	profile := aProfile forWorkbench: workbench.
+	draftSpec := profile specIn: workbench.
+	usesProfileImage := true.
 	explicitPorts := OrderedDictionary new.
 	addedMcpServers := OrderedCollection new.
 	agentPartsSetAside := nil.
@@ -1846,6 +1879,7 @@ GtLWorkSessionRequest >> setWorkbench: aWorkbench profile: aProfile [
 	workbench := aWorkbench.
 	title := ''.
 	prompt := ''.
+	isHandedToCreate := false.
 	self profile: aProfile
 ]
 
@@ -2240,7 +2274,8 @@ GtLWorkSessionRequest >> usePermissionModeChoice: aKey [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> useProfileImageSource [
-	self imageSource: (self copyOf: profile template imageSource)
+	self imageSource: (self copyOf: profile template imageSource).
+	usesProfileImage := true
 ]
 
 { #category : 'settings' }
@@ -2291,6 +2326,13 @@ GtLWorkSessionRequest >> useWindowChoice: aKey [
 				ifNotNil: [ :aWindowChoice | 
 					aWindowChoice applyTo: self.
 					nil ] ]
+]
+
+{ #category : 'testing' }
+GtLWorkSessionRequest >> usesProfileImage [
+	"Whether my image source is still my profile's, so that its release follows the latest one. A request made by code that did not record it (nil) counts as chosen: what the user chose is never replaced."
+
+	^ usesProfileImage == true
 ]
 
 { #category : 'validating' }

@@ -104,6 +104,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 | [DEC-93](#dec-93-the-pages-in-fine-grained-snippets-each-section-under-its-heading) | The pages in fine-grained snippets, each section under its heading |
 | [DEC-94](#dec-94-one-chat-in-gt4llm-agentsessions-ui-the-live-part-in-the-workbench) | One chat in Gt4Llm-AgentSessions-UI; the live part in the workbench |
 | [DEC-95](#dec-95-one-model-of-turns-the-chat-with-its-run-the-activity-keeps-facts) | One model of turns: the chat with its run; the activity keeps facts |
+| [DEC-96](#dec-96-new-sessions-offer-the-latest-gt-release) | New sessions offer the latest GT release |
 
 ---
 
@@ -1284,7 +1285,10 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **Reason:** a look must cost a file read; an adapter starts only when the user asks to go on.
 - **Consequences:** it concerns gt4llm's views; the workbench's own Spotter (DEC-49) is unchanged.
 - **In the code:** `GtLFileStoredSession>>#gtEntriesFor:`, `GtLStoredSession>>#gtContinueFor:`,
-  `GtLStoredSession>>#continueFrom:`, `GtLConversationOverview>>#openStoredSession:from:`.
+  `GtLStoredSession>>#acpSessionOrContinueExecution`, `GtLConversationOverview>>#openStoredSession:from:`.
+- **Status:** Continue opens at once a pane that shows the execution which continues the session, then its chat; the
+  Spotter's selection continues a session that can continue the same way, and opens one that cannot (a sub-agent, one
+  without a project folder) on the stored session's viewer.
 
 ### DEC-78 The installation changes at the swap; one operation protocol; an atomic folder step
 
@@ -1912,3 +1916,21 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLWorkSessionChatExamples>>#aStopHooksAnswerBeforeTheFileHasItIsTheSameInEveryView`,
   `GtLWorkSessionChatExamples>>#aFirstTurnAfterClearTheNextPromptEndedIsAnsweredEverywhere`,
   `GtLTranscriptExamples>>#theActivityKeepsNoContentOfTheRecords`.
+
+### DEC-96 New sessions offer the latest GT release
+
+- **Decision:** the built-in release profiles name the latest GT release. `GtLLatestGtRelease` looks it up on GitHub
+  with curl through the host, in the background, when a New session form is shown and the last look-up is over an hour
+  old (five minutes after a failure). Until one succeeds, the workbench image's own release is offered; no release is
+  written in the code. A disabled or read-only workbench and an agent image look nothing up. An open form and a kept
+  draft follow a new release unless the user chose the image source; a click on the highlighted profile gives the
+  profile's image source back. A request handed to Create never changes.
+- **Reason:** a tag in the code grows old unnoticed; a form must never wait for the network, nor undo what the user
+  typed.
+- **Consequences:** two sessions made from one profile may run different releases; each spec records its own tag. The
+  MCP tool `launchWorkSession` starts no look-up itself: without a release of its own it uses the latest release
+  already found, or the workbench image's own release if none was. The check on the oldest supported release names that
+  release itself.
+- **In the code:** `GtLLatestGtRelease`, `GtLLatestReleaseProfile`, `GtLWorkSessionRequest>>#bringUpToDate`,
+  `GtLWorkbench>>#refreshLatestGtRelease`, `GtLWorkbenchLiveExamples class>>#oldestSupportedRelease`;
+  `GtLLatestGtReleaseExamples`, `GtLLatestReleaseProfileExamples`, `GtLNewSessionReleaseExamples`.

@@ -64,6 +64,32 @@ GtLWorkbenchHostMatrixExamples >> lifecycleOn: aHost [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> linuxLaunchesTheAgentInATerminal [
+	"The profile names no terminal, so the launch opens the default one of Linux."
+
+	<gtExample>
+	<return: #GtLWorkSession>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Linux Create launches the agent in the default terminal of Linux, on fakes'>
+	| aWorkbench aRequest anOperation aWorkSession |
+	aWorkbench := self workbenchOn: (GtLHost named: 'Linux' architecture: 'x86_64').
+	aRequest := GtLWorkSessionRequest
+			workbench: aWorkbench
+			profile: (aWorkbench profileNamed: 'Fake installation of the host').
+	aRequest title: 'On the host'.
+	anOperation := aWorkbench create: aRequest.
+	self assert: anOperation isDone description: [ anOperation summary ].
+	aWorkSession := anOperation workSession.
+	self assert: aWorkSession spec terminalApplication isNil.
+	self
+		assert: (aWorkSession system host processes commands
+				anySatisfy: [ :each | 
+					each logFile notNil
+						and: [ each logFile basename = 'terminal.log'
+								and: [ each arguments includes: '/bin/sh' ] ] ]).
+	^ aWorkSession
+]
+
+{ #category : 'examples' }
 GtLWorkbenchHostMatrixExamples >> linuxRunsTheLifecycle [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.7 the lifecycle runs on a Linux host as on macOS: Create finds the VM where Linux has it (bin/GlamorousToolkit-cli), and Stop, Refresh and Delete are done, on fakes'>

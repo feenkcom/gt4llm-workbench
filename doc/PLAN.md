@@ -186,7 +186,8 @@ agent image (the workbench image's code or its own)                       agent 
   only through hook records in `registry/` (DEC-06) and its transcript (DEC-05).
 - An agent image loads the agent-image packages (Host, Operations, the agent-image package, and Operations-Beacon when
   it has Beacon) and the client packages its spec names, never `Gt4Llm-Workbench` (DEC-11, DEC-69). It may be an older
-  GT release (from v1.1.721, `GtLWorkbenchProfile class>>#defaultReleaseTag`).
+  GT release (from v1.1.721). A new one is by default the latest release the workbench knows
+  (`GtLWorkbenchSystem>>#latestGtRelease`, DEC-96).
 - Several workbenches can live in one image; the image's own is made by its enablement and reached through
   `GtLWorkbenchActivation workbench`; a script builds another with `GtLWorkbench root:system:` (page "Agent Workbench:
   scripting").
@@ -459,7 +460,7 @@ prove each point; the page "Agent Workbench: enabling, UI, extensions and testin
 
 | What | How |
 |---|---|
-| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>` |
+| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>`; a `GtLLatestReleaseProfile` follows the latest GT release, a `GtLWorkbenchProfile` keeps the tag it names |
 | Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>` |
 | Operation kinds | Class-side methods of `GtLOperationKind` with `<gtLWorkbenchOperationKind: n>`, naming a `GtLWorkSessionPlanner` subclass (`GtLExampleEvaluationPlanner`), with a label, a description of two or three sentences and a menu group (`menuGroup:`; the group decides the menu), and `beHeaderAction` for a button in the work session header |
 | Image sources | Subclass `GtLImageSource` (or `GtLBlockImageSource`) and add the provisioning as typed actions (`addProvisioningActionsTo:from:planner:`); `GtLPreCopyHook` for a copy |

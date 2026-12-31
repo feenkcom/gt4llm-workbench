@@ -161,12 +161,14 @@ GtLPosixProcesses >> executablePathOf: aPid [
 	aPid isInteger ifFalse: [ ^ nil ].
 	aResult := self
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: self psExecutable
 					arguments: {'-o'.
 							'comm='.
 							'-p'.
 							aPid printString}).
-	^ aResult isSuccess ifTrue: [ aResult output trimBoth ifEmpty: [ nil ] ] ifFalse: [ nil ]
+	^ aResult isSuccess
+		ifTrue: [ aResult output trimBoth ifEmpty: [ nil ] ]
+		ifFalse: [ nil ]
 ]
 
 { #category : 'processes' }
@@ -178,7 +180,7 @@ GtLPosixProcesses >> identityOf: aPid [
 	aPid > self largestPid ifTrue: [ ^ nil ].
 	aResult := self
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: self psExecutable
 					arguments: {'-o'.
 							'lstart='.
 							'-p'.
@@ -227,7 +229,7 @@ GtLPosixProcesses >> listingOf: aColumnName [
 	| aResult theProcesses |
 	aResult := self
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: self psExecutable
 					arguments: {'-A'.
 							'-o'.
 							'pid=,' , aColumnName , '=,lstart='}).
@@ -275,7 +277,7 @@ GtLPosixProcesses >> osStateOf: anIdentity [
 	| aResult |
 	aResult := self
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: self psExecutable
 					arguments: {'-o'.
 							'stat=,%cpu='.
 							'-p'.
@@ -307,7 +309,9 @@ GtLPosixProcesses >> processArguments [
 
 	| aResult theArguments |
 	aResult := self
-			query: (GtLCommand executable: '/bin/ps' arguments: #('-A' '-ww' '-o' 'pid=,args=')).
+			query: (GtLCommand
+					executable: self psExecutable
+					arguments: #('-A' '-ww' '-o' 'pid=,args=')).
 	theArguments := Dictionary new.
 	aResult output lines
 		do: [ :each | 
@@ -335,6 +339,11 @@ GtLPosixProcesses >> processListing [
 	^ self listingOf: 'ppid'
 ]
 
+{ #category : 'accessing' }
+GtLPosixProcesses >> psExecutable [
+	^ GtLProcessService executableNamed: 'ps' usually: '/bin/ps'
+]
+
 { #category : 'running' }
 GtLPosixProcesses >> readingCommandOf: aCommand [
 	"A reading tool's output is parsed, so it runs in the reading locale: ps formats start times and numbers with its locale, and an identity read under another locale would name no process."
@@ -347,7 +356,7 @@ GtLPosixProcesses >> residentKilobytesOf: anIdentity [
 	| aResult |
 	aResult := self
 			query: (GtLCommand
-					executable: '/bin/ps'
+					executable: self psExecutable
 					arguments: {'-o'.
 							'rss='.
 							'-p'.
@@ -378,7 +387,7 @@ GtLPosixProcesses >> startTimeOf: aPid [
 
 	^ (self
 		query: (GtLCommand
-				executable: '/bin/ps'
+				executable: self psExecutable
 				arguments: {'-o'.
 						'lstart='.
 						'-p'.

@@ -1645,7 +1645,7 @@ GtLWorkbenchScripterExamples >> profileFillsTheSettingsTheUserCanChange [
 	self assert: aForm imageField imageChoice equals: #release.
 	self
 		assert: aForm imageField imageText
-		equals: GtLWorkbenchProfile defaultReleaseTag.
+		equals: aWorkbench system latestGtRelease tag.
 	self assert: aForm imageField windowChoice equals: #gtWindow.
 	self assert: aForm agentChoice equals: #terminal.
 	aScripter
