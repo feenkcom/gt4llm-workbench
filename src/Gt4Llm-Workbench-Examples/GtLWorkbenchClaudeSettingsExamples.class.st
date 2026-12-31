@@ -859,7 +859,7 @@ GtLWorkbenchClaudeSettingsExamples >> imageSourceValueIsShownWithItsChoice [
 	self assert: (aForms isShown: #imageSourcePane in: aScripter).
 	self
 		assert: aForm imageField imageCaptionText
-		equals: 'GT release: Release tag'.
+		equals: 'GT release: Which release'.
 	self assert: aForm imageField imageText equals: 'v1.1.721'.
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter

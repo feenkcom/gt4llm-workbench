@@ -142,7 +142,8 @@ GtLCodexFieldElement >> refreshFields [
 	self select: aSetup formChoice in: setupChoices.
 	self refreshSetupLineFor: aKind.
 	self show: (aSetup codexHome ifNil: [ '' ]) in: homeEditor.
-	loginButton visibility: (self visibleIf: aSetup offersLogin).
+	loginButton
+		visibility: (self visibleIf: (aSetup offersLoginIn: request workbench)).
 	self
 		note: setupNotes
 		text: (String lf join: (aSetup notesIn: request workbench folder: nil)).

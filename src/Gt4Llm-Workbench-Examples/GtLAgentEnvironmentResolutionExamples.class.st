@@ -95,6 +95,7 @@ GtLAgentEnvironmentResolutionExamples >> homeIsTheAgentHomeUnlessTheWorkSessionS
 { #category : 'examples' }
 GtLAgentEnvironmentResolutionExamples >> onlyTheNoneSetupInheritsTheClaudeLoginToken [
 	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-6.8 only None passes the workbench image''s Claude login token CLAUDE_CODE_OAUTH_TOKEN: Bedrock does not use it and a gateway never gets it'>
 	<return: #GtLAgentEnvironmentResolution>
 	| aName anInherited aNone |
 	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
@@ -179,18 +180,18 @@ GtLAgentEnvironmentResolutionExamples >> theWorkSessionsNamesComeFirstAndInherit
 
 { #category : 'examples' }
 GtLAgentEnvironmentResolutionExamples >> withoutAClaudeLoginTokenInTheWorkbenchImageNoneIsPassed [
+	"Without the login token in the workbench image's environment, None asks for nothing: no entry says that it is not passed."
+
 	<gtExample>
 	<return: #GtLAgentEnvironmentResolution>
-	| aName aResolution anEntry |
+	<gtLRequirement: 'agent-workbench/request-6.8 None passes the workbench image''s Claude login token CLAUDE_CODE_OAUTH_TOKEN by name when the image has it, and lists nothing when it has not'>
+	| aName aResolution |
 	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
 	aResolution := GtLAgentEnvironmentResolution
 			spec: (self specWithNoneSetupAnd: GtLAgentEnvironmentVariables new)
 			inherited: Dictionary new
 			agentHome: self agentHome.
-	anEntry := aResolution entries detect: [ :each | each name = aName ].
-	self assert: anEntry isPassed not.
-	self
-		assert: (anEntry valueText includesSubstring: 'not in the workbench image').
+	self assert: (aResolution entries noneSatisfy: [ :each | each name = aName ]).
 	self assert: (aResolution passedVariables includesKey: aName) not.
 	^ aResolution
 ]

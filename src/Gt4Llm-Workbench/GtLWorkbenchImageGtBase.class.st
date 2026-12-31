@@ -1,5 +1,5 @@
 "
-I am what the workbench image knows of the GT it runs on: its release (a tag such as v1.1.733) and whether GT's own baselines load the workbench.
+I am what the workbench image knows of the GT it runs on: its release (a tag such as v1.1.733; for a development build the release it was built after, {{gtMethod:GtLWorkbenchImageGtBase>>#isDevelopmentBuild}}; none for a GT that knows no release, {{gtMethod:GtLWorkbenchImageGtBase class>>#tagOfVersion:}}) and whether GT's own baselines load the workbench. My release is the one a new agent image takes as this workbench image's ({{gtClass:GtLReleaseChoice}}).
 
 I answer one question while the setting First GT release with the workbench is empty: which GT releases carry no workbench code ({{gtMethod:GtLWorkbenchImageGtBase>>#agentImageCodeOfRelease:}}). When GT's baselines do not load the workbench, it was loaded on top of this GT, so this release and every older one carry none; otherwise, and without BaselineOfGToolkit (whether GT ships the workbench is then unknown), the code of a release is unknown.
 
@@ -10,7 +10,8 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'version',
-		'shipsTheWorkbench'
+		'shipsTheWorkbench',
+		'isDevelopmentBuild'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -19,9 +20,11 @@ Class {
 
 { #category : 'instance creation' }
 GtLWorkbenchImageGtBase class >> current [
-	^ self
+	^ (self
 		version: self currentVersionTag
-		shipsTheWorkbench: self currentGtShipsTheWorkbench
+		shipsTheWorkbench: self currentGtShipsTheWorkbench)
+		setIsDevelopmentBuild: self currentIsDevelopmentBuild;
+		yourself
 ]
 
 { #category : 'accessing' }
@@ -32,13 +35,22 @@ GtLWorkbenchImageGtBase class >> currentGtShipsTheWorkbench [
 ]
 
 { #category : 'accessing' }
-GtLWorkbenchImageGtBase class >> currentVersionTag [
-	"The release of the running GT as a tag; nil outside GT. A development image answers the release it was built after."
+GtLWorkbenchImageGtBase class >> currentIsDevelopmentBuild [
+	^ (Smalltalk at: #GtImage ifAbsent: [ ^ false ]) version isDevVersion
+]
 
-	| aVersion |
-	aVersion := (Smalltalk at: #GtImage ifAbsent: [ ^ nil ]) version.
-	^ 'v' , aVersion major printString , '.' , aVersion minor printString , '.'
-		, aVersion patch printString
+{ #category : 'accessing' }
+GtLWorkbenchImageGtBase class >> currentVersionTag [
+	"The release of the running GT as a tag; nil outside GT. A development image answers the release it was built after (isDevelopmentBuild)."
+
+	^ self tagOfVersion: (Smalltalk at: #GtImage ifAbsent: [ ^ nil ]) version
+]
+
+{ #category : 'instance creation' }
+GtLWorkbenchImageGtBase class >> developmentBuildAfter: aTag shipsTheWorkbench: aBooleanOrNil [
+	^ (self version: aTag shipsTheWorkbench: aBooleanOrNil)
+		setIsDevelopmentBuild: true;
+		yourself
 ]
 
 { #category : 'accessing' }
@@ -85,6 +97,16 @@ GtLWorkbenchImageGtBase class >> namesListedByBaselineOf: aProjectName [
 				ifAbsent: [ ^ nil ])
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchImageGtBase class >> tagOfVersion: aVersion [
+	"v1.1.793 for GT's version 1.1.793; nil for 0.0.0, which GT answers when its gtoolkit repository has no release tag: that names no release."
+
+	(aVersion major = 0 and: [ aVersion minor = 0 and: [ aVersion patch = 0 ] ])
+		ifTrue: [ ^ nil ].
+	^ 'v' , aVersion major printString , '.' , aVersion minor printString , '.'
+		, aVersion patch printString
+]
+
 { #category : 'instance creation' }
 GtLWorkbenchImageGtBase class >> unknown [
 	^ self version: nil shipsTheWorkbench: nil
@@ -122,8 +144,8 @@ GtLWorkbenchImageGtBase >> gtFactsFor: aView [
 	^ aView columnedList
 		title: 'Facts';
 		priority: 10;
-		question: 'Which GT does the workbench image run on, and does GT itself load the workbench, so which releases does the workbench image know to carry no workbench code?';
-		items: [ {'GT release' -> (version ifNil: [ 'unknown' ]).
+		question: 'Which GT does the workbench image run on, is it a development build, and does GT itself load the workbench, so which releases does the workbench image know to carry no workbench code?';
+		items: [ {'GT release' -> self releaseText.
 				'GT ships the workbench'
 					-> (shipsTheWorkbench
 							ifNil: [ 'unknown' ]
@@ -138,6 +160,13 @@ GtLWorkbenchImageGtBase >> gtFactsFor: aView [
 		column: 'Value' text: [ :each | each value ]
 ]
 
+{ #category : 'testing' }
+GtLWorkbenchImageGtBase >> isDevelopmentBuild [
+	"Whether this GT is a development build after its release (version), whose code may differ from the release's."
+
+	^ isDevelopmentBuild == true
+]
+
 { #category : 'printing' }
 GtLWorkbenchImageGtBase >> printOn: aStream [
 	aStream nextPutAll: 'GT '.
@@ -148,6 +177,21 @@ GtLWorkbenchImageGtBase >> printOn: aStream [
 				nextPutAll: (aBoolean
 						ifTrue: [ ', ships the workbench' ]
 						ifFalse: [ ', the workbench loaded on top' ]) ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchImageGtBase >> releaseText [
+	"v1.1.793, a development build after v1.1.793, or unknown."
+
+	version ifNil: [ ^ 'unknown' ].
+	^ self isDevelopmentBuild
+		ifTrue: [ 'a development build after ' , version ]
+		ifFalse: [ version ]
+]
+
+{ #category : 'initialization' }
+GtLWorkbenchImageGtBase >> setIsDevelopmentBuild: aBoolean [
+	isDevelopmentBuild := aBoolean
 ]
 
 { #category : 'initialization' }

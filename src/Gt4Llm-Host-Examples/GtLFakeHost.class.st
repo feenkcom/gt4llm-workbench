@@ -4,7 +4,7 @@ I am a host for examples: the system of a real host, with every effect faked in 
 {{gtMethod:GtLFakeHost class>>#on:}} takes a host of a system ({{gtMethod:GtLHost class>>#macOS}}, linux or windows), whose name, capabilities, case rule and pure services I keep: the shell, the layout, the account and the commands of the files service. I never let that host change anything. What changes the world I fake:
 - processes: {{gtClass:GtLFakeProcesses}}, or a processes service of an example's own (on:processes:). I fake no process call myself: the host's process calls go to that service as on a real host, and its gate records them in my calls
 - files: a memory file system ({{gtMethod:GtLFakeHost>>#fileSystem}}) with the roots downloads, images, journals, sessions and logs
-- downloads of the URLs I serve ({{gtMethod:GtLFakeHost>>#serve:at:}}), unpacks of a fake archive (a JSON object of file names and contents) that can wait on a semaphore or fail after some files, programs taken away (withoutProgram:) and the free space
+- downloads of the URLs I serve ({{gtMethod:GtLFakeHost>>#serve:at:}}), unpacks of a fake archive (a JSON object of file names and contents) that can wait on a semaphore or fail after some files, programs taken away (withoutProgram:), the PATH and the login shell programs are looked for in ({{gtMethod:GtLFakeHost>>#imagePath:}}, {{gtMethod:GtLFakeHost>>#loginShell:}}: without them every program is at its usual place and no login shell runs) and the free space
 
 I record my calls as reads and changes ({{gtMethod:GtLFakeHost>>#calls}}, {{gtMethod:GtLFakeHost>>#changes}}), each with the native command my system would run for it where it has one, so an example sees what the same intent becomes on macOS, Linux and Windows. A change my system has not built is refused by the host's rule before it is recorded, and my read-only copy ({{gtMethod:GtLHost>>#asReadOnly}}) refuses every change; its processes service is a copy of mine on the same processes.
 
@@ -27,7 +27,9 @@ Class {
 		'missingPrograms',
 		'freeBytes',
 		'roots',
-		'renameFailure'
+		'renameFailure',
+		'imagePath',
+		'loginShell'
 	],
 	#category : 'Gt4Llm-Host-Examples-Support',
 	#package : 'Gt4Llm-Host-Examples',
@@ -263,6 +265,18 @@ GtLFakeHost >> hasProgram: aPath [
 	^ (self missingPrograms includes: aPath) not
 ]
 
+{ #category : 'programs' }
+GtLFakeHost >> imagePath [
+	"The PATH an example gives (imagePath:), else none: my programs are then at their usual places."
+
+	^ imagePath
+]
+
+{ #category : 'scripting' }
+GtLFakeHost >> imagePath: aString [
+	imagePath := aString
+]
+
 { #category : 'paths' }
 GtLFakeHost >> isAbsolutePath: aString [
 	^ systemHost isAbsolutePath: aString
@@ -271,6 +285,18 @@ GtLFakeHost >> isAbsolutePath: aString [
 { #category : 'testing' }
 GtLFakeHost >> isCaseSensitive [
 	^ systemHost isCaseSensitive
+]
+
+{ #category : 'scripting' }
+GtLFakeHost >> loginShell: aPath [
+	loginShell := aPath
+]
+
+{ #category : 'programs' }
+GtLFakeHost >> loginShellProgram [
+	"The login shell an example gives (loginShell:), whose output my processes service fakes; else none, so no example runs the login shell of this machine."
+
+	^ loginShell
 ]
 
 { #category : 'scripting' }

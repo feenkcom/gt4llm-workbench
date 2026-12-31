@@ -166,7 +166,7 @@ GtLWorkSessionAgentFormExamples >> editedRequest [
 	aRequest
 		title: 'Port the parser';
 		prompt: 'Run the parser examples';
-		useReleaseImage: 'v1.1.84';
+		useReleaseImage: 'v1.1.840';
 		useInstructionsText: 'Keep the parser examples green.';
 		useAgentFolderInsideTheWorkSession;
 		skillSources: #('/skills/parser').

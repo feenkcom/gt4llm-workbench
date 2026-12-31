@@ -1,7 +1,7 @@
 "
 I am the settings of a workbench, kept in `settings.json` under its root, so that its ports, timeouts and policies are the user's choice rather than constants.
 
-They come in groups: ports (the port range of each kind of service, the workbench MCP tools' port), times (the timeouts, the monitor's periods, the priority of background work), images (the limit of running images, the quit policy, the first GT release that carries the workbench code), agents (the agent home, the Claude folder, the workbench agent, the setup types offered per agent kind, the Codex hooks, Bedrock) and logs (Beacon log files). {{gtMethod:GtLWorkbenchSettings class>>#all}} lists every setting once, each a {{gtClass:GtLWorkbenchSetting}} that declares its key, group, label, type and default; my Settings view lists them by group.
+They come in groups: ports (the port range of each kind of service, the workbench MCP tools' port), times (the timeouts, the monitor's periods, the priority of background work), images (the limit of running images, the quit policy, the GT release of new agent images, the first GT release that carries the workbench code), agents (the agent home, the Claude folder, the workbench agent, the setup types offered per agent kind, the Codex hooks, Bedrock) and logs (Beacon log files). {{gtMethod:GtLWorkbenchSettings class>>#all}} lists every setting once, each a {{gtClass:GtLWorkbenchSetting}} that declares its key, group, label, type and default; my Settings view lists them by group.
 
 I hold only the values set, in one dictionary keyed by setting ({{gtMethod:GtLWorkbenchSettings>>#at:}}, {{gtMethod:GtLWorkbenchSettings>>#at:put:}}); a setting without a value has its declaration's default. Code reads a setting through a one-line getter, such as {{gtMethod:GtLWorkbenchSettings>>#channelTimeout}}. A change by the user is an operation of the workbench ({{gtMethod:GtLWorkbench>>#change:to:}}); the settings the workbench sets itself (the one-shot quit override, the Bedrock settings, the workbench MCP tools' port) are written by {{gtMethod:GtLWorkbench>>#writeSettings:}}, which changes me only once the file is written.
 
@@ -223,6 +223,15 @@ GtLWorkbenchSettings class >> all [
 			label: 'First GT release with the workbench'
 			type: GtLTextSettingType new
 			description: 'The tag of the first GT release whose image carries the workbench code, such as v1.2.0. It tells whether a release carries workbench code of its own, for the agent image code of a new work session: by default an agent image takes the workbench image''s code only when its own is older or missing, so a release with newer workbench code keeps its own. Empty: the workbench image knows that a release has no workbench code only when the release is not newer than the workbench image''s own GT and that GT does not ship the workbench.'.
+		GtLWorkbenchSetting
+			key: #releaseOfNewImages
+			group: #images
+			label: 'GT release of new agent images'
+			type: GtLReleaseChoiceSettingType new
+			default: [ GtLReleaseChoice latest ]
+			description: 'The GT release a new agent image downloads while its request follows this setting, as the built-in profiles do. latest: the latest release on GitHub, looked up in the background at most once an hour; while it is not known, this workbench image''s release, with a note. workbenchImage: the release this workbench image runs, or the one a development build came after. Or a release tag such as v1.2.0, not older than '
+					, GtLReleaseImageSource oldestSupportedTag
+					, '. The New session form and launchWorkSession''s releaseTag choose otherwise for one work session. Empty: latest.'.
 		GtLWorkbenchSetting
 			key: #writesBeaconLogs
 			group: #logs
@@ -570,6 +579,17 @@ GtLWorkbenchSettings >> probeTimeout [
 GtLWorkbenchSettings >> quitPolicyToggles [
 	^ {'Stop work sessions whenever the workbench image quits' -> #stopWorkSessionsOnQuit.
 		'Stop work sessions at the next quit only' -> #stopAllAtNextQuit}
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSettings >> releaseOfNewImages [
+	"Which GT release a new agent image downloads when its request follows the setting, as the built-in profiles do (GtLReleaseChoice). A value that would follow this very setting, which only a script can set, gives the default."
+
+	| aChoice |
+	aChoice := self at: #releaseOfNewImages.
+	^ aChoice followsTheSetting
+		ifTrue: [ (self class named: #releaseOfNewImages ifNone: [ nil ]) defaultIn: self ]
+		ifFalse: [ aChoice ]
 ]
 
 { #category : 'accessing' }

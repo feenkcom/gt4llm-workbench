@@ -19,6 +19,33 @@ Class {
 }
 
 { #category : 'examples' }
+GtLWorkbenchClaudeFolderExamples >> anEmptyLoginTokenIsNone [
+	"An empty CLAUDE_CODE_OAUTH_TOKEN in the workbench image's environment logs nothing in: None offers the login into the Claude folder, names no token and passes none."
+
+	<gtExample>
+	<return: #GtLAgentEnvironmentResolution>
+	<gtLRequirement: 'agent-workbench/request-6.8 an empty CLAUDE_CODE_OAUTH_TOKEN of the workbench image counts as not set: it is not passed and Log in is offered'>
+	| aWorkbench aRequest aSetup aName aResolution |
+	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
+	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
+	aSetup := aRequest claudeAgentKind setup.
+	aWorkbench system inheritedEnvironment at: aName put: ''.
+	self assert: (aSetup offersLoginIn: aWorkbench).
+	self
+		assert: ((aSetup notesIn: aWorkbench folder: nil)
+				noneSatisfy: [ :each | each includesSubstring: aName ]).
+	aResolution := GtLAgentEnvironmentResolution
+			spec: (GtLAgentEnvironmentResolutionExamples new
+					specWithNoneSetupAnd: GtLAgentEnvironmentVariables new)
+			inherited: {aName -> ''} asDictionary
+			agentHome: GtLAgentEnvironmentResolutionExamples new agentHome.
+	self assert: (aResolution entries noneSatisfy: [ :each | each name = aName ]).
+	^ aResolution
+]
+
+{ #category : 'examples' }
 GtLWorkbenchClaudeFolderExamples >> bedrockTakesNoValueFromTheClaudeFoldersSettings [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-14.3 Bedrock written for the session takes its values from the workbench''s Bedrock settings and the agent home''s AWS configuration, never from the user settings of the Claude folder; a region the Claude folder''s settings give still counts for the check that Claude Code has one'>
@@ -195,7 +222,7 @@ GtLWorkbenchClaudeFolderExamples >> defaultFormShowsOnlyTheClaudeFolder [
 { #category : 'examples' }
 GtLWorkbenchClaudeFolderExamples >> defaultRequestWritesNoClaudeSettingsAndRemovesNoVariable [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-14.1 agent-workbench/request-14.3 a new request of a workbench with the default offer runs Claude Code with None on Claude''s default folder: the workbench writes no Claude settings for the session (no env key, no Bedrock switch) and sets or removes no Claude, AWS or Anthropic variable, so the folders'' own settings decide; the one it inherits is the workbench image''s Claude login token; Bedrock''s keys are pinned by bedrockSessionWritesItsSettingsIntoTheAgentFolder'>
+	<gtLRequirement: 'agent-workbench/request-14.1 agent-workbench/request-14.3 a new request of a workbench with the default offer runs Claude Code with None on Claude''s default folder: the workbench writes no Claude settings for the session (no env key, no Bedrock switch) and sets or removes no Claude, AWS or Anthropic variable, so the folders'' own settings decide; the one it inherits is the workbench image''s Claude login token, when the image has it; Bedrock''s keys are pinned by bedrockSessionWritesItsSettingsIntoTheAgentFolder'>
 	| aWorkbench aRequest aKind theClaudeEntries |
 	aWorkbench := self defaultWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -205,6 +232,14 @@ GtLWorkbenchClaudeFolderExamples >> defaultRequestWritesNoClaudeSettingsAndRemov
 				noneSatisfy: [ :each | each keys first = 'env' ]).
 	self assert: aKind setup removedVariableNames isEmpty.
 	self assert: aKind setup literalEntries isEmpty.
+	theClaudeEntries := (aWorkbench agentEnvironmentEntriesFor: aRequest spec)
+			select: [ :each | 
+				#('CLAUDE_' 'AWS_' 'ANTHROPIC_')
+					anySatisfy: [ :aPrefix | each name beginsWith: aPrefix ] ].
+	self assert: theClaudeEntries isEmpty.
+	aWorkbench system inheritedEnvironment
+		at: GtLNoSettingsClaudeSetup loginTokenVariableName
+		put: 'example-login-4711'.
 	theClaudeEntries := (aWorkbench agentEnvironmentEntriesFor: aRequest spec)
 			select: [ :each | 
 				#('CLAUDE_' 'AWS_' 'ANTHROPIC_')
@@ -736,6 +771,35 @@ GtLWorkbenchClaudeFolderExamples >> switchingTheClaudeSettingsKeepsTheFolderTheC
 { #category : 'accessing' }
 GtLWorkbenchClaudeFolderExamples >> textOf: anId in: aScripter [
 	^ (aScripter element query // anId) anyOne text asString
+]
+
+{ #category : 'examples' }
+GtLWorkbenchClaudeFolderExamples >> theLoginTokenOfTheWorkbenchImageDecidesTheLogin [
+	"With the login token in the workbench image's environment, None says that it logs Claude Code in, by its name only, and offers no login into the Claude folder: the form hides Log in, the folder's note asks for none and the workbench agent says why."
+
+	<gtExample>
+	<return: #GtLWorkSessionRequest>
+	<gtLRequirement: 'agent-workbench/request-6.8 while the workbench image''s CLAUDE_CODE_OAUTH_TOKEN logs Claude Code in, None names it, never its value, and offers no Claude login'>
+	| aWorkbench aRequest aSetup aName theNotes |
+	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
+	self assert: (aRequest useClaudeSetupChoice: #none) lastRefusal isNil.
+	aSetup := aRequest claudeAgentKind setup.
+	self assert: (aSetup offersLoginIn: aWorkbench).
+	self
+		assert: ((aSetup notesIn: aWorkbench folder: nil)
+				noneSatisfy: [ :each | each includesSubstring: aName ]).
+	aWorkbench system inheritedEnvironment at: aName put: 'example-login-4711'.
+	self assert: (aSetup offersLoginIn: aWorkbench) not.
+	self assert: aSetup offersLogin.
+	theNotes := aSetup notesIn: aWorkbench folder: nil.
+	self assert: theNotes size equals: 1.
+	self
+		assert: (theNotes first
+				beginsWith: aName , ' of the workbench image''s environment logs Claude Code in').
+	self assert: (theNotes first includesSubstring: 'example-login-4711') not.
+	^ aRequest
 ]
 
 { #category : 'examples' }

@@ -127,6 +127,7 @@ operations on images").
 | Work session button | `GtLWorldMarking` | The button at the right end of an agent image's world toolbar: the work session's title in its marker colour, opening what the image knows of it | a world action of `GtWorldElement` |
 | Probe and monitor | `GtLWorkSessionProbe`, `GtLWorkbenchMonitor` | One immutable probe of a work session; the only background worker, which probes | views and gates read the latest probe |
 | Image source | `GtLImageSource` | Where an agent image comes from; adds its provisioning to Create as typed actions | release, local build, copy, existing installation |
+| Release choice | `GtLReleaseChoice` | Which GT release a release source downloads; resolved to a tag in the spec of Create | its kinds, each a class (`GtLReleaseChoice class>>#kinds`): the latest, the workbench image's, a fixed tag, the workbench setting's |
 | Agent kind and run mode | `GtLAgentKind`, `GtLAgentRunMode` | Which agent runs (`GtLClaudeCodeAgentKind`, `GtLCodexAgentKind`) and where (Terminal, ACP, detached) | settings per kind (`GtLAgentSettings`) and setup types (`GtLClaudeSetup`, `GtLCodexSetup`) |
 | Conversation, run, turn | `GtLAgentConversation`, `GtLAgentRun`, `GtLSessionChatTurn` | One agent conversation; one launch for it; one turn of its chat, gt4llm's, which every view reads with the run (`GtLWorkSessionChatRun`, DEC-95) | read from the transcript through gt4llm's session layer |
 | Activity | `GtLAgentActivity` | The facts of a conversation's records: title, tokens, context size, running tool, first prompt, counts; no turn | built by `GtLAgentActivityBuilder` from the transcript's batches |
@@ -186,8 +187,9 @@ agent image (the workbench image's code or its own)                       agent 
   only through hook records in `registry/` (DEC-06) and its transcript (DEC-05).
 - An agent image loads the agent-image packages (Host, Operations, the agent-image package, and Operations-Beacon when
   it has Beacon) and the client packages its spec names, never `Gt4Llm-Workbench` (DEC-11, DEC-69). It may be an older
-  GT release (from v1.1.721). A new one is by default the latest release the workbench knows
-  (`GtLWorkbenchSystem>>#latestGtRelease`, DEC-96).
+  GT release (from v1.1.721, `GtLReleaseImageSource class>>#oldestSupportedTag`). Which release a new one downloads is
+  a rule of its image source (`GtLReleaseChoice`): the latest release, the workbench image's or a fixed tag; the
+  built-in profiles follow the setting GT release of new agent images, by default the latest (DEC-96).
 - Several workbenches can live in one image; the image's own is made by its enablement and reached through
   `GtLWorkbenchActivation workbench`; a script builds another with `GtLWorkbench root:system:` (page "Agent Workbench:
   scripting").
@@ -460,7 +462,7 @@ prove each point; the page "Agent Workbench: enabling, UI, extensions and testin
 
 | What | How |
 |---|---|
-| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>`; a `GtLLatestReleaseProfile` follows the latest GT release, a `GtLWorkbenchProfile` keeps the tag it names |
+| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>`; a release source names a release choice (`GtLReleaseImageSource choice:`): the workbench setting's, as the built-in profiles do (`followingTheSetting`), the latest, the workbench image's or a fixed tag (`tag:`) |
 | Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>` |
 | Operation kinds | Class-side methods of `GtLOperationKind` with `<gtLWorkbenchOperationKind: n>`, naming a `GtLWorkSessionPlanner` subclass (`GtLExampleEvaluationPlanner`), with a label, a description of two or three sentences and a menu group (`menuGroup:`; the group decides the menu), and `beHeaderAction` for a button in the work session header |
 | Image sources | Subclass `GtLImageSource` (or `GtLBlockImageSource`) and add the provisioning as typed actions (`addProvisioningActionsTo:from:planner:`); `GtLPreCopyHook` for a copy |
@@ -532,8 +534,19 @@ MCP servers come with `session/new`, and Codex's own are turned off through `COD
 (`GtLProcessService>>#imageProcessesNaming:`); spawned processes are reparented to launchd; pids are reused.
 
 **Linux** (on fakes only): a process's start time is field 22 of `/proc/<pid>/stat`; `bsdtar` unpacks and
-`cp --reflink=auto` copies; there is no default terminal, so a profile names one; systemd may kill a user session's
-processes (`KillUserProcesses`).
+`cp --reflink=auto` copies; the default terminal is the one `TERMINAL` names, else the first installed one of
+`GtLLinuxTerminalApplication class>>#knownPrograms` (the desktop's choice first: xdg-terminal-exec, Debian's
+x-terminal-emulator), each with its own arguments for the title and the command, its output in `logs/terminal.log`;
+a sandbox in a user namespace (bubblewrap) shows root's folders with the overflow uid, which the private folder trusts
+only for the system's temporary folder and the folders above it (`DiskStore>>#gtlFoldersThatMayBelongToRoot`);
+systemd may kill a user session's processes (`KillUserProcesses`).
+
+**Programs** (macOS and Linux): one rule of the host finds the programs the workbench and the agent images run by
+name (`GtLHost>>#programNamed:usually:`, `GtLProgramSearch`): the usual place while it is an executable file, else an
+executable file in a folder of the image's `PATH`, then of the login shell's `PATH`, else the usual place. /bin/sh,
+/usr/bin/env, lsof, ditto and osascript keep fixed paths; claude and codex are found by the launch wrapper's shell. The
+login shell prints its `PATH` after a marker, so what a login profile prints is never taken for a program; it runs
+through the host (the gate, the fakes), once per image start, and again five minutes after a read that failed.
 
 **Windows:** the host refuses every intent it has not built (DEC-73); its absolute paths start with a drive or a
 network share (rule 39).
@@ -541,6 +554,14 @@ network share (rule 39).
 ## 7. Open points and known limits
 
 - **Host.** Linux is checked on fakes only; Windows refuses. `curl` and `git` are POSIX commands, not host intents.
+  The arguments of ptyxis and konsole for a title are not passed (not confirmed), and a `TERMINAL` with arguments is
+  refused rather than split. On a Linux without /bin/ps (NixOS), the first `ps` asked from the UI process reads the
+  login shell's `PATH` in that process: up to 10 seconds, once per image start, and again every five minutes while
+  the read fails. The look-up of the latest release with wget, on a Linux without curl, reads wget's Location header;
+  it was checked on fakes, not against a real wget.
+- **Claude login token:** while the workbench image's `CLAUDE_CODE_OAUTH_TOKEN` is set and not empty, None takes it for
+  the login; a provider the agent folder's settings choose (Bedrock, Vertex, a gateway) is left to Claude Code's own
+  precedence.
 - **Downloads through Zn** (DEC-85) wait for one check on Linux: whether the Linux VM's SSL plugin finds the system's
   certificates. A Zn download also needs the line length raised, certificate verification on, a short body counted as
   a failure, the client closed in an `ensure:`, and the total time kept by the step. Refresh is still refused at

@@ -105,7 +105,7 @@ GtLWorkbenchRegistryExamples >> aClientProfileLoadedAfterTheWorkbenchExistsIsOff
 	^ self
 		name: ''Client: image with a daemon''
 		description: ''A client profile loaded late''
-		template: (self imageTemplateFrom: (GtLReleaseImageSource tag: self defaultReleaseTag))'
+		template: (self imageTemplateFrom: GtLReleaseImageSource followingTheSetting)'
 		classified: 'examples - client profile'.
 	aProfile := aWorkbench profileNamed: 'Client: image with a daemon'.
 	self assert: aWorkbench profiles size equals: theCount + 1.

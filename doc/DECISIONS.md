@@ -104,7 +104,8 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 | [DEC-93](#dec-93-the-pages-in-fine-grained-snippets-each-section-under-its-heading) | The pages in fine-grained snippets, each section under its heading |
 | [DEC-94](#dec-94-one-chat-in-gt4llm-agentsessions-ui-the-live-part-in-the-workbench) | One chat in Gt4Llm-AgentSessions-UI; the live part in the workbench |
 | [DEC-95](#dec-95-one-model-of-turns-the-chat-with-its-run-the-activity-keeps-facts) | One model of turns: the chat with its run; the activity keeps facts |
-| [DEC-96](#dec-96-new-sessions-offer-the-latest-gt-release) | New sessions offer the latest GT release |
+| [DEC-96](#dec-96-the-gt-release-of-a-new-agent-image-is-a-rule-the-latest-this-images-or-a-tag) | The GT release of a new agent image is a rule: the latest, this image's or a tag |
+| [DEC-97](#dec-97-one-rule-of-the-host-finds-the-programs-it-runs) | One rule of the host finds the programs it runs |
 
 ---
 
@@ -873,7 +874,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   change of `claudeFolder` reaches the next new request; a typed `~/.claude` does not override a `CLAUDE_CONFIG_DIR` a
   profile sets, and the note under the editor says so; a relative folder is a problem of `validate`.
 - **In the code:** `GtLClaudeSetup`, `GtLClaudeFolder class>>#storedPathOf:home:`,
-  `GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:`, `GtLClaudeSetup>>#claudeFolderNotesForHome:`,
+  `GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:`, `GtLClaudeSetup>>#claudeFolderNotesForHome:in:`,
   `GtLWorkSessionRequest>>#claudeLogin`, `GtLClaudeLogin`, `GtLWorkbenchAgent>>#claudeLogin`,
   `GtLWorkbench>>#gtLogInWorkbenchAgentActionFor:`, `GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:`,
   `GtLWorkSessionRequest>>#useClaudeSetup:`, `GtLBedrockClaudeSetup>>#completeIn:`,
@@ -1917,20 +1918,68 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLWorkSessionChatExamples>>#aFirstTurnAfterClearTheNextPromptEndedIsAnsweredEverywhere`,
   `GtLTranscriptExamples>>#theActivityKeepsNoContentOfTheRecords`.
 
-### DEC-96 New sessions offer the latest GT release
+### DEC-96 The GT release of a new agent image is a rule: the latest, this image's or a tag
 
-- **Decision:** the built-in release profiles name the latest GT release. `GtLLatestGtRelease` looks it up on GitHub
-  with curl through the host, in the background, when a New session form is shown and the last look-up is over an hour
-  old (five minutes after a failure). Until one succeeds, the workbench image's own release is offered; no release is
-  written in the code. A disabled or read-only workbench and an agent image look nothing up. An open form and a kept
-  draft follow a new release unless the user chose the image source; a click on the highlighted profile gives the
-  profile's image source back. A request handed to Create never changes.
-- **Reason:** a tag in the code grows old unnoticed; a form must never wait for the network, nor undo what the user
-  typed.
-- **Consequences:** two sessions made from one profile may run different releases; each spec records its own tag. The
-  MCP tool `launchWorkSession` starts no look-up itself: without a release of its own it uses the latest release
-  already found, or the workbench image's own release if none was. The check on the oldest supported release names that
-  release itself.
-- **In the code:** `GtLLatestGtRelease`, `GtLLatestReleaseProfile`, `GtLWorkSessionRequest>>#bringUpToDate`,
-  `GtLWorkbench>>#refreshLatestGtRelease`, `GtLWorkbenchLiveExamples class>>#oldestSupportedRelease`;
-  `GtLLatestGtReleaseExamples`, `GtLLatestReleaseProfileExamples`, `GtLNewSessionReleaseExamples`.
+- **Decision:** a release image source holds a release choice (`GtLReleaseChoice`): the latest GT release, this
+  workbench image's release, a fixed tag, or the workbench setting GT release of new agent images
+  (`GtLWorkbenchSettings>>#releaseOfNewImages`, default latest). The built-in profiles follow the setting and name no
+  tag. The choice is resolved to a tag only in the spec of Create (`GtLWorkSessionRequest>>#spec`), which records the
+  tag, the rule that gave it (`follows`: latest, workbenchImage or tag) and where the tag was known from (`knownFrom`,
+  `GtLReleaseImageSource>>#origin`: github, workbenchImage, setting, typed in the form, accepted when the form's
+  Fixed tag kept the tag it showed, named by the profile, a script or launchWorkSession, or spec for a spec that
+  recorded none). Each kind of rule is a class of its own with its key, labels and rule
+  (`GtLReleaseChoice class>>#kinds`); the form asks them. The setting never follows itself: empty is latest.
+  `GtLLatestGtRelease` looks the latest release up on GitHub through the host's files service, with curl or, on a
+  Linux without it, wget, as the downloads do, in the background, when a New session form is shown and when
+  `launchWorkSession` or `listProfiles` runs, at most once an hour (five minutes after a failure); none of them waits
+  for it. While it is not known, latest takes this workbench image's release, with a note that says why (being looked
+  up, the failure, or not looked up yet), so Create works offline; the source's label names it as this image's
+  release. This image's release is the one of its GT
+  (`GtLWorkbenchImageGtBase`): a development build gives the release it was built after and says so, a GT that knows
+  no release (0.0.0) gives none. A tag older than the oldest supported release
+  (`GtLReleaseImageSource class>>#oldestSupportedTag`) or not of the shape v1.2.3 is a problem of the request and is
+  refused by the setting. A disabled or read-only workbench and an agent image look nothing up.
+- **Reason:** a tag in the code grows old unnoticed, and a tag copied into a profile or a kept draft grows old the same
+  way; a rule that is resolved at Create never does. Some users want the newest fixes, others an agent image that runs
+  the GT of the workbench image, offline and from the cache: both are one choice, for all new images or for one. A form
+  must never wait for the network, nor undo what the user typed.
+- **Consequences:** profiles never change when a release is found, so a form, a request or a client holding a profile
+  holds the one offered. Two sessions made from one profile may run different releases; each spec records its own tag
+  and why. With latest, each new release is a new download into the release cache, and earlier zips stay there. A
+  spec without `follows` names a fixed tag, and a release source that names no rule follows the setting. The New
+  session form lists a rule other than the profile's as a change since the profile; choosing the profile again starts
+  from it afresh. A script gets the release known when it creates: the look-up never waits. A request handed to
+  Create stays created in its form until the user edits it, also when a look-up ends.
+- **In the code:** `GtLReleaseChoice`, `GtLReleaseChoice>>#resolveIn:do:`, `GtLReleaseImageSource>>#resolveIn:`,
+  `GtLReleaseChoiceSettingType`, `GtLLatestGtRelease`, `GtLWorkbench>>#refreshLatestGtRelease`,
+  `GtLImageFieldElement>>#chooseRelease:`, `GtLLinuxFiles>>#wgetWhereCurlIsMissingFor:`; `GtLReleaseChoiceExamples`,
+  `GtLNewSessionReleaseExamples`, `GtLLatestGtReleaseExamples`.
+- **Status:** in force for every release source: the profiles, a kept draft, `launchWorkSession`, `listProfiles` and
+  the setting name the rule; only the spec of Create names a tag.
+
+### DEC-97 One rule of the host finds the programs it runs
+
+- **Decision:** the programs the workbench and the agent images run by name (ps, git, kill, du, cp, df, ln, chmod,
+  curl, wget, bsdtar, unzip, the Linux terminals) are found by `GtLHost>>#programNamed:usually:` (`GtLProgramSearch`):
+  the usual place the caller names while it is an executable file, else the first executable file of that name in a
+  folder of the image's `PATH`, then of the login shell's `PATH`, else the usual place. /bin/sh, /usr/bin/env and the
+  macOS-only lsof, ditto and osascript keep fixed paths; claude and codex are found by the launch wrapper's shell. The
+  login shell is run only when a program is neither at its usual place nor in a folder of the image's `PATH`, by one
+  caller at a time, through the host's processes service, once per image start; a read that failed (no `PATH`
+  printed, or none within 10 seconds) is tried again after five minutes
+  (`GtLProgramSearch>>#timeToRetryAfterAFailure`). The shell prints its `PATH` after a marker, and only that line is
+  read. csh and tcsh run without `-l`. A read-only host runs no shell.
+- **Reason:** a fixed path fails on systems that keep programs elsewhere (NixOS and its sandboxes), and a `which` in a
+  login shell takes whatever the profile prints, an alias or a shell function for a program. One rule in the host is
+  traced, faked in examples and gated like every other command.
+- **Consequences:** on macOS and the usual Linux distributions the programs run from their usual places, with
+  the flags their commands pass, whatever the image's `PATH` puts first (GNU coreutils of Homebrew, a Nix profile, a
+  conda environment). NixOS, which has no /bin/cp or /usr/bin/du, finds them through the `PATH`. A desktop that starts
+  the image with a short `PATH` finds a program the login shell knows. Examples on fake hosts find programs at their
+  usual places unless they give a `PATH` or a login shell with its output; no example runs the login shell of the
+  machine.
+- **In the code:** `GtLProgramSearch`, `GtLHost>>#programNamed:usually:`, `GtLHost>>#hasProgram:`,
+  `GtLFakeHost>>#imagePath:`, `GtLFakeHost>>#loginShell:`; `GtLHostExamples>>#aLoginProfileThatPrintsIsNoProgram`,
+  `GtLHostExamples>>#aProgramIsFoundOnThePathElseAtItsUsualPlace`,
+  `GtLHostExamples>>#aMacWithOtherToolsFirstOnThePathRunsItsOwn`,
+  `GtLHostExamples>>#aFailedLoginShellReadIsTriedAgainLater`.

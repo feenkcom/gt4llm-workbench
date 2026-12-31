@@ -200,7 +200,8 @@ GtLClaudeFieldElement >> refreshFields [
 	self refreshSessionSettingsFor: aKind.
 	self showClaudeFolderOf: aSetup.
 	self refreshFolderInUseFor: aKind.
-	loginButton visibility: (self visibleIf: aSetup offersLogin).
+	loginButton
+		visibility: (self visibleIf: (aSetup offersLoginIn: request workbench)).
 	self refreshSetupElementFor: aSetup.
 	self refreshModelChoicesFor: aSetup.
 	self select: (aSettings model ifNil: [ #default ]) in: modelChoices.

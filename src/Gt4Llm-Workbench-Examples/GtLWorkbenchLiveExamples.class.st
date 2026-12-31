@@ -7,14 +7,15 @@ My examples are marked `<noTest>` and never run on CI or in an example run; a de
 
 For trying more by hand I give a real Claude launch ({{gtMethod:GtLWorkbenchLiveExamples>>#createClaudeSessionIn:}}), a worker ({{gtMethod:GtLWorkbenchLiveExamples>>#createWorkerIn:}}) and calls of the workbench MCP tools over JSON-RPC ({{gtMethod:GtLWorkbenchLiveExamples>>#startWorkbenchMcpToolsServerFor:}}, {{gtMethod:GtLWorkbenchLiveExamples>>#callTool:arguments:}}); each operation runs in a background process and answers at once.
 
-My class side holds the settings of all live check classes: {{gtMethod:GtLWorkbenchLiveExamples class>>#root}}, the folder under which they make their roots (by default gtl-live in the temporary folder; set it with root:), and {{gtMethod:GtLWorkbenchLiveExamples class>>#claudeExecutable}}, the claude they start. The checks that start a GT release image run on the oldest one supported ({{gtMethod:GtLWorkbenchLiveExamples class>>#oldestSupportedRelease}}), which is named only there. No live check names a developer's folder ({{gtMethod:GtLWorkbenchExamples>>#liveChecksPutTheirRootsUnderOneFolderADeveloperSets}}).
+My class side holds the settings of all live check classes: {{gtMethod:GtLWorkbenchLiveExamples class>>#root}}, the folder under which they make their roots (by default gtl-live in the temporary folder; set it with root:), and {{gtMethod:GtLWorkbenchLiveExamples class>>#claudeExecutable}}, the claude they start. The checks that start a GT release image run on the release of {{gtMethod:GtLWorkbenchLiveExamples class>>#release}}: by default the release of this image, the one the work runs in; a developer chooses the one the task needs, such as the latest, which the checks look up first ({{gtMethod:GtLWorkbenchLiveExamples class>>#lookUpTheLatestReleaseIn:}}). No live check names a tag ({{gtMethod:GtLWorkbenchExamples>>#liveChecksRunOnTheReleaseADeveloperChooses}}) or a developer's folder ({{gtMethod:GtLWorkbenchExamples>>#liveChecksPutTheirRootsUnderOneFolderADeveloperSets}}).
 "
 Class {
 	#name : 'GtLWorkbenchLiveExamples',
 	#superclass : 'Object',
 	#classInstVars : [
 		'root',
-		'claudeExecutable'
+		'claudeExecutable',
+		'release'
 	],
 	#category : 'Gt4Llm-Workbench-Examples-Model',
 	#package : 'Gt4Llm-Workbench-Examples',
@@ -35,26 +36,40 @@ GtLWorkbenchLiveExamples class >> claudeExecutable: aPathStringOrNil [
 ]
 
 { #category : 'settings' }
-GtLWorkbenchLiveExamples class >> oldestSupportedRelease [
-	"The oldest GT release an agent image may run (doc/HOW-TO-WORK.md, Older agent images). The live checks that start a release image run on it, not on the latest one the workbench offers."
+GtLWorkbenchLiveExamples class >> lookUpTheLatestReleaseIn: aWorkbench [
+	"When the live checks run on the latest GT release, looks it up in aWorkbench and waits for the answer, up to a minute: a new workbench system knows no latest tag, and the choice would take this image's release. A look-up that finds none fails the check."
 
-	^ 'v1.1.721'
+	| aLatest aDeadline |
+	(self release effectiveIn: aWorkbench) isLatest ifFalse: [ ^ aWorkbench ].
+	aLatest := aWorkbench system latestGtRelease.
+	aLatest refreshIfDue.
+	aDeadline := DateAndTime now + 1 minute.
+	[ aLatest isRefreshing and: [ DateAndTime now < aDeadline ] ]
+		whileTrue: [ (Delay forMilliseconds: 200) wait ].
+	aLatest tag
+		ifNil: [ self
+				error: 'the live checks run on the latest GT release, but its look-up found none: '
+						, (aLatest failure ifNil: [ 'it did not end within a minute' ]) ].
+	^ aWorkbench
 ]
 
 { #category : 'settings' }
-GtLWorkbenchLiveExamples class >> oldestSupportedReleaseSource [
-	^ GtLReleaseImageSource tag: self oldestSupportedRelease
+GtLWorkbenchLiveExamples class >> release [
+	"The GT release of the live checks that start a release image, a GtLReleaseChoice. By default the release of this image, the one the work runs in (in a development build, the release it was built after, whose code may differ). A developer chooses another for the task with release:, for example GtLReleaseChoice latest when the change is about what new agent images get; the checks then look the latest release up first (lookUpTheLatestReleaseIn:)."
+
+	^ release ifNil: [ GtLReleaseChoice workbenchImage ]
 ]
 
 { #category : 'settings' }
-GtLWorkbenchLiveExamples class >> oldestSupportedWorkerProfile [
-	"As the built-in worker profile, on the oldest supported release."
+GtLWorkbenchLiveExamples class >> release: aReleaseChoiceOrNil [
+	release := aReleaseChoiceOrNil
+]
 
-	^ GtLWorkbenchProfile
-		name: 'Live: worker image on the oldest supported release'
-		description: 'A worker image of the live checks'
-		template: (GtLWorkbenchProfile
-				workerTemplateFrom: self oldestSupportedReleaseSource)
+{ #category : 'settings' }
+GtLWorkbenchLiveExamples class >> releaseSource [
+	"The image source of the live checks: their release, resolved to a tag at Create."
+
+	^ GtLReleaseImageSource choice: self release
 ]
 
 { #category : 'settings' }
@@ -67,6 +82,16 @@ GtLWorkbenchLiveExamples class >> root [
 { #category : 'settings' }
 GtLWorkbenchLiveExamples class >> root: aDirectoryOrNil [
 	root := aDirectoryOrNil ifNotNil: [ :aDirectory | aDirectory asFileReference ]
+]
+
+{ #category : 'settings' }
+GtLWorkbenchLiveExamples class >> workerProfile [
+	"As the built-in worker profile, on the release of the live checks."
+
+	^ GtLWorkbenchProfile
+		name: 'Live: worker image'
+		description: 'A worker image of the live checks, on their release'
+		template: (GtLWorkbenchProfile workerTemplateFrom: self releaseSource)
 ]
 
 { #category : 'fixtures' }
@@ -94,8 +119,9 @@ GtLWorkbenchLiveExamples >> callTool: aName arguments: aDictionary [
 
 { #category : 'work sessions' }
 GtLWorkbenchLiveExamples >> createClaudeSessionIn: aWorkbench [
-	"Answers at once: the operation runs in a background process. One real Claude launch."
+	"One real Claude launch. Answers once the operation is created, which then runs in a background process; on the latest release it first waits for the look-up of the latest tag, up to a minute."
 
+	self class lookUpTheLatestReleaseIn: aWorkbench.
 	^ aWorkbench
 		create: ((GtLWorkSessionRequest
 				workbench: aWorkbench
@@ -107,12 +133,11 @@ GtLWorkbenchLiveExamples >> createClaudeSessionIn: aWorkbench [
 
 { #category : 'work sessions' }
 GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
-	"Answers at once: the operation runs in a background process."
+	"Answers once the operation is created, which then runs in a background process; on the latest release it first waits for the look-up of the latest tag, up to a minute."
 
+	self class lookUpTheLatestReleaseIn: aWorkbench.
 	^ aWorkbench
-		create: ((GtLWorkSessionRequest
-				workbench: aWorkbench
-				profile: self class oldestSupportedWorkerProfile)
+		create: ((GtLWorkSessionRequest workbench: aWorkbench profile: self class workerProfile)
 				title: 'Live worker';
 				yourself)
 ]
@@ -121,7 +146,7 @@ GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
 GtLWorkbenchLiveExamples >> liveClaudeProfile [
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeInTerminal template snapshot.
-	aSpec image source: self class oldestSupportedReleaseSource.
+	aSpec image source: self class releaseSource.
 	aSpec agent environment: self bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	aSpec agentKind executable: self class claudeExecutable.

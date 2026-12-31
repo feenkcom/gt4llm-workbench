@@ -195,7 +195,7 @@ GtLWorkbenchSetupTypesExamples >> settingsScripterOn: aWorkbench [
 	aScripter := GtLWorkbenchScripterExamples new
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench
-			extent: 1600 @ 3200.
+			extent: 1600 @ 4200.
 	GtLWorkbenchScripterExamples new openTab: 'Settings' ofTheLastPageIn: aScripter.
 	^ aScripter
 ]

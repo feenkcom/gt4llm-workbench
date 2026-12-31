@@ -63,7 +63,7 @@ GtLPosixProcesses >> basicRunCapturing: aCommand timeout: aDuration [
 GtLPosixProcesses >> basicSignal: aSignalName pid: aPid [
 	self
 		basicRun: (GtLCommand
-				executable: '/bin/kill'
+				executable: (self host programNamed: 'kill' usually: '/bin/kill')
 				arguments: {'-' , aSignalName.
 						aPid printString})
 ]
@@ -341,7 +341,7 @@ GtLPosixProcesses >> processListing [
 
 { #category : 'accessing' }
 GtLPosixProcesses >> psExecutable [
-	^ GtLProcessService executableNamed: 'ps' usually: '/bin/ps'
+	^ self host programNamed: 'ps' usually: '/bin/ps'
 ]
 
 { #category : 'running' }

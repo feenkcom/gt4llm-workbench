@@ -1,7 +1,7 @@
 "
 I am the operating system the image runs on, seen as a set of services: the workbench's OS layer.
 
-Code that starts processes, runs commands or changes files asks me for an intent (start a detached process, unpack an archive, replace a file) and never builds a native command itself, so the same code runs on every system, a plan can show a step before it runs, and an example puts a fake system in my place. My services render the intents for my system: {{gtMethod:GtLHost>>#processes}}, {{gtMethod:GtLHost>>#files}}, {{gtMethod:GtLHost>>#shell}}, {{gtMethod:GtLHost>>#layout}}, {{gtMethod:GtLHost>>#account}} and {{gtMethod:GtLHost>>#ports}}; simple file changes I make myself ({{gtMethod:GtLHost>>#write:to:}}, {{gtMethod:GtLHost>>#rename:to:}}, {{gtMethod:GtLHost>>#deleteTree:}}).
+Code that starts processes, runs commands or changes files asks me for an intent (start a detached process, unpack an archive, replace a file) and never builds a native command itself, so the same code runs on every system, a plan can show a step before it runs, and an example puts a fake system in my place. My services render the intents for my system: {{gtMethod:GtLHost>>#processes}}, {{gtMethod:GtLHost>>#files}}, {{gtMethod:GtLHost>>#shell}}, {{gtMethod:GtLHost>>#layout}}, {{gtMethod:GtLHost>>#account}} and {{gtMethod:GtLHost>>#ports}}; simple file changes I make myself ({{gtMethod:GtLHost>>#write:to:}}, {{gtMethod:GtLHost>>#rename:to:}}, {{gtMethod:GtLHost>>#deleteTree:}}). Every program a command runs is found by my one rule, {{gtMethod:GtLHost>>#programNamed:usually:}} ({{gtClass:GtLProgramSearch}}).
 
 The rules a caller relies on:
 - every change goes through one gate, {{gtMethod:GtLHost>>#change:do:}}; my read-only copy ({{gtMethod:GtLHost>>#asReadOnly}}) refuses it with {{gtClass:GtLReadOnlyHostRefusal}}. {{gtClass:GtLAtomicFile}} and {{gtClass:GtLLockFile}} work below the gate, so code that uses them directly is not refused;
@@ -16,7 +16,8 @@ Class {
 	#instVars : [
 		'architecture',
 		'readOnly',
-		'services'
+		'services',
+		'programSearch'
 	],
 	#classVars : [
 		'Current',
@@ -204,8 +205,9 @@ GtLHost >> architecture: aString [
 
 { #category : 'read only' }
 GtLHost >> asReadOnly [
-	"A copy with services of its own (they hold it as their host) that reads as I read and refuses every change with GtLReadOnlyHostRefusal."
+	"A copy with services of its own (they hold it as their host) that reads as I read and refuses every change with GtLReadOnlyHostRefusal. It shares my program search, made before the copy."
 
+	self programSearch.
 	^ self copy beReadOnly
 ]
 
@@ -395,9 +397,25 @@ GtLHost >> hasCapability: aSymbol [
 
 { #category : 'testing' }
 GtLHost >> hasProgram: aPath [
-	"Whether my system has the program at aPath, so a service picks its fallback where a distribution does not install it."
+	"Whether my system has an executable file at the absolute aPath, so that a look-up takes it and a service picks its fallback where a distribution does not install it."
 
-	^ (FileSystem disk referenceTo: aPath) exists
+	| aFile |
+	(self isAbsolutePath: aPath) ifFalse: [ ^ false ].
+	aFile := FileSystem disk referenceTo: aPath.
+	^ aFile isFile and: [ aFile isExecutable ]
+]
+
+{ #category : 'programs' }
+GtLHost >> imagePath [
+	"The PATH of this image's process, in whose folders a program is looked for first."
+
+	^ Smalltalk os environment at: 'PATH' ifAbsent: [ nil ]
+]
+
+{ #category : 'initialization' }
+GtLHost >> initialize [
+	super initialize.
+	programSearch := GtLProgramSearch new
 ]
 
 { #category : 'paths' }
@@ -446,6 +464,13 @@ GtLHost >> kill: aProcess [
 { #category : 'services' }
 GtLHost >> layout [
 	^ self service: #layout ifAbsent: [ self newLayout ]
+]
+
+{ #category : 'programs' }
+GtLHost >> loginShellProgram [
+	"The account's login shell, in whose PATH a program is looked for when this image's has none; nil on a system without one."
+
+	^ nil
 ]
 
 { #category : 'paths' }
@@ -558,6 +583,23 @@ GtLHost >> processWithPid: anInteger startTime: aString [
 { #category : 'services' }
 GtLHost >> processes [
 	^ self service: #processes ifAbsent: [ self newProcesses ]
+]
+
+{ #category : 'programs' }
+GtLHost >> programNamed: aName usually: aPathOrNil [
+	"The one rule for finding a program the workbench and the agent images run by name (GtLProgramSearch>>#pathOf:usually:on:): aPathOrNil, its usual place, while it is an executable file; else an absolute path to an executable file named aName in a folder of this image's PATH, then of the login shell's; else aPathOrNil (nil where it has none)."
+
+	^ self programSearch
+		pathOf: aName
+		usually: aPathOrNil
+		on: self
+]
+
+{ #category : 'programs' }
+GtLHost >> programSearch [
+	"The program look-up and what it read, shared with my copies (asReadOnly): each reads through itself, so a read-only copy runs no shell."
+
+	^ programSearch ifNil: [ programSearch := GtLProgramSearch new ]
 ]
 
 { #category : 'locations' }

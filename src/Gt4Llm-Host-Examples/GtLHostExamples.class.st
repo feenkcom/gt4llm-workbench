@@ -163,6 +163,37 @@ GtLHostExamples >> aDetachedProcessStartsUnderDash [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aFailedLoginShellReadIsTriedAgainLater [
+	"A login shell that prints no PATH (its profile failed, or it did not end within 10 seconds) is not run again at once; after timeToRetryAfterAFailure (five minutes) the next look-up runs it again, here with a retry time of none."
+
+	<gtExample>
+	<return: #GtLProgramSearch>
+	<gtLRequirement: 'agent-workbench/request-9.7 a failed read of the login shell''s PATH is tried again after a while, not only at the next start of the image'>
+	| aProcesses aHost aSearch |
+	aProcesses := GtLFakeProcesses new.
+	aHost := GtLFakeHost on: GtLHost linux processes: aProcesses.
+	aHost loginShell: '/bin/zsh'.
+	aHost withoutProgram: '/bin/ps'.
+	aSearch := aHost programSearch.
+	self assert: aSearch timeToRetryAfterAFailure equals: 5 minutes.
+	self assert: (aHost programNamed: 'ps' usually: '/bin/ps') equals: '/bin/ps'.
+	self assert: (aHost programNamed: 'ps' usually: '/bin/ps') equals: '/bin/ps'.
+	self assert: aProcesses commands size equals: 1.
+	aSearch timeToRetryAfterAFailure: 0 seconds.
+	aProcesses
+		output: GtLProgramSearch pathMarker , '/opt/bin'
+		ofProgram: '/bin/zsh'.
+	self
+		assert: (aHost programNamed: 'ps' usually: '/bin/ps')
+		equals: '/opt/bin/ps'.
+	self
+		assert: (aHost programNamed: 'ps' usually: '/bin/ps')
+		equals: '/opt/bin/ps'.
+	self assert: aProcesses commands size equals: 2.
+	^ aSearch
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aFakeHostPlaysTheCloneOfEntriesIntoAFolder [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-14 the fake host plays the files service''s clone of entries into a folder as cp -R does: each entry is copied under its own name'>
@@ -263,11 +294,11 @@ GtLHostExamples >> aFileOpenedDuringASpawnDoesNotLeakIntoTheDetachedProcess [
 
 { #category : 'examples' }
 GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
-	"Each case is the owner of a folder, the uid of the unmapped accounts (nil outside a sandbox), the mode of its parent (nil for the root folder) and whether the folder is trusted by the account 1000."
+	"Each case is the owner of a folder, the uid of the unmapped accounts (nil outside a sandbox), whether root's folders may be there (the system's temporary folder and those above it) and whether the folder is trusted by the account 1000."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-27 in a user namespace that hides root (a Linux sandbox such as bubblewrap) a folder shown with the uid of the unmapped accounts holds secret values only when no other account may write to its parent, and outside of one that uid is another account'>
-	| aStore anUnmappedId theCases |
+	<gtLRequirement: 'agent-workbench/rule-27 in a user namespace that hides root (a Linux sandbox such as bubblewrap) a folder shown with the uid of the unmapped accounts holds secret values only where root''s folders are, the system''s temporary folder and those above it; a folder of another account, in /tmp or elsewhere, and that uid outside a sandbox, are other accounts'>
+	| aStore anUnmappedId theCases theFolders |
 	Smalltalk os isWindows ifTrue: [ ^ nil ].
 	aStore := FileSystem disk store.
 	self
@@ -280,45 +311,50 @@ GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
 			gtlUnmappedUserIdOf: '      1000       1000          1' , String lf
 			overflow: 65534.
 	self assert: anUnmappedId equals: 65534.
-	theCases := {{'/tmp, in the root folder'.
+	theFolders := aStore gtlFoldersThatMayBelongToRoot.
+	self assert: (theFolders includes: Path root).
+	self
+		assert: (theFolders
+				includes: (aStore gtlRealPathOf: FileLocator temp asFileReference path)).
+	theCases := {{'/tmp'.
 				65534.
 				anUnmappedId.
-				8r40755.
+				true.
 				true}.
 			{'the root folder'.
 				65534.
 				anUnmappedId.
-				nil.
+				true.
 				true}.
 			{'made by another account in /tmp'.
 				65534.
 				anUnmappedId.
-				8r41777.
+				false.
 				false}.
-			{'in a folder its group may write to'.
+			{'a home of another account'.
 				65534.
 				anUnmappedId.
-				8r40775.
+				false.
 				false}.
 			{'of another account that has a number'.
 				1001.
 				anUnmappedId.
-				8r40755.
+				true.
 				false}.
 			{'of nobody, outside a sandbox'.
 				65534.
 				nil.
-				8r40755.
+				true.
 				false}.
 			{'of this account in /tmp'.
 				1000.
 				anUnmappedId.
-				8r41777.
+				false.
 				true}.
 			{'of root in /tmp, outside a sandbox'.
 				0.
 				nil.
-				8r41777.
+				false.
 				true}}.
 	theCases
 		do: [ :each | 
@@ -328,9 +364,80 @@ GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
 								gtlIsOwner: each second
 								trustedBy: 1000
 								unmapped: each third
-								parentMode: each fourth)
+								mayBelongToRoot: each fourth)
 				equals: each first -> each fifth ].
 	^ theCases
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aLoginProfileThatPrintsIsNoProgram [
+	"The login profile prints a banner, a line of ssh-agent and a path of its own before the PATH, and a farewell after it: only the marked line is the PATH, so ps, which is not at its usual place, is in its first folder, and so is git, which is not at its usual place either. The shell runs once, through the host's gate, for every look-up of the image start. csh and tcsh are asked without -l, which they take only alone; a shell that prints no marked line gives no PATH."
+
+	<gtExample>
+	<return: #GtLProgramSearch>
+	<gtLRequirement: 'agent-workbench/request-9.7 the login shell''s PATH is read from the line it prints after a marker, so what a login profile prints before or after it is never taken for a program, an alias or a shell function neither; it is read once per image start, through the host'>
+	| aProcesses aHost theOutput |
+	aProcesses := GtLFakeProcesses new.
+	aHost := GtLFakeHost on: GtLHost linux processes: aProcesses.
+	aHost loginShell: '/bin/zsh'.
+	aHost withoutProgram: '/bin/ps'.
+	theOutput := String lf
+			join: {'Welcome back'.
+					'Agent pid 4711'.
+					'/home/me/bin/ps'.
+					GtLProgramSearch pathMarker , '/run/current-system/sw/bin:/usr/bin'.
+					'Bye'}.
+	aProcesses output: theOutput ofProgram: '/bin/zsh'.
+	self
+		assert: (aHost programNamed: 'ps' usually: '/bin/ps')
+		equals: '/run/current-system/sw/bin/ps'.
+	aHost withoutProgram: '/usr/bin/git'.
+	self
+		assert: (aHost programNamed: 'git' usually: '/usr/bin/git')
+		equals: '/run/current-system/sw/bin/git'.
+	self assert: aProcesses commands size equals: 1.
+	self
+		assert: aProcesses commands first arguments asArray
+		equals: {'-l'.
+				'-c'.
+				'echo "' , GtLProgramSearch pathMarker , '$PATH"'}.
+	self
+		assert: (aHost changes collect: [ :each | each at: 'intent' ]) asArray
+		equals: #('runCommand').
+	self
+		assert: (GtLProgramSearch commandToPrintThePathWith: '/bin/tcsh') arguments first
+		equals: '-c'.
+	self assert: (GtLProgramSearch pathInOutput: 'ps: aliased to ps -ef') isNil.
+	^ aHost programSearch
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aMacWithOtherToolsFirstOnThePathRunsItsOwn [
+	"An image started from a shell whose PATH puts GNU coreutils first still runs macOS's cp and du, whose BSD flags (cp -c, du -A) its commands pass; on a system without them (NixOS) the PATH finds them."
+
+	<gtExample>
+	<return: #GtLFakeHost>
+	<gtLRequirement: 'agent-workbench/request-9.7 a program at its usual place runs there, whatever the image''s PATH puts first, so the flags the commands pass stay right'>
+	| aHost aFolder theCommands aNix |
+	aHost := self fakeMacHost.
+	aHost imagePath: '/opt/homebrew/opt/coreutils/libexec/gnubin:/usr/bin:/bin'.
+	aFolder := FileSystem memory / 'a'.
+	theCommands := {aHost files
+				cloneCommandOfEntries: {aFolder}
+				into: FileSystem memory / 'b'.
+			aHost files apparentSizeCommandOf: aFolder}.
+	self
+		assert: (theCommands collect: [ :each | each executable ])
+		equals: #('/bin/cp' '/usr/bin/du').
+	aNix := GtLFakeHost on: GtLHost linux.
+	aNix imagePath: '/run/current-system/sw/bin'.
+	#('/bin/cp' '/usr/bin/du' '/bin/du' '/usr/bin/cp')
+		do: [ :each | aNix withoutProgram: each ].
+	self
+		assert: (aNix programNamed: 'du' usually: '/usr/bin/du')
+		equals: '/run/current-system/sw/bin/du'.
+	self assert: aHost processes commands isEmpty.
+	^ aHost
 ]
 
 { #category : 'examples' }
@@ -399,19 +506,62 @@ GtLHostExamples >> aProcessInAFolderWhoseNameIsNotAsciiReadsAsItIs [
 ]
 
 { #category : 'examples' }
-GtLHostExamples >> aProgramIsFoundOnThePathElseAtItsUsualPlace [
+GtLHostExamples >> aProgramIsAnExecutableFile [
+	"A file that is not executable, a folder or a relative path is no program of the real host (on the real disk)."
+
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-10 a program that is not at its usual place on every system (ps, git) is found through the PATH, and one that is not found is asked for at its usual place (on the real host)'>
-	| aProcesses aMissing |
-	aProcesses := GtLHost current processes.
-	(aProcesses isKindOf: GtLPosixProcesses) ifFalse: [ ^ aProcesses ].
-	self assert: aProcesses psExecutable asFileReference exists.
-	self assert: aProcesses psExecutable asFileReference basename equals: 'ps'.
-	aMissing := 'gtl-no-such-program'.
+	<gtLRequirement: 'agent-workbench/request-9.7 a program is an executable file at an absolute path'>
+	| aHost aFolder aFile |
+	Smalltalk os isWindows ifTrue: [ ^ nil ].
+	aHost := GtLHost current.
+	aFolder := (FileLocator temp / ('gtl-program-' , UUID new asString36))
+			asFileReference ensureCreateDirectory.
+	[ aFile := aFolder / 'tool'.
+	aFile writeStreamDo: [ :aStream | aStream nextPutAll: 'exit 0' ].
+	aFile fileSystem store file: aFile path posixPermissions: 8r644.
+	self assert: (aHost hasProgram: aFile fullName) not.
+	aFile fileSystem store file: aFile path posixPermissions: 8r755.
+	self assert: (aHost hasProgram: aFile fullName).
+	self assert: (aHost hasProgram: aFolder fullName) not.
+	self assert: (aHost hasProgram: 'tool') not ]
+		ensure: [ aFolder ensureDeleteAll ].
+	^ aHost
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aProgramIsFoundOnThePathElseAtItsUsualPlace [
+	"On a fake Linux whose image PATH holds a relative entry, /opt/tools/bin and /usr/bin: the usual place wins while it is an executable file; else the first folder with the program; a program in no folder is asked for at its usual place (or none), and an absolute name is the answer while it is an executable file. A relative name with a folder is no program. No login shell is given, so none runs."
+
+	<gtExample>
+	<return: #GtLFakeHost>
+	<gtLRequirement: 'agent-workbench/request-9.7 a program is found by one rule of the host: its usual place while that is an executable file, else the first executable file of its name in a folder of the image''s PATH, then of the login shell''s, else its usual place'>
+	| aHost |
+	aHost := GtLFakeHost on: GtLHost linux.
+	aHost imagePath: 'bin:/opt/tools/bin:/usr/bin/'.
 	self
-		assert: (GtLProcessService executableNamed: aMissing usually: '/usr/bin/' , aMissing)
-		equals: '/usr/bin/' , aMissing.
-	^ aProcesses psExecutable
+		assert: (aHost programNamed: 'git' usually: '/usr/bin/git')
+		equals: '/usr/bin/git'.
+	aHost withoutProgram: '/usr/local/bin/git'.
+	self
+		assert: (aHost programNamed: 'git' usually: '/usr/local/bin/git')
+		equals: '/opt/tools/bin/git'.
+	aHost withoutProgram: '/opt/tools/bin/git'.
+	self
+		assert: (aHost programNamed: 'git' usually: '/usr/local/bin/git')
+		equals: '/usr/bin/git'.
+	aHost withoutProgram: '/usr/bin/git'.
+	self
+		assert: (aHost programNamed: 'git' usually: '/usr/local/bin/git')
+		equals: '/usr/local/bin/git'.
+	self assert: (aHost programNamed: 'git' usually: nil) isNil.
+	self assert: (aHost programNamed: '/opt/foot' usually: nil) equals: '/opt/foot'.
+	aHost withoutProgram: '/opt/foot'.
+	self assert: (aHost programNamed: '/opt/foot' usually: nil) isNil.
+	self assert: (aHost programNamed: 'tools/git' usually: nil) isNil.
+	self assert: aHost processes commands isEmpty.
+	self assert: aHost programSearch hasReadTheLoginShell.
+	self assert: aHost programSearch loginShell isNil.
+	^ aHost
 ]
 
 { #category : 'examples' }
@@ -495,6 +645,34 @@ GtLHostExamples >> aReadOnlyHostRefusesEveryChange [
 	self assert: ((aReadOnly readJson: aLocation) at: 'a') equals: 1.
 	self assert: self effectsWithoutTheGate isEmpty.
 	^ theRefused asSet asSortedCollection asArray
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> aReadOnlyHostRunsNoLoginShell [
+	"A read-only host may not run the login shell: its look-up takes the usual place and keeps nothing, not even the shell it may not run, so the writable host still reads the shell's PATH."
+
+	<gtExample>
+	<return: #GtLFakeHost>
+	<gtLRequirement: 'agent-workbench/request-9.7 a read-only host runs no login shell to find a program'>
+	| aProcesses aHost |
+	aProcesses := GtLFakeProcesses new.
+	aHost := GtLFakeHost on: GtLHost linux processes: aProcesses.
+	aHost loginShell: '/bin/bash'.
+	aHost withoutProgram: '/bin/ps'.
+	aProcesses
+		output: GtLProgramSearch pathMarker , '/run/current-system/sw/bin'
+		ofProgram: '/bin/bash'.
+	self
+		assert: (aHost asReadOnly programNamed: 'ps' usually: '/bin/ps')
+		equals: '/bin/ps'.
+	self assert: aProcesses commands isEmpty.
+	self assert: aHost programSearch hasReadTheLoginShell not.
+	self assert: aHost programSearch loginShell isNil.
+	self
+		assert: (aHost programNamed: 'ps' usually: '/bin/ps')
+		equals: '/run/current-system/sw/bin/ps'.
+	self assert: aProcesses commands size equals: 1.
+	^ aHost
 ]
 
 { #category : 'examples' }
@@ -736,6 +914,39 @@ GtLHostExamples >> changesOf: aHost [
 								includesAny: #(#change:do: #change:with:do:) ])
 						ifTrue: [ theChanges add: aReceiver -> aSelector ] ] ].
 	^ theChanges
+]
+
+{ #category : 'examples' }
+GtLHostExamples >> concurrentLookUpsReadTheLoginShellOnce [
+	"Three look-ups of a program that is not at its usual place start while the first one's login shell still runs: the others wait for it and take its PATH, so the shell runs once."
+
+	<gtExample>
+	<return: #OrderedCollection>
+	<gtLRequirement: 'agent-workbench/request-9.7 concurrent look-ups of programs read the login shell once'>
+	| aProcesses aHost aGate aDone theAnswers |
+	aProcesses := GtLFakeProcesses new.
+	aHost := GtLFakeHost on: GtLHost linux processes: aProcesses.
+	aHost loginShell: '/bin/sh'.
+	aHost withoutProgram: '/bin/ps'.
+	aProcesses
+		output: GtLProgramSearch pathMarker , '/opt/bin'
+		ofProgram: '/bin/sh'.
+	aGate := Semaphore new.
+	aProcesses outputGate: aGate.
+	aDone := Semaphore new.
+	theAnswers := OrderedCollection new.
+	3
+		timesRepeat: [ [ [ theAnswers add: (aHost programNamed: 'ps' usually: '/bin/ps') ]
+				on: Error
+				do: [ :anError | theAnswers add: anError messageText ].
+			aDone signal ] forkAt: Processor activePriority + 1 ].
+	aGate signal.
+	3 timesRepeat: [ aDone waitTimeoutMilliseconds: 2000 ].
+	self
+		assert: theAnswers asArray
+		equals: #('/opt/bin/ps' '/opt/bin/ps' '/opt/bin/ps').
+	self assert: aProcesses commands size equals: 1.
+	^ theAnswers
 ]
 
 { #category : 'examples' }
@@ -1248,8 +1459,8 @@ GtLHostExamples >> theBytesOfAFolderAreReadThroughTheSystemsTool [
 		writeStreamDo: [ :aStream | aStream nextPutAll: (String new: 5000 withAll: $a) ].
 	aFolder / 'b.txt' writeStreamDo: [ :aStream | aStream nextPutAll: 'b' ].
 	self
-		assert: (GtLHost current files apparentSizeCommandOf: aFolder) executable
-		equals: '/usr/bin/du'.
+		assert: ((GtLHost current files apparentSizeCommandOf: aFolder) executable
+				copyAfterLast: $/) = 'du'.
 	aBytes := GtLHost current bytesIn: aFolder.
 	self
 		assert: (aBytes between: 5001 and: 5001 + (3 * 1024))

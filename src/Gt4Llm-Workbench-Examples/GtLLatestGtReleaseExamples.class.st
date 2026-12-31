@@ -2,7 +2,7 @@
 I test how the workbench looks up the latest GT release ({{gtClass:GtLLatestGtRelease}}), without a network.
 
 - A look-up finds the tag the release page redirects to, keeps it for an hour, and refuses a redirect to anything but a release tag.
-- A failed look-up keeps the last tag; without one, the release of the workbench image is answered, and without that none. The next look-up waits five minutes.
+- A failed look-up keeps the last tag; without one there is none ({{gtMethod:GtLLatestGtReleaseExamples>>#withoutASuccessfulLookUpThereIsNoTag}}). The next look-up waits five minutes.
 - Requests never wait: several at once start one look-up, and its end is announced.
 - A look-up saved in a snapshot does not hold back the started image, and a host that runs no commands leaves a failure.
 
@@ -71,6 +71,28 @@ GtLLatestGtReleaseExamples >> aFailedLookUpKeepsTheLastTag [
 	aRelease system clock advance: 4 minutes.
 	aRelease refreshIfDue.
 	self assert: (self lookUpsOf: aRelease system) equals: 2.
+	^ aRelease
+]
+
+{ #category : 'examples' }
+GtLLatestGtReleaseExamples >> aFailedWgetSaysWhy [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 a wget that fails without a redirect, as without a network, is a failed look-up that keeps its exit code and its last words'>
+	| aRelease |
+	aRelease := self
+			releaseLeadingTo: [ :theCommand | 
+				GtLCommandResult
+					exitCode: 4
+					output: ''
+					errorOutput: 'Resolving github.com... failed: Name or service not known.'
+							, String lf , 'wget: unable to resolve host address ''github.com'''
+							, String lf ].
+	aRelease system host withoutProgram: '/usr/bin/curl'.
+	aRelease refreshIfDue.
+	self assert: aRelease fetchedTag isNil.
+	self
+		assert: aRelease failure
+		equals: 'wget ended with exit code 4: wget: unable to resolve host address ''github.com'''.
 	^ aRelease
 ]
 
@@ -147,9 +169,38 @@ GtLLatestGtReleaseExamples >> aHostThatRunsNoCommandsLeavesAFailure [
 			releaseLeadingTo: (self pageOf: 'v1.1.797')
 			on: GtLHost windows.
 	aWindowsRelease refreshIfDue.
-	self assert: aWindowsRelease tag equals: 'v1.1.796'.
+	self assert: aWindowsRelease tag isNil.
 	self assert: (aWindowsRelease failure includesSubstring: 'Windows').
 	^ aWindowsRelease
+]
+
+{ #category : 'examples' }
+GtLLatestGtReleaseExamples >> aLinuxWithoutCurlLooksUpWithWget [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 on a Linux without curl the look-up of the latest release takes wget, as the downloads do, and reads the redirect from its Location header without following it'>
+	| aRelease aCommand |
+	aRelease := self
+			releaseLeadingTo: [ :theCommand | 
+				GtLCommandResult
+					exitCode: 8
+					output: ''
+					errorOutput: (String lf
+							join: {'Spider mode enabled. Check if remote file exists.'.
+									'  HTTP/1.1 302 Found'.
+									'  Location: ' , (self pageOf: 'v1.1.797').
+									'Location: ' , (self pageOf: 'v1.1.797') , ' [following]'.
+									'0 redirections exceeded.'}) ].
+	aRelease system host withoutProgram: '/usr/bin/curl'.
+	aRelease refreshIfDue.
+	self assert: aRelease failure isNil.
+	self assert: aRelease fetchedTag equals: 'v1.1.797'.
+	aCommand := aRelease system host processes commands last.
+	self assert: aCommand executable equals: '/usr/bin/wget'.
+	self assert: (aCommand arguments includes: '--max-redirect=0').
+	self
+		assert: aCommand arguments last
+		equals: 'https://github.com/feenkcom/gtoolkit/releases/latest'.
+	^ aRelease
 ]
 
 { #category : 'examples' }
@@ -172,7 +223,7 @@ GtLLatestGtReleaseExamples >> aLookUpFindsTheLatestRelease [
 	<gtLRequirement: 'agent-workbench/request-1.11 the latest GT release is the tag that the page of the latest release on GitHub redirects to; asking for the tag looks nothing up'>
 	| aRelease |
 	aRelease := self releaseLeadingTo: (self pageOf: 'v1.1.797').
-	self assert: aRelease tag equals: 'v1.1.796'.
+	self assert: aRelease tag isNil.
 	self assert: (self lookUpsOf: aRelease system) equals: 0.
 	aRelease refreshIfDue.
 	self assert: aRelease tag equals: 'v1.1.797'.
@@ -197,7 +248,7 @@ GtLLatestGtReleaseExamples >> aLookUpThatCannotStartIsAFailedOne [
 	self
 		assert: aRelease failure
 		equals: 'the look-up could not start: no priority'.
-	self assert: aRelease tag equals: 'v1.1.796'.
+	self assert: aRelease tag isNil.
 	self assert: theEnds size equals: 1.
 	aRelease system scheduler: GtLInlineScheduler new.
 	aRelease refreshIfDue.
@@ -225,7 +276,7 @@ GtLLatestGtReleaseExamples >> aRedirectToNoReleaseTagIsRefused [
 	theReleases
 		do: [ :each | 
 			self assert: each fetchedTag isNil.
-			self assert: each tag equals: 'v1.1.796'.
+			self assert: each tag isNil.
 			self
 				assert: (each failure
 						beginsWith: 'the page of the latest release leads to no release tag: ') ].
@@ -249,7 +300,7 @@ GtLLatestGtReleaseExamples >> aTerminatedLookUpIsAFailedOne [
 			self assert: theEnds isEmpty ].
 	self assert: aRelease isRefreshing not.
 	self assert: aRelease failure equals: 'the look-up was stopped before its end'.
-	self assert: aRelease tag equals: 'v1.1.796'.
+	self assert: aRelease tag isNil.
 	self assert: theEnds size equals: 1.
 	self assert: theEnds first isNewTag not.
 	aRelease system scheduler: GtLInlineScheduler new.
@@ -406,7 +457,7 @@ GtLLatestGtReleaseExamples >> severalRequestsLookUpOnce [
 	5 timesRepeat: [ self assert: (allReturned waitTimeoutSeconds: 10) not ].
 	self assert: aScheduler processNames size equals: 1.
 	self assert: aRelease isRefreshing.
-	self assert: aRelease tag equals: 'v1.1.796'.
+	self assert: aRelease tag isNil.
 	aScheduler runPending.
 	aRelease refreshIfDue.
 	self assert: aRelease tag equals: 'v1.1.797'.
@@ -438,7 +489,7 @@ GtLLatestGtReleaseExamples >> theEndOfALookUpIsAnnounced [
 	aRelease refreshIfDue.
 	self
 		assert: theEnds asArray
-		equals: #(#('v1.1.796' 'v1.1.797' true) #('v1.1.797' 'v1.1.797' false) #('v1.1.797' 'v1.1.797' false)).
+		equals: #(#(nil 'v1.1.797' true) #('v1.1.797' 'v1.1.797' false) #('v1.1.797' 'v1.1.797' false)).
 	^ aRelease
 ]
 
@@ -461,15 +512,15 @@ GtLLatestGtReleaseExamples >> theExamplesSystemHasAFixedRelease [
 GtLLatestGtReleaseExamples >> theViewSaysWhereTheTagIsFrom [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.11 the view of the latest GT release shows the tag, where it is known from, when it was fetched, the last failure and when the next look-up is due'>
-	| aFetched aFallback |
+	| aFetched aNotYet |
 	aFetched := self aFailedLookUpKeepsTheLastTag.
 	self
 		assert: (self valuesShownOf: aFetched)
 		equals: #('v1.1.797' 'the latest release on GitHub' '2026-12-02 10:00:00' 'the look-up did not end within 10 seconds' 'when asked for after 2026-12-02 12:05:00').
-	aFallback := self releaseLeadingTo: (self pageOf: 'v1.1.797').
+	aNotYet := self releaseLeadingTo: (self pageOf: 'v1.1.797').
 	self
-		assert: (self valuesShownOf: aFallback)
-		equals: #('v1.1.796' 'the GT of the workbench image, as no look-up succeeded yet' 'never' 'none' 'due, when next asked for').
+		assert: (self valuesShownOf: aNotYet)
+		equals: #('unknown' 'not known: no look-up succeeded yet' 'never' 'none' 'due, when next asked for').
 	^ aFetched
 ]
 
@@ -500,28 +551,16 @@ GtLLatestGtReleaseExamples >> whileALookUpOf: aRelease runsDo: aBlock [
 	self assert: aScheduler errorRecorder errors isEmpty
 ]
 
-{ #category : 'examples' }
-GtLLatestGtReleaseExamples >> withNoReleaseKnownThereIsNoTag [
+{ #category : 'examples - tag' }
+GtLLatestGtReleaseExamples >> withoutASuccessfulLookUpThereIsNoTag [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 with no successful look-up and a workbench image of unknown release there is no tag, never an invented one'>
+	<gtLRequirement: 'agent-workbench/request-1.11 while no look-up succeeded the latest GT release is not known: there is no tag, never an invented one nor the workbench image''s, which a release choice takes in its place (GtLReleaseChoice)'>
 	| aRelease |
 	aRelease := self releaseLeadingTo: #neverEnds.
-	aRelease system workbenchImageGtBase: GtLWorkbenchImageGtBase unknown.
 	aRelease refreshIfDue.
 	self assert: aRelease tag isNil.
-	self assert: aRelease printString equals: 'latest GT release: unknown'.
-	^ aRelease
-]
-
-{ #category : 'examples' }
-GtLLatestGtReleaseExamples >> withoutASuccessfulLookUpTheWorkbenchImagesReleaseIsTheLatest [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 while no look-up succeeded the latest GT release known is the one the workbench image runs on'>
-	| aRelease |
-	aRelease := self releaseLeadingTo: #neverEnds.
-	aRelease refreshIfDue.
-	self assert: aRelease tag equals: 'v1.1.796'.
 	self assert: aRelease fetchedTag isNil.
 	self assert: aRelease failure notNil.
+	self assert: aRelease printString equals: 'latest GT release: unknown'.
 	^ aRelease
 ]

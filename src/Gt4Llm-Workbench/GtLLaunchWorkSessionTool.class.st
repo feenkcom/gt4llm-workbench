@@ -84,7 +84,7 @@ GtLLaunchWorkSessionTool >> continueConversationDescription [
 
 { #category : 'accessing' }
 GtLLaunchWorkSessionTool >> description [
-	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt; with noAgent, the folder name). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer the agent) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Answers its summary at once; the session goes on in the background. A refused launch (running limit, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
+	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt; with noAgent, the folder name). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer the agent) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Starts a due look-up of the latest GT release without waiting for it: the session takes the tag known now. Answers its summary at once; the session goes on in the background. A refused launch (running limit, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
 ]
 
 { #category : 'magritte' }
@@ -160,7 +160,7 @@ GtLLaunchWorkSessionTool >> noAgentDescription [
 
 { #category : 'executing' }
 GtLLaunchWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
-	"The first prompt is not persisted as the title: it would win over the agent's rename. A refused create is an error with its reason, never the summary of a work session that does not exist. A launch argument the request cannot take is an error that names the argument, before anything is created."
+	"The first prompt is not persisted as the title: it would win over the agent's rename. A due look-up of the latest GT release starts without waiting: this launch takes the tag known now. A refused create is an error with its reason, never the summary of a work session that does not exist. A launch argument the request cannot take is an error that names the argument, before anything is created."
 
 	| theArguments aProfile aRequest |
 	theArguments := aToolCall arguments.
@@ -168,6 +168,7 @@ GtLLaunchWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anExecu
 			profileFrom: theArguments
 			ifNone: [ :aName | ^ GtLWorkbenchMcpUnknownProfile profileName: aName ].
 	(self missingPromptIn: theArguments) ifNotNil: [ :aProblem | ^ aProblem ].
+	self workbench refreshLatestGtRelease.
 	aRequest := self requestFrom: theArguments profile: aProfile.
 	(self applyEditsFrom: theArguments to: aRequest)
 		ifNotNil: [ :aProblem | ^ aProblem ].
@@ -215,7 +216,9 @@ GtLLaunchWorkSessionTool >> releaseTagDescription [
 	^ MAStringDescription new
 		label: 'Release tag';
 		accessor: #releaseTag;
-		comment: 'Use this GT release (e.g. v1.1.721) as the image; not together with existingInstallation.'
+		comment: 'The GT release the image downloads: a tag such as v1.2.0 (not older than '
+				, GtLReleaseImageSource oldestSupportedTag
+				, ', the oldest supported release), latest (the latest release on GitHub; while it is not known, the workbench image''s own) or workbenchImage (the release the workbench image runs). By default the profile''s, which for the built-in profiles is the workbench setting GT release of new agent images; listProfiles says which tag each profile takes now. Not together with existingInstallation.'
 ]
 
 { #category : 'private' }

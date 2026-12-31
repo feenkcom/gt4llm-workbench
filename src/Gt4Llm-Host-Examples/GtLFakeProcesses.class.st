@@ -5,7 +5,7 @@ I am the only fake of processes: a fake host sends its process calls to me as a 
 
 How an example uses me:
 - {{gtMethod:GtLFakeProcesses>>#add:arguments:}} adds a process that started outside the host, such as a VM started by hand or Spotlight's mds; {{gtMethod:GtLFakeProcesses>>#reusePid:name:}} gives the pid of an ended process to another one
-- a short command is recorded ({{gtMethod:GtLFakeProcesses>>#commands}}) and answers exit code 0 with no output; a spawned command becomes a fake process, which ends at once when the host lacks its program, and the host answers that process itself ({{gtMethod:GtLFakeProcesses>>#hostProcessOf:name:on:}}), so an example can script it; a liveness read of its identity is a read of the process ({{gtMethod:GtLFakeProcesses>>#isAlive:}})
+- a short command is recorded ({{gtMethod:GtLFakeProcesses>>#commands}}) and answers exit code 0 with no output, and a capturing one the output an example gives for its program ({{gtMethod:GtLFakeProcesses>>#output:ofProgram:}}), such as a login shell's; a spawned command becomes a fake process, which ends at once when the host lacks its program, and the host answers that process itself ({{gtMethod:GtLFakeProcesses>>#hostProcessOf:name:on:}}), so an example can script it; a liveness read of its identity is a read of the process ({{gtMethod:GtLFakeProcesses>>#isAlive:}})
 - after {{gtMethod:GtLFakeProcesses>>#playFileCommands}} my long commands that unpack, clone or download are played on the fake host's memory files, so a plan of installation actions runs whole
 
 The examples of the packages built on this one use me through {{gtClass:GtLFakeHost}}, and some subclass me to fake other failures; a client may fake processes its own way instead.
@@ -17,7 +17,9 @@ Class {
 		'processes',
 		'nextPid',
 		'commands',
-		'playsFileCommands'
+		'playsFileCommands',
+		'outputs',
+		'outputGate'
 	],
 	#category : 'Gt4Llm-Host-Examples-Support',
 	#package : 'Gt4Llm-Host-Examples',
@@ -56,6 +58,18 @@ GtLFakeProcesses >> basicRun: aCommand [
 	^ GtLCommandResult
 		exitCode: 0
 		output: ''
+		errorOutput: ''
+]
+
+{ #category : 'running' }
+GtLFakeProcesses >> basicRunCapturing: aCommand timeout: aDuration [
+	"Recorded; exit code 0 and the output an example gave for its program (output:ofProgram:), else none."
+
+	self commands add: aCommand.
+	outputGate ifNotNil: [ :aGate | aGate wait ].
+	^ GtLCommandResult
+		exitCode: 0
+		output: (self outputs at: aCommand executable ifAbsent: [ '' ])
 		errorOutput: ''
 ]
 
@@ -199,6 +213,25 @@ GtLFakeProcesses >> newProcessNamed: aName [
 			startTime: (self startTimeTextAfter: self processes size).
 	self processes add: aProcess.
 	^ aProcess
+]
+
+{ #category : 'scripting' }
+GtLFakeProcesses >> output: aString ofProgram: aPath [
+	"A capturing run of the program aPath answers aString as its output (basicRunCapturing:timeout:)."
+
+	self outputs at: aPath put: aString
+]
+
+{ #category : 'scripting' }
+GtLFakeProcesses >> outputGate: aSemaphore [
+	"A capturing run waits on aSemaphore first, so an example can start other callers while one runs."
+
+	outputGate := aSemaphore
+]
+
+{ #category : 'accessing' }
+GtLFakeProcesses >> outputs [
+	^ outputs ifNil: [ outputs := Dictionary new ]
 ]
 
 { #category : 'querying' }

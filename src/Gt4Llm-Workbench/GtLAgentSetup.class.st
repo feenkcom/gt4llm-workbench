@@ -5,7 +5,7 @@ The agent kind of a request holds one of me, chosen in the New session form or b
 
 What every setup type answers:
 - {{gtMethod:GtLAgentSetup>>#completeIn:}}: take from the workbench the values I lack, such as Bedrock's or the Codex home, when a request takes me
-- {{gtMethod:GtLAgentSetup>>#loginFor:in:}}: the login into my folder, which the caller opens; offersLogin says whether the form offers it
+- {{gtMethod:GtLAgentSetup>>#loginFor:in:}}: the login into my folder, which the caller opens; {{gtMethod:GtLAgentSetup>>#offersLoginIn:}} says whether the form and the workbench agent offer it, which None does not while the workbench image's login token logs Claude Code in
 - {{gtMethod:GtLAgentSetup>>#shellPrefixWith:in:}}: what runs the agent outside a wrapper, such as a resume line or a login, with my variables set
 - the labels and summaries of the form, the Overview and the profiles
 
@@ -75,7 +75,7 @@ GtLAgentSetup >> gtSetupFor: aView [
 		items: [ {'Type' -> self label.
 				'Folder' -> self folderSummaryText.
 				'Origin' -> self originLabel.
-				'Offers a login' -> (self offersLogin ifTrue: [ 'yes' ] ifFalse: [ 'no' ]).
+				'Offers a login' -> self loginOfferText.
 				'Summary' -> self summaryText} ];
 		column: 'Fact'
 			text: [ :each | each key ]
@@ -103,6 +103,13 @@ GtLAgentSetup >> loginFor: aSpec in: aWorkbench [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'accessing' }
+GtLAgentSetup >> loginOfferText [
+	"Whether I offer the login into my folder, for the setup view; offersLoginIn: decides it for a workbench."
+
+	^ self offersLogin ifTrue: [ 'yes' ] ifFalse: [ 'no' ]
+]
+
 { #category : 'validating' }
 GtLAgentSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 	^ #()
@@ -111,6 +118,13 @@ GtLAgentSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 { #category : 'testing' }
 GtLAgentSetup >> offersLogin [
 	^ false
+]
+
+{ #category : 'testing' }
+GtLAgentSetup >> offersLoginIn: aWorkbench [
+	"Whether the form and the workbench agent offer the login into my folder (loginFor:in:): where I offer one and it is needed."
+
+	^ self offersLogin
 ]
 
 { #category : 'accessing' }

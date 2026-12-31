@@ -1,14 +1,14 @@
 "
 I am the New session form of the workbench: I edit a work session request ({{gtClass:GtLWorkSessionRequest}}) and create the work session it describes.
 
-The profiles are on the left: choosing another one fills the settings, a click on the chosen one gives only its image source back, and the chosen profile says what changed since ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}). On the right are the agent and how it runs (a mode the agent cannot run in is disabled and says why), the conversation, the title and the first prompt, and the settings in sections, each summed up in one line ({{gtClass:GtLFormSection}}).
+The profiles are on the left: choosing one fills the settings, and the chosen profile says what changed since and that choosing it again starts from it afresh ({{gtMethod:GtLWorkSessionRequest>>#profileChangesText}}, {{gtMethod:GtLWorkSessionRequestElement>>#chooseProfile:}}). On the right are the agent and how it runs (a mode the agent cannot run in is disabled and says why), the conversation, the title and the first prompt, and the settings in sections, each summed up in one line ({{gtClass:GtLFormSection}}).
 
 The rules a caller relies on:
 - every part is a field ({{gtClass:GtLRequestFieldElement}}) that edits the request at once through the request's own messages, so a script that sends them makes the same request;
 - I name no agent kind: the agent's sections come from its kind ({{gtMethod:GtLAgentKind>>#formSectionsFor:}}) and are replaced when the agent changes ({{gtMethod:GtLWorkSessionRequestElement>>#showSectionsOf:}});
-- on every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}); Create is enabled only without problems and submits the very plan previewed ({{gtMethod:GtLWorkSessionRequestElement>>#create}});
+- on every change I validate the request ({{gtMethod:GtLWorkSessionRequest>>#validate}}), show its problems and notes, and preview the plan Create will run ({{gtMethod:GtLWorkSessionRequest>>#preview}}); Create is enabled only without problems and submits the very plan previewed ({{gtMethod:GtLWorkSessionRequestElement>>#create}}); for a request it created it stays off until the user edits it, whatever else updates me ({{gtMethod:GtLWorkSessionRequestElement>>#isCreatedUntilAnEdit}});
 - in the dropdowns of New session… and Continue a conversation… ({{gtMethod:GtLWorkSessionRequestElement class>>#newSessionButtonOn:}}, {{gtMethod:GtLWorkSessionRequestElement class>>#continueConversationButtonOn:}}) I edit the workbench's draft request ({{gtMethod:GtLWorkbench>>#newSessionDraft}}), kept until Create, so closing me loses nothing; a pinned form stays after Create, on a fresh draft ({{gtMethod:GtLWorkSessionRequestElement class>>#dropdownOn:menu:}});
-- showing a request brings it up to date with its workbench and starts the look-up of the latest GT release when one is due, without waiting for it ({{gtMethod:GtLWorkSessionRequestElement>>#followTheLatestRelease}}). When it finds a new release while I am open, only the profiles and the release tag change ({{gtMethod:GtLWorkSessionRequestElement>>#updateProfiles}}): the box being typed in keeps its text, focus and cursor.
+- showing a request starts the look-up of the latest GT release when one is due, without waiting for it ({{gtMethod:GtLWorkSessionRequestElement>>#followTheLatestRelease}}). When it ends while I am open, only the release tag, its caption and the preview change ({{gtMethod:GtLWorkSessionRequestElement>>#updateRelease}}): a box being typed in keeps its text, focus and cursor.
 
 The request's Form view shows me too ({{gtMethod:GtLWorkSessionRequest>>#gtFormFor:}}).
 "
@@ -35,7 +35,9 @@ Class {
 		'profileItems',
 		'shownProfile',
 		'profileColumn',
-		'releaseUpdater'
+		'releaseUpdater',
+		'shownChangesText',
+		'isCreated'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -209,14 +211,10 @@ GtLWorkSessionRequestElement >> buildExpanderOf: aSection [
 
 { #category : 'actions' }
 GtLWorkSessionRequestElement >> chooseProfile: aProfile [
-	"Another profile fills the settings afresh. A click on the request's own one only gives back its image source, which follows the latest GT release again (GtLWorkSessionRequest>>#usesProfileImage); every other edit stays, also a half typed one."
+	"A profile fills the settings afresh, also the chosen one, whose list item says what changed since (GtLWorkSessionRequest>>#profileChangesText)."
 
-	aProfile == request profile
-		ifFalse: [ request profile: aProfile.
-			^ self refresh ].
-	request usesProfileImage ifTrue: [ ^ self ].
-	request useProfileImageSource.
-	self refreshProfileImage
+	request profile: aProfile.
+	self refresh
 ]
 
 { #category : 'accessing - fields' }
@@ -226,19 +224,27 @@ GtLWorkSessionRequestElement >> conversationField [
 
 { #category : 'actions' }
 GtLWorkSessionRequestElement >> create [
-	"The preview is used up by its submission: the form previews again, and Create waits for the next edit. The created request is no longer the workbench's draft. A pinned form stays, on a fresh draft (offerAFreshDraft); otherwise the dropdown closes."
+	"The preview is used up by its submission: the form previews again, and Create stays off for the created request until the user edits it (isCreatedUntilAnEdit), whatever else updates the form, such as the end of a look-up. The created request is no longer the workbench's draft. A pinned form stays, on a fresh draft (offerAFreshDraft); otherwise the dropdown closes."
 
 	| anOperation |
 	anOperation := GtLOperationRequester
 			value: 'create form'
 			during: [ request workbench create: request previewed: previewed ].
 	request workbench forgetNewSessionDraft: request.
+	isCreated := true.
 	self validate.
-	createButton enabled: false.
 	self phlow spawnObject: anOperation workSession.
 	self isPinned
 		ifTrue: [ self offerAFreshDraft ]
 		ifFalse: [ self fireEvent: BrDropdownHideWish new ]
+]
+
+{ #category : 'updating' }
+GtLWorkSessionRequestElement >> edited [
+	"A typed edit of the user (GtLRequestFieldElement>>#validateForm): a created request may be created again."
+
+	isCreated := false.
+	self validate
 ]
 
 { #category : 'actions' }
@@ -298,7 +304,7 @@ GtLWorkSessionRequestElement >> initialize [
 	profileItems := OrderedDictionary new.
 	releaseUpdater := GtLAnnouncementUpdater new
 			element: self
-			selector: #updateProfiles.
+			selector: #updateRelease.
 	self
 		hMatchParent;
 		vFitContent;
@@ -439,6 +445,13 @@ GtLWorkSessionRequestElement >> isAgentSection: aSection [
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> isCreateEnabled [
 	^ createButton isEnabled
+]
+
+{ #category : 'testing' }
+GtLWorkSessionRequestElement >> isCreatedUntilAnEdit [
+	"The one rule of a request handed to Create: Create stays off until an edit of the user (edited, refresh)."
+
+	^ isCreated == true
 ]
 
 { #category : 'pinning' }
@@ -604,6 +617,9 @@ GtLWorkSessionRequestElement >> problemTexts [
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> refresh [
+	"Every field shows the request again: after a choice of the user, or when I show a request, so a created request may be created again."
+
+	isCreated := false.
 	suppressed := true.
 	[ self refreshFields ] ensure: [ suppressed := false ].
 	self validate
@@ -650,15 +666,6 @@ GtLWorkSessionRequestElement >> refreshFields [
 		do: [ :each | (self sectionAt: each) expander visibility: (self visibleIf: request hasAgent) ]
 ]
 
-{ #category : 'updating' }
-GtLWorkSessionRequestElement >> refreshProfileImage [
-	"Refreshes no field but the image source, and only while it is the profile's, then validates as a typed edit does, so that the editor being typed in keeps its text, focus and cursor."
-
-	request usesProfileImage ifTrue: [ self imageField refreshReleaseOf: request ].
-	self showProfile: request profile.
-	self validate
-]
-
 { #category : 'accessing' }
 GtLWorkSessionRequestElement >> request [
 	^ request
@@ -666,11 +673,10 @@ GtLWorkSessionRequestElement >> request [
 
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> request: aRequest [
-	"Shows aRequest brought up to date: a kept draft may be older than the profiles offered now."
+	"Shows aRequest and follows the look-up of the latest GT release."
 
 	request := aRequest.
 	self followTheLatestRelease.
-	request bringUpToDate.
 	self initializeAgentBlock.
 	self offerTheWorkbenchsRunModes.
 	self imageField offerTheChoicesOf: aRequest workbench.
@@ -754,6 +760,7 @@ GtLWorkSessionRequestElement >> showProfile: aProfile [
 	| aText |
 	shownProfile := aProfile.
 	aText := request profileChangesText.
+	shownChangesText := aText.
 	profileItems
 		keysAndValuesDo: [ :eachProfile :anItem | 
 			(anItem query // #'profile-changes') anyOne
@@ -818,16 +825,11 @@ GtLWorkSessionRequestElement >> toggleSection: anId [
 ]
 
 { #category : 'updating' }
-GtLWorkSessionRequestElement >> updateProfiles [
-	"A look-up of the latest GT release ended: shows the profiles the workbench offers now and the request brought up to date. Does nothing when nothing changed. A form whose request a Create took stays as it is."
+GtLWorkSessionRequestElement >> updateRelease [
+	"A look-up of the latest GT release ended: only the image source's tag and caption change, then the form validates as a typed edit does, so that the box being typed in keeps its text, focus and cursor."
 
-	| isChanged |
-	request isHandedToCreate ifTrue: [ ^ self ].
-	isChanged := request bringUpToDate.
-	(isChanged or: [ self shownProfiles ~= request workbench profiles asArray ])
-		ifFalse: [ ^ self ].
-	self fillProfileColumn.
-	self refreshProfileImage
+	self imageField refreshReleaseOf: request.
+	self validate
 ]
 
 { #category : 'updating' }
@@ -844,9 +846,9 @@ GtLWorkSessionRequestElement >> updateSummaries [
 
 { #category : 'updating' }
 GtLWorkSessionRequestElement >> validate [
-	"Every change validates: the preview is rebuilt, and Create submits the operation shown last. Notes tell without refusing Create. The conversation and the instructions follow every change, also a typed one."
+	"Every change validates: the preview is rebuilt, and Create submits the operation shown last. Notes tell without refusing Create; those the release caption says already are left out. The conversation, the instructions and what changed since the profile follow every change, also a typed one."
 
-	| theProblems |
+	| theProblems theShownNotes |
 	theProblems := request validate.
 	problemsPane
 		removeChildren;
@@ -855,16 +857,21 @@ GtLWorkSessionRequestElement >> validate [
 					(self newWrappedText: each printString)
 						aptitude: GtLTextStyles problemAptitude;
 						id: #'request-problem' ]).
+	theShownNotes := self imageField notesItShowsOf: request.
 	notesPane
 		removeChildren;
-		addChildren: (request notes
+		addChildren: ((request notes reject: [ :each | theShownNotes includes: each ])
 				collect: [ :each | (self newWrappedText: 'Note: ' , each) id: #'request-note' ]).
 	previewed := request preview.
 	planLabel text: self planSummaryText.
 	conversationField refreshFor: request.
 	self instructionsField refreshFor: request.
 	self updateSummaries.
-	createButton enabled: theProblems isEmpty
+	(request profile ~~ shownProfile
+		or: [ request profileChangesText ~= shownChangesText ])
+		ifTrue: [ self showProfile: request profile ].
+	createButton
+		enabled: (theProblems isEmpty and: [ self isCreatedUntilAnEdit not ])
 ]
 
 { #category : 'updating' }

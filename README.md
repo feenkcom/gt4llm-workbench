@@ -17,7 +17,9 @@ The workbench is off by default: loading it changes nothing until it is enabled 
   `GtLWorkSessionLiveChatElement`), so that package cannot load without `Gt4Llm-AgentSessions-UI`; on a gt4llm whose
   chat lacks part of the list it loads, and its activation refuses, naming the release it needs
   (`GtLWorkbenchActivation class>>#requiredGtRelease`) and the first method missing. Agent images, which the workbench
-  starts, may run older GT releases (from v1.1.721). By default
+  starts, may run older GT releases (from v1.1.721, `GtLReleaseImageSource class>>#oldestSupportedTag`). A new agent
+  image downloads the GT release of the setting GT release of new agent images: by default the latest release on
+  GitHub, or the workbench image's own; a request can take another or a fixed tag (DEC-96). By default
   they load the workbench image's code; one that keeps its own workbench code (the choice Keep its own code) needs code
   version 7 or above: the number of the image-side protocol of the agent-image packages
   (`GtLAgentImageStartup class>>#codeVersion`). GT loads
@@ -27,8 +29,16 @@ The workbench is off by default: loading it changes nothing until it is enabled 
   from a page (`SKILL.md`, an instructions file) is then one Markdown document, one blank line between two snippets at
   any depth. With an older `Gt4LlmCore` the workbench loads, but the text of a page whose sections are nested gets
   extra blank lines at the end of each section, and the examples that compare a page's text fail.
-- macOS or Linux, with Claude Code or Codex installed for the agents. Linux is checked on fakes only, and on Linux a
-  profile names its terminal. On Windows the workbench refuses to enable, with the reason.
+- macOS or Linux, with Claude Code or Codex installed for the agents. Linux is checked on fakes only. On Linux a launch
+  opens the terminal that `TERMINAL` names (one program, by its path or its name), else the first installed one of
+  xdg-terminal-exec, x-terminal-emulator, kitty, ghostty, gnome-terminal, ptyxis, kgx, konsole, xfce4-terminal and
+  xterm; its output goes to `logs/terminal.log` of the work session. The programs the workbench runs by name (ps, git,
+  cp, du, curl and the others) run from their usual places when they are there, else from the folders of the image's
+  `PATH`, then of the login shell's; /bin/sh, /usr/bin/env, lsof, ditto and osascript have fixed paths. On Windows the
+  workbench refuses to enable, with the reason.
+- Claude Code logs in with the Claude folder's login, or with `CLAUDE_CODE_OAUTH_TOKEN` when the workbench image's
+  environment has it, not empty: the None setup passes it to the agent by name, so the records name the variable and
+  never hold its value, and then offers no login into the Claude folder.
 
 ## Loading
 

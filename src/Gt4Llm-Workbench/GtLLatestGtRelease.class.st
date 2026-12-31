@@ -1,9 +1,9 @@
 "
 I know the latest release of GT, the one a workbench offers for a new agent image, and look it up on GitHub in the background.
 
-- {{gtMethod:GtLLatestGtRelease>>#tag}} answers at once the best tag known: the last one fetched, however old, else the release the workbench image itself runs on ({{gtClass:GtLWorkbenchImageGtBase}}), else nil. It never waits and never looks up.
+- {{gtMethod:GtLLatestGtRelease>>#tag}} answers at once the last tag fetched, however old, or nil before a look-up succeeded: what to take then is the rule of a {{gtClass:GtLReleaseChoice}} ({{gtMethod:GtLReleaseChoice>>#resolveIn:do:}}). It never waits and never looks up.
 - {{gtMethod:GtLLatestGtRelease>>#refreshIfDue}} starts a look-up when one is due and none runs, as background work of the workbench system's scheduler, and returns at once. The next one is due an hour after a success ({{gtMethod:GtLLatestGtRelease class>>#timeToKeepATag}}) and five minutes after a failure ({{gtMethod:GtLLatestGtRelease class>>#timeToRetryAfterAFailure}}).
-- A look-up reads where GitHub's page of the latest release redirects to, with curl through the host, as the downloads do ({{gtMethod:GtLLatestGtRelease>>#lookUpCommand}}); GitHub's API would answer only a limited number of requests. I take only a tag of the shape v1.2.3 ({{gtMethod:GtLLatestGtRelease>>#tagOfRedirect:}}).
+- A look-up reads where GitHub's page of the latest release redirects to, through the host's files service, which takes curl or, on a Linux without it, wget, by the one rule of the downloads ({{gtMethod:GtLLatestGtRelease>>#lookUpCommand}}, {{gtMethod:GtLLinuxFiles>>#wgetWhereCurlIsMissingFor:}}); GitHub's API would answer only a limited number of requests. I take only a tag of the shape v1.2.3 ({{gtMethod:GtLLatestGtRelease>>#tagOfRedirect:}}).
 - A failure never reaches the caller, also when the look-up could not start or was stopped. My tag stays, and {{gtMethod:GtLLatestGtRelease>>#failure}} says why.
 - Every look-up ends in one place ({{gtMethod:GtLLatestGtRelease>>#end:noting:}}), where my announcer announces {{gtClass:GtLLatestGtReleaseLookedUp}} once, with or without success, in the process that ended it.
 
@@ -91,18 +91,14 @@ GtLLatestGtRelease >> failure [
 
 { #category : 'fetching' }
 GtLLatestGtRelease >> fetchTag [
-	"Only the calling process waits. curl gives up after 5 seconds; the longer timeout stops a curl that does not end."
+	"Only the calling process waits. The fetching program gives up after 5 seconds; the longer timeout stops one that does not end."
 
 	| aResult |
 	aResult := system host processes
 			runCapturing: self lookUpCommand
 			timeout: 10 seconds.
 	aResult ifNil: [ ^ self error: 'the look-up did not end within 10 seconds' ].
-	aResult isSuccess
-		ifFalse: [ ^ self
-				error: 'curl ended with exit code ' , aResult exitCode printString , ': '
-						, aResult errorOutput trimBoth ].
-	^ self tagOfRedirect: aResult output trimBoth
+	^ self tagOfRedirect: (system host files redirectOf: aResult)
 ]
 
 { #category : 'accessing' }
@@ -154,21 +150,9 @@ GtLLatestGtRelease >> isRefreshing [
 
 { #category : 'fetching' }
 GtLLatestGtRelease >> lookUpCommand [
-	"The page of the latest release redirects to the page of its tag; curl prints where, without following it."
+	"The page of the latest release redirects to the page of its tag; the host's files service prints where, without following it, with curl or, on a Linux without it, wget (GtLLinuxFiles>>#wgetWhereCurlIsMissingFor:), as the downloads do."
 
-	^ GtLCommand
-		executable: (GtLProcessService executableNamed: 'curl' usually: '/usr/bin/curl')
-		arguments: {'--head'.
-				'--fail'.
-				'--silent'.
-				'--show-error'.
-				'--max-time'.
-				'5'.
-				'--output'.
-				'/dev/null'.
-				'--write-out'.
-				'%{redirect_url}'.
-				self class releasesUrl , 'latest'}
+	^ system host files redirectCommandOf: self class releasesUrl , 'latest'
 ]
 
 { #category : 'views' }
@@ -250,10 +234,9 @@ GtLLatestGtRelease >> setSystem: aWorkbenchSystem [
 
 { #category : 'views' }
 GtLLatestGtRelease >> sourceText [
-	fetchedTag ifNotNil: [ ^ 'the latest release on GitHub' ].
-	^ self tag
-		ifNil: [ 'nowhere: no look-up succeeded and the release of the workbench image is unknown' ]
-		ifNotNil: [ 'the GT of the workbench image, as no look-up succeeded yet' ]
+	^ fetchedTag
+		ifNil: [ 'not known: no look-up succeeded yet' ]
+		ifNotNil: [ 'the latest release on GitHub' ]
 ]
 
 { #category : 'accessing' }
@@ -263,9 +246,9 @@ GtLLatestGtRelease >> system [
 
 { #category : 'accessing' }
 GtLLatestGtRelease >> tag [
-	"The best tag known now, or nil; it never waits and never looks up (refreshIfDue does)."
+	"The tag the last successful look-up found, or nil; it never waits and never looks up (refreshIfDue does). While it is nil, a choice of the latest release takes this workbench image's (GtLReleaseChoice>>#resolveIn:do:)."
 
-	^ fetchedTag ifNil: [ system workbenchImageGtBase version ]
+	^ fetchedTag
 ]
 
 { #category : 'fetching' }

@@ -40,6 +40,18 @@ GtLAgentEnvironmentVariables >> inherit: aName [
 				yourself)
 ]
 
+{ #category : 'building' }
+GtLAgentEnvironmentVariables >> inheritWhenSet: aName [
+	"aName inherited from the workbench image only when it has a value there: without one the name is left out, rather than listed as not passed."
+
+	self variables
+		at: aName
+		put: (OrderedDictionary new
+				at: 'source' put: 'inherited';
+				at: 'whenSet' put: true;
+				yourself)
+]
+
 { #category : 'accessing' }
 GtLAgentEnvironmentVariables >> label [
 	^ 'agent environment: ' , (', ' join: self variables keys)

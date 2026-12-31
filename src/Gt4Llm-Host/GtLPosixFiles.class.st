@@ -1,7 +1,7 @@
 "
 I am the files service of macOS, and the base of Linux's where it does not differ.
 
-My commands use the macOS tools: ditto unpacks a release keeping the modes of its files, cp -c clones a tree on APFS without copying its blocks and copies where it cannot, curl downloads and fails on an HTTP error, ln -s links and chmod makes a file executable. du measures a folder and df tells the free space, both run as reading tools. {{gtClass:GtLLinuxFiles}} changes the tools that differ on Linux.
+My commands use the macOS tools: ditto unpacks a release keeping the modes of its files, cp -c clones a tree on APFS without copying its blocks and copies where it cannot, curl downloads and fails on an HTTP error, ln -s links and chmod makes a file executable. du measures a folder and df tells the free space, both run as reading tools. Each program is found by the host's rule ({{gtMethod:GtLHost>>#programNamed:usually:}}), at its usual place on macOS. {{gtClass:GtLLinuxFiles}} changes the tools that differ on Linux.
 "
 Class {
 	#name : 'GtLPosixFiles',
@@ -16,7 +16,7 @@ GtLPosixFiles >> apparentSizeCommandOf: aDirectory [
 	"The command that prints the kilobytes of the files under aDirectory, not of the blocks they use (a clone shares its blocks)."
 
 	^ GtLCommand
-		executable: '/usr/bin/du'
+		executable: (self host programNamed: 'du' usually: '/usr/bin/du')
 		arguments: {'-s'.
 				'-k'.
 				'-A'.
@@ -42,7 +42,7 @@ GtLPosixFiles >> bytesIn: aFile [
 { #category : 'commands' }
 GtLPosixFiles >> cloneCommandOfEntries: theFiles into: aFolder [
 	^ GtLCommand
-		executable: '/bin/cp'
+		executable: (self host programNamed: 'cp' usually: '/bin/cp')
 		arguments: {'-c'.
 				'-R'} , (theFiles collect: [ :each | self nativePathOf: each ]) asArray
 				, {self nativePathOf: aFolder}
@@ -51,9 +51,9 @@ GtLPosixFiles >> cloneCommandOfEntries: theFiles into: aFolder [
 { #category : 'commands' }
 GtLPosixFiles >> diskUsageCommandOf: aDirectory [
 	^ GtLCommand
-		executable: '/usr/bin/du'
+		executable: (self host programNamed: 'du' usually: '/usr/bin/du')
 		arguments: {'-sk'.
-				(self nativePathOf: aDirectory)}
+				self nativePathOf: aDirectory}
 ]
 
 { #category : 'commands' }
@@ -61,12 +61,12 @@ GtLPosixFiles >> downloadCommandOf: aUrl to: aFile [
 	"curl follows redirects and fails on an HTTP error, silently."
 
 	^ GtLCommand
-		executable: '/usr/bin/curl'
+		executable: (self host programNamed: 'curl' usually: '/usr/bin/curl')
 		arguments: {'-L'.
 				'--fail'.
 				'-s'.
 				'-o'.
-				(self nativePathOf: aFile).
+				self nativePathOf: aFile.
 				aUrl}
 ]
 
@@ -78,9 +78,9 @@ GtLPosixFiles >> freeBytesAt: aDirectory [
 		whileFalse: [ anExistingDirectory := anExistingDirectory parent ].
 	aResult := self host processes
 			query: (GtLCommand
-					executable: '/bin/df'
+					executable: (self host programNamed: 'df' usually: '/bin/df')
 					arguments: {'-k'.
-							(self nativePathOf: anExistingDirectory)}).
+							self nativePathOf: anExistingDirectory}).
 	^ (aResult output lines last substrings at: 4) asNumber * 1024
 ]
 
@@ -96,18 +96,46 @@ GtLPosixFiles >> linkCommandOf: aLink to: aTarget [
 	"A symbolic link."
 
 	^ GtLCommand
-		executable: '/bin/ln'
+		executable: (self host programNamed: 'ln' usually: '/bin/ln')
 		arguments: {'-s'.
-				(self nativePathOf: aTarget).
-				(self nativePathOf: aLink)}
+				self nativePathOf: aTarget.
+				self nativePathOf: aLink}
 ]
 
 { #category : 'commands' }
 GtLPosixFiles >> makeExecutableCommandOf: aFile [
 	^ GtLCommand
-		executable: '/bin/chmod'
+		executable: (self host programNamed: 'chmod' usually: '/bin/chmod')
 		arguments: {'+x'.
-				(self nativePathOf: aFile)}
+				self nativePathOf: aFile}
+]
+
+{ #category : 'commands' }
+GtLPosixFiles >> redirectCommandOf: aUrl [
+	"curl prints where aUrl redirects to and fails on an HTTP error; it gives up after 5 seconds."
+
+	^ GtLCommand
+		executable: (self host programNamed: 'curl' usually: '/usr/bin/curl')
+		arguments: {'--head'.
+				'--fail'.
+				'--silent'.
+				'--show-error'.
+				'--max-time'.
+				'5'.
+				'--output'.
+				'/dev/null'.
+				'--write-out'.
+				'%{redirect_url}'.
+				aUrl}
+]
+
+{ #category : 'reading' }
+GtLPosixFiles >> redirectOf: aResult [
+	aResult isSuccess
+		ifFalse: [ ^ self
+				error: 'curl ended with exit code ' , aResult exitCode printString , ': '
+						, aResult errorOutput trimBoth ].
+	^ aResult output trimBoth
 ]
 
 { #category : 'commands' }

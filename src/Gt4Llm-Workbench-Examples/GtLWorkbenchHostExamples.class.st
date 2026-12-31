@@ -26,6 +26,44 @@ Class {
 }
 
 { #category : 'examples' }
+GtLWorkbenchHostExamples >> aDebianDesktopOpensItsTerminalEmulator [
+	"A Debian or Ubuntu desktop names its terminal x-terminal-emulator, which takes a title with -T and the command after -e, as Debian's policy asks of every terminal it can name; with TERMINAL unset the launch opens it."
+
+	<gtExample>
+	<return: #GtLCommand>
+	<gtLRequirement: 'agent-workbench/request-9.7 a stock Debian or Ubuntu desktop opens its x-terminal-emulator with the work session''s title'>
+	| aTerminal aCommand |
+	aTerminal := self linuxTerminalWithPrograms: #('x-terminal-emulator' 'xterm').
+	aCommand := aTerminal
+			commandToOpen: FileSystem memory / 'launch-1.sh'
+			titled: 'My work'
+			colored: nil
+			in: GtLWorkbenchExamples new createdWorkSession.
+	self assert: aCommand executable equals: '/usr/bin/x-terminal-emulator'.
+	self
+		assert: aCommand arguments asArray
+		equals: #('-T' 'My work' '-e' '/bin/sh' '/launch-1.sh').
+	self assert: aCommand logFile basename equals: 'terminal.log'.
+	^ aCommand
+]
+
+{ #category : 'examples' }
+GtLWorkbenchHostExamples >> aTerminalVariableWithArgumentsIsRefused [
+	"TERMINAL names one program: the arguments a launch passes depend on it, so a value with arguments is refused with what to change, not passed over."
+
+	<gtExample>
+	<return: #GtLLinuxTerminalApplication>
+	<gtLRequirement: 'agent-workbench/request-9.7 a TERMINAL that holds arguments is refused with a problem that says to name only the program'>
+	| aTerminal |
+	aTerminal := self linuxTerminalWithPrograms: #('kitty').
+	aTerminal environment at: 'TERMINAL' put: 'kitty --single-instance'.
+	self
+		assert: ([ aTerminal program ] on: Error do: [ :anError | anError messageText ])
+		equals: 'TERMINAL is ''kitty --single-instance'', a program with arguments: name only the program, as its path or its name'.
+	^ aTerminal
+]
+
+{ #category : 'examples' }
 GtLWorkbenchHostExamples >> clientSetsTheHostOfTheImage [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-9.7 the host is a seam: a client gives the workbench image its host through the workbench''s environment and an agent image through GtLHost class>>current: which its startup takes; without one, the host is the one of the VM, macOS or Linux, and never POSIX by default'>
@@ -182,14 +220,53 @@ GtLWorkbenchHostExamples >> everyIdOfTheCurrentProcessComesFromTheHost [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchHostExamples >> everyLinuxTerminalTakesTheArgumentsItDocuments [
+	"The arguments that open a window running /bin/sh and the wrapper script, for every terminal a launch looks for and for one it does not know, without a colour: the title goes where each takes it, and the command after the flag each documents (x-terminal-emulator by Debian's policy)."
+
+	<gtExample>
+	<return: #Dictionary>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Linux each known terminal gets the arguments it documents for a title and a command to run'>
+	| aTerminal aRun theArguments |
+	aTerminal := GtLLinuxTerminalApplication new.
+	aRun := #('/bin/sh' '/s/launch.sh').
+	theArguments := Dictionary new.
+	GtLLinuxTerminalApplication knownPrograms , #('foot')
+		do: [ :each | 
+			theArguments
+				at: each
+				put: (aTerminal
+						argumentsFor: each
+						toRun: aRun
+						titled: 'T'
+						colored: nil) asArray ].
+	self
+		assert: theArguments
+		equals: {'xdg-terminal-exec' -> #('/bin/sh' '/s/launch.sh').
+				'x-terminal-emulator' -> #('-T' 'T' '-e' '/bin/sh' '/s/launch.sh').
+				'kitty' -> #('--title' 'T' '/bin/sh' '/s/launch.sh').
+				'ghostty' -> #('--title=T' '-e' '/bin/sh' '/s/launch.sh').
+				'gnome-terminal' -> #('--title' 'T' '--' '/bin/sh' '/s/launch.sh').
+				'ptyxis' -> #('--new-window' '--' '/bin/sh' '/s/launch.sh').
+				'kgx' -> #('--title' 'T' '--' '/bin/sh' '/s/launch.sh').
+				'konsole' -> #('-e' '/bin/sh' '/s/launch.sh').
+				'xfce4-terminal' -> #('-T' 'T' '-x' '/bin/sh' '/s/launch.sh').
+				'xterm' -> #('-T' 'T' '-e' '/bin/sh' '/s/launch.sh').
+				'foot' -> #('-e' '/bin/sh' '/s/launch.sh')} asDictionary.
+	^ theArguments
+]
+
+{ #category : 'examples' }
 GtLWorkbenchHostExamples >> linuxTerminalIsTheOneOfTheVariableElseTheFirstInstalled [
-	"TERMINAL wins, as a name in PATH or a full path; one that is not installed is passed over. Then come xdg-terminal-exec, kitty, ghostty, kgx and xterm."
+	"TERMINAL wins, as a name the host finds or a full path; one that is not installed is passed over. Then come the known terminals in their order, the desktop's choice first."
 
 	<gtExample>
 	<return: #GtLLinuxTerminalApplication>
-	<gtLRequirement: 'agent-workbench/request-9.7 on Linux a launch opens the terminal that TERMINAL names, else the first installed one of xdg-terminal-exec, kitty, ghostty, kgx and xterm'>
+	<gtLRequirement: 'agent-workbench/request-9.7 on Linux a launch opens the terminal that TERMINAL names, else the first installed one of xdg-terminal-exec, x-terminal-emulator, kitty, ghostty, gnome-terminal, ptyxis, kgx, konsole, xfce4-terminal and xterm, found by the host''s rule for programs'>
 	| theNames aTerminal |
-	theNames := #('xdg-terminal-exec' 'kitty' 'ghostty' 'kgx' 'xterm').
+	theNames := GtLLinuxTerminalApplication knownPrograms.
+	self
+		assert: theNames
+		equals: #('xdg-terminal-exec' 'x-terminal-emulator' 'kitty' 'ghostty' 'gnome-terminal' 'ptyxis' 'kgx' 'konsole' 'xfce4-terminal' 'xterm').
 	theNames
 		withIndexDo: [ :each :anIndex | 
 			self
@@ -207,16 +284,15 @@ GtLWorkbenchHostExamples >> linuxTerminalIsTheOneOfTheVariableElseTheFirstInstal
 
 { #category : 'private' }
 GtLWorkbenchHostExamples >> linuxTerminalWithPrograms: theNames [
-	"The Linux terminal on a fake host whose /usr/bin has, of the known programs, only theNames; no TERMINAL is set."
+	"The Linux terminal on a fake host whose PATH is /usr/bin, which has, of the known programs, only theNames; no TERMINAL is set."
 
 	| aHost |
 	aHost := GtLFakeHost on: GtLHost linux.
+	aHost imagePath: '/usr/bin'.
 	GtLLinuxTerminalApplication knownPrograms
 		do: [ :each | (theNames includes: each) ifFalse: [ aHost withoutProgram: '/usr/bin/' , each ] ].
 	^ (GtLLinuxTerminalApplication forHost: aHost)
-		environment: (Dictionary new
-				at: 'PATH' put: '/usr/bin';
-				yourself);
+		environment: Dictionary new;
 		yourself
 ]
 
@@ -280,7 +356,7 @@ GtLWorkbenchHostExamples >> linuxWithoutATerminalSaysWhatToInstall [
 				titled: 'My work'
 				colored: nil
 				in: nil ] on: Error do: [ :anError | anError messageText ])
-		equals: 'no terminal found on Linux: install one of xdg-terminal-exec, kitty, ghostty, kgx, xterm, or name yours in the TERMINAL variable'.
+		equals: 'no terminal found on Linux: install one of xdg-terminal-exec, x-terminal-emulator, kitty, ghostty, gnome-terminal, ptyxis, kgx, konsole, xfce4-terminal, xterm, or name yours in the TERMINAL variable'.
 	^ aTerminal
 ]
 

@@ -1,9 +1,10 @@
 "
-I test how the New session form ({{gtClass:GtLWorkSessionRequestElement}}) and its request follow the latest GT release, without a network.
+I test how the New session form ({{gtClass:GtLWorkSessionRequestElement}}) and its request take the GT release, without a network.
 
-- The form starts the look-up and never waits for it; a release that arrives while it is open shows at once, and disturbs no text being typed ({{gtMethod:GtLNewSessionReleaseExamples>>#aNewReleaseArrivesInTheOpenForm}}, {{gtMethod:GtLNewSessionReleaseExamples>>#textBeingTypedIsNotDisturbed}}).
-- What the user chose stays: a typed tag, also the very one offered, another image source and every other edit ({{gtMethod:GtLNewSessionReleaseExamples>>#aTypedTagStays}}, {{gtMethod:GtLNewSessionReleaseExamples>>#anImageTheUserChoseStaysUntilAProfileIsChosen}}).
-- A kept draft is shown up to date; a request handed to Create, a closed form and a failed look-up change nothing.
+- The form starts the look-up and never waits for it; a release that arrives while it is open shows at once, and disturbs no text being typed ({{gtMethod:GtLNewSessionReleaseExamples>>#aNewReleaseArrivesInTheOpenForm}}, {{gtMethod:GtLNewSessionReleaseExamples>>#textBeingTypedIsNotDisturbed}}, {{gtMethod:GtLNewSessionReleaseExamples>>#anEmptiedReleaseBoxIsNotRefilled}}).
+- The form shows the rule that gives the release and where its tag comes from, and lets the user switch ({{gtMethod:GtLNewSessionReleaseExamples>>#theReleaseChoicesInTheForm}}); a typed tag shows as one at once and stays ({{gtMethod:GtLNewSessionReleaseExamples>>#typingATagShowsItsRuleAtOnce}}, {{gtMethod:GtLNewSessionReleaseExamples>>#aTypedTagStays}}); Fixed tag with no release known asks for one ({{gtMethod:GtLNewSessionReleaseExamples>>#aFixedTagWithNoReleaseKnownStartsEmpty}}); a changed rule is listed and the profile gives its own back ({{gtMethod:GtLNewSessionReleaseExamples>>#aChangedReleaseIsListedAndTheProfileGivesItBack}}).
+- A kept draft shows the release its rule gives now; a created work session, a closed form and a failed look-up keep their tag ({{gtMethod:GtLNewSessionReleaseExamples>>#aFailedLookUpKeepsTheTagAndSaysWhy}}).
+- A created request stays created when the look-up ends ({{gtMethod:GtLNewSessionReleaseExamples>>#aCreatedRequestStaysCreatedWhenALookUpEnds}}); a look-up that runs is said to run, once ({{gtMethod:GtLNewSessionReleaseExamples>>#aRunningLookUpSaysSoOnce}}); the box is marked when it holds the tag of a rule ({{gtMethod:GtLNewSessionReleaseExamples>>#theBoxSaysWhenItHoldsTheTagOfARule}}).
 - Only a workbench that may create work sessions looks anything up ({{gtMethod:GtLNewSessionReleaseExamples>>#onlyAWorkbenchThatMayCreateLooksUp}}).
 
 The fixtures hold a look-up back until the example ends it ({{gtMethod:GtLNewSessionReleaseExamples>>#workbenchWaitingFor:}}, {{gtMethod:GtLNewSessionReleaseExamples>>#endTheLookUpOf:in:}}).
@@ -17,75 +18,143 @@ Class {
 }
 
 { #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> aChangedReleaseIsListedAndTheProfileGivesItBack [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/request-15.8 a release rule other than the profile''s is listed as changed since the profile; choosing the profile again, as its entry says, gives its rule back'>
+	| aWorkbench aRequest aScripter aForm anIndex |
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
+	aRequest := aWorkbench newRequest.
+	aScripter := self forms scripterOnFormOf: aRequest.
+	aForm := self formIn: aScripter.
+	self forms click: #'releaseChoice-workbenchImage' in: aScripter.
+	self
+		assert: aRequest changesFromProfile
+		equals: #('GT release: this workbench image''s').
+	self
+		assert: aRequest profileChangesText
+		equals: 'Starting point · changed: GT release: this workbench image''s · choose it again to start from it'.
+	anIndex := aWorkbench profiles indexOf: aRequest profile.
+	self forms click: ('profile-' , anIndex printString) asSymbol in: aScripter.
+	self assert: aRequest draftSpec imageSource choice followsTheSetting.
+	self assert: aRequest changesFromProfile isEmpty.
+	self assert: aForm imageField releaseChoice equals: #setting.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - form' }
 GtLNewSessionReleaseExamples >> aClosedFormIsNotUpdated [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a New session form that was closed is not updated when the look-up it started ends, nor is its draft; the next form shows the release found'>
-	| aWorkbench aDraft aScripter aForm theProfiles |
+	<gtLRequirement: 'agent-workbench/request-1.11 a New session form that was closed is not updated when the look-up it started ends; its draft follows the release found, and so does the next form'>
+	| aWorkbench aDraft aScripter aForm |
 	aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
 	aDraft := aWorkbench newSessionDraft.
 	aScripter := self forms scripterOnFormOf: aDraft.
 	aForm := self formIn: aScripter.
-	theProfiles := aForm shownProfiles.
 	aForm removeFromParent.
 	aScripter pulseUntilReady.
 	self endTheLookUpOf: aWorkbench in: aScripter.
-	self assert: aForm shownProfiles equals: theProfiles.
 	self assert: aForm imageField imageText equals: 'v1.1.796'.
-	self assert: aDraft spec imageSource tag equals: 'v1.1.796'.
+	self assert: aDraft spec imageSource tag equals: 'v1.1.797'.
 	aScripter := self forms scripterOnFormOf: aWorkbench newSessionDraft.
 	self assert: (self formIn: aScripter) imageField imageText equals: 'v1.1.797'.
 	^ aScripter
 ]
 
 { #category : 'examples - form' }
-GtLNewSessionReleaseExamples >> aCreatedRequestStaysAsItIs [
+GtLNewSessionReleaseExamples >> aCreatedRequestStaysCreatedWhenALookUpEnds [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a release found after Create changes neither the request that was handed to Create, nor the form that still shows it, nor the work session'>
-	| aWorkbench aRequest aScripter aForm aProfile aWorkSession |
+	<gtLRequirement: 'agent-workbench/request-1.11 a request handed to Create is not created again by an update of the form, such as the end of the look-up of the latest release: Create stays off until the user edits the request'>
+	| aWorkbench aRequest aScripter aForm |
 	aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
 	aRequest := aWorkbench newRequest.
 	aRequest prompt: 'Run the parser tests'.
-	aProfile := aRequest profile.
 	aScripter := self forms scripterOnFormOf: aRequest.
 	aForm := self formIn: aScripter.
-	self assert: aRequest isHandedToCreate not.
+	self assert: aForm isCreateEnabled.
 	self forms click: #create in: aScripter.
-	self assert: aRequest isHandedToCreate.
+	self assert: aForm isCreateEnabled not.
+	self endTheLookUpOf: aWorkbench in: aScripter.
+	self assert: aForm imageField imageText equals: 'v1.1.797'.
+	self assert: aForm isCreateEnabled not.
+	self assert: aWorkbench workSessions size equals: 1.
+	self forms click: #'releaseChoice-latest' in: aScripter.
+	self assert: aForm isCreateEnabled.
+	^ aScripter
+]
+
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> aCreatedWorkSessionKeepsItsRelease [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 a release found after Create changes nothing of the work session created: its spec names the tag taken at Create'>
+	| aWorkbench aRequest aScripter aWorkSession |
+	aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
+	aRequest := aWorkbench newRequest.
+	aRequest prompt: 'Run the parser tests'.
+	aScripter := self forms scripterOnFormOf: aRequest.
+	self forms click: #create in: aScripter.
 	aWorkSession := aWorkbench workSessions anyOne.
 	aWorkbench system scheduler runPending.
 	aScripter pulseUntilReady.
 	self assert: aWorkbench system latestGtRelease tag equals: 'v1.1.797'.
-	self assert: aRequest bringUpToDate not.
-	self assert: aRequest profile == aProfile.
-	self assert: aRequest spec imageSource tag equals: 'v1.1.796'.
-	self assert: aForm imageField imageText equals: 'v1.1.796'.
 	self assert: aWorkSession spec imageSource tag equals: 'v1.1.796'.
+	self assert: aWorkSession spec imageSource origin equals: #workbenchImage.
 	self assert: aWorkbench newRequest spec imageSource tag equals: 'v1.1.797'.
 	^ aWorkSession
 ]
 
 { #category : 'examples - form' }
-GtLNewSessionReleaseExamples >> aFailedLookUpChangesNothing [
+GtLNewSessionReleaseExamples >> aFailedLookUpKeepsTheTagAndSaysWhy [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a look-up that fails, or finds the release already offered, leaves the open New session form as it is, down to the plan it shows'>
+	<gtLRequirement: 'agent-workbench/request-1.11 a look-up that fails, or finds the release already offered, leaves the tag of the open New session form and of its plan as it is; the form says where the tag comes from now'>
 	^ {''.
 		self lookUps pageOf: 'v1.1.796'}
 		collect: [ :aUrl | 
-			| aWorkbench aScripter aForm theProfiles aPlan |
+			| aWorkbench aScripter aForm theProfiles |
 			aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
 			self lookUps lead: aWorkbench system to: aUrl.
 			aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
 			aForm := self formIn: aScripter.
 			theProfiles := aForm shownProfiles.
-			aPlan := aForm previewed.
 			self endTheLookUpOf: aWorkbench in: aScripter.
 			self
 				assert: aWorkbench system latestGtRelease failure isNil
 				equals: aUrl notEmpty.
 			self assert: aForm shownProfiles equals: theProfiles.
-			self assert: aForm previewed == aPlan.
+			self
+				assert: aForm previewed workSession spec imageSource tag
+				equals: 'v1.1.796'.
 			self assert: aForm imageField imageText equals: 'v1.1.796'.
+			self
+				assert: (aForm imageField releaseCaptionText
+						includesSubstring: (aUrl isEmpty
+								ifTrue: [ 'the latest GT release is not known (the page of the latest release leads to no release tag' ]
+								ifFalse: [ 'the latest release on GitHub' ])).
 			aScripter ]
+]
+
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> aFixedTagWithNoReleaseKnownStartsEmpty [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 Fixed tag while no GT release is known starts with an empty box that asks for a tag; Create waits for one, and no tag is called malformed before one is typed'>
+	| aWorkbench aScripter aForm |
+	aWorkbench := self releases workbenchOnRelease: nil.
+	aWorkbench system scheduler: GtLDeferringScheduler new.
+	aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
+	aForm := self formIn: aScripter.
+	self forms click: #'releaseChoice-tag' in: aScripter.
+	self assert: aForm imageField releaseChoice equals: #tag.
+	self assert: aForm imageField imageText equals: ''.
+	self
+		assert: aForm imageField releaseCaptionText
+		equals: 'no tag yet: name a release tag of the shape v1.2.3, not older than '
+				, GtLReleaseImageSource oldestSupportedTag.
+	self
+		assert: (aForm request validate collect: [ :each | each asString ]) asArray
+		equals: #('GT release: no tag yet: name a release tag of the shape v1.2.3').
+	self assert: aForm isCreateEnabled not.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
 ]
 
 { #category : 'examples - form' }
@@ -93,11 +162,10 @@ GtLNewSessionReleaseExamples >> aKeptDraftIsShownUpToDate [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/request-4.14 a New session draft kept while its form was closed is shown again on the release found meanwhile, with its profile highlighted and its edits kept'>
 	| aWorkbench aDraft aScripter aForm |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
 	aDraft := aWorkbench newSessionDraft.
 	aDraft useWindowChoice: #headless.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	self assert: (aWorkbench profiles identityIncludes: aDraft profile) not.
+	self releases publish: 'v1.1.797' for: aWorkbench.
 	aScripter := self forms scripterOnFormOf: aWorkbench newSessionDraft.
 	aForm := self formIn: aScripter.
 	self assert: aForm request == aDraft.
@@ -136,63 +204,30 @@ GtLNewSessionReleaseExamples >> aNewReleaseArrivesInTheOpenForm [
 	^ aScripter
 ]
 
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> aRequestAndItsProfileNameOneRelease [
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> aRunningLookUpSaysSoOnce [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a request, its profile and the profile digest its spec records name the same GT release, also when it was made from an earlier profile object or brought up to date'>
-	| aWorkbench anEarlierProfile aDraft theRequests |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-	anEarlierProfile := aWorkbench quickStartProfile.
-	aDraft := aWorkbench newRequest.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	aDraft bringUpToDate.
-	theRequests := {aDraft.
-			GtLWorkSessionRequest workbench: aWorkbench profile: anEarlierProfile}.
-	theRequests
-		do: [ :each | 
-			self assert: each spec imageSource tag equals: 'v1.1.797'.
-			self assert: each profile template imageSource tag equals: 'v1.1.797'.
-			self
-				assert: ((each spec asDictionary at: 'profile') at: 'digest')
-				equals: aWorkbench quickStartProfile digest ].
-	self assert: anEarlierProfile template imageSource tag equals: 'v1.1.796'.
-	^ theRequests
-]
-
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> aRequestOfEarlierCodeKeepsItsTag [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a request made by code that did not record who chose its image source, such as a draft in an image that loads this version, keeps its release tag when brought up to date, and takes the profile offered now'>
-	| aWorkbench aRequest |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
+	<gtLRequirement: 'agent-workbench/request-1.11 while the latest GT release is being looked up, the form says so once, in the release''s caption, and the request''s note and source say the new image gets this workbench image''s release'>
+	| aWorkbench aRequest aScripter aForm theNote |
+	aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
 	aRequest := aWorkbench newRequest.
-	aRequest instVarNamed: #usesProfileImage put: nil.
-	aRequest instVarNamed: #isHandedToCreate put: nil.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	self assert: aRequest bringUpToDate.
-	self assert: aRequest profile == aWorkbench quickStartProfile.
-	self assert: aRequest spec imageSource tag equals: 'v1.1.796'.
-	aRequest useProfileImageSource.
-	self assert: aRequest spec imageSource tag equals: 'v1.1.797'.
-	^ aRequest
-]
-
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> aRequestWhoseProfileIsGoneStaysAsItIs [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a request whose profile the workbench no longer offers by its name stays as it is when brought up to date'>
-	| aWorkbench aProfile aRequest |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-	aProfile := GtLLatestReleaseProfile
-			name: 'No longer offered'
-			description: 'For examples'
-			template: aWorkbench quickStartProfile template snapshot.
-	aRequest := GtLWorkSessionRequest workbench: aWorkbench profile: aProfile.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	self assert: aRequest bringUpToDate not.
-	self assert: aRequest profile == aProfile.
-	self assert: aRequest spec imageSource tag equals: 'v1.1.796'.
-	^ aRequest
+	aScripter := self forms scripterOnFormOf: aRequest.
+	aForm := self formIn: aScripter.
+	self assert: aWorkbench system latestGtRelease isRefreshing.
+	theNote := 'the latest GT release is not known (being looked up): the new image gets v1.1.796, this workbench image''s release'.
+	self assert: (aRequest notes includes: theNote).
+	self
+		assert: aForm imageField releaseCaptionText
+		equals: 'v1.1.796: the latest GT release is not known (being looked up), so this workbench image''s release (follows the workbench setting: latest)'.
+	self
+		assert: (aForm noteTexts
+				anySatisfy: [ :each | each includesSubstring: 'the latest GT release is not known' ])
+				not.
+	self
+		assert: aRequest resolvedImageSource label
+		equals: 'GT release v1.1.796 (this workbench image''s: the latest is not known)'.
+	self endTheLookUpOf: aWorkbench in: aScripter.
+	^ aScripter
 ]
 
 { #category : 'examples - form' }
@@ -224,36 +259,6 @@ GtLNewSessionReleaseExamples >> aTypedTagStays [
 			aScripter ]
 ]
 
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> anAddedProfileFollowsTheLatestRelease [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-2.1 agent-workbench/request-1.11 a profile added to a workbench is offered at its place on the latest GT release if it follows it, as the same object while the release stays; every other added profile stays the very object that was added'>
-	| aWorkbench aFollowing aPlain |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-	aPlain := aWorkbench addProfile: GtLWorkbenchExamples new fakeProfile.
-	aFollowing := aWorkbench
-			addProfile: (GtLLatestReleaseProfile
-					name: 'Added'
-					description: 'For examples'
-					template: GtLWorkbenchProfile releaseWithClaudeInTerminal template).
-	#('v1.1.797' 'v1.1.798')
-		do: [ :aTag | 
-			| anOffered |
-			self profiles publish: aTag for: aWorkbench.
-			anOffered := aWorkbench profiles first.
-			self assert: anOffered name equals: 'Added'.
-			self assert: anOffered template imageSource tag equals: aTag.
-			self assert: aWorkbench profiles first == anOffered.
-			self assert: aWorkbench profiles second == aPlain.
-			self assert: aWorkbench newRequest profile == aWorkbench quickStartProfile ].
-	self
-		assert: (aWorkbench profiles count: [ :each | each name = 'Added' ])
-		equals: 1.
-	self
-		assert: (aWorkbench currentProfileFor: aFollowing) == aWorkbench profiles first.
-	^ aWorkbench
-]
-
 { #category : 'examples - form' }
 GtLNewSessionReleaseExamples >> anEmptiedImageBoxIsNotRefilled [
 	<gtExample>
@@ -275,33 +280,24 @@ GtLNewSessionReleaseExamples >> anEmptiedImageBoxIsNotRefilled [
 	^ aScripter
 ]
 
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> anImageTheUserChoseStaysUntilAProfileIsChosen [
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> anEmptiedReleaseBoxIsNotRefilled [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 an image source the user or a script chose stays when a request is brought up to date, also the release already offered; its profile is the one offered now, and choosing a profile afresh follows the latest release again'>
-	| aWorkbench theEdits |
-	theEdits := {[ :aRequest | aRequest useReleaseImage: 'v1.1.796' ].
-			[ :aRequest | aRequest useImageChoice: #release text: 'v1.1.796' ].
-			[ :aRequest | aRequest useReleaseImage: 'v1.1.700' ].
-			[ :aRequest | aRequest useLocalBuild: 'v1.1.796' ]}.
-	theEdits
-		do: [ :anEdit | 
-			| aRequest aSource |
-			aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-			aRequest := aWorkbench newRequest.
-			self assert: aRequest usesProfileImage.
-			anEdit value: aRequest.
-			self assert: aRequest usesProfileImage not.
-			aSource := aRequest spec imageSource asSpecDictionary.
-			self profiles publish: 'v1.1.797' for: aWorkbench.
-			self assert: aRequest bringUpToDate.
-			self assert: aRequest spec imageSource asSpecDictionary equals: aSource.
-			self assert: aRequest profile == aWorkbench quickStartProfile.
-			aRequest profile: aWorkbench quickStartProfile.
-			self profiles publish: 'v1.1.798' for: aWorkbench.
-			aRequest bringUpToDate.
-			self assert: aRequest spec imageSource tag equals: 'v1.1.798' ].
-	^ aWorkbench
+	<gtLRequirement: 'agent-workbench/request-1.11 a release that arrives while the user has emptied the release box, to type another tag, leaves the box empty; meanwhile the request follows the workbench setting'>
+	| aWorkbench aScripter aForm |
+	aWorkbench := self workbenchWaitingFor: 'v1.1.797'.
+	aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
+	aForm := self formIn: aScripter.
+	self forms click: #imageValue in: aScripter.
+	self forms pressKey: BlKeyboardKey end in: aScripter.
+	aForm imageField imageText size
+		timesRepeat: [ self forms pressKey: BlKeyboardKey backspace in: aScripter ].
+	self assert: aForm imageField imageText equals: ''.
+	self endTheLookUpOf: aWorkbench in: aScripter.
+	self assert: aForm imageField imageText equals: ''.
+	self assert: aForm request draftSpec imageSource choice followsTheSetting.
+	self assert: aForm request spec imageSource tag equals: 'v1.1.797'.
+	^ aScripter
 ]
 
 { #category : 'fixtures' }
@@ -410,44 +406,8 @@ GtLNewSessionReleaseExamples >> onlyAWorkbenchThatMayCreateLooksUp [
 ]
 
 { #category : 'fixtures' }
-GtLNewSessionReleaseExamples >> profiles [
-	^ GtLLatestReleaseProfileExamples new
-]
-
-{ #category : 'examples - request' }
-GtLNewSessionReleaseExamples >> profilesOfOneNameAreNotMixedUp [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/client-2.1 a request keeps following its own profile when an added profile has the same name, and stays as it is when no single profile of its kind has that name'>
-	| aWorkbench aBuiltIn aRequest aPlain aPlainRequest anUnclearRequest |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-	aRequest := aWorkbench newRequest.
-	aBuiltIn := aRequest profile.
-	aPlain := GtLWorkbenchProfile
-			name: aBuiltIn name
-			description: 'For examples'
-			template: aBuiltIn template snapshot.
-	aWorkbench addProfile: aPlain.
-	self assert: aRequest bringUpToDate not.
-	self assert: aRequest profile == aBuiltIn.
-	aPlainRequest := GtLWorkSessionRequest workbench: aWorkbench profile: aPlain.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	self assert: aRequest bringUpToDate.
-	self assert: aRequest profile class equals: GtLLatestReleaseProfile.
-	self assert: aRequest spec imageSource tag equals: 'v1.1.797'.
-	self assert: aPlainRequest bringUpToDate not.
-	self assert: aPlainRequest spec imageSource tag equals: 'v1.1.796'.
-	anUnclearRequest := GtLWorkSessionRequest
-			workbench: aWorkbench
-			profile: aRequest profile.
-	aWorkbench
-		addProfile: (GtLLatestReleaseProfile
-				name: aBuiltIn name
-				description: 'For examples'
-				template: aBuiltIn template snapshot).
-	self profiles publish: 'v1.1.798' for: aWorkbench.
-	self assert: anUnclearRequest bringUpToDate not.
-	self assert: anUnclearRequest spec imageSource tag equals: 'v1.1.797'.
-	^ aWorkbench
+GtLNewSessionReleaseExamples >> releases [
+	^ GtLReleaseChoiceExamples new
 ]
 
 { #category : 'examples - form' }
@@ -487,83 +447,34 @@ GtLNewSessionReleaseExamples >> textBeingTypedIsNotDisturbed [
 ]
 
 { #category : 'examples - form' }
-GtLNewSessionReleaseExamples >> theHighlightedProfileGivesItsImageCodeBack [
+GtLNewSessionReleaseExamples >> theBoxSaysWhenItHoldsTheTagOfARule [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.17 agent-workbench/request-3.8 the agent image code that is active in the New session form is the request''s, also when a click on the profile already chosen takes back a copy of this workbench image, whose default is another one'>
-	| aWorkbench aRequest aScripter |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-	aRequest := aWorkbench newRequest.
-	aRequest useCopyOfInstallation: FileLocator imageDirectory fullName.
-	self assert: aRequest codePolicy formChoice equals: #workbenchImage.
-	aScripter := self forms scripterOnFormOf: aRequest.
+	<gtLRequirement: 'agent-workbench/request-1.11 the header of the release choices names the choice; under a rule the box is marked as holding the tag the rule gives now, under Fixed tag it is the tag'>
+	| aWorkbench aScripter aForm theHints |
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
+	self releases publish: 'v1.1.797' for: aWorkbench.
+	aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
+	aForm := self formIn: aScripter.
 	self
-		assert: (aScripter element query // #'code-policy-workbenchImage') anyOne isActivated.
-	self forms
-		click: ('profile-'
-				, (aWorkbench profiles identityIndexOf: aRequest profile) printString)
-				asSymbol
-		in: aScripter.
-	self assert: aRequest codePolicy formChoice equals: #newer.
-	self
-		assert: ((aScripter element query // #'code-policy' // BrToggle) all
-				select: [ :each | each isActivated ]
-				thenCollect: [ :each | each id asSymbol ]) asArray
-		equals: #(#'code-policy-newer').
-	self assert: aRequest spec imageSource tag equals: 'v1.1.796'.
+		assert: aForm imageField imageCaptionText
+		equals: 'GT release: Which release'.
+	theHints := #(#'releaseChoice-setting' #'releaseChoice-latest' #'releaseChoice-workbenchImage' #'releaseChoice-tag')
+			collect: [ :anId | 
+				self forms click: anId in: aScripter.
+				aForm imageField releaseBoxHintText ].
+	self assert: (theHints first: 3) asSet size equals: 1.
+	self assert: (theHints first includesSubstring: 'the tag this rule gives now').
+	self assert: theHints last isEmpty.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
-]
-
-{ #category : 'examples - form' }
-GtLNewSessionReleaseExamples >> theHighlightedProfileGivesItsReleaseBack [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/request-3.8 a click on the profile already chosen gives back its image source and the latest release after the user typed a tag, or in a draft made by earlier code; every other edit stays, also a half typed one'>
-	^ {[ :aRequest | aRequest useReleaseImage: 'v1.1.700' ].
-		[ :aRequest | 
-		aRequest
-			instVarNamed: #usesProfileImage put: nil;
-			instVarNamed: #isHandedToCreate put: nil ]}
-		collect: [ :aPreparation | 
-			| aWorkbench aRequest aScripter aForm |
-			aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
-			aRequest := aWorkbench newRequest.
-			aRequest useWindowChoice: #headless.
-			aPreparation value: aRequest.
-			self profiles publish: 'v1.1.797' for: aWorkbench.
-			aScripter := self forms scripterOnFormOf: aRequest.
-			aForm := self formIn: aScripter.
-			self forms
-				type: 'Fix parser'
-				into: #title
-				in: aScripter.
-			self forms
-				type: 'half'
-				into: #controlPort
-				in: aScripter.
-			self assert: aForm imageField imageText ~= 'v1.1.797'.
-			self forms
-				click: ('profile-'
-						, (aForm shownProfiles identityIndexOf: aRequest profile) printString)
-						asSymbol
-				in: aScripter.
-			self assert: aRequest usesProfileImage.
-			self assert: aForm imageField imageText equals: 'v1.1.797'.
-			self assert: aRequest spec imageSource tag equals: 'v1.1.797'.
-			self assertForm: aForm offersTheProfilesOf: aWorkbench.
-			self assert: aForm imageField windowChoice equals: #headless.
-			self assert: aRequest spec vmMode equals: #headless.
-			self assert: aRequest title equals: 'Fix parser'.
-			self
-				assert: (aForm query // #controlPort) anyOne text asString
-				equals: 'half'.
-			aScripter ]
 ]
 
 { #category : 'examples - request' }
 GtLNewSessionReleaseExamples >> theOtherEditsStayAndTheReleaseFollows [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.11 a request brought up to date takes the new release and keeps every other edit; a window, a port or an agent image code the user chose does not hold the release back'>
+	<gtLRequirement: 'agent-workbench/request-1.11 a request takes the new release and keeps every other edit; a window, a port, an agent image code or a platform the user chose does not hold the release back'>
 	| aWorkbench aRequest |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
 	aRequest := aWorkbench newRequest.
 	aRequest
 		title: 'Parser fix';
@@ -574,11 +485,10 @@ GtLNewSessionReleaseExamples >> theOtherEditsStayAndTheReleaseFollows [
 		useCodePolicyChoice: #own;
 		claudeModel: 'opus'.
 	aRequest draftSpec imageSource releasePlatform: 'Linux-x86_64'.
-	self assert: aRequest bringUpToDate not.
-	self profiles publish: 'v1.1.797' for: aWorkbench.
-	self assert: aRequest bringUpToDate.
-	self assert: aRequest bringUpToDate not.
+	self releases publish: 'v1.1.797' for: aWorkbench.
 	self assert: aRequest spec imageSource tag equals: 'v1.1.797'.
+	self assert: aRequest spec imageSource releasePlatform equals: 'Linux-x86_64'.
+	aRequest useWorkbenchImageRelease.
 	self assert: aRequest spec imageSource releasePlatform equals: 'Linux-x86_64'.
 	self assert: aRequest title equals: 'Parser fix'.
 	self assert: aRequest prompt equals: 'Make the parser examples green.'.
@@ -590,12 +500,109 @@ GtLNewSessionReleaseExamples >> theOtherEditsStayAndTheReleaseFollows [
 	^ aRequest
 ]
 
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> theReleaseChoicesInTheForm [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 the New session form shows which rule gives the GT release (the workbench setting''s, the latest, this workbench image''s or a fixed tag), the tag it gives now and where it comes from, and lets the user switch; Fixed tag keeps the tag shown, known as accepted, in the caption and the spec'>
+	| aWorkbench aScripter aForm theShown |
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
+	self releases publish: 'v1.1.797' for: aWorkbench.
+	aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
+	aForm := self formIn: aScripter.
+	theShown := OrderedCollection new.
+	theShown
+		add: {aForm imageField releaseChoice.
+				aForm imageField imageText.
+				aForm imageField releaseCaptionText}.
+	#(#'releaseChoice-workbenchImage' #'releaseChoice-tag' #'releaseChoice-latest' #'releaseChoice-setting')
+		do: [ :anId | 
+			self forms click: anId in: aScripter.
+			theShown
+				add: {aForm imageField releaseChoice.
+						aForm imageField imageText.
+						aForm imageField releaseCaptionText} ].
+	self
+		assert: (theShown collect: [ :each | each first ]) asArray
+		equals: #(#setting #workbenchImage #tag #latest #setting).
+	self
+		assert: (theShown collect: [ :each | each second ]) asArray
+		equals: #('v1.1.797' 'v1.1.796' 'v1.1.796' 'v1.1.797' 'v1.1.797').
+	self
+		assert: (theShown first third
+				beginsWith: 'v1.1.797: the latest release on GitHub, looked up ').
+	self
+		assert: (theShown first third endsWith: '(follows the workbench setting: latest)').
+	self
+		assert: theShown second third
+		equals: 'v1.1.796: this workbench image''s release'.
+	self
+		assert: theShown third third
+		equals: 'v1.1.796: a fixed tag, the one shown when Fixed tag was chosen'.
+	self
+		assert: (theShown fourth third
+				beginsWith: 'v1.1.797: the latest release on GitHub, looked up ').
+	self assert: aForm request draftSpec imageSource choice followsTheSetting.
+	self forms click: #'releaseChoice-tag' in: aScripter.
+	self assert: aForm request spec imageSource origin equals: #accepted.
+	self assert: aForm request spec imageSource tag equals: 'v1.1.797'.
+	self assert: aForm isCreateEnabled.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
+{ #category : 'examples - form' }
+GtLNewSessionReleaseExamples >> typingATagShowsItsRuleAtOnce [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.11 a release tag typed in the New session form shows at once as a fixed tag, typed; an emptied box follows the workbench setting and says which tag that gives now'>
+	| aWorkbench aScripter aForm theShown |
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
+	self releases publish: 'v1.1.797' for: aWorkbench.
+	aScripter := self forms scripterOnFormOf: aWorkbench newRequest.
+	aForm := self formIn: aScripter.
+	self forms click: #'releaseChoice-latest' in: aScripter.
+	self forms click: #imageValue in: aScripter.
+	self forms pressKey: BlKeyboardKey end in: aScripter.
+	aForm imageField imageText size
+		timesRepeat: [ self forms pressKey: BlKeyboardKey backspace in: aScripter ].
+	theShown := OrderedCollection new.
+	theShown
+		add: {aForm imageField releaseChoice.
+				aForm imageField releaseCaptionText}.
+	aScripter
+		typeStep: [ :s | 
+			s
+				label: 'Type a tag';
+				text: 'v1.1.750' ].
+	aScripter pulseUntilReady.
+	theShown
+		add: {aForm imageField releaseChoice.
+				aForm imageField releaseCaptionText}.
+	self assert: aForm imageField imageText equals: 'v1.1.750'.
+	self
+		assert: theShown last
+		equals: {#tag.
+				'v1.1.750: a fixed tag, typed'}.
+	self assert: theShown first first equals: #setting.
+	self
+		assert: (theShown first second
+				beginsWith: 'v1.1.797: the latest release on GitHub, looked up ').
+	self
+		assert: (theShown first second endsWith: '(follows the workbench setting: latest)').
+	self assert: aForm request spec imageSource origin equals: #typed.
+	self
+		assert: ((aScripter element query // #'profile-changes') all
+				detect: [ :each | each visibility isGone not ]) text asString
+		equals: 'Starting point · changed: GT release: v1.1.750 · choose it again to start from it'.
+	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
+	^ aScripter
+]
+
 { #category : 'fixtures' }
 GtLNewSessionReleaseExamples >> workbenchWaitingFor: aTag [
 	"A memory workbench on the release v1.1.796, whose next look-up finds aTag and ends only when endTheLookUpOf:in: says so."
 
 	| aWorkbench |
-	aWorkbench := self profiles workbenchOnRelease: 'v1.1.796'.
+	aWorkbench := self releases workbenchOnRelease: 'v1.1.796'.
 	aWorkbench system scheduler: GtLDeferringScheduler new.
 	self lookUps lead: aWorkbench system to: (self lookUps pageOf: aTag).
 	^ aWorkbench

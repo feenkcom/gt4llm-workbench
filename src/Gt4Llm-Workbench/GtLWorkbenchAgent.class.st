@@ -64,7 +64,7 @@ GtLWorkbenchAgent >> claudeLogin [
 
 { #category : 'login' }
 GtLWorkbenchAgent >> claudeLoginRefusal [
-	"Why the workbench agent has no login, or nil, with a first clause short enough for the Actions menu (GtLWorkbench>>#menuReasonOf:). As in the New session form, only Claude Code with a Claude settings type that offers a login (None) has one; Bedrock signs in through AWS."
+	"Why the workbench agent has no login, or nil, with a first clause short enough for the Actions menu (GtLWorkbench>>#menuReasonOf:). As in the New session form, only Claude Code with a Claude settings type that offers a login (None) has one, and only while the workbench image's login token does not log it in; Bedrock signs in through AWS."
 
 	| aKind |
 	self profile
@@ -74,6 +74,9 @@ GtLWorkbenchAgent >> claudeLoginRefusal [
 		ifNil: [ ^ 'no Claude login: the workbench agent does not run Claude Code' ].
 	aKind setup offersLogin
 		ifFalse: [ ^ 'no Claude login: the workbench agent runs with ' , aKind setup typeLabel ].
+	(aKind setup offersLoginIn: workbench)
+		ifFalse: [ ^ 'no Claude login needed: ' , GtLNoSettingsClaudeSetup loginTokenVariableName
+				, ' of the workbench image logs Claude Code in' ].
 	^ nil
 ]
 

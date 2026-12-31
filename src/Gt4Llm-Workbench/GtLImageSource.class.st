@@ -35,13 +35,6 @@ GtLImageSource class >> formDefaultText [
 ]
 
 { #category : 'form' }
-GtLImageSource class >> formDefaultTextIn: aWorkbench [
-	"What the form's field starts with when the user chooses me; a source whose text depends on the workbench overrides this one."
-
-	^ self formDefaultText
-]
-
-{ #category : 'form' }
 GtLImageSource class >> formLabel [
 	<gtLWorkbenchFormChoice: 5>
 	^ 'The profile''s image'
@@ -173,6 +166,13 @@ GtLImageSource >> linksInto: aDirectory for: aWorkSession [
 	^ false
 ]
 
+{ #category : 'validating' }
+GtLImageSource >> notesFor: aRequest [
+	"What a request tells of me without refusing Create."
+
+	^ #()
+]
+
 { #category : 'accessing' }
 GtLImageSource >> ownsInstallation [
 	^ true
@@ -199,6 +199,13 @@ GtLImageSource >> preCopyHooks [
 	"The hooks whose actions run before an installation is copied: only a copy of an installation has them (GtLCopyInstallationImageSource)."
 
 	^ #()
+]
+
+{ #category : 'resolving' }
+GtLImageSource >> resolveIn: aWorkbench [
+	"What a spec of a new work session needs to know of me that depends on the workbench at Create; nothing, but for a release that follows a rule (GtLReleaseImageSource)."
+
+	
 ]
 
 { #category : 'accessing' }

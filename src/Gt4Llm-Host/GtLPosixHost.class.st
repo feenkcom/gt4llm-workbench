@@ -16,6 +16,15 @@ GtLPosixHost >> capabilities [
 	^ GtLHost capabilityLabels keys asSet
 ]
 
+{ #category : 'programs' }
+GtLPosixHost >> loginShellProgram [
+	"SHELL, the account's login shell, when it is an absolute path; else /bin/sh."
+
+	^ (Smalltalk os environment at: 'SHELL' ifAbsent: [ nil ])
+		ifNotNil: [ :aShell | (self isAbsolutePath: aShell) ifTrue: [ aShell ] ifFalse: [ '/bin/sh' ] ]
+		ifNil: [ '/bin/sh' ]
+]
+
 { #category : 'services' }
 GtLPosixHost >> newShell [
 	^ GtLPosixShell new

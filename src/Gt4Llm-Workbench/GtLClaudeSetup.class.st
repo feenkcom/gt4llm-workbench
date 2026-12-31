@@ -82,19 +82,18 @@ GtLClaudeSetup >> claudeFolderIn: aResolvedEnvironment home: aHome [
 ]
 
 { #category : 'validating' }
-GtLClaudeSetup >> claudeFolderNotesForHome: aHome [
-	"A folder chosen as CLAUDE_CONFIG_DIR keeps the login and onboarding of Claude Code in its .claude.json: without one Claude Code stops at its first-run onboarding. aHome is the HOME of the agent, against which the note abbreviates the folder."
+GtLClaudeSetup >> claudeFolderNotesForHome: aHome in: aWorkbench [
+	"A folder chosen as CLAUDE_CONFIG_DIR keeps the login and onboarding of Claude Code in its .claude.json: without one Claude Code stops at its first-run onboarding. aHome is the HOME of the agent, against which the note abbreviates the folder. While the workbench image's login token logs Claude Code in, the folder needs no login (offersLoginIn:)."
 
 	| aFolder |
-	(claudeFolder notNil and: [ claudeFolder beginsWith: '/' ])
-		ifFalse: [ ^ #() ].
+	(claudeFolder notNil and: [ claudeFolder beginsWith: '/' ]) ifFalse: [ ^ #() ].
 	aFolder := GtLClaudeFolder on: (aHome fileSystem referenceTo: claudeFolder).
 	aFolder hasLogin ifTrue: [ ^ #() ].
 	^ {'the Claude folder ' , (aFolder textIn: aHome)
 			, (aFolder directory exists
 					ifTrue: [ ' has no login yet' ]
 					ifFalse: [ ' does not exist yet' ]) , ': '
-			, (self offersLogin
+			, ((self offersLoginIn: aWorkbench)
 					ifTrue: [ 'log in first (Log in…)' ]
 					ifFalse: [ 'run Claude Code with it once first' ])
 			, ', or Claude Code stops at its first-run onboarding'}

@@ -16,6 +16,32 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'examples' }
+GtLWorkbenchHostMatrixExamples >> aLinuxLaunchThatTimesOutNamesTheTerminalLog [
+	"The terminal opens, but no agent process writes its pid file: the timed-out launch says where the terminal's output went."
+
+	<gtExample>
+	<return: #GtLWorkSessionOperation>
+	<gtLRequirement: 'agent-workbench/request-9.7 a launch on Linux that times out names the terminal''s log'>
+	| aWorkbench aRequest anOperation |
+	aWorkbench := self workbenchOn: (GtLHost named: 'Linux' architecture: 'x86_64').
+	aWorkbench system host imagePath: '/usr/bin'.
+	aWorkbench system host processes agentBehavior: #noPidFile.
+	aRequest := GtLWorkSessionRequest
+			workbench: aWorkbench
+			profile: (aWorkbench profileNamed: 'Fake installation of the host').
+	aRequest title: 'On the host'.
+	anOperation := aWorkbench create: aRequest.
+	self assert: anOperation isFailed.
+	self
+		assert: anOperation workSession agent latestRun outcome kind
+		equals: #timedOut.
+	self
+		assert: (anOperation summary includesSubstring: 'logs/terminal.log of the work session')
+		description: [ anOperation summary ].
+	^ anOperation
+]
+
 { #category : 'private' }
 GtLWorkbenchHostMatrixExamples >> createdOn: aHost [
 	| aWorkbench anOperation |
@@ -65,13 +91,14 @@ GtLWorkbenchHostMatrixExamples >> lifecycleOn: aHost [
 
 { #category : 'examples' }
 GtLWorkbenchHostMatrixExamples >> linuxLaunchesTheAgentInATerminal [
-	"The profile names no terminal, so the launch opens the default one of Linux."
+	"The profile names no terminal, so the launch opens the default one of Linux, the first known terminal in the fake host''s PATH."
 
 	<gtExample>
 	<return: #GtLWorkSession>
 	<gtLRequirement: 'agent-workbench/request-9.7 on Linux Create launches the agent in the default terminal of Linux, on fakes'>
 	| aWorkbench aRequest anOperation aWorkSession |
 	aWorkbench := self workbenchOn: (GtLHost named: 'Linux' architecture: 'x86_64').
+	aWorkbench system host imagePath: '/usr/bin'.
 	aRequest := GtLWorkSessionRequest
 			workbench: aWorkbench
 			profile: (aWorkbench profileNamed: 'Fake installation of the host').
@@ -84,8 +111,9 @@ GtLWorkbenchHostMatrixExamples >> linuxLaunchesTheAgentInATerminal [
 		assert: (aWorkSession system host processes commands
 				anySatisfy: [ :each | 
 					each logFile notNil
-						and: [ each logFile basename = 'terminal.log'
-								and: [ each arguments includes: '/bin/sh' ] ] ]).
+						and: [ each executable = '/usr/bin/xdg-terminal-exec'
+								and: [ each logFile basename = 'terminal.log'
+										and: [ each arguments includes: '/bin/sh' ] ] ] ]).
 	^ aWorkSession
 ]
 

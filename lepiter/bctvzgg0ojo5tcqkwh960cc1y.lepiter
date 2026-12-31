@@ -256,7 +256,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:53.786424+02:00"
+									"dateAndTimeString" : "2026-12-31T18:39:45.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -266,7 +266,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- `agentHome`, `claudeFolder` (\"Claude folder (empty: Claude's default, ~/.claude)\": the Claude folder new Claude Code requests and the workbench agent start from; an absolute path, or `~/…` for the agent home; a relative path is refused, \"an absolute path, or ~/… inside the agent home, not claude-custom\"), `maxRunningImages` (6) and `firstReleaseWithWorkbench`;"
+							"string" : "- `agentHome`, `claudeFolder` (\"Claude folder (empty: Claude's default, ~/.claude)\": the Claude folder new Claude Code requests and the workbench agent start from; an absolute path, or `~/…` for the agent home; a relative path is refused, \"an absolute path, or ~/… inside the agent home, not claude-custom\"), `maxRunningImages` (6), `releaseOfNewImages` (\"GT release of new agent images\": `latest` by default, `workbenchImage` or a tag not older than v1.1.721) and `firstReleaseWithWorkbench`;"
 						},
 						{
 							"__type" : "textSnippet",
@@ -1103,7 +1103,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T18:39:45.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -1113,7 +1113,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The release profiles are {{gtClass:GtLLatestReleaseProfile}}s: each names the latest GT release the workbench knows, and is made again when a newer one is found."
+							"string" : "The release profiles name no tag: their release source follows the workbench setting GT release of new agent images ({{gtClass:GtLReleaseChoice}}), by default the latest release, so a new release changes no profile."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1177,7 +1177,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T18:39:45.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -1187,7 +1187,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "{{gtClass:GtLWorkSessionRequest}} is what the user asks for: a profile, a title, a first prompt, an optional folder name, and its draft spec (`draftSpec`), which starts as a copy of the profile's template. The template is not read again, except that {{gtMethod:GtLWorkSessionRequest>>#bringUpToDate}}, which the New session form sends, takes the profile of the same name offered now and its GT release, unless the image source was chosen; every other edit stays. Every field of the New session form is an edit of the request (`useReleaseImage:`, `useAgentKindChoice:`, `useRunModeChoice:`, `useWindowChoice:`, `claudeModel:`, `codexReasoningEffort:`, `continueConversationWithId:`, `useCodePolicyChoice:`, …), and every edit answers the request. `offeredChoicesOf:` lists the keys each choice edit takes now."
+							"string" : "{{gtClass:GtLWorkSessionRequest}} is what the user asks for: a profile, a title, a first prompt, an optional folder name, and its draft spec (`draftSpec`), which starts as a copy of the profile's template. The template is not read again. A release choice becomes a tag only in the spec of Create ({{gtMethod:GtLWorkSessionRequest>>#spec}}), which records the tag, the rule that gave it and where the tag was known from; a kept draft takes the release its rule gives then. Every field of the New session form is an edit of the request (`useReleaseImage:`, `useLatestRelease`, `useWorkbenchImageRelease`, `useAgentKindChoice:`, `useRunModeChoice:`, `useWindowChoice:`, `claudeModel:`, `codexReasoningEffort:`, `continueConversationWithId:`, `useCodePolicyChoice:`, …), and every edit answers the request. `offeredChoicesOf:` lists the keys each choice edit takes now."
 						},
 						{
 							"__type" : "textSnippet",

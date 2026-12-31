@@ -305,7 +305,7 @@ GtLRequestFieldElement >> toggle: aChoice in: aToggleGroup [
 
 { #category : 'editing' }
 GtLRequestFieldElement >> validateForm [
-	form validate
+	form edited
 ]
 
 { #category : 'updating' }

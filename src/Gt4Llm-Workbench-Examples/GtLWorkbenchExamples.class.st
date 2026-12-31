@@ -293,6 +293,42 @@ GtLWorkbenchExamples >> httpEntryAt: aUrl [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchExamples >> liveChecksLookUpTheLatestReleaseBeforeTheyRunOnIt [
+	"On the latest release, the live checks look it up in their workbench first: a new workbench system knows no latest tag, and the choice would take this image's release. On another release they look nothing up; a look-up that finds no tag fails the check."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-15 the live checks that run on the latest GT release look it up first and fail when it is not found, never taking this image''s release in its place'>
+	| aSaved aRelease aWorkbench aMissing aFailure |
+	aSaved := GtLWorkbenchLiveExamples instVarNamed: #release.
+	aRelease := GtLLatestGtReleaseExamples new
+			releaseLeadingTo: (GtLLatestGtReleaseExamples new pageOf: 'v1.1.797').
+	aWorkbench := self memoryWorkbenchAt: 'live' environment: aRelease system.
+	aMissing := GtLLatestGtReleaseExamples new releaseLeadingTo: #neverEnds.
+	[ GtLWorkbenchLiveExamples release: nil.
+	GtLWorkbenchLiveExamples lookUpTheLatestReleaseIn: aWorkbench.
+	self
+		assert: (GtLLatestGtReleaseExamples new lookUpsOf: aRelease system)
+		equals: 0.
+	GtLWorkbenchLiveExamples release: GtLReleaseChoice latest.
+	self
+		assert: (GtLWorkbenchLiveExamples lookUpTheLatestReleaseIn: aWorkbench)
+		equals: aWorkbench.
+	self
+		assert: (GtLWorkbenchLiveExamples releaseSource
+				resolveIn: aWorkbench;
+				tag)
+		equals: 'v1.1.797'.
+	aFailure := [ GtLWorkbenchLiveExamples
+			lookUpTheLatestReleaseIn: (self memoryWorkbenchAt: 'live' environment: aMissing system).
+		nil ] on: Error do: [ :anError | anError messageText ] ]
+		ensure: [ GtLWorkbenchLiveExamples release: aSaved ].
+	self
+		assert: (aFailure
+				beginsWith: 'the live checks run on the latest GT release, but its look-up found none').
+	^ aWorkbench
+]
+
+{ #category : 'examples' }
 GtLWorkbenchExamples >> liveChecksPutTheirRootsUnderOneFolderADeveloperSets [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/client-15 the live checks (never run on CI) name no developer''s folder: their workbench roots are under GtLWorkbenchLiveExamples root, a temporary folder unless a developer sets it'>
@@ -325,6 +361,42 @@ GtLWorkbenchExamples >> liveChecksPutTheirRootsUnderOneFolderADeveloperSets [
 						anySatisfy: [ :aFolder | each includesSubstring: aFolder ] ]) asArray
 		equals: #().
 	^ theLiterals
+]
+
+{ #category : 'examples' }
+GtLWorkbenchExamples >> liveChecksRunOnTheReleaseADeveloperChooses [
+	"The live checks that start a release image run on the release of GtLWorkbenchLiveExamples release: this image's unless a developer chooses another, which launchWorkSession is given as the same choice. None names a tag or the oldest supported release."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/client-15 the live checks run on the release a developer chooses (GtLWorkbenchLiveExamples release), by default the release of the image the work runs in; none names a tag'>
+	| aSaved theClasses theTagLiterals theSenders |
+	aSaved := GtLWorkbenchLiveExamples instVarNamed: #release.
+	[ GtLWorkbenchLiveExamples release: nil.
+	self
+		assert: GtLWorkbenchLiveExamples release
+		equals: GtLReleaseChoice workbenchImage.
+	GtLWorkbenchLiveExamples release: GtLReleaseChoice latest.
+	self
+		assert: {GtLWorkbenchLiveExamples workerProfile template image source choice.
+				GtLWorkbenchLiveExamples new liveClaudeProfile template image source choice.
+				GtLWorkbenchAcpLiveExamples new liveAcpProfile template image source choice.
+				GtLReleaseChoice fromText: GtLWorkbenchLiveExamples release jsonValue}
+		equals: (Array new: 4 withAll: GtLReleaseChoice latest) ]
+		ensure: [ GtLWorkbenchLiveExamples release: aSaved ].
+	theClasses := {GtLWorkbenchLiveExamples.
+			GtLWorkbenchAgentImageSourceLiveExamples.
+			GtLWorkbenchImageLiveExamples.
+			GtLWorkbenchAcpLiveExamples}.
+	theTagLiterals := (theClasses
+			flatCollect: [ :aClass | aClass methods , aClass class methods ])
+			select: [ :aMethod | 
+				aMethod allLiterals
+					anySatisfy: [ :each | each isString and: [ each matchesRegex: '.*v\d+\.\d+\.\d+.*' ] ] ].
+	theSenders := (SystemNavigation default allReferencesTo: #oldestSupportedTag)
+			select: [ :aMethod | theClasses includes: aMethod methodClass instanceSide ].
+	self assert: theTagLiterals isEmpty.
+	self assert: theSenders isEmpty.
+	^ GtLWorkbenchLiveExamples release
 ]
 
 { #category : 'fixtures' }

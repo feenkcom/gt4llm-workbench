@@ -1,7 +1,7 @@
 "
 I am what the workbench MCP tools say about one profile: the name launchWorkSession takes and what a work session of it starts.
 
-I tell the agent the profile's image source, agent (claude, codex, or none for an image only) and run mode, for Claude Code the Claude folder it runs with (its login, and the conversations continueConversation can find), and whether it is the quick-start profile, the one launchWorkSession and the New session form start from (isQuickStart). The comments of my Magritte descriptions explain to the agent the fields that need it.
+I tell the agent the profile's image source, for a GT release the tag a work session of it takes now and where that comes from (release), its agent (claude, codex, or none for an image only) and run mode, for Claude Code the Claude folder it runs with (its login, and the conversations continueConversation can find), and whether it is the quick-start profile, the one launchWorkSession and the New session form start from (isQuickStart). The comments of my Magritte descriptions explain to the agent the fields that need it.
 "
 Class {
 	#name : 'GtLProfileSummary',
@@ -10,6 +10,7 @@ Class {
 		'name',
 		'description',
 		'imageSource',
+		'release',
 		'agent',
 		'isQuickStart',
 		'runMode',
@@ -119,6 +120,20 @@ GtLProfileSummary >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
+GtLProfileSummary >> release [
+	^ release
+]
+
+{ #category : 'magritte' }
+GtLProfileSummary >> releaseDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Release';
+		accessor: #release;
+		comment: 'For a GT release, the tag a new work session of the profile downloads now and where it comes from: the latest release on GitHub, the workbench image''s own (also while the latest is not known) or a fixed tag; absent for another image source. launchWorkSession''s releaseTag chooses otherwise.'
+]
+
+{ #category : 'accessing' }
 GtLProfileSummary >> runMode [
 	^ runMode
 ]
@@ -134,15 +149,18 @@ GtLProfileSummary >> runModeDescription [
 
 { #category : 'initialization' }
 GtLProfileSummary >> setProfile: aProfile in: aWorkbench [
+	| aRequest |
 	name := aProfile name.
 	description := aProfile description.
-	imageSource := aProfile template imageSource label.
+	aRequest := GtLWorkSessionRequest workbench: aWorkbench profile: aProfile.
+	imageSource := aRequest resolvedImageSource label.
+	release := aProfile template imageSource formChoice = #release
+			ifTrue: [ aRequest draftSpec imageSource captionIn: aWorkbench ].
 	agent := aProfile hasAgent
 			ifTrue: [ aProfile template agentKind class toolName ]
 			ifFalse: [ 'none' ].
 	runMode := aProfile hasAgent
 			ifTrue: [ aProfile template runMode formChoice asString ].
-	claudeFolder := (GtLWorkSessionRequest workbench: aWorkbench profile: aProfile)
-			claudeFolderText.
+	claudeFolder := aRequest claudeFolderText.
 	isQuickStart := aProfile == aWorkbench quickStartProfile
 ]

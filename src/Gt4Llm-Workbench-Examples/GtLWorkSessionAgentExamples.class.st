@@ -616,6 +616,7 @@ GtLWorkSessionAgentExamples >> chosenClaudeFolderHoldsTheTrustAndTheTranscripts 
 { #category : 'examples' }
 GtLWorkSessionAgentExamples >> claudeLoginTokenOfTheWorkbenchImageReachesTheAgent [
 	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-6.8 the workbench image''s Claude login token reaches a None agent through the environment file, by name in every record, while the other harness variables of the workbench image stay unset'>
 	<return: #GtLWorkSession>
 	| aWorkbench aRequest aWorkSession aName anEntry aFile aWrapper anUnsetLine |
 	aName := GtLNoSettingsClaudeSetup loginTokenVariableName.

@@ -71,25 +71,23 @@ DiskStore >> gtlCreateEmptyFileExclusively: aFile [
 
 { #category : '*Gt4Llm-Host' }
 DiskStore >> gtlEnsurePrivateDirectory: aPath [
-	"aPath as a folder for files with secret values, that no other account can read or change: made when missing, closed to others (0700), and every folder of its real path owned by this account or by root (gtlIsOwner:trustedBy:unmapped:parentMode: tells, also in a sandbox that hides root) and writable by no other account, unless it is sticky (as /tmp, where only an entry's owner may rename or remove it). Signals otherwise, for example when another account made a folder of that name in a shared temporary folder first: then nothing is written there."
+	"aPath as a folder for files with secret values, that no other account can read or change: made when missing, closed to others (0700), and every folder of its real path owned by this account or by root (gtlIsOwner:trustedBy:unmapped:mayBelongToRoot: tells, also in a sandbox that hides root) and writable by no other account, unless it is sticky (as /tmp, where only an entry's owner may rename or remove it). Signals otherwise, for example when another account made a folder of that name in a shared temporary folder first: then nothing is written there."
 
-	| aUserId anUnmappedId |
+	| aUserId anUnmappedId theFoldersOfRoot |
 	self ensureCreateDirectory: aPath.
 	self gtlMakeOwnerOnly: aPath.
 	aUserId := self gtlUserId.
 	anUnmappedId := self gtlUnmappedUserId.
+	theFoldersOfRoot := self gtlFoldersThatMayBelongToRoot.
 	(self gtlRealPathOf: aPath) withParents reverse
 		do: [ :each | 
-			| aMode aParentMode |
+			| aMode |
 			aMode := File modeOf: (self stringFromPath: each).
-			aParentMode := each isRoot
-					ifTrue: [ nil ]
-					ifFalse: [ File modeOf: (self stringFromPath: each parent) ].
 			(self
 				gtlIsOwner: (self uidOf: each)
 				trustedBy: aUserId
 				unmapped: anUnmappedId
-				parentMode: aParentMode)
+				mayBelongToRoot: (theFoldersOfRoot includes: each))
 				ifFalse: [ ^ self
 						error: (self stringFromPath: each)
 								, ' belongs to another account: no secret is written below it' ].
@@ -97,6 +95,13 @@ DiskStore >> gtlEnsurePrivateDirectory: aPath [
 				ifTrue: [ ^ self
 						error: (self stringFromPath: each)
 								, ' may be changed by other accounts: no secret is written below it' ] ]
+]
+
+{ #category : '*Gt4Llm-Host' }
+DiskStore >> gtlFoldersThatMayBelongToRoot [
+	"The system's temporary folder, under which the private folders are (GtLWorkbenchSystem>>#privateDirectory), and the folders above it, by their real paths: in a sandbox that hides root these are the folders that read with the uid of the unmapped accounts because root owns them."
+
+	^ (self gtlRealPathOf: FileLocator temp asFileReference path) withParents
 ]
 
 { #category : '*Gt4Llm-Host' }
@@ -114,13 +119,12 @@ DiskStore >> gtlIsDescriptor: aDescriptor theFileAt: aFile [
 ]
 
 { #category : '*Gt4Llm-Host' }
-DiskStore >> gtlIsOwner: anOwner trustedBy: aUserId unmapped: anUnmappedIdOrNil parentMode: aModeOrNil [
-	"Whether a folder of anOwner may stand above a file with secret values of aUserId: it belongs to that account or to root. In a user namespace root can read as anUnmappedIdOrNil, and so does every other account: such a folder is trusted only when no group and no other account may write to its parent, whose mode is aModeOrNil (nil for the root folder, which has none), so that no ordinary account can have made it there. A folder another account made in /tmp is refused."
+DiskStore >> gtlIsOwner: anOwner trustedBy: aUserId unmapped: anUnmappedIdOrNil mayBelongToRoot: aBoolean [
+	"Whether a folder of anOwner may stand above a file with secret values of aUserId: it belongs to that account or to root. In a user namespace root reads as anUnmappedIdOrNil, and so does every other account without a number there: such an owner is trusted only for a folder that root's may be, aBoolean (gtlFoldersThatMayBelongToRoot), so a folder another account made, in /tmp or in its home, is refused."
 
 	(anOwner = aUserId or: [ anOwner = 0 ]) ifTrue: [ ^ true ].
-	(anUnmappedIdOrNil isNil or: [ anOwner ~= anUnmappedIdOrNil ])
-		ifTrue: [ ^ false ].
-	^ aModeOrNil isNil or: [ (aModeOrNil bitAnd: 8r022) = 0 ]
+	^ aBoolean
+		and: [ anUnmappedIdOrNil notNil and: [ anOwner = anUnmappedIdOrNil ] ]
 ]
 
 { #category : '*Gt4Llm-Host' }

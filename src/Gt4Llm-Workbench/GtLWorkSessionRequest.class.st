@@ -5,7 +5,7 @@ The draft spec starts as a copy of the profile's template. The edits of those pa
 
 The New session form edits me, and so can a script or a client's own UI, with the same edits: every field of the form is one of my intention-revealing edits, such as useAgentKindChoice:, useRunModeChoice:, useWindowChoice:, claudeModel: or continueConversationWithId:. {{gtMethod:GtLWorkbench>>#newRequest}} starts one from the default profile; the profile itself is never edited.
 
-I can be older than what my workbench offers, such as a draft kept while its form was closed. {{gtMethod:GtLWorkSessionRequest>>#bringUpToDate}} takes the profile offered now by the name of mine, and the latest GT release while my image source is still the profile's ({{gtMethod:GtLWorkSessionRequest>>#usesProfileImage}}). I record whether it is, rather than compare tags: who chose the very tag on offer keeps it, until a profile is chosen afresh or {{gtMethod:GtLWorkSessionRequest>>#useProfileImageSource}} gives the profile's image source back, as a click on the highlighted profile does. Every other edit stays, and nothing changes once a Create took me ({{gtMethod:GtLWorkSessionRequest>>#isHandedToCreate}}).
+A release image source holds a rule ({{gtClass:GtLReleaseChoice}}): the latest GT release, this workbench image's, a fixed tag, or the workbench setting's, as the built-in profiles name. My draft keeps the rule; {{gtMethod:GtLWorkSessionRequest>>#spec}} resolves it to the tag it gives at that moment, so a draft kept for days never holds an old tag ({{gtMethod:GtLWorkSessionRequest>>#useReleaseChoice:}}, {{gtMethod:GtLWorkSessionRequest>>#resolvedImageSource}}). The form's release box types a tag ({{gtMethod:GtLWorkSessionRequest>>#useTypedRelease:}}); a script names one ({{gtMethod:GtLWorkSessionRequest>>#useReleaseImage:}}), and the spec says which ({{gtMethod:GtLReleaseImageSource>>#origin}}).
 
 - Every edit answers me, so edits cascade. An edit that cannot apply changes nothing and stays one of my problems ({{gtClass:GtLRequestProblem}}), labelled by its part, until that part is edited or replaced; {{gtMethod:GtLWorkSessionRequest>>#lastRefusal}} answers it at once, {{gtMethod:GtLWorkSessionRequest>>#forgetRefusals}} clears them.
 - {{gtMethod:GtLWorkSessionRequest>>#offeredChoicesOf:}} lists what each choice edit takes now, following the request: a Codex request offers no Claude Code choice, and the setup choices are only those the workbench offers.
@@ -33,9 +33,7 @@ Class {
 		'agentPartsSetAside',
 		'kindsSetAside',
 		'draftSpec',
-		'chosenName',
-		'usesProfileImage',
-		'isHandedToCreate'
+		'chosenName'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -426,22 +424,9 @@ GtLWorkSessionRequest >> bedrockSettingsFile: aRelativePath [
 		do: [ self editBedrock: [ :aSetup | aSetup settingsFile: aRelativePath ] ]
 ]
 
-{ #category : 'specs' }
-GtLWorkSessionRequest >> bringUpToDate [
-	"I may be older than the profiles my workbench offers now, which are made again for a new GT release: takes the one of my profile's name, and its release while my image source is still the profile's. Every edit stays, unlike with profile:. Changes nothing once a Create took me, or when no profile of that name is offered any more. Answers whether something changed."
-
-	| aProfile |
-	self isHandedToCreate ifTrue: [ ^ false ].
-	aProfile := workbench currentProfileFor: profile.
-	aProfile == profile ifTrue: [ ^ false ].
-	profile := aProfile.
-	self usesProfileImage ifTrue: [ profile giveReleaseTo: draftSpec ].
-	^ true
-]
-
 { #category : 'accessing' }
 GtLWorkSessionRequest >> changesFromProfile [
-	"What I name other than my profile's template, as the labels of the form's choices: the agent, how it runs and the image. The profile stays the starting point; these are the changes since."
+	"What I name other than my profile's template, as the labels of the form's choices: the agent, how it runs, the image and, for a GT release, its rule. The profile stays the starting point; these are the changes since."
 
 	| aTemplate theChanges |
 	aTemplate := profile template.
@@ -456,7 +441,10 @@ GtLWorkSessionRequest >> changesFromProfile [
 		ifTrue: [ theChanges add: (self labelOfChoice: self runModeChoice of: #runMode) ].
 	aTemplate imageSource formChoice = draftSpec imageSource formChoice
 		ifFalse: [ theChanges
-				add: (self labelOfChoice: draftSpec imageSource formChoice of: #imageSource) ].
+				add: (self labelOfChoice: draftSpec imageSource formChoice of: #imageSource) ]
+		ifTrue: [ (draftSpec imageSource formChoice = #release
+				and: [ aTemplate imageSource choice ~= draftSpec imageSource choice ])
+				ifTrue: [ theChanges add: 'GT release: ' , draftSpec imageSource choice label ] ].
 	^ theChanges asArray
 ]
 
@@ -570,7 +558,7 @@ GtLWorkSessionRequest >> claudeFolderNotes [
 		ifNotNil: [ :aKind | 
 			aKind setup claudeFolder
 				ifNil: [ #() ]
-				ifNotNil: [ aKind setup claudeFolderNotesForHome: self agentHome ] ]
+				ifNotNil: [ aKind setup claudeFolderNotesForHome: self agentHome in: workbench ] ]
 ]
 
 { #category : 'claude settings' }
@@ -1134,10 +1122,7 @@ GtLWorkSessionRequest >> hasAgent [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> imageSource: anImageSource [
-	"A choice of the user or a script, also when it names what the profile names: bringUpToDate leaves it alone."
-
-	draftSpec image source: anImageSource.
-	usesProfileImage := false
+	draftSpec image source: anImageSource
 ]
 
 { #category : 'claude settings' }
@@ -1234,13 +1219,6 @@ GtLWorkSessionRequest >> isDefaultCodePolicy [
 
 	^ self codePolicy class
 		== (draftSpec imageSource defaultCodePolicyIn: workbench) class
-]
-
-{ #category : 'testing' }
-GtLWorkSessionRequest >> isHandedToCreate [
-	"Whether a Create took me: from then on only an edit changes me, never bringUpToDate."
-
-	^ isHandedToCreate == true
 ]
 
 { #category : 'conversation' }
@@ -1355,19 +1333,15 @@ GtLWorkSessionRequest >> newBedrockSetupLike: aBedrockSetup [
 		yourself
 ]
 
-{ #category : 'creating' }
-GtLWorkSessionRequest >> noteHandedToCreate [
-	isHandedToCreate := true
-]
-
 { #category : 'validating' }
 GtLWorkSessionRequest >> notes [
-	"What the form tells without refusing Create, such as a model not known to offer ultracode, a Claude folder without a login yet, what an existing agent folder keeps of its own, how a run mode without a window at start answers its permission prompts, where a continued conversation is copied from, or a configuration part's page that is not found."
+	"What the form tells without refusing Create, such as a GT release that is not the latest because the latest is not known, a model not known to offer ultracode, a Claude folder without a login yet, what an existing agent folder keeps of its own, how a run mode without a window at start answers its permission prompts, where a continued conversation is copied from, or a configuration part's page that is not found."
 
-	| aFolder |
-	draftSpec agentKind ifNil: [ ^ #() ].
+	| aFolder theImageNotes |
+	theImageNotes := draftSpec imageSource notesFor: self.
+	draftSpec agentKind ifNil: [ ^ theImageNotes ].
 	aFolder := self existingAgentFolderOf: draftSpec.
-	^ (draftSpec agentKind notesIn: workbench folder: aFolder)
+	^ theImageNotes , (draftSpec agentKind notesIn: workbench folder: aFolder)
 		, self claudeFolderNotes
 		, (aFolder
 				ifNil: [ #() ]
@@ -1511,11 +1485,10 @@ GtLWorkSessionRequest >> profile [
 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> profile: aProfile [
-	"The settings start again from the profile's template, on the GT release my workbench knows now if the profile follows it: what was edited, and refused, before is forgotten."
+	"The settings start again from the profile's template: what was edited, and refused, before is forgotten."
 
-	profile := aProfile forWorkbench: workbench.
-	draftSpec := profile specIn: workbench.
-	usesProfileImage := true.
+	profile := aProfile.
+	draftSpec := aProfile specIn: workbench.
 	explicitPorts := OrderedDictionary new.
 	addedMcpServers := OrderedCollection new.
 	agentPartsSetAside := nil.
@@ -1525,12 +1498,13 @@ GtLWorkSessionRequest >> profile: aProfile [
 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> profileChangesText [
-	"Empty while I name what my profile names; else 'Starting point · changed: Codex', as the profile list says it."
+	"Empty while I name what my profile names; else 'Starting point · changed: Codex · choose it again to start from it', as the profile list says it (GtLWorkSessionRequestElement>>#chooseProfile:)."
 
 	| theChanges |
 	theChanges := self changesFromProfile.
 	theChanges ifEmpty: [ ^ '' ].
 	^ 'Starting point · changed: ' , (', ' join: theChanges)
+		, ' · choose it again to start from it'
 ]
 
 { #category : 'accessing' }
@@ -1709,6 +1683,15 @@ GtLWorkSessionRequest >> removeServiceNamed: aName [
 					nil ] ]
 ]
 
+{ #category : 'specs' }
+GtLWorkSessionRequest >> resolvedImageSource [
+	"My image source as the spec of Create names it: a release with the tag its choice gives now (GtLImageSource>>#resolveIn:)."
+
+	^ (self copyOf: draftSpec imageSource)
+		resolveIn: workbench;
+		yourself
+]
+
 { #category : 'accessing' }
 GtLWorkSessionRequest >> runModeChoice [
 	"How the agent runs: a key of offeredChoicesOf: #runMode (#terminal, #acp, a client's run mode), #noAgent, or #detached, which no form offers."
@@ -1879,7 +1862,6 @@ GtLWorkSessionRequest >> setWorkbench: aWorkbench profile: aProfile [
 	workbench := aWorkbench.
 	title := ''.
 	prompt := ''.
-	isHandedToCreate := false.
 	self profile: aProfile
 ]
 
@@ -1930,13 +1912,14 @@ GtLWorkSessionRequest >> skillSources: aCollectionOfPaths [
 
 { #category : 'specs' }
 GtLWorkSessionRequest >> spec [
-	"A spec is a snapshot: later edits of the request, of the profile or of an instructions page never reach a created work session. It records what its agent keeps of the workbench's settings, as they are now (recordWorkbenchSettingsIn:)."
+	"A spec is a snapshot: later edits of the request, of the profile or of an instructions page never reach a created work session. Its image source names the GT release its rule gives now (GtLImageSource>>#resolveIn:). It records what its agent keeps of the workbench's settings, as they are now (recordWorkbenchSettingsIn:)."
 
 	| aSpec |
 	aSpec := draftSpec snapshot.
 	aSpec
 		profileName: profile name;
 		profileDigest: profile digest.
+	aSpec imageSource resolveIn: workbench.
 	aSpec agent
 		configurationParts: (aSpec configurationParts
 				collect: [ :each | each resolvedIn: workbench lepiterDatabase ])
@@ -2220,6 +2203,11 @@ GtLWorkSessionRequest >> useInstructionsText: aString [
 ]
 
 { #category : 'settings' }
+GtLWorkSessionRequest >> useLatestRelease [
+	self useReleaseChoice: GtLReleaseChoice latest
+]
+
+{ #category : 'settings' }
 GtLWorkSessionRequest >> useLocalBuild: aVersion [
 	"Keeps the installer, iceberg, world and timeout parameters of the profile's local build source when there is one, as useCopyOfInstallation: keeps the copy plan."
 
@@ -2274,13 +2262,32 @@ GtLWorkSessionRequest >> usePermissionModeChoice: aKey [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> useProfileImageSource [
-	self imageSource: (self copyOf: profile template imageSource).
-	usesProfileImage := true
+	self imageSource: (self copyOf: profile template imageSource)
 ]
 
 { #category : 'settings' }
-GtLWorkSessionRequest >> useReleaseImage: aTag [
-	self imageSource: (GtLReleaseImageSource tag: (aTag ifEmpty: [ nil ]))
+GtLWorkSessionRequest >> useReleaseChoice: aReleaseChoice [
+	"Which GT release the new image downloads; the platform a release source names stays. The tag is resolved for the spec (spec), so a draft kept for days still follows its rule."
+
+	self useReleaseChoice: aReleaseChoice knownFrom: #named
+]
+
+{ #category : 'settings' }
+GtLWorkSessionRequest >> useReleaseChoice: aReleaseChoice knownFrom: anOrigin [
+	| aPlatform |
+	aPlatform := draftSpec imageSource formChoice = #release
+			ifTrue: [ draftSpec imageSource releasePlatform ].
+	self
+		imageSource: ((GtLReleaseImageSource choice: aReleaseChoice knownFrom: anOrigin)
+				releasePlatform: aPlatform;
+				yourself)
+]
+
+{ #category : 'settings' }
+GtLWorkSessionRequest >> useReleaseImage: aText [
+	"A GT release: a tag, latest, workbenchImage, or empty for the workbench setting GT release of new agent images, as the form's box and launchWorkSession's releaseTag give it (GtLReleaseChoice class>>#fromText:)."
+
+	self useReleaseChoice: (GtLReleaseChoice fromText: aText)
 ]
 
 { #category : 'editing' }
@@ -2310,6 +2317,18 @@ GtLWorkSessionRequest >> useRunModeChoice: aChoice [
 ]
 
 { #category : 'settings' }
+GtLWorkSessionRequest >> useTheSettingsRelease [
+	self useReleaseChoice: GtLReleaseChoice workbenchSetting
+]
+
+{ #category : 'settings' }
+GtLWorkSessionRequest >> useTypedRelease: aText [
+	"The text of the New session form's release box: as useReleaseImage:, but a fixed tag in it is known as typed (GtLReleaseImageSource>>#origin)."
+
+	self useReleaseChoice: (GtLReleaseChoice fromText: aText) knownFrom: #typed
+]
+
+{ #category : 'settings' }
 GtLWorkSessionRequest >> useWindowChoice: aKey [
 	"One of offeredChoicesOf: #window: #gtWindow, #windowLater or #headless."
 
@@ -2328,11 +2347,9 @@ GtLWorkSessionRequest >> useWindowChoice: aKey [
 					nil ] ]
 ]
 
-{ #category : 'testing' }
-GtLWorkSessionRequest >> usesProfileImage [
-	"Whether my image source is still my profile's, so that its release follows the latest one. A request made by code that did not record it (nil) counts as chosen: what the user chose is never replaced."
-
-	^ usesProfileImage == true
+{ #category : 'settings' }
+GtLWorkSessionRequest >> useWorkbenchImageRelease [
+	self useReleaseChoice: GtLReleaseChoice workbenchImage
 ]
 
 { #category : 'validating' }

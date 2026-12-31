@@ -71,6 +71,10 @@ the shared chat of `GtLWorkbenchActivation>>#sessionLayerProtocol` (README, *Req
 gt4llm's chat element on the chat each transcript grows, and two classes of `Gt4Llm-Workbench` are subclasses of that
 chat's, so without `Gt4Llm-AgentSessions-UI` the package cannot load; with a chat that lacks part of the list it loads
 and the activation refuses, naming the first method missing.
+gt4llm itself needs GT packages of the same GT release: its continue of a stored session (`Gt4Llm-ACP`) opens a
+`GtPhlowPromiseExecution` of GT Phlow, and one example of `Gt4LlmCore-Examples` needs a Lepiter whose
+`LePackageAnnotationNode>>#imageObject` answers nil for a missing package. A GT release ships them together; to load
+gt4llm's main branch into an older GT, load GT Phlow and Lepiter of that branch's time first.
 Every view of a conversation reads the turns of that chat with the run of its conversation (DEC-95): a view that
 needs a turn, a tool call or an answer asks the chat (`GtLAgentConversation>>#chat`, `GtLWorkSession>>#toolCalls`),
 never the activity, which keeps only facts (`GtLAgentActivity`).
@@ -427,6 +431,13 @@ operation runs on the host matrix too (`GtLWorkbenchHostMatrixExamples`: Create,
 and Linux fakes, refused on Windows); add the operation there when it asks the host for something new. What needs a real
 machine is listed in `PLAN.md` sections 6 and 7; check it there before calling a system built.
 
+**Programs.** A command names its program through the host, `self host programNamed: 'du' usually: '/usr/bin/du'`, never
+by a fixed path: the one rule (`GtLProgramSearch`) takes the usual place while it is an executable file, then the
+image's `PATH`, then the login shell's, else the usual place. An example never runs a login shell: on a fake host
+programs are at their usual places unless the example gives a `PATH` (`GtLFakeHost>>#imagePath:`) or a login shell whose
+output its processes fake (`loginShell:`, `GtLFakeProcesses>>#output:ofProgram:`); on the real host, an example checks a
+program's name, never its folder, which depends on the machine.
+
 **UI.**
 - Check every new or changed element **as GT hosts it**: in an inspector or pager, in a world, through a scripter
   (`GtLWorkbenchScripterExamples` and its neighbours, `assertNoRenderingErrorsIn:`).
@@ -438,6 +449,8 @@ machine is listed in `PLAN.md` sections 6 and 7; check it there before calling a
 **Live checks.** Fakes cannot prove what the outside does (Claude Code or Codex flags, the ACP adapters, a real GT
 release).
 - Keep them tiny: one session, the prompt "Reply with the word READY and nothing else." or one MCP tool call.
+- Run them on the release the task needs (`GtLWorkbenchLiveExamples class>>#release`, by default the release of the
+  image the work runs in; section 7.5).
 - Use a throw-away root (`GtLWorkbench root: … system: …`) with its own port range, a throw-away Claude folder
   (typed for the request, or the root's `claudeFolder`; never Claude's default `~/.claude`, which a request without a
   folder uses) or Codex home (or the user's, only when the user agreed, with a backup), the cached release zip
@@ -491,7 +504,7 @@ version 7 or above, or are refused under Keep its own code.
 1. Does it change what is written to a file? → 7.2.
 2. Does it rename a persisted strategy class or change its record? → 7.3.
 3. Does it change what an agent image reads, writes or runs, or what the workbench image evaluates in it? → 7.4.
-4. Must it work in an older agent image (v1.1.721)? → 7.5.
+4. Must it work in agent images of other GT releases (older ones down to v1.1.721, or the latest)? → 7.5.
 5. Is it a deliberate break? → 7.6.
 6. Does it add a slot to an object a running workbench image holds, or remove a message that running code may still send? →
    7.7.
@@ -620,14 +633,19 @@ class (`jsonType`).
   before any workbench code. They are plain code: the decision answers `#load`, `#keep` or `#refuse`. Keep them free of
   workbench classes.
 
-### 7.5 Older agent images
+### 7.5 Agent images of other releases
 
-- Agent images can be as old as GT v1.1.721 (`GtLWorkbenchLiveExamples class>>oldestSupportedRelease`); the profiles
-  offer the latest release. Code of the agent-image packages (Host, Operations and the agent-image package), and
+- Agent images can be as old as GT v1.1.721 (`GtLReleaseImageSource class>>#oldestSupportedTag`, which also refuses an
+  older tag); the built-in profiles follow the setting GT release of new agent images, by default the latest release
+  (DEC-96). Code of the agent-image packages (Host, Operations and the agent-image package), and
   everything `startup.st` runs, uses only APIs that v1.1.721 has.
-- Check it live once per chunk that changes the agent-image packages: load the export into a v1.1.721 agent image and
-  start one session. The live examples that start a release image name that release themselves, since the built-in
-  profiles follow the latest one.
+- Check it live once per chunk that changes the agent-image packages: load the export into an agent image and start
+  one session. Choose the release for the task: at least the release of the image the work runs in, the default of the
+  live checks (`GtLWorkbenchLiveExamples class>>#release`; in a development build, the release it was built after), and
+  the latest release (`GtLWorkbenchLiveExamples release: GtLReleaseChoice latest`, looked up before the checks create
+  anything) when the change is about what new agent images get. The live checks name no tag and do not follow the
+  setting GT release of new agent images. The APIs of v1.1.721 are kept by review; a change that relies on an API whose
+  age is not known gets one run on that release too (`GtLReleaseChoice tag: GtLReleaseImageSource oldestSupportedTag`).
 - Agent-image *code* below code version 7, or that names no code version, is refused under Keep its own code; the
   other two choices load the workbench image's code over it.
 - Load the agent-image packages (Host, Operations and the agent-image package) with one `MCMultiPackageLoader`, so
@@ -899,8 +917,8 @@ Each list adds to sections 5–7, which always apply.
       literal selector, clean blocks, literals, classes looked up by name, failures as failed results.
 - [ ] A new startup step: fatal or best effort decided, its trace and status lines, its place in the order of steps.
 - [ ] Examples run `GtLAgentImageStartup` in process with `GtLFakeAgentImageEnvironment` and memory file systems.
-- [ ] One live check on v1.1.721 (`oldestSupportedRelease`, not the release the form offers): load the export, start one
-      session, Claude READY.
+- [ ] One live check on the release the task needs (`GtLWorkbenchLiveExamples class>>#release`: at least this image's,
+      the latest when the change is about new agent images): load the export, start one session, Claude READY.
 - [ ] The comments of the changed classes and the page "Agent Workbench: agent images (reference)" updated;
       `PLAN.md` §3 when a package, a file or the contract changes.
 
@@ -990,7 +1008,8 @@ Each list adds to sections 5–7, which always apply.
 - [ ] Testable without the real agent: a script kind like `GtLScriptAgentKind`, the fake processes, a fake
       channel. No real agent on CI.
 - [ ] Secrets by name only. The agent's HOME from the user database (the host's `account`).
-- [ ] The host seam: commands through `GtLHost`, its services and its shell dialect, not hard-coded POSIX. An effect a
+- [ ] The host seam: commands through `GtLHost`, its services and its shell dialect, not hard-coded POSIX; programs
+      through `GtLHost>>#programNamed:usually:`. An effect a
       host has not built is an intent with a capability, refused with the host's text (`refusalFor:`), and its
       launch checks the agent's slug and trust key through the host's `agents`.
 - [ ] Persisted with a `jsonType` in its role. A form choice with `formLabel`.

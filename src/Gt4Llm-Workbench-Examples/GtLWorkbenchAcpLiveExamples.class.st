@@ -18,6 +18,7 @@ GtLWorkbenchAcpLiveExamples >> createAcpSessionIn: aWorkbench [
 	"One real launch: a GT release image with a window, the shared adapter install of its pinned version, Claude Code through ACP with the READY prompt."
 
 	| aProfile aRequest |
+	GtLWorkbenchLiveExamples lookUpTheLatestReleaseIn: aWorkbench.
 	aProfile := self liveAcpProfile.
 	aWorkbench addProfile: aProfile.
 	aRequest := aWorkbench newRequest.
@@ -34,7 +35,7 @@ GtLWorkbenchAcpLiveExamples >> liveAcpProfile [
 	<noTest>
 	| aSpec |
 	aSpec := GtLWorkbenchProfile releaseWithClaudeThroughAcp template snapshot.
-	aSpec image source: GtLWorkbenchLiveExamples oldestSupportedReleaseSource.
+	aSpec image source: GtLWorkbenchLiveExamples releaseSource.
 	aSpec agent environment: GtLWorkbenchLiveExamples new bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	^ GtLWorkbenchProfile

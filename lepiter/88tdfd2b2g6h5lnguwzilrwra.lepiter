@@ -1689,7 +1689,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T20:32:49.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -1699,7 +1699,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Image:** the image source, the agent image code (three choices on two lines), the window, the control port. The release tag starts as the latest GT release known. Showing the form looks for a newer one in the background, and an open form then shows it, unless you chose the image source. Click the highlighted profile to go back to its image source and the latest release; your other edits stay."
+							"string" : "- **Image:** the image source, the agent image code (three choices on two lines), the window, the control port. For a GT release, four choices say which release the new image downloads: Workbench setting (GT release of new agent images, as the built-in profiles name), Latest release, This workbench image's, or Fixed tag, which keeps the tag the box shows. The header reads GT release: Which release; under a rule the box holds the tag the rule gives now, and a hint above it says so. The line under them names the tag Create takes now and where it comes from (the latest release on GitHub, this workbench image's release, a fixed tag typed, accepted with Fixed tag or named by the profile), and whether it follows the workbench setting. While the latest release is being looked up or is not known, that line says so and why, and the form does not repeat it as a note. Showing the form looks for a newer release in the background; the open form then shows it, without touching a box being typed in. Typing a tag makes it a fixed tag at once; emptying the box follows the setting again. Fixed tag while no release is known starts with an empty box that asks for a tag. A release other than the profile's is listed under the profile as changed; choose the profile again to start from it afresh. After Create, Create stays off for that request until it is edited, also when a look-up ends."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2060,7 +2060,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T18:39:45.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -2070,7 +2070,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Profiles:** class-side methods of {{gtClass:GtLWorkbenchProfile}} with `<gtLWorkbenchProfile: n>`. Answer a {{gtClass:GtLLatestReleaseProfile}} to follow the latest GT release, or a {{gtClass:GtLWorkbenchProfile}} to keep the tag you name. A {{gtClass:GtLLatestReleaseProfile}} needs a release image source; with another one it follows nothing."
+							"string" : "- **Profiles:** class-side methods of {{gtClass:GtLWorkbenchProfile}} with `<gtLWorkbenchProfile: n>`. A release image source names a release choice ({{gtClass:GtLReleaseChoice}}): `GtLReleaseImageSource followingTheSetting` follows the workbench setting, as the built-in profiles do; `GtLReleaseImageSource choice: GtLReleaseChoice latest` (or `workbenchImage`) always takes that release; `GtLReleaseImageSource tag: 'v1.2.0'` keeps the tag you name."
 						},
 						{
 							"__type" : "textSnippet",
@@ -3094,7 +3094,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T02:37:58.843271+02:00"
+									"dateAndTimeString" : "2026-12-31T23:13:29.29319+02:00"
 								}
 							},
 							"uid" : {
@@ -3104,7 +3104,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "Live checks ({{gtClass:GtLWorkbenchLiveExamples}} and its siblings, `<noTest>`) download releases, start images and run real Claude Code. They are extra, tiny, and run on a throw-away root under `GtLWorkbenchLiveExamples root`."
+							"string" : "Live checks ({{gtClass:GtLWorkbenchLiveExamples}} and its siblings, `<noTest>`) download releases, start images and run real Claude Code. They are extra, tiny, and run on a throw-away root under `GtLWorkbenchLiveExamples root`, on the release of {{gtMethod:GtLWorkbenchLiveExamples class>>#release}}: by default the release of the image the work runs in, the latest one when the change is about what new agent images get."
 						}
 					]
 				},

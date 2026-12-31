@@ -1,5 +1,5 @@
 "
-I am the terminal program that a Terminal launch opens, such as Terminal.app on macOS ({{gtClass:GtLMacTerminalApplication}}).
+I am the terminal program that a Terminal launch opens, such as Terminal.app on macOS ({{gtClass:GtLMacTerminalApplication}}) or the terminal found on Linux ({{gtClass:GtLLinuxTerminalApplication}}).
 
 I answer the command that opens a window running the wrapper script, titled and coloured for the work session ({{gtMethod:GtLTerminalApplication>>#commandToOpen:titled:colored:in:}}); the launch step spawns it. A launch opens the terminal its spec names, else the workbench's default for the host's system ({{gtMethod:GtLTerminalApplication class>>#defaultOn:}}: the subclass that says it is that system's, {{gtMethod:GtLTerminalApplication class>>#isDefaultOn:}}). Another terminal program is another subclass.
 "

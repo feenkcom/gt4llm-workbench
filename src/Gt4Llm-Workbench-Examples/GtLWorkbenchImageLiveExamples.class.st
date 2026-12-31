@@ -100,12 +100,13 @@ GtLWorkbenchImageLiveExamples >> liveRoot [
 
 { #category : 'fixtures' }
 GtLWorkbenchImageLiveExamples >> liveWorkbench [
-	"One workbench on my live root for all live checks, kept on my class side; sessions get ports 8420-8437, the workbench MCP tools service 8439."
+	"One workbench on my live root for all live checks, kept on my class side; sessions get ports 8420-8437, the workbench MCP tools service 8439. On the latest release it waits for the look-up of the latest tag, up to a minute."
 
 	<gtExample>
 	<noTest>
 	| aWorkbench |
-	self class live ifNotNil: [ :aLive | ^ aLive ].
+	self class live
+		ifNotNil: [ :aLive | ^ GtLWorkbenchLiveExamples lookUpTheLatestReleaseIn: aLive ].
 	aWorkbench := GtLWorkbench root: self liveRoot system: GtLWorkbenchSystem new.
 	aWorkbench settings
 		at: #mcpPortRange put: #(8420 8429);
@@ -115,7 +116,7 @@ GtLWorkbenchImageLiveExamples >> liveWorkbench [
 	aWorkbench layout workbenchAgentFolder: self liveRoot / 'workbench-agent'.
 	aWorkbench refresh.
 	self class live: aWorkbench.
-	^ aWorkbench
+	^ GtLWorkbenchLiveExamples lookUpTheLatestReleaseIn: aWorkbench
 ]
 
 { #category : 'progress' }
@@ -190,7 +191,7 @@ GtLWorkbenchImageLiveExamples >> runOrchestratorCheckIn: aWorkbench [
 	aWorkbench settings at: #maxRunningImages put: 2.
 	[ anOrchestrator := GtLWorkerOrchestrator
 			workbench: aWorkbench
-			profile: GtLWorkbenchLiveExamples oldestSupportedWorkerProfile
+			profile: GtLWorkbenchLiveExamples workerProfile
 			count: 3.
 	anOrchestrator launch.
 	anOrchestrator waitUntilReady.
@@ -269,7 +270,7 @@ GtLWorkbenchImageLiveExamples >> runWorkbenchMcpToolsCheckIn: aWorkbench [
 					call: 'launchWorkSession'
 					with: (OrderedDictionary new
 							at: 'profileName' put: 'Worker image (no agent)';
-							at: 'releaseTag' put: GtLWorkbenchLiveExamples oldestSupportedRelease;
+							at: 'releaseTag' put: GtLWorkbenchLiveExamples release jsonValue;
 							at: 'title' put: 'Live worker A';
 							at: 'prompt' put: 'none (no agent)';
 							yourself)

@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 GtLListProfilesTool >> description [
-	^ 'Answers the profiles of the Agent Workbench: the profileName that launchWorkSession takes, what each starts (image source, agent and its runMode, and for Claude Code the Claude folder it runs with), and isQuickStart, true for the one profile that launchWorkSession uses without a profileName and the New session form starts with.'
+	^ 'Answers the profiles of the Agent Workbench: the profileName that launchWorkSession takes, what each starts (image source; for a GT release, release: the tag a work session takes now and where it comes from, the latest release on GitHub, the workbench image''s own or a fixed tag; agent and its runMode, and for Claude Code the Claude folder it runs with), and isQuickStart, true for the one profile that launchWorkSession uses without a profileName and the New session form starts with. Starts a due look-up of the latest GT release without waiting for it.'
 ]
 
 { #category : 'accessing' }
@@ -21,5 +21,8 @@ GtLListProfilesTool >> name [
 
 { #category : 'executing' }
 GtLListProfilesTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
+	"A due look-up of the latest GT release starts without waiting: the answer names the tags known now."
+
+	self workbench refreshLatestGtRelease.
 	^ GtLProfileSummaries of: self workbench
 ]

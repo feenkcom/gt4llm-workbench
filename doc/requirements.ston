@@ -23,7 +23,7 @@
 	{
 		#id : 'agent-workbench/request-1.11',
 		#title : 'Image sources and default profiles',
-		#text : 'An agent image comes from a source: a fresh build each time (the only one that gives each image its own repositories), a cached release by tag, a copy of an installation, or a client\'s own source. The GT version is a parameter of the profile. New session and the quick start both start from the quick-start profile, a release.'
+		#text : 'An agent image comes from a source: a fresh build each time (the only one that gives each image its own repositories), a cached release by tag, a copy of an installation, or a client\'s own source. The GT release is a rule of the source: the latest release, the workbench image\'s own or a fixed tag; the built-in profiles follow the workbench setting, by default the latest, and a request can choose otherwise. New session and the quick start both start from the quick-start profile, a release.'
 	},
 	{
 		#id : 'agent-workbench/request-1.12',
@@ -43,7 +43,7 @@
 	{
 		#id : 'agent-workbench/request-1.16',
 		#title : 'The agent is not hard-coded',
-		#text : 'The agent is a choice, not hard-coded: Claude Code first, in a terminal the host offers (Terminal.app on macOS; on Linux the profile names one); other agents plug in through the agent kind and run mode seams (an example kind runs a script).'
+		#text : 'The agent is a choice, not hard-coded: Claude Code first, in a terminal the host offers (Terminal.app on macOS; on Linux the one TERMINAL names, else the first installed of the known terminals); other agents plug in through the agent kind and run mode seams (an example kind runs a script).'
 	},
 	{
 		#id : 'agent-workbench/request-3.5',
@@ -148,7 +148,7 @@
 	{
 		#id : 'agent-workbench/request-6.8',
 		#title : 'How Claude Code runs is a setup',
-		#text : 'How Claude Code runs is a setup chosen in the form and extensible: its Claude folder, and the Claude settings the workbench writes for the session (none, the default, which leaves the provider to the settings of the Claude folder and of the agent folder, or Bedrock). The setup writes its part of the folder\'s settings and nothing else; None writes nothing. Permission mode and language can also be left to the folder.'
+		#text : 'How Claude Code runs is a setup chosen in the form and extensible: its Claude folder, and the Claude settings the workbench writes for the session (none, the default, which leaves the provider to the settings of the Claude folder and of the agent folder, or Bedrock). The setup writes its part of the folder\'s settings and nothing else; None writes nothing. Permission mode and language can also be left to the folder. None passes the workbench image\'s Claude login token CLAUDE_CODE_OAUTH_TOKEN by name when the image has it with a value (an empty one is none), and then offers no login into the Claude folder.'
 	},
 	{
 		#id : 'agent-workbench/request-6.12',
@@ -198,7 +198,7 @@
 	{
 		#id : 'agent-workbench/request-9.7',
 		#title : 'The host is a seam',
-		#text : 'The operating system calls of both images go through the host, one object per system: macOS and Linux first; a system such as Windows plugs in behind it, and until it is built the host refuses each intent with the capability it lacks: Create, the starts, Stop, Stop without saving, Kill, Shut down, a launch of the agent and the Deletes when their plan is made, Refresh at admission. Downloads and git stay POSIX commands run through the host\'s processes, and the atomic files and locks use the file store directly (the examples run on fake hosts of macOS, Linux and Windows).'
+		#text : 'The operating system calls of both images go through the host, one object per system: macOS and Linux first; a system such as Windows plugs in behind it, and until it is built the host refuses each intent with the capability it lacks: Create, the starts, Stop, Stop without saving, Kill, Shut down, a launch of the agent and the Deletes when their plan is made, Refresh at admission. Downloads and git stay POSIX commands run through the host\'s processes, and the programs it runs by name are found by one rule of the host (the usual place while it is there, else the image\'s PATH, then the login shell\'s), and the atomic files and locks use the file store directly (the examples run on fake hosts of macOS, Linux and Windows).'
 	},
 	{
 		#id : 'agent-workbench/request-9.8',

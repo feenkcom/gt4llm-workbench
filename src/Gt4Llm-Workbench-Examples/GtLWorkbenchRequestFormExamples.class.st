@@ -884,7 +884,7 @@ GtLWorkbenchRequestFormExamples >> profileStaysTheStartingPointAndSaysWhatChange
 	self assert: theNotes size equals: 1.
 	self
 		assert: theNotes first text asString
-		equals: 'Starting point · changed: Codex'.
+		equals: 'Starting point · changed: Codex · choose it again to start from it'.
 	self assert: aForm activatedProfileName equals: aRequest profile name.
 	self assert: (aRequest printString endsWith: ' (changed: Codex)').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.

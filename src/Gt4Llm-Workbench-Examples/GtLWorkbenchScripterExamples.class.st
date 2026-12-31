@@ -2192,7 +2192,7 @@ GtLWorkbenchScripterExamples >> settingsAreEditedInTheWorkbenchToolAndPersisted 
 	aScripter := self
 			scripterOn: aWorkbench gtDefaultInspectorTool
 			model: aWorkbench
-			extent: 1600 @ 3400.
+			extent: 1600 @ 4200.
 	self openTab: 'Settings' ofTheLastPageIn: aScripter.
 	self
 		assert: (aScripter element query // GtLSettingEditorElement) all size

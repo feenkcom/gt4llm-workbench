@@ -96,6 +96,20 @@ GtLFileService >> realPathOf: aFile [
 	^ aFile fileSystem referenceTo: (aFile fileSystem store gtlRealPathOf: aFile path)
 ]
 
+{ #category : 'commands' }
+GtLFileService >> redirectCommandOf: aUrl [
+	"The command that prints where aUrl redirects to, without following it (redirectOf:)."
+
+	^ self refused: #downloadFile
+]
+
+{ #category : 'reading' }
+GtLFileService >> redirectOf: aResult [
+	"Where the redirect command's result aResult says its URL redirects to, empty when it does not; an error that says why when the command failed."
+
+	^ self refused: #downloadFile
+]
+
 { #category : 'reading' }
 GtLFileService >> sha256Of: aFile [
 	"The SHA-256 of the file as hex, computed in the image by GT's OpenSSL binding (LcEvpSHA256), 1 MB at a time: the same on every system, with no tool to install. Refused for anything but a regular file (a folder's reads answer no bytes and never reach its end); a read that answers no bytes ends the file."

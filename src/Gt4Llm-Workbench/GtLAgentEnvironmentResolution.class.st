@@ -183,21 +183,23 @@ GtLAgentEnvironmentResolution >> removeTheNamesTheAgentKindRemoves [
 
 { #category : 'rules' }
 GtLAgentEnvironmentResolution >> resolveTheNames [
-	"Rule 4: a literal keeps its value; an inherited name takes the workbench image's value, or none."
+	"Rule 4: a literal keeps its value; an inherited name takes the workbench image's value, or none; a name asked for only when it is set (GtLAgentEnvironmentVariables>>#inheritWhenSet:) is left out when the workbench image has no value, or an empty one."
 
 	variables variables
 		keysAndValuesDo: [ :aName :aSource | 
-			entries
-				at: aName
-				put: ((aSource at: 'source') = 'literal'
-						ifTrue: [ GtLResolvedEnvironmentVariable
-								name: aName
-								literal: (aSource at: 'value')
-								from: (origins at: aName) ]
-						ifFalse: [ GtLResolvedEnvironmentVariable
-								name: aName
-								inherited: (inherited at: aName ifAbsent: [ nil ])
-								from: (origins at: aName) ]) ]
+			((aSource at: 'whenSet' ifAbsent: [ false ])
+				and: [ (inherited at: aName ifAbsent: [ '' ]) isEmpty ])
+				ifFalse: [ entries
+						at: aName
+						put: ((aSource at: 'source') = 'literal'
+								ifTrue: [ GtLResolvedEnvironmentVariable
+										name: aName
+										literal: (aSource at: 'value')
+										from: (origins at: aName) ]
+								ifFalse: [ GtLResolvedEnvironmentVariable
+										name: aName
+										inherited: (inherited at: aName ifAbsent: [ nil ])
+										from: (origins at: aName) ]) ] ]
 ]
 
 { #category : 'accessing' }

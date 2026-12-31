@@ -987,7 +987,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T18:39:45.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -997,7 +997,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "A request starts from a profile. `newRequest` takes the quick start profile, \"GT release + Claude in Terminal\", as the New session form does, on the latest GT release the workbench knows. `profile:` takes another one, named as the New session form lists them. A profile names the agent and where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, in Terminal or through ACP. \"Image only\" and \"Worker image (no agent)\" have no agent."
+							"string" : "A request starts from a profile. `newRequest` takes the quick start profile, \"GT release + Claude in Terminal\", as the New session form does; its GT release follows the workbench setting GT release of new agent images, by default the latest. `profile:` takes another one, named as the New session form lists them. A profile names the agent and where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, in Terminal or through ACP. \"Image only\" and \"Worker image (no agent)\" have no agent."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1024,7 +1024,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+									"dateAndTimeString" : "2026-12-31T18:59:12.000000+02:00"
 								}
 							},
 							"uid" : {
@@ -1034,7 +1034,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "`bringUpToDate` moves a request you kept to a newer release. `useProfileImageSource` gives the profile's image source back. Only the New session form looks for a newer release: a script and the MCP tool `launchWorkSession` start no look-up. Without a release of their own they use the latest release already found, or the workbench image's own release if none was."
+							"string" : "`useLatestRelease`, `useWorkbenchImageRelease` and `useReleaseImage: 'v1.2.0'` choose the release of one request; `useReleaseImage: ''` follows the setting again. The tag is taken at Create, so a request you kept takes the release its rule gives then. The New session form, `launchWorkSession` and `listProfiles` look up the latest release in the background, at most once an hour; a script gets the release known when it creates: `refreshLatestGtRelease` only starts a look-up and does not wait for it, so to take the latest one, check `workbench system latestGtRelease tag` first, or name a tag. While no look-up succeeded, latest takes the workbench image's own release, with a note."
 						},
 						{
 							"__type" : "pharoSnippet",
