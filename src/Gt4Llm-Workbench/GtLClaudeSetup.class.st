@@ -83,20 +83,9 @@ GtLClaudeSetup >> claudeFolderIn: aResolvedEnvironment home: aHome [
 
 { #category : 'validating' }
 GtLClaudeSetup >> claudeFolderNotesForHome: aHome in: aWorkbench [
-	"A folder chosen as CLAUDE_CONFIG_DIR keeps the login and onboarding of Claude Code in its .claude.json: without one Claude Code stops at its first-run onboarding. aHome is the HOME of the agent, against which the note abbreviates the folder. While the workbench image's login token logs Claude Code in, the folder needs no login (offersLoginIn:)."
-
-	| aFolder |
-	(claudeFolder notNil and: [ claudeFolder beginsWith: '/' ]) ifFalse: [ ^ #() ].
-	aFolder := GtLClaudeFolder on: (aHome fileSystem referenceTo: claudeFolder).
-	aFolder hasLogin ifTrue: [ ^ #() ].
-	^ {'the Claude folder ' , (aFolder textIn: aHome)
-			, (aFolder directory exists
-					ifTrue: [ ' has no login yet' ]
-					ifFalse: [ ' does not exist yet' ]) , ': '
-			, ((self offersLoginIn: aWorkbench)
-					ifTrue: [ 'log in first (Log in…)' ]
-					ifFalse: [ 'run Claude Code with it once first' ])
-			, ', or Claude Code stops at its first-run onboarding'}
+	^ (self onboardingNoteForHome: aHome in: aWorkbench)
+		ifNil: [ #() ]
+		ifNotNil: [ :aNote | {aNote} ]
 ]
 
 { #category : 'models' }
@@ -278,6 +267,27 @@ GtLClaudeSetup >> notesIn: aWorkbench [
 { #category : 'validating' }
 GtLClaudeSetup >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 	^ self notesIn: aWorkbench
+]
+
+{ #category : 'validating' }
+GtLClaudeSetup >> onboardingNoteForHome: aHome in: aWorkbench [
+	"A folder chosen as CLAUDE_CONFIG_DIR keeps the login and the first-run onboarding of Claude Code in its .claude.json: until the onboarding is done (GtLClaudeFolder>>#hasCompletedOnboarding), Claude Code in a Terminal stops at it, while a run through ACP does not. aHome is the HOME of the agent, against which the note abbreviates the folder. While the workbench image's login token logs Claude Code in, the folder needs no login (offersLoginIn:). Nil when there is nothing to say."
+
+	| aFolder |
+	(claudeFolder notNil and: [ GtLHost current isAbsolutePath: claudeFolder ])
+		ifFalse: [ ^ nil ].
+	aFolder := GtLClaudeFolder on: (aHome fileSystem referenceTo: claudeFolder).
+	aFolder hasCompletedOnboarding ifTrue: [ ^ nil ].
+	^ 'the Claude folder ' , (aFolder textIn: aHome)
+		, (aFolder directory exists
+				ifTrue: [ aFolder hasLogin
+						ifTrue: [ ' has not been through Claude Code''s first-run onboarding yet' ]
+						ifFalse: [ ' has no login yet' ] ]
+				ifFalse: [ ' does not exist yet' ]) , ': '
+		, ((self offersLoginIn: aWorkbench)
+				ifTrue: [ 'log in first (Log in…)' ]
+				ifFalse: [ 'run Claude Code with it once first' ])
+		, ', or Claude Code in a Terminal stops at its first-run onboarding'
 ]
 
 { #category : 'accessing' }

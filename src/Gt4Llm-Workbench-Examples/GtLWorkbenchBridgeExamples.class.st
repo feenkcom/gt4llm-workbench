@@ -373,7 +373,7 @@ GtLWorkbenchBridgeExamples >> aCreateRefusedByItsRequestIsSettledAndAnswersItsWa
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := aWorkbench newRequest
 			profile: (aWorkbench profiles
-					detect: [ :each | each name = 'Existing installation + Claude in Terminal' ]);
+					detect: [ :each | each name = 'Existing installation + Claude' ]);
 			yourself.
 	self assert: aRequest validate notEmpty.
 	aCreate := aWorkbench create: aRequest.

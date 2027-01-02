@@ -133,6 +133,30 @@ GtLWorkbenchSettingsExamples >> aSaveForgetsTheValuesTheReadRefused [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchSettingsExamples >> aSettingsFileWithoutTheNewerKeysRefusesNothing [
+	"A settings.json written before a setting existed has no key for it, as a file without preferredRunMode or memoryOfNewWorkSessions: the setting takes its default, and the Settings view shows no refusal."
+
+	<gtExample>
+	<return: #GtLWorkbench>
+	<gtLRequirement: 'agent-workbench/request-9.12 a settings.json without the key of a setting leaves that setting at its default, with no refusal: the Preferred run mode is Terminal and the Claude Code memory of new work sessions Claude''s default'>
+	| aWorkbench |
+	aWorkbench := GtLWorkbenchExamples new
+			memoryWorkbenchWithSettings: (OrderedDictionary new
+					at: 'maxRunningImages' put: 3;
+					yourself).
+	self assert: aWorkbench lease acquire.
+	self assert: aWorkbench settings maxRunningImages equals: 3.
+	self
+		assert: (GtLWorkbenchSettings all
+				select: [ :each | (aWorkbench settingsFile refusedValueOf: each key) notNil ])
+				isEmpty.
+	self assert: aWorkbench settings preferredRunMode equals: #terminal.
+	self assert: aWorkbench settings memoryOfNewWorkSessions isNil.
+	aWorkbench lease release.
+	^ aWorkbench
+]
+
+{ #category : 'examples' }
 GtLWorkbenchSettingsExamples >> aSettingsWriteTheFileSystemRefusesIsAnsweredAndTheQuitPolicyStillStops [
 	"A write of settings.json that the file system refuses is answered with the reason, and the values in memory stay. The quit policy then still runs Stop all: its one-shot override stays on, and the monitor's errors say why."
 
@@ -303,12 +327,12 @@ GtLWorkbenchSettingsExamples >> everySettingRefusesAValueOfAKindItsTypeDoesNotTa
 { #category : 'examples' }
 GtLWorkbenchSettingsExamples >> everySettingRoundTripsThroughSettingsJson [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-11.4 agent-workbench/request-7.7 agent-workbench/request-9.12 agent-workbench/request-9.17 agent-workbench/request-10.15 agent-workbench/request-12.5 agent-workbench/request-14.4 every setting is one object of one list, with its type, label and key in settings.json; a value typed for each one survives the write and the read, and the keys are the ones settings.json always had, with the Bedrock settings of and the three port ranges of, ''s first release with the workbench, and ''s skill pages of the workbench agent; the types each agent offers (Claude settings types for Claude Code, sign-in types for Codex) are a setting of settings.json (claudeSetupTypes, codexSetupTypes), and so are whether new Codex runs in Terminal write the workbench''s hooks (codexWritesHooks) and skip their review (codexBypassesHookTrust), the Claude folder new requests start from (claudeFolder), and the GT release of new agent images (releaseOfNewImages), and how long the end of an operation waits for the monitor''s next probe (endHookTimeoutSeconds)'>
+	<gtLRequirement: 'agent-workbench/client-11.4 agent-workbench/request-7.7 agent-workbench/request-9.12 agent-workbench/request-9.17 agent-workbench/request-10.15 agent-workbench/request-12.5 agent-workbench/request-14.4 agent-workbench/request-6.10 every setting is one object of one list, with its type, label and key in settings.json; a value typed for each one survives the write and the read, and the keys are the ones settings.json always had, with the Bedrock settings of and the three port ranges of, ''s first release with the workbench, and ''s skill pages of the workbench agent; the types each agent offers (Claude settings types for Claude Code, sign-in types for Codex) are a setting of settings.json (claudeSetupTypes, codexSetupTypes), and so are whether new Codex runs in Terminal write the workbench''s hooks (codexWritesHooks) and skip their review (codexBypassesHookTrust), the Claude folder new requests start from (claudeFolder), the GT release of new agent images (releaseOfNewImages) the run mode new work sessions prefer (preferredRunMode) the memory of new work sessions (memoryOfNewWorkSessions) and the agent folder new work sessions share (defaultSharedAgentFolder), and how long the end of an operation waits for the monitor''s next probe (endHookTimeoutSeconds)'>
 	| theSettings aSettings theTexts aReadBack |
 	theSettings := GtLWorkbenchSettings all.
 	self
 		assert: (theSettings collect: [ :each | each jsonKey ]) asSet
-		equals: #('mcpPortRange' 'controlPortRange' 'otherPortRange' 'imageStartTimeoutSeconds' 'agentLaunchTimeoutSeconds' 'adapterInstallTimeoutSeconds' 'channelTimeoutSeconds' 'monitorPeriodSeconds' 'transcriptPeriodSeconds' 'maxRunningImages' 'stopWorkSessionsOnQuit' 'stopAllAtNextQuit' 'stopTimeoutSeconds' 'terminateTimeoutSeconds' 'endHookTimeoutSeconds' 'stopAllTimeoutSeconds' 'saveTimeoutSeconds' 'probeTimeoutSeconds' 'unresponsiveAfterSeconds' 'heartbeatPeriodSeconds' 'transcriptChunksPerTick' 'backgroundPriority' 'workbenchMcpToolsPort' 'workbenchAgentFolder' 'agentHome' 'claudeFolder' 'bedrockAwsProfile' 'bedrockAwsRegion' 'bedrockModelIds' 'bedrockAuthRefreshCommand' 'firstReleaseWithWorkbench' 'releaseOfNewImages' 'workbenchAgentSkillPages' 'claudeSetupTypes' 'codexSetupTypes' 'codexWritesHooks' 'codexBypassesHookTrust' 'writesBeaconLogs')
+		equals: #('mcpPortRange' 'controlPortRange' 'otherPortRange' 'imageStartTimeoutSeconds' 'agentLaunchTimeoutSeconds' 'adapterInstallTimeoutSeconds' 'channelTimeoutSeconds' 'monitorPeriodSeconds' 'transcriptPeriodSeconds' 'maxRunningImages' 'stopWorkSessionsOnQuit' 'stopAllAtNextQuit' 'stopTimeoutSeconds' 'terminateTimeoutSeconds' 'endHookTimeoutSeconds' 'stopAllTimeoutSeconds' 'saveTimeoutSeconds' 'probeTimeoutSeconds' 'unresponsiveAfterSeconds' 'heartbeatPeriodSeconds' 'transcriptChunksPerTick' 'backgroundPriority' 'workbenchMcpToolsPort' 'workbenchAgentFolder' 'agentHome' 'claudeFolder' 'bedrockAwsProfile' 'bedrockAwsRegion' 'bedrockModelIds' 'bedrockAuthRefreshCommand' 'firstReleaseWithWorkbench' 'releaseOfNewImages' 'workbenchAgentSkillPages' 'claudeSetupTypes' 'codexSetupTypes' 'codexWritesHooks' 'codexBypassesHookTrust' 'writesBeaconLogs' 'preferredRunMode' 'memoryOfNewWorkSessions' 'defaultSharedAgentFolder')
 				asSet.
 	self assert: GtLWorkbenchSettings knownKeys size equals: theSettings size.
 	aSettings := GtLWorkbenchSettings new.
@@ -517,6 +541,9 @@ GtLWorkbenchSettingsExamples >> typedTextFor: aSetting [
 		GtLHomePathSettingType -> '~/.claude-custom'.
 		GtLTextSettingType -> 'gt-dev'.
 		GtLReleaseChoiceSettingType -> 'workbenchImage'.
+		GtLRunModeSettingType -> 'acp'.
+		GtLMemorySettingType -> 'team'.
+		GtLSharedAgentFolderSettingType -> 'team'.
 		GtLModelIdsSettingType
 			-> 'opus=eu.anthropic.claude-opus-5-5, haiku=eu.anthropic.claude-haiku-5-5'.
 		GtLSetupTypesSettingType

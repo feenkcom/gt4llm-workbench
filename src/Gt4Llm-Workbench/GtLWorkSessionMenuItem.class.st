@@ -1,7 +1,7 @@
 "
 I am one entry of a work session's Lifecycle or Actions menu, or a button of its header: one operation kind offered to a person, with why it is refused now when it is.
 
-{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. My kind's menu group decides my menu ({{gtMethod:GtLWorkSessionMenuItem>>#isInTheLifecycleMenu}}); a header button is an item of the same kind, made for the header, with the same label as the menu's. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the gate: the lease, a read-only workbench, the state and conditions, the running limit) and no icon. An allowed one is a submenu with its preview, and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or a plan that loses work, the way GT previews a refactoring.
+{{gtMethod:GtLWorkSession>>#menuItems}} makes one of me per kind that a state can allow and a menu offers, allowed now or not. A start of the agent is also offered in the other run mode, as one more item of the same kind with its run mode ({{gtMethod:GtLWorkSessionMenuItem>>#runModeChoice}}); my label then says where I start it, and my plan begins with the change. My kind's menu group decides my menu ({{gtMethod:GtLWorkSessionMenuItem>>#isInTheLifecycleMenu}}); a header button is an item of the same kind, made for the header, with the same label as the menu's. A refused kind is a disabled item with a few words why ({{gtMethod:GtLWorkSessionMenuItem>>#shortRefusalReason}}, in the order of the gate: the lease, a read-only workbench, the state and conditions, the running limit) and no icon. An allowed one is a submenu with its preview, and a click does what {{gtMethod:GtLWorkSessionMenuItem>>#menuBehaviour}} says: runs it, opens the kind's own page (the code policy choice), or first shows the plan, as for a kind that deletes or a plan that loses work, the way GT previews a refactoring.
 
 I keep my plan while it is current ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}: the operation I would submit, planned and not submitted, in the scope of the menu that built me): the plan that decides my label and my click is the one my preview and Help show. Once it was submitted, or my target's epoch or facts moved on, so that the admission would refuse it as stale, I plan again and my click follows the new plan ({{gtMethod:GtLWorkSessionMenuItem>>#isCurrent:}}); a pinned menu and a header button, which outlive the click that built them, never submit an old plan. Confirming submits that plan, not a new one, with the digest of its plan ({{gtMethod:GtLWorkSessionMenuItem>>#confirm:}}), so what runs is what the person saw. A click that runs at once confirms nothing. The work session's Menu items view lists my instances with what each does or why it is refused.
 "
@@ -11,6 +11,7 @@ Class {
 	#instVars : [
 		'workSession',
 		'kind',
+		'runModeChoice',
 		'requester',
 		'plan',
 		'planKey',
@@ -24,6 +25,15 @@ Class {
 { #category : 'instance creation' }
 GtLWorkSessionMenuItem class >> kind: aKind workSession: aWorkSession [
 	^ self new setKind: aKind workSession: aWorkSession
+]
+
+{ #category : 'instance creation' }
+GtLWorkSessionMenuItem class >> kind: aKind workSession: aWorkSession runningIn: aChoice [
+	"An item of a kind that launches the agent (GtLOperationKind>>#launchesTheAgent) in the run mode aChoice, another than the work session's."
+
+	^ (self kind: aKind workSession: aWorkSession)
+		setRunModeChoice: aChoice;
+		yourself
 ]
 
 { #category : 'menu' }
@@ -168,7 +178,12 @@ GtLWorkSessionMenuItem >> describeMenuItem: aPhlowAction [
 
 { #category : 'accessing' }
 GtLWorkSessionMenuItem >> description [
-	^ kind description
+	"The kind's description; a start in another run mode says first that it changes where the agent runs, which the work session keeps."
+
+	runModeChoice ifNil: [ ^ kind description ].
+	^ 'First changes where the agent runs to '
+		, (GtLAgentRunMode formChoiceClassAt: runModeChoice) formLabel
+		, ', which the work session keeps. ' , kind description
 ]
 
 { #category : 'views' }
@@ -214,7 +229,13 @@ GtLWorkSessionMenuItem >> kind [
 
 { #category : 'accessing' }
 GtLWorkSessionMenuItem >> label [
-	^ kind label
+	"A kind that launches the agent says where it runs: Start and continue in Terminal, or through ACP."
+
+	(kind launchesTheAgent and: [ workSession hasAgent ]) ifFalse: [ ^ kind label ].
+	^ kind label , ' '
+		, (runModeChoice
+				ifNil: [ workSession runMode ]
+				ifNotNil: [ :aChoice | workSession runModeFor: aChoice ]) runsInPhrase
 ]
 
 { #category : 'menu' }
@@ -260,7 +281,9 @@ GtLWorkSessionMenuItem >> menuItemGroup [
 
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> menuItemId [
-	^ (#'work-session-action-' , kind key) asSymbol
+	^ (#'work-session-action-' , kind key
+		, (runModeChoice ifNil: [ '' ] ifNotNil: [ :aChoice | '-' , aChoice ]))
+		asSymbol
 ]
 
 { #category : 'menu' }
@@ -286,10 +309,10 @@ GtLWorkSessionMenuItem >> needsConfirmation [
 
 { #category : 'planning' }
 GtLWorkSessionMenuItem >> newPlan [
-	| anOperation |
-	anOperation := workSession
-			newOperation: kind key
-			with: (kind defaultArgumentsFor: workSession).
+	| anOperation anArgument |
+	anArgument := kind defaultArgumentsFor: workSession.
+	runModeChoice ifNotNil: [ anArgument := anArgument runningIn: runModeChoice ].
+	anOperation := workSession newOperation: kind key with: anArgument.
 	[ anOperation buildSteps ]
 		on: Error
 		do: [ :anError | 
@@ -342,13 +365,15 @@ GtLWorkSessionMenuItem >> printOn: aStream [
 
 { #category : 'accessing' }
 GtLWorkSessionMenuItem >> refusalReason [
-	"Nil when the submissions would admit the kind now. The admission gate in its order: lease (its state as last checked; the submissions read the file again), state and conditions, running limit (without reserving a place)."
+	"Nil when the submissions would admit the kind now. The admission gate in its order: lease (its state as last checked; the submissions read the file again), state and conditions, the run mode of my launch when it is another (GtLWorkSession>>#refusalToRunIn:), running limit (without reserving a place)."
 
 	| aWorkbench |
 	aWorkbench := workSession workbench.
 	aWorkbench readOnlyReason ifNotNil: [ :aReason | ^ aReason ].
 	(workSession status refusalReasonFor: kind key)
 		ifNotNil: [ :aReason | ^ aReason ].
+	runModeChoice
+		ifNotNil: [ (workSession refusalToRunIn: runModeChoice) ifNotNil: [ :aReason | ^ aReason ] ].
 	(aWorkbench registry startsImage: kind key) ifFalse: [ ^ nil ].
 	^ aWorkbench imageRunningLimit refusalFor: nil
 ]
@@ -365,6 +390,13 @@ GtLWorkSessionMenuItem >> requester [
 	^ requester
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionMenuItem >> runModeChoice [
+	"The run mode my launch starts the agent in when it is another than the work session's; nil for the work session's."
+
+	^ runModeChoice
+]
+
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> runsOnClick [
 	^ self isAllowed and: [ self menuBehaviour ~= #showsItsPlan ]
@@ -377,9 +409,14 @@ GtLWorkSessionMenuItem >> setKind: aKind workSession: aWorkSession [
 	workSession := aWorkSession
 ]
 
+{ #category : 'initialization' }
+GtLWorkSessionMenuItem >> setRunModeChoice: aChoice [
+	runModeChoice := aChoice
+]
+
 { #category : 'menu' }
 GtLWorkSessionMenuItem >> shortRefusalReason [
-	"A few words beside a disabled menu item, in the order of refusalReason's gate; nil when the kind is allowed."
+	"A few words beside a disabled menu item, in the order of refusalReason's gate; nil when the kind is allowed. A start in another run mode that is refused gives the words of the cause (GtLWorkSession>>#shortRefusalToRunIn:): what unblocks it while an agent run is alive, else where it cannot start and why, as a menu item has no tooltip."
 
 	| aWorkbench |
 	aWorkbench := workSession workbench.
@@ -387,6 +424,9 @@ GtLWorkSessionMenuItem >> shortRefusalReason [
 	aWorkbench readOnlyReason ifNotNil: [ ^ 'read-only' ].
 	(kind shortRefusalReasonIn: workSession status)
 		ifNotNil: [ :aReason | ^ aReason ].
+	runModeChoice
+		ifNotNil: [ (workSession shortRefusalToRunIn: runModeChoice)
+				ifNotNil: [ :aReason | ^ aReason ] ].
 	^ self refusalReason ifNotNil: [ 'workbench full' ]
 ]
 

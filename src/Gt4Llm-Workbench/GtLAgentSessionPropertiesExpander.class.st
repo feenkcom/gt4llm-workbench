@@ -98,7 +98,10 @@ GtLAgentSessionPropertiesExpander >> newGreyLabel: aString [
 
 { #category : 'instance creation' }
 GtLAgentSessionPropertiesExpander >> newRowFor: aProperty [
-	| aRow |
+	| aRow aChanges |
+	aChanges := (self newGreyLabel: aProperty changes) hFitContentLimited.
+	aProperty changesReason
+		ifNotNil: [ :aReason | aChanges addAptitude: (BrGlamorousWithExplicitTooltipAptitude text: aReason) ].
 	aRow := BrHorizontalPane new
 			hMatchParent;
 			vFitContent;
@@ -106,7 +109,7 @@ GtLAgentSessionPropertiesExpander >> newRowFor: aProperty [
 			padding: (BlInsets top: 1 bottom: 1);
 			addChildren: {(self newGreyLabel: aProperty label) hExact: 110.
 					(self newValueLabel: aProperty valueText) hMatchParent.
-					(self newGreyLabel: aProperty changes) hFitContentLimited}.
+					aChanges}.
 	aRow
 		when: BlClickEvent
 		do: [ :anEvent | 
@@ -165,9 +168,9 @@ GtLAgentSessionPropertiesExpander >> newValueLabel: aString [
 
 { #category : 'updating' }
 GtLAgentSessionPropertiesExpander >> onWorkSessionChanged: anAnnouncement [
-	"A changed setting or a re-read of the live options rebuilds the expanded content; the header updates the summary on every change."
+	"A changed setting, a re-read of the live options or a change of where the agent runs, whoever made it (the Runs in row, a script, a failed start in another run mode), rebuilds the expanded content, so the Runs in row and the refusals of its choices are read again; the header updates the summary on every change."
 
-	(#(#settings #agentSessionProperties) includes: anAnnouncement aspect)
+	(#(#settings #agentSessionProperties #runMode) includes: anAnnouncement aspect)
 		ifTrue: [ BlTaskAction
 				enqueueElement: self
 				action: [ sessionProperties ifNotNil: [ self showProperties: sessionProperties ] ] ]

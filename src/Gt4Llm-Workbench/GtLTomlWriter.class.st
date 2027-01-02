@@ -1,7 +1,7 @@
 "
-I am the writer of TOML, the format of Codex's config.toml, from nested dictionaries.
+I am the writer of TOML, the format of Codex's configuration, from nested dictionaries.
 
-In each table the keys with plain values come first (strings with their escapes, booleans, numbers, arrays), then its tables under their headers; a table without plain values gets no header of its own. Keys are bare when TOML allows it, else quoted. {{gtMethod:GtLTomlWriter class>>#toml:}} writes a document, such as the agent folder's .codex/config.toml; {{gtMethod:GtLTomlWriter class>>#inline:}} writes an inline table, the value of one -c override on Codex's command line; {{gtMethod:GtLTomlWriter class>>#quoted:}} writes one string. I write only what the workbench needs (no dates) and read nothing.
+In each table the keys with plain values come first (strings with their escapes, booleans, numbers, arrays), then its tables under their headers; a table without plain values gets no header of its own. Keys are bare when TOML allows it, else quoted. {{gtMethod:GtLTomlWriter class>>#inline:}} writes an inline table, the value of one -c override on Codex's command line, such as the run's MCP servers; {{gtMethod:GtLTomlWriter class>>#quoted:}} writes one string. I write only what the workbench needs (no dates) and read nothing.
 "
 Class {
 	#name : 'GtLTomlWriter',
@@ -67,13 +67,6 @@ GtLTomlWriter class >> quoted: aString [
 			aStream nextPut: $" ]
 ]
 
-{ #category : 'converting' }
-GtLTomlWriter class >> toml: aDictionary [
-	^ (self new
-		write: aDictionary;
-		contents) withUnixLineEndings
-]
-
 { #category : 'accessing' }
 GtLTomlWriter >> contents [
 	^ stream contents
@@ -102,37 +95,6 @@ GtLTomlWriter >> valueText: aValue [
 	aWriter := self class new.
 	aWriter writeValue: aValue.
 	^ aWriter contents
-]
-
-{ #category : 'writing' }
-GtLTomlWriter >> write: aDictionary [
-	"A table: its keys with plain values first, then its tables under their headers; a table that holds only tables gets no header of its own."
-
-	self write: aDictionary at: #()
-]
-
-{ #category : 'writing' }
-GtLTomlWriter >> write: aDictionary at: theKeys [
-	| thePlain theTables |
-	thePlain := aDictionary associations
-			reject: [ :each | each value isDictionary ].
-	theTables := aDictionary associations
-			select: [ :each | each value isDictionary ].
-	(theKeys notEmpty and: [ thePlain notEmpty ])
-		ifTrue: [ stream position > 0 ifTrue: [ stream lf ].
-			stream
-				nextPut: $[;
-				nextPutAll: ('.' join: (theKeys collect: [ :each | self keyText: each ]));
-				nextPut: $];
-				lf ].
-	thePlain
-		do: [ :each | 
-			stream
-				nextPutAll: (self keyText: each key);
-				nextPutAll: ' = '.
-			self writeValue: each value.
-			stream lf ].
-	theTables do: [ :each | self write: each value at: theKeys , {each key} ]
 ]
 
 { #category : 'writing' }

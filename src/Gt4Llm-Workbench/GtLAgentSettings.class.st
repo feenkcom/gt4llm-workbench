@@ -86,6 +86,13 @@ GtLAgentSettings >> livePairsIn: anAcpSessionProperties [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'printing' }
+GtLAgentSettings >> memorySummaryPartsIn: aLayoutOrNil [
+	"What the summary of the agent's section says of its memory, whose row is there (GtLCodingAgentKind>>#setupSectionSummaryOf:); nothing for an agent whose memory has no choice."
+
+	^ #()
+]
+
 { #category : 'accessing' }
 GtLAgentSettings >> model [
 	^ model

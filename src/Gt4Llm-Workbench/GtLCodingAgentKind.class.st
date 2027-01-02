@@ -122,7 +122,7 @@ GtLCodingAgentKind >> formSectionsFor: aForm [
 			title: self label
 			content: aField
 			field: aField
-			summary: [ :aRequest | aRequest agentKind setupFormSummaryOf: aRequest ].
+			summary: [ :aRequest | aRequest agentKind setupSectionSummaryOf: aRequest ].
 		GtLFormSection
 			id: #model
 			title: 'Model'
@@ -275,6 +275,15 @@ GtLCodingAgentKind >> setupFormSummaryOf: aRequest [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'form' }
+GtLCodingAgentKind >> setupSectionSummaryOf: aRequest [
+	"The summary of my agent's section of the form of aRequest: the setup, then the memory, whose row is in that section."
+
+	^ ' · '
+		join: {self setupFormSummaryOf: aRequest}
+				, (self settings memorySummaryPartsIn: aRequest workbench layout)
+]
+
 { #category : 'setup types' }
 GtLCodingAgentKind >> setupShortTextFor: aSpec in: aWorkbench [
 	^ setup shortLabel
@@ -332,8 +341,11 @@ GtLCodingAgentKind >> subRecords [
 
 { #category : 'printing' }
 GtLCodingAgentKind >> summaryText [
-	^ self label , ' · ' , (self setupTypeTextIn: nil) , ' · '
-		, (self settings summaryTextBesideSetup: self setup)
+	^ ' · '
+		join: {self label.
+				self setupTypeTextIn: nil.
+				self settings summaryTextBesideSetup: self setup}
+				, (self settings memorySummaryPartsIn: nil)
 ]
 
 { #category : 'launching' }

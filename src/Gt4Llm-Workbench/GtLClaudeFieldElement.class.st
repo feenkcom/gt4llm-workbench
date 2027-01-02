@@ -3,6 +3,7 @@ I am the field of the New session form for Claude Code, shown in its Claude Code
 
 How Claude Code runs:
 - the Claude folder it runs with (its login, settings and conversations; empty: ~/.claude), with Log in… when the setup offers it, and a note naming the folder in use when the field leaves it to the agent's environment
+- the memory: Claude's default, Shared (a name of a memory folder or an absolute path, with a note of the memory folders in use) or Off ({{gtMethod:GtLClaudeFieldElement>>#refreshMemoryFor:}}); the choice is explicit, and the field under Shared never changes it ({{gtMethod:GtLWorkSessionRequest>>#claudeSharedMemory:}}); the section's summary names it ({{gtMethod:GtLCodingAgentKind>>#setupSectionSummaryOf:}})
 - the Claude settings the workbench writes for the work session, None or Bedrock, shown only while there is something to choose or fill in
 - the box of the chosen setup type, which the setup type supplies ({{gtMethod:GtLClaudeSetup>>#newFormElementOn:}}, the Bedrock values in {{gtClass:GtLBedrockSettingsElement}}); I build it again when the setup type changes ({{gtMethod:GtLClaudeFieldElement>>#refreshSetupElementFor:}})
 
@@ -31,12 +32,22 @@ Class {
 		'typesOtherLanguage',
 		'setupElementPane',
 		'setupElement',
-		'shownSetupClass'
+		'shownSetupClass',
+		'memoryChoices',
+		'memoryEditor',
+		'memoryNote'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'UI'
 }
+
+{ #category : 'accessing' }
+GtLClaudeFieldElement class >> defaultSharedMemoryName [
+	"The memory folder Shared names first: <root>/memories/shared."
+
+	^ 'shared'
+]
 
 { #category : 'editing' }
 GtLClaudeFieldElement >> chooseLanguage: aKey [
@@ -47,6 +58,16 @@ GtLClaudeFieldElement >> chooseLanguage: aKey [
 	aKey asString = GtLClaudeCodeSettings fromAgentFolder
 		ifTrue: [ ^ request leaveClaudeSettingToAgentFolder: 'language' ].
 	request claudeLanguage: aKey asString
+]
+
+{ #category : 'editing' }
+GtLClaudeFieldElement >> chooseMemory: aKey [
+	"Shared names the default shared memory folder until a name or a path is typed below; the toggle of the choice shown fires no second time."
+
+	aKey = #shared
+		ifTrue: [ request claudeMemory: self class defaultSharedMemoryName.
+			^ self ].
+	request claudeMemory: aKey asString
 ]
 
 { #category : 'editing' }
@@ -78,6 +99,7 @@ GtLClaudeFieldElement >> initialize [
 			newEditor: #'claude-folder'
 			onChange: [ :aString | request claudeFolder: aString ].
 	folderInUseNote := self newNote: #'claude-folder-in-use'.
+	self initializeMemoryFields.
 	loginButton := BrButton new
 			aptitude: BrGlamorousButtonWithIconAndLabelAptitude new;
 			icon: BrGlamorousVectorIcons signal;
@@ -106,9 +128,31 @@ GtLClaudeFieldElement >> initialize [
 						newRowWith: {folderEditor.
 								loginButton}.
 					folderInUseNote.
+					self
+						newCaption: 'Memory'
+						hint: 'where Claude Code keeps what it learns; the header changes it later, from the next run'.
+					memoryChoices.
+					memoryEditor.
+					memoryNote.
 					sessionSettingsPane}.
 	self addChild: fieldsPane.
 	self initializeSettingsPane
+]
+
+{ #category : 'initialization' }
+GtLClaudeFieldElement >> initializeMemoryFields [
+	"The choice is explicit: Claude's default, Shared or Off. The field under Shared takes only a memory folder's name or an absolute path (GtLWorkSessionRequest>>#claudeSharedMemory:), so typing never changes the choice."
+
+	memoryChoices := self
+			newChoices: {#agentFolder -> 'Claude''s default'.
+					#shared -> 'Shared'.
+					#off -> 'Off'}
+			id: #'claude-memory'
+			onSelect: [ :aKey | self chooseMemory: aKey ].
+	memoryEditor := self
+			newEditor: #'claude-memory-text'
+			onChange: [ :aString | request claudeSharedMemory: aString ].
+	memoryNote := self newNote: #'claude-memory-note'
 ]
 
 { #category : 'initialization' }
@@ -212,7 +256,8 @@ GtLClaudeFieldElement >> refreshFields [
 	self
 		select: (aSettings choiceOf: 'permissionMode' value: [ aSettings permissionMode key ])
 		in: modeChoices.
-	self refreshLanguageFor: aSettings
+	self refreshLanguageFor: aSettings.
+	self refreshMemoryFor: aSettings
 ]
 
 { #category : 'updating' }
@@ -241,6 +286,33 @@ GtLClaudeFieldElement >> refreshLanguageFor: aSettings [
 	languageEditor
 		visibility: (self visibleIf: (isListed and: [ typesOtherLanguage not ]) not).
 	self show: aSettings language in: languageEditor
+]
+
+{ #category : 'updating' }
+GtLClaudeFieldElement >> refreshMemoryFor: aSettings [
+	"The choice of the memory; a shared one shows its name or path, and the memory folders in use."
+
+	| aMemory aLayout aText |
+	aMemory := aSettings memory.
+	aLayout := request workbench layout.
+	self
+		select: (aMemory isShared ifTrue: [ #shared ] ifFalse: [ aMemory place ])
+		in: memoryChoices.
+	memoryEditor visibility: (self visibleIf: aMemory isShared).
+	aText := memoryEditor text asString trimBoth.
+	(aMemory isShared
+		and: [ aText isEmpty
+				or: [ (GtLClaudeMemory problemOfFolderText: aText) isNil
+						and: [ (GtLClaudeMemory fromText: aText in: aLayout) ~= aMemory ] ] ])
+		ifTrue: [ self show: (aMemory textIn: aLayout) in: memoryEditor ].
+	self
+		note: memoryNote
+		text: (aMemory isShared
+				ifTrue: [ 'a memory folder''s name (<root>/memories/<name>) or an absolute path; every work session that names it shares it; '
+						, request memoryFoldersText ]
+				ifFalse: [ aMemory isOff
+						ifTrue: [ 'Claude Code keeps no memory in this work session (autoMemoryEnabled false)' ]
+						ifFalse: [ 'the memory of the agent folder''s project in the Claude folder: the work sessions started in the same folder share it' ] ])
 ]
 
 { #category : 'updating' }

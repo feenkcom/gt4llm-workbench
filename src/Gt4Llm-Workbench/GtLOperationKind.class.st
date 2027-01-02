@@ -6,6 +6,7 @@ A kind says what can be asked and when; it does not run anything. I hold my key,
 - My label is the one every menu, header button, preview and Help shows; my description ({{gtMethod:GtLOperationKind>>#description:}}) says in two or three sentences what I do, for the previews, Help, the Plan view of my operations and my MCP tool.
 - My menu group ({{gtMethod:GtLOperationKind>>#menuGroup:}}), such as Start, Stop or Agent, places my item: the group decides whether I am in the Lifecycle or the Actions menu ({{gtMethod:GtLWorkSessionMenuItem class>>#menuGroups}}).
 - A header action ({{gtMethod:GtLOperationKind>>#beHeaderAction}}) also has a button in the header of the work session tool, the same item as in my menu.
+- An agent launch ({{gtMethod:GtLOperationKind>>#beAgentLaunch}}) starts the agent, so its items say where and are offered in the other run mode too.
 
 My other flags say how the UI and the rules treat me: starts or replaces the image, destructive, shows its plan before it runs, offered by no menu ({{gtMethod:GtLOperationKind>>#beWithoutMenuItem}}: Rename, which only a script asks for, and the held processes, which the Processes view offers with its buttons), or a kind of the workbench target rather than of a work session ({{gtMethod:GtLOperationKind>>#beOnTheWorkbench}}: Stop all, Delete unused, a change of a setting).
 
@@ -31,7 +32,8 @@ Class {
 		'plannerClass',
 		'hasMenuItem',
 		'isOnTheWorkbench',
-		'replacesTheImage'
+		'replacesTheImage',
+		'launchesTheAgent'
 	],
 	#category : 'Gt4Llm-Workbench-Operations',
 	#package : 'Gt4Llm-Workbench',
@@ -71,6 +73,26 @@ GtLOperationKind class >> changeCodePolicy [
 		defaultArguments: [ :aWorkSession | nil ];
 		planner: GtLChangeCodePolicyPlanner;
 		userAction: [ :aWorkSession :anElement | anElement phlow spawnObject: (GtLCodePolicyPage workSession: aWorkSession) ];
+		yourself
+]
+
+{ #category : 'built-in kinds' }
+GtLOperationKind class >> changeRunMode [
+	"Offered by the header's Runs in row and by the start choices in another run mode, whose plans begin with its steps; no menu has it."
+
+	<gtLWorkbenchOperationKind: 156>
+	^ (self
+		key: #changeRunMode
+		label: 'Change where the agent runs'
+		states: #(#stopped #incomplete #running #adopted))
+		description: 'Chooses where the agent runs from its next start on, Terminal or ACP, with the same conversation; the replaced run mode is kept for a change back. Where the model has no auto permission mode, Terminal falls back to manual and ACP to accept edits. Refused while an agent run is alive or of unknown liveness.';
+		menuGroup: #Agent;
+		needs: GtLOperationCondition needsAgent;
+		needs: GtLOperationCondition needsNoAgentRun;
+		needs: GtLOperationCondition needsWritableDescriptor;
+		defaultArguments: [ :aWorkSession | aWorkSession runMode formChoice ];
+		planner: GtLChangeRunModePlanner;
+		beWithoutMenuItem;
 		yourself
 ]
 
@@ -116,6 +138,7 @@ GtLOperationKind class >> continueConversation [
 		needs: GtLOperationCondition needsContinuableConversation;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch continueConversationWith: '' ];
 		planner: GtLContinueConversationPlanner;
+		beAgentLaunch;
 		yourself
 ]
 
@@ -249,6 +272,7 @@ GtLOperationKind class >> newConversation [
 		needs: GtLOperationCondition needsNoLiveAgentRun;
 		defaultArguments: [ :aWorkSession | GtLAgentLaunch newConversationWith: '' ];
 		planner: GtLNewConversationPlanner;
+		beAgentLaunch;
 		yourself
 ]
 
@@ -423,7 +447,7 @@ GtLOperationKind class >> startAndContinue [
 		key: #startAndContinue
 		label: 'Start and continue'
 		states: #(#stopped))
-		description: 'Starts the stopped image, then the agent again on the current conversation, the way this work session runs its agent. Start image starts only the image.';
+		description: 'Starts the stopped image, then the agent again on the current conversation. Start image starts only the image.';
 		menuGroup: #Start;
 		needs: GtLOperationCondition needsAgent;
 		needs: GtLOperationCondition needsContinuableConversation;
@@ -431,6 +455,7 @@ GtLOperationKind class >> startAndContinue [
 		planner: GtLStartAndContinuePlanner;
 		beHeaderAction;
 		beImageStart;
+		beAgentLaunch;
 		yourself
 ]
 
@@ -587,6 +612,13 @@ GtLOperationKind class >> updateImage [
 		beReplacingTheImage;
 		beImageStart;
 		yourself
+]
+
+{ #category : 'initialization' }
+GtLOperationKind >> beAgentLaunch [
+	"I start the agent (a GtLAgentLaunch is my argument): my menu items and header button say where it runs, and offer the other run modes too (GtLWorkSession>>#menuItems)."
+
+	launchesTheAgent := true
 ]
 
 { #category : 'initialization' }
@@ -760,6 +792,34 @@ GtLOperationKind >> key [
 { #category : 'accessing' }
 GtLOperationKind >> label [
 	^ label
+]
+
+{ #category : 'printing' }
+GtLOperationKind >> labelOfArguments: theArguments [
+	"My label for the operation of theArguments: a start says where it starts the agent (labelOfLaunch:), a change of where the agent runs says to where: Change where the agent runs to ACP."
+
+	launchesTheAgent == true ifTrue: [ ^ self labelOfLaunch: theArguments ].
+	(key = #changeRunMode and: [ theArguments notNil ])
+		ifTrue: [ ^ label , ' to '
+				, ([ (GtLAgentRunMode formChoiceClassAt: theArguments asSymbol) formLabel ]
+						on: Error
+						do: [ :anError | anError return: theArguments asString ]) ].
+	^ label
+]
+
+{ #category : 'accessing' }
+GtLOperationKind >> labelOfLaunch: anAgentLaunch [
+	"A start that names its run mode says where: Start and continue through ACP."
+
+	^ (launchesTheAgent
+		and: [ anAgentLaunch notNil and: [ anAgentLaunch runModeChoice notNil ] ])
+		ifTrue: [ label , ' ' , (GtLAgentRunMode runsInPhraseOf: anAgentLaunch runModeChoice) ]
+		ifFalse: [ label ]
+]
+
+{ #category : 'testing' }
+GtLOperationKind >> launchesTheAgent [
+	^ launchesTheAgent == true
 ]
 
 { #category : 'accessing' }

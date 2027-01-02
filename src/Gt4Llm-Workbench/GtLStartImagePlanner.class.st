@@ -6,7 +6,7 @@ My kind is {{gtMethod:GtLOperationKind class>>#startImage}}. I am also the plann
 The start ({{gtMethod:GtLStartImagePlanner>>#addStartStepsTo:from:}}), in order:
 - a guard that no image of the installation runs ({{gtClass:GtLCheckNoLiveImageAction}})
 - the ports reserved ({{gtClass:GtLReservePortsAction}}) and the lifecycle hooks' actions before every start
-- for a work session with an agent, its agent configuration rendered ({{gtClass:GtLRenderAgentConfigurationAction}})
+- for a work session with an agent, its agent configuration rendered ({{gtClass:GtLRenderAgentConfigurationAction}}), or kept for a shared or existing agent folder
 - the startup script written ({{gtClass:GtLWriteStartupScriptAction}}), the image started, waited for until ready, and its control channel connected ({{gtClass:GtLConnectImageChannelAction}}, the commit point: from here the image is handed over, and stopping it means quitting or killing it)
 - the lifecycle hooks' actions after the image is ready
 
@@ -68,7 +68,7 @@ GtLStartImagePlanner >> addStartStepsAfterTheGuardTo: aPlan from: aFacts [
 		from: aFacts.
 	(aFacts at: 'agentKind')
 		ifNotNil: [ self
-				add: GtLRenderAgentConfigurationAction new
+				add: GtLRenderAgentConfigurationAction atStart
 				to: aPlan
 				from: aFacts ].
 	self

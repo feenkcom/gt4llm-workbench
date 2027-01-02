@@ -57,3 +57,10 @@ GtLTerminalApplication >> launchTimeoutHint [
 
 	^ ''
 ]
+
+{ #category : 'testing' }
+GtLTerminalApplication >> refusalToOpen [
+	"Why I cannot open a window on my host now, found by asking it, or nil."
+
+	^ nil
+]

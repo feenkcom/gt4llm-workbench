@@ -10,6 +10,7 @@ A release image source holds a rule ({{gtClass:GtLReleaseChoice}}): the latest G
 - Every edit answers me, so edits cascade. An edit that cannot apply changes nothing and stays one of my problems ({{gtClass:GtLRequestProblem}}), labelled by its part, until that part is edited or replaced; {{gtMethod:GtLWorkSessionRequest>>#lastRefusal}} answers it at once, {{gtMethod:GtLWorkSessionRequest>>#forgetRefusals}} clears them.
 - {{gtMethod:GtLWorkSessionRequest>>#offeredChoicesOf:}} lists what each choice edit takes now, following the request: a Codex request offers no Claude Code choice, and the setup choices are only those the workbench offers.
 - {{gtMethod:GtLWorkSessionRequest>>#validate}} asks every strategy, the naming policy and the port allocator; Create is refused while there is a problem. {{gtMethod:GtLWorkSessionRequest>>#notes}} tells what should be seen without refusing Create.
+- A profile's Default shared agent folder is taken only when this request's folder configuration fits it, judged when the request is made and after each edit of its folder configuration; a plan made before such an edit is stale ({{gtMethod:GtLWorkSessionCreatePlan>>#isStale}}), so its Run is refused, and a folder another work session configured since, with no edit, is a refusal at Create; otherwise the request takes a new folder of its own and a note says why ({{gtMethod:GtLWorkSessionRequest>>#fitTheDefaultAgentFolder}}).
 - {{gtMethod:GtLWorkSessionRequest>>#spec}} is the resolved spec, a snapshot that later edits never reach; {{gtMethod:GtLWorkSessionRequest>>#createPlan}} shows the exact Create, including bringing in a conversation to continue, before {{gtMethod:GtLWorkbench>>#create:}} runs it. The plan names the work session: the name is chosen when the plan is made, kept while it stays free, and is the work session's id from its first journal line on ({{gtMethod:GtLWorkSessionRequest>>#sessionNameNoting:}}); a name taken between the plan and its Run refuses the Run ({{gtMethod:GtLWorkbench>>#create:previewed:}}).
 "
 Class {
@@ -33,7 +34,9 @@ Class {
 		'agentPartsSetAside',
 		'kindsSetAside',
 		'draftSpec',
-		'chosenName'
+		'chosenName',
+		'usesTheDefaultAgentFolder',
+		'defaultAgentFolderNote'
 	],
 	#category : 'Gt4Llm-Workbench-Model',
 	#package : 'Gt4Llm-Workbench',
@@ -42,7 +45,7 @@ Class {
 
 { #category : 'private - refusals' }
 GtLWorkSessionRequest class >> claudeParts [
-	^ #(#claudeSetup #claudeFolder #claudeContextSize #claudeEffort #claudeLanguage #claudeModel #claudeUltracode #permissionMode #leaveToAgentFolder)
+	^ #(#claudeSetup #claudeFolder #claudeContextSize #claudeEffort #claudeLanguage #claudeModel #claudeUltracode #permissionMode #leaveToAgentFolder #claudeMemory)
 		, self claudeSetupParts
 ]
 
@@ -55,7 +58,7 @@ GtLWorkSessionRequest class >> claudeSetupParts [
 
 { #category : 'private - refusals' }
 GtLWorkSessionRequest class >> codexParts [
-	^ #(#codexSetup #codexHome #codexModel #codexReasoningEffort #codexApprovalPolicy #codexSandbox #codexWebSearch)
+	^ #(#codexSetup #codexHome #codexModel #codexReasoningEffort #codexApprovalPolicy #codexSandbox #codexWebSearch #codexMemories)
 ]
 
 { #category : 'private - refusals' }
@@ -104,16 +107,14 @@ GtLWorkSessionRequest class >> workbench: aWorkbench profile: aProfile [
 
 { #category : 'private - agent' }
 GtLWorkSessionRequest >> addAgent: anAgentKind runMode: aRunMode [
-	"A request without an agent gets the defaults of a profile's agent (GtLWorkbenchProfile class>>#addAgent:runMode:to:), and then what no agent owns of the agent it had before (setAsideTheAgentParts). Answers why it is refused, or nil."
+	"A request without an agent gets the defaults of a profile's agent (GtLWorkbenchProfile class>>#addAgent:to:) in aRunMode, and then what no agent owns of the agent it had before (setAsideTheAgentParts). Answers why it is refused, or nil."
 
 	(aRunMode refusalToRun: anAgentKind) ifNotNil: [ :aReason | ^ aReason ].
 	anAgentKind
 		completeIn: workbench
 		environment: (agentPartsSetAside ifNil: [ draftSpec ]) agentEnvironment.
-	GtLWorkbenchProfile
-		addAgent: anAgentKind
-		runMode: aRunMode
-		to: draftSpec.
+	GtLWorkbenchProfile addAgent: anAgentKind to: draftSpec.
+	draftSpec agent runMode: aRunMode.
 	agentPartsSetAside
 		ifNotNil: [ :aSpec | 
 			draftSpec agent
@@ -222,6 +223,44 @@ GtLWorkSessionRequest >> agentEnvironmentVariable: aName value: aString [
 ]
 
 { #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> agentFolderConfigurationRefusalOf: anAgentFolder for: aSpec [
+	"What differs from the folder configuration of the work session that configured anAgentFolder, and what to do. The values of the sign-in keys are each work session's own, taken from the workbench's settings, such as its Bedrock settings, when it was made, and Refresh configuration writes them again as they are: a change of those settings since is undone in the request, not in the folder."
+
+	| theParts anOwner |
+	theParts := anAgentFolder configurationDifferencesFrom: aSpec.
+	anOwner := self configurationOwnerTextOf: anAgentFolder.
+	^ 'the folder ' , anAgentFolder directory fullName , ' was configured by '
+		, (self configurationDifferenceTextOf: anAgentFolder for: aSpec)
+		, ': the work sessions on one folder share its configuration; choose the same as '
+		, anOwner
+		, ((theParts anySatisfy: [ :each | each beginsWith: 'sign-in keys' ])
+				ifTrue: [ ' (the sign-in values it was made with, which Refresh configuration keeps: the workbench''s Bedrock settings may have changed since)' ]
+				ifFalse: [ '' ])
+		, ', or another folder (New folder, or another shared folder)'
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> agentFolderNoteText [
+	"The form's note under the agent folder: for a shared or existing folder, who else uses it and when its configuration is written. None for a shared folder name the rule refuses: validate says why."
+
+	| aPolicy |
+	aPolicy := self agentFolderPolicy.
+	aPolicy writesConfigurationAtEveryStart ifTrue: [ ^ '' ].
+	^ (aPolicy isShared
+		ifTrue: [ | aFolder |
+			aFolder := (aPolicy folderIn: workbench layout) ifNil: [ ^ '' ].
+			{(workbench layout textOf: aFolder)
+					, (aFolder exists
+							ifTrue: [ '' ]
+							ifFalse: [ ', made at the first start that uses it' ])} ]
+		ifFalse: [ #() ])
+		, (self agentFolderUsersText ifEmpty: [ #() ] ifNotEmpty: [ :aText | {aText} ])
+		, {'its configuration is ' , aPolicy configurationUpdateText}
+		inject: ''
+		into: [ :aText :each | aText ifEmpty: [ each ] ifNotEmpty: [ aText , '; ' , each ] ]
+]
+
+{ #category : 'accessing - agent folder' }
 GtLWorkSessionRequest >> agentFolderPolicy [
 	"The draft's agent folder policy; a new folder while none is chosen."
 
@@ -230,12 +269,16 @@ GtLWorkSessionRequest >> agentFolderPolicy [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> agentFolderPolicy: anAgentFolderPolicy [
+	"An agent folder the request chooses: the setting Default shared agent folder no longer decides it (fitTheDefaultAgentFolder)."
+
+	usesTheDefaultAgentFolder := false.
+	defaultAgentFolderNote := nil.
 	draftSpec agent folderPolicy: anAgentFolderPolicy
 ]
 
 { #category : 'validation' }
 GtLWorkSessionRequest >> agentFolderProblemsFor: aSpec [
-	"An existing agent folder whose manifest the workbench cannot read or write over is a problem of its own. A shared agent folder is configured by the work session that created it: another configuration is a problem, and so is a server name another work session writes into its .mcp.json too. An existing folder whose Claude settings cannot be read, or contradict a key the setup needs, the provider, is one too."
+	"An existing agent folder whose manifest the workbench cannot read or write over is a problem of its own. A shared agent folder holds the folder configuration of the work session that configured it first (GtLAgentSpec>>#folderConfigurationDigest): another one is a problem, and so is a server name another work session writes into its .mcp.json too. The run choices (model, effort, permission mode, memory, run mode) may differ. An existing folder whose Claude settings cannot be read, or contradict a key the setup needs, the provider, is one too."
 
 	| aFolder theProblems |
 	aSpec agentKind ifNil: [ ^ #() ].
@@ -250,9 +293,7 @@ GtLWorkSessionRequest >> agentFolderProblemsFor: aSpec [
 		ifFalse: [ theProblems
 				add: (GtLRequestProblem
 						source: 'Agent folder'
-						text: 'it was configured by a work session with another configuration ('
-								, aFolder configurationOwner
-								, '), the values of its Claude settings type included: use the same values or a new folder') ].
+						text: (self agentFolderConfigurationRefusalOf: aFolder for: aSpec)) ].
 	theProblems addAll: (self sharedFolderServerProblemsFor: aSpec in: aFolder).
 	([ aFolder claudeSettings
 		readAll;
@@ -261,6 +302,29 @@ GtLWorkSessionRequest >> agentFolderProblemsFor: aSpec [
 		do: [ :anError | {anError messageText} ])
 		do: [ :aText | theProblems add: (GtLRequestProblem source: 'Agent folder' text: aText) ].
 	^ theProblems asArray
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> agentFolderUsers [
+	"The work sessions with an agent whose agent folder is the one I name, in the order of their names."
+
+	| aFolder |
+	aFolder := self existingAgentFolder ifNil: [ ^ #() ].
+	^ ((workbench workSessions
+		select: [ :each | 
+			each spec agentKind notNil
+				and: [ each agentFolder notNil
+						and: [ each agentFolder directory = aFolder directory ] ] ])
+		asSortedCollection: [ :a :b | a name <= b name ]) asArray
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> agentFolderUsersText [
+	"'shared with a, b' while other work sessions use the agent folder I name, else empty: the form's summary says it."
+
+	^ self agentFolderUsers
+		ifEmpty: [ '' ]
+		ifNotEmpty: [ :theUsers | 'shared with ' , (', ' join: (theUsers collect: [ :each | each titleAndName ])) ]
 ]
 
 { #category : 'accessing' }
@@ -301,6 +365,12 @@ GtLWorkSessionRequest >> allocatePortForService: aName [
 		about: (self serviceNameOrNil: aName)
 		do: [ explicitPorts removeKey: aName ifAbsent: [ nil ].
 			nil ]
+]
+
+{ #category : 'private' }
+GtLWorkSessionRequest >> andJoin: theTexts [
+	theTexts size <= 1 ifTrue: [ ^ ', ' join: theTexts ].
+	^ (', ' join: theTexts allButLast) , ' and ' , theTexts last
 ]
 
 { #category : 'private - refusals' }
@@ -426,7 +496,7 @@ GtLWorkSessionRequest >> bedrockSettingsFile: aRelativePath [
 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> changesFromProfile [
-	"What I name other than my profile's template, as the labels of the form's choices: the agent, how it runs, the image and, for a GT release, its rule. The profile stays the starting point; these are the changes since."
+	"What I name other than my profile's template, as the labels of the form's choices: the agent, how it runs, the image and, for a GT release, its rule. A run mode other than the one the profile starts in (startingRunModeChoice) is a change. The profile stays the starting point; these are the changes since."
 
 	| aTemplate theChanges |
 	aTemplate := profile template.
@@ -437,7 +507,7 @@ GtLWorkSessionRequest >> changesFromProfile [
 		ifFalse: [ theChanges add: (self labelOfChoice: self agentKindChoice of: #agentKind) ].
 	(self hasAgent
 		and: [ aTemplate agentKind notNil
-				and: [ aTemplate runMode formChoice ~= self runModeChoice ] ])
+				and: [ self startingRunModeChoice ~= self runModeChoice ] ])
 		ifTrue: [ theChanges add: (self labelOfChoice: self runModeChoice of: #runMode) ].
 	aTemplate imageSource formChoice = draftSpec imageSource formChoice
 		ifFalse: [ theChanges
@@ -551,8 +621,9 @@ GtLWorkSessionRequest >> claudeFolder: aPathOrNil [
 
 { #category : 'validating' }
 GtLWorkSessionRequest >> claudeFolderNotes [
-	"A chosen Claude folder without a login yet, named against the HOME of my agent."
+	"A chosen Claude folder that has not been through Claude Code's first-run onboarding, named against the HOME of my agent, for a start in a Terminal, which stops at it; a run through ACP does not."
 
+	draftSpec runModeOrNoAgent drivesTheAgentThroughAcp ifTrue: [ ^ #() ].
 	^ self claudeAgentKind
 		ifNil: [ #() ]
 		ifNotNil: [ :aKind | 
@@ -593,6 +664,32 @@ GtLWorkSessionRequest >> claudeLogin [
 ]
 
 { #category : 'claude settings' }
+GtLWorkSessionRequest >> claudeMemory [
+	"The memory my Claude Code keeps (GtLClaudeMemory); nil without Claude Code."
+
+	^ self claudeAgentKind ifNotNil: [ :aKind | aKind settings memory ]
+]
+
+{ #category : 'claude settings' }
+GtLWorkSessionRequest >> claudeMemory: aString [
+	"agentFolder (Claude's default), off, the name of a memory folder (<root>/memories/<name>) or an absolute path (GtLClaudeMemory class>>#fromText:in:), the keywords in any case; another text, or a file or the root as the folder, is refused with what is expected."
+
+	^ self
+		edit: 'claudeMemory:'
+		of: #claudeMemory
+		do: [ (GtLClaudeMemory problemOfText: aString)
+				ifNil: [ | aMemory |
+					aMemory := GtLClaudeMemory fromText: aString in: workbench layout.
+					(aMemory directoryIn: workbench)
+						ifNil: [ self editClaude: [ :aKind | aKind settings memory: aMemory ] ]
+						ifNotNil: [ :aDirectory | 
+							(GtLClaudeMemory problemOfFolder: aDirectory)
+								ifNil: [ self editClaude: [ :aKind | aKind settings memory: aMemory ] ]
+								ifNotNil: [ :aProblem | aProblem ] ] ]
+				ifNotNil: [ :aProblem | aProblem ] ]
+]
+
+{ #category : 'claude settings' }
 GtLWorkSessionRequest >> claudeModel: aStringOrNil [
 	^ self
 		edit: 'claudeModel:'
@@ -617,6 +714,20 @@ GtLWorkSessionRequest >> claudeRefusalOr: aBlock [
 	^ self claudeAgentKind
 		ifNil: [ 'the agent of this request is not Claude Code: it has no Claude settings' ]
 		ifNotNil: [ :aKind | aBlock value: aKind ]
+]
+
+{ #category : 'claude settings' }
+GtLWorkSessionRequest >> claudeSharedMemory: aString [
+	"The shared memory folder the form's Shared field names: a memory folder's name or an absolute path. A memory choice typed there (off, agentFolder, on …) is refused as a folder's name, so typing never changes the choice; an empty text changes nothing."
+
+	(aString ifNil: [ '' ]) trimBoth isEmpty ifTrue: [ ^ self ].
+	^ (GtLClaudeMemory problemOfFolderText: aString trimBoth)
+		ifNil: [ self claudeMemory: aString ]
+		ifNotNil: [ :aProblem | 
+			self
+				edit: 'claudeSharedMemory:'
+				of: #claudeMemory
+				do: [ aProblem ] ]
 ]
 
 { #category : 'claude settings' }
@@ -692,6 +803,20 @@ GtLWorkSessionRequest >> codexHome: aPathOrNil [
 ]
 
 { #category : 'codex settings' }
+GtLWorkSessionRequest >> codexMemories: aString [
+	"One of GtLCodexSettings class>>#memoriesChoices: codexHome (the Codex home's own setting), on or off."
+
+	^ self
+		edit: 'codexMemories:'
+		of: #codexMemories
+		do: [ self
+				editCodex: [ :aKind | aKind settings memories: aString ]
+				value: aString
+				among: GtLCodexSettings memoriesChoices
+				named: 'memories' ]
+]
+
+{ #category : 'codex settings' }
 GtLWorkSessionRequest >> codexModel: aStringOrNil [
 	"Any model name Codex knows, nil for Codex's default."
 
@@ -746,6 +871,30 @@ GtLWorkSessionRequest >> codexWebSearch: aBoolean [
 		edit: 'codexWebSearch:'
 		of: #codexWebSearch
 		do: [ self editCodex: [ :aKind | aKind settings webSearch: aBoolean = true ] ]
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> configurationDifferenceTextOf: anAgentFolder for: aSpec [
+	"Who configured anAgentFolder and in what aSpec's folder configuration differs from theirs (GtLAgentFolder>>#configurationDifferencesFrom:)."
+
+	^ (self configurationOwnerTextOf: anAgentFolder)
+		, ((anAgentFolder configurationDifferencesFrom: aSpec)
+				ifEmpty: [ ' with another folder configuration' ]
+				ifNotEmpty: [ :theParts | 
+					', whose folder configuration differs in '
+						, (self andJoin: (theParts collect: [ :each | 'the ' , each ])) ])
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> configurationOwnerTextOf: anAgentFolder [
+	"The work session that configured anAgentFolder, as people know it."
+
+	| aName |
+	aName := anAgentFolder configurationOwnerName
+			ifNil: [ ^ 'an earlier work session' ].
+	^ (workbench workSessions detect: [ :each | each name = aName ] ifNone: [ nil ])
+		ifNil: [ 'the work session ' , aName ]
+		ifNotNil: [ :aWorkSession | aWorkSession titleAndName ]
 ]
 
 { #category : 'agent folder' }
@@ -870,13 +1019,14 @@ GtLWorkSessionRequest >> draftSpec [
 
 { #category : 'private - refusals' }
 GtLWorkSessionRequest >> edit: anEdit of: aPart about: aSubjectOrNil do: aBlock [
-	"Every edit that can be refused: aBlock answers why, or nil when it is done. A refusal changed nothing; it stays one of my problems (validate, so Create refuses), with the label of aPart as its source, until an edit of that part is done (forgetRefusalsOf:about:), the part is replaced or another profile is chosen; lastRefusal answers it at once. aSubjectOrNil is the service, MCP server or configuration part the edit names when it exists. Answers me, so edits cascade."
+	"Every edit that can be refused: aBlock answers why, or nil when it is done. A refusal changed nothing; it stays one of my problems (validate, so Create refuses), with the label of aPart as its source, until an edit of that part is done (forgetRefusalsOf:about:), the part is replaced or another profile is chosen; lastRefusal answers it at once. aSubjectOrNil is the service, MCP server or configuration part the edit names when it exists. A done edit fits the Default shared agent folder again (fitTheDefaultAgentFolder). Answers me, so edits cascade."
 
 	| aReason |
 	aReason := aBlock value.
 	aReason
 		ifNil: [ self forgetRefusalsOf: aPart about: aSubjectOrNil.
-			lastRefusal := nil ]
+			lastRefusal := nil.
+			self fitTheDefaultAgentFolder ]
 		ifNotNil: [ lastRefusal := GtLRequestProblem
 					source: (self class labelOfPart: aPart)
 					text: aReason
@@ -993,6 +1143,34 @@ GtLWorkSessionRequest >> fileAtTypedPath: aPath [
 { #category : 'private - agent' }
 GtLWorkSessionRequest >> firstOfferedAgentKind [
 	^ (workbench formChoiceClassesUnder: GtLAgentKind) first new
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> fitTheDefaultAgentFolder [
+	"While the setting Default shared agent folder decides my agent folder (usesTheDefaultAgentFolder), the folder is that one when it takes my folder configuration: nobody configured it yet, or a work session with my folder configuration did. Otherwise it is a new folder of my own, and a note says why, so that another agent, other instructions or another sign-in is no refusal. Sent when I am made from a profile and after each edit of my folder configuration (edit:of:about:do:, setInstructionsPart:, skillSources:, setAgentKind:), never when I am read. A plan made before such an edit is stale (GtLWorkSessionCreatePlan>>#isStale: its digest holds the spec, and so the folder), so its Run is refused and never makes another folder than it showed; a change of the folder itself, such as another work session configuring it, with no edit is a refusal (validate)."
+
+	self usesTheDefaultAgentFolder ifFalse: [ ^ self ].
+	self fitTheDefaultAgentFolderAs: workbench defaultSharedAgentFolderPolicy
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> fitTheDefaultAgentFolderAs: aDefaultOrNil [
+	| aFolder aSpec |
+	defaultAgentFolderNote := nil.
+	aDefaultOrNil ifNil: [ ^ self ].
+	draftSpec agentKind ifNil: [ ^ self ].
+	draftSpec agent folderPolicy: aDefaultOrNil.
+	aFolder := (aDefaultOrNil existingFolderIn: workbench layout)
+			ifNil: [ ^ self ]
+			ifNotNil: [ :aDirectory | GtLAgentFolder directory: aDirectory ].
+	aFolder manifestProblem ifNotNil: [ ^ self ].
+	aSpec := self spec.
+	(aFolder isConfiguredLike: aSpec) ifTrue: [ ^ self ].
+	draftSpec agent folderPolicy: GtLNewAgentFolderPolicy new.
+	defaultAgentFolderNote := 'a new agent folder of its own: the Default shared agent folder '
+			, aFolder directory fullName , ' was configured by '
+			, (self configurationDifferenceTextOf: aFolder for: aSpec)
+			, '; choose Shared folder or Existing folder to share a folder'
 ]
 
 { #category : 'accessing' }
@@ -1314,6 +1492,19 @@ GtLWorkSessionRequest >> mcpServices [
 	^ draftSpec services select: [ :each | each isMcp ]
 ]
 
+{ #category : 'claude settings' }
+GtLWorkSessionRequest >> memoryFoldersText [
+	"The form's note under a shared memory: the memory folders the workbench knows and who uses each."
+
+	| theFolders |
+	theFolders := workbench memoryFolders.
+	theFolders
+		ifEmpty: [ ^ 'no memory folder yet: a name makes <root>/memories/<name> at the first launch' ].
+	^ 'memory folders: '
+		, ('; '
+				join: (theFolders collect: [ :each | each name , ' (' , each usersText , ')' ]))
+]
+
 { #category : 'accessing' }
 GtLWorkSessionRequest >> namingPolicy [
 	"A folder name the user gave wins over the profile's naming policy."
@@ -1335,20 +1526,22 @@ GtLWorkSessionRequest >> newBedrockSetupLike: aBedrockSetup [
 
 { #category : 'validating' }
 GtLWorkSessionRequest >> notes [
-	"What the form tells without refusing Create, such as a GT release that is not the latest because the latest is not known, a model not known to offer ultracode, a Claude folder without a login yet, what an existing agent folder keeps of its own, how a run mode without a window at start answers its permission prompts, where a continued conversation is copied from, or a configuration part's page that is not found."
+	"What the form tells without refusing Create, such as a GT release that is not the latest because the latest is not known, a model not known to offer ultracode, a Claude folder without a login yet, why the Default shared agent folder was not taken, what an existing agent folder keeps of its own, a Claude folder other than that of the work sessions sharing the agent folder, how a run mode without a window at start answers its permission prompts, where a continued conversation is copied from, or a configuration part's page that is not found."
 
 	| aFolder theImageNotes |
-	theImageNotes := draftSpec imageSource notesFor: self.
+	theImageNotes := (draftSpec imageSource notesFor: self)
+			, (defaultAgentFolderNote ifNil: [ #() ] ifNotNil: [ :aNote | {aNote} ]).
 	draftSpec agentKind ifNil: [ ^ theImageNotes ].
 	aFolder := self existingAgentFolderOf: draftSpec.
 	^ theImageNotes , (draftSpec agentKind notesIn: workbench folder: aFolder)
-		, self claudeFolderNotes
+		, self claudeFolderNotes , self sharedAgentFolderNotes
 		, (aFolder
 				ifNil: [ #() ]
 				ifNotNil: [ [ aFolder claudeSettings
 						keptValueNotesFor: (draftSpec agentKind settingsFileEntriesFor: draftSpec) ]
 						on: Error
 						do: [ :anError | #() ] ]) , (draftSpec runModeOrNoAgent notesFor: self)
+		, self preferredRunModeNotes
 		, (conversationToContinue
 				ifNil: [ #() ]
 				ifNotNil: [ :aConversation | aConversation notesFor: self ])
@@ -1430,6 +1623,23 @@ GtLWorkSessionRequest >> port: aPort forService: aName [
 		do: [ self refusalOfPort: aPort forService: aName ]
 ]
 
+{ #category : 'validation' }
+GtLWorkSessionRequest >> preferredRunModeNotes [
+	"The form says when the agent does not run in the workbench's Preferred run mode because it cannot."
+
+	| aPreferred |
+	draftSpec agentKind ifNil: [ ^ #() ].
+	aPreferred := (GtLAgentRunMode
+			formChoiceClassAt: workbench settings preferredRunMode) new.
+	self runModeChoice = aPreferred formChoice ifTrue: [ ^ #() ].
+	^ (aPreferred refusalToRun: draftSpec agentKind)
+		ifNil: [ #() ]
+		ifNotNil: [ :aReason | 
+			{'the agent runs ' , draftSpec runMode runsInPhrase , ', not '
+					, aPreferred runsInPhrase
+					, ' as the workbench''s Preferred run mode (Settings) says: ' , aReason} ]
+]
+
 { #category : 'creating' }
 GtLWorkSessionRequest >> preview [
 	"The operation that create: would run, not submitted, with its steps built: the preview shows the real steps, not a parallel text. Its work session is named now (sessionNameNoting:), so its id, its target and every line of its Create name it from the first; a name that cannot be given refuses the plan, with the request's problems when it has some."
@@ -1485,15 +1695,18 @@ GtLWorkSessionRequest >> profile [
 
 { #category : 'accessing' }
 GtLWorkSessionRequest >> profile: aProfile [
-	"The settings start again from the profile's template: what was edited, and refused, before is forgotten."
+	"The settings start again from the profile's template, whose agent runs where the workbench runs a new agent of its kind (GtLWorkbenchProfile>>#specIn:): what was edited, and refused, before is forgotten. The Default shared agent folder is fitted now (fitTheDefaultAgentFolder)."
 
 	profile := aProfile.
 	draftSpec := aProfile specIn: workbench.
+	usesTheDefaultAgentFolder := aProfile takesTheDefaultAgentFolderIn: workbench.
+	defaultAgentFolderNote := nil.
 	explicitPorts := OrderedDictionary new.
 	addedMcpServers := OrderedCollection new.
 	agentPartsSetAside := nil.
 	kindsSetAside := nil.
-	self forgetRefusals
+	self forgetRefusals.
+	self fitTheDefaultAgentFolder
 ]
 
 { #category : 'accessing' }
@@ -1618,6 +1831,7 @@ GtLWorkSessionRequest >> removeAgent [
 	| aBlank |
 	self hasAgent ifTrue: [ self setAsideTheAgentParts ].
 	kindsSetAside := nil.
+	defaultAgentFolderNote := nil.
 	aBlank := GtLWorkSessionSpec new.
 	draftSpec agent
 		kind: nil;
@@ -1702,9 +1916,21 @@ GtLWorkSessionRequest >> runModeChoice [
 
 { #category : 'private - agent' }
 GtLWorkSessionRequest >> runModeForANewAgent: anAgentKind [
-	^ (agentPartsSetAside
-		ifNotNil: [ :aSpec | (aSpec runMode refusalToRun: anAgentKind) isNil ifTrue: [ aSpec runMode ] ])
-		ifNil: [ GtLTerminalRunMode new ]
+	"The run mode of an agent added to a request without one: the one the agent it had before ran in, when anAgentKind can; else where the workbench runs a new agent of its kind (GtLWorkbenchSettings>>#runModeFor:)."
+
+	agentPartsSetAside
+		ifNotNil: [ :aSpec | (aSpec runMode refusalToRun: anAgentKind) isNil ifTrue: [ ^ aSpec runMode ] ].
+	^ workbench settings runModeFor: anAgentKind
+]
+
+{ #category : 'validation' }
+GtLWorkSessionRequest >> runModeOriginText [
+	"Where the run mode comes from, beside the form's run modes, when it is the workbench's Preferred run mode; nil for a run mode the request chose otherwise (the profile card then lists the change) and for a request without an agent."
+
+	draftSpec agentKind ifNil: [ ^ nil ].
+	^ self runModeChoice = workbench settings preferredRunMode
+		ifTrue: [ 'the Preferred run mode (Settings)' ]
+		ifFalse: [ nil ]
 ]
 
 { #category : 'editing' }
@@ -1768,12 +1994,12 @@ GtLWorkSessionRequest >> sessionNameNoting: aBlock [
 
 { #category : 'private - agent' }
 GtLWorkSessionRequest >> setAgentKind: anAgentKind [
-	"Answers why it is refused, or nil. Without an agent, anAgentKind runs as the agent the request had before, when it can, else in a Terminal. The agent it replaces is set aside (kindToChoose:)."
+	"Answers why it is refused, or nil. Without an agent, anAgentKind runs where the agent the request had before ran, when it can, else in the Preferred run mode when it can run there, else in the first run mode it can run in (runModeForANewAgent:). The agent it replaces is set aside (kindToChoose:). Another agent fits the Default shared agent folder again (fitTheDefaultAgentFolder)."
 
 	self hasAgent
-		ifFalse: [ ^ self
-				addAgent: anAgentKind
-				runMode: (self runModeForANewAgent: anAgentKind) ].
+		ifFalse: [ ^ (self addAgent: anAgentKind runMode: (self runModeForANewAgent: anAgentKind))
+				ifNil: [ self fitTheDefaultAgentFolder.
+					nil ] ].
 	(draftSpec runMode refusalToRun: anAgentKind)
 		ifNotNil: [ :aReason | ^ aReason ].
 	anAgentKind completeIn: workbench environment: draftSpec agentEnvironment.
@@ -1782,6 +2008,7 @@ GtLWorkSessionRequest >> setAgentKind: anAgentKind [
 	(conversationToContinue notNil
 		and: [ (anAgentKind canContinue: conversationToContinue) not ])
 		ifTrue: [ self startANewConversation ].
+	self fitTheDefaultAgentFolder.
 	^ nil
 ]
 
@@ -1822,6 +2049,7 @@ GtLWorkSessionRequest >> setClaudeSetupForgettingItsRefusals: aClaudeSetup [
 
 	^ (self setClaudeSetup: aClaudeSetup)
 		ifNil: [ self forgetRefusalsOfParts: self class claudeSetupParts.
+			self fitTheDefaultAgentFolder.
 			nil ]
 ]
 
@@ -1839,7 +2067,8 @@ GtLWorkSessionRequest >> setInstructionsPart: anInstructionsPart [
 		configurationParts: (draftSpec configurationParts reject: [ :each | each isInstructions ])
 				asOrderedCollection.
 	anInstructionsPart isEmpty
-		ifFalse: [ draftSpec configurationParts addFirst: anInstructionsPart ]
+		ifFalse: [ draftSpec configurationParts addFirst: anInstructionsPart ].
+	self fitTheDefaultAgentFolder
 ]
 
 { #category : 'private - agent' }
@@ -1869,6 +2098,19 @@ GtLWorkSessionRequest >> setWorkbench: aWorkbench profile: aProfile [
 GtLWorkSessionRequest >> setsAsideOtherTranscripts [
 	^ self keepsOriginalTranscript not
 		and: [ draftSpec runModeOrNoAgent setsAsideOtherTranscriptsOfAContinuedConversation ]
+]
+
+{ #category : 'validating' }
+GtLWorkSessionRequest >> sharedAgentFolderNotes [
+	"Work sessions sharing an agent folder share what their agent keeps of it only within one place of the agent's data: another place than that of a work session on the folder is a note, not a refusal (GtLAgentKind>>#sharedAgentFolderNotesFor:with:in:)."
+
+	^ draftSpec agentKind
+		ifNil: [ #() ]
+		ifNotNil: [ :aKind | 
+			aKind
+				sharedAgentFolderNotesFor: draftSpec
+				with: self agentFolderUsers
+				in: workbench ]
 ]
 
 { #category : 'validation' }
@@ -1907,7 +2149,8 @@ GtLWorkSessionRequest >> skillSources: aCollectionOfPaths [
 		configurationParts: (draftSpec configurationParts reject: [ :each | each isSkills ])
 				asOrderedCollection.
 	aCollectionOfPaths
-		ifNotEmpty: [ draftSpec configurationParts add: (GtLSkillsPart sources: aCollectionOfPaths) ]
+		ifNotEmpty: [ draftSpec configurationParts add: (GtLSkillsPart sources: aCollectionOfPaths) ].
+	self fitTheDefaultAgentFolder
 ]
 
 { #category : 'specs' }
@@ -1916,9 +2159,6 @@ GtLWorkSessionRequest >> spec [
 
 	| aSpec |
 	aSpec := draftSpec snapshot.
-	aSpec
-		profileName: profile name;
-		profileDigest: profile digest.
 	aSpec imageSource resolveIn: workbench.
 	aSpec agent
 		configurationParts: (aSpec configurationParts
@@ -1938,6 +2178,15 @@ GtLWorkSessionRequest >> startANewConversation [
 	conversationChoice := #new.
 	conversationToContinue := nil.
 	self adoptConversationTitle: ''
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionRequest >> startingRunModeChoice [
+	"Where my profile starts my agent: where the workbench runs a new agent of its kind (GtLWorkbenchSettings>>#runModeFor:); no agent for a profile without one."
+
+	^ profile template agentKind
+		ifNil: [ GtLNoAgentRunMode new formChoice ]
+		ifNotNil: [ :aKind | (workbench settings runModeFor: aKind) formChoice ]
 ]
 
 { #category : 'accessing' }
@@ -2163,8 +2412,17 @@ GtLWorkSessionRequest >> useCopyOfInstallation: aPath [
 
 { #category : 'settings' }
 GtLWorkSessionRequest >> useExistingAgentFolder: aPath [
+	"An agent folder the user has, named by an absolute path and stored by its real path (GtLWorkbenchLayout>>#realPathOf:), so that one folder has one path for the other work sessions on it, its trust entry and the project of its conversations, as Claude Code names it."
+
+	| aText |
+	aText := (aPath ifNil: [ '' ]) trimBoth.
 	self
-		agentFolderPolicy: (GtLExistingAgentFolderPolicy path: (aPath ifEmpty: [ nil ]))
+		agentFolderPolicy: (GtLExistingAgentFolderPolicy
+				path: (aText isEmpty
+						ifTrue: [ nil ]
+						ifFalse: [ (workbench system host isAbsolutePath: aText)
+								ifTrue: [ workbench layout realPathOf: aText ]
+								ifFalse: [ aText ] ]))
 ]
 
 { #category : 'settings' }
@@ -2235,6 +2493,29 @@ GtLWorkSessionRequest >> useMcpDeliveryChoice: aChoice [
 								offeredMcpDeliveryChoicesFor: draftSpec runModeOrNoAgent
 								in: workbench)
 						in: draftSpec runModeOrNoAgent ] ]
+]
+
+{ #category : 'editing' }
+GtLWorkSessionRequest >> useMemory: aString [
+	"The memory of the request's agent as a script or launchWorkSession names it: for Claude Code agentFolder, off, a memory folder's name or an absolute path (claudeMemory:); for Codex codexHome, on or off (codexMemories:), the words in any case, since Codex keeps memories per Codex home. Answers me; a refusal is lastRefusal."
+
+	self claudeAgentKind ifNotNil: [ ^ self claudeMemory: aString ].
+	self codexAgentKind
+		ifNotNil: [ ^ (aString isString
+				and: [ GtLCodexSettings memoriesChoices
+						anySatisfy: [ :each | each sameAs: aString trimBoth ] ])
+				ifTrue: [ self
+						codexMemories: (GtLCodexSettings memoriesChoices
+								detect: [ :each | each sameAs: aString trimBoth ]) ]
+				ifFalse: [ self
+						edit: 'useMemory:'
+						of: #codexMemories
+						do: [ 'no Codex memories ' , aString printString
+								, ': codexHome, on or off (' , GtLCodexSettings memoriesNote , ')' ] ] ].
+	^ self
+		edit: 'useMemory:'
+		of: #agent
+		do: [ 'this request has no agent: it keeps no memory' ]
 ]
 
 { #category : 'settings' }
@@ -2317,6 +2598,15 @@ GtLWorkSessionRequest >> useRunModeChoice: aChoice [
 ]
 
 { #category : 'settings' }
+GtLWorkSessionRequest >> useSharedAgentFolder: aName [
+	"A shared agent folder <root>/agents-shared/<name>, made at the first start that uses it; an empty name is the default one."
+
+	self
+		agentFolderPolicy: (GtLSharedAgentFolderPolicy
+				named: ((aName ifNil: [ '' ]) trimBoth ifEmpty: [ nil ]))
+]
+
+{ #category : 'settings' }
 GtLWorkSessionRequest >> useTheSettingsRelease [
 	self useReleaseChoice: GtLReleaseChoice workbenchSetting
 ]
@@ -2350,6 +2640,13 @@ GtLWorkSessionRequest >> useWindowChoice: aKey [
 { #category : 'settings' }
 GtLWorkSessionRequest >> useWorkbenchImageRelease [
 	self useReleaseChoice: GtLReleaseChoice workbenchImage
+]
+
+{ #category : 'accessing - agent folder' }
+GtLWorkSessionRequest >> usesTheDefaultAgentFolder [
+	"Whether the setting Default shared agent folder decides my agent folder: no edit chose one."
+
+	^ usesTheDefaultAgentFolder == true
 ]
 
 { #category : 'validating' }

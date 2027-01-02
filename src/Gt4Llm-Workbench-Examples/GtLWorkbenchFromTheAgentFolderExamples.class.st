@@ -202,7 +202,7 @@ GtLWorkbenchFromTheAgentFolderExamples >> permissionModeAndLanguageFromTheFolder
 		assert: aSettings summaryText
 		equals: 'default model · ultracode · mode from the agent folder · language from the agent folder'.
 	self
-		assert: (aSettings settingRows last first: 3)
+		assert: ((aSettings settingRows detect: [ :each | each first = 'Language' ]) first: 3)
 		equals: #('Language' 'From the agent folder' 'nothing: the folder''s language').
 	aSettings language: 'German'.
 	self assert: aSettings fromAgentFolder asArray equals: #('permissionMode').

@@ -3,7 +3,7 @@ I am one command line as a value: the program, its arguments, a working director
 
 I am made with {{gtMethod:GtLCommand class>>#executable:arguments:}} and run by a host's processes service ({{gtClass:GtLProcessService}}). A host's shell renders me ({{gtMethod:GtLShellDialect>>#commandLineOf:}}, {{gtMethod:GtLShellDialect>>#detachedLineOf:}}), and I print myself as the line of the POSIX shell ({{gtMethod:GtLCommand>>#commandString}}) for traces, views and errors.
 
-Unless I am told which variables to remove, I remove those of the agent harness that runs this image ({{gtMethod:GtLCommand class>>#harnessVariables}}: CLAUDECODE and the CLAUDE_CODE_ and CLAUDE_AGENT_SDK variables), so a process started from an image that an agent drives does not take them over.
+Unless I am told which variables to remove, I remove those of the agent harness that runs this image ({{gtMethod:GtLCommand class>>#harnessVariables}}: what Claude Code sets for the processes it starts, {{gtMethod:GtLCommand class>>#harnessVariableNames}} and the CLAUDE_CODE_ and CLAUDE_AGENT_SDK variables, and the session's choices of {{gtMethod:GtLCommand class>>#harnessSessionVariableNames}} only when this image runs under a Claude Code session, which {{gtMethod:GtLCommand class>>#harnessMarkerNames}} tell), so a process started from an image that an agent drives does not take them over.
 "
 Class {
 	#name : 'GtLCommand',
@@ -30,6 +30,27 @@ GtLCommand class >> executable: aString arguments: aCollection [
 ]
 
 { #category : 'agent harness' }
+GtLCommand class >> harnessMarkerNames [
+	"The variables whose presence says that this image runs under a Claude Code session: those Claude Code sets for the processes it starts and that name Claude Code itself, also when the Claude Agent SDK runs it (CLAUDE_AGENT_SDK_VERSION). AI_AGENT is not one of them: it says only that some agent runs the process."
+
+	^ #('CLAUDECODE' 'CLAUDE_CODE_ENTRYPOINT' 'CLAUDE_AGENT_SDK_VERSION' 'CLAUDE_PID' 'CLAUDE_CODE_SESSION_ID' 'CLAUDE_CODE_CHILD_SESSION')
+]
+
+{ #category : 'agent harness' }
+GtLCommand class >> harnessSessionVariableNames [
+	"The choices a Claude Code session passes to the processes it starts (its effort, its prompt caching): removed only under such a session (harnessMarkerNames), since a person may export them to configure Claude Code."
+
+	^ #('CLAUDE_EFFORT' 'ENABLE_PROMPT_CACHING_1H')
+]
+
+{ #category : 'agent harness' }
+GtLCommand class >> harnessVariableNames [
+	"The variables Claude Code sets for the processes it starts that are always removed: they mark a process as run by an agent (CLAUDECODE, AI_AGENT, CLAUDE_CODE_ENTRYPOINT, CLAUDE_AGENT_SDK_VERSION) and name the running Claude Code and its session (CLAUDE_PID, whose processes a kill guard protects, CLAUDE_CODE_SESSION_ID, CLAUDE_CODE_CHILD_SESSION)."
+
+	^ #('CLAUDECODE' 'AI_AGENT' 'CLAUDE_CODE_ENTRYPOINT' 'CLAUDE_AGENT_SDK_VERSION' 'CLAUDE_PID' 'CLAUDE_CODE_SESSION_ID' 'CLAUDE_CODE_CHILD_SESSION')
+]
+
+{ #category : 'agent harness' }
 GtLCommand class >> harnessVariablePrefixes [
 	^ #('CLAUDE_CODE_' 'CLAUDE_AGENT_SDK')
 ]
@@ -41,11 +62,13 @@ GtLCommand class >> harnessVariables [
 
 { #category : 'environment' }
 GtLCommand class >> harnessVariablesIn: anEnvironmentDictionary [
-	"Variables of the agent harness that runs this image: a launched agent must not inherit them."
+	"Variables of the agent harness that runs this image: a launched agent must not inherit them. They are what Claude Code sets for the processes it starts: each name of harnessVariableNames, removed also where anEnvironmentDictionary lacks it, since a Terminal's shell has its own environment; each name of anEnvironmentDictionary with one of harnessVariablePrefixes; and, only when anEnvironmentDictionary says that this image runs under a Claude Code session (harnessMarkerNames), its choices for the session (harnessSessionVariableNames), which a person may otherwise export to configure Claude Code. A variable a person sets to configure Claude Code, such as CLAUDE_CONFIG_DIR, is not among them."
 
 	| theNames |
-	theNames := Set
-			withAll: #('CLAUDECODE' 'CLAUDE_CODE_SESSION_ID' 'CLAUDE_CODE_CHILD_SESSION' 'CLAUDE_CODE_ENTRYPOINT' 'CLAUDE_AGENT_SDK_VERSION').
+	theNames := Set withAll: self harnessVariableNames.
+	(self harnessMarkerNames
+		anySatisfy: [ :each | anEnvironmentDictionary includesKey: each ])
+		ifTrue: [ theNames addAll: self harnessSessionVariableNames ].
 	anEnvironmentDictionary
 		keysDo: [ :each | 
 			(self harnessVariablePrefixes

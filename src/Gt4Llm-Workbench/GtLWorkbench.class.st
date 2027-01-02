@@ -246,6 +246,31 @@ GtLWorkbench >> agentFolderAt: aPath [
 ]
 
 { #category : 'accessing' }
+GtLWorkbench >> agentFoldersInUseBy: anAgentKindOrNil [
+	"Each agent folder outside the session folders that a work session with an agent of anAgentKindOrNil's kind uses -> those work sessions, in the order of their names: what the New session form offers to share, since a folder holds one agent."
+
+	| theFolders |
+	anAgentKindOrNil ifNil: [ ^ #() ].
+	theFolders := OrderedDictionary new.
+	(self workSessions
+		select: [ :each | 
+			each spec agentKind notNil
+				and: [ each spec agentKind class = anAgentKindOrNil class
+						and: [ each agentFolder notNil
+								and: [ each directory isNil
+										or: [ (each directory contains: each agentFolder directory) not ] ] ] ] ])
+		do: [ :each | 
+			(theFolders
+				at: each agentFolder directory
+				ifAbsentPut: [ OrderedCollection new ]) add: each ].
+	^ (theFolders associations
+		collect: [ :each | 
+			each key
+				-> (each value asSortedCollection: [ :a :b | a name <= b name ]) asArray ])
+		asSortedCollection: [ :a :b | a key fullName <= b key fullName ]
+]
+
+{ #category : 'accessing' }
 GtLWorkbench >> agentHome [
 	"The HOME of the agents this workbench starts: the agentHome setting, else the account's home."
 
@@ -562,6 +587,18 @@ GtLWorkbench >> defaultClaudeFolder [
 	^ GtLClaudeFolder storedPathOf: settings claudeFolder home: self agentHome
 ]
 
+{ #category : 'accessing' }
+GtLWorkbench >> defaultSharedAgentFolderPolicy [
+	"The agent folder policy of a new request from the setting Default shared agent folder: nil when it is empty, a shared folder for a name, an existing folder for an absolute path, stored by its real path (GtLWorkbenchLayout>>#realPathOf:)."
+
+	| aText |
+	aText := (settings defaultSharedAgentFolder ifNil: [ '' ]) trimBoth.
+	aText isEmpty ifTrue: [ ^ nil ].
+	^ (system host isAbsolutePath: aText)
+		ifTrue: [ GtLExistingAgentFolderPolicy path: (self layout realPathOf: aText) ]
+		ifFalse: [ GtLSharedAgentFolderPolicy named: aText ]
+]
+
 { #category : 'operations' }
 GtLWorkbench >> deleteUnusedPlanOf: theWorkSessions since: aDateAndTimeOrNil [
 	| aRequest |
@@ -825,6 +862,24 @@ GtLWorkbench >> gtLogInWorkbenchAgentActionFor: anAction [
 						, self workbenchAgent claudeLogin folderName ]
 				ifNotNil: [ :aReason | self menuReasonOf: aReason ] ];
 		action: [ self workbenchAgent claudeLogin ifNotNil: [ :aLogin | aLogin open ] ]
+]
+
+{ #category : 'gt-extensions' }
+GtLWorkbench >> gtMemoryFoldersFor: aView [
+	<gtView>
+	^ aView columnedList
+		title: 'Memories';
+		priority: 85;
+		question: 'Which shared memory folders do the Claude Code agents of the work sessions use, and which work sessions use each?';
+		items: [ self memoryFolders ];
+		column: 'Memory folder'
+			text: [ :each | each name ]
+			width: 220;
+		column: 'Files'
+			text: [ :each | each filesText ]
+			width: 160;
+		column: 'Used by' text: [ :each | each usersText ];
+		send: [ :each | each ]
 ]
 
 { #category : 'gt-extensions' }
@@ -1369,6 +1424,39 @@ GtLWorkbench >> mayWrite [
 	"Descriptors, records, measurements, settings and categories are written only by the lease holder. A query: it writes nothing. Whoever writes, a file of a newer format is never written over (GtLJsonFile)."
 
 	^ self lease allowsWriting
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> memoryFolders [
+	"The shared memory folders: the root's memories/<name> and every other folder a work session's Claude Code memory names, each with its users (GtLMemoryFolder); a folder named through a link is listed once. The workbench never deletes one: the person does, by hand."
+
+	| theDirectories theReal |
+	theDirectories := OrderedCollection new.
+	theReal := Set new.
+	self layout memoriesDirectory isDirectory
+		ifTrue: [ (self layout memoriesDirectory directories
+				sorted: [ :a :b | a basename <= b basename ])
+				do: [ :each | 
+					theDirectories add: each.
+					theReal add: (self layout realFileOf: each) ] ].
+	self workSessions
+		do: [ :each | 
+			(each spec agentKind ifNotNil: [ :aKind | aKind sharedMemoryPath ])
+				ifNotNil: [ :aPath | 
+					| aDirectory |
+					aDirectory := self layout fileAt: aPath.
+					(theReal includes: (self layout realFileOf: aDirectory))
+						ifFalse: [ theDirectories add: aDirectory.
+							theReal add: (self layout realFileOf: aDirectory) ] ] ].
+	^ theDirectories asArray
+		collect: [ :each | GtLMemoryFolder directory: each workbench: self ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbench >> memoryOfNewWorkSessions [
+	"The memory (GtLClaudeMemory) Claude Code gets in a new request, from the setting Claude Code memory of new work sessions."
+
+	^ GtLClaudeMemory fromText: settings memoryOfNewWorkSessions in: self layout
 ]
 
 { #category : 'actions' }

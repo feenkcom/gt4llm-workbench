@@ -6,6 +6,8 @@ Agent folders are shared by work sessions, edited by users and written by the wo
 Rules:
 - Every change starts from the manifests on disk ({{gtMethod:GtLAgentFolder>>#updateManifest:}}): a manifest another writer saved since it was read, or one of a newer format, is never written over.
 - A file or key the user changed after a writer wrote it is the user's: removing what a writer owns ({{gtMethod:GtLAgentFolder>>#releaseImageRecordsOf:}}) leaves it, and leaves what another record still owns.
+- The manifest's configuration owner is the name of the work session that configured me first and a record of its folder configuration with digests in place of values and texts ({{gtMethod:GtLAgentSpec>>#folderConfigurationRecord}}) ({{gtMethod:GtLAgentFolder>>#isConfiguredLike:}}, {{gtMethod:GtLAgentFolder>>#configurationDifferencesFrom:}}); a Delete of that work session names one that stays ({{gtMethod:GtLAgentFolder>>#passConfigurationOwnerTo:}}); the last work session of a shared folder forgets it ({{gtMethod:GtLAgentFolder>>#forgetConfigurationOwner}}), so the next one configures me again.
+- The trust entries the workbench added for me are recorded per trust file ({{gtMethod:GtLAgentFolder>>#trustsAdded}}), so a Delete removes an entry only where the workbench added it.
 - The backups of the user's configuration are kept next to me ({{gtMethod:GtLAgentFolder>>#backupsDirectory}}), so they survive a Delete that keeps the folder.
 
 I am in the agent-image package so that the agent image writes with the same rules; what needs a work session is added by the workbench image as extension methods. My views show what changed, the Claude settings keys each writer owns, and the manifest.
@@ -51,16 +53,6 @@ GtLAgentFolder >> backupsDirectory [
 	"Next to the agent folder, so the backups survive Delete, which keeps the agent folder; Delete with agent folder removes both."
 
 	^ directory parent / ('.' , directory basename , '.configuration-backups')
-]
-
-{ #category : 'manifest' }
-GtLAgentFolder >> beConfiguredBy: aSpec [
-	self manifest
-		at: 'configurationOwner'
-		put: (OrderedDictionary new
-				at: 'scheme' put: aSpec class configurationDigestScheme;
-				at: 'digest' put: aSpec configurationDigest;
-				yourself)
 ]
 
 { #category : 'accessing' }
@@ -123,6 +115,14 @@ GtLAgentFolder >> configurationOwner [
 ]
 
 { #category : 'accessing' }
+GtLAgentFolder >> configurationOwnerName [
+	"The name of the work session that configured me, or nil."
+
+	^ self configurationOwnerRecord
+		ifNotNil: [ :anOwner | anOwner at: 'workSession' ifAbsent: [ nil ] ]
+]
+
+{ #category : 'accessing' }
 GtLAgentFolder >> configurationOwnerRecord [
 	"The scheme and the digest of the configuration that configured me."
 
@@ -156,11 +156,30 @@ GtLAgentFolder >> effectiveSettingTextAt: theKeys [
 		do: [ :anError | 'unreadable: ' , anError messageText ]
 ]
 
+{ #category : 'manifest' }
+GtLAgentFolder >> forgetConfigurationOwner [
+	"No work session configures me any more: the next one that starts its agent here configures me again (beConfiguredBy:), also with another folder configuration."
+
+	self
+		updateManifest: [ self manifest removeKey: 'configurationOwner' ifAbsent: [ nil ] ]
+]
+
 { #category : 'records' }
 GtLAgentFolder >> forgetImageRecord: anImageRecord [
 	(self imageManifest dictionary at: 'records' ifAbsent: [ Dictionary new ])
 		removeKey: anImageRecord name
 		ifAbsent: [ nil ]
+]
+
+{ #category : 'manifest' }
+GtLAgentFolder >> forgetTrustAddedIn: aFile [
+	self
+		updateManifest: [ | theRest |
+			theRest := (self trustsAdded
+					reject: [ :each | (each at: 'file') = aFile fullName ]) asArray.
+			theRest
+				ifEmpty: [ self manifest removeKey: 'trustsAdded' ifAbsent: [ nil ] ]
+				ifNotEmpty: [ self manifest at: 'trustsAdded' put: theRest ] ]
 ]
 
 { #category : 'records' }
@@ -283,15 +302,6 @@ GtLAgentFolder >> imageRecordsOf: aWorkSessionName [
 ]
 
 { #category : 'testing' }
-GtLAgentFolder >> isConfiguredLike: aSpec [
-	"True when no work session configured me, or one with aSpec's configuration did; an owner of another digest scheme matches no configuration."
-
-	self configurationOwnerRecord ifNil: [ ^ true ].
-	^ self configurationOwnerScheme = aSpec class configurationDigestScheme
-		and: [ self configurationOwner = aSpec configurationDigest ]
-]
-
-{ #category : 'testing' }
 GtLAgentFolder >> isCreatedByWorkbench [
 	^ self manifest at: 'createdByWorkbench' ifAbsent: [ false ]
 ]
@@ -328,7 +338,10 @@ GtLAgentFolder >> manifestRows [
 
 	^ {'Created by the workbench' -> (GtLViewText of: self isCreatedByWorkbench).
 		'Configuration owner' -> (self configurationOwner ifNil: [ 'none' ]).
-		'Trust added by us' -> (GtLViewText of: self trustAddedByWorkbench)}
+		'Trust added by us in'
+			-> (self trustsAdded
+					ifEmpty: [ 'none' ]
+					ifNotEmpty: [ :theRecords | ', ' join: (theRecords collect: [ :each | each at: 'file' ]) ])}
 		, (self records
 				flatCollect: [ :aRecord | 
 					((aRecord dictionary at: 'files' ifAbsent: [ Dictionary new ]) associations
@@ -358,11 +371,36 @@ GtLAgentFolder >> ownedFiles [
 	^ self configuration ownedFiles
 ]
 
+{ #category : 'manifest' }
+GtLAgentFolder >> passConfigurationOwnerTo: aWorkSessionName [
+	"The work session that configured me goes while aWorkSessionName, which shares my folder configuration, stays: it is named as the one that configured me, so that no text names a deleted work session."
+
+	self
+		updateManifest: [ (self manifest at: 'configurationOwner' ifAbsent: [ nil ])
+				ifNotNil: [ :anOwner | anOwner at: 'workSession' put: aWorkSessionName ] ]
+]
+
 { #category : 'printing' }
 GtLAgentFolder >> printOn: aStream [
 	aStream
 		nextPutAll: 'Agent folder ';
 		nextPutAll: directory fullName
+]
+
+{ #category : 'manifest' }
+GtLAgentFolder >> recordTrustAddedIn: aFile appending: aTextOrNil [
+	"The workbench added the trust entry of this folder to aFile; aTextOrNil is what it appended when only that is to be removed again (Codex)."
+
+	self
+		updateManifest: [ | aRecord |
+			aRecord := OrderedDictionary new
+					at: 'file' put: aFile fullName;
+					yourself.
+			aTextOrNil ifNotNil: [ aRecord at: 'added' put: aTextOrNil ].
+			self manifest
+				at: 'trustsAdded'
+				put: ((self trustsAdded reject: [ :each | (each at: 'file') = aFile fullName ])
+						copyWith: aRecord) asArray ]
 ]
 
 { #category : 'records' }
@@ -473,7 +511,23 @@ GtLAgentFolder >> stateOfSettingsEntry: anEntry [
 
 { #category : 'testing' }
 GtLAgentFolder >> trustAddedByWorkbench [
-	^ self manifest at: 'trustAdded' ifAbsent: [ false ]
+	^ self trustsAdded notEmpty
+]
+
+{ #category : 'accessing' }
+GtLAgentFolder >> trustAddedIn: aFile [
+	"The record of the trust entry the workbench added for me in aFile, or nil when it added none there."
+
+	^ self trustsAdded
+		detect: [ :each | (each at: 'file') = aFile fullName ]
+		ifNone: [ nil ]
+]
+
+{ #category : 'accessing' }
+GtLAgentFolder >> trustsAdded [
+	"The trust entries the workbench added for me, one per trust file (a Claude folder's .claude.json, a Codex home's config.toml): the file's path and, for Codex, the text it appended."
+
+	^ self manifest at: 'trustsAdded' ifAbsent: [ #() ]
 ]
 
 { #category : 'manifest' }

@@ -5,7 +5,7 @@ I am the Delete of one work session: the rules and the texts that the steps of i
 - the guard ({{gtMethod:GtLWorkSessionDeletion>>#checkGuardsShowing:step:}}) checks fresh state (read when the step runs, not the monitor's latest probe; see {{gtClass:GtLWorkSession}}): a session folder, no image or agent run of it alive, no other work session keeping or linking anything inside it, and no lost work that the plan did not show;
 - the lost work, what exists nowhere else (uncommitted git work of an installation inside the folder, the image's own Epicea changes), is read once, when the plan is made ({{gtMethod:GtLWorkSessionDeletion>>#shownLostWork}}), never in the monitor's probe;
 - the commit point writes the trash marker ({{gtClass:GtLTrashEntry}}), then, under the work session's mutex, renames the folder into the root's `trash/` and removes the row, so a writer that waited for the mutex writes nothing ({{gtMethod:GtLWorkSessionDeletion>>#move:toTrash:step:}});
-- then the trust entry and the agent folder ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}): a folder another work session uses is kept; a user's own folder is kept and loses only what the workbench wrote into it; a folder the workbench created goes only with Delete with agent folder; one inside the session folder goes with it.
+- then the trust entry, removed only from a trust file the workbench added it to once no other work session on the folder keeps its trust there ({{gtMethod:GtLWorkSessionDeletion>>#otherUsersOfTrustFile}}), and the agent folder ({{gtMethod:GtLWorkSessionDeletion>>#cleanAgentFolder:}}): a folder another work session uses is kept; a folder under agents-shared is never deleted, whichever choice reached it, and a work session that stays on the folder is named as the one that configured it when this one did ({{gtMethod:GtLWorkSessionDeletion>>#passConfigurationOwnerIn:to:}}), and the last work session of a shared folder removes what its agent image alone wrote, the folder's configuration owner and a .claude or .codex folder left empty ({{gtMethod:GtLWorkSessionDeletion>>#keepsTheSharedFolder}}); a user's own folder is kept and loses only what the workbench wrote into it; a folder the workbench created goes only with Delete with agent folder; one inside the session folder goes with it.
 
 The trash sweep finishes a Delete cut after its commit point with the same finish steps ({{gtMethod:GtLWorkSessionDeletion>>#finishFrom:}}).
 "
@@ -39,16 +39,23 @@ GtLWorkSessionDeletion >> agentFolderIntent [
 	self otherUsersOfAgentFolder
 		ifNotEmpty: [ :theOthers | 
 			^ 'keeps the agent folder ' , aFolder directory fullName , ': '
-				, theOthers first name , ' uses it'
-				, workSession spec agentKind mcpDelivery releaseIntent ].
+				, theOthers first titleAndName , ' uses it'
+				, workSession spec agentKind mcpDelivery releaseIntent , '; '
+				, self conversationsIntent ].
+	self keepsTheSharedFolder
+		ifTrue: [ ^ 'keeps the shared agent folder ' , aFolder directory fullName
+				, ' for the next work session that shares it, which configures it again; removes what this work session''s agent image alone wrote there and nobody changed'
+				, workSession spec agentKind mcpDelivery releaseIntent , '; '
+				, self conversationsIntent ].
 	aFolder isCreatedByWorkbench
 		ifFalse: [ ^ 'keeps the user''s folder ' , aFolder directory fullName
 				, ' and removes only what the workbench wrote into it' ].
 	^ withAgentFolder
 		ifTrue: [ 'deletes the agent folder ' , aFolder directory fullName
-				, ' with its transcripts and its configuration backups' ]
+				, ' and its configuration backups; ' , self conversationsIntent ]
 		ifFalse: [ 'keeps the agent folder ' , aFolder directory fullName
-				, ' and its configuration backups (Delete with agent folder removes them)' ]
+				, ' and its configuration backups (Delete with agent folder removes them); '
+				, self conversationsIntent ]
 ]
 
 { #category : 'guards' }
@@ -100,9 +107,19 @@ GtLWorkSessionDeletion >> cleanAgentFolder: aContext [
 	self otherUsersOfAgentFolder
 		ifNotEmpty: [ :theOthers | 
 			^ aContext
-				message: 'kept: ' , theOthers first name , ' uses the folder'
+				message: 'kept: ' , theOthers first titleAndName , ' uses the folder'
 						, (self releaseSharedAgentFolder: aFolder)
-						, (self releaseImageRecordsIn: aFolder) ].
+						, (self releaseImageRecordsIn: aFolder)
+						, (self passConfigurationOwnerIn: aFolder to: theOthers first) ].
+	self keepsTheSharedFolder
+		ifTrue: [ | aMessage |
+			aMessage := 'kept the shared folder for the next work session, which configures it again'
+					, (self releaseSharedAgentFolder: aFolder)
+					, (self releaseImageRecordsIn: aFolder).
+			aFolder forgetConfigurationOwner.
+			(aFolder removeEmptyAgentDirectoriesFor: workSession)
+				ifNotEmpty: [ :theNames | aMessage := aMessage , '; removed the empty ' , (' and ' join: theNames) ].
+			^ aContext message: aMessage ].
 	aFolder isCreatedByWorkbench
 		ifFalse: [ ^ aContext
 				message: 'kept the user''s folder; removed what the workbench wrote: '
@@ -114,6 +131,22 @@ GtLWorkSessionDeletion >> cleanAgentFolder: aContext [
 		message: ((aContext host deleteTree: aFolder directory) count
 				+ (aContext host deleteTree: aFolder backupsDirectory) count) printString
 				, ' entries deleted'
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> conversationsIntent [
+	"What no Delete touches: the conversations stay in the agent's own place (GtLAgentKind>>#agentDataPlaceFor:in:), as does Claude Code's default memory of the folder."
+
+	| aKind aPlace |
+	aKind := workSession spec agentKind.
+	aPlace := [ aKind agentDataPlaceFor: workSession spec in: workSession workbench ]
+			on: Error
+			do: [ :anError | anError return: nil ].
+	^ 'the conversations stay in ' , aKind transcriptsPlaceText
+		, (aPlace ifNil: [ '' ] ifNotNil: [ ' ' , aPlace fullName ])
+		, ((aKind claudeAgentKind notNil and: [ aKind settings memory isClaudesDefault ])
+				ifTrue: [ ', with Claude Code''s memory of the folder' ]
+				ifFalse: [ '' ])
 ]
 
 { #category : 'steps' }
@@ -203,6 +236,15 @@ GtLWorkSessionDeletion >> keepBeaconFilesIn: aTrashedFolder [
 		named: workSession name asString
 ]
 
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> keepsTheSharedFolder [
+	"A shared agent folder outlives its work sessions, also the last one and also with Delete with agent folder, with the trust the workbench added: a folder of <root>/agents-shared, whichever agent folder choice reached it (GtLWorkbenchLayout>>#isInSharedAgentsDirectory:). The next work session that shares it continues with what Claude Code keeps of it by its path, its default memory and the project of its transcripts, and with a CLAUDE.md kept by hand. The last one removes what its agent image alone wrote and nobody changed, and the folder's configuration owner, so that the next one configures it again."
+
+	^ workSession agentFolderPolicy isShared
+		or: [ workSession agentFolder notNil
+				and: [ self layout isInSharedAgentsDirectory: workSession agentFolder directory ] ]
+]
+
 { #category : 'accessing' }
 GtLWorkSessionDeletion >> layout [
 	^ workSession workbench layout
@@ -286,6 +328,19 @@ GtLWorkSessionDeletion >> otherUsersOfAgentFolder [
 	^ workSession otherWorkSessionsUsingAgentFolder
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionDeletion >> otherUsersOfTrustFile [
+	"The other work sessions on my agent folder whose agent keeps its trust in my trust file: while one remains, the trust entry stays for it."
+
+	| aFile |
+	aFile := self trustFile.
+	^ self otherUsersOfAgentFolder
+		select: [ :each | 
+			each spec agentKind notNil
+				and: [ ([ each spec agentKind trustFileIn: each ] on: Error do: [ :anError | nil ])
+						= aFile ] ]
+]
+
 { #category : 'guards' }
 GtLWorkSessionDeletion >> ownChangesText [
 	"A row without an installation record has no Epicea stores to read."
@@ -304,6 +359,20 @@ GtLWorkSessionDeletion >> ownChangesText [
 	^ aCount printString , ' own Epicea change'
 		, (aCount = 1 ifTrue: [ '' ] ifFalse: [ 's' ])
 		, ' (kept only in this image''s Epicea stores)'
+]
+
+{ #category : 'steps' }
+GtLWorkSessionDeletion >> passConfigurationOwnerIn: anAgentFolder to: aWorkSession [
+	"When this work session configured anAgentFolder, aWorkSession, which stays on it with the same folder configuration, is named as the one that configured it (GtLAgentFolder>>#passConfigurationOwnerTo:)."
+
+	anAgentFolder rereadManifest.
+	anAgentFolder configurationOwnerName = workSession name ifFalse: [ ^ '' ].
+	^ [ anAgentFolder passConfigurationOwnerTo: aWorkSession name.
+	'; ' , aWorkSession titleAndName , ' is named as the one that configured it' ]
+		on: Error
+		do: [ :anError | 
+			'; kept this work session as the one that configured it (' , anError messageText
+				, ')' ]
 ]
 
 { #category : 'printing' }
@@ -341,9 +410,11 @@ GtLWorkSessionDeletion >> removeTrust: aContext [
 	| aFolder |
 	aFolder := workSession agentFolder.
 	aFolder ifNil: [ ^ aContext message: 'no agent folder' ].
-	self otherUsersOfAgentFolder
-		ifNotEmpty: [ :theOthers | ^ aContext message: 'kept: ' , theOthers first name , ' uses the folder' ].
-	aFolder trustAddedByWorkbench
+	self otherUsersOfTrustFile
+		ifNotEmpty: [ :theOthers | ^ aContext message: 'kept: ' , theOthers first titleAndName , ' uses the folder' ].
+	self keepsTheSharedFolder
+		ifTrue: [ ^ aContext message: 'kept: the shared folder stays for the next work session' ].
+	(self trustFile notNil and: [ (aFolder trustAddedIn: self trustFile) notNil ])
 		ifFalse: [ ^ aContext message: 'kept: the workbench did not add it' ].
 	aContext
 		message: (workSession spec agentKind untrust: aFolder directory in: workSession)
@@ -369,17 +440,27 @@ GtLWorkSessionDeletion >> trashDirectory [
 	^ trashDirectory
 ]
 
+{ #category : 'accessing' }
+GtLWorkSessionDeletion >> trustFile [
+	"The file the agent of my work session keeps its trust of folders in, or nil."
+
+	^ workSession spec agentKind
+		ifNotNil: [ :aKind | [ aKind trustFileIn: workSession ] on: Error do: [ :anError | nil ] ]
+]
+
 { #category : 'steps' }
 GtLWorkSessionDeletion >> trustIntent [
-	"What Remove trust will do for this folder, decided as removeTrust: decides it."
+	"What Remove trust will do for this folder, decided as removeTrust: decides it: the trust entry the workbench added in my trust file goes with the last work session on the folder that keeps its trust there."
 
 	| aFolder |
 	aFolder := workSession agentFolder.
 	aFolder ifNil: [ ^ 'nothing: the work session has no agent folder' ].
-	self otherUsersOfAgentFolder
-		ifNotEmpty: [ :theOthers | ^ 'keeps the trust entry: ' , theOthers first name , ' uses the folder' ].
-	^ aFolder trustAddedByWorkbench
+	self otherUsersOfTrustFile
+		ifNotEmpty: [ :theOthers | ^ 'keeps the trust entry: ' , theOthers first titleAndName , ' uses the folder' ].
+	self keepsTheSharedFolder
+		ifTrue: [ ^ 'keeps the trust entry: the shared folder stays for the next work session' ].
+	^ (self trustFile notNil and: [ (aFolder trustAddedIn: self trustFile) notNil ])
 		ifTrue: [ 'removes the trust entry the workbench added for '
-				, aFolder directory fullName ]
+				, aFolder directory fullName , ' in ' , self trustFile fullName ]
 		ifFalse: [ 'keeps the trust entry: the workbench did not add it' ]
 ]

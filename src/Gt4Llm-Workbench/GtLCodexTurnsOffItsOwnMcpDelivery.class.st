@@ -1,7 +1,7 @@
 "
 I am the default MCP delivery of Codex: only the run's servers reach the agent, and every enabled server of Codex's own configuration is turned off for the run.
 
-The run's servers come as with {{gtClass:GtLCodexMcpDelivery}}. The servers to turn off are those the plan read before the launch ({{gtClass:GtLAgentOwnMcpServers}}): in a terminal a -c mcp_servers={...} argument of the command line ({{gtMethod:GtLCodexAgentKind>>#turnOffArgumentFor:}}), through ACP the variable CODEX_CONFIG, which the adapter reads ({{gtMethod:GtLCodexAgentKind>>#launchVariablesFor:in:}}).
+The run's servers come as with {{gtClass:GtLCodexMcpDelivery}}. The servers to turn off are those the plan read before the launch ({{gtClass:GtLAgentOwnMcpServers}}): in a terminal in the same -c mcp_servers={…} argument as the run's servers ({{gtMethod:GtLCodexAgentKind>>#mcpServersArgumentFor:in:}}), through ACP the variable CODEX_CONFIG, which the adapter reads ({{gtMethod:GtLCodexAgentKind>>#launchVariablesFor:in:}}).
 "
 Class {
 	#name : 'GtLCodexTurnsOffItsOwnMcpDelivery',

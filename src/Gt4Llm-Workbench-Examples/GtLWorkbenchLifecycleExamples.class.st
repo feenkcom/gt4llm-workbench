@@ -329,7 +329,7 @@ GtLWorkbenchLifecycleExamples >> clientLayoutKeepsSessionsInAFolderOfItsOwn [
 	| aWorkbench aWorkSession anotherWorkbench |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkbench layout sessionsFolderName: 'client_sessions'.
-	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal')
+	(aWorkbench profileNamed: 'Fake installation + Claude')
 		namingPolicy: (GtLTimestampNamingPolicy new prefix: 'run_').
 	aWorkSession := (aWorkbench
 			create: (GtLWorkbenchExamples new requestIn: aWorkbench)) workSession.
@@ -1866,7 +1866,7 @@ GtLWorkbenchLifecycleExamples >> twoTimestampNamedCreatesInTheSameSecondBothSucc
 	<gtLRequirement: 'agent-workbench/client-2.1 every naming policy gives a new name on each retry; two Creates of a client that names sessions run_<unix seconds> in the same second both succeed, with distinct names'>
 	| aWorkbench aFirst aSecond |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal')
+	(aWorkbench profileNamed: 'Fake installation + Claude')
 		namingPolicy: (GtLTimestampNamingPolicy new prefix: 'run_').
 	aFirst := aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench).
 	aSecond := aWorkbench create: (GtLWorkbenchExamples new requestIn: aWorkbench).

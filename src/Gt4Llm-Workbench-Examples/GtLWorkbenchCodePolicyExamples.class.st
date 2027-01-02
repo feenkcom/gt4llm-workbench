@@ -240,8 +240,8 @@ GtLWorkbenchCodePolicyExamples >> chosenCodePolicyWinsOverTheImageSourcesDefault
 		assert: ((aRequest useCodePolicyChoice: #sometimes) lastRefusal text
 				includesSubstring: 'newer').
 	aWorkbench := self workbenchWithFirstRelease: 'v1.2.0'.
-	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
-		image codePolicy: GtLWorkbenchImageCodePolicy new.
+	(aWorkbench profileNamed: 'Fake installation + Claude') template image
+		codePolicy: GtLWorkbenchImageCodePolicy new.
 	aTemplated := (GtLWorkbenchExamples new requestIn: aWorkbench)
 			useReleaseImage: 'v1.2.3';
 			yourself.
@@ -823,8 +823,8 @@ GtLWorkbenchCodePolicyExamples >> unknownCodePolicyTypeIsAProblemWithItsReason [
 			recordFrom: (OrderedDictionary with: 'type' -> 'future')
 			role: #codePolicy.
 	self assert: anUnknown isResolved not.
-	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
-		image codePolicy: anUnknown.
+	(aWorkbench profileNamed: 'Fake installation + Claude') template image
+		codePolicy: anUnknown.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	self
 		assert: (aRequest validate collect: [ :each | each text ])

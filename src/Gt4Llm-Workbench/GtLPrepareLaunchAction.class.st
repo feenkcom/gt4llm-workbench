@@ -2,6 +2,7 @@
 I am Prepare launch, the step that makes the pending run of an agent launch before the run mode starts it.
 
 When I run, I:
+- fail when the agent kind says the launch cannot start now ({{gtMethod:GtLAgentKind>>#launchRefusalIn:continuing:for:}}), such as a new Codex conversation in a Terminal while the run of another work session in its folder has not told its id;
 - add a pending run ({{gtClass:GtLAgentRun}}) for a new conversation or a continuation, with the prompt I hold ({{gtClass:GtLAgentPromptAction}}); continuing a conversation that was never prompted starts a new one, and my message says so;
 - record the MCP servers the run gives the agent and, for Codex, the agent's own servers that {{gtClass:GtLReadOwnMcpServersAction}} read just before me (my parameter ownMcpServers, a reference to its output);
 - let the agent kind write what the run needs in the agent folder ({{gtMethod:GtLAgentKind>>#prepareAgentFolderFor:in:}}) and the run mode write the run's own files, such as its wrapper script or its ACP request ({{gtMethod:GtLAgentRunMode>>#prepare:in:launch:}}).
@@ -81,11 +82,17 @@ GtLPrepareLaunchAction >> label [
 
 { #category : 'running' }
 GtLPrepareLaunchAction >> performIn: aContext [
+	"A launch the agent kind cannot start now fails before it makes its run, with the reason (GtLAgentKind>>#launchRefusalIn:continuing:for:): it is checked when the step runs, not when the plan is made, since another run may tell what it waits for in between."
+
 	| aWorkSession anAgentKind anAgentLaunch aLaunch aRun aFolderMessage |
 	aWorkSession := self workSessionIn: aContext.
 	anAgentKind := aWorkSession spec agentKind.
 	anAgentLaunch := self agentLaunch.
 	aLaunch := aWorkSession agent launchToRun: anAgentLaunch.
+	(anAgentKind
+		launchRefusalIn: aWorkSession spec runMode
+		continuing: aLaunch isContinuation
+		for: aWorkSession) ifNotNil: [ :aReason | ^ aContext failWith: aReason ].
 	aRun := GtLAgentRun new.
 	(self at: #ownMcpServers)
 		ifNotNil: [ aRun mcpServers

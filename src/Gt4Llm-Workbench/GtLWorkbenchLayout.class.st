@@ -1,7 +1,7 @@
 "
 I name the folders and files of a workbench under its root, so that the structure of the root is defined in one place.
 
-Under the root: `sessions/` (one folder per work session, with its `session.json`), `creating/`, `agents/`, `downloads/`, `exports/`, `registry/`, `measurements/`, `logs/` and `trash/`, and the files `settings.json`, `lease.lock`, `categories.json` and `journal.jsonl`. The workbench agent's folder is outside the root ({{gtMethod:GtLWorkbenchLayout>>#workbenchAgentFolder}}).
+Under the root: `sessions/` (one folder per work session, with its `session.json`), `creating/`, `agents/`, `agents-shared/` (the shared agent folders, {{gtMethod:GtLWorkbenchLayout>>#sharedAgentsDirectory}}), `downloads/`, `exports/`, `registry/`, `memories/` (the shared memory folders of Claude Code, {{gtMethod:GtLWorkbenchLayout>>#memoriesDirectory}}), `measurements/`, `logs/` and `trash/`, and the files `settings.json`, `lease.lock`, `categories.json` and `journal.jsonl`. The workbench agent's folder is outside the root ({{gtMethod:GtLWorkbenchLayout>>#workbenchAgentFolder}}).
 
 {{gtMethod:GtLWorkbenchLayout class>>#current}} is the layout of the code: the class-side method with the highest `<gtLWorkbenchLayout: n>`, whose default root is `~/gt/workbench`; a client package adds one with a higher n. The image's workbench may still be on another root ({{gtClass:GtLWorkbenchRootChoice}}), with the same names ({{gtMethod:GtLWorkbenchLayout>>#withRoot:}}). Paths kept in records resolve on the file system of my root ({{gtMethod:GtLWorkbenchLayout>>#fileAt:}}), so a workbench on a memory file system never touches the disk.
 "
@@ -113,6 +113,8 @@ GtLWorkbenchLayout >> gtFoldersFor: aView [
 				'downloads' -> self downloadsDirectory.
 				'exports (agent image code)' -> self exportsDirectory.
 				'agent folders' -> self agentsDirectory.
+				'shared agent folders' -> self sharedAgentsDirectory.
+				'memory folders' -> self memoriesDirectory.
 				'measurements' -> self measurementsDirectory.
 				'settings' -> self settingsFile.
 				'workbench journal' -> self journalFile.
@@ -133,9 +135,26 @@ GtLWorkbenchLayout >> hasDefaultWorkbenchAgentFolder [
 	^ workbenchAgentFolder isNil
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> isInSharedAgentsDirectory: aDirectory [
+	"Whether aDirectory is <root>/agents-shared or lies in it, also named through a link: such a folder outlives its work sessions, whichever agent folder choice reached it."
+
+	| theShared aReal |
+	theShared := self realFileOf: self sharedAgentsDirectory.
+	aReal := self realFileOf: aDirectory.
+	^ aReal = theShared or: [ theShared contains: aReal ]
+]
+
 { #category : 'testing' }
 GtLWorkbenchLayout >> isLink: aFileReference [
 	^ aFileReference isSymlink
+]
+
+{ #category : 'memories' }
+GtLWorkbenchLayout >> isMemoryFolderOfTheRoot: aFile [
+	"Whether aFile is one of the root's memory folders, <root>/memories/<name>, also through a link: a work session names it by its name."
+
+	^ (self realFileOf: aFile) parent = (self realFileOf: self memoriesDirectory)
 ]
 
 { #category : 'testing' }
@@ -167,11 +186,42 @@ GtLWorkbenchLayout >> measurementsDirectory [
 	^ root / 'measurements'
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> memoriesDirectory [
+	"The shared memory folders named by their name (GtLClaudeMemory class>>#fromText:in:), <name> each, made at the first launch that uses one and never deleted by the workbench."
+
+	^ root / 'memories'
+]
+
 { #category : 'printing' }
 GtLWorkbenchLayout >> printOn: aStream [
 	aStream
 		nextPutAll: 'Layout at ';
 		nextPutAll: root fullName
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> realFileOf: aFile [
+	"aFile without . and .. (canonicalize) and with every link of its path resolved (realpath), also when it does not exist yet: the nearest folder above it that exists is resolved, and the rest of the path kept. The climb goes up from a path without .., so it ends at the root at the latest; a .. left at the top stops it too. A memory file system has no links."
+
+	| anExisting theRest |
+	anExisting := aFile canonicalize.
+	theRest := OrderedCollection new.
+	[ anExisting exists
+		or: [ anExisting isRoot or: [ anExisting basename = '..' ] ] ]
+		whileFalse: [ theRest addFirst: anExisting basename.
+			anExisting := anExisting parent ].
+	^ theRest
+		inject: (anExisting fileSystem
+				referenceTo: (anExisting fileSystem store gtlRealPathOf: anExisting path))
+		into: [ :aParent :each | aParent / each ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> realPathOf: aPathString [
+	"The path of the file aPathString names, with . and .. taken away and every link resolved (realFileOf:): the path the host, Claude Code and Codex name it by, so that one folder has one path."
+
+	^ (self realFileOf: (self fileAt: aPathString) canonicalize) fullName
 ]
 
 { #category : 'accessing' }
@@ -207,6 +257,22 @@ GtLWorkbenchLayout >> sessionsFolderName: aString [
 { #category : 'accessing' }
 GtLWorkbenchLayout >> settingsFile [
 	^ root / 'settings.json'
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchLayout >> sharedAgentsDirectory [
+	"The shared agent folders named by their name (GtLSharedAgentFolderPolicy), <name> each, made at the first start of a work session on one and never deleted by the workbench."
+
+	^ root / 'agents-shared'
+]
+
+{ #category : 'printing' }
+GtLWorkbenchLayout >> textOf: aFile [
+	"A file under my root as its path relative to the root, such as agents-shared/default; another as its full path."
+
+	^ (root contains: aFile)
+		ifTrue: [ (aFile relativeTo: root) pathString ]
+		ifFalse: [ aFile fullName ]
 ]
 
 { #category : 'accessing' }

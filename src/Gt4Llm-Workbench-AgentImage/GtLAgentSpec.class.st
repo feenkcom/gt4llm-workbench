@@ -1,7 +1,9 @@
 "
 I am the agent half of a work session spec ({{gtClass:GtLWorkSessionSpec}}): what the workbench image starts, the `agent` key of its record.
 
-I hold the agent kind, the run mode, the terminal, the configuration parts, the environment, the agent folder and its policy, the MCP servers the agent image does not serve and the image's MCP services the agents do not get. {{gtMethod:GtLAgentSpec>>#configurationDigest}} is the digest of what configures an agent folder, so an agent folder knows which configuration it holds.
+I hold the agent kind, the run mode, the terminal, the configuration parts, the environment, the agent folder and its policy, the MCP servers the agent image does not serve and the image's MCP services the agents do not get. {{gtMethod:GtLAgentSpec>>#folderConfigurationDigest}} is the digest of what configures an agent folder, the agent kind's folder record and the configuration parts, without the run choices (model, effort, memory, run mode), so an agent folder knows which folder configuration it holds and the work sessions that share it agree on it.
+
+My run mode is the one the work session was last started in or set to; the records of the other run modes it used stay in {{gtMethod:GtLAgentSpec>>#keptRunModes}}, each with its parameters, such as the ACP adapter pin, and {{gtMethod:GtLAgentSpec>>#useRunMode:}} swaps them. A change of run mode changes nothing else of me.
 "
 Class {
 	#name : 'GtLAgentSpec',
@@ -11,6 +13,7 @@ Class {
 	#instVars : [
 		'kind',
 		'runMode',
+		'keptRunModes',
 		'terminalApplication',
 		'configurationParts',
 		'environment',
@@ -32,15 +35,6 @@ GtLAgentSpec class >> readFrom: aDictionary types: theTypes [
 { #category : 'converting' }
 GtLAgentSpec >> asDictionary [
 	^ self withUnknownKeys: self writtenDictionary
-]
-
-{ #category : 'accessing' }
-GtLAgentSpec >> configurationDigest [
-	"The digest of the agent kind's and the configuration parts' records with types, under the scheme GtLWorkSessionSpec class>>#configurationDigestScheme names."
-
-	^ GtLCanonicalJson
-		digestOf: {kind ifNotNil: [ :aKind | aKind asSpecDictionary ].
-				(self configurationParts collect: [ :each | each asSpecDictionary ]) asArray}
 ]
 
 { #category : 'accessing' }
@@ -109,6 +103,13 @@ GtLAgentSpec >> gtJsonFor: aView [
 ]
 
 { #category : 'accessing' }
+GtLAgentSpec >> keptRunModes [
+	"The records of the other run modes this work session ran in or was set to, each with its parameters, such as the ACP adapter it was pinned to: a change back to one of them takes its record again (useRunMode:)."
+
+	^ keptRunModes ifNil: [ #() ]
+]
+
+{ #category : 'accessing' }
 GtLAgentSpec >> kind [
 	"The agent (GtLAgentKind), or nil for a work session without one."
 
@@ -149,6 +150,9 @@ GtLAgentSpec >> readFrom: aDictionary types: theTypes [
 	runMode := theTypes
 			recordFrom: (aDictionary at: 'runMode' ifAbsent: [ nil ])
 			role: #runMode.
+	keptRunModes := (theTypes
+			recordsFrom: (aDictionary at: 'keptRunModes' ifAbsent: [ nil ])
+			role: #runMode) asArray.
 	terminalApplication := theTypes
 			recordFrom: (aDictionary at: 'terminalApplication' ifAbsent: [ nil ])
 			role: #terminalApplication.
@@ -181,11 +185,22 @@ GtLAgentSpec >> runMode: aRunMode [
 ]
 
 { #category : 'accessing' }
+GtLAgentSpec >> runModeOfType: aJsonType [
+	"The record of the run mode of that type this work session runs in or kept, or nil when it never used one."
+
+	runMode ifNotNil: [ runMode jsonType = aJsonType ifTrue: [ ^ runMode ] ].
+	^ self keptRunModes
+		detect: [ :each | each jsonType = aJsonType ]
+		ifNone: [ nil ]
+]
+
+{ #category : 'accessing' }
 GtLAgentSpec >> strategies [
 	^ (OrderedCollection new
 		addAll: {kind.
-				runMode.
-				terminalApplication};
+				runMode};
+		addAll: self keptRunModes;
+		addAll: {terminalApplication};
 		addAll: self configurationParts;
 		addAll: {environment.
 				folderPolicy};
@@ -203,26 +218,44 @@ GtLAgentSpec >> terminalApplication: aTerminalApplication [
 	terminalApplication := aTerminalApplication
 ]
 
+{ #category : 'accessing' }
+GtLAgentSpec >> useRunMode: aRunMode [
+	"aRunMode is the run mode of the next launch; the one it replaces is kept with its parameters, so a change back finds them again (runModeOfType:)."
+
+	| theKept |
+	theKept := self keptRunModes
+			reject: [ :each | each jsonType = aRunMode jsonType ].
+	(runMode notNil and: [ runMode jsonType ~= aRunMode jsonType ])
+		ifTrue: [ theKept := theKept copyWith: runMode ].
+	keptRunModes := theKept asArray.
+	runMode := aRunMode
+]
+
 { #category : 'converting' }
 GtLAgentSpec >> writtenDictionary [
-	"The MCP keys are written only when they are not empty."
+	"The kept run modes and the MCP keys are written only when they are not empty."
 
 	| aDictionary |
 	aDictionary := OrderedDictionary new
 			at: 'kind' put: (kind ifNotNil: [ :aKind | aKind asSpecDictionary ]);
-			at: 'runMode'
-				put: (runMode ifNotNil: [ :aMode | aMode asSpecDictionary ]);
-			at: 'terminalApplication'
-				put: (terminalApplication
-						ifNotNil: [ :anApplication | anApplication asSpecDictionary ]);
-			at: 'configurationParts'
-				put: (self configurationParts collect: [ :each | each asSpecDictionary ]) asArray;
-			at: 'environment'
-				put: (environment ifNotNil: [ :anEnvironment | anEnvironment asSpecDictionary ]);
-			at: 'folderPolicy'
-				put: (folderPolicy ifNotNil: [ :aPolicy | aPolicy asSpecDictionary ]);
-			at: 'folder' put: folder;
+			at: 'runMode' put: (runMode ifNotNil: [ :aMode | aMode asSpecDictionary ]);
 			yourself.
+	self keptRunModes
+		ifNotEmpty: [ :theModes | 
+			aDictionary
+				at: 'keptRunModes'
+				put: (theModes collect: [ :each | each asSpecDictionary ]) asArray ].
+	aDictionary
+		at: 'terminalApplication'
+			put: (terminalApplication
+					ifNotNil: [ :anApplication | anApplication asSpecDictionary ]);
+		at: 'configurationParts'
+			put: (self configurationParts collect: [ :each | each asSpecDictionary ]) asArray;
+		at: 'environment'
+			put: (environment ifNotNil: [ :anEnvironment | anEnvironment asSpecDictionary ]);
+		at: 'folderPolicy'
+			put: (folderPolicy ifNotNil: [ :aPolicy | aPolicy asSpecDictionary ]);
+		at: 'folder' put: folder.
 	self mcpServers
 		ifNotEmpty: [ :theServers | 
 			aDictionary

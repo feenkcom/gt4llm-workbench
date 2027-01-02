@@ -6,6 +6,8 @@ Its projects folder holds one project per agent folder, named by Claude's slug o
 My class side has the rules of a folder as a person types it: ~ is the HOME of the agent ({{gtMethod:GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:}}), Claude's default ~/.claude is stored as none however it is typed ({{gtMethod:GtLClaudeFolder class>>#storedPathOf:home:}}), and textOf:in: names a folder as ~/… again.
 
 To continue a conversation in another agent folder I copy its transcript into that folder's project, never over a different file ({{gtMethod:GtLClaudeFolder>>#copyTranscript:of:into:through:}}), and rename its other copies to `<id>.superseded-<time>.jsonl`, which Claude Code and the store skip ({{gtMethod:GtLClaudeFolder>>#setAsideTranscriptsOf:besides:at:through:}}); the Claude Code agent kind decides when.
+
+Claude's default memory of an agent folder is `memory` in its project, or in the project of the git repository root the folder is in, which a worktree shares with its main repository ({{gtMethod:GtLClaudeFolder>>#memoryDirectoryOf:}}, {{gtMethod:GtLClaudeFolder class>>#gitRepositoryRootOf:}}).
 "
 Class {
 	#name : 'GtLClaudeFolder',
@@ -35,9 +37,45 @@ GtLClaudeFolder class >> fileAtTypedPath: aPath home: aHome ifNotInHome: aBlock 
 		into: [ :aFolder :each | aFolder / each ]
 ]
 
+{ #category : 'accessing' }
+GtLClaudeFolder class >> gitRepositoryRootOf: aDirectory [
+	"The root of the git repository aDirectory is in (a folder with .git), or nil; for a worktree (.git a file naming .../.git/worktrees/...), the root of its main repository, which Claude Code's memory is keyed on too."
+
+	| aFolder |
+	aFolder := aDirectory.
+	[ aFolder isNil ]
+		whileFalse: [ | aGit |
+			aGit := aFolder / '.git'.
+			aGit isDirectory ifTrue: [ ^ aFolder ].
+			aGit isFile
+				ifTrue: [ ^ (self mainRepositoryOfWorktreeFile: aGit) ifNil: [ aFolder ] ].
+			aFolder := aFolder isRoot ifTrue: [ nil ] ifFalse: [ aFolder parent ] ].
+	^ nil
+]
+
 { #category : 'typed paths' }
 GtLClaudeFolder class >> isTypedPathInHome: aPath [
 	^ aPath = '~' or: [ aPath beginsWith: '~/' ]
+]
+
+{ #category : 'accessing' }
+GtLClaudeFolder class >> mainRepositoryOfWorktreeFile: aGitFile [
+	"The main repository of a worktree whose .git file says gitdir: <main>/.git/worktrees/<name>; nil otherwise. A relative gitdir (git worktree add --relative-paths) is relative to the folder of the .git file."
+
+	| aLine anIndex aPath |
+	aLine := [ aGitFile contents lines
+			ifEmpty: [ '' ]
+			ifNotEmpty: [ :theLines | theLines first trimBoth ] ]
+			on: Error
+			do: [ :anError | anError return: '' ].
+	(aLine beginsWith: 'gitdir:') ifFalse: [ ^ nil ].
+	aLine := (aLine allButFirst: 'gitdir:' size) trimBoth.
+	anIndex := aLine indexOfSubCollection: '/.git/worktrees/'.
+	anIndex = 0 ifTrue: [ ^ nil ].
+	aPath := aLine first: anIndex - 1.
+	^ (aPath beginsWith: '/')
+		ifTrue: [ aGitFile fileSystem referenceTo: aPath ]
+		ifFalse: [ (aGitFile parent resolveString: aPath) canonicalize ]
 ]
 
 { #category : 'instance creation' }
@@ -141,9 +179,10 @@ GtLClaudeFolder >> gtFolderFor: aView [
 	^ aView columnedList
 		title: 'Claude folder';
 		priority: 5;
-		question: 'Where is this Claude folder, is Claude Code logged in there, and where are its conversations?';
+		question: 'Where is this Claude folder, is Claude Code logged in there, did it go through its first-run onboarding, and where are its conversations?';
 		items: [ {'Folder' -> directory.
 				'Logged in (.claude.json)' -> self hasLogin.
+				'First-run onboarding done' -> self hasCompletedOnboarding.
 				'User settings' -> (directory / 'settings.json').
 				'Conversations (projects)' -> self projectsDirectory} ];
 		column: 'Fact'
@@ -151,6 +190,18 @@ GtLClaudeFolder >> gtFolderFor: aView [
 			width: 180;
 		column: 'Value' text: [ :each | GtLViewText of: each value ];
 		send: [ :each | each value ]
+]
+
+{ #category : 'testing' }
+GtLClaudeFolder >> hasCompletedOnboarding [
+	"Whether Claude Code went through its first-run onboarding (the theme, the security notes) with this folder as CLAUDE_CONFIG_DIR: its .claude.json says so. A run through ACP writes a .claude.json without it, so a login alone does not tell; a Terminal run stops at the onboarding until it is done."
+
+	| aFile |
+	aFile := directory / '.claude.json'.
+	aFile exists ifFalse: [ ^ false ].
+	^ [ ((GtLCanonicalJson readFile: aFile)
+		at: 'hasCompletedOnboarding'
+		ifAbsent: [ false ]) = true ] on: Error do: [ :anError | false ]
 ]
 
 { #category : 'testing' }
@@ -178,6 +229,16 @@ GtLClaudeFolder >> latestFirst: theFileTimes [
 	"file -> modification time pairs, the latest first."
 
 	^ theFileTimes asArray sorted: [ :each | each value ] descending
+]
+
+{ #category : 'accessing' }
+GtLClaudeFolder >> memoryDirectoryOf: aFolder [
+	"Claude Code's own memory of an agent started in aFolder: the memory of its project, the git repository's root when aFolder is inside one, else aFolder."
+
+	^ self projectsDirectory
+		/ (self class
+				slugOf: ((self class gitRepositoryRootOf: aFolder) ifNil: [ aFolder ]))
+		/ 'memory'
 ]
 
 { #category : 'printing' }

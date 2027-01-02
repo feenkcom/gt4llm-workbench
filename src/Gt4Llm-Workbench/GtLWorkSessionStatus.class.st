@@ -329,6 +329,16 @@ GtLWorkSessionStatus >> label [
 						nextPutAll: each ] ]
 ]
 
+{ #category : 'gates' }
+GtLWorkSessionStatus >> noAgentRunRefusal [
+	"Why an agent run may still be alive, in words, or nil when none is: a live run, or one whose liveness is unknown."
+
+	self isAgentRunAlive ifFalse: [ ^ nil ].
+	^ agentState = #unknown
+		ifTrue: [ 'whether the agent run is alive is not known: wait until the monitor knows, or stop the agent' ]
+		ifFalse: [ 'an agent run is alive: stop the agent first' ]
+]
+
 { #category : 'accessing' }
 GtLWorkSessionStatus >> noAnswerText [
 	"What a turn the agent did not end says: it has no answer, and why; its texts are not an answer. A turn the user interrupted, also by an ACP cancel, says so in its own state's text (GtLSessionChatTurnState class>>#interrupted), which the now text takes (GtLWorkSessionChatRun>>#nowTextIn:)."

@@ -371,7 +371,7 @@ GtLWorkSessionAgentExamples >> agentRenameWinsWhenTheUserGaveNoTitle [
 		call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
 		with: (Dictionary new
 				at: 'prompt' put: 'Find why the parser test is flaky';
-				at: 'profileName' put: 'Fake installation + Claude in Terminal';
+				at: 'profileName' put: 'Fake installation + Claude';
 				yourself).
 	aWorkSession := aWorkbench workSessions first.
 	self assert: aWorkSession userTitle isNil.
@@ -537,8 +537,8 @@ GtLWorkSessionAgentExamples >> anImageServerAddedAtRuntimeIsAServerOfTheAgent [
 		assert: ((aServer claudeEntryIn: aWorkSession) at: 'url')
 		equals: 'http://127.0.0.1:8302/'.
 	self
-		assert: (aWorkSession agentLaunchChoices collect: [ :each | each mcpServiceName ])
-				asArray
+		assert: ((aWorkSession agentLaunchChoices select: [ :each | each runModeChoice isNil ])
+				collect: [ :each | each mcpServiceName ]) asArray
 		equals: #('mcp' 'mcp-2' nil).
 	aWorkSession
 		ensureService: (GtLServiceSpec mcp
@@ -700,7 +700,7 @@ GtLWorkSessionAgentExamples >> claudeSettingsDefaultToEnglishAutoAndTheModelsOwn
 	self assert: aSettings environmentEntries isEmpty.
 	self assert: (aSettings contextWindowFor: nil) equals: 200000.
 	self assert: aSettings summaryText equals: 'default model · Auto · English'.
-	aKind := GtLWorkbenchProfile releaseWithClaudeInTerminal template agentKind.
+	aKind := GtLWorkbenchProfile releaseWithClaude template agentKind.
 	self assert: aKind settings asSpecDictionary equals: aSettings asSpecDictionary.
 	aLine := aKind
 			freshCommandLineWithMcpConfiguration: FileSystem memory / 'mcp.json'
@@ -761,8 +761,8 @@ GtLWorkSessionAgentExamples >> clientTerminalWithoutALogFileLaunchesItsAgent [
 	<gtLRequirement: 'agent-workbench/rule-16 agent-workbench/client-15 the fakes simulate the OS contract, not the built-in layout: a client terminal that sets no log file launches its agent in the fakes'>
 	| aWorkbench aRequest anOperation aWorkSession |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	(aWorkbench profileNamed: 'Fake installation + Claude in Terminal') template
-		agent terminalApplication: GtLExampleTerminalApplication new.
+	(aWorkbench profileNamed: 'Fake installation + Claude') template agent
+		terminalApplication: GtLExampleTerminalApplication new.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].

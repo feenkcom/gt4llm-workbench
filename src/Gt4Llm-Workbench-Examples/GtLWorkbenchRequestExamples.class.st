@@ -42,10 +42,10 @@ GtLWorkbenchRequestExamples >> aProbeAskedForWhileOneIsInFlightRunsAfterIt [
 { #category : 'examples - profiles' }
 GtLWorkbenchRequestExamples >> claudeInTerminalProfilesStartImageWithWindow [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.8 a work agent image of a Claude in Terminal profile has a GT window (--interactive, one marked world)'>
+	<gtLRequirement: 'agent-workbench/request-9.8 a work agent image of a Claude profile has a GT window (--interactive, one marked world)'>
 	| theSpecs |
 	theSpecs := (GtLWorkbenchProfile builtIns
-			select: [ :each | each name endsWith: 'Claude in Terminal' ])
+			select: [ :each | each template agentKind class = GtLClaudeCodeAgentKind ])
 			collect: [ :each | each template ].
 	self assert: theSpecs size equals: 4.
 	self assert: (theSpecs allSatisfy: [ :each | each vmMode = #interactive ]).
@@ -78,7 +78,7 @@ GtLWorkbenchRequestExamples >> everyBuiltInProfileShowsItsDescription [
 			self
 				assert: aView priority < (each gtTemplateFor: GtPhlowEmptyView new) priority ].
 	self
-		assert: (GtLWorkbenchProfile releaseWithClaudeInTerminal descriptionText
+		assert: (GtLWorkbenchProfile releaseWithClaude descriptionText
 				includesSubstring: 'Agent: Claude Code · the first Claude settings type the workbench offers · ').
 	^ theProfiles
 ]

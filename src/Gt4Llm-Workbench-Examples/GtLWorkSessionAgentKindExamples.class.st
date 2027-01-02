@@ -169,19 +169,19 @@ GtLWorkSessionAgentKindExamples >> answerAgentIsATypedActionOfTheRunThatAsked [
 { #category : 'examples' }
 GtLWorkSessionAgentKindExamples >> builtInProfilesLeaveTheSetupTypeToTheRequest [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:runMode:to: for any agent and run mode, local build and release have Claude Code in a Terminal and through ACP, and a built-in template stores no setup type: the request takes the agent''s default'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the built-in agent profiles are made by addAgent:to: for any agent and name no run mode, local build and release have Claude Code and Codex, and a built-in template stores no setup type: the request takes the agent''s default'>
 	| aWorkbench aProfile aRequest |
-	aProfile := GtLWorkbenchProfile localBuildWithClaudeThroughAcp.
+	aProfile := GtLWorkbenchProfile localBuildWithClaude.
 	self
 		assert: aProfile template imageSource class
 		equals: GtLLocalBuildImageSource.
-	self assert: aProfile template runMode class equals: GtLAcpRunMode.
+	self assert: aProfile template runMode isNil.
 	self
 		assert: (aProfile template agentKind asSpecDictionary includesKey: 'setup') not.
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	self
 		assert: ((aWorkbench profiles collect: [ :each | each name ])
-				includesAll: #('GT local build + Claude in Terminal' 'GT local build + Claude through ACP' 'GT release + Claude in Terminal' 'GT release + Claude through ACP')).
+				includesAll: #('GT local build + Claude' 'GT release + Claude' 'GT local build + Codex' 'GT release + Codex')).
 	aRequest := aWorkbench newRequest
 			profile: (aWorkbench profileNamed: aProfile name);
 			yourself.
@@ -201,7 +201,7 @@ GtLWorkSessionAgentKindExamples >> claudeEditsGiveTheSpecOfTheClaudeProfiles [
 	| aWorkbench aRequest anAcpRequest |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	anAcpRequest := aWorkbench newRequest
-			profile: (aWorkbench profileNamed: 'GT release + Claude through ACP');
+			profile: (aWorkbench profileNamed: 'GT release + Claude');
 			yourself.
 	aRequest := aWorkbench newRequest
 			profile: (aWorkbench profileNamed: 'Image only');

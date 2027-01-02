@@ -69,7 +69,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> agentImageWritesTheWorkbenchConfi
 	self
 		assert: (anOperation steps detect: [ :each | each label = 'Prepare agent folder' ])
 				message
-		equals: 'created: the agent image writes the configuration at every start'.
+		equals: 'created: the configuration is written at every start'.
 	self assert: aWorkSession spec startupSteps last writesBuiltInConfiguration.
 	self
 		assert: (aWorkSession spec bootstrapPackages includes: 'Gt4Llm-Workbench-AgentImage').
@@ -677,7 +677,9 @@ GtLWorkbenchAgentImageConfigurationExamples >> identicalEntriesOfTwoAgentImagesA
 	self assert: aFirstDelete isDone.
 	self
 		assert: (aFirstDelete steps detect: [ :each | each label = 'Agent folder' ]) message
-		equals: 'kept: ' , theSessions second name , ' uses the folder'.
+		equals: 'kept: ' , theSessions second titleAndName , ' uses the folder; '
+				, theSessions second titleAndName
+				, ' is named as the one that configured it'.
 	self assert: (aFolder / 'CLAUDE.md') exists.
 	self
 		assert: (((GtLCanonicalJson readFile: aFolder / '.claude' / 'settings.local.json')
@@ -919,7 +921,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> pageEditsReachTheFolderTheImageWr
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
 	aPage := aRequest createInstructionsPage.
 	aWorkSession := (aWorkbench create: aRequest) workSession.
-	aDigest := aWorkSession spec configurationDigest.
+	aDigest := aWorkSession spec folderConfigurationDigest.
 	aRun := self
 			startImageOf: aWorkSession
 			failingOn: #()
@@ -946,7 +948,7 @@ GtLWorkbenchAgentImageConfigurationExamples >> pageEditsReachTheFolderTheImageWr
 	self
 		assert: ((aWorkSession agentFolder directory / 'CLAUDE.md') contents
 				includesSubstring: 'Run the examples first.').
-	self assert: aWorkSession spec configurationDigest equals: aDigest.
+	self assert: aWorkSession spec folderConfigurationDigest equals: aDigest.
 	^ aWorkSession
 ]
 

@@ -12,7 +12,8 @@ Class {
 		'value',
 		'nextValue',
 		'changes',
-		'object'
+		'object',
+		'changesReason'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -38,6 +39,18 @@ GtLAgentSessionProperty >> changes [
 { #category : 'accessing' }
 GtLAgentSessionProperty >> changes: aString [
 	changes := aString
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> changesReason [
+	"Why the value changes as changes says, shown as its tooltip; nil when changes says it all."
+
+	^ changesReason
+]
+
+{ #category : 'accessing' }
+GtLAgentSessionProperty >> changesReason: aStringOrNil [
+	changesReason := aStringOrNil
 ]
 
 { #category : 'testing' }

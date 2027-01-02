@@ -145,7 +145,7 @@ GtLWorkbenchLiveExamples >> createWorkerIn: aWorkbench [
 { #category : 'fixtures' }
 GtLWorkbenchLiveExamples >> liveClaudeProfile [
 	| aSpec |
-	aSpec := GtLWorkbenchProfile releaseWithClaudeInTerminal template snapshot.
+	aSpec := GtLWorkbenchProfile releaseWithClaude template snapshot.
 	aSpec image source: self class releaseSource.
 	aSpec agent environment: self bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.

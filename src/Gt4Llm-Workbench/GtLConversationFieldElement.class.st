@@ -62,6 +62,8 @@ GtLConversationFieldElement >> conversationText [
 
 { #category : 'initialization' }
 GtLConversationFieldElement >> initialize [
+	"My line has a row of its own above its buttons, so a narrow form does not squeeze it to a letter per line."
+
 	super initialize.
 	self
 		id: #conversationBlock;
@@ -96,9 +98,9 @@ GtLConversationFieldElement >> initialize [
 						text: 'Keep the other transcripts (the ACP tab may then replay an older one)'}.
 	self
 		addChildren: {caption.
+				line.
 				self
-					newRowWith: {line.
-							searchButton.
+					newRowWith: {searchButton.
 							clearButton}.
 				searchNote.
 				keepTranscriptsRow}

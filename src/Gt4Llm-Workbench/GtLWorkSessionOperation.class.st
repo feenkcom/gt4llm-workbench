@@ -659,10 +659,10 @@ GtLWorkSessionOperation >> kindStateRefusalIn: aStatus [
 
 { #category : 'accessing' }
 GtLWorkSessionOperation >> label [
-	"My kind's label; for a repair, my plan's label, which names what it repairs (Undo Stop image, Plan again Stop image, Accept as is Stop image); for a kind the registry does not know, such as one in the journal of another version, my plan's label too, as the live operation shows it."
+	"My kind's label for my arguments (GtLOperationKind>>#labelOfArguments:): where a start starts the agent, where a change of run mode changes it to; for a repair, my plan's label, which names what it repairs (Undo Stop image, Plan again Stop image, Accept as is Stop image); for a kind the registry does not know, such as one in the journal of another version, my plan's label too, as the live operation shows it."
 
 	(self isRepair and: [ plan label notNil ]) ifTrue: [ ^ plan label ].
-	self kind ifNotNil: [ :aKind | ^ aKind label ].
+	self kind ifNotNil: [ :aKind | ^ aKind labelOfArguments: arguments ].
 	^ plan
 		ifNil: [ self class labelFor: kindKey ]
 		ifNotNil: [ :aPlan | aPlan label ifNil: [ self class labelFor: kindKey ] ]

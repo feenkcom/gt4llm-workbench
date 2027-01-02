@@ -395,10 +395,13 @@ GtLWorkSessionViewsExamples >> chatComposerContinuesTheConversation [
 	self assert: aComposer sendButton isEnabled.
 	self
 		assert: aComposer sendButton label asString
-		equals: 'Continue the conversation'.
+		equals: 'Continue the conversation in Terminal'.
 	self
 		assert: aComposer otherChoiceIds asArray
 		equals: #(#'chat-newConversation-mcp').
+	self
+		assert: aComposer runModeChoiceIds asArray
+		equals: #(#'chat-continueConversation-acp' #'chat-newConversation-mcp-acp').
 	aScripter
 		clickStep: [ :aStep | 
 			aStep

@@ -997,7 +997,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "A request starts from a profile. `newRequest` takes the quick start profile, \"GT release + Claude in Terminal\", as the New session form does; its GT release follows the workbench setting GT release of new agent images, by default the latest. `profile:` takes another one, named as the New session form lists them. A profile names the agent and where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, in Terminal or through ACP. \"Image only\" and \"Worker image (no agent)\" have no agent."
+							"string" : "A request starts from a profile. `newRequest` takes the quick start profile, \"GT release + Claude\", as the New session form does; its GT release follows the workbench setting GT release of new agent images, by default the latest. `profile:` takes another one, named as the New session form lists them. A profile names the agent, not where it runs: there are profiles for Claude Code and for Codex, each with a GT release or a local build, and the agent runs in the workbench setting Preferred run mode. \"Image only\" and \"Worker image (no agent)\" have no agent."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1068,7 +1068,7 @@
 								"__type" : "uid",
 								"uidString" : "DWuyZ7KWQ62xauMea6mUHw=="
 							},
-							"code" : "\"Needs aWorkbench\"\raWorkbench profiles collect: [ :each | each name ].\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Claude in Terminal')."
+							"code" : "\"Needs aWorkbench\"\raWorkbench profiles collect: [ :each | each name ].\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Claude')."
 						}
 					]
 				},
@@ -1207,14 +1207,14 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-21T02:55:33.994444+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:30.646716+02:00"
 								}
 							},
 							"uid" : {
 								"__type" : "uid",
 								"uidString" : "W3u/uIP+SvORV/6cgSM/iw=="
 							},
-							"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheWorkSession;                  \"or useNewAgentFolder, useExistingAgentFolder: aPath\"\n\tuseCodePolicyChoice: #newer;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the workbench image's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
+							"code" : "\"Needs aWorkbench and aRequest\"\naRequest\n\ttitle: 'Parser fix';\n\tprompt: 'Make the parser examples green.';\n\tuseReleaseImage: 'v1.1.721';                     \"or useLocalBuild:, useCopyOfInstallation:, useExistingInstallation:\"\n\tuseWindowChoice: #windowLater;                   \"or #gtWindow, #headless\"\n\tuseClaudeInTerminal;                             \"or useClaudeThroughAcp, useCodexInTerminal, useCodexThroughAcp, useNoAgent\"\n\tuseClaudeSetupChoice: #none;                     \"no Claude settings written; or #bedrock where offered\"\n\tclaudeModel: 'opus';\n\tclaudeEffort: 'high';\n\tusePermissionModeChoice: #acceptEdits;\n\tclaudeLanguage: 'English';\n\taddMcpServerConfiguration: (GtLHttpMcpServer new\n\t\t\tname: 'docs';\n\t\t\turl: 'https://docs.example.com/mcp';\n\t\t\tyourself);\n\tuseMcpDeliveryChoice: #runFile;\n\tuseAgentFolderInsideTheWorkSession;                  \"or useNewAgentFolder, useSharedAgentFolder: 'team', useExistingAgentFolder: aPath\"\n\tuseCodePolicyChoice: #newer;\n\tuseInstructionsText: 'Work only in the parser package.';   \"or useInstructionsPage: aTitle\"\n\tfolderName: 'parser-fix';\n\tport: 8345 forService: 'mcp';\n\tinheritAgentEnvironmentVariable: 'DOCS_TOKEN'.   \"the workbench image's value at each launch; agentEnvironmentVariable:value: for a literal\"\naRequest validate."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2119,7 +2119,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.022174+02:00"
+									"dateAndTimeString" : "2027-01-01T06:29:23.196177+02:00"
 								}
 							},
 							"uid" : {
@@ -2129,7 +2129,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation, which needs the image running (with nothing to continue, a stopped image is not started: the prompt is refused as \"Continue the conversation refused\", which needs Running). It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation."
+							"string" : "`sendPrompt:` continues the current conversation when the state allows it, starting a stopped image first; else it starts a new conversation, which needs the image running (with nothing to continue, a stopped image is not started: the prompt is refused as \"Continue the conversation in Terminal refused\", which needs Running). It is refused with the reason while an agent's Terminal run is alive, or when the work session has no agent. The snippet above stopped the agent, so this one continues its conversation."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2264,7 +2264,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.02516+02:00"
+									"dateAndTimeString" : "2027-01-01T02:03:56.518763+02:00"
 								}
 							},
 							"uid" : {
@@ -2274,7 +2274,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The alternatives to `sendPrompt:` go through `launch:` with a `GtLAgentLaunch`: `launch: (GtLAgentLaunch newConversationWith: 'Next task')` always starts a new conversation (`onMcpServiceNamed:` chooses its MCP service), and `launch: (GtLAgentLaunch continueConversationWith: 'Go on')` always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive."
+							"string" : "The alternatives to `sendPrompt:` go through `launch:` with a `GtLAgentLaunch`: `launch: (GtLAgentLaunch newConversationWith: 'Next task')` always starts a new conversation (`onMcpServiceNamed:` chooses its MCP service), and `launch: (GtLAgentLaunch continueConversationWith: 'Go on')` always continues the current one in a running image. Both are refused, with the reason, while a Terminal run is alive. A launch runs in another run mode with `runningIn:`, as `launch: ((GtLAgentLaunch continueConversationWith: 'Go on') runningIn: #acp)`, and `sendPrompt: 'Go on' runningIn: #acp` is `sendPrompt:` in that run mode: the plan begins with the change, and the work session keeps the run mode for its next starts. `changeRunModeTo: #terminal` changes it without a start. Both are refused, with the reason, while an agent run is alive or its liveness is unknown ({{gtMethod:GtLWorkSession>>#sendPrompt:runningIn:}}, {{gtMethod:GtLWorkSession>>#changeRunModeTo:}})."
 						}
 					]
 				},
@@ -2820,7 +2820,7 @@
 								"__type" : "uid",
 								"uidString" : "Fh7ZUgCPSEaMv8eq97oiUw=="
 							},
-							"code" : "\"Needs aWorkbench\"\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Codex in Terminal');\r\ttitle: 'Parser fix';\r\tprompt: 'Make the parser examples green.';\r\tuseCodexSetupChoice: #plain;                 \"or #codexHome\"\r\tcodexModel: 'gpt-5.5';                       \"any model Codex knows; nil for Codex's default\"\r\tcodexReasoningEffort: 'high';                \"or 'low', 'medium', 'xhigh', 'max'\"\r\tcodexApprovalPolicy: 'on-request';           \"or 'never'\"\r\tcodexSandbox: 'workspace-write';             \"or 'read-only', 'danger-full-access'\"\r\tcodexWebSearch: true.\raRequest validate."
+							"code" : "\"Needs aWorkbench\"\raRequest := aWorkbench newRequest\r\tprofile: (aWorkbench profileNamed: 'GT release + Codex');\r\ttitle: 'Parser fix';\r\tprompt: 'Make the parser examples green.';\r\tuseCodexSetupChoice: #plain;                 \"or #codexHome\"\r\tcodexModel: 'gpt-5.5';                       \"any model Codex knows; nil for Codex's default\"\r\tcodexReasoningEffort: 'high';                \"or 'low', 'medium', 'xhigh', 'max'\"\r\tcodexApprovalPolicy: 'on-request';           \"or 'never'\"\r\tcodexSandbox: 'workspace-write';             \"or 'read-only', 'danger-full-access'\"\r\tcodexWebSearch: true.\raRequest validate."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2918,7 +2918,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-13T23:51:17.611826+01:00"
+									"dateAndTimeString" : "2027-01-01T02:03:56.522406+02:00"
 								}
 							},
 							"uid" : {
@@ -2928,7 +2928,44 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "`useCodexInTerminal`, `useCodexThroughAcp`, `useClaudeInTerminal` and `useClaudeThroughAcp` set both at once. The MCP tool `launchWorkSession` takes the same two choices as `agent` (`claude`, `codex`) and `runMode` (`terminal`, `acp`)."
+							"string" : "`useCodexInTerminal`, `useCodexThroughAcp`, `useClaudeInTerminal` and `useClaudeThroughAcp` set both at once. The MCP tool `launchWorkSession` takes the same two choices as `agent` (`claude`, `codex`) and `runMode` (`terminal`, `acp`). A request starts in the workbench setting Preferred run mode (`aWorkbench changeSettingAt: #preferredRunMode to: 'acp'`; Terminal by default) when the agent can run in it; `useRunModeChoice:` still chooses another."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T06:29:23.333506+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T08:44:00.245493+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "PtKVCZCkRX+CVGB1taw5nw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "`aRequest claudeMemory: 'parser'` makes the agent keep its memory in the memory folder `memories/parser` of the root, shared with every work session that names it; `claudeMemory: 'off'` turns the memory off, `claudeMemory: 'agentFolder'` is Claude's default, and an absolute path names any folder. `useMemory:` takes the same texts for Claude Code and `codexHome`, `on` or `off` for Codex, as `launchWorkSession`'s `memory` does. A request without a memory takes the workbench setting Claude Code memory of new work sessions. The words take any case."
 						}
 					]
 				},
@@ -3864,7 +3901,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T03:52:17.082108+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:00.274965+02:00"
 								}
 							},
 							"uid" : {
@@ -3874,7 +3911,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The submissions run one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) is never deleted: only the files the workbench wrote into it go, when the last work session that uses it is deleted. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` is refused and says what it would lose (the text its plan's move to trash gives), since a script confirms nothing; a script that means it inspects the plan first, `aPlan := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan`, and submits that very plan with its digest, `aWorkSession submit: aPlan confirmed: aPlan plan digest`. Delete keeps the work session's Beacon files, under `logs/sessions/<name>/` of the root (its step Keep the Beacon files). Once deleted, the work session is in the state Deleted: it refuses every operation and every wait. `aWorkbench deleteUnusedSince: aDateAndTime` answers one operation of the workbench, Delete unused work sessions; its Deletes are `aWorkbench childOperationsOf: anOperation`, and a work session used since its plan was made is kept."
+							"string" : "The submissions run one operation at a time, so each step runs in a `whenEnded:` block of the one before. Delete keeps the agent folder, and Delete with agent folder removes a folder the workbench created. An existing agent folder (`useExistingAgentFolder:`) and a shared one (`useSharedAgentFolder: 'team'`, the folder `agents-shared/team` of the root) are never deleted: the last work session that uses one removes only the files its agent image wrote into it and nobody changed. Delete is refused while the image runs. When it would lose work that exists nowhere else, `delete` is refused and says what it would lose (the text its plan's move to trash gives), since a script confirms nothing; a script that means it inspects the plan first, `aPlan := (aWorkSession menuItems detect: [ :each | each key = #delete ]) plan`, and submits that very plan with its digest, `aWorkSession submit: aPlan confirmed: aPlan plan digest`. Delete keeps the work session's Beacon files, under `logs/sessions/<name>/` of the root (its step Keep the Beacon files). Once deleted, the work session is in the state Deleted: it refuses every operation and every wait. `aWorkbench deleteUnusedSince: aDateAndTime` answers one operation of the workbench, Delete unused work sessions; its Deletes are `aWorkbench childOperationsOf: anOperation`, and a work session used since its plan was made is kept."
 						},
 						{
 							"__type" : "pharoSnippet",

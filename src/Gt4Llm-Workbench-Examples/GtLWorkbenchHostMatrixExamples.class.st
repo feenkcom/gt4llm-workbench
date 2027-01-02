@@ -242,6 +242,6 @@ GtLWorkbenchHostMatrixExamples >> workbenchOn: aHost [
 				name: 'Fake installation of the host'
 				description: 'For examples'
 				template: (GtLWorkbenchProfile
-						claudeInTerminalTemplateFrom: (self installationSourceOn: aHost))).
+						claudeTemplateFrom: (self installationSourceOn: aHost))).
 	^ aWorkbench
 ]

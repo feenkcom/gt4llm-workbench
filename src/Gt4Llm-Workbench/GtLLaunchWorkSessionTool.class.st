@@ -28,7 +28,7 @@ GtLLaunchWorkSessionTool >> agentDescription [
 	^ MAStringDescription new
 		label: 'Agent';
 		accessor: #agent;
-		comment: 'claude (Claude Code) or codex (Codex), instead of the profile''s agent, as listProfiles and listWorkSessions name them; the run mode, title, prompt, image, instructions, MCP servers and agent folder choice stay, the agent''s own settings are its defaults. For a profile without an agent, the agent runs in a terminal unless runMode says otherwise. Not with noAgent.';
+		comment: 'claude (Claude Code) or codex (Codex), instead of the profile''s agent, as listProfiles and listWorkSessions name them; the run mode, title, prompt, image, instructions, MCP servers and agent folder choice stay, the agent''s own settings are its defaults. For a profile without an agent, the agent runs in the Preferred run mode when it can run there, else in the first run mode it can run in (listProfiles launchRunMode), unless runMode says otherwise. Not with noAgent.';
 		propertyAt: 'enum' put: self agentChoices keys asArray;
 		yourself
 ]
@@ -55,9 +55,9 @@ GtLLaunchWorkSessionTool >> applyEditsFrom: theArguments to: aRequest [
 
 { #category : 'private' }
 GtLLaunchWorkSessionTool >> conflictIn: theArguments [
-	"Arguments that ask for two things are refused before anything is created: noAgent true with an agent or a run mode (noAgent starts only the image), and releaseTag with existingInstallation (each names the image)."
+	"Arguments that ask for two things are refused before anything is created: noAgent true with an agent or a run mode (noAgent starts only the image), releaseTag with existingInstallation (each names the image), and two of existingAgentFolder, sharedAgentFolder and newAgentFolder true (each names the agent folder)."
 
-	| theGiven |
+	| theGiven theFolders |
 	theGiven := [ :theKeys | theKeys select: [ :each | (theArguments at: each ifAbsent: [ nil ]) notNil ] ].
 	(theArguments at: 'noAgent' ifAbsent: [ nil ]) = true
 		ifTrue: [ (theGiven value: #('agent' 'runMode'))
@@ -69,6 +69,15 @@ GtLLaunchWorkSessionTool >> conflictIn: theArguments [
 	(theGiven value: #('releaseTag' 'existingInstallation')) size = 2
 		ifTrue: [ ^ GtLWorkbenchMcpToolProblem new
 				errorMessage: 'launch arguments releaseTag and existingInstallation exclude each other: each names the image the work session runs';
+				yourself ].
+	theFolders := (theGiven value: #('existingAgentFolder' 'sharedAgentFolder'))
+			, ((theArguments at: 'newAgentFolder' ifAbsent: [ nil ]) = true
+					ifTrue: [ #('newAgentFolder') ]
+					ifFalse: [ #() ]).
+	theFolders size >= 2
+		ifTrue: [ ^ GtLWorkbenchMcpToolProblem new
+				errorMessage: 'launch arguments ' , (' and ' join: theFolders)
+						, ' exclude each other: each names the agent folder';
 				yourself ].
 	^ nil
 ]
@@ -84,7 +93,7 @@ GtLLaunchWorkSessionTool >> continueConversationDescription [
 
 { #category : 'accessing' }
 GtLLaunchWorkSessionTool >> description [
-	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt; with noAgent, the folder name). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder, noAgent, instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer the agent) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Starts a due look-up of the latest GT release without waiting for it: the session takes the tag known now. Answers its summary at once; the session goes on in the background. A refused launch (running limit, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
+	^ 'Starts a new work session (its own GT image and agent) with the profile named by profileName (listProfiles names them; by default the quick-start profile) and the prompt as the agent''s first message. folderName names the session folder (by default session-<yyyymmdd>-<hhmm>-<4 base-36 characters>). title is the title of the work session, kept over the agent''s own (by default the agent''s title, else the first line of the prompt; with noAgent, the folder name). Optional changes to the settings the profile fills: agent (claude for Claude Code, codex for Codex) and runMode (terminal or acp; by default the workbench''s Preferred run mode when the agent can run in it, else the first run mode the agent can run in, listProfiles launchRunMode), applied first; setup (Smalltalk source run in the agent image once it is ready; its answer replaces {setup} in the prompt, or is appended), window (gtWindow, windowLater: a GT VM that opens a window later, or headless), releaseTag, existingInstallation, existingAgentFolder (an existing folder, by its absolute path), sharedAgentFolder (a shared agent folder <root>/agents-shared/<name>, made at the first start) or newAgentFolder (true: a new folder of its own); without them, the folder the workbench setting Default shared agent folder names when its folder configuration, with all the other arguments applied, fits the launch, else a new folder of its own (the answer''s notes say why), noAgent, memory (where the agent keeps its memory instead of the workbench setting Claude Code memory of new work sessions: for Claude Code agentFolder, off, the name of a memory folder under the root or an absolute path; for Codex, which keeps memories per Codex home, codexHome, on or off), instructions (the agent''s instructions file: CLAUDE.md for Claude Code, AGENTS.md for Codex), mcpPort, continueConversation (the id of a conversation the agent keeps, such as one whose folder is gone: Claude Code''s is looked up only in the Claude folder the new work session runs with, the claudeFolder of its profile in listProfiles, and copied into the new agent folder; Codex resumes its own from its Codex home there; the agent continues it with the prompt). The Claude folder is the profile''s: choose the profile whose claudeFolder has the conversation. An agent through ACP without a window cannot show its permission prompts and questions: they wait until a person answers them in the workbench (Answer the agent) or opens a GT window, so an unattended worker needs a profile whose agent never asks. Starts a due look-up of the latest GT release without waiting for it: the session takes the tag known now. Answers its summary at once, with the notes of the launch (why the Default shared agent folder was not taken, a Claude folder not logged in or not through its first-run onboarding, ...); the session goes on in the background. A refused launch (running limit, ports, a problem of the settings) is an error with the reason. Then wait with waitUntilWorkSession agentState waitingForYou and read lastAnswer; ask the new agent in the prompt to end with the result you need.'
 ]
 
 { #category : 'magritte' }
@@ -93,7 +102,7 @@ GtLLaunchWorkSessionTool >> existingAgentFolderDescription [
 	^ MAStringDescription new
 		label: 'Existing agent folder';
 		accessor: #existingAgentFolder;
-		comment: 'Run the agent in this existing folder instead of a new one.'
+		comment: 'The absolute path of an existing folder to run the agent in, instead of a new folder of its own, kept as its real path with every link resolved; other work sessions may run theirs there too (listWorkSessions agentFolder names their folders). The folder holds one configuration: a work session whose agent, sign-in type, MCP delivery into the folder or configuration parts differ from those of the work session that configured it first is refused, while the model, effort, permission mode, memory and run mode may differ. Its configuration is written at the first start and again by Refresh configuration. Not with sharedAgentFolder or newAgentFolder.'
 ]
 
 { #category : 'magritte' }
@@ -132,6 +141,15 @@ GtLLaunchWorkSessionTool >> mcpPortDescription [
 		comment: 'The port of the image''s MCP server; by default a free port of the workbench''s MCP range (the setting mcpPortRange).'
 ]
 
+{ #category : 'magritte' }
+GtLLaunchWorkSessionTool >> memoryDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Memory';
+		accessor: #memory;
+		comment: 'Where the agent keeps its memory, instead of the workbench setting Claude Code memory of new work sessions (by default Claude''s default). Claude Code: agentFolder (Claude''s default: the memory of the agent folder''s project in the Claude folder, shared by the work sessions started in that folder or git repository), off, the name of a memory folder (<root>/memories/<name>, made at the first launch; every work session that names it shares it) or an absolute path. Codex keeps memories per Codex home: codexHome (the home''s own setting, the default), on or off. No workbench tool changes it later: when a start through ACP refuses it, sendPrompt with runMode terminal runs the agent in a Terminal, or deleteWorkSession and launchWorkSession choose another memory. Not with noAgent.'
+]
+
 { #category : 'private' }
 GtLLaunchWorkSessionTool >> missingPromptIn: theArguments [
 	"A launch of an agent needs its first message; only noAgent true starts without one."
@@ -150,6 +168,15 @@ GtLLaunchWorkSessionTool >> name [
 ]
 
 { #category : 'magritte' }
+GtLLaunchWorkSessionTool >> newAgentFolderDescription [
+	<magritteDescription>
+	^ MABooleanDescription new
+		label: 'New agent folder';
+		accessor: #newAgentFolder;
+		comment: 'true: the agent runs in a new folder of its own, <root>/agents/<folder name>, also when the workbench setting Default shared agent folder names a folder. Without it, a launch takes that folder when its configuration fits and a new folder of its own otherwise. Not with existingAgentFolder or sharedAgentFolder.'
+]
+
+{ #category : 'magritte' }
 GtLLaunchWorkSessionTool >> noAgentDescription [
 	<magritteDescription>
 	^ MABooleanDescription new
@@ -160,9 +187,9 @@ GtLLaunchWorkSessionTool >> noAgentDescription [
 
 { #category : 'executing' }
 GtLLaunchWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anExecutionContext [
-	"The first prompt is not persisted as the title: it would win over the agent's rename. A due look-up of the latest GT release starts without waiting: this launch takes the tag known now. A refused create is an error with its reason, never the summary of a work session that does not exist. A launch argument the request cannot take is an error that names the argument, before anything is created."
+	"The first prompt is not persisted as the title: it would win over the agent's rename. A due look-up of the latest GT release starts without waiting: this launch takes the tag known now. A refused create is an error with its reason, never the summary of a work session that does not exist. A launch argument the request cannot take is an error that names the argument, before anything is created. The Default shared agent folder is fitted once more with all the arguments applied. The summary carries the notes of the request (GtLWorkSessionRequest>>#notes), such as why the Default shared agent folder was not taken."
 
-	| theArguments aProfile aRequest |
+	| theArguments aProfile aRequest theNotes anOutcome |
 	theArguments := aToolCall arguments.
 	aProfile := self
 			profileFrom: theArguments
@@ -172,7 +199,13 @@ GtLLaunchWorkSessionTool >> privatePerformToolCall: aToolCall inContext: anExecu
 	aRequest := self requestFrom: theArguments profile: aProfile.
 	(self applyEditsFrom: theArguments to: aRequest)
 		ifNotNil: [ :aProblem | ^ aProblem ].
-	^ self outcomeOf: (self untilNamed: (self workbench create: aRequest))
+	aRequest fitTheDefaultAgentFolder.
+	theNotes := aRequest notes.
+	anOutcome := self
+			outcomeOf: (self untilNamed: (self workbench create: aRequest)).
+	((anOutcome isKindOf: GtLWorkSessionSummary) and: [ theNotes notEmpty ])
+		ifTrue: [ anOutcome notes: theNotes ].
+	^ anOutcome
 ]
 
 { #category : 'private' }
@@ -234,10 +267,7 @@ GtLLaunchWorkSessionTool >> requestFrom: theArguments profile: aProfile [
 GtLLaunchWorkSessionTool >> runModeChoices [
 	"The runMode argument's values, and the run mode choice each one is (GtLWorkSessionRequest>>#useRunModeChoice:)."
 
-	^ ({GtLTerminalRunMode.
-		GtLAcpRunMode}
-		collect: [ :each | each new formChoice asString -> each new formChoice ])
-		asOrderedDictionary
+	^ GtLAgentRunMode toolChoices
 ]
 
 { #category : 'magritte' }
@@ -246,7 +276,7 @@ GtLLaunchWorkSessionTool >> runModeDescription [
 	^ MAStringDescription new
 		label: 'Run mode';
 		accessor: #runMode;
-		comment: 'terminal (the agent''s command line in a terminal window) or acp (inside the agent image, in its ACP tab), instead of the profile''s; applied after agent. A run mode the agent cannot run in is refused with the reason. Not with noAgent.';
+		comment: 'terminal (the agent''s command line in a terminal window) or acp (inside the agent image, in its ACP tab), instead of the default: the workbench setting Preferred run mode when the agent can run in it, else the first run mode it can run in (listProfiles launchRunMode); applied after agent. The work session keeps it until a start in another run mode (sendPrompt runMode). A run mode the agent cannot run in is refused with the reason. Not with noAgent.';
 		propertyAt: 'enum' put: self runModeChoices keys asArray;
 		yourself
 ]
@@ -271,8 +301,13 @@ GtLLaunchWorkSessionTool >> settingsEdits [
 			put: [ :aRequest :aPath | aRequest useExistingInstallation: aPath ];
 		at: 'existingAgentFolder'
 			put: [ :aRequest :aPath | aRequest useExistingAgentFolder: aPath ];
+		at: 'sharedAgentFolder'
+			put: [ :aRequest :aName | aRequest useSharedAgentFolder: aName ];
+		at: 'newAgentFolder'
+			put: [ :aRequest :aBoolean | aBoolean = true ifTrue: [ aRequest useNewAgentFolder ] ];
 		at: 'noAgent'
 			put: [ :aRequest :aBoolean | aBoolean = true ifTrue: [ aRequest useNoAgent ] ];
+		at: 'memory' put: [ :aRequest :aString | aRequest useMemory: aString ];
 		at: 'instructions'
 			put: [ :aRequest :aString | aRequest useInstructionsText: aString ];
 		at: 'mcpPort'
@@ -289,6 +324,15 @@ GtLLaunchWorkSessionTool >> setupDescription [
 		label: 'Setup';
 		accessor: #setup;
 		comment: 'Smalltalk source evaluated in the agent image when it is ready, before the agent starts; its string answer replaces {setup} in the prompt (or is appended to it).'
+]
+
+{ #category : 'magritte' }
+GtLLaunchWorkSessionTool >> sharedAgentFolderDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Shared agent folder';
+		accessor: #sharedAgentFolder;
+		comment: 'The name of a shared agent folder, <root>/agents-shared/<name> (lower-case letters a-z, digits and -; an empty name is default), made at the first start that uses it: the agent runs there instead of in a new folder of its own or the folder of the workbench setting Default shared agent folder. Work sessions on one folder share what Claude Code keeps per folder (its default memory, the project of its transcripts, the approvals, a CLAUDE.md kept by hand), each with its own image and MCP servers. The folder holds one configuration, as with existingAgentFolder; no Delete deletes a shared folder. Not with existingAgentFolder or newAgentFolder.'
 ]
 
 { #category : 'magritte' }

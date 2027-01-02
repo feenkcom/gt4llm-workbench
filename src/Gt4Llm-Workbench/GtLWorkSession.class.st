@@ -268,6 +268,13 @@ GtLWorkSession >> agentFolder [
 ]
 
 { #category : 'agent' }
+GtLWorkSession >> agentFolderPolicy [
+	"The policy the work session's agent folder was made by; a new folder of its own when the spec names none."
+
+	^ spec agentFolderPolicy ifNil: [ GtLNewAgentFolderPolicy new ]
+]
+
+{ #category : 'agent' }
 GtLWorkSession >> agentHome [
 	^ workbench agentHomeIn: self resolvedAgentEnvironment
 ]
@@ -290,9 +297,9 @@ GtLWorkSession >> agentImageCodeText [
 
 { #category : 'accessing' }
 GtLWorkSession >> agentLaunchChoices [
-	"What the Chat's composer offers in this state: a new conversation on each MCP service of the image that the agents get, and the continuation of the current conversation."
+	"What the Chat's composer offers in this state: a new conversation on each MCP service of the image that the agents get, and the continuation of the current conversation, each in my run mode and then in each other run mode (GtLAgentLaunch>>#runningIn:), which runModeRefusalIn: may refuse."
 
-	| aStatus theChoices |
+	| aStatus theChoices theOtherModes |
 	workbench isReadOnly ifTrue: [ ^ #() ].
 	aStatus := self status.
 	theChoices := OrderedCollection new.
@@ -306,7 +313,11 @@ GtLWorkSession >> agentLaunchChoices [
 								add: ((GtLAgentLaunch newConversationWith: '') onMcpServiceNamed: each name) ] ] ].
 	(aStatus allows: #continueConversation)
 		ifTrue: [ theChoices add: (GtLAgentLaunch continueConversationWith: '') ].
-	^ theChoices asArray
+	theOtherModes := self otherRunModeChoices.
+	^ (theChoices
+		, (theOtherModes
+				flatCollect: [ :aChoice | theChoices collect: [ :each | each runningIn: aChoice ] ]))
+		asArray
 ]
 
 { #category : 'views - support' }
@@ -317,6 +328,10 @@ GtLWorkSession >> agentOverviewRows [
 			text: self status agentStateLabel
 			object: [ agent ].
 		GtLWorkSessionOverviewRow
+			label: 'Runs in'
+			text: self runsInOverviewText
+			object: [ spec runMode ].
+		GtLWorkSessionOverviewRow
 			label: 'Conversations'
 			text: agent conversationsText
 			object: [ agent ]} , self setupTypeOverviewRows , self originOverviewRows
@@ -326,8 +341,17 @@ GtLWorkSession >> agentOverviewRows [
 					object: [ GtLResumeCommand workSession: self ].
 				GtLWorkSessionOverviewRow
 					label: 'Agent folder'
-					text: (agentFolder ifNotNil: [ :aFolder | aFolder directory ])
-					object: [ agentFolder ]}
+					text: (agentFolder
+							ifNotNil: [ :aFolder | 
+								aFolder directory fullName
+									, (self sharedAgentFolderText
+											ifEmpty: [ '' ]
+											ifNotEmpty: [ :aText | ' · ' , aText ]) ])
+					object: [ agentFolder ].
+				GtLWorkSessionOverviewRow
+					label: 'Agent configuration'
+					text: self agentFolderPolicy configurationUpdateText
+					object: [ agentFolder ]} , (spec agentKind memoryOverviewRowsIn: self)
 ]
 
 { #category : 'agent' }
@@ -434,6 +458,21 @@ GtLWorkSession >> applyDescriptor: aDescriptor [
 	portPlan := aDescriptor portPlan.
 	problems
 		descriptorProblems: aDescriptor allProblems , theIdentityProblems , self specProblems
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> argumentsNamingTheRunMode: theArguments of: aKey [
+	"A launch that names no run mode starts the agent in mine: it names it, so the operation's label says where it starts the agent (GtLOperationKind>>#labelOfLaunch:), as the header and the menus do, also when the journal is read back after a change of run mode. A run mode the form does not offer, such as the detached one of the examples, is not named."
+
+	| aKind aChoice |
+	aKind := workbench registry kindAt: aKey ifAbsent: [ ^ theArguments ].
+	(aKind launchesTheAgent
+		and: [ theArguments notNil and: [ theArguments runModeChoice isNil ] ])
+		ifFalse: [ ^ theArguments ].
+	aChoice := self runMode formChoice.
+	(GtLAgentRunMode formChoices anySatisfy: [ :each | each key = aChoice ])
+		ifFalse: [ ^ theArguments ].
+	^ theArguments runningIn: aChoice
 ]
 
 { #category : 'descriptor' }
@@ -580,6 +619,13 @@ GtLWorkSession >> changeAgentSettings: anAgentSettings [
 GtLWorkSession >> changeCodePolicyTo: aCodePolicy [
 	spec image codePolicy: aCodePolicy specCopy.
 	self writeDescriptor
+]
+
+{ #category : 'api' }
+GtLWorkSession >> changeRunModeTo: aChoice [
+	"Asks for Change where the agent runs (GtLOperationKind class>>#changeRunMode): my agent runs in aChoice, such as #acp, from its next start on. Answers the operation."
+
+	^ self submitOperation: #changeRunMode with: aChoice asSymbol
 ]
 
 { #category : 'chat' }
@@ -1545,10 +1591,12 @@ GtLWorkSession >> hasOwnFolder [
 
 { #category : 'actions' }
 GtLWorkSession >> headerMenuItems [
-	"The header's buttons: the allowed header kinds (GtLOperationKind>>#beHeaderAction), each also the item of its menu with the same label. Their gate is the submissions', so there are none while another workbench image holds the lease. Agent launches with a prompt are the Chat composer's (agentLaunchChoices)."
+	"The header's buttons: the allowed header kinds (GtLOperationKind>>#beHeaderAction) in my run mode, each also the item of its menu with the same label; the header offers the other run modes of a kind beside its button (otherRunModeMenuItemsOf:). Their gate is the submissions', so there are none while another workbench image holds the lease. Agent launches with a prompt are the Chat composer's (agentLaunchChoices)."
 
 	^ self menuItems
-		select: [ :each | each kind isHeaderAction and: [ each isAllowed ] ]
+		select: [ :each | 
+			each kind isHeaderAction
+				and: [ each runModeChoice isNil and: [ each isAllowed ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -1944,10 +1992,28 @@ GtLWorkSession >> mcpServices [
 
 { #category : 'accessing' }
 GtLWorkSession >> menuItems [
-	"One menu item per kind that a state can allow and a menu offers, allowed now or not: every such kind has an entry point. Create makes a new work session and is never an action of one; Rename is for scripts only, and the held processes have views of their own."
+	"One menu item per kind that a state can allow and a menu offers, allowed now or not: every such kind has an entry point. A kind that launches the agent has one more per other run mode its agent has (runModeChoices), whose plan begins with the change. Create makes a new work session and is never an action of one; Rename is for scripts only, and the held processes have views of their own."
 
-	^ (workbench registry gatedKinds select: [ :each | each hasMenuItem ]) asArray
-		collect: [ :each | GtLWorkSessionMenuItem kind: each workSession: self ]
+	^ ((workbench registry gatedKinds select: [ :each | each hasMenuItem ]) asArray
+		flatCollect: [ :each | self menuItemsOfKind: each ]) asArray
+]
+
+{ #category : 'actions' }
+GtLWorkSession >> menuItemsOfKind: anOperationKind [
+	"The item of anOperationKind in my run mode and, for a kind that launches the agent, one per other run mode it can start in."
+
+	| theItems |
+	theItems := OrderedCollection
+			with: (GtLWorkSessionMenuItem kind: anOperationKind workSession: self).
+	anOperationKind launchesTheAgent
+		ifTrue: [ self otherRunModeChoices
+				do: [ :each | 
+					theItems
+						add: (GtLWorkSessionMenuItem
+								kind: anOperationKind
+								workSession: self
+								runningIn: each) ] ].
+	^ theItems
 ]
 
 { #category : 'agent' }
@@ -2002,13 +2068,13 @@ GtLWorkSession >> newHeldProcessesButton: aLabel tooltip: aTooltip action: aBloc
 
 { #category : 'operations' }
 GtLWorkSession >> newOperation: aKey planner: aPlanner with: theArguments [
-	"An operation of the kind aKey that aPlanner, a GtLWorkSessionPlanner, plans for theArguments, asked by whoever this process says asks."
+	"An operation of the kind aKey that aPlanner, a GtLWorkSessionPlanner, plans for theArguments, asked by whoever this process says asks. A launch names the run mode it starts in (argumentsNamingTheRunMode:of:)."
 
 	^ (GtLWorkSessionOperation
 		kindKey: aKey
 		workSession: self
 		planner: aPlanner
-		arguments: theArguments)
+		arguments: (self argumentsNamingTheRunMode: theArguments of: aKey))
 		requestedBy: GtLOperationRequester value;
 		yourself
 ]
@@ -2161,8 +2227,26 @@ GtLWorkSession >> otherMcpServers [
 	^ self mcpServers reject: [ :each | each isServedByTheAgentImage ]
 ]
 
+{ #category : 'agent' }
+GtLWorkSession >> otherRunModeChoices [
+	"The run modes of runModeChoices other than mine."
+
+	^ self runModeChoices copyWithout: self runMode formChoice
+]
+
+{ #category : 'actions' }
+GtLWorkSession >> otherRunModeMenuItemsOf: aKindKey [
+	"The menu items of the kind aKindKey that launch the agent in another run mode than mine, allowed or not."
+
+	^ self menuItems
+		select: [ :each | each key = aKindKey and: [ each runModeChoice notNil ] ]
+]
+
 { #category : 'delete' }
 GtLWorkSession >> otherWorkSessionsUsingAgentFolder [
+	"The other work sessions whose agent folder is mine; none for a work session without an agent folder."
+
+	agentFolder ifNil: [ ^ #() ].
 	^ workbench workSessions
 		select: [ :each | 
 			each ~~ self
@@ -2212,10 +2296,6 @@ GtLWorkSession >> overviewRows [
 					value: 'Session folder'
 					value: self directory
 					value: [ self directory ].
-				aRow
-					value: 'Profile'
-					value: spec profileName
-					value: [ spec ].
 				aRow
 					value: 'Last outcome'
 					value: lastOutcome
@@ -2329,10 +2409,11 @@ GtLWorkSession >> promptFileOf: aRun [
 
 { #category : 'accessing' }
 GtLWorkSession >> promptLaunch [
-	"The launch a prompt goes to in this state, or nil: the continuation of the current conversation when allowed, or else the first new conversation (agentLaunchChoices)."
+	"The launch a prompt goes to in this state, or nil: the continuation of the current conversation when allowed, or else the first new conversation (agentLaunchChoices), both in my run mode."
 
 	| theChoices |
-	theChoices := self agentLaunchChoices.
+	theChoices := self agentLaunchChoices
+			reject: [ :each | each changesTheRunModeOf: self ].
 	^ theChoices
 		detect: [ :each | each isContinuation ]
 		ifNone: [ theChoices ifEmpty: [ nil ] ifNotEmpty: [ theChoices first ] ]
@@ -2449,6 +2530,13 @@ GtLWorkSession >> refusalOrFailureOf: anOperation [
 		or: [ anOperation isEnded and: [ anOperation isDone not ] ])
 		ifTrue: [ ^ anOperation summary ].
 	^ nil
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> refusalToRunIn: aChoice [
+	"Why the next start of my agent cannot run in the run mode aChoice now, or nil; nil for my own run mode, which needs no change. A change is refused while an agent run is alive or its liveness is unknown, since the live run is judged by the run mode it started in; then what the New session form refuses for that run mode: the agent kind, the MCP servers it cannot carry, a terminal the host does not have (runModeRefusalOf:)."
+
+	^ (self runModeRefusalOf: aChoice) ifNotNil: [ :aRefusal | aRefusal value ]
 ]
 
 { #category : 'private - waiting' }
@@ -2654,6 +2742,69 @@ GtLWorkSession >> runMode [
 	^ spec runModeOrNoAgent
 ]
 
+{ #category : 'agent' }
+GtLWorkSession >> runModeChoices [
+	"Where the next start of my agent can run, as the form's choices of the run modes that have an agent, mine first: #terminal, #acp and a client's. None without an agent; refusalToRunIn: says which of them cannot run now."
+
+	| theChoices aMine |
+	spec agentKind ifNil: [ ^ #() ].
+	aMine := self runMode formChoice.
+	theChoices := GtLAgentRunMode agentFormChoices.
+	^ ((theChoices includes: aMine) ifTrue: [ {aMine} ] ifFalse: [ #() ])
+		, (theChoices copyWithout: aMine) asArray
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> runModeFor: aChoice [
+	"The run mode a start in aChoice launches with: the record I kept of it, with its parameters such as the ACP adapter, else a new one."
+
+	| aClass |
+	aClass := (GtLAgentRunMode formChoiceClassAt: aChoice)
+			ifNil: [ ^ self error: 'no run mode ' , aChoice printString ].
+	^ (spec agent runModeOfType: aClass jsonType) ifNil: [ aClass new ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> runModeRefusalOf: aChoice [
+	"nil, or a few words of the cause -> the reason, in the order of refusalToRunIn:."
+
+	| aKind aMode aPhrase theProblems |
+	aKind := spec agentKind ifNil: [ ^ 'no agent' -> self noAgentReason ].
+	aChoice = self runMode formChoice ifTrue: [ ^ nil ].
+	aPhrase := 'not ' , (GtLAgentRunMode runsInPhraseOf: aChoice).
+	aMode := [ self runModeFor: aChoice ]
+			on: Error
+			do: [ :anError | ^ aPhrase -> anError messageText ].
+	aMode hasAgent
+		ifFalse: [ ^ aPhrase
+				-> ('a work session keeps its agent: ' , aMode label
+						, ' is not a run mode of an agent') ].
+	self status noAgentRunRefusal
+		ifNotNil: [ :aReason | 
+			^ (GtLOperationCondition needsNoAgentRun shortRefusalIn: self status)
+				-> ('where the agent runs cannot change now: ' , aReason) ].
+	(aMode refusalToRun: aKind)
+		ifNotNil: [ :aReason | ^ (aPhrase , ' for ' , aKind label) -> aReason ].
+	theProblems := aMode problemsOfMcpServers: self mcpServers for: aKind.
+	theProblems
+		ifNotEmpty: [ ^ (self mcpServers
+				detect: [ :each | (aMode problemsOfMcpServers: {each} for: aKind) notEmpty ]
+				ifFound: [ :aServer | aPhrase , ': MCP server ' , aServer name ]
+				ifNone: [ aPhrase , ': MCP servers' ]) -> theProblems first ].
+	^ (aMode refusalToStartIn: self)
+		ifNotNil: [ :aReason | 
+			(aMode shortRefusalToStart
+				ifNil: [ aPhrase ]
+				ifNotNil: [ :aWords | aPhrase , ': ' , aWords ]) -> aReason ]
+]
+
+{ #category : 'views - support' }
+GtLWorkSession >> runsInOverviewText [
+	"Where the next start runs the agent, Terminal or ACP: the run mode it was last started in or set to (changeRunModeTo:)."
+
+	^ (GtLAgentRunMode formChoiceClassAt: self runMode formChoice) formLabel
+]
+
 { #category : 'image' }
 GtLWorkSession >> runsOlderWorkbenchCode [
 	"True when the image's last status says it runs (it neither quit nor failed) workbench code that reads an older session.json format than this workbench image writes for it: it cannot read its descriptor again until it restarts with code that reads it (it takes this workbench image's code; an image that keeps its own code reads it only once that code is newer). An image that crashed while ready counts as running: the side that writes nothing."
@@ -2667,7 +2818,12 @@ GtLWorkSession >> runsOlderWorkbenchCode [
 
 { #category : 'operations' }
 GtLWorkSession >> sendPrompt: aString [
-	"What sending a prompt to me means: continue the current conversation when it can be continued, starting my stopped image first (Start and continue); else start a new conversation, as the Chat's Send does, which needs my image running: with nothing to continue, a stopped image is not started, and the continue is refused (Continue the conversation refused, it needs Running). Refused with the reason when neither can run: I have no agent (the rule kind state), or a Claude in Terminal run is alive."
+	^ self sendPrompt: aString runningIn: nil
+]
+
+{ #category : 'operations' }
+GtLWorkSession >> sendPrompt: aString runningIn: aChoiceOrNil [
+	"What sending a prompt to me means: continue the current conversation when it can be continued, starting my stopped image first (Start and continue); else start a new conversation, as the Chat's Send does, which needs my image running: with nothing to continue, a stopped image is not started, and the continue is refused (Continue the conversation refused, it needs Running). aChoiceOrNil names the run mode of this start, such as #acp, which stays mine (nil: mine); its plan then begins with the change. Refused with the reason when neither can run: I have no agent (the rule kind state), or a run of my agent is alive, or the run mode refuses."
 
 	self hasAgent
 		ifFalse: [ | anOperation |
@@ -2681,10 +2837,10 @@ GtLWorkSession >> sendPrompt: aString [
 	(self status allows: #startAndContinue)
 		ifTrue: [ ^ self
 				submitOperation: #startAndContinue
-				with: (GtLAgentLaunch continueConversationWith: aString) ].
+				with: ((GtLAgentLaunch continueConversationWith: aString) runningIn: aChoiceOrNil) ].
 	^ self
-		launch: ((self promptLaunch ifNil: [ GtLAgentLaunch continueConversationWith: '' ])
-				withPrompt: aString)
+		launch: (((self promptLaunch ifNil: [ GtLAgentLaunch continueConversationWith: '' ])
+				withPrompt: aString) runningIn: aChoiceOrNil)
 ]
 
 { #category : 'image' }
@@ -2795,6 +2951,26 @@ GtLWorkSession >> setupTypeOverviewRows [
 					label: spec agentKind class setupRowLabel
 					text: aText
 					object: [ spec agentKind inspectableSetupFor: spec in: workbench ]} ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> sharedAgentFolderText [
+	"'shared with a, b' while other work sessions use my agent folder, else empty."
+
+	^ self otherWorkSessionsUsingAgentFolder
+		ifEmpty: [ '' ]
+		ifNotEmpty: [ :theOthers | 
+			'shared with '
+				, (', '
+						join: ((theOthers collect: [ :each | each titleAndName ])
+								asSortedCollection: [ :a :b | a <= b ])) ]
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> shortRefusalToRunIn: aChoice [
+	"A few words of why the next start cannot run in aChoice, beside a disabled item: not through ACP: MCP server entra; nil when it can."
+
+	^ (self runModeRefusalOf: aChoice) ifNotNil: [ :aRefusal | aRefusal key ]
 ]
 
 { #category : 'operations' }
@@ -3017,6 +3193,16 @@ GtLWorkSession >> title [
 	^ name ifNil: [ 'new work session' ]
 ]
 
+{ #category : 'printing' }
+GtLWorkSession >> titleAndName [
+	"How texts for people name me: my title, then my name, so that two work sessions with one title are told apart; only my name when it is my title."
+
+	| aTitle |
+	name ifNil: [ ^ self title ].
+	aTitle := self title.
+	^ aTitle = name ifTrue: [ name ] ifFalse: [ aTitle , ' (' , name , ')' ]
+]
+
 { #category : 'chat' }
 GtLWorkSession >> toolCalls [
 	"The tool calls of my current conversation, as its chat shows them (GtLSessionChatToolCall), in file order; empty without a conversation."
@@ -3069,6 +3255,15 @@ GtLWorkSession >> useAGtWindow [
 	GtLWindowChoice gtWindow applyTo: spec image.
 	self writeDescriptor.
 	self announceAspect: #settings
+]
+
+{ #category : 'agent' }
+GtLWorkSession >> useRunMode: aRunMode [
+	"From the next launch on my agent runs in aRunMode; the run mode it replaces is kept with its parameters (GtLAgentSpec>>#useRunMode:). Only the step of Change where the agent runs calls me (GtLChangeRunModeAction)."
+
+	spec agent useRunMode: aRunMode.
+	self writeDescriptor.
+	self announceAspect: #runMode
 ]
 
 { #category : 'accessing' }

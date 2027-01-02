@@ -1,7 +1,7 @@
 "
 I am the settings of a workbench, kept in `settings.json` under its root, so that its ports, timeouts and policies are the user's choice rather than constants.
 
-They come in groups: ports (the port range of each kind of service, the workbench MCP tools' port), times (the timeouts, the monitor's periods, the priority of background work), images (the limit of running images, the quit policy, the GT release of new agent images, the first GT release that carries the workbench code), agents (the agent home, the Claude folder, the workbench agent, the setup types offered per agent kind, the Codex hooks, Bedrock) and logs (Beacon log files). {{gtMethod:GtLWorkbenchSettings class>>#all}} lists every setting once, each a {{gtClass:GtLWorkbenchSetting}} that declares its key, group, label, type and default; my Settings view lists them by group.
+They come in groups: ports (the port range of each kind of service, the workbench MCP tools' port), times (the timeouts, the monitor's periods, the priority of background work), images (the limit of running images, the quit policy, the GT release of new agent images, the first GT release that carries the workbench code), agents (the agent home, the preferred run mode, the Claude folder, the workbench agent, the setup types offered per agent kind, the Codex hooks, Bedrock) and logs (Beacon log files). {{gtMethod:GtLWorkbenchSettings class>>#all}} lists every setting once, each a {{gtClass:GtLWorkbenchSetting}} that declares its key, group, label, type and default; my Settings view lists them by group.
 
 I hold only the values set, in one dictionary keyed by setting ({{gtMethod:GtLWorkbenchSettings>>#at:}}, {{gtMethod:GtLWorkbenchSettings>>#at:put:}}); a setting without a value has its declaration's default. Code reads a setting through a one-line getter, such as {{gtMethod:GtLWorkbenchSettings>>#channelTimeout}}. A change by the user is an operation of the workbench ({{gtMethod:GtLWorkbench>>#change:to:}}); the settings the workbench sets itself (the one-shot quit override, the Bedrock settings, the workbench MCP tools' port) are written by {{gtMethod:GtLWorkbench>>#writeSettings:}}, which changes me only once the file is written.
 
@@ -19,6 +19,19 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Model'
 }
+
+{ #category : 'settings' }
+GtLWorkbenchSettings class >> agentFolderSettings [
+	"The agent folder of new work sessions unless their request chooses otherwise (GtLWorkbench>>#defaultSharedAgentFolderPolicy)."
+
+	^ {GtLWorkbenchSetting
+			key: #defaultSharedAgentFolder
+			group: #agents
+			label: 'Default shared agent folder'
+			type: GtLSharedAgentFolderSettingType new
+			default: [ nil ]
+			description: 'The agent folder that new work sessions share unless their request chooses another. Empty: none, each work session gets a new folder of its own under <root>/agents/. The name of a shared agent folder (lower-case letters a-z, digits and -), such as default for <root>/agents-shared/default, made at the first start that uses it. The absolute path of an existing folder: that folder, by its real path. A new request takes the folder only while its folder configuration is that of the work session that configured the folder, or nobody configured it; otherwise it gets a new folder of its own, with a note that says why. The fit is made when the request is made and again after each edit of its folder configuration (its agent, instructions, skills, sign-in, MCP delivery); a plan of the request made before such an edit is stale, and its Run is refused. Work sessions on one folder share what Claude Code keeps per folder (its default memory, the transcripts'' project, the approvals, a CLAUDE.md kept by hand); its configuration is written once and written again by Refresh configuration. The New session form and launchWorkSession''s sharedAgentFolder, existingAgentFolder and newAgentFolder choose otherwise for one work session.'}
+]
 
 { #category : 'accessing' }
 GtLWorkbenchSettings class >> all [
@@ -239,6 +252,7 @@ GtLWorkbenchSettings class >> all [
 			type: aBoolean
 			default: [ true ]
 			description: 'While it holds the lease, the workbench image writes a Beacon log of what its operations and their steps, the MCP tool calls, the host calls, the lease, the ports and the monitor cycles did: logs/beacon-workbench-<VM session>-<instance>.jsonl under the root, one file per start of the image and workbench object in it (appended to when that workbench is activated again), which the Log view reads. Off: no file is written and the workbench emits no signal of its own; the host calls are still Beacon signals, which only a logger started by hand takes. The journal is written either way. A slow logger slows what emits: signals are delivered in the emitting process. The workbench deletes no log file: remove old ones by hand.'}
+		, self runModeSettings , self memorySettings , self agentFolderSettings
 		, self setupTypesSettings , self codexSettings , self bedrockSettings
 ]
 
@@ -326,9 +340,35 @@ GtLWorkbenchSettings class >> knownKeys [
 	^ self all collect: [ :each | each jsonKey ]
 ]
 
+{ #category : 'settings' }
+GtLWorkbenchSettings class >> memorySettings [
+	"The memory Claude Code keeps in new work sessions unless their request chooses otherwise (GtLWorkbench>>#memoryOfNewWorkSessions)."
+
+	^ {GtLWorkbenchSetting
+			key: #memoryOfNewWorkSessions
+			group: #agents
+			label: 'Claude Code memory of new work sessions'
+			type: GtLMemorySettingType new
+			default: [ nil ]
+			description: 'The memory of Claude Code in a new work session. Empty: Claude''s default, the memory of the agent folder''s project in the Claude folder, which every work session started in that folder (or in that git repository) shares. The name of a memory folder (lower-case letters a-z, digits and -), such as team for <root>/memories/team, made at the first launch that uses it. An absolute path: that folder. off: no memory. The New session form and launchWorkSession''s memory choose otherwise for one work session; the header of a work session changes it for its next run, also while a run in a Terminal is alive. Codex keeps memories per Codex home and has its own choice.'}
+]
+
 { #category : 'accessing' }
 GtLWorkbenchSettings class >> named: aKey ifNone: aBlock [
 	^ self all detect: [ :each | each key = aKey asSymbol ] ifNone: aBlock
+]
+
+{ #category : 'settings' }
+GtLWorkbenchSettings class >> runModeSettings [
+	"Where the agents of new work sessions run unless their request chooses otherwise (GtLWorkbenchSettings>>#runModeFor:)."
+
+	^ {GtLWorkbenchSetting
+			key: #preferredRunMode
+			group: #agents
+			label: 'Preferred run mode'
+			type: GtLRunModeSettingType new
+			default: [ GtLTerminalRunMode new formChoice ]
+			description: 'Where the agent of a new work session runs: Terminal (its command line in a terminal window, the default) or ACP (inside the agent image, in its ACP tab), written terminal or acp; empty is the default. The New session form and launchWorkSession start in it when the agent can run in it, else in the first run mode the agent can run in, and the form says so; a work session then keeps the run mode it was last started in or set to.'}
 ]
 
 { #category : 'accessing' }
@@ -459,6 +499,13 @@ GtLWorkbenchSettings >> controlPortRange [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchSettings >> defaultSharedAgentFolder [
+	"The text of the setting Default shared agent folder: nil for none, a shared agent folder's name or an absolute path (GtLWorkbench>>#defaultSharedAgentFolderPolicy)."
+
+	^ self at: #defaultSharedAgentFolder
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchSettings >> endHookTimeout [
 	^ self at: #endHookTimeout
 ]
@@ -519,6 +566,13 @@ GtLWorkbenchSettings >> mcpPortRange [
 ]
 
 { #category : 'accessing' }
+GtLWorkbenchSettings >> memoryOfNewWorkSessions [
+	"The text of the setting Claude Code memory of new work sessions: nil for Claude's default, off, a memory folder's name or an absolute path (GtLClaudeMemory class>>#fromText:in:)."
+
+	^ self at: #memoryOfNewWorkSessions
+]
+
+{ #category : 'accessing' }
 GtLWorkbenchSettings >> monitorPeriod [
 	^ self at: #monitorPeriod
 ]
@@ -562,6 +616,13 @@ GtLWorkbenchSettings >> postCopy [
 	unknownKeys := unknownKeys copy
 ]
 
+{ #category : 'accessing' }
+GtLWorkbenchSettings >> preferredRunMode [
+	"The run mode choice new work sessions start in: #terminal (the default) or #acp (GtLRunModeSettingType)."
+
+	^ self at: #preferredRunMode
+]
+
 { #category : 'printing' }
 GtLWorkbenchSettings >> printOn: aStream [
 	aStream
@@ -590,6 +651,16 @@ GtLWorkbenchSettings >> releaseOfNewImages [
 	^ aChoice followsTheSetting
 		ifTrue: [ (self class named: #releaseOfNewImages ifNone: [ nil ]) defaultIn: self ]
 		ifFalse: [ aChoice ]
+]
+
+{ #category : 'accessing' }
+GtLWorkbenchSettings >> runModeFor: anAgentKind [
+	"Where a new agent of anAgentKind runs: the Preferred run mode when anAgentKind can run in it, else the first run mode of an agent it can run in (GtLAgentRunMode class>>#agentFormChoices)."
+
+	^ ({self preferredRunMode} , GtLAgentRunMode agentFormChoices
+		collect: [ :aChoice | (GtLAgentRunMode formChoiceClassAt: aChoice) new ])
+		detect: [ :aRunMode | (aRunMode refusalToRun: anAgentKind) isNil ]
+		ifNone: [ GtLTerminalRunMode new ]
 ]
 
 { #category : 'accessing' }

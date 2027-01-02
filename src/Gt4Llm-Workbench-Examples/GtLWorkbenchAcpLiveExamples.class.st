@@ -24,6 +24,7 @@ GtLWorkbenchAcpLiveExamples >> createAcpSessionIn: aWorkbench [
 	aRequest := aWorkbench newRequest.
 	aRequest
 		profile: aProfile;
+		useRunModeChoice: #acp;
 		title: 'ACP live';
 		prompt: 'Reply with the word READY and nothing else.'.
 	^ aWorkbench create: aRequest
@@ -34,12 +35,12 @@ GtLWorkbenchAcpLiveExamples >> liveAcpProfile [
 	<gtExample>
 	<noTest>
 	| aSpec |
-	aSpec := GtLWorkbenchProfile releaseWithClaudeThroughAcp template snapshot.
+	aSpec := GtLWorkbenchProfile releaseWithClaude template snapshot.
 	aSpec image source: GtLWorkbenchLiveExamples releaseSource.
 	aSpec agent environment: GtLWorkbenchLiveExamples new bedrockAgentEnvironment.
 	aSpec agentKind setup: GtLBedrockClaudeSetup new.
 	^ GtLWorkbenchProfile
-		name: 'Live: GT release + Claude (Bedrock) through ACP'
-		description: 'The ACP profile with the Bedrock environment of the exercise as literals (the workbench image''s own HOME may be isolated)'
+		name: 'Live: GT release + Claude (Bedrock) for ACP'
+		description: 'The Claude profile, for a launch through ACP, with the Bedrock environment of the exercise as literals (the workbench image''s own HOME may be isolated)'
 		template: aSpec
 ]

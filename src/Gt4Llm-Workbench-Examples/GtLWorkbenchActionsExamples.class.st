@@ -525,7 +525,7 @@ GtLWorkbenchActionsExamples >> everyHeaderButtonIsAnItemOfOneMenuWithTheSameLabe
 						equals: anItem menuLabel ] ].
 	self
 		assert: ((theSessions first lifecycleMenuItems
-				select: [ :each | #(#Start #Stop) includes: each kind menuGroup ])
+				select: [ :each | each runModeChoice isNil and: [ #(#Start #Stop) includes: each kind menuGroup ] ])
 				collect: [ :each | each key ]) asArray
 		equals: #(#startAndContinue #startImage #startWithAGtWindow #retry #stopAgent #shutdown #stopImage #stopWithoutSaving #killImage).
 	self
@@ -581,8 +581,7 @@ GtLWorkbenchActionsExamples >> inspectorMenuDisablesRefusedKinds [
 				ifTrue: [ theItems at: each id asSymbol put: each isEnabled ] ].
 	self
 		assert: theItems keys asSet
-		equals: (aWorkSession actionsMenuItems
-				collect: [ :each | (#'work-session-action-' , each key) asSymbol ]) asSet.
+		equals: (aWorkSession actionsMenuItems collect: [ :each | each menuItemId ]) asSet.
 	self assert: (theItems at: #'work-session-action-openAGtWindow') not.
 	self assert: (theItems at: #'work-session-action-refreshConfiguration').
 	^ theItems
@@ -612,14 +611,19 @@ GtLWorkbenchActionsExamples >> menuItemOf: aPhlowAction [
 { #category : 'examples' }
 GtLWorkbenchActionsExamples >> menuItemsOfAStoppedWorkSession [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-7.2 every kind a state can allow is an action of the work session, Create is not; a refused one carries its reason and asks nothing; an allowed one whose plan deletes asks for confirmation'>
+	<gtLRequirement: 'agent-workbench/rule-4 agent-workbench/client-7.2 every kind a state can allow is an action of the work session, Create is not, and each start of the agent also in the other run mode; a refused one carries its reason and asks nothing; an allowed one whose plan deletes asks for confirmation'>
 	| aWorkSession theActions anAction |
 	aWorkSession := GtLWorkbenchExamples new stoppedWorkSession.
 	theActions := aWorkSession menuItems.
 	self
-		assert: (theActions collect: [ :each | each kind key ]) asArray
+		assert: ((theActions select: [ :each | each runModeChoice isNil ])
+				collect: [ :each | each kind key ]) asArray
 		equals: ((aWorkSession workbench registry gatedKinds
 				select: [ :each | each hasMenuItem ]) collect: #key) asArray.
+	self
+		assert: ((theActions reject: [ :each | each runModeChoice isNil ])
+				collect: [ :each | each menuItemId ]) asArray
+		equals: #(#'work-session-action-startAndContinue-acp' #'work-session-action-newConversation-acp' #'work-session-action-continueConversation-acp').
 	self assert: (theActions noneSatisfy: [ :each | each kind key = #create ]).
 	anAction := theActions detect: [ :each | each kind key = #stopImage ].
 	self assert: anAction isAllowed not.
@@ -763,7 +767,8 @@ GtLWorkbenchActionsExamples >> refusedItemsSayInAFewWordsWhy [
 	aRunning := GtLWorkbenchExamples new createdWorkSession.
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
 	theReasons := Dictionary new.
-	aRunning menuItems , aStopped menuItems
+	(aRunning menuItems , aStopped menuItems
+		select: [ :each | each runModeChoice isNil ])
 		do: [ :each | 
 			each shortRefusalReason
 				ifNotNil: [ :aReason | theReasons at: each key , ' ' , each workSession status state key put: aReason ] ].
@@ -1076,7 +1081,8 @@ GtLWorkbenchActionsExamples >> workSessionMenuHasEveryKindAndTheExtraActions [
 				+ (theLifecycleActions
 						count: [ :each | each id beginsWith: 'work-session-action-' ])
 		equals: (aWorkSession workbench registry gatedKinds
-				select: [ :each | each hasMenuItem ]) size.
+				select: [ :each | each hasMenuItem ]) size
+				+ (aWorkSession menuItems count: [ :each | each runModeChoice notNil ]).
 	self
 		assert: (theActions
 				noneSatisfy: [ :each | 

@@ -4,14 +4,14 @@ I test the Codex agent kind with fakes and memory file systems: no real codex ru
 My examples cover:
 - its settings and sign-in types: the defaults, and the command lines of a Terminal launch and of a resume ({{gtMethod:GtLWorkbenchCodexExamples>>#codexCommandLines}})
 - the rest of its settings: what passes with the sign-in type that leaves the model to the Codex home, the notes and problems, the record's round trip and the built-in profiles
-- the files of its agent folder: AGENTS.md, the run's .codex/config.toml written with {{gtClass:GtLTomlWriter}} and naming secrets only by name, .codex/hooks.json only when chosen, edited files kept with a note, and a folder's own AGENTS.md, or one another writer wrote, kept with a note too ({{gtMethod:GtLWorkbenchCodexExamples>>#rulesAreNotWrittenIntoAnAgentsFileAnotherWriterWrote}}, {{gtMethod:GtLWorkbenchCodexExamples>>#codexAgentFolderHasItsInstructionsRulesConfigurationAndHooks}})
+- the files of its agent folder: AGENTS.md, the run's MCP servers in one -c mcp_servers={…} argument written with {{gtClass:GtLTomlWriter}} and naming secrets only by name ({{gtMethod:GtLWorkbenchCodexExamples>>#codexServersArgumentNamesSecretsOnlyByName}}), .codex/hooks.json only when chosen, edited files kept with a note, and a folder's own AGENTS.md, or one another writer wrote, kept with a note too ({{gtMethod:GtLWorkbenchCodexExamples>>#rulesAreNotWrittenIntoAnAgentsFileAnotherWriterWrote}}, {{gtMethod:GtLWorkbenchCodexExamples>>#codexAgentFolderHasItsInstructionsAndRules}})
 - the agent's own MCP servers: read with codex mcp list --json or from the configuration files ({{gtClass:GtLCodexConfigurationFile}}), turned off for the run, a collision with the work session's server refused, no secret kept ({{gtMethod:GtLWorkbenchCodexExamples>>#codexHomeServersAreTurnedOffInTerminal}})
 - the trust entry in the Codex home's config.toml ({{gtClass:GtLCodexTrustFile}}): added and removed exactly, a table the user had kept ({{gtMethod:GtLWorkbenchCodexExamples>>#trustAddsAndRemovesOnlyItsOwnTable}})
 - the edits of one agent, refused for a request of the other ({{gtMethod:GtLWorkbenchCodexExamples>>#editsOfOneAgentAreRefusedForTheOther}})
 
 The example below shows the agent folder of a Codex work session: the files written into it.
 
-{{gtExample:GtLWorkbenchCodexExamples>>#codexAgentFolderHasItsInstructionsRulesConfigurationAndHooks|codeExpanded=false|previewExpanded=true|previewShow=#gtChangesFor:|previewHeight=250}}
+{{gtExample:GtLWorkbenchCodexExamples>>#codexAgentFolderHasItsInstructionsAndRules|codeExpanded=false|previewExpanded=true|previewShow=#gtChangesFor:|previewHeight=250}}
 "
 Class {
 	#name : 'GtLWorkbenchCodexExamples',
@@ -20,6 +20,51 @@ Class {
 	#package : 'Gt4Llm-Workbench-Examples',
 	#tag : 'Agent'
 }
+
+{ #category : 'examples' }
+GtLWorkbenchCodexExamples >> aProjectConfigurationAnEarlierWorkbenchWroteGoesAtTheNextLaunch [
+	<gtExample>
+	<return: #GtLWorkSession>
+	<gtLRequirement: 'agent-workbench/request-12.1 the .codex/config.toml an earlier workbench wrote into a Codex agent folder, recorded as its own and unedited, goes at the next launch, whose servers are on the command line; one edited since stays and a server of the work session''s name in it is refused, saying that an earlier workbench wrote the file'>
+	| aWorkSession aFolder aFile anOperation |
+	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: '[]').
+	aFolder := aWorkSession agentFolder.
+	aFile := aFolder directory / '.codex' / 'config.toml'.
+	aFolder
+		updateManifest: [ aFolder
+				writeOwnedFile: '.codex/config.toml'
+				contents: '[mcp_servers.gtoolkit]' , String lf , 'url = "http://127.0.0.1:8123/"'
+						, String lf ].
+	self assert: aFile exists.
+	self assert: aWorkSession stopAgent isDone.
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'again').
+	self assert: anOperation isDone description: [ anOperation summary ].
+	self assert: aFile exists not.
+	self
+		assert: (aFolder records anySatisfy: [ :each | each ownsFile: '.codex/config.toml' ])
+				not.
+	self assert: aWorkSession stopAgent isDone.
+	aFolder
+		updateManifest: [ aFolder
+				writeOwnedFile: '.codex/config.toml'
+				contents: '[mcp_servers.gtoolkit]' , String lf , 'url = "http://127.0.0.1:8123/"'
+						, String lf ].
+	aFile
+		writeStreamDo: [ :aStream | 
+			aStream
+				setToEnd;
+				nextPutAll: '# mine' ].
+	anOperation := aWorkSession
+			launch: (GtLAgentLaunch newConversationWith: 'again').
+	self assert: anOperation isDone not.
+	self
+		assert: (anOperation summary asString
+				includesSubstring: 'which an earlier workbench wrote and which was edited since')
+		description: [ anOperation summary asString ].
+	self assert: aFile exists.
+	^ aWorkSession
+]
 
 { #category : 'fixtures' }
 GtLWorkbenchCodexExamples >> answeringRefreshes: aWorkSession [
@@ -51,11 +96,11 @@ GtLWorkbenchCodexExamples >> claudeSettingsPartInACodexRequestGetsANote [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchCodexExamples >> codexAgentFolderHasItsInstructionsRulesConfigurationAndHooks [
+GtLWorkbenchCodexExamples >> codexAgentFolderHasItsInstructionsAndRules [
 	<gtExample>
 	<return: #GtLAgentFolder>
-	<gtLRequirement: 'agent-workbench/request-12.1 a Codex work session in a Terminal gets AGENTS.md with the rules as its sections and the run''s .codex/config.toml with the GT image''s MCP server (the agent image writes the first at its start, the workbench image the second before the launch); no hooks file by default, no Claude file and no MCP file of the run'>
-	| aWorkSession aFolder aConfiguration |
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex work session in a Terminal gets AGENTS.md with the rules as its sections, written by the agent image at its start, and no .codex folder: the GT image''s MCP server is on the run''s command line; no hooks file by default, no Claude file and no MCP file of the run'>
+	| aWorkSession aFolder |
 	aWorkSession := self codexWorkSession.
 	aFolder := aWorkSession agentFolder directory.
 	self
@@ -68,14 +113,8 @@ GtLWorkbenchCodexExamples >> codexAgentFolderHasItsInstructionsRulesConfiguratio
 
 Answer in one sentence.
 ' withUnixLineEndings.
-	aConfiguration := (aFolder / '.codex' / 'config.toml') contents.
-	self
-		assert: (aConfiguration lines reject: [ :each | each beginsWith: '#' ])
-		equals: #('' '[mcp_servers.gtoolkit]' 'url = "http://127.0.0.1:8300/"').
-	self assert: (aFolder / '.codex' / 'hooks.json') exists not.
-	self
-		assert: aWorkSession agentFolder ownedFiles keys asSet
-		equals: #('.codex/config.toml') asSet.
+	self assert: (aFolder / '.codex') exists not.
+	self assert: aWorkSession agentFolder ownedFiles isEmpty.
 	self
 		assert: aWorkSession configurationRecord ownedFiles keys asSet
 		equals: #('AGENTS.md') asSet.
@@ -94,7 +133,7 @@ Answer in one sentence.
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexCommandLines [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 Codex in a Terminal starts as codex -C <agent folder> with its settings flags and the prompt read from the run''s prompt file after --, and continues a conversation with codex resume <id> -C <agent folder>, so a conversation continued in a new folder works there; --dangerously-bypass-hook-trust only when the work session''s Codex settings record it; the Codex settings become -m, -a, -s, -c model_reasoning_effort and --search; the sign-in type that leaves the model to the Codex home passes no model and no effort'>
+	<gtLRequirement: 'agent-workbench/request-12.1 Codex in a Terminal starts as codex -C <agent folder> with the run''s MCP servers in one -c mcp_servers override, its settings flags and the prompt read from the run''s prompt file after --, and continues a conversation with codex resume <id> -C <agent folder>, so a conversation continued in a new folder works there; --dangerously-bypass-hook-trust only when the work session''s Codex settings record it; the Codex settings become -m, -a, -s, -c model_reasoning_effort and --search; the sign-in type that leaves the model to the Codex home passes no model and no effort'>
 	| aWorkSession aKind aRun aConversation aPrompt aShell aLine aFolder |
 	aWorkSession := self codexWorkSession.
 	aKind := aWorkSession spec agentKind.
@@ -110,7 +149,8 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				in: aWorkSession
 				continuing: false)
 		equals: '''codex'' -C ''' , aFolder fullName
-				, ''' -a on-request -s workspace-write -- "$(cat ''' , aPrompt , ''')"'.
+				, ''' -c ''mcp_servers={gtoolkit={url="http://127.0.0.1:8300/"}}'' -a on-request -s workspace-write -- "$(cat '''
+				, aPrompt , ''')"'.
 	aKind settings
 		model: 'gpt-5.5';
 		reasoningEffort: 'high';
@@ -125,7 +165,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				in: aWorkSession
 				continuing: false)
 		equals: '''codex'' -C ''' , aFolder fullName
-				, ''' -m gpt-5.5 -a never -s danger-full-access -c ''model_reasoning_effort="high"'' --search --dangerously-bypass-hook-trust -- "$(cat '''
+				, ''' -c ''mcp_servers={gtoolkit={url="http://127.0.0.1:8300/", default_tools_approval_mode="approve"}}'' -m gpt-5.5 -a never -s danger-full-access -c ''model_reasoning_effort="high"'' --search --dangerously-bypass-hook-trust -- "$(cat '''
 				, aPrompt , ''')"'.
 	aKind settings bypassesHookTrust: false.
 	aLine := aKind
@@ -134,7 +174,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 			folder: aFolder
 			prompt: nil
 			shell: aShell
-			turningOff: nil.
+			mcpServers: nil.
 	self
 		assert: aLine
 		equals: '''codex'' resume ''019a-77'' -C ''' , aFolder fullName
@@ -146,7 +186,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				folder: aFolder
 				prompt: nil
 				shell: aShell
-				turningOff: nil)
+				mcpServers: nil)
 		equals: '''codex'' -C ''' , aFolder fullName
 				, ''' -m gpt-5.5 -a never -s danger-full-access -c ''model_reasoning_effort="high"'' --search'.
 	aKind setup: (GtLCodexHomeConfigSetup new codexHome: aKind setup codexHome).
@@ -157,7 +197,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 				folder: aFolder
 				prompt: nil
 				shell: aShell
-				turningOff: nil)
+				mcpServers: nil)
 		equals: '''codex'' -C ''' , aFolder fullName
 				, ''' -a never -s danger-full-access --search'.
 	^ aLine
@@ -166,7 +206,7 @@ GtLWorkbenchCodexExamples >> codexCommandLines [
 { #category : 'codex mcp servers' }
 GtLWorkbenchCodexExamples >> codexDeliveryThatKeepsItsOwnServers [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 the Codex delivery "The run''s and the Codex configuration''s servers" keeps Codex''s own servers: the plan still reads them, for the collision check and the MCP servers view, but the command line turns none off'>
+	<gtLRequirement: 'agent-workbench/request-9.3 the Codex delivery "The run''s and the Codex configuration''s servers" keeps Codex''s own servers: the plan still reads them, for the collision check and the MCP servers view, but the command line turns none off: its mcp_servers override holds only the run''s servers'>
 	| aRequest aWorkSession aLine |
 	aRequest := self codexRequestListing: self codexListing.
 	aRequest useMcpDeliveryChoice: #codexConfig.
@@ -180,14 +220,17 @@ GtLWorkbenchCodexExamples >> codexDeliveryThatKeepsItsOwnServers [
 			conversation: aWorkSession agent currentConversation
 			in: aWorkSession
 			continuing: false.
-	self assert: (aLine includesSubstring: 'mcp_servers') not.
+	self
+		assert: (aLine
+				includesSubstring: '-c ''mcp_servers={gtoolkit={url="http://127.0.0.1:8300/"}}''').
+	self assert: (aLine includesSubstring: 'enabled=false') not.
 	^ aWorkSession
 ]
 
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexFilesFollowTheRunModeAtRefresh [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 only a Terminal launch trusts a Codex agent folder, so the workbench writes .codex/config.toml and .codex/hooks.json only for Terminal: the workbench image the first before a Terminal launch, the agent image the second; a work session whose run mode becomes ACP loses the hooks at Refresh configuration, and back in a Terminal the hooks are written again at Refresh and the configuration at the next launch'>
+	<gtLRequirement: 'agent-workbench/request-12.1 only a Terminal launch trusts a Codex agent folder, so the agent image writes .codex/hooks.json only for Terminal, and the workbench writes no .codex/config.toml in either run mode; a work session whose run mode becomes ACP loses the hooks at Refresh configuration, and back in a Terminal they are written again at Refresh'>
 	| aWorkSession aFolder aRefresh |
 	aWorkSession := self
 			answeringRefreshes: (self
@@ -195,7 +238,7 @@ GtLWorkbenchCodexExamples >> codexFilesFollowTheRunModeAtRefresh [
 	aFolder := aWorkSession agentFolder directory / '.codex'.
 	self
 		assert: (aFolder children collect: [ :each | each basename ]) asSet
-		equals: #('config.toml' 'hooks.json') asSet.
+		equals: #('hooks.json') asSet.
 	aWorkSession spec agent runMode: GtLAcpRunMode new.
 	self
 		assert: (aWorkSession spec agentKind
@@ -209,11 +252,7 @@ GtLWorkbenchCodexExamples >> codexFilesFollowTheRunModeAtRefresh [
 	aRefresh := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
 	aRefresh confirm: aRefresh plan.
 	self assert: (aFolder / 'hooks.json') exists.
-	self
-		assert: (aWorkSession spec agentKind
-				prepareAgentFolderFor: aWorkSession agent currentRun
-				in: aWorkSession)
-		equals: 'wrote .codex/config.toml'.
+	self assert: (aFolder / 'config.toml') exists not.
 	^ aWorkSession
 ]
 
@@ -222,13 +261,13 @@ GtLWorkbenchCodexExamples >> codexFolderServersCountBeforeTheFirstLaunchTrustsTh
 	"In a terminal the listing runs before Trust agent folder: on the first launch Codex does not list the servers of the folder's .codex/config.toml the user wrote, so they are added from the file, to be turned off and checked for a clash like the listed ones."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 a .codex/config.toml of the agent folder that the user edited is the user''s: its servers are turned off like the Codex home''s, and one named like this work session''s server is a collision whose remedy names that file; the workbench''s own unedited file holds the previous run''s servers, which are neither'>
+	<gtLRequirement: 'agent-workbench/request-9.3 a .codex/config.toml of the agent folder that the user edited is the user''s: its servers are turned off like the Codex home''s, and one named like this work session''s server is a collision whose remedy names that file: the workbench writes no such file'>
 	| aWorkSession aKind aFile theServers |
 	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: '[]').
 	aKind := aWorkSession spec agentKind.
 	self assert: aWorkSession runMode trustsTheAgentFolder.
 	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
-	aFile
+	aFile ensureCreateFile
 		writeStreamDo: [ :aStream | 
 			aStream
 				nextPutAll: '[mcp_servers.proj]';
@@ -245,7 +284,7 @@ GtLWorkbenchCodexExamples >> codexFolderServersCountBeforeTheFirstLaunchTrustsTh
 { #category : 'codex mcp servers' }
 GtLWorkbenchCodexExamples >> codexHomeServersAreTurnedOffInTerminal [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-12.1 before a Codex launch the plan reads the agent''s own MCP servers (codex mcp list --json) and the run records them with their sources; in a terminal the command line and the resume line turn off each enabled one that is not the run''s with one -c mcp_servers override, so the agent gets only the run''s servers'>
+	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-12.1 before a Codex launch the plan reads the agent''s own MCP servers (codex mcp list --json) and the run records them with their sources; in a terminal the command line and the resume line turn off each enabled one that is not the run''s in the one -c mcp_servers override that also holds the run''s servers, so the agent gets only the run''s servers'>
 	| aRequest aWorkSession aRun theLabels aLine theServers |
 	aRequest := self codexRequestListing: self codexListing.
 	aWorkSession := self createdWorkSessionOf: aRequest.
@@ -397,7 +436,7 @@ GtLWorkbenchCodexExamples >> codexListingThatTimesOutFallsBackToTheConfigFiles [
 				conversation: aWorkSession agent currentConversation
 				in: aWorkSession
 				continuing: false)
-				includesSubstring: '-c ''mcp_servers={docs={enabled=false, url="http://127.0.0.1:9/"}}''').
+				includesSubstring: '-c ''mcp_servers={docs={enabled=false, url="http://127.0.0.1:9/"}, gtoolkit={url="http://127.0.0.1:8300/"}}''').
 	^ aWorkSession
 ]
 
@@ -469,19 +508,21 @@ GtLWorkbenchCodexExamples >> codexMcpEntriesAreExactOrRefusedWithTheReason [
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexMcpServersAreApprovedWhenTheRunActsWithoutAsking [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run that acts without asking (approvals never) gets default_tools_approval_mode = "approve" on each MCP server the workbench writes into .codex/config.toml, since Codex asks for MCP tools even then and refuses them; with on-request Codex''s own default stays'>
-	| aWorkSession aKind aFile |
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex run that acts without asking (approvals never) gets default_tools_approval_mode="approve" on each MCP server of its -c mcp_servers override, since Codex asked for MCP tools even then and refused them; with on-request Codex''s own default stays'>
+	| aWorkSession aKind anArgument |
 	aWorkSession := self codexWorkSession.
 	aKind := aWorkSession spec agentKind.
-	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
 	self
-		assert: (aFile contents includesSubstring: 'default_tools_approval_mode') not.
+		assert: (aKind mcpServersArgumentFor: aWorkSession agent currentRun in: aWorkSession)
+		equals: 'mcp_servers={gtoolkit={url="http://127.0.0.1:8300/"}}'.
 	aKind settings approvalPolicy: 'never'.
-	aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession.
+	anArgument := aKind
+			mcpServersArgumentFor: aWorkSession agent currentRun
+			in: aWorkSession.
 	self
-		assert: (aFile contents lines reject: [ :each | each beginsWith: '#' ])
-		equals: #('' '[mcp_servers.gtoolkit]' 'url = "http://127.0.0.1:8300/"' 'default_tools_approval_mode = "approve"').
-	^ aFile
+		assert: anArgument
+		equals: 'mcp_servers={gtoolkit={url="http://127.0.0.1:8300/", default_tools_approval_mode="approve"}}'.
+	^ anArgument
 ]
 
 { #category : 'examples' }
@@ -537,10 +578,10 @@ GtLWorkbenchCodexExamples >> codexNotesAndProblems [
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexProfilesCreateASpec [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the built-in profiles GT local build + Codex in Terminal and GT release + Codex in Terminal give a Codex spec in a Terminal with the first sign-in type the workbench offers; their templates store none'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the built-in profiles GT local build + Codex and GT release + Codex give a Codex spec in a Terminal with the first sign-in type the workbench offers; their templates store none'>
 	| aWorkbench theSpecs |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	theSpecs := #(#localBuildWithCodexInTerminal #releaseWithCodexInTerminal)
+	theSpecs := #(#localBuildWithCodex #releaseWithCodex)
 			collect: [ :aSelector | 
 				| aProfile aSpec |
 				aProfile := GtLWorkbenchProfile perform: aSelector.
@@ -689,6 +730,40 @@ GtLWorkbenchCodexExamples >> codexServerOfTheSessionsNameIsRefused [
 ]
 
 { #category : 'examples' }
+GtLWorkbenchCodexExamples >> codexServersArgumentNamesSecretsOnlyByName [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the run''s MCP servers go to Codex as one TOML inline table, the value of -c mcp_servers: url for HTTP, command and args for stdio; the environment of a stdio server and a header that is one ${NAME} go by name only, so no value of the agent environment is on the command line'>
+	| aText |
+	aText := 'mcp_servers='
+			, (GtLTomlWriter
+					inline: (OrderedDictionary new
+							at: 'gt_8390'
+								put: ((GtLAgentImageMcpServer
+										service: (GtLServiceSpec mcp
+												port: 8390;
+												yourself)) codexEntryIn: nil);
+							at: 'github'
+								put: ((GtLHttpMcpServer new
+										name: 'github';
+										url: 'https://example.com/mcp';
+										header: 'X-Token' value: '${GITHUB_TOKEN}';
+										header: 'X-Team' value: 'gt "core"';
+										yourself) codexEntryIn: nil);
+							at: 'files tool'
+								put: ((GtLStdioMcpServer new
+										name: 'files tool';
+										command: 'npx';
+										arguments: #('-y' 'files-mcp');
+										environmentAt: 'FILES_KEY' put: '${FILES_KEY}';
+										yourself) codexEntryIn: nil);
+							yourself)).
+	self
+		assert: aText
+		equals: 'mcp_servers={gt_8390={url="http://127.0.0.1:8390/"}, github={url="https://example.com/mcp", http_headers={X-Team="gt \"core\""}, env_http_headers={X-Token="GITHUB_TOKEN"}}, "files tool"={command="npx", args=["-y", "files-mcp"], env_vars=["FILES_KEY"]}}'.
+	^ aText
+]
+
+{ #category : 'examples' }
 GtLWorkbenchCodexExamples >> codexSummaryLeavesOutWhatTheCodexHomeGives [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 the summary of a Codex agent kind (as profiles show it) names what its sign-in type passes: with the type that leaves the model to the Codex home it says so and names no model and no effort'>
@@ -746,17 +821,12 @@ GtLWorkbenchCodexExamples >> codexTurnOffEntryIsValidForAMissingName [
 { #category : 'codex mcp servers' }
 GtLWorkbenchCodexExamples >> codexUserProjectServerIsTurnedOffAndItsCollisionRefused [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 a .codex/config.toml of the agent folder that the user edited is the user''s: its servers are turned off like the Codex home''s, and one named like this work session''s server is a collision whose remedy names that file; the workbench''s own unedited file holds the previous run''s servers, which are neither'>
+	<gtLRequirement: 'agent-workbench/request-9.3 a .codex/config.toml of the agent folder that the user edited is the user''s: its servers are turned off like the Codex home''s, and one named like this work session''s server is a collision whose remedy names that file: the workbench writes no such file'>
 	| aWorkSession aKind aFile theServers |
 	aWorkSession := self createdWorkSessionOf: (self codexRequestListing: '[]').
 	aKind := aWorkSession spec agentKind.
-	aWorkSession system host processes
-		answer: '[{"name":"gtoolkit","enabled":true,"transport":{"type":"streamable_http","url":"http://127.0.0.1:8123/"}}]'
-		toShortCommandsIncluding: 'mcp list --json'.
-	theServers := aKind ownMcpServersFor: nil in: aWorkSession.
-	self assert: theServers servers isEmpty.
 	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
-	aFile
+	aFile ensureCreateFile
 		writeStreamDo: [ :aStream | 
 			aStream
 				nextPutAll: '[mcp_servers.gtoolkit]';
@@ -854,33 +924,6 @@ GtLWorkbenchCodexExamples >> editedCodexHooksFileIsNoted [
 ]
 
 { #category : 'examples' }
-GtLWorkbenchCodexExamples >> editedProjectConfigurationIsKeptWithANote [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 codex/config.toml and .codex/hooks.json are files the workbench owns: written again while they are as it wrote them, kept as they are with a note once the user edited them'>
-	| aWorkSession aKind aFolder aFile anEdited |
-	aWorkSession := self codexWorkSession.
-	aKind := aWorkSession spec agentKind.
-	aFolder := aWorkSession agentFolder.
-	aFile := aFolder directory / '.codex' / 'config.toml'.
-	self
-		assert: (aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession)
-		equals: 'wrote .codex/config.toml'.
-	self
-		assert: ((aKind notesIn: aWorkSession workbench folder: aFolder)
-				noneSatisfy: [ :each | each includesSubstring: 'was edited' ]).
-	anEdited := aFile contents , 'model = "mine"' , String lf.
-	aFile ensureDelete writeStreamDo: [ :aStream | aStream nextPutAll: anEdited ].
-	self
-		assert: (aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession)
-		equals: 'kept .codex/config.toml: edited since the workbench wrote it'.
-	self assert: aFile contents equals: anEdited.
-	self
-		assert: ((aKind notesIn: aWorkSession workbench folder: aFolder)
-				includes: 'the agent folder''s .codex/config.toml was edited since the workbench wrote it: it is kept as it is, and the workbench no longer writes it').
-	^ aFile
-]
-
-{ #category : 'examples' }
 GtLWorkbenchCodexExamples >> editsOfOneAgentAreRefusedForTheOther [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 the Codex edits (codexModel: … codexWebSearch:) change only a Codex request and the Claude edits only a Claude Code request: each is refused with the reason for the other agent, and so is an unknown value; a client lists the Codex choices with offeredChoicesOf: (#codexSetup, #codexReasoningEffort, #codexApprovalPolicy, #codexSandbox, #mcpDelivery), as the form does'>
@@ -941,7 +984,7 @@ GtLWorkbenchCodexExamples >> editsOfOneAgentAreRefusedForTheOther [
 { #category : 'examples' }
 GtLWorkbenchCodexExamples >> headersHelperIsRefusedForCodexInTerminal [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 Codex reads its MCP servers from .codex/config.toml, which cannot carry a headers helper: a Codex request in Terminal with such a server is refused with the reason, and the server''s Configuration view says so in its Codex part'>
+	<gtLRequirement: 'agent-workbench/request-12.1 a Codex Terminal run gets its MCP servers in a -c mcp_servers override, which cannot carry a headers helper: a Codex request in Terminal with such a server is refused with the reason, and the server''s Configuration view says so in its Codex part'>
 	| aRequest aServer |
 	aRequest := self codexRequest.
 	aServer := GtLHttpMcpServer new
@@ -952,10 +995,10 @@ GtLWorkbenchCodexExamples >> headersHelperIsRefusedForCodexInTerminal [
 	self assert: (aRequest addMcpServerConfiguration: aServer) lastRefusal isNil.
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
-		equals: #('the headers helper of the MCP server entra needs Claude Code in Terminal: Codex''s .codex/config.toml cannot carry it').
+		equals: #('the headers helper of the MCP server entra needs Claude Code in Terminal: Codex''s mcp_servers override (-c) cannot carry it').
 	self
 		assert: (aServer configurationText
-				includesSubstring: 'Codex in Terminal (.codex/config.toml):' , String cr
+				includesSubstring: 'Codex in Terminal (-c mcp_servers={…}):' , String cr
 						, 'the headers helper of the MCP server entra needs Claude Code in Terminal').
 	^ aRequest
 ]
@@ -1037,7 +1080,7 @@ GtLWorkbenchCodexExamples >> hooksFileNoLongerChosenIsRemovedAtRefresh [
 		assert: (aPlan steps second message includesSubstring: '.codex/hooks.json').
 	self assert: aHooks exists not.
 	self
-		assert: (aWorkSession agentFolder directory / '.codex' / 'config.toml') exists.
+		assert: (aWorkSession agentFolder directory / '.codex' / 'config.toml') exists not.
 	^ aWorkSession
 ]
 
@@ -1102,7 +1145,7 @@ GtLWorkbenchCodexExamples >> profileWithTheModelFromTheCodexHomeSaysSoOnce [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/request-12.1 a profile whose Codex sign-in type leaves the model to the Codex home says so once in its description, then the settings Codex gets'>
 	| aProfile aText |
-	aProfile := GtLWorkbenchProfile localBuildWithCodexInTerminal.
+	aProfile := GtLWorkbenchProfile localBuildWithCodex.
 	aProfile template agentKind setup: GtLCodexHomeConfigSetup new.
 	aText := aProfile descriptionText.
 	self
@@ -1112,85 +1155,6 @@ GtLWorkbenchCodexExamples >> profileWithTheModelFromTheCodexHomeSaysSoOnce [
 		assert: (aText asLowercase allRangesOfSubstring: 'model from the codex home') size
 		equals: 1.
 	^ aProfile
-]
-
-{ #category : 'examples' }
-GtLWorkbenchCodexExamples >> projectConfigurationNamesSecretsOnlyByName [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the run''s .codex/config.toml is TOML with one table per MCP server: url for HTTP, command and args for stdio; the environment of a stdio server and a header that is one ${NAME} go by name only, so no value of the agent environment is written into the file'>
-	| aKind aText |
-	aKind := GtLCodexAgentKind new.
-	aKind settings
-		reasoningEffort: 'low';
-		webSearch: true.
-	aKind setup: GtLPlainCodexSetup new.
-	aText := GtLTomlWriter
-			toml: ((aKind settings projectConfigurationEntriesFor: aKind setup)
-					at: 'mcp_servers'
-						put: (OrderedDictionary new
-								at: 'gt_8390'
-									put: ((GtLAgentImageMcpServer
-											service: (GtLServiceSpec mcp
-													port: 8390;
-													yourself)) codexEntryIn: nil);
-								at: 'github'
-									put: ((GtLHttpMcpServer new
-											name: 'github';
-											url: 'https://example.com/mcp';
-											header: 'X-Token' value: '${GITHUB_TOKEN}';
-											header: 'X-Team' value: 'gt "core"';
-											yourself) codexEntryIn: nil);
-								at: 'files tool'
-									put: ((GtLStdioMcpServer new
-											name: 'files tool';
-											command: 'npx';
-											arguments: #('-y' 'files-mcp');
-											environmentAt: 'FILES_KEY' put: '${FILES_KEY}';
-											yourself) codexEntryIn: nil);
-								yourself);
-					yourself).
-	self
-		assert: aText
-		equals: 'model_reasoning_effort = "low"
-web_search = "live"
-
-[mcp_servers.gt_8390]
-url = "http://127.0.0.1:8390/"
-
-[mcp_servers.github]
-url = "https://example.com/mcp"
-
-[mcp_servers.github.http_headers]
-X-Team = "gt \"core\""
-
-[mcp_servers.github.env_http_headers]
-X-Token = "GITHUB_TOKEN"
-
-[mcp_servers."files tool"]
-command = "npx"
-args = ["-y", "files-mcp"]
-env_vars = ["FILES_KEY"]
-' withUnixLineEndings.
-	^ aText
-]
-
-{ #category : 'examples' }
-GtLWorkbenchCodexExamples >> refreshKeepsTheRunsCodexConfiguration [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 Refresh configuration keeps the run''s .codex/config.toml, which the kind writes before each launch and not at Create: the agent image has nothing to write again, and the MCP servers stay in the folder for Codex started there by hand'>
-	| aWorkSession aFile anAction aPlan |
-	aWorkSession := self answeringRefreshes: self codexWorkSession.
-	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
-	self assert: aFile exists.
-	anAction := GtLWorkbenchExamples new refreshActionOf: aWorkSession.
-	aPlan := anAction plan.
-	anAction confirm: aPlan.
-	self assert: aPlan isDone description: [ aPlan summary ].
-	self
-		assert: aPlan steps second message
-		equals: 'the agent image''s files and keys are as its writer wants them'.
-	self assert: aFile exists.
-	^ aWorkSession
 ]
 
 { #category : 'examples' }
@@ -1292,7 +1256,7 @@ trust_level = "trusted"' withUnixLineEndings.
 trust_level = "trusted"
 ') withUnixLineEndings.
 	self assert: aFolder trustAddedByWorkbench.
-	aRecord := aFolder manifest at: GtLCodexAgentKind trustManifestKey.
+	aRecord := aFolder trustAddedIn: aConfig.
 	self assert: (aRecord at: 'file') equals: aConfig fullName.
 	self
 		assert: (aKind untrust: aFolder directory in: aWorkSession)
@@ -1300,8 +1264,8 @@ trust_level = "trusted"
 	self assert: aConfig contents equals: anOriginal.
 	self
 		assert: (aKind untrust: aFolder directory in: aWorkSession)
-		equals: 'kept: the trust entry the workbench added is not in ' , aConfig fullName
-				, ' as it was added'.
+		equals: 'kept: the workbench did not add the trust entry in ' , aConfig fullName.
+	self assert: aFolder trustAddedByWorkbench not.
 	self assert: aConfig contents equals: anOriginal.
 	^ aConfig
 ]
@@ -1348,7 +1312,9 @@ trust_level = "trusted"
 
 { #category : 'support' }
 GtLWorkbenchCodexExamples >> turnOffOfDocsAndFiles [
-	^ '-c ''mcp_servers={docs={enabled=false, url="http://127.0.0.1:9/"}, files={enabled=false, command="false"}}'''
+	"The -c override of a run whose Codex configuration has the enabled servers docs and files: both turned off, beside the run's own server."
+
+	^ '-c ''mcp_servers={docs={enabled=false, url="http://127.0.0.1:9/"}, files={enabled=false, command="false"}, gtoolkit={url="http://127.0.0.1:8300/"}}'''
 ]
 
 { #category : 'examples' }
@@ -1374,4 +1340,28 @@ trust_level = "untrusted"
 				, ' has a table of the folder with trust_level untrusted, which the workbench keeps; Codex ignores the folder''s .codex/config.toml and .codex/hooks.json'.
 	self assert: aConfig contents equals: anOriginal.
 	^ aTrustFile
+]
+
+{ #category : 'examples' }
+GtLWorkbenchCodexExamples >> usersCodexConfigurationIsLeftAsItIs [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-12.1 the workbench writes no .codex/config.toml: a file the user keeps in the agent folder stays as it is through a Prepare launch, and no note calls it edited'>
+	| aWorkSession aKind aFolder aFile anEdited |
+	aWorkSession := self codexWorkSession.
+	aKind := aWorkSession spec agentKind.
+	aFolder := aWorkSession agentFolder.
+	aFile := aFolder directory / '.codex' / 'config.toml'.
+	self assert: aFile exists not.
+	anEdited := 'model = "mine"' , String lf.
+	aFile ensureCreateFile
+		writeStreamDo: [ :aStream | aStream nextPutAll: anEdited ].
+	self
+		assert: (aKind prepareAgentFolderFor: aWorkSession agent currentRun in: aWorkSession)
+		equals: ''.
+	self assert: aFile contents equals: anEdited.
+	self assert: (aFolder configuration ownsFile: '.codex/config.toml') not.
+	self
+		assert: ((aKind notesIn: aWorkSession workbench folder: aFolder)
+				noneSatisfy: [ :each | each includesSubstring: 'was edited' ]).
+	^ aFile
 ]

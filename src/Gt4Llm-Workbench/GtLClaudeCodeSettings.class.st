@@ -1,7 +1,7 @@
 "
 I am the choices Claude Code starts with in a work session (model, effort, permission mode, language): the work session's own, passed at each launch, not a settings file of the agent folder.
 
-They are the model, the context size (the model's default, 1M or 200K), the effort, ultracode, the permission mode ({{gtClass:GtLClaudePermissionMode}}, auto by default) and the language it answers in (English by default).
+They are the model, the context size (the model's default, 1M or 200K), the effort, ultracode, the permission mode ({{gtClass:GtLClaudePermissionMode}}, auto by default) and the language it answers in (English by default), and where it keeps its memory ({{gtClass:GtLClaudeMemory}}): Claude's default, a shared memory folder or off, passed as autoMemoryDirectory or autoMemoryEnabled in the same --settings, and through ACP in the settings of the Claude Code options ({{gtMethod:GtLClaudeCodeAgentKind>>#claudeCodeSettingsThroughAcp}}); a request without a chosen memory takes the setting Claude Code memory of new work sessions ({{gtMethod:GtLClaudeCodeSettings>>#takeMemoryOfNewWorkSessionsFrom:}}).
 
 I turn them into what each launch path needs: flags and a --settings JSON for a Terminal launch ({{gtMethod:GtLClaudeCodeSettings>>#commandLineArgumentsFor:}}), request entries for ACP ({{gtMethod:GtLClaudeCodeSettings>>#acpRequestEntriesFor:}}), and environment entries (200K needs two variables). A setting at its default is not passed, except the permission mode and the language, which always are. My Settings view shows each setting, how it reaches Claude Code in each launch path, and whether it changes live through ACP.
 
@@ -16,7 +16,8 @@ Class {
 		'ultracode',
 		'permissionMode',
 		'language',
-		'fromAgentFolder'
+		'fromAgentFolder',
+		'memory'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -171,7 +172,7 @@ GtLClaudeCodeSettings >> contextWindowFor: aModelChoiceOrNil [
 
 { #category : 'copying' }
 GtLClaudeCodeSettings >> copyWithOption: anId value: aValue [
-	"A change shaped like an ACP configuration option (the header's form): its id and value; the from-the-agent-folder choice of the mode or the language leaves it to the folder."
+	"A change shaped like an ACP configuration option (the header's form): its id and value; the from-the-agent-folder choice of the mode or the language leaves it to the folder; the memory's value is GtLClaudeMemory>>#optionValue."
 
 	| aCopy |
 	aCopy := self copy.
@@ -199,6 +200,8 @@ GtLClaudeCodeSettings >> copyWithOption: anId value: aValue [
 				choose: 'language'
 				value: aValue
 				then: [ aCopy language: aValue ] ].
+	anId = 'memory'
+		ifTrue: [ aCopy memory: (GtLClaudeMemory fromOptionValue: aValue) ].
 	^ aCopy
 ]
 
@@ -272,6 +275,53 @@ GtLClaudeCodeSettings >> livePairsIn: anAcpSessionProperties [
 	^ anAcpSessionProperties claudeLivePairsFrom: self
 ]
 
+{ #category : 'accessing' }
+GtLClaudeCodeSettings >> memory [
+	"The memory the run uses (GtLClaudeMemory): Claude's default unless one was chosen."
+
+	^ memory ifNil: [ GtLClaudeMemory agentFolder ]
+]
+
+{ #category : 'accessing' }
+GtLClaudeCodeSettings >> memory: aClaudeMemory [
+	memory := aClaudeMemory
+]
+
+{ #category : 'properties' }
+GtLClaudeCodeSettings >> memoryOptionIn: anAgentSessionProperties [
+	"The Memory option of the header: Claude's default, off, and the workbench's memory folders (GtLWorkbench>>#memoryFolders); a new one is named in the New session form or by a script."
+
+	| aWorkbench |
+	aWorkbench := anAgentSessionProperties workSession workbench.
+	^ anAgentSessionProperties
+		select: 'memory'
+		name: 'Memory'
+		value: self memory optionValue
+		choices: (({GtLClaudeMemory agentFolder.
+				GtLClaudeMemory off}
+				, (aWorkbench memoryFolders
+						collect: [ :each | GtLClaudeMemory folder: each directory fullName ])
+				, {self memory}
+				inject: OrderedCollection new
+				into: [ :theChoices :each | 
+					(theChoices includes: each) ifFalse: [ theChoices add: each ].
+					theChoices ])
+				collect: [ :each | each optionValue -> (each labelIn: aWorkbench layout) ])
+				asArray
+]
+
+{ #category : 'printing' }
+GtLClaudeCodeSettings >> memorySummaryPartsIn: aLayoutOrNil [
+	"Nothing for Claude's default; a memory folder of the root by its name, another by its path (GtLClaudeMemory>>#textIn:), also without a layout."
+
+	self memory isClaudesDefault ifTrue: [ ^ #() ].
+	self memory isOff ifTrue: [ ^ #('memory off') ].
+	^ {'memory '
+			, (aLayoutOrNil
+					ifNil: [ self memory path ]
+					ifNotNil: [ :aLayout | self memory textIn: aLayout ])}
+]
+
 { #category : 'converting' }
 GtLClaudeCodeSettings >> modelArgumentFor: aSetup [
 	"The 1M window is asked for with the [1m] suffix, on the setup's default model when none is chosen; 200K takes the suffix away, since the environment entries then enforce it."
@@ -329,12 +379,21 @@ GtLClaudeCodeSettings >> problemsFor: aContext [
 		includes: self contextSize)
 		ifFalse: [ theProblems
 				add: 'the context size ' , self contextSize printString , ' is unknown' ].
+	(self memory isShared
+		and: [ self memory path isEmptyOrNil or: [ (self memory path beginsWith: '/') not ] ])
+		ifTrue: [ theProblems
+				add: 'the shared memory folder ' , self memory path printString
+						, ' is not an absolute path: name a memory folder or give an absolute path' ]
+		ifFalse: [ (self memory isShared and: [ aContext respondsTo: #workbench ])
+				ifTrue: [ (GtLClaudeMemory
+						problemOfFolder: (self memory directoryIn: aContext workbench))
+						ifNotNil: [ :aProblem | theProblems add: aProblem ] ] ].
 	^ theProblems asArray
 ]
 
 { #category : 'converting' }
 GtLClaudeCodeSettings >> readSpecParameters: aDictionary [
-	"Missing keys take the defaults: auto, English and the model's own window. The settings left to the agent folder are listed in fromAgentFolder, and their own keys are absent."
+	"Missing keys take the defaults: auto, English, the model's own window and Claude's default memory. The settings left to the agent folder are listed in fromAgentFolder, and their own keys are absent."
 
 	model := aDictionary at: 'model' ifAbsent: [ nil ].
 	contextSize := (aDictionary at: 'contextSize' ifAbsent: [ nil ])
@@ -344,6 +403,8 @@ GtLClaudeCodeSettings >> readSpecParameters: aDictionary [
 	permissionMode := (aDictionary at: 'permissionMode' ifAbsent: [ nil ])
 			ifNotNil: [ :aKey | GtLClaudePermissionMode fromKey: aKey ].
 	language := aDictionary at: 'language' ifAbsent: [ nil ].
+	memory := (aDictionary at: 'memory' ifAbsent: [ nil ])
+			ifNotNil: [ :aRecord | GtLClaudeMemory fromSpecDictionary: aRecord ].
 	fromAgentFolder := (aDictionary at: 'fromAgentFolder' ifAbsent: [ nil ])
 			ifNotNil: [ :theIds | theIds asArray ]
 ]
@@ -404,15 +465,17 @@ GtLClaudeCodeSettings >> sessionOptionsIn: anAgentSessionProperties [
 			name: 'Language'
 			value: (self choiceOf: 'language' value: [ self language ])
 			choices: (self class languageChoices collect: [ :each | each -> each ])
-					, {aFolderChoice}}
+					, {aFolderChoice}.
+		self memoryOptionIn: anAgentSessionProperties}
 ]
 
 { #category : 'properties' }
 GtLClaudeCodeSettings >> sessionPairsIn: anAgentSessionProperties next: aNextSettingsOrNil [
-	"Model, effort, mode and language, with the next run's value where aNextSettingsOrNil differs, then the setup."
+	"Model, then the memory unless it is Claude's default in both, so that the collapsed header, which cuts its end first, keeps it; then effort, mode and language, with the next run's value where aNextSettingsOrNil differs, then the setup."
 
-	| aSetup aPair |
+	| aSetup aPair aLayout |
 	aSetup := anAgentSessionProperties setup.
+	aLayout := anAgentSessionProperties workSession workbench layout.
 	aPair := [ :aKey :aLabel :aBlock | 
 		anAgentSessionProperties
 			pairOf: aKey
@@ -423,24 +486,31 @@ GtLClaudeCodeSettings >> sessionPairsIn: anAgentSessionProperties next: aNextSet
 	^ {aPair
 			value: #model
 			value: 'Model'
-			value: [ :each | (each modelArgumentFor: aSetup) ifNil: [ 'default' ] ].
-		aPair
-			value: #effort
-			value: 'Effort'
-			value: [ :each | each effort ifNil: [ 'default' ] ].
-		aPair
-			value: #mode
-			value: 'Permission mode'
-			value: [ :each | 
-				(each passed: 'permissionMode' value: [ each permissionMode shortLabel ])
-					ifNil: [ anAgentSessionProperties fromAgentFolderTextOf: 'permissionMode' ] ].
-		aPair
-			value: #language
-			value: 'Language'
-			value: [ :each | 
-				(each passed: 'language' value: [ each language ])
-					ifNil: [ anAgentSessionProperties fromAgentFolderTextOf: 'language' ] ].
-		anAgentSessionProperties setupProperty}
+			value: [ :each | (each modelArgumentFor: aSetup) ifNil: [ 'default' ] ]}
+		, ((self memory isClaudesDefault
+				and: [ aNextSettingsOrNil isNil or: [ aNextSettingsOrNil memory isClaudesDefault ] ])
+				ifTrue: [ #() ]
+				ifFalse: [ {aPair
+							value: #memory
+							value: 'Memory'
+							value: [ :each | each memory labelIn: aLayout ]} ])
+		, {aPair
+					value: #effort
+					value: 'Effort'
+					value: [ :each | each effort ifNil: [ 'default' ] ].
+				aPair
+					value: #mode
+					value: 'Permission mode'
+					value: [ :each | 
+						(each passed: 'permissionMode' value: [ each permissionMode shortLabel ])
+							ifNil: [ anAgentSessionProperties fromAgentFolderTextOf: 'permissionMode' ] ].
+				aPair
+					value: #language
+					value: 'Language'
+					value: [ :each | 
+						(each passed: 'language' value: [ each language ])
+							ifNil: [ anAgentSessionProperties fromAgentFolderTextOf: 'language' ] ].
+				anAgentSessionProperties setupProperty}
 ]
 
 { #category : 'views' }
@@ -477,17 +547,31 @@ GtLClaudeCodeSettings >> settingRows [
 			of: 'language'
 			value: [ {self language.
 					'--settings {"language": …}'.
-					'system prompt: Always respond in ' , self language , '.'} ]
-			when: 'next conversation'}
+					'settings {"language": …} in the Claude Code options'} ]
+			when: 'next run'.
+		{'Memory'.
+			self memory label.
+			self memory settingsEntries
+				ifEmpty: [ 'nothing: the memory of the agent folder''s project' ]
+				ifNotEmpty: [ :theEntries | '--settings ' , (GtLCanonicalJson lineOf: theEntries) ].
+			self memory settingsEntries
+				ifEmpty: [ 'nothing: the memory of the agent folder''s project' ]
+				ifNotEmpty: [ :theEntries | 
+					'settings ' , (GtLCanonicalJson lineOf: theEntries)
+						, ' in the Claude Code options' ].
+			'next run'}}
 ]
 
 { #category : 'converting' }
 GtLClaudeCodeSettings >> settingsDictionary [
+	"What --settings passes in a Terminal: the language, ultracode and the memory (GtLClaudeMemory>>#settingsEntries); through ACP the memory's entries go in the settings of the Claude Code options (GtLClaudeCodeAgentKind>>#claudeCodeSettingsThroughAcp) and the language travels on its own."
+
 	| aDictionary |
 	aDictionary := OrderedDictionary new.
 	(self passed: 'language' value: [ self language ])
 		ifNotNil: [ :aLanguage | aDictionary at: 'language' put: aLanguage ].
 	self ultracode ifTrue: [ aDictionary at: 'ultracode' put: true ].
+	aDictionary addAll: self memory settingsEntries.
 	^ aDictionary
 ]
 
@@ -535,6 +619,13 @@ GtLClaudeCodeSettings >> takeFromWorkbench: anId [
 	fromAgentFolder := self fromAgentFolder copyWithout: anId
 ]
 
+{ #category : 'initialization' }
+GtLClaudeCodeSettings >> takeMemoryOfNewWorkSessionsFrom: aWorkbench [
+	"A new agent of a request gets the workbench's Claude Code memory of new work sessions; a memory chosen before, in the request or by its profile, stays."
+
+	memory ifNil: [ memory := aWorkbench memoryOfNewWorkSessions ]
+]
+
 { #category : 'accessing' }
 GtLClaudeCodeSettings >> ultracode [
 	^ ultracode ifNil: [ false ]
@@ -560,6 +651,8 @@ GtLClaudeCodeSettings >> ultracodeNotesFor: aSetup [
 
 { #category : 'converting' }
 GtLClaudeCodeSettings >> writeSpecParametersTo: aDictionary [
+	"Claude's default memory writes no key."
+
 	aDictionary
 		at: 'model' put: model;
 		at: 'contextSize' put: self contextSize asString;
@@ -569,6 +662,8 @@ GtLClaudeCodeSettings >> writeSpecParametersTo: aDictionary [
 		ifNotNil: [ :aKey | aDictionary at: 'permissionMode' put: aKey ].
 	(self passed: 'language' value: [ self language ])
 		ifNotNil: [ :aLanguage | aDictionary at: 'language' put: aLanguage ].
+	self memory isClaudesDefault
+		ifFalse: [ aDictionary at: 'memory' put: self memory asSpecDictionary ].
 	self fromAgentFolder
 		ifNotEmpty: [ :theIds | aDictionary at: 'fromAgentFolder' put: theIds asArray ]
 ]

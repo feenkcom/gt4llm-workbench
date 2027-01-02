@@ -342,7 +342,7 @@ GtLReleaseChoiceExamples >> theBuiltInProfilesFollowTheSetting [
 	theProfiles := aWorkbench profiles.
 	theReleaseProfiles := theProfiles
 			select: [ :each | each template imageSource formChoice = #release ].
-	self assert: theReleaseProfiles size >= 5.
+	self assert: theReleaseProfiles size >= 4.
 	theReleaseProfiles
 		do: [ :each | 
 			self assert: each template imageSource choice followsTheSetting.

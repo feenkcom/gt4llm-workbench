@@ -4,7 +4,7 @@ I am one MCP server that the agent of a work session gets: a name, and the entry
 I give three entries, which my Configuration view shows:
 - Claude Code's entry for its MCP configuration, the run's --mcp-config file or the folder's .mcp.json ({{gtMethod:GtLMcpServerConfiguration>>#claudeEntryIn:}});
 - the ACP adapter's entry of the session/new request ({{gtMethod:GtLMcpServerConfiguration>>#acpEntryIn:}});
-- Codex's table of .codex/config.toml ({{gtMethod:GtLMcpServerConfiguration>>#codexEntryIn:}}).
+- Codex's entry of the -c mcp_servers={…} table of a Terminal run ({{gtMethod:GtLMcpServerConfiguration>>#codexEntryIn:}}).
 
 I also say why ACP or Codex cannot carry me ({{gtMethod:GtLMcpServerConfiguration>>#acpRefusalReasonFor:}}, {{gtMethod:GtLMcpServerConfiguration>>#codexRefusalReason}}); the MCP delivery asks it for each server ({{gtMethod:GtLMcpDelivery>>#problemsOfMcpServers:in:}}). The agent names my tools `mcp__<name>__<tool>`.
 
@@ -183,14 +183,14 @@ GtLMcpServerConfiguration >> claudeEntryIn: aWorkSession [
 
 { #category : 'entries' }
 GtLMcpServerConfiguration >> codexEntryIn: aWorkSession [
-	"My table mcp_servers.<name> in the agent folder's .codex/config.toml. No value of the agent environment is written into the file: a ${NAME} goes by name only."
+	"My entry <name> of the -c mcp_servers={…} table of a Terminal run. No value of the agent environment is written into the command line: a ${NAME} goes by name only."
 
 	^ self subclassResponsibility
 ]
 
 { #category : 'validating' }
 GtLMcpServerConfiguration >> codexRefusalReason [
-	"Why Codex's .codex/config.toml cannot carry me, or nil."
+	"Why the mcp_servers override of a Codex Terminal run cannot carry me, or nil."
 
 	^ nil
 ]
@@ -222,16 +222,14 @@ GtLMcpServerConfiguration >> configurationTextFor: aMcpDelivery [
 						ifNil: [ GtLCanonicalJson textOf: (self acpEntryIn: nil) ]);
 				cr;
 				cr;
-				nextPutAll: 'Codex in Terminal (.codex/config.toml):';
+				nextPutAll: 'Codex in Terminal (-c mcp_servers={…}):';
 				cr;
 				nextPutAll: (self codexRefusalReason
-						ifNil: [ (GtLTomlWriter
-								toml: (OrderedDictionary new
-										at: 'mcp_servers'
-											put: (OrderedDictionary new
-													at: self name put: (self codexEntryIn: nil);
-													yourself);
-										yourself)) withInternalLineEndings trimRight ]);
+						ifNil: [ 'mcp_servers='
+								, (GtLTomlWriter
+										inline: (OrderedDictionary new
+												at: self name put: (self codexEntryIn: nil);
+												yourself)) ]);
 				cr;
 				cr;
 				nextPutAll: 'Tools: ';

@@ -294,7 +294,7 @@ GtLWorkbenchScripterExamples >> changingATerminalPropertyAppliesToTheNextRun [
 		equals: 'high'.
 	self
 		assert: ((anExpander query // #'header-agent-note') anyOne text asString
-				includesSubstring: 'changes apply to the next run').
+				includesSubstring: 'apply to the next run').
 	anExpander collapse.
 	aScripter pulseUntilReady.
 	self
@@ -329,6 +329,9 @@ GtLWorkbenchScripterExamples >> chatComposerStartsAConversationOnTheChosenMcpSer
 	self
 		assert: aComposer otherChoiceIds asArray
 		equals: #(#'chat-newConversation-mcp' #'chat-newConversation-mcp-2').
+	self
+		assert: aComposer runModeChoiceIds asArray
+		equals: #(#'chat-continueConversation-acp' #'chat-newConversation-mcp-acp' #'chat-newConversation-mcp-2-acp').
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
@@ -765,7 +768,7 @@ GtLWorkbenchScripterExamples >> gatedToolbarPerState [
 		equals: #(#shutdown #stopImage #stopWithoutSaving #killImage #startMcpServer).
 	self
 		assert: theLaunchIds value
-		equals: #(#'newConversation-mcp' #continueConversation).
+		equals: #(#'newConversation-mcp' #continueConversation #'newConversation-mcp-acp' #'continueConversation-acp').
 	self clickLifecycleAction: #stopImage in: aScripter.
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self
@@ -1016,7 +1019,7 @@ GtLWorkbenchScripterExamples >> headerShowsTheTerminalSessionPropertiesForTheNex
 	self assert: (anExpander query // #'header-agent-effort-next') all isEmpty.
 	self
 		assert: (anExpander sessionProperties viewRows collect: [ :each | each label ])
-		equals: #('Model' 'Effort' 'Permission mode' 'Language' 'How Claude Code runs' 'MCP servers' 'Running with').
+		equals: #('Model' 'Effort' 'Permission mode' 'Language' 'Runs in' 'How Claude Code runs' 'MCP servers' 'Running with').
 	self
 		assert: (anExpander query // #'header-agent-setup') anyOne boundsInSpace right
 				<= anExpander boundsInSpace right.
@@ -1624,8 +1627,7 @@ GtLWorkbenchScripterExamples >> profileFillsTheSettingsTheUserCanChange [
 	(aWorkbench layout root fileSystem / 'images' / 'gt-dev'
 		/ 'GlamorousToolkit.image') ensureCreateFile.
 	aReleaseId := ('profile-'
-			, (aWorkbench profiles
-					findFirst: [ :each | each name = 'GT release + Claude in Terminal' ])
+			, (aWorkbench profiles findFirst: [ :each | each name = 'GT release + Claude' ])
 					printString) asSymbol.
 	aWorkerId := ('profile-'
 			, (aWorkbench profiles
@@ -1753,7 +1755,7 @@ GtLWorkbenchScripterExamples >> progressShowsStepsAndCancelWorks [
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Cancel me';
 					yourself).
 	[ self
@@ -2079,7 +2081,7 @@ GtLWorkbenchScripterExamples >> runningOperationOpensFromTheHeader [
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Inspect me';
 					yourself).
 	[ self
@@ -2880,7 +2882,7 @@ GtLWorkbenchScripterExamples >> visibleViewTextsIn: aScripter [
 { #category : 'examples - work session' }
 GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every header button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the header buttons and the Lifecycle and Actions dropdowns; the status badge sits right after the session name, then what the badge does not say (the status''s reason, nothing for a working agent without a running tool); a long title is cut before the state is pushed away'>
+	<gtLRequirement: 'agent-workbench/client-14.1 agent-workbench/request-4.4 agent-workbench/request-4.7 the work-session tool header, at the inspector''s default width, shows the title and every header button inside the header, for a Stopped and a Running session; the title row holds the session bar, the title, the status badge and, at the right, the header buttons and the Lifecycle and Actions dropdowns; the status badge sits right after the session name, then what the badge does not say (the status''s reason, nothing for a working agent without a running tool); a long title that leaves no room for the header buttons keeps them inside the header, on a line under the title, and a title longer than the header is cut before the state is pushed away'>
 	| theScripters aLongTitle |
 	aLongTitle := 'A very long work session title that does not fit into the header of a pane'.
 	theScripters := {GtLWorkbenchExamples new stoppedWorkSession.
@@ -2897,6 +2899,7 @@ GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton
 				self assert: aHeader toolbarIds size >= 1.
 				self assert: aHeader titleLabel text asString equals: aWorkSession title.
 				self assert: aHeader titleLabel width > 100.
+				self assert: aHeader isToolbarTopRight equals: aWorkSession title size < 40.
 				self assert: aHeader details isExpanded not.
 				self assert: aHeader stateText equals: aWorkSession statusBadge printString.
 				theRight := aHeader boundsInSpace right - aHeader padding right.
@@ -2910,12 +2913,17 @@ GtLWorkbenchScripterExamples >> workSessionHeaderShowsTheTitleAndNoClippedButton
 						addAll: (aHeader query // #'work-session-lifecycle') all;
 						addAll: (aHeader query // #'work-session-actions') all;
 						yourself.
-				self assert: theButtons size equals: aHeader toolbarIds size + 2.
+				self
+					assert: theButtons size
+					equals: aHeader toolbarIds size + aHeader runModesDropdownIds size + 2.
 				self
 					assert: (theButtons
 							allSatisfy: [ :each | 
 								each boundsInSpace right <= theRight
-									and: [ each width > 0 and: [ each boundsInSpace left > aReason boundsInSpace right ] ] ]).
+									and: [ each width > 0
+											and: [ aHeader isToolbarTopRight
+													ifTrue: [ each boundsInSpace left > aReason boundsInSpace right ]
+													ifFalse: [ each boundsInSpace top >= aHeader titleLabel boundsInSpace bottom ] ] ] ]).
 				self assertNoRenderingErrorsIn: aScripter.
 				aScripter ].
 	^ theScripters second

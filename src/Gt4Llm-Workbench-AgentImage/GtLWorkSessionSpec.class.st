@@ -1,7 +1,7 @@
 "
 I am the spec of one work session: what its agent image and its agent are made of, as typed strategies, kept as a snapshot in session.json ({{gtClass:GtLWorkSessionDescriptor}}).
 
-The workbench image makes me from a profile and the user's choices when it creates the work session. After that I am only read back from session.json, in the workbench image and in the agent image, and never rebuilt from the profile. I have two halves, one per process that uses it: {{gtClass:GtLAgentImageSpec}}, what the agent image reads and runs, and {{gtClass:GtLAgentSpec}}, what the workbench image starts. I keep what belongs to neither: the profile I came from, the lifecycle hooks the workbench image runs, and whether the agent image manages work sessions itself.
+The workbench image makes me from a profile and the user's choices when it creates the work session. After that I am only read back from session.json, in the workbench image and in the agent image, and never rebuilt from the profile. I have two halves, one per process that uses it: {{gtClass:GtLAgentImageSpec}}, what the agent image reads and runs, and {{gtClass:GtLAgentSpec}}, what the workbench image starts. I keep what belongs to neither: the lifecycle hooks the workbench image runs and whether the agent image manages work sessions itself. I name no profile: a profile is only where a request starts from.
 
 Rules:
 - Every strategy is persisted as its role, type and parameters ({{gtClass:GtLTypedRecord}}), never as a class name unless its class declares no type ({{gtMethod:GtLWorkSessionSpec>>#typeProblems}}).
@@ -16,8 +16,6 @@ Class {
 	#traits : 'TGtLKeepsUnknownKeys',
 	#classTraits : 'TGtLKeepsUnknownKeys classTrait',
 	#instVars : [
-		'profileName',
-		'profileDigest',
 		'image',
 		'agent',
 		'lifecycleHooks',
@@ -30,9 +28,9 @@ Class {
 
 { #category : 'accessing' }
 GtLWorkSessionSpec class >> configurationDigestScheme [
-	"1: the digest of the canonical text (GtLCanonicalJson>>#digestOf:) of the agent kind's and the configuration parts' records with types. An owner of another scheme matches no configuration (GtLAgentFolder>>#isConfiguredLike:)."
+	"2: the digest of the canonical text (GtLCanonicalJson>>#digestOf:) of the agent kind's folder record and the configuration parts' records with types (GtLAgentSpec>>#folderConfigurationDigest). An owner of another scheme matches no configuration (GtLAgentFolder>>#isConfiguredLike:)."
 
-	^ 1
+	^ 2
 ]
 
 { #category : 'instance creation' }
@@ -114,11 +112,6 @@ GtLWorkSessionSpec >> codePolicy [
 ]
 
 { #category : 'delegating' }
-GtLWorkSessionSpec >> configurationDigest [
-	^ agent configurationDigest
-]
-
-{ #category : 'delegating' }
 GtLWorkSessionSpec >> configurationParts [
 	^ agent configurationParts
 ]
@@ -133,11 +126,6 @@ GtLWorkSessionSpec >> dictionaryWithImage: anImageDictionary [
 	"Grouped by process: image is what the agent image reads and runs, agent what the workbench image starts."
 
 	^ OrderedDictionary new
-		at: 'profile'
-			put: (OrderedDictionary new
-					at: 'name' put: profileName;
-					at: 'digest' put: profileDigest;
-					yourself);
 		at: 'image' put: anImageDictionary;
 		at: 'agent' put: agent asDictionary;
 		at: 'lifecycleHooks'
@@ -160,8 +148,7 @@ GtLWorkSessionSpec >> gtHalvesFor: aView [
 		question: 'What does this spec give the agent image, the agent and the workbench image, as session.json groups it?';
 		items: [ {'image (the agent image reads and runs)' -> image.
 				'agent (the workbench image starts)' -> agent.
-				'lifecycle hooks (the workbench image runs)' -> self lifecycleHooks.
-				'profile' -> (profileName ifNil: [ 'none' ])} ];
+				'lifecycle hooks (the workbench image runs)' -> self lifecycleHooks} ];
 		column: 'Part' text: [ :each | each key ];
 		column: 'Value' text: [ :each | GtLViewText of: each value ];
 		send: [ :each | each value ]
@@ -188,7 +175,7 @@ GtLWorkSessionSpec >> gtStrategiesFor: aView [
 		items: [ self allStrategies flatCollect: [ :each | each withAllSubRecords ] ];
 		column: 'Strategy' text: [ :each | each label ];
 		column: 'Role'
-			text: [ :each | each roleName ]
+			text: [ :each | self strategyRoleOf: each ]
 			width: 130;
 		column: 'Type'
 			text: [ :each | 
@@ -289,9 +276,12 @@ GtLWorkSessionSpec >> preCopyHooks [
 
 { #category : 'printing' }
 GtLWorkSessionSpec >> printOn: aStream [
-	aStream
-		nextPutAll: 'Spec from ';
-		nextPutAll: (profileName ifNil: [ '(no profile)' ])
+	aStream nextPutAll: 'Spec'.
+	agent kind
+		ifNotNil: [ :aKind | 
+			aStream
+				nextPutAll: ' of ';
+				nextPutAll: aKind label ]
 ]
 
 { #category : 'validating' }
@@ -299,28 +289,10 @@ GtLWorkSessionSpec >> problemsFor: aContext [
 	^ self allStrategies flatCollect: [ :each | each problemsFor: aContext ]
 ]
 
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> profileDigest: aValue [
-	profileDigest := aValue
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> profileName [
-	^ profileName
-]
-
-{ #category : 'accessing' }
-GtLWorkSessionSpec >> profileName: aValue [
-	profileName := aValue
-]
-
 { #category : 'converting' }
 GtLWorkSessionSpec >> readFrom: aDictionary [
-	| aProfile theTypes |
+	| theTypes |
 	theTypes := GtLRecordTypes new.
-	aProfile := aDictionary at: 'profile' ifAbsent: [ Dictionary new ].
-	profileName := aProfile at: 'name' ifAbsent: [ nil ].
-	profileDigest := aProfile at: 'digest' ifAbsent: [ nil ].
 	image := self imageSpecClass
 			readFrom: (aDictionary at: 'image' ifAbsent: [ Dictionary new ])
 			types: theTypes.
@@ -357,6 +329,16 @@ GtLWorkSessionSpec >> snapshot [
 { #category : 'delegating' }
 GtLWorkSessionSpec >> startupSteps [
 	^ image startupSteps
+]
+
+{ #category : 'views' }
+GtLWorkSessionSpec >> strategyRoleOf: aStrategy [
+	"The current run mode and those kept for a change back share the role runMode: the view says which is which."
+
+	aStrategy == agent runMode ifTrue: [ ^ aStrategy roleName , ' (current)' ].
+	(agent keptRunModes identityIncludes: aStrategy)
+		ifTrue: [ ^ aStrategy roleName , ' (kept)' ].
+	^ aStrategy roleName
 ]
 
 { #category : 'delegating' }

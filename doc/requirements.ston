@@ -12,7 +12,7 @@
 	{
 		#id : 'agent-workbench/request-1.8',
 		#title : 'Shared agent folders and MCP servers',
-		#text : 'An agent folder can serve several work sessions; the agent image of each work session writes its own record of it, next to the others, and another configuration than the one the folder serves is a validation problem. A new conversation on a running image reuses its MCP server by default; starting another MCP server is an option.'
+		#text : 'An agent folder can serve several work sessions: a shared agent folder <root>/agents-shared/<name>, made at the first start that uses it, named by the rule of new folder names (a name with .. names no path), or an existing folder by its real path; the setting Default shared agent folder is a new request\'s folder when its folder configuration fits, judged when the request is made and after each edit of its folder configuration, and in launchWorkSession with all its arguments (a plan made before such an edit is stale), else the request gets a new folder of its own with a note that launchWorkSession\'s answer carries too, launchWorkSession can ask for a new folder of its own, and the New session form lists the folders other work sessions with the same agent use. The work sessions on one folder share its folder configuration (the agent, the sign-in type and its keys, an MCP delivery into the folder, the configuration parts); another one is a validation problem that names the work session that configured the folder, or the one that stays after its Delete, and the parts that differ, from a record of digests that keeps no value or text, while the model, the effort, the permission mode, the memory and the run mode are each work session\'s, and another Claude folder or Codex home is a note. A shared or existing folder is written once, by the first work session, and again by Refresh configuration; the agent image of each work session writes its own record of it, next to the others. No Delete deletes a folder under agents-shared, nor one another work session uses, and the conversations stay where the agent keeps them; a trust entry goes only from a Claude folder or Codex home the workbench added it to. A new folder of its own whose name\'s Claude project holds the transcripts of an earlier folder is refused, unless the request continues a conversation. Codex in a Terminal gets each run\'s MCP servers on its command line, and a Codex launch in a folder is refused while another run there, of the same Codex home, has not told its conversation id. A new conversation on a running image reuses its MCP server by default; starting another MCP server is an option.'
 	},
 	{
 		#id : 'agent-workbench/request-1.10',
@@ -151,6 +151,11 @@
 		#text : 'How Claude Code runs is a setup chosen in the form and extensible: its Claude folder, and the Claude settings the workbench writes for the session (none, the default, which leaves the provider to the settings of the Claude folder and of the agent folder, or Bedrock). The setup writes its part of the folder\'s settings and nothing else; None writes nothing. Permission mode and language can also be left to the folder. None passes the workbench image\'s Claude login token CLAUDE_CODE_OAUTH_TOKEN by name when the image has it with a value (an empty one is none), and then offers no login into the Claude folder.'
 	},
 	{
+		#id : 'agent-workbench/request-6.10',
+		#title : 'The memory of Claude Code is chosen per work session',
+		#text : 'A Claude Code work session keeps its memory where its request chose: Claude\'s default (the memory Claude Code keys on the agent folder, or on the git repository the folder is in), a shared memory folder (a name, which is <root>/memories/<name>, or an absolute path), or off. The memory changes while the work session is stopped and applies from the next run; a run in Terminal and a run through ACP pass it as the same Claude Code settings, and an agent image that cannot pass them refuses the start with the reason. The setting Claude Code memory of new work sessions fills new requests, the New session form, the header and the Overview show the memory, launchWorkSession takes it and listWorkSessions reports it. The workbench lists the shared memory folders with the work sessions that use them and never deletes one. A Codex work session turns memories on or off, or leaves them to its Codex home, which keeps them.'
+	},
+	{
 		#id : 'agent-workbench/request-6.12',
 		#title : 'MCP servers are objects',
 		#text : 'MCP server configurations are objects; the New session form chooses which servers a work session gets, several of them, and the kinds are extensible.'
@@ -183,7 +188,7 @@
 	{
 		#id : 'agent-workbench/request-9.1',
 		#title : 'The image can write the agent folder',
-		#text : 'The agent image writes the agent configuration at every start, from what the workbench image rendered, and a client can add its own writer there, which answers files and keys as data. Each step traces what it owns in its own record and keeps user edits; Refresh asks the running image.'
+		#text : 'The agent image writes the agent configuration from what the workbench image rendered, at every start of a folder of its own and once for a shared or existing folder, then at Refresh configuration, and a client can add its own writer there, which answers files and keys as data. Each step traces what it owns in its own record and keeps user edits; Refresh asks the running image.'
 	},
 	{
 		#id : 'agent-workbench/request-9.3',
@@ -237,8 +242,28 @@
 	},
 	{
 		#id : 'agent-workbench/request-9.18',
-		#title : 'The agent configuration is rendered and written at every start; a failed write is a visible problem',
-		#text : 'At every start and at Refresh configuration the workbench image renders the agent configuration into the session folder, and the agent image writes the agent folder from it with the agent-image packages alone, with the ports it bound; with the agent folder\'s .mcp.json the agent image writes its own MCP server there, and a launch does not. A failed write, or a folder without the image\'s MCP server, does not stop the image and is a problem of the work session until a Refresh configuration or a start writes it.'
+		#title : 'The agent configuration is rendered and written at a start and at Refresh configuration; a failed write is a visible problem',
+		#text : 'At every start of a folder of its own, at the first start of a shared or existing folder, and at Refresh configuration, the workbench image renders the agent configuration into the session folder, and the agent image writes the agent folder from it with the agent-image packages alone, with the ports it bound; with the agent folder\'s .mcp.json the agent image writes its own MCP server there, and a launch does not. A failed write, or a folder without the image\'s MCP server, does not stop the image and is a problem of the work session until a Refresh configuration or a start writes it.'
+	},
+	{
+		#id : 'agent-workbench/request-9.19',
+		#title : 'Where the agent runs is chosen at each start and kept',
+		#text : 'A work session with an agent runs it in the run mode it was last started in or set to: Start and continue, New conversation and Continue the conversation offer the other run mode beside them, the next-run properties have a Runs in row, and sendPrompt takes a run mode. A start in another run mode changes the run mode first, in the same plan, and continues the same conversation. Only the run mode changes: the agent kind, its Claude folder or Codex home, the settings type, the agent folder and the image source stay, and the spec keeps the parameters of every run mode it used, such as the ACP adapter, for a change back. A change to ACP, or a start through ACP that continues the conversation, sets aside the other copies of a continued Claude conversation as Create does, and a start that fails before its commit point renames them back; a Codex launch writes or removes its hooks for the run mode it runs in. A run mode the agent kind, the MCP servers or the host cannot run in is refused with the reason. The Chat composer has the starts of the other run mode in one dropdown, and Resume in a terminal starts in Terminal.'
+	},
+	{
+		#id : 'agent-workbench/request-9.20',
+		#title : 'No change of run mode under a live run',
+		#text : 'A change of run mode is refused while an agent run is alive or its liveness is unknown, with the reason in words; the run is judged by the run mode it started in. The guard of the change checks again when it runs, and on Linux looks the terminal program up.'
+	},
+	{
+		#id : 'agent-workbench/request-9.21',
+		#title : 'A preferred run mode',
+		#text : 'A profile names no run mode, and no two built-in profiles differ only in it. The workbench setting Preferred run mode, Terminal by default or ACP, an empty value being the default, offered as two choices in the Settings view, is the run mode of work sessions the New session form and launchWorkSession make: a request starts in it when the agent can run in it, else in the first run mode the agent can run in, and the form says why. It is also the run mode of an agent added to a request without one, and listProfiles reports as launchRunMode where a launch with each profile runs its agent now. A run mode chosen in the form or given to launchWorkSession wins.'
+	},
+	{
+		#id : 'agent-workbench/request-9.22',
+		#title : 'The language reaches Claude the same way in both run modes',
+		#text : 'The language of Claude Code reaches it as its language setting in both run modes: in Terminal in --settings, through ACP in the Claude Code options, so a conversation begun in one run mode keeps it in the other. An agent image whose client takes no Claude Code options appends it to the system prompt and notes that.'
 	},
 	{
 		#id : 'agent-workbench/request-10.5',

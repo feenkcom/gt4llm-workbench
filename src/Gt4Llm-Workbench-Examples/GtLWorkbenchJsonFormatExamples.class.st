@@ -162,12 +162,12 @@ GtLWorkbenchJsonFormatExamples >> addingAServiceToAnImageWithOlderCodeIsRefused 
 { #category : 'examples - other files' }
 GtLWorkbenchJsonFormatExamples >> agentFolderOwnerOfAnotherSchemeIsAnotherConfiguration [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.10 an agent folder whose owner names a digest of another scheme matches no configuration, even with the same digest: the request says that another configuration configured the folder'>
+	<gtLRequirement: 'agent-workbench/request-9.10 an agent folder whose owner names a digest of another scheme matches no folder configuration, even with the same digest: the request says that another folder configuration configured the folder'>
 	| anExamples aWorkbench aRequest aDigest aFolder theMatches |
 	anExamples := GtLWorkbenchExamples new.
 	aWorkbench := anExamples memoryWorkbench.
 	aRequest := anExamples requestIn: aWorkbench.
-	aDigest := aRequest spec configurationDigest.
+	aDigest := aRequest spec folderConfigurationDigest.
 	aFolder := anExamples usersFolderIn: aWorkbench files: OrderedDictionary new.
 	theMatches := {OrderedDictionary new
 				at: 'scheme' put: aRequest spec class configurationDigestScheme;
@@ -192,7 +192,7 @@ GtLWorkbenchJsonFormatExamples >> agentFolderOwnerOfAnotherSchemeIsAnotherConfig
 		assert: (aRequest validate
 				anySatisfy: [ :each | 
 					each text
-						includesSubstring: 'configured by a work session with another configuration (' , aDigest ]).
+						includesSubstring: 'was configured by an earlier work session with another folder configuration:' ]).
 	^ aRequest
 ]
 

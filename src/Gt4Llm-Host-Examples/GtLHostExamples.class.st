@@ -370,6 +370,50 @@ GtLHostExamples >> aFolderOfRootIsTrustedInASandboxThatHidesRoot [
 ]
 
 { #category : 'examples' }
+GtLHostExamples >> aLaunchedAgentInheritsNoVariableOfTheAgentHarness [
+	<gtExample>
+	<return: #Array>
+	<gtLRequirement: 'agent-workbench/request-12.1 an agent the workbench launches inherits none of the variables Claude Code sets for the processes it starts, when the workbench image itself runs under Claude Code: CLAUDECODE, AI_AGENT, CLAUDE_PID and those beginning with CLAUDE_CODE_ or CLAUDE_AGENT_SDK, and CLAUDE_EFFORT and ENABLE_PROMPT_CACHING_1H only under a Claude Code session (one of the variables that name Claude Code, also through the Claude Agent SDK; AI_AGENT alone is not one), since a person may export them; a variable a person sets to configure Claude Code, such as CLAUDE_CONFIG_DIR, and any other stay'>
+	| theNames |
+	theNames := GtLCommand
+			harnessVariablesIn: (Dictionary new
+					at: 'PATH' put: '/usr/bin';
+					at: 'CLAUDE_CONFIG_DIR' put: '/home/.claude-work';
+					at: 'CLAUDE_CODE_ENTRYPOINT' put: 'cli';
+					at: 'CLAUDE_CODE_SESSION_ID' put: 'x';
+					at: 'CLAUDE_AGENT_SDK_VERSION' put: '1';
+					at: 'CLAUDE_PID' put: '42';
+					at: 'CLAUDE_EFFORT' put: 'high';
+					at: 'AI_AGENT' put: 'claude-code';
+					at: 'ENABLE_PROMPT_CACHING_1H' put: '1';
+					yourself).
+	#('CLAUDECODE' 'CLAUDE_CODE_ENTRYPOINT' 'CLAUDE_CODE_SESSION_ID' 'CLAUDE_AGENT_SDK_VERSION' 'CLAUDE_PID' 'CLAUDE_EFFORT' 'AI_AGENT' 'ENABLE_PROMPT_CACHING_1H')
+		do: [ :each | self assert: (theNames includes: each) description: [ each ] ].
+	self assert: (theNames includes: 'PATH') not.
+	self assert: (theNames includes: 'CLAUDE_CONFIG_DIR') not.
+	self
+		assert: (GtLCommand
+				harnessVariablesIn: (Dictionary new
+						at: 'CLAUDE_EFFORT' put: 'high';
+						at: 'ENABLE_PROMPT_CACHING_1H' put: '1';
+						yourself))
+		equals: #('AI_AGENT' 'CLAUDECODE' 'CLAUDE_AGENT_SDK_VERSION' 'CLAUDE_CODE_CHILD_SESSION' 'CLAUDE_CODE_ENTRYPOINT' 'CLAUDE_CODE_SESSION_ID' 'CLAUDE_PID').
+	self
+		assert: ((GtLCommand
+				harnessVariablesIn: (Dictionary new
+						at: 'CLAUDE_AGENT_SDK_VERSION' put: '1';
+						at: 'CLAUDE_EFFORT' put: 'high';
+						yourself)) includes: 'CLAUDE_EFFORT').
+	self
+		assert: ((GtLCommand
+				harnessVariablesIn: (Dictionary new
+						at: 'AI_AGENT' put: 'other';
+						at: 'CLAUDE_EFFORT' put: 'high';
+						yourself)) includes: 'CLAUDE_EFFORT') not.
+	^ theNames
+]
+
+{ #category : 'examples' }
 GtLHostExamples >> aLoginProfileThatPrintsIsNoProgram [
 	"The login profile prints a banner, a line of ssh-agent and a path of its own before the PATH, and a farewell after it: only the marked line is the PATH, so ps, which is not at its usual place, is in its first folder, and so is git, which is not at its usual place either. The shell runs once, through the host's gate, for every look-up of the image start. csh and tcsh are asked without -l, which they take only alone; a shell that prints no marked line gives no PATH."
 

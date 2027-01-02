@@ -307,10 +307,10 @@ GtLWorkbenchAcpScripterExamples >> headerShowsTheExactContextUsedOfAnAcpRun [
 { #category : 'examples' }
 GtLWorkbenchAcpScripterExamples >> requestFormAgentChoiceIsFilledByTheProfileAndEditable [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-3.8 agent-workbench/request-1.7 the agent (Claude in Terminal / Claude through ACP / No agent) is an editable setting the profile fills; Create runs the steps of the chosen run mode'>
+	<gtLRequirement: 'agent-workbench/request-3.8 agent-workbench/request-1.7 the agent (Claude in Terminal / Claude through ACP / No agent) is an editable setting the profile and the Preferred run mode fill; Create runs the steps of the chosen run mode'>
 	| aWorkbench aScripter aForm |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aWorkbench addProfile: GtLWorkbenchAcpExamples new acpProfile.
+	self assert: (aWorkbench changeSettingAt: #preferredRunMode to: 'acp') isNil.
 	aScripter := self scripters
 			tallScripterOn: (GtInspectorTool forObject: aWorkbench newRequest)
 			model: aWorkbench.
@@ -318,10 +318,8 @@ GtLWorkbenchAcpScripterExamples >> requestFormAgentChoiceIsFilledByTheProfileAnd
 	aScripter
 		clickStep: [ :aStep | 
 			aStep
-				label: 'Choose the ACP profile';
-				id: (self scripters
-						idOfProfileNamed: 'Fake installation + Claude through ACP'
-						in: aWorkbench) ].
+				label: 'Choose the fake profile';
+				id: (self scripters idOfProfileNamed: 'Fake installation + Claude' in: aWorkbench) ].
 	self assert: aForm request runModeChoice equals: #acp.
 	self assert: (self agentToggle: #'run-mode-acp' in: aScripter) isActivated.
 	self

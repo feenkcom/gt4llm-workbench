@@ -192,6 +192,18 @@ GtLAgentSessionProperties >> runSettings [
 ]
 
 { #category : 'private' }
+GtLAgentSessionProperties >> runsInRowChanging: aText [
+	^ (GtLAgentSessionProperty
+		key: #runsIn
+		label: 'Runs in'
+		value: workSession runMode class formLabel
+		nextValue: nil)
+		changes: aText;
+		object: workSession runMode;
+		yourself
+]
+
+{ #category : 'private' }
 GtLAgentSessionProperties >> select: anId name: aName value: aValue choices: theValueNameAssociations [
 	"An option shaped as the ACP adapter advertises one; the current value is offered even when it is not one of the choices."
 

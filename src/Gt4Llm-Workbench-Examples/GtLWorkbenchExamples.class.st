@@ -55,9 +55,7 @@ GtLWorkbenchExamples >> builtInProfiles [
 	self
 		assert: (theProfiles collect: [ :each | each name ]) asArray
 		equals: (GtLWorkbenchProfile builtIns collect: [ :each | each name ]) asArray.
-	self
-		assert: theProfiles first name
-		equals: 'GT local build + Claude in Terminal'.
+	self assert: theProfiles first name equals: 'GT local build + Claude'.
 	self
 		assert: (theProfiles collect: [ :each | each name ]) asSet size
 		equals: theProfiles size.
@@ -68,12 +66,8 @@ GtLWorkbenchExamples >> builtInProfiles [
 					(each template problemsFor: nil) isEmpty
 						or: [ #(#existingInstallation #copyOfInstallation)
 								includes: each template imageSource formChoice ] ]).
-	self
-		assert: aWorkbench newRequest profile name
-		equals: 'GT release + Claude in Terminal'.
-	self
-		assert: aWorkbench quickStartProfile name
-		equals: 'GT release + Claude in Terminal'.
+	self assert: aWorkbench newRequest profile name equals: 'GT release + Claude'.
+	self assert: aWorkbench quickStartProfile name equals: 'GT release + Claude'.
 	^ theProfiles
 ]
 
@@ -94,7 +88,7 @@ GtLWorkbenchExamples >> cancelStopsTheChildProcess [
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Cancel me';
 					yourself).
 	[ self
@@ -180,13 +174,14 @@ GtLWorkbenchExamples >> existingInstallationRequestAsksForBothFolders [
 	aFileSystem := aWorkbench layout root fileSystem.
 	aRequest := aWorkbench newRequest
 			profile: (aWorkbench profiles
-					detect: [ :each | each name = 'Existing installation + Claude in Terminal' ]);
+					detect: [ :each | each name = 'Existing installation + Claude' ]);
 			yourself.
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: #('choose the existing installation: a folder with a .image file' 'choose the existing agent folder').
 	(aFileSystem / 'images' / 'gt-dev') ensureCreateDirectory.
-	aRequest imageSource: (GtLExistingInstallationImageSource path: '/images/gt-dev').
+	aRequest
+		imageSource: (GtLExistingInstallationImageSource path: '/images/gt-dev').
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray first
 		equals: 'no .image file in /images/gt-dev'.
@@ -276,10 +271,9 @@ GtLWorkbenchExamples >> fakeInstallationSource [
 { #category : 'fixtures' }
 GtLWorkbenchExamples >> fakeProfile [
 	| aSpec |
-	aSpec := GtLWorkbenchProfile
-			claudeInTerminalTemplateFrom: self fakeInstallationSource.
+	aSpec := GtLWorkbenchProfile claudeTemplateFrom: self fakeInstallationSource.
 	^ GtLWorkbenchProfile
-		name: 'Fake installation + Claude in Terminal'
+		name: 'Fake installation + Claude'
 		description: 'For examples'
 		template: aSpec
 ]
@@ -506,7 +500,7 @@ GtLWorkbenchExamples >> request [
 	aRequest := self requestIn: self memoryWorkbench.
 	self assert: aRequest validate isEmpty.
 	aSpec := aRequest spec.
-	self assert: aSpec profileName equals: 'Fake installation + Claude in Terminal'.
+	self assert: aRequest profile name equals: 'Fake installation + Claude'.
 	self assert: (aSpec agentKind isKindOf: GtLClaudeCodeAgentKind).
 	self assert: aSpec ~~ aRequest profile template.
 	^ aRequest
@@ -516,7 +510,7 @@ GtLWorkbenchExamples >> request [
 GtLWorkbenchExamples >> requestIn: aWorkbench [
 	^ (GtLWorkSessionRequest
 		workbench: aWorkbench
-		profile: (aWorkbench profileNamed: 'Fake installation + Claude in Terminal'))
+		profile: (aWorkbench profileNamed: 'Fake installation + Claude'))
 		title: 'Fix the debugger';
 		prompt: 'Reply with the word READY and nothing else.';
 		yourself
@@ -571,7 +565,7 @@ GtLWorkbenchExamples >> secondWorkbenchImageOnTheSameRootIsReadOnly [
 	aCreate := aSecond
 			create: ((GtLWorkSessionRequest
 					workbench: aSecond
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Not here';
 					yourself).
 	self assert: aCreate isRefused.

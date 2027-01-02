@@ -215,7 +215,7 @@ GtLWorkbenchAgentImageSourceExamples >> copyOfTheWorkbenchImageCopiesItsSavedFil
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := GtLWorkSessionRequest
 			workbench: aWorkbench
-			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude in Terminal').
+			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude').
 	aRequest useCopyOfInstallation: aFolder fullName , '/.'.
 	theTexts := (aRequest validate collect: [ :each | each text ]) asArray.
 	self
@@ -281,7 +281,7 @@ GtLWorkbenchAgentImageSourceExamples >> copyProblemsBeforeCreate [
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRequest := GtLWorkSessionRequest
 			workbench: aWorkbench
-			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude in Terminal').
+			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude').
 	self
 		assert: (aRequest validate collect: [ :each | each text ]) asArray
 		equals: #('choose the installation to copy: a folder with a .image file').
@@ -312,7 +312,7 @@ GtLWorkbenchAgentImageSourceExamples >> copyRequestIn: aWorkbench from: aDirecto
 	| aRequest |
 	aRequest := (GtLWorkSessionRequest
 			workbench: aWorkbench
-			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude in Terminal'))
+			profile: (aWorkbench profileNamed: 'Copy of an installation + Claude'))
 			title: 'Copied';
 			prompt: 'Reply with the word READY and nothing else.';
 			yourself.
@@ -437,7 +437,7 @@ GtLWorkbenchAgentImageSourceExamples >> localBuildProblemsBeforeCreate [
 GtLWorkbenchAgentImageSourceExamples >> localBuildRequestIn: aWorkbench [
 	^ (GtLWorkSessionRequest
 		workbench: aWorkbench
-		profile: (aWorkbench profileNamed: 'GT local build + Claude in Terminal'))
+		profile: (aWorkbench profileNamed: 'GT local build + Claude'))
 		title: 'Own repositories';
 		prompt: 'Reply with the word READY and nothing else.';
 		yourself
@@ -613,7 +613,7 @@ GtLWorkbenchAgentImageSourceExamples >> releaseDownloadedOnce [
 	<gtLRequirement: 'agent-workbench/request-1.11 agent-workbench/rule-15 release source: cached download with a verified checksum, unpacked per session'>
 	| aWorkbench aProfile theOperations aDownloader aDownloadStep |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProfile := GtLWorkbenchProfile releaseWithClaudeInTerminal.
+	aProfile := GtLWorkbenchProfile releaseWithClaude.
 	theOperations := #('First' 'Second')
 			collect: [ :aTitle | 
 				aWorkbench

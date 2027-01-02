@@ -239,6 +239,7 @@ GtLWorkbenchOperationExamples >> everyProductionUndoIsOfAListedClassWithACheckOf
 	<gtLRequirement: 'agent-workbench/request-17.2 every undo checks whether it ran, so an Undo after an interrupted undo runs it again only when needed'>
 	| theListed isProduction theFound theNilOnes |
 	theListed := {GtLChangeCodePolicyAction.
+			GtLChangeRunModeAction.
 			GtLChangeSettingAction.
 			GtLDeleteMarkedFolderAction.
 			GtLForgetCarriedWorkAction.
@@ -248,6 +249,7 @@ GtLWorkbenchOperationExamples >> everyProductionUndoIsOfAListedClassWithACheckOf
 			GtLRemoveImageNewAction.
 			GtLRemoveMcpServiceAction.
 			GtLRenameWorkSessionAction.
+			GtLRestoreOtherTranscriptsAction.
 			GtLStopProcessTreeAction} asSet.
 	isProduction := [ :aMethod | 
 		(GtLWorkbenchPackages packageNames includes: aMethod package name)

@@ -289,7 +289,7 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 			collect: [ :each | each key ].
 	self
 		assert: theKeys asArray
-		equals: #(#startAndContinue #newConversation #continueConversation #answerAgent #changeCodePolicy).
+		equals: #(#startAndContinue #newConversation #continueConversation #answerAgent #changeCodePolicy #changeRunMode).
 	self
 		assert: ((aRegistry kindAt: #newConversation) defaultArgumentsFor: aWorkSession)
 				isContinuation not.
@@ -301,6 +301,9 @@ GtLWorkbenchRegistryExamples >> kindsWithArgumentsHaveDefaultArguments [
 				isContinuation.
 	self
 		assert: ((aRegistry kindAt: #answerAgent) defaultArgumentsFor: aWorkSession) isNil.
+	self
+		assert: ((aRegistry kindAt: #changeRunMode) defaultArgumentsFor: aWorkSession)
+		equals: aWorkSession runMode formChoice.
 	^ aRegistry
 ]
 

@@ -1,7 +1,7 @@
 "
 I am the MCP delivery of Codex that keeps Codex's own servers: the agent gets the run's servers and those of its own configuration.
 
-In a terminal the run's servers are tables `mcp_servers.<name>` of the agent folder's .codex/config.toml, which the Codex kind writes before each launch ({{gtMethod:GtLCodexMcpDelivery>>#mcpServersTableFor:in:}}); a server that file cannot carry, as Codex expands no ${NAME}, is refused ({{gtMethod:GtLCodexMcpDelivery>>#problemsOfMcpServers:in:}}). Through ACP the servers go in the request.
+In a terminal the run's servers are the entries of one -c mcp_servers={…} inline table of the command line ({{gtMethod:GtLCodexMcpDelivery>>#mcpServersTableFor:in:}}), which Codex merges per server over its configuration files; a server that table cannot carry, as Codex expands no ${NAME}, is refused ({{gtMethod:GtLCodexMcpDelivery>>#problemsOfMcpServers:in:}}). Through ACP the servers go in the request.
 
 Before each launch the plan reads Codex's own servers ({{gtClass:GtLAgentOwnMcpServers}}) and refuses the launch when one is named like a server of the run, which it would replace. My subclass {{gtClass:GtLCodexTurnsOffItsOwnMcpDelivery}}, the default, also turns Codex's own servers off. Only the Codex kind offers the two of us ({{gtMethod:GtLMcpDelivery class>>#agentKindClass}}).
 "
@@ -26,7 +26,7 @@ GtLCodexMcpDelivery class >> formLabel [
 
 { #category : 'persistence' }
 GtLCodexMcpDelivery class >> jsonType [
-	"The delivery that keeps Codex's own servers: the run's come in the agent folder's .codex/config.toml in a terminal, in the ACP request through ACP, and Codex adds its own."
+	"The delivery that keeps Codex's own servers: the run's come in the -c mcp_servers table of the command line in a terminal, in the ACP request through ACP, and Codex adds its own."
 
 	^ 'codexConfig'
 ]
@@ -34,15 +34,6 @@ GtLCodexMcpDelivery class >> jsonType [
 { #category : 'launching' }
 GtLCodexMcpDelivery >> argumentsFor: aMcpConfigurationFile [
 	^ #()
-]
-
-{ #category : 'validating' }
-GtLCodexMcpDelivery >> folderServerNamesOf: theServers [
-	"Two work sessions on one agent folder write the one .codex/config.toml: a server name without its port would point both agents at the image of the last launch."
-
-	^ (theServers reject: [ :each | each hasNamePerPort ])
-		collect: [ :each | each name ]
-		as: Array
 ]
 
 { #category : 'accessing' }
@@ -59,7 +50,7 @@ GtLCodexMcpDelivery >> headersHelperRemedy [
 
 { #category : 'launching' }
 GtLCodexMcpDelivery >> mcpServersTableFor: aRun in: aWorkSession [
-	"One table mcp_servers.<name> per server of the run, by the name the agent sees. A run that acts without asking approves the tools of these servers too: Codex asks for MCP tools even with approvals never, and then refuses them (checked live)."
+	"One entry <name> of mcp_servers per server of the run, by the name the agent sees, for the -c override of a Terminal run (GtLCodexAgentKind>>#mcpServersArgumentFor:in:). A run that acts without asking approves the tools of these servers too: Codex asks for MCP tools even with approvals never, and then refuses them (checked live)."
 
 	| aKind theServers |
 	aKind := aWorkSession spec agentKind.
@@ -76,7 +67,7 @@ GtLCodexMcpDelivery >> mcpServersTableFor: aRun in: aWorkSession [
 
 { #category : 'validating' }
 GtLCodexMcpDelivery >> problemsOfMcpServers: theServers in: aRunMode [
-	"In a terminal, what .codex/config.toml cannot carry."
+	"In a terminal, what the -c mcp_servers override cannot carry."
 
 	aRunMode drivesTheAgentThroughAcp
 		ifTrue: [ ^ super problemsOfMcpServers: theServers in: aRunMode ].

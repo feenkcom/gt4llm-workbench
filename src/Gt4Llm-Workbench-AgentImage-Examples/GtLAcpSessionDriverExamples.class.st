@@ -26,9 +26,76 @@ Class {
 }
 
 { #category : 'examples' }
+GtLAcpSessionDriverExamples >> aClientWithoutClaudeCodeSettingsGetsTheLanguageAsASystemPrompt [
+	"A Claude Code client whose configuration has no SDK options, as in an agent image whose gt4llm is older, cannot take Claude Code's language setting: the language is an appended system prompt, and the state of the launch says that a conversation begun in another run mode does not keep it."
+
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-9.22 a Claude Code client without SDK options gets the language as an appended system prompt, and the launch notes it'>
+	| aDriver aState aNew aTransport |
+	aDriver := self
+			driverWithTransport: [ :aConfiguration :aDirectory | aTransport := self settingsTransportOffering: #('model') ].
+	aDriver
+		startFromSton: (self
+				requestFor: 'run1'
+				resume: nil
+				with: (Dictionary new
+						at: 'client' put: 'GtLExampleClaudeClientWithoutSdkOptions';
+						at: 'language' put: 'German';
+						yourself)).
+	aState := self stateOf: 'run1' in: aDriver.
+	self assert: (aState at: 'state') = 'ready' description: [ aState printString ].
+	self
+		assert: (aDriver sessionAt: 'run1') client configuration systemPrompt instructions
+				children first instructionString
+		equals: 'Always respond in German.'.
+	aNew := aTransport sentMessages
+			detect: [ :each | (each at: 'method' ifAbsent: [ '' ]) = 'session/new' ].
+	self assert: ((aNew at: 'params') at: 'systemPrompt') notNil.
+	self assert: (aState at: 'notes') equals: aDriver languageAsSystemPromptNote.
+	aDriver stop: 'run1'.
+	^ aDriver
+]
+
+{ #category : 'examples' }
+GtLAcpSessionDriverExamples >> aMemoryThroughAnotherAcpAdapterFailsWithEachReason [
+	<gtExample>
+	<return: #ByteString>
+	<gtLRequirement: 'agent-workbench/request-6.10 agent-workbench/request-9.3 Claude Code options reach only claude-agent-acp: a start through an adapter of another name with the settings of a memory choice fails before any prompt, saying why and what to choose instead; with strict delivery too, it names both reasons'>
+	| run aMessage |
+	run := [ :theOptions | 
+		| aDriver aState |
+		aDriver := self
+				driverWithTransport: [ :aConfiguration :aDirectory | self claudeTransportNamed: 'other-acp' recordingIn: OrderedCollection new ].
+		aDriver
+			startFromSton: (self
+					requestFor: 'run1'
+					resume: nil
+					with: (Dictionary new
+							at: 'claudeCodeOptions' put: theOptions;
+							at: 'nonStrictDeliveryLabel'
+								put: 'The run''s servers and the folder''s .mcp.json';
+							yourself)).
+		aState := self stateOf: 'run1' in: aDriver.
+		self assert: (aState at: 'state') equals: 'failed'.
+		self assert: (aDriver isRunning: 'run1') not.
+		aState at: 'message' ].
+	self
+		assert: (run
+				value: {'settings' -> {'autoMemoryEnabled' -> false} asDictionary} asDictionary)
+		equals: 'the ACP adapter other-acp takes no Claude Code options, so it cannot pass the settings of the memory choice: use @agentclientprotocol/claude-agent-acp, or the memory Claude''s default'.
+	aMessage := run
+			value: {'strictMcpConfig' -> true.
+					'settings' -> {'autoMemoryEnabled' -> false} asDictionary} asDictionary.
+	self
+		assert: aMessage
+		equals: 'the ACP adapter other-acp takes no Claude Code options, so it cannot run with only the run''s MCP servers nor pass the settings of the memory choice: use @agentclientprotocol/claude-agent-acp, or the MCP delivery The run''s servers and the folder''s .mcp.json or the memory Claude''s default'.
+	^ aMessage
+]
+
+{ #category : 'examples' }
 GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-6.5 the agent image applies the Claude settings of the request: the model when the session is created, the language as an appended system prompt, then effort and ultracode once the session exists; an option the adapter does not offer is skipped with a note, never a failure'>
+	<gtLRequirement: 'agent-workbench/request-6.5 agent-workbench/request-9.22 the agent image applies the Claude settings of the request: the model when the session is created, the language as Claude Code''s language setting in the SDK options (not a system prompt, which a conversation begun in a Terminal would not keep), then effort and ultracode once the session exists; an option the adapter does not offer is skipped with a note, never a failure'>
 	| aTransport aDriver aDriverOfAnOlderAdapter aConfiguration aNew aState |
 	aDriver := self
 			driverWithTransport: [ :aClientConfiguration :aDirectory | aTransport := self settingsTransportOffering: #('model' 'effort' 'ultracode') ].
@@ -46,12 +113,12 @@ GtLAcpSessionDriverExamples >> acpDriverAppliesTheSettingsOnceTheSessionExists [
 	self assert: (aState at: 'state') equals: 'ready'.
 	aConfiguration := (aDriver sessionAt: 'run1') client configuration.
 	self assert: aConfiguration model equals: 'opus[1m]'.
-	self
-		assert: aConfiguration systemPrompt instructions children first instructionString
-		equals: 'Always respond in German.'.
 	aNew := aTransport sentMessages
 			detect: [ :each | (each at: 'method' ifAbsent: [ '' ]) = 'session/new' ].
-	self assert: ((aNew at: 'params') at: 'systemPrompt') notNil.
+	self
+		assert: (aConfiguration sdkOptions at: 'settings')
+		equals: {'language' -> 'German'} asDictionary.
+	self assert: ((aNew at: 'params') at: 'systemPrompt' ifAbsent: [ nil ]) isNil.
 	self
 		assert: (self setConfigOptionsSentBy: aTransport)
 		equals: {'model' -> 'opus[1m]'.
@@ -1263,4 +1330,41 @@ GtLAcpSessionDriverExamples >> tasksOf: aWorld atLeast: aNumber [
 				ifTrue: [ ^ aWorld taskQueue tasks size ].
 			(Delay forMilliseconds: 100) wait ].
 	^ aWorld taskQueue tasks size
+]
+
+{ #category : 'examples' }
+GtLAcpSessionDriverExamples >> theLanguageAndTheMemoryShareTheSettingsOfTheClaudeCodeOptions [
+	<gtExample>
+	<return: #Dictionary>
+	<gtLRequirement: 'agent-workbench/request-6.10 agent-workbench/request-9.3 through ACP the language and the memory choice reach Claude Code together, in the one settings of the Claude Code options in the _meta of session/new: the language is added to the memory''s settings, never in their place'>
+	| theMessages aDriver aState aNew |
+	self
+		assert: GtLAcpSessionDriver readsClaudeCodeOptions
+		description: 'this image''s gt4llm takes no Claude Agent SDK options (GtLACPClaudeCodeClientConfiguration>>#sdkOptions:): the memory cannot reach Claude Code through ACP here'.
+	theMessages := OrderedCollection new.
+	aDriver := self
+			driverWithTransport: [ :aConfiguration :aDirectory | 
+				self
+					claudeTransportNamed: GtLAcpSessionDriver strictAdapterName
+					recordingIn: theMessages ].
+	aDriver
+		startFromSton: (self
+				requestFor: 'run1'
+				resume: nil
+				with: (Dictionary new
+						at: 'claudeCodeOptions'
+							put: {'settings' -> {'autoMemoryEnabled' -> false} asDictionary} asDictionary;
+						at: 'language' put: 'German';
+						yourself)).
+	aState := self stateOf: 'run1' in: aDriver.
+	self assert: (aState at: 'state') = 'ready' description: [ aState printString ].
+	aNew := theMessages
+			detect: [ :each | (each at: 'method' ifAbsent: [ nil ]) = 'session/new' ].
+	self
+		assert: ((((aNew at: 'params') at: '_meta') at: 'claudeCode') at: 'options')
+		equals: {'settings'
+					-> {'autoMemoryEnabled' -> false.
+							'language' -> 'German'} asDictionary} asDictionary.
+	aDriver stop: 'run1'.
+	^ aNew
 ]

@@ -579,7 +579,7 @@ GtLImageActionExamples >> theReleaseAndTheLocalBuildAreFragmentsOfTheirOwn [
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aRelease := ((GtLWorkSessionRequest
 			workbench: aWorkbench
-			profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+			profile: GtLWorkbenchProfile releaseWithClaude)
 			title: 'Release';
 			yourself) preview.
 	self

@@ -1,7 +1,7 @@
 "
 I am the ACP run mode: the agent runs through its ACP adapter inside the agent image, where the user follows and answers it in an ACP tab.
 
-ACP (Agent Client Protocol) is the protocol of an adapter program that wraps a coding agent; {{gtPackage:Gt4Llm-ACP}} is its client in the agent image. A launch installs the adapter the agent kind pins ({{gtClass:GtLAcpAdapter}}; the work session keeps the version of its first launch), checks that the image can drive it, and starts the ACP session in the image through its control channel ({{gtClass:GtLAcpSessionDriver}}).
+ACP (Agent Client Protocol) is the protocol of an adapter program that wraps a coding agent; {{gtPackage:Gt4Llm-ACP}} is its client in the agent image. A launch installs the adapter the agent kind pins ({{gtClass:GtLAcpAdapter}}; the work session keeps the version of its first launch), checks that the image can drive it, and starts the ACP session in the image through its control channel ({{gtClass:GtLAcpSessionDriver}}). The Claude Code options of the request ask for strictMcpConfig and carry the settings of the memory choice ({{gtMethod:GtLAcpRunMode>>#claudeCodeOptionsFor:}}); an image whose gt4llm cannot pass them runs not strict, with a note, and refuses a memory other than Claude's default ({{gtMethod:GtLAcpRunMode>>#start:in:}}).
 
 The same channel gives the conversation id (the adapter assigns it, so it is always captured), the run's liveness and context usage, and the permission requests and questions the run waits for. The workbench can answer them (Answer the agent), each to the run that asked, which an image without a GT window needs. While the run is alive a prompt goes into the live session ({{gtMethod:GtLAcpRunMode>>#canPromptTheLiveRun:in:}}); otherwise Continue starts a new adapter that loads or resumes the conversation by its id.
 
@@ -198,6 +198,21 @@ GtLAcpRunMode >> checkImageCanDriveAcpIn: aWorkSession [
 						, ' through ACP: it has no Gt4Llm-ACP with ' , (', ' join: theClasses)
 						, ' (an older GT)' ].
 	^ 'the agent image has Gt4Llm-ACP with ' , theClasses first
+]
+
+{ #category : 'launching' }
+GtLAcpRunMode >> claudeCodeOptionsFor: anAgentKind [
+	"What the request asks for in the Claude Code options, which claude-agent-acp alone takes: strictMcpConfig for a strict delivery, and the settings of the memory choice."
+
+	| theOptions |
+	theOptions := Dictionary new.
+	anAgentKind acpClientClassName = GtLAcpSessionDriver defaultClientClassName
+		ifFalse: [ ^ theOptions ].
+	(self asksForStrictClaudeCode: anAgentKind)
+		ifTrue: [ theOptions at: 'strictMcpConfig' put: true ].
+	anAgentKind claudeCodeSettingsThroughAcp
+		ifNotEmpty: [ :theSettings | theOptions at: 'settings' put: theSettings ].
+	^ theOptions
 ]
 
 { #category : 'channel' }
@@ -567,7 +582,7 @@ GtLAcpRunMode >> requestFileOf: aRun in: aWorkSession [
 
 { #category : 'launching' }
 GtLAcpRunMode >> requestFor: aRun in: aWorkSession launch: anAgentLaunch [
-	"What the agent image needs to start or continue the ACP session, without the environment: its values are never written to files. The client names the agent kind's ACP client class, which every driver an agent image runs reads: no code policy keeps workbench code below code version 7, where an older driver started only Claude Code. The names of the agent harness variables travel, so the image removes them from what the adapter inherits, and so do the names the agent kind's setup removes. The agent kind's settings travel as entries the driver applies once the session exists. An image that starts without a world is told not to wait for one: its tab opens with Open a GT window. A strict delivery of Claude Code asks for strictMcpConfig in the Claude Code options (claudeCodeOptions), which the start drops, with a note, when the agent image's gt4llm cannot pass them."
+	"What the agent image needs to start or continue the ACP session, without the environment: its values are never written to files. The client names the agent kind's ACP client class, which every driver an agent image runs reads: no code policy keeps workbench code below code version 7, where an older driver started only Claude Code. The names of the agent harness variables travel, so the image removes them from what the adapter inherits, and so do the names the agent kind's setup removes. The agent kind's settings travel as entries the driver applies once the session exists. An image that starts without a world is told not to wait for one: its tab opens with Open a GT window. The Claude Code options (claudeCodeOptions) ask for strictMcpConfig when Claude Code's delivery is strict and carry the settings of its memory choice (claudeCodeOptionsFor:); the start drops strictMcpConfig, with a note, and refuses the settings when the agent image's gt4llm cannot pass them."
 
 	| anAgentKind aRequest |
 	anAgentKind := aWorkSession spec agentKind.
@@ -591,10 +606,10 @@ GtLAcpRunMode >> requestFor: aRun in: aWorkSession launch: anAgentLaunch [
 						, anAgentKind removedVariableNames) asArray;
 			at: 'removedPrefixes' put: GtLCommand harnessVariablePrefixes;
 			yourself.
+	(self claudeCodeOptionsFor: anAgentKind)
+		ifNotEmpty: [ :theOptions | aRequest at: 'claudeCodeOptions' put: theOptions ].
 	(self asksForStrictClaudeCode: anAgentKind)
-		ifTrue: [ aRequest
-				at: 'claudeCodeOptions' put: {'strictMcpConfig' -> true} asDictionary;
-				at: 'nonStrictDeliveryLabel' put: GtLRunMcpDelivery formLabel ].
+		ifTrue: [ aRequest at: 'nonStrictDeliveryLabel' put: GtLRunMcpDelivery formLabel ].
 	(GtLWindowChoice closestTo: aWorkSession spec) opensAWorldAtStart
 		ifFalse: [ aRequest at: 'worldTimeoutSeconds' put: 0 ].
 	^ aRequest
@@ -607,6 +622,11 @@ GtLAcpRunMode >> resumeLineFor: aConversation in: aWorkSession [
 	(aWorkSession latestProbe notNil
 		and: [ aWorkSession latestProbe agentRunAlive ]) ifTrue: [ ^ nil ].
 	^ super resumeLineFor: aConversation in: aWorkSession
+]
+
+{ #category : 'accessing' }
+GtLAcpRunMode >> runsInPhrase [
+	^ 'through ACP'
 ]
 
 { #category : 'launching' }
@@ -647,15 +667,25 @@ GtLAcpRunMode >> setsAsideOtherTranscriptsOfAContinuedConversation [
 ]
 
 { #category : 'launching' }
+GtLAcpRunMode >> settingsRefusalIn: aWorkSession [
+	^ 'this agent image''s gt4llm cannot pass Claude Code settings through ACP, so the memory '
+		, (aWorkSession spec agentKind settings memory
+				labelIn: aWorkSession workbench layout)
+		, ' cannot reach Claude Code: choose the memory Claude''s default, or start the agent in Terminal; through the workbench tools, sendPrompt with runMode terminal, or deleteWorkSession and launchWorkSession with another memory'
+]
+
+{ #category : 'launching' }
 GtLAcpRunMode >> start: aRun in: aWorkSession [
-	"Starts the ACP session in the agent image; answers what the step says. Claude Code options the image cannot pass are left out of the request, and the answer says that the run is not strict. A Codex conversation is continued by resume when the image's gt4llm can, asked before the start; otherwise the request says it is continued by load, and the answer says so."
+	"Starts the ACP session in the agent image; answers what the step says. When the image cannot pass Claude Code options, strictMcpConfig is left out of the request, and the answer says that the run is not strict; settings of the memory choice cannot be left out, so the start fails with the reason (settingsRefusal). A Codex conversation is continued by resume when the image's gt4llm can, asked before the start; otherwise the request says it is continued by load, and the answer says so."
 
 	| aRequest theNotes |
 	aRequest := self startRequestFor: aRun in: aWorkSession.
 	theNotes := OrderedCollection new.
 	((aRequest includesKey: 'claudeCodeOptions')
 		and: [ (self imageReadsClaudeCodeOptionsIn: aWorkSession) not ])
-		ifTrue: [ aRequest removeKey: 'claudeCodeOptions'.
+		ifTrue: [ ((aRequest at: 'claudeCodeOptions') includesKey: 'settings')
+				ifTrue: [ self error: (self settingsRefusalIn: aWorkSession) ].
+			aRequest removeKey: 'claudeCodeOptions'.
 			aRun mcpServers beNotStrict.
 			theNotes add: self notStrictNote ].
 	(aWorkSession spec agentKind continuesAcpSessionsByResume

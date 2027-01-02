@@ -161,3 +161,10 @@ GtLMcpDelivery >> turnsOffItsOwnServers [
 
 	^ false
 ]
+
+{ #category : 'testing' }
+GtLMcpDelivery >> writesIntoTheAgentFolder [
+	"Whether I write the run's servers into the agent folder, so that the work sessions sharing it must agree on me (GtLAgentKind>>#folderRecord)."
+
+	^ false
+]

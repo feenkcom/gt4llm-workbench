@@ -93,6 +93,20 @@ GtLClaudeCodeAgentKind >> acpClientClassName [
 	^ 'GtLACPClaudeCodeClient'
 ]
 
+{ #category : 'data locations' }
+GtLClaudeCodeAgentKind >> agentDataPlaceFor: aSpec in: aWorkbench [
+	"The Claude folder: Claude Code keeps the memory, the transcripts and the trust of an agent folder in its project there."
+
+	^ self claudeFolderFor: aSpec in: aWorkbench
+]
+
+{ #category : 'validating' }
+GtLClaudeCodeAgentKind >> agentDataPlaceNoteOf: theirPlace mine: myPlace [
+	^ 'runs Claude Code with the Claude folder ' , theirPlace fullName
+		, ': this work session, with ' , myPlace fullName
+		, ', does not share their memory, the project of their transcripts or their trust'
+]
+
 { #category : 'testing' }
 GtLClaudeCodeAgentKind >> canRunTheWorkbenchAgent [
 	^ true
@@ -101,6 +115,13 @@ GtLClaudeCodeAgentKind >> canRunTheWorkbenchAgent [
 { #category : 'accessing' }
 GtLClaudeCodeAgentKind >> claudeAgentKind [
 	^ self
+]
+
+{ #category : 'acp' }
+GtLClaudeCodeAgentKind >> claudeCodeSettingsThroughAcp [
+	"The memory's settings (autoMemoryDirectory, autoMemoryEnabled), as a Terminal passes them in --settings; the language travels on its own (GtLAcpSessionDriver>>#clientFor:)."
+
+	^ self settings memory settingsEntries
 ]
 
 { #category : 'data locations' }
@@ -171,6 +192,14 @@ GtLClaudeCodeAgentKind >> commandLineFor: aRun conversation: aConversation in: a
 				ifEmpty: [ nil ]
 				ifNotEmpty: [ aWorkSession promptFileOf: aRun ])
 		shell: aWorkSession system host shell
+]
+
+{ #category : 'initialization' }
+GtLClaudeCodeAgentKind >> completeIn: aWorkbench environment: anAgentEnvironmentOrNil [
+	"A new agent of a request (GtLWorkbenchProfile>>#specIn:, a change of agent in the form) also gets the workbench's Claude Code memory of new work sessions unless its memory was chosen."
+
+	super completeIn: aWorkbench environment: anAgentEnvironmentOrNil.
+	self settings takeMemoryOfNewWorkSessionsFrom: aWorkbench
 ]
 
 { #category : 'configuration' }
@@ -292,6 +321,26 @@ GtLClaudeCodeAgentKind >> folderNameFormOf: aName [
 	^ (GtLClaudeFolder slugOfPath: aName) asLowercase
 ]
 
+{ #category : 'configuration' }
+GtLClaudeCodeAgentKind >> folderRecord [
+	"Besides my type: my setup's type and the keys it writes into the folder's Claude settings (Bedrock's), and my MCP delivery when it writes into the folder (.mcp.json). The hooks are the same for every work session."
+
+	| aRecord |
+	aRecord := super folderRecord.
+	setup
+		ifNotNil: [ aRecord
+				at: 'setup' put: setup class jsonType;
+				at: 'settingsKeys'
+					put: (setup settingsEntries
+							collect: [ :each | 
+								{each file.
+									each keys asArray.
+									each value} ]) asArray ].
+	self mcpDelivery writesIntoTheAgentFolder
+		ifTrue: [ aRecord at: 'mcpDelivery' put: self mcpDelivery asSpecDictionary ].
+	^ aRecord
+]
+
 { #category : 'form' }
 GtLClaudeCodeAgentKind >> formFieldClass [
 	^ GtLClaudeFieldElement
@@ -310,6 +359,19 @@ GtLClaudeCodeAgentKind >> freshCommandLineWithMcpConfiguration: aFile prompt: aP
 		mcpConfiguration: aFile
 		prompt: aPromptFileOrNil
 		shell: aShell
+]
+
+{ #category : 'validating' }
+GtLClaudeCodeAgentKind >> gitRepositoryNotesFor: aDirectory [
+	"Claude Code keys the memory of an agent folder inside a git repository, and the approvals given there (don't ask again), on the repository's root."
+
+	| aRoot |
+	aRoot := (GtLClaudeFolder gitRepositoryRootOf: aDirectory) ifNil: [ ^ #() ].
+	^ {'the agent folder is inside the git repository ' , aRoot fullName
+			, ': Claude Code keeps the approvals you give (don''t ask again) in its .claude/settings.local.json, which Delete does not touch'
+			, (self settings memory isClaudesDefault
+					ifTrue: [ ', and Claude''s default memory is the one of the whole repository' ]
+					ifFalse: [ '' ])}
 ]
 
 { #category : 'hooks' }
@@ -452,6 +514,59 @@ GtLClaudeCodeAgentKind >> mcpDeliveryNoteThroughAcp [
 		ifFalse: [ 'through ACP the adapter also loads the folder''s .mcp.json and the user''s servers' ]
 ]
 
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> memoryChoiceTextIn: aLayout [
+	^ self settings memory textIn: aLayout
+]
+
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> memoryDirectoryIn: aWorkSession [
+	"Where the next run keeps its memory: the shared memory folder, nil when the memory is off, else Claude's default (GtLClaudeFolder>>#memoryDirectoryOf:)."
+
+	| aMemory |
+	aMemory := self settings memory.
+	aMemory isOff ifTrue: [ ^ nil ].
+	aMemory isShared ifTrue: [ ^ aMemory directoryIn: aWorkSession workbench ].
+	^ (GtLClaudeFolder on: (self claudeFolderIn: aWorkSession))
+		memoryDirectoryOf: aWorkSession agentFolder directory
+]
+
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> memoryOverviewRowsIn: aWorkSession [
+	aWorkSession agentFolder ifNil: [ ^ #() ].
+	^ {GtLWorkSessionOverviewRow
+			label: 'Memory'
+			text: (self memoryTextIn: aWorkSession)
+			object: [ self settings memory isShared
+					ifTrue: [ GtLMemoryFolder
+							directory: (self settings memory directoryIn: aWorkSession workbench)
+							workbench: aWorkSession workbench ]
+					ifFalse: [ (self memoryDirectoryIn: aWorkSession)
+							ifNil: [ self settings memory ] ] ]}
+]
+
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> memoryTextIn: aWorkSession [
+	"The Overview's Memory row: the folder, and for Claude's default in a git repository, what the repository shares."
+
+	| aMemory aRoot |
+	aMemory := self settings memory.
+	aMemory isOff
+		ifTrue: [ ^ 'off: Claude Code keeps no memory (autoMemoryEnabled false)' ].
+	aMemory isShared
+		ifTrue: [ ^ aMemory path , ' (shared memory folder'
+				, ((aMemory isNamedIn: aWorkSession workbench layout)
+						ifTrue: [ ' ' , (aMemory textIn: aWorkSession workbench layout) ]
+						ifFalse: [ '' ]) , ')' ].
+	aRoot := aWorkSession agentFolder
+			ifNotNil: [ :aFolder | GtLClaudeFolder gitRepositoryRootOf: aFolder directory ].
+	^ (self memoryDirectoryIn: aWorkSession) fullName
+		, (aRoot
+				ifNil: [ ' (Claude''s default: the agent folder''s project)' ]
+				ifNotNil: [ ' (Claude''s default: the agent folder is inside the git repository '
+						, aRoot fullName , ', whose folders all share this memory)' ])
+]
+
 { #category : 'initialization' }
 GtLClaudeCodeAgentKind >> newSetupIn: aWorkbench environment: anAgentEnvironmentOrNil [
 	"The workbench's Claude folder (claudeFolder), unless the agent environment names its own CLAUDE_CONFIG_DIR, which then stays the folder: a typed folder wins over both, a profile's over the workbench's."
@@ -466,11 +581,15 @@ GtLClaudeCodeAgentKind >> newSetupIn: aWorkbench environment: anAgentEnvironment
 
 { #category : 'validating' }
 GtLClaudeCodeAgentKind >> notesIn: aWorkbench folder: anAgentFolderOrNil [
-	"The note of a Claude folder without a login is the request's (GtLWorkSessionRequest>>#claudeFolderNotes): it needs the HOME of the agent."
+	"The note of a Claude folder without a login is the request's (GtLWorkSessionRequest>>#claudeFolderNotes): it needs the HOME of the agent. An agent folder inside a git repository gets a note: Claude Code keys its memory and the approvals on the repository's root."
 
 	^ (self notOfferedNotesIn: aWorkbench)
 		, (setup notesIn: aWorkbench folder: anAgentFolderOrNil)
 		, (self settings notesFor: setup) , self mcpDelivery notes
+		, (self
+				gitRepositoryNotesFor: (anAgentFolderOrNil
+						ifNil: [ aWorkbench layout agentsDirectory ]
+						ifNotNil: [ :aFolder | aFolder directory ]))
 ]
 
 { #category : 'validating' }
@@ -480,6 +599,26 @@ GtLClaudeCodeAgentKind >> notesThroughAcp [
 	^ self setsAgentColor
 		ifTrue: [ {'the agent colour is not set through ACP: /color is a command of Claude in Terminal'} ]
 		ifFalse: [ #() ]
+]
+
+{ #category : 'validating' }
+GtLClaudeCodeAgentKind >> onboardingNoteIn: aWorkSession [
+	^ setup claudeFolder
+		ifNotNil: [ setup onboardingNoteForHome: aWorkSession agentHome in: aWorkSession workbench ]
+]
+
+{ #category : 'conversations' }
+GtLClaudeCodeAgentKind >> otherTranscriptsOf: aConversation in: aWorkSession [
+	"The copies of aConversation in the Claude folder besides the one the agent continues, in the project of the agent folder."
+
+	| aClaudeFolder aTarget |
+	aConversation ifNil: [ ^ #() ].
+	aClaudeFolder := GtLClaudeFolder on: (self claudeFolderIn: aWorkSession).
+	aTarget := aClaudeFolder
+			transcriptFileOf: aConversation conversationId
+			in: aWorkSession agentFolder directory.
+	^ (aClaudeFolder transcriptsOf: aConversation conversationId)
+		reject: [ :each | each fullName = aTarget fullName ]
 ]
 
 { #category : 'mcp' }
@@ -537,6 +676,21 @@ GtLClaudeCodeAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 		note: nil
 ]
 
+{ #category : 'launching' }
+GtLClaudeCodeAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
+	"A shared memory folder is made, through the host, at the first launch that uses it; then the delivery writes what the agent folder needs for the run's MCP servers."
+
+	| aDirectory aMessage |
+	aMessage := super prepareAgentFolderFor: aRun in: aWorkSession.
+	aDirectory := self settings memory directoryIn: aWorkSession workbench.
+	(aDirectory isNil or: [ aDirectory exists ]) ifTrue: [ ^ aMessage ].
+	aWorkSession system host ensureFolder: aDirectory.
+	^ '; '
+		join: ({aMessage.
+				'made the memory folder ' , aDirectory fullName}
+				reject: [ :each | each isEmpty ])
+]
+
 { #category : 'validating' }
 GtLClaudeCodeAgentKind >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 	^ self setup problemsIn: aWorkbench folder: anAgentFolderOrNil
@@ -562,6 +716,23 @@ GtLClaudeCodeAgentKind >> rulesFolder [
 	^ '.claude/rules'
 ]
 
+{ #category : 'conversations' }
+GtLClaudeCodeAgentKind >> setAsideOtherTranscriptsOf: aConversation in: aWorkSession [
+	"Renames the other copies of aConversation (otherTranscriptsOf:in:) and records them in its origin. Answers the from -> to paths."
+
+	| aClaudeFolder thePairs |
+	aClaudeFolder := GtLClaudeFolder on: (self claudeFolderIn: aWorkSession).
+	thePairs := aClaudeFolder
+			setAsideTranscriptsOf: aConversation conversationId
+			besides: (aClaudeFolder
+					transcriptFileOf: aConversation conversationId
+					in: aWorkSession agentFolder directory)
+			at: aWorkSession now
+			through: aWorkSession system host.
+	aConversation origin noteSetAside: thePairs.
+	^ thePairs
+]
+
 { #category : 'accessing' }
 GtLClaudeCodeAgentKind >> setsAgentColor [
 	"Whether a Terminal run without a prompt starts with /color <the work session's colour>, so that Claude Code shows the work session's colour."
@@ -572,6 +743,19 @@ GtLClaudeCodeAgentKind >> setsAgentColor [
 { #category : 'accessing' }
 GtLClaudeCodeAgentKind >> setsAgentColor: aBoolean [
 	setsAgentColor := aBoolean
+]
+
+{ #category : 'conversations' }
+GtLClaudeCodeAgentKind >> setsAsideOtherTranscriptsAtAChangeTo: aRunMode in: aWorkSession [
+	"A conversation Create brought in from another project has its other copies there; a run mode that may replay another copy (ACP) needs them set aside, as Create does, unless the request kept them."
+
+	| anOrigin |
+	aRunMode setsAsideOtherTranscriptsOfAContinuedConversation ifFalse: [ ^ false ].
+	anOrigin := (aWorkSession agent currentConversation ifNil: [ ^ false ]) origin
+			ifNil: [ ^ false ].
+	^ anOrigin isResolved
+		and: [ anOrigin agentKindType = self class jsonType
+				and: [ anOrigin keepsOriginalTranscript not ] ]
 ]
 
 { #category : 'conversations' }
@@ -620,6 +804,11 @@ GtLClaudeCodeAgentKind >> setupShortTextFor: aSpec in: aWorkbench [
 	^ (self claudeFolderTextFor: aSpec in: aWorkbench) , ' · ' , setup shortLabel
 ]
 
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> sharedMemoryPath [
+	^ self settings memory path
+]
+
 { #category : 'configuration' }
 GtLClaudeCodeAgentKind >> skillsFolder [
 	^ '.claude/skills'
@@ -657,21 +846,37 @@ GtLClaudeCodeAgentKind >> transcriptsPlaceText [
 
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> trust: aFolder in: aWorkSession [
-	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		trustKey: (self trustKeyOf: aFolder in: aWorkSession)
+	| aFile aMessage |
+	aFile := self trustFileIn: aWorkSession.
+	aMessage := (GtLClaudeTrustFile on: aFile)
+			trustKey: (self trustKeyOf: aFolder in: aWorkSession).
+	aMessage = 'trusted'
+		ifTrue: [ aWorkSession agentFolder recordTrustAddedIn: aFile appending: nil ].
+	^ aMessage
 ]
 
 { #category : 'data locations' }
 GtLClaudeCodeAgentKind >> trustFileIn: aWorkSession [
-	^ self setup
-		trustFileIn: aWorkSession resolvedAgentEnvironment
-		home: aWorkSession agentHome
+	"By its real path (GtLWorkbenchLayout>>#realFileOf:), so that two work sessions that name one Claude folder differently keep their trust in one file."
+
+	^ aWorkSession workbench layout
+		realFileOf: (self setup
+				trustFileIn: aWorkSession resolvedAgentEnvironment
+				home: aWorkSession agentHome)
 ]
 
 { #category : 'trust' }
 GtLClaudeCodeAgentKind >> untrust: aFolder in: aWorkSession [
-	^ (GtLClaudeTrustFile on: (self trustFileIn: aWorkSession))
-		untrustKey: (self trustKeyOf: aFolder in: aWorkSession)
+	"Removes the trust entry only from the Claude folder's file the workbench added it to; an entry the user had stays."
+
+	| aFile aMessage |
+	aFile := self trustFileIn: aWorkSession.
+	(aWorkSession agentFolder trustAddedIn: aFile)
+		ifNil: [ ^ 'kept: the workbench did not add the trust entry in ' , aFile fullName ].
+	aMessage := (GtLClaudeTrustFile on: aFile)
+			untrustKey: (self trustKeyOf: aFolder in: aWorkSession).
+	aWorkSession agentFolder forgetTrustAddedIn: aFile.
+	^ aMessage
 ]
 
 { #category : 'mcp' }
@@ -683,6 +888,11 @@ GtLClaudeCodeAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices
 				named: 'MCP delivery' ].
 	self mcpDelivery: (GtLFormChoices classUnder: GtLMcpDelivery at: aChoice) new.
 	^ nil
+]
+
+{ #category : 'memory' }
+GtLClaudeCodeAgentKind >> useTheAgentFoldersMemory [
+	self settings memory: GtLClaudeMemory agentFolder
 ]
 
 { #category : 'converting' }

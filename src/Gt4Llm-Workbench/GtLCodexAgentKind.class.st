@@ -1,11 +1,11 @@
 "
 I am the agent kind of Codex (the codex CLI).
 
-Codex reads AGENTS.md, with the rules as its sections, and skills in .agents/skills. In a folder it trusts, which only a Terminal or detached launch makes ({{gtMethod:GtLAgentRunMode>>#trustsTheAgentFolder}}), it also reads .codex/config.toml, which I write before each such launch from my settings and my MCP delivery ({{gtMethod:GtLCodexAgentKind>>#prepareAgentFolderFor:in:}}), and .codex/hooks.json when the settings ask for the workbench's hooks. Besides my settings ({{gtClass:GtLCodexSettings}}) I hold my sign-in type ({{gtClass:GtLCodexSetup}}), which names the Codex home (its login, config.toml and rollouts, Codex's transcripts), and my MCP delivery.
+Codex reads AGENTS.md, with the rules as its sections, and skills in .agents/skills. In a folder it trusts, which only a Terminal or detached launch makes ({{gtMethod:GtLAgentRunMode>>#trustsTheAgentFolder}}), it also reads .codex/hooks.json when the settings ask for the workbench's hooks. A Terminal launch passes the run's MCP servers in one -c mcp_servers={…} argument of its command line ({{gtMethod:GtLCodexAgentKind>>#mcpServersArgumentFor:in:}}), so I write no .codex/config.toml and the work sessions that share a folder each pass their own. Besides my settings ({{gtClass:GtLCodexSettings}}) I hold my sign-in type ({{gtClass:GtLCodexSetup}}), which names the Codex home (its login, config.toml and rollouts, Codex's transcripts), and my MCP delivery.
 
 Before each launch the plan reads Codex's own MCP servers ({{gtMethod:GtLCodexAgentKind>>#ownMcpServersFor:in:}}); my default delivery turns them off for the run, and one named like a server of the work session is refused before anything starts.
 
-Codex takes no id at launch: I capture a conversation's id from the SessionStart hook record, or else from its rollout ({{gtMethod:GtLCodexAgentKind>>#capturedIdentityOf:in:}}), and without hook records I tell from the rollout whether the agent works. Codex resumes a conversation of its home by id from any folder, so a continued conversation is not copied.
+Codex takes no id at launch: I capture a conversation's id from the SessionStart hook record, or else from its rollout ({{gtMethod:GtLCodexAgentKind>>#capturedIdentityOf:in:}}), and without hook records I tell from the rollout whether the agent works. While the Terminal run of another work session in the same folder has not told its id, a new conversation there waits, so that neither takes the other's ({{gtMethod:GtLCodexAgentKind>>#launchRefusalIn:continuing:for:}}). Codex resumes a conversation of its home by id from any folder, so a continued conversation is not copied.
 "
 Class {
 	#name : 'GtLCodexAgentKind',
@@ -71,11 +71,6 @@ GtLCodexAgentKind class >> setupTypesSettingKey [
 	^ #codexSetupTypes
 ]
 
-{ #category : 'trust' }
-GtLCodexAgentKind class >> trustManifestKey [
-	^ 'codexTrust'
-]
-
 { #category : 'acp' }
 GtLCodexAgentKind >> acpAdapter [
 	^ GtLAcpAdapter codexAcp
@@ -91,6 +86,20 @@ GtLCodexAgentKind >> addBeforeLaunchActionsTo: aPlan in: aWorkSession host: aHos
 	"Before every launch the plan reads Codex's own MCP servers, so the launch turns them off (or keeps them, with the other delivery) and a name collision is refused before anything starts."
 
 	^ (aPlan add: GtLReadOwnMcpServersAction new) index
+]
+
+{ #category : 'data locations' }
+GtLCodexAgentKind >> agentDataPlaceFor: aSpec in: aWorkbench [
+	"The Codex home: Codex keeps its memories, its sessions and the trust of the folders there."
+
+	^ self codexHomeFor: aSpec in: aWorkbench
+]
+
+{ #category : 'validating' }
+GtLCodexAgentKind >> agentDataPlaceNoteOf: theirPlace mine: myPlace [
+	^ 'runs Codex with the Codex home ' , theirPlace fullName
+		, ': this work session, with ' , myPlace fullName
+		, ', does not share their memories, their sessions or their trust of the folder'
 ]
 
 { #category : 'data locations' }
@@ -129,6 +138,26 @@ GtLCodexAgentKind >> codexAgentKind [
 	^ self
 ]
 
+{ #category : 'launching' }
+GtLCodexAgentKind >> codexConfigJson: aJsonStringOrNil withMemories: aBooleanOrNil [
+	"CODEX_CONFIG with features.memories set to aBooleanOrNil, over the other keys of aJsonStringOrNil; unchanged for nil."
+
+	| aConfig theFeatures |
+	aBooleanOrNil ifNil: [ ^ aJsonStringOrNil ].
+	aConfig := aJsonStringOrNil isEmptyOrNil
+			ifTrue: [ OrderedDictionary new ]
+			ifFalse: [ [ (GtLCanonicalJson read: aJsonStringOrNil) ifNil: [ OrderedDictionary new ] ]
+					on: Error
+					do: [ :anError | anError return: OrderedDictionary new ] ].
+	aConfig isDictionary ifFalse: [ aConfig := OrderedDictionary new ].
+	theFeatures := (aConfig at: 'features' ifAbsent: [ nil ])
+			ifNil: [ OrderedDictionary new ].
+	theFeatures isDictionary ifFalse: [ theFeatures := OrderedDictionary new ].
+	theFeatures at: 'memories' put: aBooleanOrNil.
+	aConfig at: 'features' put: theFeatures.
+	^ GtLCanonicalJson lineOf: aConfig
+]
+
 { #category : 'mcp' }
 GtLCodexAgentKind >> codexHomeConfigurationIn: aWorkSession [
 	^ GtLCodexConfigurationFile
@@ -155,25 +184,31 @@ GtLCodexAgentKind >> codexHomeIn: aWorkSession [
 
 { #category : 'mcp' }
 GtLCodexAgentKind >> collisionProblemOf: theOwnServers in: aWorkSession [
-	"A server of a Codex layer named like one of this work session's servers cannot be turned off without its own (the ACP adapter would drop the work session's server, in a terminal the tables merge): refused in both deliveries, with the remedies. The names of the work session's servers can hold the port the image bound, so the check runs once the image runs, and the image keeps running."
+	"A server of a Codex layer named like one of this work session's servers cannot be turned off without its own (the ACP adapter would drop the work session's server, in a terminal the tables merge): refused in both deliveries, with the remedies. The names of the work session's servers can hold the port the image bound, so the check runs once the image runs, and the image keeps running. A folder's .codex/config.toml an earlier workbench wrote and the user edited since is named as such."
 
 	| theNames |
 	theNames := self givenServerNamesIn: aWorkSession.
 	^ (theOwnServers collisionsWith: theNames)
 		ifEmpty: [ nil ]
 		ifNotEmpty: [ :theCollisions | 
-			| aServer |
+			| aServer isEarlier |
 			aServer := theCollisions first.
+			isEarlier := (aServer source
+					includesSubstring: self class projectConfigurationFile)
+					and: [ self isEarlierWorkbenchFileIn: aWorkSession ].
 			'the Codex configuration (' , aServer source
-				, ') defines an MCP server named ' , aServer name
-				, ', which would replace this work session''s server: rename it in '
+				, (isEarlier
+						ifTrue: [ ', which an earlier workbench wrote and which was edited since' ]
+						ifFalse: [ '' ]) , ') defines an MCP server named ' , aServer name
+				, ', which would replace this work session''s server: '
+				, (isEarlier ifTrue: [ 'delete or rename it in ' ] ifFalse: [ 'rename it in ' ])
 				, (self fileNamedBy: aServer source in: aWorkSession)
 				, ', name this work session''s server with its port (the server name option with <port>), or use another Codex home; the agent image keeps running: start a New conversation once it is fixed' ]
 ]
 
 { #category : 'launching' }
-GtLCodexAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOrNil folder: aFolder prompt: aPromptFileOrNil shell: aShell turningOff: aTurnOffArgumentOrNil [
-	"codex [resume <id>] -C <folder> [-c mcp_servers={…}] <settings flags> [-- <prompt>]: a conversation whose id was not captured yet starts a new one. Without -C a resumed conversation works in the folder it started in (checked live)."
+GtLCodexAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOrNil folder: aFolder prompt: aPromptFileOrNil shell: aShell mcpServers: aServersArgumentOrNil [
+	"codex [resume <id>] -C <folder> [-c mcp_servers={…}] <settings flags> [-- <prompt>]: a conversation whose id was not captured yet starts a new one. Without -C a resumed conversation works in the folder it started in (checked live). aServersArgumentOrNil is the run's MCP servers and Codex's own turned off (mcpServersArgumentFor:in:)."
 
 	^ String
 		streamContents: [ :aStream | 
@@ -185,10 +220,10 @@ GtLCodexAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOrNil f
 			aStream
 				nextPutAll: ' -C ';
 				nextPutAll: (aShell quoted: aFolder fullName).
-			aTurnOffArgumentOrNil
+			aServersArgumentOrNil
 				ifNotNil: [ aStream
 						nextPutAll: ' -c ';
-						nextPutAll: (aShell quoted: aTurnOffArgumentOrNil) ].
+						nextPutAll: (aShell quoted: aServersArgumentOrNil) ].
 			self
 				putArguments: (self settings commandLineArgumentsFor: self setup)
 				on: aStream
@@ -201,7 +236,7 @@ GtLCodexAgentKind >> commandLineContinuing: aBoolean conversationId: anIdOrNil f
 
 { #category : 'launching' }
 GtLCodexAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkSession continuing: aBoolean typing: aPrompt [
-	"The run's prompt file holds aPrompt when it is not empty, as for Claude Code; Codex's own servers are turned off for the run with -c (turnOffArgumentFor:)."
+	"The run's prompt file holds aPrompt when it is not empty, as for Claude Code; the run's MCP servers, and Codex's own turned off, go in one -c (mcpServersArgumentFor:in:)."
 
 	^ self
 		commandLineContinuing: aBoolean
@@ -211,12 +246,12 @@ GtLCodexAgentKind >> commandLineFor: aRun conversation: aConversation in: aWorkS
 				ifTrue: [ nil ]
 				ifFalse: [ aWorkSession promptFileOf: aRun ])
 		shell: aWorkSession system host shell
-		turningOff: (self turnOffArgumentFor: aRun)
+		mcpServers: (self mcpServersArgumentFor: aRun in: aWorkSession)
 ]
 
 { #category : 'configuration' }
 GtLCodexAgentKind >> configurationContributionsIn: aContext [
-	"What the workbench image renders at every start and at Refresh configuration, for the agent image to write into the agent folder: .codex/hooks.json, a whole file the workbench owns (an edited one is kept), only when the run's settings ask for the hooks and Codex reads the folder (writesProjectFilesFor:). A hooks file written before and no longer wanted is removed as other owned files are. The run's .codex/config.toml is written before each launch (prepareAgentFolderFor:in:)."
+	"What the workbench image renders at every start and at Refresh configuration, for the agent image to write into the agent folder: .codex/hooks.json, a whole file the workbench owns (an edited one is kept), only when the run's settings ask for the hooks and Codex reads the folder (writesProjectFilesFor:). A hooks file written before and no longer wanted is removed as other owned files are. The workbench writes no .codex/config.toml: a Terminal run's MCP servers and settings are on its command line (mcpServersArgumentFor:in:)."
 
 	((self writesProjectFilesFor: aContext spec) and: [ self settings writesHooks ])
 		ifFalse: [ ^ #() ].
@@ -224,6 +259,23 @@ GtLCodexAgentKind >> configurationContributionsIn: aContext [
 			path: self class hooksFile
 			contents: (self hooksFileTextFor: aContext host shell)
 			from: 'the workbench''s hooks'}
+]
+
+{ #category : 'configuration' }
+GtLCodexAgentKind >> configurationIsStaleFor: aRunMode in: aWorkSession [
+	"Whether a launch in aRunMode must render the configuration again: the workbench's .codex/hooks.json is missing while the settings ask for the hooks and aRunMode trusts the agent folder (Terminal), or this work session's own file, unedited and owned by no other work session on the folder, is there while they do not. A change of run mode, or a start in another one that failed, may have left it otherwise; a hooks file the workbench does not own, one edited since, or one another work session on the folder owns, is not this launch's to remove, so it never makes the configuration stale."
+
+	| aFolder isWanted theOwners |
+	aFolder := aWorkSession agentFolder.
+	isWanted := self settings writesHooks and: [ aRunMode trustsTheAgentFolder ].
+	(aFolder directory resolveString: self class hooksFile) exists
+		ifFalse: [ ^ isWanted ].
+	isWanted ifTrue: [ ^ false ].
+	theOwners := (self workbenchRecordsIn: aFolder)
+			select: [ :each | each ownsFile: self class hooksFile ].
+	^ (theOwners allSatisfy: [ :each | each workSessionName = aWorkSession name ])
+		and: [ theOwners
+				anySatisfy: [ :each | (each isEditedFile: self class hooksFile) not ] ]
 ]
 
 { #category : 'conversations' }
@@ -258,13 +310,12 @@ GtLCodexAgentKind >> detailOfRecord: aDictionary [
 
 { #category : 'validating' }
 GtLCodexAgentKind >> editedFileNotesIn: anAgentFolderOrNil [
-	"hooks.json is the agent image's (the record of the work session and the built-in writer); config.toml is written before each launch (the folder's configuration record)."
+	"hooks.json is the agent image's (the record of the work session and the built-in writer)."
 
 	anAgentFolderOrNil ifNil: [ ^ #() ].
 	^ ({self class hooksFile
 			-> (anAgentFolderOrNil imageRecords
-					select: [ :each | each writerType = GtLWorkbenchConfigurationWriter jsonType ]).
-		self class projectConfigurationFile -> {anAgentFolderOrNil configuration}}
+					select: [ :each | each writerType = GtLWorkbenchConfigurationWriter jsonType ])}
 		select: [ :each | each value anySatisfy: [ :aRecord | aRecord isEditedFile: each key ] ]
 		thenCollect: [ :each | each key ])
 		collect: [ :each | 
@@ -322,6 +373,15 @@ GtLCodexAgentKind >> folderConfigurationIn: aWorkSession [
 	^ GtLCodexConfigurationFile
 		file: (aWorkSession agentFolder directory resolveString: self class projectConfigurationFile)
 		source: 'the folder''s ' , self class projectConfigurationFile
+]
+
+{ #category : 'configuration' }
+GtLCodexAgentKind >> folderRecord [
+	"Besides my type: whether the folder gets the workbench's .codex/hooks.json."
+
+	^ super folderRecord
+		at: 'writesHooks' put: self settings writesHooks;
+		yourself
 ]
 
 { #category : 'form' }
@@ -403,13 +463,24 @@ GtLCodexAgentKind >> installedHookEvents [
 ]
 
 { #category : 'mcp' }
-GtLCodexAgentKind >> isWorkbenchProjectFileIn: aWorkSession [
-	"The folder's .codex/config.toml is the one the workbench writes for a terminal launch while the manifest records it as owned and not edited since."
+GtLCodexAgentKind >> isEarlierWorkbenchFileIn: aWorkSession [
+	"Whether the folder's .codex/config.toml is one the manifest records as the workbench's own."
 
-	| aConfiguration aPath |
-	aConfiguration := aWorkSession agentFolder configuration.
-	aPath := self class projectConfigurationFile.
-	^ (aConfiguration ownsFile: aPath) and: [ (aConfiguration isEditedFile: aPath) not ]
+	^ aWorkSession agentFolder notNil
+		and: [ aWorkSession agentFolder records
+				anySatisfy: [ :each | each ownsFile: self class projectConfigurationFile ] ]
+]
+
+{ #category : 'identity' }
+GtLCodexAgentKind >> isWaitingForTheConversationIdOf: aWorkSession [
+	"Whether aWorkSession runs Codex in a terminal whose current conversation has no id yet."
+
+	^ (aWorkSession spec agentKind notNil
+		and: [ aWorkSession spec agentKind codexAgentKind notNil ])
+		and: [ aWorkSession runMode drivesTheAgentThroughAcp not
+				and: [ aWorkSession agent currentConversation notNil
+						and: [ aWorkSession agent currentConversation conversationId isNil
+								and: [ aWorkSession agent isRunAlive ] ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -417,26 +488,52 @@ GtLCodexAgentKind >> label [
 	^ 'Codex'
 ]
 
+{ #category : 'identity' }
+GtLCodexAgentKind >> launchRefusalIn: aRunMode continuing: aBoolean for: aWorkSession [
+	"A new conversation in a terminal takes its id from the sessions Codex started in the agent folder since its launch (capturedIdentityOf:in:). While a Codex run of another work session in the same folder and the same Codex home, where Codex keeps its sessions, has not told its id yet, the two could take each other's, so the launch is refused until it has. Through ACP, or when resuming a known id, the id is given; a run of another Codex home keeps its sessions apart."
+
+	| aHome |
+	aRunMode drivesTheAgentThroughAcp ifTrue: [ ^ nil ].
+	(aBoolean
+		and: [ aWorkSession agent currentConversation notNil
+				and: [ aWorkSession agent currentConversation conversationId notNil ] ])
+		ifTrue: [ ^ nil ].
+	aHome := self codexHomeIn: aWorkSession.
+	^ (aWorkSession otherWorkSessionsUsingAgentFolder
+		detect: [ :each | 
+			(self isWaitingForTheConversationIdOf: each)
+				and: [ (each spec agentKind codexHomeIn: each) = aHome ] ]
+		ifNone: [ nil ])
+		ifNotNil: [ :aWaiting | 
+			aWaiting titleAndName
+				, '''s Codex run in this agent folder has not told its conversation id yet: launch this agent once it has, so that neither takes the other''s conversation' ]
+]
+
 { #category : 'launching' }
 GtLCodexAgentKind >> launchVariablesFor: aRun in: aWorkSession [
-	"Through ACP, CODEX_CONFIG turns off Codex's own servers for the run (the adapter reads it, the CLI does not), merged over the one the adapter would otherwise get: the agent environment's, else the one the workbench image inherited."
+	"Through ACP, CODEX_CONFIG turns off Codex's own servers for the run and sets its feature memories when the settings choose it (the adapter reads it, the CLI does not), merged over the one the adapter would otherwise get: the agent environment's, else the one the workbench image inherited."
 
-	| theVariables theOff |
+	| theVariables anInherited theOff aJson |
 	theVariables := self launchVariablesIn: aWorkSession.
-	(self mcpDelivery turnsOffItsOwnServers
-		and: [ aRun mcpServers ownServers notNil ]) ifFalse: [ ^ theVariables ].
-	theOff := aRun mcpServers ownServers
-			serversToTurnOffExcept: aRun mcpServers givenNames.
-	theOff ifEmpty: [ ^ theVariables ].
+	theOff := (self mcpDelivery turnsOffItsOwnServers
+			and: [ aRun mcpServers ownServers notNil ])
+			ifTrue: [ aRun mcpServers ownServers serversToTurnOffExcept: aRun mcpServers givenNames ]
+			ifFalse: [ #() ].
+	(theOff isEmpty and: [ self settings memoriesFeature isNil ])
+		ifTrue: [ ^ theVariables ].
+	anInherited := aWorkSession resolvedAgentEnvironment
+			at: 'CODEX_CONFIG'
+			ifAbsent: [ aWorkSession workbench system inheritedEnvironment
+					at: 'CODEX_CONFIG'
+					ifAbsent: [ nil ] ].
+	aJson := theOff
+			ifEmpty: [ anInherited ]
+			ifNotEmpty: [ aRun mcpServers ownServers
+					codexConfigJsonOver: anInherited
+					except: aRun mcpServers givenNames ].
 	theVariables
 		at: 'CODEX_CONFIG'
-		put: (aRun mcpServers ownServers
-				codexConfigJsonOver: (aWorkSession resolvedAgentEnvironment
-						at: 'CODEX_CONFIG'
-						ifAbsent: [ aWorkSession workbench system inheritedEnvironment
-								at: 'CODEX_CONFIG'
-								ifAbsent: [ nil ] ])
-				except: aRun mcpServers givenNames).
+		put: (self codexConfigJson: aJson withMemories: self settings memoriesFeature).
 	^ theVariables
 ]
 
@@ -514,6 +611,29 @@ GtLCodexAgentKind >> mcpDelivery: aMcpDelivery [
 	mcpDelivery := aMcpDelivery
 ]
 
+{ #category : 'launching' }
+GtLCodexAgentKind >> mcpServersArgumentFor: aRun in: aWorkSession [
+	"mcp_servers={…} as one -c override: the run's servers, each approved when the run acts without asking (GtLCodexMcpDelivery>>#mcpServersTableFor:in:), and, when my delivery turns them off, each enabled server of Codex's own configuration that is not the run's, turned off. The inline table merges per server with the tables of the Codex home and the agent folder and wins over them (checked live with Codex 0.177), so the agent folder holds no server of a work session and work sessions that share it see only their own. nil when there is neither."
+
+	| aTable |
+	aRun ifNil: [ ^ nil ].
+	aTable := OrderedDictionary new.
+	(self mcpDelivery turnsOffItsOwnServers
+		and: [ aRun mcpServers ownServers notNil ])
+		ifTrue: [ (aRun mcpServers ownServers
+				codexTurnOffTableExcept: aRun mcpServers givenNames)
+				keysAndValuesDo: [ :aName :anEntry | aTable at: aName put: anEntry ] ].
+	(self mcpDelivery mcpServersTableFor: aRun in: aWorkSession)
+		keysAndValuesDo: [ :aName :anEntry | aTable at: aName put: anEntry ].
+	aTable ifEmpty: [ ^ nil ].
+	^ 'mcp_servers=' , (GtLTomlWriter inline: aTable)
+]
+
+{ #category : 'memory' }
+GtLCodexAgentKind >> memoryChoiceTextIn: aLayout [
+	^ self settings memories
+]
+
 { #category : 'validating' }
 GtLCodexAgentKind >> notesIn: aWorkbench folder: anAgentFolderOrNil [
 	^ (self notOfferedNotesIn: aWorkbench)
@@ -533,14 +653,11 @@ GtLCodexAgentKind >> notesThroughAcp [
 
 { #category : 'mcp' }
 GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
-	"What Codex would load in the agent folder: its listing, run without blocking (15 s), else a text scan of the Codex home's config.toml, with a note. A launch that trusts the agent folder adds the servers of the folder's .codex/config.toml the user wrote, which the listing misses before the first launch trusts the folder. Reads only: through ACP the plan's step first removes the workbench's own .codex/config.toml (prepareListingFor:in:). The workbench's own file in a terminal holds the previous run's servers, which Prepare launch rewrites: they are not the agent's own. The output is parsed in memory; nothing of it is traced or written but the names, transports, places and sources."
+	"What Codex would load in the agent folder: its listing, run without blocking (15 s), else a text scan of the Codex home's config.toml, with a note. A launch that trusts the agent folder adds the servers of the folder's .codex/config.toml, which is the user's (the workbench writes none) and which the listing misses before the first launch trusts the folder. Reads only. The output is parsed in memory; nothing of it is traced or written but the names, transports, places and sources."
 
-	| aCommand aResult aRunError theHome theFolder theOwnedNames theServers aReadBy aNote |
+	| aCommand aResult aRunError theHome theFolder theServers aReadBy aNote |
 	theHome := self codexHomeConfigurationIn: aWorkSession.
 	theFolder := self folderConfigurationIn: aWorkSession.
-	theOwnedNames := (self isWorkbenchProjectFileIn: aWorkSession)
-			ifTrue: [ theFolder serverNames ]
-			ifFalse: [ #() ].
 	aCommand := self listingCommandIn: aWorkSession.
 	aRunError := nil.
 	aResult := [ aWorkSession system host processes
@@ -561,10 +678,7 @@ GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 							source: (self
 									sourceOf: (each at: 'name')
 									home: theHome
-									folder: theFolder
-									owned: theOwnedNames) ] ]
-					on: Error
-					do: [ :anError | anError return: nil ] ]
+									folder: theFolder) ] ] on: Error do: [ :anError | anError return: nil ] ]
 			ifFalse: [ nil ].
 	theServers
 		ifNil: [ aNote := aRunError notNil
@@ -576,49 +690,14 @@ GtLCodexAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 									, '): the configuration files were read instead' ] ].
 			aReadBy := 'the configuration files'.
 			theServers := theHome servers ].
-	(aWorkSession runMode trustsTheAgentFolder and: [ theOwnedNames isEmpty ])
+	aWorkSession runMode trustsTheAgentFolder
 		ifTrue: [ theServers := theServers
 					, (theFolder servers
 							reject: [ :each | theServers anySatisfy: [ :aListed | aListed name = each name ] ]) ].
 	^ GtLAgentOwnMcpServers
-		servers: (theServers
-				reject: [ :each | 
-					(theOwnedNames includes: each name)
-						and: [ (theHome serverNames includes: each name) not ] ])
+		servers: theServers
 		readBy: aReadBy
 		note: aNote
-]
-
-{ #category : 'launching' }
-GtLCodexAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
-	"Writes the run's .codex/config.toml as a file the workbench owns: a file the user edited since is kept, and the Prepare launch step says so. Through ACP nothing: Codex does not read the folder's .codex there, and the plan removed the workbench's own file before it listed Codex's servers."
-
-	| aFolder aPath |
-	(self writesProjectFilesFor: aWorkSession spec) ifFalse: [ ^ '' ].
-	aFolder := aWorkSession agentFolder.
-	aPath := self class projectConfigurationFile.
-	^ aFolder
-		updateManifest: [ (aFolder configuration isEditedFile: aPath)
-				ifTrue: [ 'kept ' , aPath , ': edited since the workbench wrote it' ]
-				ifFalse: [ (aFolder
-						writeOwnedFile: aPath
-						contents: (self projectConfigurationTextFor: aRun in: aWorkSession))
-						ifNil: [ 'kept ' , aPath , ': the folder''s own' ]
-						ifNotNil: [ 'wrote ' , aPath ] ] ]
-]
-
-{ #category : 'mcp servers' }
-GtLCodexAgentKind >> prepareListingFor: aContext in: aWorkSession [
-	"Through ACP the workbench's own .codex/config.toml goes first: a Terminal launch's servers, which the adapter would prefer to the requested ones."
-
-	(aWorkSession runMode drivesTheAgentThroughAcp
-		and: [ self isWorkbenchProjectFileIn: aWorkSession ])
-		ifTrue: [ aWorkSession agentFolder
-				updateManifest: [ aWorkSession agentFolder configuration
-						releaseOwnedFile: self class projectConfigurationFile ].
-			aContext
-				ifNotNil: [ aContext
-						note: 'removed the workbench''s ' , self class projectConfigurationFile ] ]
 ]
 
 { #category : 'validating' }
@@ -629,25 +708,6 @@ GtLCodexAgentKind >> problemsIn: aWorkbench folder: anAgentFolderOrNil [
 		and: [ (aWorkbench layout fileAt: self executable) exists not ])
 		ifTrue: [ ^ {'the Codex executable ' , self executable , ' does not exist'} ].
 	^ #()
-]
-
-{ #category : 'configuration' }
-GtLCodexAgentKind >> projectConfigurationFor: aRun in: aWorkSession [
-	"The keys of my settings that Codex reads from the project layer, then the mcp_servers tables of my delivery."
-
-	| aDictionary theServers |
-	aDictionary := settings projectConfigurationEntriesFor: setup.
-	theServers := self mcpDelivery mcpServersTableFor: aRun in: aWorkSession.
-	theServers ifNotEmpty: [ aDictionary at: 'mcp_servers' put: theServers ].
-	^ aDictionary
-]
-
-{ #category : 'configuration' }
-GtLCodexAgentKind >> projectConfigurationTextFor: aRun in: aWorkSession [
-	^ '# Written by the Agent Workbench before each launch of the work session '
-		, aWorkSession name , '; once you edit it, the workbench keeps it as it is.'
-		, String lf , String lf
-		, (GtLTomlWriter toml: (self projectConfigurationFor: aRun in: aWorkSession))
 ]
 
 { #category : 'converting' }
@@ -662,6 +722,25 @@ GtLCodexAgentKind >> readSpecParameters: aDictionary [
 { #category : 'initialization' }
 GtLCodexAgentKind >> recordWorkbenchSettingsIn: aWorkbench [
 	self settings completeHooksIn: aWorkbench
+]
+
+{ #category : 'mcp' }
+GtLCodexAgentKind >> releaseEarlierFilesIn: aWorkSession [
+	"The workbench writes no .codex/config.toml: the servers of a Terminal run go on its command line (mcpServersArgumentFor:in:). One an earlier workbench wrote, which the manifest records as its own and which nobody edited, goes before Codex's servers are read, so that its server of the work session's name is no collision; one edited since is the user's and stays (collisionProblemOf:in: says so)."
+
+	| aFolder aPath theOwners |
+	aFolder := aWorkSession agentFolder ifNil: [ ^ '' ].
+	aPath := self class projectConfigurationFile.
+	aFolder rereadManifest.
+	theOwners := aFolder records select: [ :each | each ownsFile: aPath ].
+	(theOwners isEmpty
+		or: [ theOwners anySatisfy: [ :each | each isEditedFile: aPath ] ])
+		ifTrue: [ ^ '' ].
+	theOwners do: [ :each | each releaseOwnedFile: aPath ].
+	aFolder
+		saveImageManifest;
+		saveManifest.
+	^ 'removed the ' , aPath , ' an earlier workbench wrote; '
 ]
 
 { #category : 'accessing' }
@@ -680,10 +759,9 @@ GtLCodexAgentKind >> skillsFolder [
 ]
 
 { #category : 'mcp' }
-GtLCodexAgentKind >> sourceOf: aName home: aHomeFile folder: aFolderFile owned: theOwnedNames [
+GtLCodexAgentKind >> sourceOf: aName home: aHomeFile folder: aFolderFile [
 	(aHomeFile serverNames includes: aName) ifTrue: [ ^ aHomeFile source ].
-	((aFolderFile serverNames includes: aName) and: [ (theOwnedNames includes: aName) not ])
-		ifTrue: [ ^ aFolderFile source ].
+	(aFolderFile serverNames includes: aName) ifTrue: [ ^ aFolderFile source ].
 	^ 'another layer of Codex'
 ]
 
@@ -702,7 +780,7 @@ GtLCodexAgentKind >> transcriptsPlaceText [
 
 { #category : 'trust' }
 GtLCodexAgentKind >> trust: aFolder in: aWorkSession [
-	"Appends [projects.""<folder>""] with trust_level = ""trusted"" to the Codex home's config.toml unless it has that table, and records in the folder's manifest what it appended, which untrust:in: removes again; a table the user had is never touched, also one that does not trust the folder, which the answer says."
+	"Appends [projects.""<folder>""] with trust_level = ""trusted"" to the Codex home's config.toml unless it has that table, and records in the folder's manifest the file and what it appended, which untrust:in: removes again; a table the user had is never touched, also one that does not trust the folder, which the answer says."
 
 	| aFile aTrustFile aKey anAdded |
 	aFile := self trustFileIn: aWorkSession.
@@ -716,44 +794,31 @@ GtLCodexAgentKind >> trust: aFolder in: aWorkSession [
 						, ' has a table of the folder with trust_level '
 						, ((aTrustFile trustLevelFor: aKey) ifNil: [ 'unset' ])
 						, ', which the workbench keeps; Codex ignores the folder''s .codex/config.toml and .codex/hooks.json' ] ].
-	aWorkSession agentFolder
-		updateManifest: [ aWorkSession agentFolder manifest
-				at: self class trustManifestKey
-				put: (OrderedDictionary new
-						at: 'file' put: aFile fullName;
-						at: 'added' put: anAdded;
-						yourself) ].
+	aWorkSession agentFolder recordTrustAddedIn: aFile appending: anAdded.
 	^ 'trusted'
 ]
 
 { #category : 'data locations' }
 GtLCodexAgentKind >> trustFileIn: aWorkSession [
-	^ (self codexHomeIn: aWorkSession) / 'config.toml'
-]
+	"By its real path (GtLWorkbenchLayout>>#realFileOf:), so that two work sessions that name one Codex home differently keep their trust in one file."
 
-{ #category : 'launching' }
-GtLCodexAgentKind >> turnOffArgumentFor: aRun [
-	"mcp_servers={…} as one -c override: an inline table that turns off, for the run, each enabled server of Codex's own configuration that is not the run's; nil when there is none or the delivery keeps them."
-
-	| aTable |
-	(self mcpDelivery turnsOffItsOwnServers
-		and: [ aRun notNil and: [ aRun mcpServers ownServers notNil ] ])
-		ifFalse: [ ^ nil ].
-	aTable := aRun mcpServers ownServers
-			codexTurnOffTableExcept: aRun mcpServers givenNames.
-	aTable ifEmpty: [ ^ nil ].
-	^ 'mcp_servers=' , (GtLTomlWriter inline: aTable)
+	^ aWorkSession workbench layout
+		realFileOf: (self codexHomeIn: aWorkSession) / 'config.toml'
 ]
 
 { #category : 'trust' }
 GtLCodexAgentKind >> untrust: aFolder in: aWorkSession [
-	| aRecord |
-	aRecord := aWorkSession agentFolder manifest
-			at: self class trustManifestKey
-			ifAbsent: [ ^ 'no trust entry recorded' ].
-	^ (GtLCodexTrustFile on: (aFolder fileSystem referenceTo: (aRecord at: 'file')))
-		untrust: (aRecord at: 'added')
-		through: aWorkSession system host
+	"Removes only what trust:in: appended to this Codex home's config.toml."
+
+	| aFile aRecord aMessage |
+	aFile := self trustFileIn: aWorkSession.
+	aRecord := (aWorkSession agentFolder trustAddedIn: aFile)
+			ifNil: [ ^ 'kept: the workbench did not add the trust entry in ' , aFile fullName ].
+	aMessage := (GtLCodexTrustFile on: aFile)
+			untrust: (aRecord at: 'added')
+			through: aWorkSession system host.
+	aWorkSession agentFolder forgetTrustAddedIn: aFile.
+	^ aMessage
 ]
 
 { #category : 'spec' }
@@ -763,6 +828,14 @@ GtLCodexAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: 
 			^ nil ].
 	^ 'Codex gets its MCP servers in one of two ways: codexRunOnly, only the run''s servers with the Codex configuration''s own turned off, or codexConfig, the run''s and the Codex configuration''s servers; not '
 		, aChoice
+]
+
+{ #category : 'configuration' }
+GtLCodexAgentKind >> workbenchRecordsIn: anAgentFolder [
+	"The records of the agent folder that the workbench's configuration writer keeps: the files it owns there."
+
+	^ anAgentFolder imageRecords
+		select: [ :each | each writerType = GtLWorkbenchConfigurationWriter jsonType ]
 ]
 
 { #category : 'converting' }
@@ -776,7 +849,7 @@ GtLCodexAgentKind >> writeSpecParametersTo: aDictionary [
 
 { #category : 'configuration' }
 GtLCodexAgentKind >> writesProjectFilesFor: aSpec [
-	"Codex reads .codex/config.toml and .codex/hooks.json only in a folder it trusts, and only a Terminal launch trusts it: through ACP the servers come with session/new."
+	"Codex reads .codex/hooks.json only in a folder it trusts, and only a Terminal launch trusts it."
 
 	^ aSpec runModeOrNoAgent trustsTheAgentFolder
 ]

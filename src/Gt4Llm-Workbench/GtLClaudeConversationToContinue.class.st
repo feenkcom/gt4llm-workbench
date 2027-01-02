@@ -64,6 +64,13 @@ GtLClaudeConversationToContinue >> claudeFolder [
 	^ claudeFolder
 ]
 
+{ #category : 'importing' }
+GtLClaudeConversationToContinue >> keepSetAsideFirst: aNumber [
+	"Forgets the copies recorded after the first aNumber, which the undo of a set-aside renamed back (GtLRestoreOtherTranscriptsAction)."
+
+	setAside := self setAside first: aNumber
+]
+
 { #category : 'accessing' }
 GtLClaudeConversationToContinue >> latestTranscriptFileIn: aLayout [
 	"The copy Create brings in: the latest one at that time, whichever was listed or chosen."
@@ -86,6 +93,13 @@ GtLClaudeConversationToContinue >> noteCopiedFrom: aTranscript settingAside: the
 { #category : 'reading' }
 GtLClaudeConversationToContinue >> noteOtherTranscripts: thePaths [
 	otherTranscripts := thePaths asArray
+]
+
+{ #category : 'importing' }
+GtLClaudeConversationToContinue >> noteSetAside: thePairs [
+	"The other copies a change of run mode renamed after Create (GtLSetAsideOtherTranscriptsAction), as from -> to paths."
+
+	setAside := self setAside , thePairs asArray
 ]
 
 { #category : 'validating' }

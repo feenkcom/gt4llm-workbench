@@ -1,7 +1,7 @@
 "
 I am the naming policy of a work session whose folder name the user gave, in the New session form or through the workbench MCP tools.
 
-A name has only lower-case letters a-z, digits and -, does not start or end with -, and has at most 64 characters: Claude Code turns the other characters of an agent folder's path into - for its project folder, and a case-insensitive volume makes Foo and foo one folder, so other names could let two agent folders share their transcripts ({{gtMethod:GtLExplicitNamingPolicy class>>#allowedCharacters}}). I refuse a name whose session folder exists already, also as a folder whose name differs only in case or gives Claude Code the same project ({{gtMethod:GtLWorkbenchLayout>>#folderLike:for:}}); {{gtClass:GtLNewAgentFolderPolicy}} refuses one whose agent folder exists.
+A name has only lower-case letters a-z, digits and - ({{gtMethod:GtLExplicitNamingPolicy class>>#problemsOfFolderName:}}, the rule of shared agent folder and memory folder names too), does not start or end with -, and has at most 64 characters: Claude Code turns the other characters of an agent folder's path into - for its project folder, and a case-insensitive volume makes Foo and foo one folder, so other names could let two agent folders share their transcripts ({{gtMethod:GtLExplicitNamingPolicy class>>#allowedCharacters}}). I refuse a name whose session folder exists already, also as a folder whose name differs only in case or gives Claude Code the same project ({{gtMethod:GtLWorkbenchLayout>>#folderLike:for:}}); {{gtClass:GtLNewAgentFolderPolicy}} refuses one whose agent folder exists.
 
 I try only that name, never another: when another work session holds it, the plan of Create is refused; when its folder was made after the plan was made, the submit is refused, or the folder step fails, before anything of the work session exists.
 "
@@ -28,6 +28,11 @@ GtLExplicitNamingPolicy class >> folderName: aString [
 	^ self new setFolderName: aString
 ]
 
+{ #category : 'validating' }
+GtLExplicitNamingPolicy class >> isFolderName: aString [
+	^ (self problemsOfFolderName: aString) isEmpty
+]
+
 { #category : 'persistence' }
 GtLExplicitNamingPolicy class >> jsonType [
 	^ 'folderName'
@@ -36,6 +41,25 @@ GtLExplicitNamingPolicy class >> jsonType [
 { #category : 'accessing' }
 GtLExplicitNamingPolicy class >> maxSize [
 	^ 64
+]
+
+{ #category : 'validating' }
+GtLExplicitNamingPolicy class >> problemsOfFolderName: aString [
+	"Why aString cannot name a folder the workbench makes by a name: a session folder with its new agent folder, a shared agent folder or a memory folder. Lower-case letters a-z, digits and - (allowedCharacters), not - first or last, at most maxSize characters: no two such names are one folder on a case-insensitive volume or one project of Claude Code."
+
+	| theProblems |
+	aString isEmpty ifTrue: [ ^ {'it needs at least one character'} ].
+	theProblems := OrderedCollection new.
+	(aString allSatisfy: [ :each | self allowedCharacters includes: each ])
+		ifFalse: [ theProblems
+				add: aString printString , ' may only have lower-case letters a-z, digits and -' ].
+	(aString first = $- or: [ aString last = $- ])
+		ifTrue: [ theProblems add: 'it cannot start or end with -' ].
+	aString size > self maxSize
+		ifTrue: [ theProblems
+				add: 'it has ' , aString size printString , ' characters, at most '
+						, self maxSize printString ].
+	^ theProblems asArray
 ]
 
 { #category : 'accessing' }
@@ -59,19 +83,7 @@ GtLExplicitNamingPolicy >> label [
 
 { #category : 'validating' }
 GtLExplicitNamingPolicy >> nameProblems [
-	| theProblems |
-	theProblems := OrderedCollection new.
-	folderName isEmpty ifTrue: [ ^ {'it needs at least one character'} ].
-	(folderName allSatisfy: [ :each | self class allowedCharacters includes: each ])
-		ifFalse: [ theProblems
-				add: folderName printString , ' may only have lower-case letters a-z, digits and -' ].
-	(folderName first = $- or: [ folderName last = $- ])
-		ifTrue: [ theProblems add: 'it cannot start or end with -' ].
-	folderName size > self class maxSize
-		ifTrue: [ theProblems
-				add: 'it has ' , folderName size printString , ' characters, at most '
-						, self class maxSize printString ].
-	^ theProblems asArray
+	^ self class problemsOfFolderName: folderName
 ]
 
 { #category : 'validating' }

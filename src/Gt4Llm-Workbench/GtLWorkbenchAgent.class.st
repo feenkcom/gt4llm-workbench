@@ -1,9 +1,9 @@
 "
 I am the workbench agent: the Claude Code a user opens from the workbench to control its work sessions through the workbench MCP tools.
 
-I run in my own folder ({{gtMethod:GtLWorkbench>>#workbenchAgentFolder}}), whose .mcp.json points at the port of the workbench MCP tools server ({{gtClass:GtLWorkbenchMcpToolsService}}). I take my agent, environment and terminal from the first profile that runs Claude Code in a terminal ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}), and start from a wrapper script ({{gtClass:GtLAgentWrapperScript}}) as a work session's agent does. My instructions tell me to use the tools only when the user asks: to create work sessions (subagents in images of their own), or to inspect or debug them, never on my own initiative ({{gtMethod:GtLWorkbenchAgent>>#purposeInstructions}}).
+I run in my own folder ({{gtMethod:GtLWorkbench>>#workbenchAgentFolder}}), whose .mcp.json points at the port of the workbench MCP tools server ({{gtClass:GtLWorkbenchMcpToolsService}}). I take my agent, environment and terminal from the first profile with Claude Code ({{gtMethod:GtLWorkbenchProfile>>#isForWorkbenchAgent}}), and start in a terminal from a wrapper script ({{gtClass:GtLAgentWrapperScript}}), as a work session's agent does, whatever the Preferred run mode, with the memory Claude Code keys on my folder, whatever the Claude Code memory of new work sessions ({{gtMethod:GtLWorkbenchAgent>>#spec}}). My instructions tell me to use the tools only when the user asks: to create work sessions (subagents in images of their own), or to inspect or debug them, never on my own initiative ({{gtMethod:GtLWorkbenchAgent>>#purposeInstructions}}).
 - {{gtMethod:GtLWorkbenchAgent>>#prepareFolderForMcpPort:}}, sent at every Serve, writes my instructions as .claude/rules/workbench.md, generated from the tools so that they never name a tool that does not exist ({{gtMethod:GtLWorkbenchAgent>>#instructions}}), my server in .mcp.json, the skills of the workbench's skill pages, and my profile's Claude settings and configuration parts ({{gtMethod:GtLWorkbenchAgent>>#configureFolderIn:for:}}). It keeps the user's own CLAUDE.md, other servers and edited files, and writes no settings and no parts while my profile has problems.
-- {{gtMethod:GtLWorkbenchAgent>>#openWithPrompt:}} opens me in a terminal; {{gtMethod:GtLWorkbenchAgent>>#refusalReason}} says why I cannot open: the tools are not served, no profile runs Claude Code in a terminal, or my setup has problems.
+- {{gtMethod:GtLWorkbenchAgent>>#openWithPrompt:}} opens me in a terminal; {{gtMethod:GtLWorkbenchAgent>>#refusalReason}} says why I cannot open: the tools are not served, no profile has Claude Code, or my setup has problems.
 - {{gtMethod:GtLWorkbenchAgent>>#claudeLogin}} answers the login of my Claude folder when my Claude settings offer one (not with Bedrock); {{gtMethod:GtLWorkbenchAgent>>#claudeLoginRefusal}} says why not.
 "
 Class {
@@ -67,8 +67,7 @@ GtLWorkbenchAgent >> claudeLoginRefusal [
 	"Why the workbench agent has no login, or nil, with a first clause short enough for the Actions menu (GtLWorkbench>>#menuReasonOf:). As in the New session form, only Claude Code with a Claude settings type that offers a login (None) has one, and only while the workbench image's login token does not log it in; Bedrock signs in through AWS."
 
 	| aKind |
-	self profile
-		ifNil: [ ^ 'no Claude-in-Terminal profile to take the agent from' ].
+	self profile ifNil: [ ^ 'no Claude Code profile to take the agent from' ].
 	aKind := self spec agentKind.
 	aKind claudeAgentKind
 		ifNil: [ ^ 'no Claude login: the workbench agent does not run Claude Code' ].
@@ -294,8 +293,7 @@ GtLWorkbenchAgent >> purposeInstructions [
 GtLWorkbenchAgent >> refusalReason [
 	workbench workbenchMcpToolsService isRunning
 		ifFalse: [ ^ 'serve the workbench MCP tools first: the agent''s .mcp.json points at their port' ].
-	self profile
-		ifNil: [ ^ 'no Claude-in-Terminal profile to take the agent from' ].
+	self profile ifNil: [ ^ 'no Claude Code profile to take the agent from' ].
 	(self problemsWith: self spec)
 		ifNotEmpty: [ :theProblems | ^ '; ' join: theProblems ].
 	^ nil
@@ -343,7 +341,13 @@ GtLWorkbenchAgent >> skillsNoteOf: anAgentFolder [
 
 { #category : 'accessing' }
 GtLWorkbenchAgent >> spec [
-	^ self profile specIn: workbench
+	"My profile's spec in Terminal, with the memory of my own folder: I open from a wrapper script in a terminal, whatever the Preferred run mode, and I am no work session, so the Claude Code memory of new work sessions is not mine."
+
+	| aSpec |
+	aSpec := self profile specIn: workbench.
+	aSpec agent runMode: GtLTerminalRunMode new.
+	aSpec agentKind ifNotNil: [ :aKind | aKind useTheAgentFoldersMemory ].
+	^ aSpec
 ]
 
 { #category : 'accessing' }

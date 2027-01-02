@@ -45,7 +45,8 @@ conversation. The user stays in control at all times.
 
 **What it supports.** Agent images from a GT release, a new local build, a copy of an installation, or an existing
 installation used in place. Claude Code and Codex, each in a Terminal window or through ACP inside the agent image, or
-no agent (worker images): the agent and where it runs are two choices (DEC-50). Claude Code runs with one explicit
+no agent (worker images): the agent and where it runs are two choices (DEC-50); a profile names the agent, not where
+it runs, which the workbench setting Preferred run mode chooses, Terminal by default (DEC-101). Claude Code runs with one explicit
 Claude folder, and the workbench writes Claude settings for a session only when chosen (DEC-57); Codex has its sign-in
 types (DEC-52). A GT window, no window yet, or a headless image. Agent image code: Take the workbench image's code,
 Take it if newer, or Keep its own code. The *code version* is the number of the image-side protocol of the agent-image
@@ -120,7 +121,7 @@ operations on images").
 | Enablement and activation | `GtLWorkbenchEnablement`, `GtLWorkbenchActivation` | Whether the workbench is active in this image; what starts and stops it with the image | the one entry gate of scripts |
 | Settings | `GtLWorkbenchSettings`, `GtLWorkbenchSettingsFile` | The user's choices in `settings.json`, each a `GtLWorkbenchSetting` with a type | a change is an operation |
 | Work session | `GtLWorkSession` | One task: its folder is its identity; its parts are its descriptor file, image controller, agent, chat and submissions (`GtLWorkSessionSubmissions`) | one row of the list |
-| Profile, request, spec | `GtLWorkbenchProfile`, `GtLWorkSessionRequest`, `GtLWorkSessionSpec` | A template; what the user asks for, edited part by part; what a work session is made of, frozen at Create | the spec is saved in `session.json` (`GtLWorkSessionDescriptor`) |
+| Profile, request, spec | `GtLWorkbenchProfile`, `GtLWorkSessionRequest`, `GtLWorkSessionSpec` | A template; what the user asks for, edited part by part; what a work session is made of, frozen at Create but for where its agent runs (DEC-98) | the spec is saved in `session.json` (`GtLWorkSessionDescriptor`) |
 | Operation kind | `GtLOperationKind` | What can be asked of a work session or the workbench: key, label, description, menu group, header button, gate, planner | the registry every caller reads |
 | Work session operation | `GtLWorkSessionOperation` | An operation of a work session, with its menu, gate and views | planned by a `GtLWorkSessionPlanner` |
 | Menu item, preview, Help | `GtLWorkSessionMenuItem`, `GtLWorkSessionActionPlanElement`, `GtLOperationHelp` | One kind offered in the Lifecycle or Actions menu or as a header button, with the one plan it would run; its short preview; the explanation of that plan | the kind's group decides the menu |
@@ -128,10 +129,12 @@ operations on images").
 | Probe and monitor | `GtLWorkSessionProbe`, `GtLWorkbenchMonitor` | One immutable probe of a work session; the only background worker, which probes | views and gates read the latest probe |
 | Image source | `GtLImageSource` | Where an agent image comes from; adds its provisioning to Create as typed actions | release, local build, copy, existing installation |
 | Release choice | `GtLReleaseChoice` | Which GT release a release source downloads; resolved to a tag in the spec of Create | its kinds, each a class (`GtLReleaseChoice class>>#kinds`): the latest, the workbench image's, a fixed tag, the workbench setting's |
-| Agent kind and run mode | `GtLAgentKind`, `GtLAgentRunMode` | Which agent runs (`GtLClaudeCodeAgentKind`, `GtLCodexAgentKind`) and where (Terminal, ACP, detached) | settings per kind (`GtLAgentSettings`) and setup types (`GtLClaudeSetup`, `GtLCodexSetup`) |
+| Agent kind and run mode | `GtLAgentKind`, `GtLAgentRunMode` | Which agent runs (`GtLClaudeCodeAgentKind`, `GtLCodexAgentKind`) and where (Terminal, ACP, detached); the run mode is chosen at each start and kept, with the records of the run modes used (`GtLAgentSpec>>#keptRunModes`, DEC-98, DEC-100) | settings per kind (`GtLAgentSettings`) and setup types (`GtLClaudeSetup`, `GtLCodexSetup`) |
 | Conversation, run, turn | `GtLAgentConversation`, `GtLAgentRun`, `GtLSessionChatTurn` | One agent conversation; one launch for it; one turn of its chat, gt4llm's, which every view reads with the run (`GtLWorkSessionChatRun`, DEC-95) | read from the transcript through gt4llm's session layer |
 | Activity | `GtLAgentActivity` | The facts of a conversation's records: title, tokens, context size, running tool, first prompt, counts; no turn | built by `GtLAgentActivityBuilder` from the transcript's batches |
-| Agent folder | `GtLAgentFolder` | The agent's working directory, written key by key with ownership records | rendered by the workbench image (`GtLRenderedAgentConfiguration`), written by the agent image |
+| Memory | `GtLClaudeMemory`, `GtLMemoryFolder` | Claude Code's memory for the runs of a work session: Claude's default (the agent folder's project folder in the Claude folder), a shared memory folder or off, chosen per work session and applied from its next run (DEC-104); a shared memory folder and the work sessions that use it (DEC-105) | a Claude Code setting (`GtLClaudeCodeSettings>>#memory`); the setting Claude Code memory of new work sessions fills a request (DEC-106); Codex keeps memories per Codex home (`GtLCodexSettings>>#memories`, DEC-107) |
+| Agent folder | `GtLAgentFolder` | The agent's working directory, written key by key with ownership records; it holds one folder configuration (`GtLAgentSpec>>#folderConfigurationDigest`, DEC-108), while each work session's run choices differ | rendered by the workbench image (`GtLRenderedAgentConfiguration`), written by the agent image |
+| Agent folder policy | `GtLAgentFolderPolicy` | Which folder the agent starts in: a new folder of its own, one inside the work session, a shared agent folder under `agents-shared/` (`GtLSharedAgentFolderPolicy`, DEC-109) or an existing folder; a shared or existing one is written once and again by Refresh configuration (DEC-110) | the setting Default shared agent folder is a new request's folder while it fits (DEC-109) |
 | Agent image startup | `GtLAgentImageStartup` | The startup operation inside an agent image: its steps (`GtLStartupAction`), its status and pulse | started by `startup.st` |
 | Control channel | `GtLControlChannel` | PharoLink to a running agent image, verified to reach that image | only literals cross it (`GtLRemoteSource`) |
 | Code policy and image contract | `GtLCodePolicy`, `GtLImageContract` | How the workbench code reaches an agent image; the versions of the files each image writes for the other | code version `GtLAgentImageStartup class>>#codeVersion` |
@@ -206,8 +209,10 @@ Under the root (`GtLWorkbenchLayout`; its Folders view lists them):
 | `creating/` | a session folder while Create writes its `session.json`, renamed into `sessions/` then; the undo of a cut Create removes it | workbench image |
 | `sessions/<folder>/` | one work session (below) | workbench image; the agent image its own files |
 | `agents/<folder>/` | agent folders the workbench made | the agent image writes the configuration; the workbench image the manifest, the trust and what a launch writes |
+| `agents-shared/<name>/` | shared agent folders (`GtLSharedAgentFolderPolicy`), made by the first start that uses one, never deleted | as `agents/` |
 | `downloads/`, `exports/<digest>/` | releases, installers, ACP adapters; the code an agent image loads | made once |
 | `registry/` | hook records | the agent's hooks |
+| `memories/<name>/` | shared memory folders of Claude Code (`GtLMemoryFolder`), made by the first launch that uses one, never deleted | Claude Code; the workbench image makes the folder |
 | `measurements/`, `trash/`, `logs/` | disk measurements, folders being deleted, Beacon files (never deleted) | workbench image |
 
 In a session folder (each format's kind and version: the Formats view of `GtLFileFormat`):
@@ -258,9 +263,11 @@ holds it and an example that shows it. Rules 1 to 27 are the design rules the re
 `requirements.ston`); a change that breaks a rule is a decision (`DECISIONS.md`) and changes the rule here.
 
 1. **A spec, not a profile name.** A request and a profile give a spec, written at Create and read back, never looked
-   up again; strategies persist as data (a type and parameters), and a type an image lacks keeps its data and makes the
-   row a descriptor problem. Held in `GtLWorkSessionSpec`, `GtLTypedRecord`, `GtLRecordTypes`. Shown by
-   `GtLAgentImagePackageExamples>>#specRoundTripKeepsClientStep`.
+   up again; it names no profile (DEC-103), and the run mode is the one part a start changes (DEC-98). Strategies
+   persist as data (a type and parameters), and a type an image lacks keeps its data and makes the row a descriptor
+   problem. Held in `GtLWorkSessionSpec`, `GtLTypedRecord`, `GtLRecordTypes`. Shown by
+   `GtLAgentImagePackageExamples>>#specRoundTripKeepsClientStep`,
+   `GtLWorkbenchRunModeExamples>>#theSpecRecordsNoProfile`.
 2. **Identity by place.** A work session is its session folder; a name or id that does not match it, a duplicate id or
    a spec without its required strategies is a descriptor problem row, never a merge; a copy takes no process,
    conversation or agent folder from what it copied. Work session ids are fixed when the request is made (DEC-86).
@@ -451,9 +458,32 @@ holds it and an example that shows it. Rules 1 to 27 are the design rules the re
     `GtLWorkbenchCodexExamples>>#codexDeliveryThatKeepsItsOwnServers`.
 39. **A path is absolute by the rule of the host.** A path setting is a path of the machine the workbench image runs
     on, so the host of this VM says what is absolute: `/…` on macOS and Linux, `C:\…` or `\\server\share` on Windows.
-    Held in `GtLHost>>#isAbsolutePath:`, `GtLPathSettingType>>#accepts:`. Shown by
+    Held in `GtLHost>>#isAbsolutePath:`, `GtLPathSettingType>>#accepts:`, and by the memory, agent folder and
+    Default shared agent folder texts (`GtLClaudeMemory class>>#problemOfFolderText:`,
+    `GtLSharedAgentFolderSettingType>>#problemOfText:`, `GtLWorkbench>>#defaultSharedAgentFolderPolicy`). Shown by
     `GtLHostExamples>>#eachHostSaysWhichPathsAreAbsolute` and
     `GtLWorkbenchSettingsExamples>>#aPathSettingIsAbsoluteByTheRuleOfTheHost`.
+40. **An agent folder holds one folder configuration.** The work sessions that start their agent in one folder agree on
+    the agent, the sign-in type and its keys, an MCP delivery into the folder and the configuration parts; their run
+    choices (model, effort, permission mode, language, memory, run mode) are their own. A folder is named by its real
+    path, so one folder has one path. Held in `GtLAgentSpec>>#folderConfigurationDigest`,
+    `GtLAgentFolder>>#isConfiguredLike:`, `GtLWorkbenchLayout>>#realPathOf:`. Shown by
+    `GtLWorkbenchSharedAgentFolderExamples>>#anExistingFolderTakesAnotherModelButNotOtherInstructions` and
+    `GtLWorkbenchSharedAgentFolderExamples>>#anAgentFolderNamedThroughALinkIsStoredByItsRealPath`.
+41. **No Delete deletes a shared agent folder.** Delete keeps a folder under `agents-shared`, whichever choice reached
+    it, and its trust, also for its last work session and with Delete with agent folder, and it keeps any folder
+    another work session uses; the last one removes only what its agent image alone wrote and nobody changed. A trust
+    entry goes only from a trust file the workbench added it to, with the last work session on the folder that keeps
+    its trust there. Held in `GtLWorkSessionDeletion>>#keepsTheSharedFolder`,
+    `GtLWorkSessionDeletion>>#otherUsersOfTrustFile`. Shown by
+    `GtLWorkbenchSharedAgentFolderExamples>>#deleteNeverDeletesASharedFolder`,
+    `GtLWorkbenchSharedAgentFolderExamples>>#deleteKeepsAFolderOfAgentsSharedAlsoChosenByItsPath` and
+    `GtLWorkbenchSharedAgentFolderExamples>>#deleteRemovesOnlyTheTrustEntriesTheWorkbenchAddedPerClaudeFolder`.
+42. **The run mode never changes while a run is alive or of unknown liveness.** So `GtLWorkSessionAgent>>#isRunAlive`
+    and the liveness readers read the work session's current run mode, which is the run's own. Held in
+    `GtLWorkSessionStatus>>#noAgentRunRefusal`, the status gate of the starts and of Change where the agent runs
+    (`GtLWorkSession>>#refusalToRunIn:`), `GtLChangeRunModePlanner`, and the guard `GtLCheckRunModeAction`. Shown by
+    `GtLWorkbenchRunModeExamples>>#aChangeIsRefusedWhileAnAgentRunIsAlive`.
 
 ## 5. Extension points
 
@@ -462,7 +492,7 @@ prove each point; the page "Agent Workbench: enabling, UI, extensions and testin
 
 | What | How |
 |---|---|
-| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>`; a release source names a release choice (`GtLReleaseImageSource choice:`): the workbench setting's, as the built-in profiles do (`followingTheSetting`), the latest, the workbench image's or a fixed tag (`tag:`) |
+| Profiles | Class-side methods of `GtLWorkbenchProfile` with `<gtLWorkbenchProfile: n>`; a release source names a release choice (`GtLReleaseImageSource choice:`): the workbench setting's, as the built-in profiles do (`followingTheSetting`), the latest, the workbench image's or a fixed tag (`tag:`); a profile names no run mode (DEC-101) |
 | Root layout | A class-side method of `GtLWorkbenchLayout` with a higher `<gtLWorkbenchLayout: n>` |
 | Operation kinds | Class-side methods of `GtLOperationKind` with `<gtLWorkbenchOperationKind: n>`, naming a `GtLWorkSessionPlanner` subclass (`GtLExampleEvaluationPlanner`), with a label, a description of two or three sentences and a menu group (`menuGroup:`; the group decides the menu), and `beHeaderAction` for a button in the work session header |
 | Image sources | Subclass `GtLImageSource` (or `GtLBlockImageSource`) and add the provisioning as typed actions (`addProvisioningActionsTo:from:planner:`); `GtLPreCopyHook` for a copy |
@@ -494,6 +524,13 @@ client's image are kept with the client's material, outside the repository.
 - Settings precedence: the agent folder's `.claude/settings.local.json`, then `.claude/settings.json`, then the Claude
   folder's `settings.json`; Bedrock needs a region and does not read `~/.aws/config`.
 - An agent whose HOME has no onboarding state stops at first-run onboarding, so HOME comes from the user database.
+- Memory (2.1.358): `autoMemoryDirectory` and `autoMemoryEnabled: false` are read from `--settings`; without them
+  the memory is `projects/<slug>/memory/` of the Claude folder, where the slug is the agent folder's, or the git
+  repository root's when the agent folder is inside a repository, so all folders of one repository share it. Claude
+  makes that folder, empty, at the first run, and writes the approvals of a folder inside a repository to the root's
+  `.claude/settings.local.json`.
+- Two runs at once in one folder keep separate transcripts, and both add their approvals to the folder's
+  `.claude/settings.local.json` (not checked for the same millisecond).
 - The `Notification` hook also fires for an idle prompt; only a permission prompt needs the user.
 - After a compaction only the first 5,000 tokens of an invoked skill are kept; a skill name is 1–64 lowercase letters,
   digits and single hyphens.
@@ -501,7 +538,8 @@ client's image are kept with the client's material, outside the repository.
 **The Claude ACP adapter** (`claude-agent-acp` 0.114.0): strict reaches it as `strictMcpConfig` with a gt4llm that
 has `sdkOptions:`; its options are model, effort, ultracode and mode, set after the session exists; loading a
 conversation replays the first project folder that holds `<id>.jsonl`, which is why other copies are set aside
-(DEC-23); it cannot carry a `headersHelper`; a first install downloads about 460 MB.
+(DEC-23); it cannot carry a `headersHelper`; a first install downloads about 460 MB. It merges the `settings` of the Claude
+Code options into its SDK settings, so `autoMemoryDirectory` and `autoMemoryEnabled` reach it there (DEC-104).
 
 **Codex** (Codex CLI 0.177.3):
 - `CODEX_HOME` (default `~/.codex`) holds `config.toml`, `auth.json`, `models_cache.json`, the rollouts and
@@ -510,12 +548,20 @@ conversation replays the first project folder that holds `<id>.jsonl`, which is 
 - With `-a never` Codex still asks for MCP tools and fails the call; `default_tools_approval_mode = "approve"` lets it
   run (DEC-54).
 - Hooks it has not reviewed stop the TUI at startup; `--dangerously-bypass-hook-trust` skips the review.
+- Memories are off by default and kept per Codex home (`memories_v2/` and a store keyed by conversation, with no
+  folder); `--enable memories` and `--disable memories` turn them on and off for a launch (DEC-107). A memory is
+  made only after a conversation stays idle for hours, which was not checked.
 - No flag gives a new session its id; it is captured from the rollout. `codex resume <id>` appends to the same rollout
   and is refused while another process holds the conversation.
+- `-c 'mcp_servers={…}'` merges per server over the home's and the folder's `config.toml` and wins over both; a
+  profile (`-p`) loses to the folder's file. `--help` labels `-c` deprecated, with no other flag for MCP servers, and
+  prints no warning. Two runs in one folder, each with its own `-c` server, each see only their own.
 
 **The Codex ACP adapter** (`@agentclientprotocol/codex-acp` 2.14.1): its session id is the Codex thread id; the run's
 MCP servers come with `session/new`, and Codex's own are turned off through `CODEX_CONFIG`; its modes are
-`read-only`, `workspace-write` and `agent-full-access`.
+`read-only`, `workspace-write` and `agent-full-access`;
+`CODEX_CONFIG` with `features.memories` turns memories on and off; it skips a requested server whose name the Codex
+configuration defines already.
 
 **GT and Pharo:**
 - The session reading layer `Gt4Llm-AgentSessions` is in the GT releases `GtLWorkbenchActivation class>>#requiredGtRelease`
@@ -581,11 +627,23 @@ network share (rule 39).
 - **Workbench MCP tools:** no tool answers permissions and questions.
 - **Ports:** folders of failed Creates stay; after a restart the claims of a running image read "reserved for a start".
 - **ACP:** tab states are prefix-matched strings; the tab reopen and the ACP replay are covered only by live checks.
+  The language reaches Claude Code through ACP only with claude-agent-acp, which reads the Claude Code options. The
+  adapter runs its own Claude Code version on a transcript a Terminal run of the user's CLI also writes; the live
+  checks found no difference. After a change of run mode the effective permission mode can differ where the model
+  offers no auto mode (DEC-98).
+- **Memory:** Memory reaches Claude Code through ACP only with
+  claude-agent-acp and an agent image whose gt4llm passes the Claude Code options; otherwise a start with a shared
+  memory folder or Off is refused (DEC-104). The note that a folder is inside a git repository is read when the Overview
+  or the form is shown; an agent folder that becomes part of a repository later changes its memory.
 - **Resume:** no "in use" note for a conversation; setting copies aside also renames copies no work session owns;
   gt4llm's transcript file filter is copied (`GtLClaudeFolder>>#isTranscriptFile:`).
 - **Agent folder:** views of a long-lived folder may lag until the next write; client writers have no form fields; a
-  client key in `spec.profile` is not kept; a Codex folder whose run mode became ACP keeps its `.codex/config.toml`
-  after Refresh configuration.
+  file the workbench wrote and the user removed is written again at the next start of a folder of its own, and only by
+  Refresh configuration in a shared or existing folder; two Claude Code runs at once were checked in one folder, not
+  their writes of `.claude/settings.local.json` in the same millisecond.
+- **Not built:** Claude Code's memory as Lepiter pages (one page per work session) may come later; so may an action
+  that stops the agent and switches its run mode in one step: a change of run mode is refused while a run is alive
+  (DEC-99).
 - **Environment values:** only an exact `${NAME}` refers to a variable of the agent environment; `${NAME:-default}`
   and text around a `${NAME}` are literals (`GtLMcpServerConfiguration`, `GtLAgentEnvironmentResolution`).
 - **Agent image code:** a load of the same code version from another workbench image is told apart only by its
@@ -603,7 +661,8 @@ network share (rule 39).
   opens.
 - **Codex:** not yet aligned with Claude Code's one explicit folder; no Bedrock sign-in type, workbench agent, agent
   colour or subagents; in Terminal without hooks permission prompts are not seen; the reasoning levels are one list
-  for every model; Refresh configuration does not rewrite `.codex/config.toml`.
+  for every model; Codex started by hand in an agent folder gets no workbench MCP server, since the servers are on
+  the command line of a run; `-c` is labelled deprecated by Codex.
 - **The repository:** no CI runs its examples yet; with two clones that hold the workbench package, the registration
   takes the first in Iceberg's registry; an image whose default database holds older pages with the same titles finds
   those by title too.

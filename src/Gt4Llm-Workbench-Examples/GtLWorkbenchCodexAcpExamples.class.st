@@ -7,7 +7,7 @@ I cover:
 - the request: it names the Codex ACP client and the pinned codex-acp adapter, and carries Codex's model, reasoning effort, MCP servers and CODEX_HOME ({{gtMethod:GtLWorkbenchCodexAcpExamples>>#codexRequestNamesItsClientAndCarriesItsSettings}})
 - the approvals and the sandbox become one mode of the adapter, and the two built-in Codex ACP profiles give Codex through ACP in a GT window, with the adapter pinned
 - the guard: an image without the Codex ACP client, or one that keeps older workbench code, fails the launch at its guard step, before anything starts ({{gtMethod:GtLWorkbenchCodexAcpExamples>>#imageWithoutTheCodexClientIsRefusedBeforeLaunch}})
-- Codex's own MCP servers: the listing runs the codex the launch runs, after the workbench's own .codex/config.toml of a Terminal run is removed ({{gtMethod:GtLWorkbenchCodexAcpExamples>>#codexHomeServersAreTurnedOffThroughAcp}})
+- Codex's own MCP servers: the listing runs the codex the launch runs ({{gtMethod:GtLWorkbenchCodexAcpExamples>>#codexHomeServersAreTurnedOffThroughAcp}})
 - the start turns those servers off through CODEX_CONFIG, merged over an inherited one, and the MCP servers view runs no listing itself
 - the agent folder: through ACP the workbench writes no .codex files there, and the Agent settings view names none
 - identity: the conversation id is the ACP session id, and the rollout, written later, is found by that id in the day folders since the run started
@@ -283,34 +283,14 @@ GtLWorkbenchCodexAcpExamples >> codexListingRunsTheCodexTheLaunchRuns [
 	^ aWorkSession
 ]
 
-{ #category : 'codex mcp servers' }
-GtLWorkbenchCodexAcpExamples >> codexOwnedProjectFileIsRemovedBeforeAnAcpLaunch [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-12.1 the .codex/config.toml the workbench wrote for a terminal launch holds that run''s gtoolkit, which the ACP adapter would prefer to the requested server: before an ACP launch reads Codex''s own servers it removes that file when the user did not edit it'>
-	| aWorkbench aRequest anOperation aWorkSession aFile |
-	aWorkbench := self acpWorkbench.
-	aRequest := self codexAcpRequestIn: aWorkbench.
-	aRequest useCodexInTerminal.
-	anOperation := aWorkbench create: aRequest.
-	self assert: anOperation isDone description: [ anOperation summary ].
-	aWorkSession := anOperation workSession.
-	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
-	self assert: (aFile contents includesSubstring: '[mcp_servers.gtoolkit]').
-	aWorkSession spec agent runMode: GtLAcpRunMode new.
-	aWorkSession spec agentKind prepareListingFor: nil in: aWorkSession.
-	self assert: aFile exists not.
-	self
-		assert: (aWorkSession agentFolder configuration ownsFile: '.codex/config.toml') not.
-	^ aWorkSession
-]
-
 { #category : 'examples' }
 GtLWorkbenchCodexAcpExamples >> codexProfilesThroughAcp [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 the built-in profiles GT release + Codex through ACP and GT local build + Codex through ACP give Codex through ACP in a GT window, with the codex-acp adapter pinned (a work session records it at its first launch), and the first sign-in type the workbench offers'>
+	<gtLRequirement: 'agent-workbench/request-12.1 the built-in profiles GT release + Codex and GT local build + Codex give Codex through ACP, under the Preferred run mode ACP, in a GT window, with the codex-acp adapter pinned (a work session records it at its first launch), and the first sign-in type the workbench offers'>
 	| aWorkbench theSpecs |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	theSpecs := #(#releaseWithCodexThroughAcp #localBuildWithCodexThroughAcp)
+	self assert: (aWorkbench changeSettingAt: #preferredRunMode to: 'acp') isNil.
+	theSpecs := #(#releaseWithCodex #localBuildWithCodex)
 			collect: [ :aSelector | 
 				| aProfile aSpec aReadBack |
 				aProfile := GtLWorkbenchProfile perform: aSelector.
@@ -437,23 +417,21 @@ GtLWorkbenchCodexAcpExamples >> codexRunHeaderShowsItsOwnFields [
 		assert: (aProperties summaryPairs collect: [ :each | each key ]) asArray
 		equals: #(#model #reasoningEffort #mode #setup).
 	self
-		assert: (aProperties summaryPairs collect: [ :each | each valueText ]) asArray
-				allButLast
+		assert: ((aProperties summaryPairs collect: [ :each | each valueText ]) asArray first: 3)
 		equals: #('gpt-5.5' 'high' 'workspace-write').
 	self
 		assert: (aProperties configOptions collect: [ :each | each at: 'id' ]) asArray
-		equals: #('model' 'reasoning_effort' 'mode').
+		equals: #('model' 'reasoning_effort' 'mode' 'memories').
 	self
 		assert: (aProperties readOnlyRows collect: [ :each | each key ]) asArray
-		equals: #(#setupLabel #mcpServers).
+		equals: #(#runsIn #setupLabel #mcpServers).
 	self
 		assert: (aProperties changesOf: #setup)
 		equals: 'never: the transcripts live in its Codex home'.
 	aProperties refreshThen: [ :theProperties | theProperties ].
 	self assert: aProperties hasLiveOptions.
 	self
-		assert: (aProperties summaryPairs collect: [ :each | each valueText ]) asArray
-				allButLast
+		assert: ((aProperties summaryPairs collect: [ :each | each valueText ]) asArray first: 3)
 		equals: #('gpt-5.5' 'high' 'workspace-write').
 	aProperties setConfigOption: 'mode' value: 'agent-full-access'.
 	aProperties setConfigOption: 'reasoning_effort' value: 'low'.
@@ -470,7 +448,7 @@ GtLWorkbenchCodexAcpExamples >> codexRunHeaderShowsItsOwnFields [
 		equals: #(#model #reasoningEffort #approvalPolicy #sandbox #setup).
 	self
 		assert: (aNextRun configOptions collect: [ :each | each at: 'id' ]) asArray
-		equals: #('model' 'reasoning_effort' 'approval_policy' 'sandbox').
+		equals: #('model' 'reasoning_effort' 'approval_policy' 'sandbox' 'memories').
 	aNextRun setConfigOption: 'sandbox' value: 'read-only'.
 	self
 		assert: aTerminalSession spec agentKind settings sandbox
@@ -576,28 +554,25 @@ GtLWorkbenchCodexAcpExamples >> requestJsonOf: aWorkSession [
 
 { #category : 'examples' }
 GtLWorkbenchCodexAcpExamples >> theMcpServersViewReadsNothingAndReadAgainChangesNothing [
-	"Computing the MCP servers view of a run that recorded no own servers runs no listing and removes no file; Read again lists, and leaves the workbench's own .codex/config.toml to the launch plan's step."
+	"Computing the MCP servers view of a run that recorded no own servers runs no listing; Read again lists once."
 
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-15.8 computing the MCP servers view runs no listing of the agent''s own servers and removes no file; Read again lists them once and shows them, and leaves the run''s record and the workbench''s own .codex/config.toml as they are'>
-	| aWorkbench aRequest anOperation aWorkSession aFile theBefore aView theServers |
+	<gtLRequirement: 'agent-workbench/request-9.3 agent-workbench/request-15.8 computing the MCP servers view runs no listing of the agent''s own servers; Read again lists them once and shows them, and leaves the run''s record as it is'>
+	| aWorkbench aRequest anOperation aWorkSession theBefore aView theServers |
 	aWorkbench := self acpWorkbench.
 	aRequest := self codexAcpRequestIn: aWorkbench.
 	aRequest useCodexInTerminal.
 	anOperation := aWorkbench create: aRequest.
 	self assert: anOperation isDone description: [ anOperation summary ].
 	aWorkSession := anOperation workSession.
-	aFile := aWorkSession agentFolder directory / '.codex' / 'config.toml'.
 	aWorkSession spec agent runMode: GtLAcpRunMode new.
 	aWorkSession agent currentRun mcpServers ownServers: nil.
 	theBefore := (self listingCommandsOf: aWorkbench) size.
 	aView := aWorkSession gtMcpServersFor: GtPhlowEmptyView new.
 	aView itemsProviderComputation value.
 	self assert: (self listingCommandsOf: aWorkbench) size equals: theBefore.
-	self assert: aFile exists.
 	theServers := aWorkSession agent readOwnMcpServersAgain.
 	self assert: (self listingCommandsOf: aWorkbench) size equals: theBefore + 1.
-	self assert: aFile exists.
 	self assert: aWorkSession agent shownOwnMcpServers == theServers.
 	self assert: aWorkSession agent currentRun mcpServers ownServers isNil.
 	^ aWorkSession

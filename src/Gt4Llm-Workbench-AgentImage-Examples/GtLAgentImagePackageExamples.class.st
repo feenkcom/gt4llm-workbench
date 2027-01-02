@@ -994,9 +994,7 @@ GtLAgentImagePackageExamples >> specWithClientStep [
 	<gtExample>
 	<gtLRequirement: 'agent-workbench/rule-1 spec, not profile name'>
 	| aSpec |
-	aSpec := GtLWorkSessionSpec new
-			profileName: 'Client profile';
-			yourself.
+	aSpec := GtLWorkSessionSpec new.
 	aSpec services
 		add: (GtLServiceSpec mcp
 				port: 8301;

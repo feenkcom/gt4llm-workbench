@@ -1071,8 +1071,7 @@ GtLWorkSessionGlanceExamples >> lifecycleDropdownShowsEveryLifecycleKindAndDisab
 								join: ((each query // BrLabel) all collect: [ :aLabel | aLabel text asString ])) ] ].
 	self
 		assert: theEnabled keys asSet
-		equals: (aWorkSession lifecycleMenuItems
-				collect: [ :each | (#'work-session-action-' , each key) asSymbol ]) asSet.
+		equals: (aWorkSession lifecycleMenuItems collect: [ :each | each menuItemId ]) asSet.
 	self assert: (theEnabled at: #'work-session-action-stopImage').
 	self assert: (theEnabled at: #'work-session-action-startImage') not.
 	self assert: (theEnabled at: #'work-session-action-delete') not.
@@ -1119,7 +1118,7 @@ GtLWorkSessionGlanceExamples >> lifecycleMenuHasEveryStartAndStopOfTheImageAndTh
 		equals: #('Start' 'Stop' 'Processes' 'Installation' 'Removal').
 	self
 		assert: (theGroups at: 'Start') asArray
-		equals: #(#'work-session-action-startAndContinue' #'work-session-action-startImage' #'work-session-action-startWithAGtWindow' #'work-session-action-retry').
+		equals: #(#'work-session-action-startAndContinue' #'work-session-action-startAndContinue-acp' #'work-session-action-startImage' #'work-session-action-startWithAGtWindow' #'work-session-action-retry').
 	self
 		assert: (theGroups at: 'Stop') asArray
 		equals: #(#'work-session-action-stopAgent' #'work-session-action-shutdown' #'work-session-action-stopImage' #'work-session-action-stopWithoutSaving' #'work-session-action-killImage').
@@ -1308,7 +1307,7 @@ GtLWorkSessionGlanceExamples >> overviewRowsOpenTheirObjects [
 	self assert: (theObjects at: 'Agent folder') equals: aWorkSession agentFolder.
 	self assert: (theObjects at: 'Ports') equals: aWorkSession services.
 	self assert: (theObjects at: 'Conversations') == aWorkSession agent.
-	self assert: (theObjects at: 'Profile') == aWorkSession spec.
+	self assert: (theObjects includesKey: 'Profile') not.
 	self
 		assert: (theObjects at: 'Last outcome') == aWorkSession submissions lastOperation.
 	self assert: (theObjects at: 'Tool calls') size equals: 6.

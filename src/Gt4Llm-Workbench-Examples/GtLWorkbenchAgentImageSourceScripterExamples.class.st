@@ -28,10 +28,10 @@ GtLWorkbenchAgentImageSourceScripterExamples >> formOffersLocalBuildAndCopyOfAnI
 		sourceInstallationAt: (aWorkbench layout root fileSystem / 'installations' / 'gt-dev')
 				ensureCreateDirectory.
 	aLocalBuildId := self scripterExamples
-			idOfProfileNamed: 'GT local build + Claude in Terminal'
+			idOfProfileNamed: 'GT local build + Claude'
 			in: aWorkbench.
 	aCopyId := self scripterExamples
-			idOfProfileNamed: 'Copy of an installation + Claude in Terminal'
+			idOfProfileNamed: 'Copy of an installation + Claude'
 			in: aWorkbench.
 	aScripter := self scripterExamples
 			scripterOn: (GtInspectorTool forObject: aWorkbench newRequest)

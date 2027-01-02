@@ -13,7 +13,7 @@ Class {
 		'release',
 		'agent',
 		'isQuickStart',
-		'runMode',
+		'launchRunMode',
 		'claudeFolder'
 	],
 	#category : 'Gt4Llm-Workbench-McpTools',
@@ -93,6 +93,20 @@ GtLProfileSummary >> isQuickStartDescription [
 		accessor: #isQuickStart
 ]
 
+{ #category : 'accessing' }
+GtLProfileSummary >> launchRunMode [
+	^ launchRunMode
+]
+
+{ #category : 'magritte' }
+GtLProfileSummary >> launchRunModeDescription [
+	<magritteDescription>
+	^ MAStringDescription new
+		label: 'Run mode of a launch';
+		accessor: #launchRunMode;
+		comment: 'where launchWorkSession with this profile and no runMode runs its agent now: the workbench''s Preferred run mode (terminal or acp) when the agent can run in it, else the first run mode the agent can run in. A profile names no run mode; absent without an agent.'
+]
+
 { #category : 'magritte' }
 GtLProfileSummary >> llmRawDataViewFor: aDataView [
 	<gtLlmDataView>
@@ -133,20 +147,6 @@ GtLProfileSummary >> releaseDescription [
 		comment: 'For a GT release, the tag a new work session of the profile downloads now and where it comes from: the latest release on GitHub, the workbench image''s own (also while the latest is not known) or a fixed tag; absent for another image source. launchWorkSession''s releaseTag chooses otherwise.'
 ]
 
-{ #category : 'accessing' }
-GtLProfileSummary >> runMode [
-	^ runMode
-]
-
-{ #category : 'magritte' }
-GtLProfileSummary >> runModeDescription [
-	<magritteDescription>
-	^ MAStringDescription new
-		label: 'Run mode';
-		accessor: #runMode;
-		comment: 'terminal or acp, as launchWorkSession''s runMode takes it, or detached for an agent the workbench does not launch; absent without an agent.'
-]
-
 { #category : 'initialization' }
 GtLProfileSummary >> setProfile: aProfile in: aWorkbench [
 	| aRequest |
@@ -159,8 +159,8 @@ GtLProfileSummary >> setProfile: aProfile in: aWorkbench [
 	agent := aProfile hasAgent
 			ifTrue: [ aProfile template agentKind class toolName ]
 			ifFalse: [ 'none' ].
-	runMode := aProfile hasAgent
-			ifTrue: [ aProfile template runMode formChoice asString ].
+	launchRunMode := aProfile hasAgent
+			ifTrue: [ aRequest startingRunModeChoice asString ].
 	claudeFolder := aRequest claudeFolderText.
 	isQuickStart := aProfile == aWorkbench quickStartProfile
 ]

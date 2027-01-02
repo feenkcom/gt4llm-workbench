@@ -912,7 +912,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T02:37:59.636917+02:00"
+									"dateAndTimeString" : "2027-01-01T06:29:23.197434+02:00"
 								}
 							},
 							"uid" : {
@@ -922,7 +922,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**The work session tool** ({{gtClass:GtLWorkSessionTool}}) has a tinted header with the title, the status badge (the badge is the status) and, in grey, only what it does not say (the running tool, waiting for your prompt, the failure; shown only when its words fit whole, else the Details line says it), the context in percent, the header buttons, and the Lifecycle and Actions menus. A cancelled creation shows the amber Incomplete badge."
+							"string" : "**The work session tool** ({{gtClass:GtLWorkSessionTool}}) has a tinted header with the title, the status badge (the badge is the status) and, in grey, only what it does not say (the running tool, waiting for your prompt, the failure; shown only when its words fit whole, else the Details line says it), the context in percent, the header buttons, and the Lifecycle and Actions menus; when the whole title does not fit beside the buttons and menus, as in a tool beside another one, they go to a line under it ({{gtMethod:GtLWorkSessionHeaderElement>>#placeTheTools}}). A cancelled creation shows the amber Incomplete badge."
 						},
 						{
 							"__type" : "textSnippet",
@@ -949,7 +949,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T02:37:59.758473+02:00"
+									"dateAndTimeString" : "2027-01-01T02:04:26.349984+02:00"
 								}
 							},
 							"uid" : {
@@ -959,7 +959,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**The header buttons and the menus.** Each operation kind names its menu group ({{gtMethod:GtLWorkSessionMenuItem class>>#menuGroups}}), and the group decides the menu. The Lifecycle menu holds every start and stop of the image and of the agent: Start (Start and continue, Start image, Start with a GT window, Retry) and Stop (Stop agent, Shut down, Stop image, Stop without saving, Kill image), then Processes, Installation and Removal. The Actions menu holds Inspection, Operation, Agent, Worlds and Problems. A kind is in one menu only, and each menu's tooltip names its groups. A header button is the item of a menu with the same label, shown while the state allows it ({{gtMethod:GtLWorkSession>>#headerMenuItems}}): Stop agent while the agent runs, Start and continue and Start image for a stopped work session with a conversation, Start image for one without, Retry for an incomplete one, Debug startup and Open folder for their problems."
+							"string" : "**The header buttons and the menus.** Each operation kind names its menu group ({{gtMethod:GtLWorkSessionMenuItem class>>#menuGroups}}), and the group decides the menu. The Lifecycle menu holds every start and stop of the image and of the agent: Start (Start and continue, Start image, Start with a GT window, Retry) and Stop (Stop agent, Shut down, Stop image, Stop without saving, Kill image), then Processes, Installation and Removal. The Actions menu holds Inspection, Operation, Agent, Worlds and Problems. A kind is in one menu only, and each menu's tooltip names its groups. A header button is the item of a menu with the same label, shown while the state allows it ({{gtMethod:GtLWorkSession>>#headerMenuItems}}): Stop agent while the agent runs, Start and continue and Start image for a stopped work session with a conversation, Start image for one without, Retry for an incomplete one, Debug startup and Open folder for their problems. Start and continue, New conversation and Continue the conversation say where they start the agent, and the menus also hold each in the other run mode; in the header a dropdown beside Start and continue, the only start with a button, offers the other run mode ({{gtClass:GtLWorkSessionRunModeChoicesTarget}}), and the Chat composer has the starts of the other run mode in one dropdown after the buttons of its own, with a refused one disabled and its reason as tooltip. The next-run properties have a Runs in row, which runs Change where the agent runs, is read only while an agent run is alive or its liveness is unknown ({{gtMethod:GtLNextRunProperties>>#runsInOption}}), and is read again whenever the run mode changes."
 						},
 						{
 							"__type" : "textSnippet",
@@ -986,7 +986,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T03:53:39.245831+02:00"
+									"dateAndTimeString" : "2027-01-01T06:29:23.198771+02:00"
 								}
 							},
 							"uid" : {
@@ -996,7 +996,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**Refused items and previews.** A refused menu item says why in a few words (\"needs Stopped\", \"not while Running\", \"stop the agent first\") and has no icon; an item that shows its plan ends with \"…\". An allowed item shows its preview ({{gtClass:GtLWorkSessionActionPlanElement}}): the label, what the kind does ({{gtMethod:GtLOperationKind>>#description}}), a summary of its plan in grey (its steps, after which step it is not undone and, for a plan that loses work, that you confirm it when you run it), one line per loss, and Run, Run and inspect, Inspect plan and Help. The plan shown is the item's plan, kept while it is current ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}), so Run runs what the preview showed; once that plan was submitted, or another operation or a change of the facts made it stale, the item plans again, so a click in a pinned menu or on a header button never submits an old plan. Help ({{gtClass:GtLOperationHelp}}) explains that plan: what the kind does, where it is allowed, whether it is allowed now, the summary, the losses and the numbered steps, with Inspect plan. Inspect plan opens the operation on its Plan view, the kind's description, the summary in the same grey and the numbered steps with their intent; the table of the steps is its Plan details view."
+							"string" : "**Refused items and previews.** A refused menu item says why in a few words (\"needs Stopped\", \"not while Running\", \"stop the agent first\", \"not through ACP: MCP server entra\") and has no icon; an item that shows its plan ends with \"…\". An allowed item shows its preview ({{gtClass:GtLWorkSessionActionPlanElement}}): the label, what the kind does ({{gtMethod:GtLOperationKind>>#description}}), a summary of its plan in grey (its steps, after which step it is not undone and, for a plan that loses work, that you confirm it when you run it), one line per loss, and Run, Run and inspect, Inspect plan and Help. The plan shown is the item's plan, kept while it is current ({{gtMethod:GtLWorkSessionMenuItem>>#plan}}), so Run runs what the preview showed; once that plan was submitted, or another operation or a change of the facts made it stale, the item plans again, so a click in a pinned menu or on a header button never submits an old plan. Help ({{gtClass:GtLOperationHelp}}) explains that plan: what the kind does, where it is allowed, whether it is allowed now, the summary, the losses and the numbered steps, with Inspect plan. Inspect plan opens the operation on its Plan view, the kind's description, the summary in the same grey and the numbered steps with their intent; the table of the steps is its Plan details view."
 						},
 						{
 							"__type" : "textSnippet",

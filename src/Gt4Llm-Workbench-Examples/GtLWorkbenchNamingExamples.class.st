@@ -243,7 +243,7 @@ GtLWorkbenchNamingExamples >> anExplicitFolderNameWinsOverAClientNamingPolicy [
 	<gtLRequirement: 'agent-workbench/request-9.14 agent-workbench/client-2.1 a folder name given with the request wins over the profile''s naming policy, also a client''s (run_<unix seconds>); without one the client''s policy names the folder, and the form''s caption shows its pattern'>
 	| aWorkbench aProfile aNamed anUnnamed |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
-	aProfile := aWorkbench profileNamed: 'Fake installation + Claude in Terminal'.
+	aProfile := aWorkbench profileNamed: 'Fake installation + Claude'.
 	aProfile namingPolicy: (GtLTimestampNamingPolicy new prefix: 'run_').
 	aNamed := (aWorkbench
 			create: ((GtLWorkbenchExamples new requestIn: aWorkbench)

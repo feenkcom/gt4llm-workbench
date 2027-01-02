@@ -38,7 +38,8 @@ GtLAcpSessionProperties >> applied: anId value: aValue after: anEvaluation [
 GtLAcpSessionProperties >> changesOf: aKey [
 	(#(#model #effort #reasoningEffort #mode #ultracode) includes: aKey)
 		ifTrue: [ ^ 'live, and kept for the next conversation' ].
-	aKey = #language ifTrue: [ ^ 'next conversation (a system prompt)' ].
+	aKey = #language ifTrue: [ ^ 'next run (a Claude Code setting)' ].
+	aKey = #memory ifTrue: [ ^ 'next run (a Claude Code setting)' ].
 	aKey = #context ifTrue: [ ^ 'through the model ([1m])' ].
 	aKey = #mcpServers ifTrue: [ ^ 'next conversation' ].
 	^ 'never: the transcripts live in ' , self agentKind transcriptsPlaceText
@@ -57,7 +58,7 @@ GtLAcpSessionProperties >> choicesIn: theOptions [
 
 { #category : 'private' }
 GtLAcpSessionProperties >> claudeLivePairsFrom: aSettings [
-	"The language is not an option of the adapter: it is the run's system prompt."
+	"The language is not an option of the adapter: each launch passes it as a Claude Code setting (GtLAcpSessionDriver>>#clientFor:), so it applies at the next run."
 
 	^ {self
 			livePair: #model
@@ -84,7 +85,7 @@ GtLAcpSessionProperties >> claudeLivePairsFrom: aSettings [
 
 { #category : 'private' }
 GtLAcpSessionProperties >> claudeReadOnlyRowsFrom: aSettings [
-	"Language and context size: neither is an option of the adapter."
+	"Language, context size and memory: none is an option of the adapter."
 
 	| aRow |
 	aRow := [ :aKey :aLabel :aValue | 
@@ -103,7 +104,11 @@ GtLAcpSessionProperties >> claudeReadOnlyRowsFrom: aSettings [
 		aRow
 			value: #context
 			value: 'Context size'
-			value: aSettings contextSizeLabel}
+			value: aSettings contextSizeLabel.
+		aRow
+			value: #memory
+			value: 'Memory'
+			value: (aSettings memory labelIn: workSession workbench layout)}
 ]
 
 { #category : 'private' }
@@ -228,11 +233,14 @@ GtLAcpSessionProperties >> readAgainDelay [
 
 { #category : 'accessing' }
 GtLAcpSessionProperties >> readOnlyRows [
-	"The setup and the MCP servers, with the rows of the agent kind's settings between them."
+	"Where the agent runs, the setup and the MCP servers, with the rows of the agent kind's settings between them. The Runs in comment stays short, so that its value stays whole in a narrow tool; its tooltip says when it changes."
 
 	| theRunSettings |
 	theRunSettings := self runSettings ifNil: [ self specSettings ].
-	^ {self setupRow} , (theRunSettings acpReadOnlyRowsIn: self)
+	^ {(self runsInRowChanging: 'after this run')
+			changesReason: 'at the next start, once this run has ended';
+			yourself.
+		self setupRow} , (theRunSettings acpReadOnlyRowsIn: self)
 		, {self mcpServersProperty}
 ]
 

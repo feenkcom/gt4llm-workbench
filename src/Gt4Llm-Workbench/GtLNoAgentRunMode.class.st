@@ -66,6 +66,11 @@ GtLNoAgentRunMode >> resumeLineFor: aConversation in: aWorkSession [
 	^ nil
 ]
 
+{ #category : 'accessing' }
+GtLNoAgentRunMode >> runsInPhrase [
+	^ 'without an agent'
+]
+
 { #category : 'launching' }
 GtLNoAgentRunMode >> startStepLabel [
 	^ 'No agent'

@@ -470,20 +470,18 @@ GtLWorkbenchMcpToolsExamples >> launchWithoutAProfileNameUsesTheQuickStartProfil
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	aWorkbench
 		addProfile: (GtLWorkbenchProfile
-				name: 'Local build + Claude in Terminal'
+				name: 'Local build + Claude'
 				description: 'For examples'
 				template: (GtLWorkbenchProfile
-						claudeInTerminalTemplateFrom: GtLLocalBuildImageSource new)).
-	self
-		assert: aWorkbench profiles first name
-		equals: 'Local build + Claude in Terminal'.
+						claudeTemplateFrom: GtLLocalBuildImageSource new)).
+	self assert: aWorkbench profiles first name equals: 'Local build + Claude'.
 	self
 		call: (GtLLaunchWorkSessionTool new workbench: aWorkbench)
 		with: {'prompt' -> 'Run the parser tests'} asDictionary.
 	aWorkSession := aWorkbench workSessions first.
 	self
-		assert: aWorkSession spec profileName
-		equals: aWorkbench quickStartProfile name.
+		assert: aWorkSession spec imageSource formChoice
+		equals: aWorkbench quickStartProfile template imageSource formChoice.
 	self assert: aWorkbench newRequest profile == aWorkbench quickStartProfile.
 	self
 		assert: (GtLLaunchWorkSessionTool new profileNameDescription comment
@@ -741,7 +739,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptContinuesOrStartsAConversation [
 	self assert: aCall result isGtLlmErrorResult.
 	self
 		assert: aCall result targetObject errorMessage
-		equals: 'Continue the conversation refused: an agent run is alive'.
+		equals: 'Continue the conversation in Terminal refused: an agent run is alive'.
 	aWorkSession stopAgent.
 	aSummary := self
 			jsonOf: (self
@@ -750,7 +748,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptContinuesOrStartsAConversation [
 							'prompt' -> 'Now add a test'} asDictionary).
 	self
 		assert: (aSummary at: 'lastOutcome')
-		equals: 'Continue the conversation done'.
+		equals: 'Continue the conversation in Terminal done'.
 	self assert: aWorkSession agent currentConversation == aConversation.
 	self assert: aConversation runs size equals: 2.
 	self assert: aWorkSession agent currentRun prompt equals: 'Now add a test'.
@@ -798,7 +796,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptToAStoppedSessionStartsItAndContinues 
 	self assert: aCall result isGtLlmErrorResult not.
 	self
 		assert: ((self jsonOf: aCall) at: 'lastOutcome')
-		equals: 'Start and continue done'.
+		equals: 'Start and continue in Terminal done'.
 	self assert: aWorkSession agent currentConversation == aConversation.
 	self assert: aWorkSession agent currentRun prompt equals: 'Now add a test'.
 	^ aCall
@@ -820,7 +818,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptWithNewConversationToAStoppedSessionIs
 	self assert: aCall result isGtLlmErrorResult.
 	self
 		assert: (aCall result targetObject errorMessage
-				beginsWith: 'New conversation refused: New conversation needs Running').
+				beginsWith: 'New conversation in Terminal refused: New conversation needs Running').
 	self assert: aWorkSession status state equals: GtLWorkSessionState stopped.
 	self
 		assert: (GtLSendPromptTool new description
@@ -846,7 +844,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptWithNothingToContinueStartsANewConvers
 	self assert: aCall result isGtLlmErrorResult not.
 	self
 		assert: ((self jsonOf: aCall) at: 'lastOutcome')
-		equals: 'New conversation done'.
+		equals: 'New conversation in Terminal done'.
 	self assert: aRunning agent currentRun prompt equals: 'Hello'.
 	aStopped := GtLWorkbenchExamples new stoppedWorkSession.
 	aStopped agent conversations removeAll.
@@ -857,7 +855,7 @@ GtLWorkbenchMcpToolsExamples >> sendPromptWithNothingToContinueStartsANewConvers
 	self assert: aRefused result isGtLlmErrorResult.
 	self
 		assert: (aRefused result targetObject errorMessage
-				beginsWith: 'Continue the conversation refused: Continue the conversation needs Running').
+				beginsWith: 'Continue the conversation in Terminal refused: Continue the conversation needs Running').
 	self assert: aStopped status state equals: GtLWorkSessionState stopped.
 	self
 		assert: (GtLSendPromptTool new description

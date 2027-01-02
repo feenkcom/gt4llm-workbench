@@ -256,7 +256,7 @@ GtLWorkSessionAgentFolderExamples >> sharedAgentFolderMerged [
 	self assert: aWorkSession agentFolder isCreatedByWorkbench not.
 	self
 		assert: aWorkSession agentFolder configurationOwner
-		equals: aWorkSession spec configurationDigest.
+		equals: aWorkSession spec folderConfigurationDigest.
 	^ aWorkSession agentFolder
 ]
 

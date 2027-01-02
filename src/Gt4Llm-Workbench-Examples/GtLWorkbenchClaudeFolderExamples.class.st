@@ -468,7 +468,7 @@ GtLWorkbenchClaudeFolderExamples >> loginRunsClaudeOnTheChosenFolderOnlyForNone 
 { #category : 'examples' }
 GtLWorkbenchClaudeFolderExamples >> newClaudeFolderSaysToLogInFirst [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-14.1 a chosen Claude folder that does not exist yet, or has no .claude.json (no login, no onboarding), gives a note, not a problem, that names the folder as the editor shows it: log in first, or Claude Code stops at its first-run onboarding; Claude''s default folder and a folder logged in to give none'>
+	<gtLRequirement: 'agent-workbench/request-14.1 a chosen Claude folder that does not exist yet, has no .claude.json (no login) or one without hasCompletedOnboarding (a run through ACP writes one), gives a note, not a problem, that names the folder as the editor shows it: log in first, or Claude Code in a Terminal stops at its first-run onboarding; Claude''s default folder and a folder logged in to give none'>
 	| aWorkbench aRequest aFolder theNotes |
 	aWorkbench := self defaultWorkbench.
 	aRequest := GtLWorkbenchExamples new requestIn: aWorkbench.
@@ -479,11 +479,16 @@ GtLWorkbenchClaudeFolderExamples >> newClaudeFolderSaysToLogInFirst [
 	aFolder := aWorkbench agentHome / '.claude-custom'.
 	self
 		assert: theNotes value asArray
-		equals: #('the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code stops at its first-run onboarding').
+		equals: #('the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code in a Terminal stops at its first-run onboarding').
 	self assert: aRequest validate isEmpty.
 	aFolder ensureCreateDirectory.
 	self assert: (theNotes value first includesSubstring: ' has no login yet: ').
 	aFolder / '.claude.json' writeStreamDo: [ :aStream | aStream nextPutAll: '{}' ].
+	self
+		assert: (theNotes value first
+				includesSubstring: ' has not been through Claude Code''s first-run onboarding yet: ').
+	(aFolder / '.claude.json') ensureDelete
+		writeStreamDo: [ :aStream | aStream nextPutAll: '{"hasCompletedOnboarding": true}' ].
 	self assert: theNotes value isEmpty.
 	^ aRequest
 ]
@@ -619,7 +624,7 @@ GtLWorkbenchClaudeFolderExamples >> profileHomeIsTheHomeOfTheClaudeFolderTexts [
 	self
 		assert: (aRequest notes select: [ :each | each beginsWith: 'the Claude folder ' ])
 				asArray
-		equals: #('the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code stops at its first-run onboarding').
+		equals: #('the Claude folder ~/.claude-custom does not exist yet: log in first (Log in…), or Claude Code in a Terminal stops at its first-run onboarding').
 	GtLWorkbenchScripterExamples new assertNoRenderingErrorsIn: aScripter.
 	^ aScripter
 ]

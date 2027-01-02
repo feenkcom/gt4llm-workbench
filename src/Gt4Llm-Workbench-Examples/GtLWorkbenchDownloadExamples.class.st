@@ -118,7 +118,7 @@ GtLWorkbenchDownloadExamples >> releaseCreateIn: aWorkbench [
 	^ aWorkbench
 		create: ((GtLWorkSessionRequest
 				workbench: aWorkbench
-				profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+				profile: GtLWorkbenchProfile releaseWithClaude)
 				title: 'Download';
 				yourself)
 ]

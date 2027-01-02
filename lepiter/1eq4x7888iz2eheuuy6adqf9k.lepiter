@@ -378,7 +378,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Profile** ({{gtClass:GtLWorkbenchProfile}}): a template for new work sessions, such as \"GT release + Claude in Terminal\", \"GT local build + Codex through ACP\" or \"Worker image (no agent)\". A client package adds its own."
+							"string" : "- **Profile** ({{gtClass:GtLWorkbenchProfile}}): a template for new work sessions, such as \"GT release + Claude\", \"GT local build + Codex\" or \"Worker image (no agent)\": an image source and an agent, not where the agent runs. A client package adds its own."
 						},
 						{
 							"__type" : "textSnippet",
@@ -442,7 +442,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.186177+02:00"
+									"dateAndTimeString" : "2027-01-01T02:04:36.3876+02:00"
 								}
 							},
 							"uid" : {
@@ -452,7 +452,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Spec** ({{gtClass:GtLWorkSessionSpec}}): what one work session is made of and runs with, resolved from its request and frozen at Create and saved in `session.json`. Its image part is what the agent image reads and runs; its agent part is what the workbench image launches."
+							"string" : "- **Spec** ({{gtClass:GtLWorkSessionSpec}}): what one work session is made of and runs with, resolved from its request, frozen at Create but for where its agent runs, and saved in `session.json`. Its image part is what the agent image reads and runs; its agent part is what the workbench image launches."
 						},
 						{
 							"__type" : "textSnippet",
@@ -553,7 +553,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.189207+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:00.119799+02:00"
 								}
 							},
 							"uid" : {
@@ -563,7 +563,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **Agent folder** ({{gtClass:GtLAgentFolder}}): the agent's working directory, with `CLAUDE.md`, `.claude/` and `.mcp.json` for Claude Code, or `AGENTS.md`, `.agents/skills/` and `.codex/` for Codex. The workbench writes it key by key and records what it owns, so the user's own edits are kept."
+							"string" : "- **Agent folder** ({{gtClass:GtLAgentFolder}}): the agent's working directory, with `CLAUDE.md`, `.claude/` and `.mcp.json` for Claude Code, or `AGENTS.md`, `.agents/skills/` and `.codex/` for Codex. The workbench writes it key by key and records what it owns, so the user's own edits are kept. Several work sessions may share one folder when they agree on its configuration ({{gtClass:GtLSharedAgentFolderPolicy}})."
 						},
 						{
 							"__type" : "textSnippet",
@@ -702,7 +702,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.200089+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:00.145450+02:00"
 								}
 							},
 							"uid" : {
@@ -712,7 +712,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "2. **Start.** The workbench image renders the agent configuration into `agent-configuration.json`, writes `startup.st` and spawns the VM with it. The image runs its startup steps, among them the write of the agent folder from that file, and writes `startup-status.json`; the workbench image waits for it to say ready."
+							"string" : "2. **Start.** The workbench image renders the agent configuration into `agent-configuration.json` (a shared or existing agent folder keeps its render until Refresh configuration), writes `startup.st` and spawns the VM with it. The image runs its startup steps, among them the write of the agent folder from that file, and writes `startup-status.json`; the workbench image waits for it to say ready."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1184,7 +1184,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.207561+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:00.171273+02:00"
 								}
 							},
 							"uid" : {
@@ -1194,7 +1194,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- `agents/<name>/`: the agent folders the workbench created."
+							"string" : "- `agents/<name>/`: the agent folders the workbench created; `agents-shared/<name>/`: the shared agent folders, each made by the first start that uses it and never deleted by a Delete; `memories/<name>/`: the shared memory folders of Claude Code ({{gtClass:GtLMemoryFolder}}), each made by the first launch that uses it and never deleted."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2000,7 +2000,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.231564+02:00"
+									"dateAndTimeString" : "2027-01-01T08:44:00.196945+02:00"
 								}
 							},
 							"uid" : {
@@ -2010,7 +2010,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "- **MCP delivery.** For Claude Code, strict by default: Claude sees only the servers of its run. Alternatively the run's servers plus the folder's and the user's, or the folder's `.mcp.json`. For Codex, the folder's `.codex/config.toml` in Terminal, the ACP request through ACP."
+							"string" : "- **MCP delivery.** For Claude Code, strict by default: Claude sees only the servers of its run. Alternatively the run's servers plus the folder's and the user's, or the folder's `.mcp.json`. For Codex, one `-c mcp_servers` table of the command line in Terminal, the ACP request through ACP."
 						},
 						{
 							"__type" : "textSnippet",

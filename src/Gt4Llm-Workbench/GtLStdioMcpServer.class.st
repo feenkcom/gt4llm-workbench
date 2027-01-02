@@ -101,7 +101,7 @@ GtLStdioMcpServer >> codexRefusalReason [
 	({self command} , self arguments
 		anySatisfy: [ :each | (self class variableNamesIn: each) notEmpty ])
 		ifTrue: [ ^ 'the command of ' , self problemSubject
-				, ' refers to the agent environment (${NAME}): Codex''s .codex/config.toml cannot expand it' ].
+				, ' refers to the agent environment (${NAME}): Codex''s mcp_servers override (-c) cannot expand it' ].
 	self environment
 		keysAndValuesDo: [ :aName :aValue | 
 			((self class variableNamesIn: aValue) notEmpty

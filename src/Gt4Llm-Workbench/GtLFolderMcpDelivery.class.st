@@ -243,3 +243,8 @@ GtLFolderMcpDelivery >> settingsEntriesFor: aRun in: aWorkSession [
 				collect: [ :each | (each serverNameIn: aWorkSession) -> (each claudeEntryIn: aWorkSession) ])
 		from: self originLabel
 ]
+
+{ #category : 'testing' }
+GtLFolderMcpDelivery >> writesIntoTheAgentFolder [
+	^ true
+]

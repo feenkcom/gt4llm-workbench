@@ -157,11 +157,16 @@ never the activity, which keeps only facts (`GtLAgentActivity`).
   understood by its class, a keyword selector has an implementor), writes the unresolved ones to `{{OUT}}` and answers
   `'checked N unresolved M'`: M is 0 after a docs change. A unary selector alone is not checked: it is as often a JSON
   key or a value.
+- [`requirements-check.st`](tools/requirements-check.st) (`--var FILE=<requirements.ston>`): reads the file as the
+  requirements catalog does (`GtLRequirementCatalog>>#load`, with STON) and answers
+  `'entries N problem P unknown M ids'`: after a change of `requirements.ston` or of a `gtLRequirement:` pragma, N is
+  the number of entries, P is nil and M is 0 (every id an example names is in the file). A quote in a text is `\'`,
+  as STON writes it, not the doubled quote of Smalltalk: a file that does not parse leaves the catalog empty.
 
 `runall.st` and `export.st` read the packages from the loaded baseline and refuse without it; the build script loads
 every package of the export, which must hold the baseline.
 
-`runall.st`, `runlist.st`, `viewcheck.st`, `export.st` and `refs-check.st` are evaluated in a running image through its MCP server,
+`runall.st`, `runlist.st`, `viewcheck.st`, `export.st`, `refs-check.st` and `requirements-check.st` are evaluated in a running image through its MCP server,
 by a client that replaces `{{NAME}}` with a value first (`--var NAME=value`). The build script runs at the command line
 of a GT installation, and `refs.py` with Python 3.
 
@@ -469,7 +474,8 @@ done with that agent, a handful of tiny prompts in one live check. Its way:
    accepted, the hook review screen, what lands in the agent's home (`models_cache.json`, the rollouts' first records).
    A run that stops at a prompt of the agent (a hook review, a login) costs nothing; stop it there.
 3. **Then tiny prompts**, one fact each: "Reply with the word READY and nothing else.", or one MCP tool call to the
-   agent image (`3 + 4`). One Terminal run, its resume, one ACP run; no task work.
+   agent image (`3 + 4`). One Terminal run, its resume, one ACP run, and a start of the same conversation in the
+   other run mode; no task work.
 4. **The agent's home.** Use the user's home (`~/.codex`) only when the user agreed, else a throw-away home with its own
    login. Before the first run, back up its `config.toml` (a copy next to your work, never in the home). Trust entries
    only for throw-away agent folders under your own workbench root, and remove them after; check that the file equals
@@ -1003,7 +1009,10 @@ Each list adds to sections 5–7, which always apply.
       Claude settings written for a session) is one more subclass of its root, with a `formLabel`, and the setting
       offers it. For Claude Code the folder it runs with is not a type: it is the setup's `claudeFolder` (JSON key `configDirectory`), chosen
       apart (DEC-57).
-- [ ] The run mode says its capabilities, launch steps, liveness, stop and abandon, and resume line.
+- [ ] The run mode says its capabilities, launch steps, liveness, stop and abandon, and resume line, the phrase the
+      start choices use (`GtLAgentRunMode>>#runsInPhrase`) and what keeps it from starting on this host
+      (`GtLAgentRunMode>>#refusalToStartIn:`, and at run time `GtLAgentRunMode>>#hostRefusalToStartIn:`). A change to it and back keeps one conversation
+      (`GtLWorkbenchRunModeExamples>>#aTerminalWorkSessionContinuesItsConversationThroughAcpAndBack`).
       `everyRunModeImplementsTheEndProtocol` passes.
 - [ ] Testable without the real agent: a script kind like `GtLScriptAgentKind`, the fake processes, a fake
       channel. No real agent on CI.
@@ -1028,6 +1037,8 @@ Each list adds to sections 5–7, which always apply.
 - [ ] A change of a view, a fixture or an object with views: the view check (`tools/viewcheck.st`, about a minute)
       answers 0 problems; before a release, with every view rendered on every object (`--var RENDER=all`) too
       (section 5, *Views*).
+- [ ] A change of `requirements.ston` or of a `gtLRequirement:` pragma: `tools/requirements-check.st` answers the
+      entries, no problem and 0 unknown ids.
 - [ ] Live checks, if any, cleaned up: processes stopped, throw-away sessions and folders deleted, PIDs recorded.
 - [ ] Compatibility checked (section 7.1 *Ask these questions for every change*). Versions raised where needed.
 - [ ] Class comments of new and changed classes state the intent.

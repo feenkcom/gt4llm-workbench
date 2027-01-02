@@ -409,7 +409,7 @@ GtLWorkbenchHostExamples >> posixHostIsTheDefaultAndPinsItsWrapperAndHookCommand
 						lf;
 						nextPutAll: 'cd ''' , aFolder , ''' || exit 1';
 						lf;
-						nextPutAll: 'unset CLAUDECODE CLAUDE_AGENT_SDK_VERSION CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID';
+						nextPutAll: 'unset AI_AGENT CLAUDECODE CLAUDE_AGENT_SDK_VERSION CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID CLAUDE_EFFORT CLAUDE_PID ENABLE_PROMPT_CACHING_1H';
 						lf;
 						nextPutAll: 'if [ -r ''' , anEnvironmentFile , ''' ]; then . ''' , anEnvironmentFile
 								, '''; rm -f ''' , anEnvironmentFile

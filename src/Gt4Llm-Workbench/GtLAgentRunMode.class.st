@@ -8,7 +8,9 @@ The run modes are Terminal ({{gtClass:GtLTerminalRunMode}}), ACP inside the agen
 - stops what a launch started outside its operation when the launch ends without a started run ({{gtMethod:GtLAgentRunMode>>#abandon:in:after:}})
 - decides, with the agent kind, whether a conversation's id is given before the launch or captured from the agent ({{gtMethod:GtLAgentRunMode>>#identityModeFor:}})
 
-A request chooses me apart from the agent kind ({{gtMethod:GtLWorkSessionRequest>>#useRunMode:}}); the form and the tools call me the run mode.
+- says where it runs the agent in the labels of the starts ({{gtMethod:GtLAgentRunMode>>#runsInPhrase}}) and what keeps it from starting on this host ({{gtMethod:GtLAgentRunMode>>#refusalToStartIn:}})
+
+A request chooses me apart from the agent kind ({{gtMethod:GtLWorkSessionRequest>>#useRunMode:}}); a start in another run mode changes me, and the spec keeps my record for a change back ({{gtMethod:GtLWorkSession>>#runModeFor:}}). The form and the tools call me the run mode.
 "
 Class {
 	#name : 'GtLAgentRunMode',
@@ -17,6 +19,15 @@ Class {
 	#package : 'Gt4Llm-Workbench',
 	#tag : 'Agent'
 }
+
+{ #category : 'accessing' }
+GtLAgentRunMode class >> agentFormChoices [
+	"The form's choices of the run modes an agent runs in: #terminal, #acp and a client's."
+
+	^ (self formChoices
+		select: [ :each | (self formChoiceClassAt: each key) new hasAgent ])
+		collect: [ :each | each key ]
+]
 
 { #category : 'form' }
 GtLAgentRunMode class >> formChoiceClassAt: aChoice [
@@ -36,6 +47,23 @@ GtLAgentRunMode class >> isAbstract [
 { #category : 'persistence' }
 GtLAgentRunMode class >> jsonRole [
 	^ #runMode
+]
+
+{ #category : 'accessing' }
+GtLAgentRunMode class >> runsInPhraseOf: aChoice [
+	"Where a start in the run mode aChoice runs the agent, as labels say it: in Terminal, through ACP."
+
+	^ (self formChoiceClassAt: aChoice) new runsInPhrase
+]
+
+{ #category : 'accessing' }
+GtLAgentRunMode class >> toolChoices [
+	"The runMode values of the workbench MCP tools, and the run mode choice each one is: terminal and acp."
+
+	^ ({GtLTerminalRunMode.
+		GtLAcpRunMode}
+		collect: [ :each | each new formChoice asString -> each new formChoice ])
+		asOrderedDictionary
 ]
 
 { #category : 'launching' }
@@ -144,6 +172,13 @@ GtLAgentRunMode >> hasSentStartIn: anOperation [
 		anySatisfy: [ :each | each label = self startStepLabel and: [ each isPending not ] ]
 ]
 
+{ #category : 'testing' }
+GtLAgentRunMode >> hostRefusalToStartIn: aWorkSession [
+	"Why the host cannot start me now, found by asking it, as the guard of a change does when it runs (GtLCheckRunModeAction): a lookup too costly for menus; nil when it can."
+
+	^ nil
+]
+
 { #category : 'accessing' }
 GtLAgentRunMode >> identityModeFor: anAgentKind [
 	"The identity mode is per agent kind × run mode; a run mode that cannot pass the kind's own id says so."
@@ -229,9 +264,23 @@ GtLAgentRunMode >> refusalToRun: anAgentKind [
 	^ nil
 ]
 
+{ #category : 'validation' }
+GtLAgentRunMode >> refusalToStartIn: aWorkSession [
+	"Why a start of mine cannot open where aWorkSession's agent runs, besides its agent kind and its MCP servers, or nil."
+
+	^ nil
+]
+
 { #category : 'launching' }
 GtLAgentRunMode >> resumeLineFor: aConversation in: aWorkSession [
 	^ aWorkSession spec agentKind resumeLineFor: aConversation in: aWorkSession
+]
+
+{ #category : 'accessing' }
+GtLAgentRunMode >> runsInPhrase [
+	"Where I run the agent, as the start choices and the Runs in row say it: Start and continue in Terminal."
+
+	^ 'in ' , self class formLabel
 ]
 
 { #category : 'accessing' }
@@ -246,6 +295,13 @@ GtLAgentRunMode >> setsAsideOtherTranscriptsOfAContinuedConversation [
 	"Whether the agent this mode runs may show another copy of a continued conversation than the one it continues, so Create renames the others."
 
 	^ false
+]
+
+{ #category : 'validation' }
+GtLAgentRunMode >> shortRefusalToStart [
+	"A few words of what refusalToStartIn: refuses, or nil."
+
+	^ nil
 ]
 
 { #category : 'launching' }

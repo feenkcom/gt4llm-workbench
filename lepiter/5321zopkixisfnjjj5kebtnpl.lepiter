@@ -380,6 +380,192 @@
 											"__type" : "textStyle"
 										},
 										"string" : "- **An MCP delivery** (next section), the agent colour (`/color`), and the workbench agent: only Claude Code has them."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T07:04:16.211399+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T10:51:03.636101+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "H5PdZijMQaWK2/0Pu1k2xg=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "The memory of Claude Code ({{gtClass:GtLClaudeMemory}}) is chosen per work session: Claude's default (nothing passed: the memory Claude Code keeps in the Claude folder for the agent folder's project), a shared memory folder, or off. The header's next-run properties or a script change it, also while a run in a Terminal is alive, not under a live ACP run, and it applies from the next run; no workbench tool changes it."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T07:04:16.212633+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T08:43:01.559967+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "i5n+O0PuQRO0Yk12co6Dag=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "A shared memory folder is a name, which is `memories/<name>` under the root, or an absolute path ({{gtClass:GtLMemoryFolder}}); the path is kept with its links resolved, so a folder named through a link is one folder. No name is a memory word (`agentFolder`, `off`, or Codex's `on` and `codexHome`, in any case), and a file, the root or a path with `~` is refused. Terminal passes `autoMemoryDirectory` in `--settings`; through ACP the same key goes in the settings of the Claude Code options. Off passes `autoMemoryEnabled: false`. The first launch that uses a folder makes it; the workbench never deletes one, and its Memories view lists them with the work sessions that use them."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T07:04:16.213137+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T07:04:16.213137+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "dVkrGiTASl+gIBw1ErSrqw=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "An agent folder inside a git repository shares Claude's default memory with the whole repository, whose root Claude Code keys it on (a worktree too: its main repository's); it also writes the approvals of that folder into the root's `.claude/settings.local.json`. The Overview's Memory row says which folder the memory is and notes the repository."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T07:04:16.213612+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T10:51:03.668156+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "K/ZgRHUfTjqbJI/J9U61xw=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "The workbench setting Claude Code memory of new work sessions takes what a request takes: empty or `agentFolder` (Claude's default), `off`, the name of a memory folder (lower-case letters a-z, digits and -) or an absolute path, the words in any case. It fills a new request whose profile names no memory; a profile that names one keeps it, and the workbench agent keeps Claude's default. Through ACP the memory needs `claude-agent-acp` and an agent image whose gt4llm passes Claude Code options: otherwise a start with a shared folder or Off is refused with the reason and what to do, in the header or through the workbench tools."
+												}
+											]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2027-01-01T07:04:10.578734+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2027-01-01T07:04:10.578734+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "1TU4WNGDRu+tTMlQe9hQaA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "### Memory"
 									}
 								]
 							},
@@ -518,7 +704,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.056773+02:00"
+												"dateAndTimeString" : "2027-01-01T06:29:23.172937+02:00"
 											}
 										},
 										"uid" : {
@@ -528,7 +714,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- **Settings** ({{gtClass:GtLCodexSettings}}): the model (any model Codex knows; the form suggests those of the Codex home's `models_cache.json`), the reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, or Codex's default), the approvals (`on-request`, \"Asks first\", the default; or `never`, \"Never asks\"), the sandbox (`read-only`, `workspace-write`, the default; `danger-full-access`) and web search."
+										"string" : "- **Settings** ({{gtClass:GtLCodexSettings}}): the model (any model Codex knows; the form suggests those of the Codex home's `models_cache.json`), the reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, or Codex's default), the approvals (`on-request`, \"Asks first\", the default; or `never`, \"Never asks\"), the sandbox (`read-only`, `workspace-write`, the default; `danger-full-access`) web search and the memories (on, off, or the Codex home's own setting, the default; {{gtMethod:GtLCodexSettings>>#memories}})."
 									},
 									{
 										"__type" : "textSnippet",
@@ -592,7 +778,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.05954+02:00"
+												"dateAndTimeString" : "2027-01-01T08:43:01.501147+02:00"
 											}
 										},
 										"uid" : {
@@ -602,7 +788,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- **Command lines** (Terminal): `codex -C <agent folder> [-m <model>] -a <approvals> -s <sandbox> [-c model_reasoning_effort=\"<effort>\"] [--search] -- \"<prompt>\"`, with `CODEX_HOME` set. Continue: `codex resume <id> -C <agent folder> …`. The approvals and sandbox are always passed, so a run does not depend on the home's `config.toml`."
+										"string" : "- **Command lines** (Terminal): `codex -C <agent folder> [-c 'mcp_servers={…}'] [-m <model>] -a <approvals> -s <sandbox> [-c model_reasoning_effort=\"<effort>\"] [--search] [--enable memories | --disable memories] -- \"<prompt>\"`, with `CODEX_HOME` set. Continue: `codex resume <id> -C <agent folder> …`. The approvals and sandbox are always passed, so a run does not depend on the home's `config.toml`."
 									},
 									{
 										"__type" : "textSnippet",
@@ -629,7 +815,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T12:41:27.153801+01:00"
+												"dateAndTimeString" : "2027-01-01T06:29:23.177756+02:00"
 											}
 										},
 										"uid" : {
@@ -639,7 +825,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721 have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts."
+										"string" : "- **Through ACP:** the adapter `@agentclientprotocol/codex-acp` (pinned 2.14.1), client {{gtClass:GtLACPCodexClient}}. The model and the reasoning effort are session options; the approvals and sandbox become one mode of the adapter: `read-only`, `workspace-write` or `agent-full-access` (never asks, full access), and for another combination the mode that never acts more freely, with a note. Memories on or off reach the adapter as `features.memories` in `CODEX_CONFIG`. The agent image needs a GT whose Gt4Llm-ACP has the Codex client (the GT releases from v1.1.721 have it; the check is by class name), and workbench code that names the client; otherwise the launch is refused before it starts."
 									},
 									{
 										"__type" : "textSnippet",
@@ -666,7 +852,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.061792+02:00"
+												"dateAndTimeString" : "2027-01-01T10:51:03.903864+02:00"
 											}
 										},
 										"uid" : {
@@ -676,7 +862,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- **Identity and state.** Codex takes no id at launch. Through ACP the id is the adapter's session id. In Terminal the monitor finds the run's rollout in `$CODEX_HOME/sessions/YYYY/MM/DD/` (the oldest session started in the agent folder since the launch that no other conversation has) and takes its id; the state follows the rollout: a task started and not completed is working, else the agent waits for you. This is a few seconds late, and permission prompts are not seen in Terminal."
+										"string" : "- **Identity and state.** Codex takes no id at launch. Through ACP the id is the adapter's session id. In Terminal the monitor finds the run's rollout in `$CODEX_HOME/sessions/YYYY/MM/DD/` (the oldest session started in the agent folder since the launch that no other conversation has) and takes its id; the state follows the rollout: a task started and not completed is working, else the agent waits for you. This is a few seconds late, and permission prompts are not seen in Terminal. While the live Terminal run of another work session in the same folder and the same Codex home has not told its id, a launch of a new conversation there is refused at Prepare launch, so that neither takes the other's session ({{gtMethod:GtLCodexAgentKind>>#launchRefusalIn:continuing:for:}})."
 									},
 									{
 										"__type" : "textSnippet",
@@ -852,7 +1038,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.067651+02:00"
+												"dateAndTimeString" : "2027-01-01T02:03:17.414662+02:00"
 											}
 										},
 										"uid" : {
@@ -862,7 +1048,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "**Run modes** ({{gtClass:GtLAgentRunMode}}), the run mode of the form:"
+										"string" : "**Run modes** ({{gtClass:GtLAgentRunMode}}): the run mode of the form, then the one the work session was last started in or set to (below):"
 									},
 									{
 										"__type" : "textSnippet",
@@ -926,7 +1112,7 @@
 											"__type" : "time",
 											"time" : {
 												"__type" : "dateAndTime",
-												"dateAndTimeString" : "2026-12-30T06:26:54.069238+02:00"
+												"dateAndTimeString" : "2027-01-01T02:03:17.417123+02:00"
 											}
 										},
 										"uid" : {
@@ -936,7 +1122,7 @@
 										"paragraphStyle" : {
 											"__type" : "textStyle"
 										},
-										"string" : "- {{gtClass:GtLAcpRunMode}} (`#acp`): installs the agent's ACP adapter once per pinned version under `downloads/acp/`, then drives {{gtClass:GtLAcpSessionDriver}} in the agent image through the channel, which opens a chat tab with the client the request names. Continue is a new run, allowed while the agent waits: a Claude Code conversation is loaded by id, a Codex conversation is resumed by id (`session/resume`) when the agent image's gt4llm can resume, and an adapter that cannot resume then fails the start with the reason; an agent image whose gt4llm cannot resume loads it (`session/load`), and the launch says so."
+										"string" : "- {{gtClass:GtLAcpRunMode}} (`#acp`): installs the agent's ACP adapter once per pinned version under `downloads/acp/`, then drives {{gtClass:GtLAcpSessionDriver}} in the agent image through the channel, which opens a chat tab with the client the request names. Continue is a new run, allowed while the agent waits: a Claude Code conversation is loaded by id, a Codex conversation is resumed by id (`session/resume`) when the agent image's gt4llm can resume, and an adapter that cannot resume then fails the start with the reason; an agent image whose gt4llm cannot resume loads it (`session/load`), and the launch says so. The language reaches Claude Code as its `language` setting in the Claude Code options, as a Terminal passes it in `--settings` ({{gtMethod:GtLAcpSessionDriver>>#clientFor:}}); a client without those options gets it as an appended system prompt, and the launch notes it."
 									},
 									{
 										"__type" : "textSnippet",
@@ -1048,6 +1234,303 @@
 											"__type" : "textStyle"
 										},
 										"string" : "`sendPrompt:` is refused while a Terminal run is alive, also when it waits for you in its terminal: stop the agent first, then send. An agent through ACP that waits for you is continued directly."
+									},
+									{
+										"__type" : "textSnippet",
+										"children" : {
+											"__type" : "snippets",
+											"items" : [
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.401615+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.401615+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "2FcBxQ1IQcyqcNETCbO6HQ=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "A work session runs its agent in the run mode it was last started in or set to. Start and continue, New conversation and Continue the conversation say where they start the agent (\"Start and continue in Terminal\", \"… through ACP\"), and each is also offered in the other run mode: Start and continue in the header's dropdown beside its button and in the Lifecycle menu, New conversation and Continue the conversation in the Actions menu's Agent group, and the Chat composer has the starts of the other run mode in one dropdown after the buttons of its own. The preview and Help of a start in the other run mode say first that it changes where the agent runs and that the work session keeps it ({{gtMethod:GtLWorkSessionMenuItem>>#description}}). A start in the other run mode begins its plan with the change, right after the check that no image of the installation runs when it starts the image, and the work session keeps that run mode for its next starts ({{gtMethod:GtLAgentLaunch>>#runningIn:}}). The conversation goes on with the same id: Claude Code loads or resumes the same transcript, Codex the same rollout."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.403634+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.403634+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "JGAadIC8Q3KsBioD3ydxjA=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "The change is also an operation of its own, Change where the agent runs ({{gtClass:GtLChangeRunModePlanner}}), which the Runs in row of the next-run properties runs: a guard ({{gtClass:GtLCheckRunModeAction}}: the agent can run there, with the run's MCP servers, and a terminal application where the host has none) and the write of `session.json` ({{gtClass:GtLChangeRunModeAction}}), whose undo writes the former run mode back. It is refused, with the reason, while an agent run is alive or its liveness is unknown ({{gtMethod:GtLWorkSession>>#refusalToRunIn:}})."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.404127+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.404127+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "25VH7Vf0TI6hCbeGycYKww=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "Only the run mode changes. The spec keeps the record of every run mode the work session used ({{gtMethod:GtLAgentSpec>>#keptRunModes}}), so a change back runs the ACP adapter version it was pinned to; the agent kind, its Claude folder or Codex home, the settings type, the agent folder and the image source stay."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.404964+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.404964+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "ihLsB+upSI67hbHNjfLzZA=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "A change to ACP, or a start through ACP that continues the conversation, of a work session that continues a Claude Code conversation brought in from another project sets the other copies of its transcript aside ({{gtClass:GtLSetAsideOtherTranscriptsAction}}), as Create through ACP does, unless the request kept the original; a new conversation sets nothing aside, and a start that fails before its commit point renames them back ({{gtClass:GtLRestoreOtherTranscriptsAction}}). For Codex with hooks each launch in the running image first refreshes the configuration when `.codex/hooks.json` does not fit the run mode it runs in ({{gtMethod:GtLCodexAgentKind>>#configurationIsStaleFor:in:}}), so a start through ACP that failed leaves the next Terminal start its hooks."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.405284+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.405284+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "7vOHmofTQPCdZ+i6UpCPyw=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "A start in another run mode that fails after its commit point keeps the run mode it changed to; Change where the agent runs goes back. Where the model does not offer the auto permission mode, Claude Code falls back to manual in Terminal and to accept edits through ACP, so the effective permission mode can differ after a change."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.405827+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.405827+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "ak6Ufz0LTqa5mshLcPQgmw=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "The workbench setting Preferred run mode, Terminal by default or ACP, is the run mode of the work sessions the New session form and `launchWorkSession` make: a profile names no run mode, and its agent runs in the Preferred run mode when it can run in it, else in the first run mode it can run in ({{gtMethod:GtLWorkbenchSettings>>#runModeFor:}}); then the form's notes say why. The Settings view offers the two choices ({{gtClass:GtLChoiceSettingEditorElement}})."
+												},
+												{
+													"__type" : "textSnippet",
+													"children" : {
+														"__type" : "snippets",
+														"items" : [ ]
+													},
+													"createEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"createTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.407017+02:00"
+														}
+													},
+													"editEmail" : {
+														"__type" : "email",
+														"emailString" : "<unknown>"
+													},
+													"editTime" : {
+														"__type" : "time",
+														"time" : {
+															"__type" : "dateAndTime",
+															"dateAndTimeString" : "2027-01-01T02:03:37.407017+02:00"
+														}
+													},
+													"uid" : {
+														"__type" : "uid",
+														"uidString" : "SVcOkdpHTA2UfURpaW/rvA=="
+													},
+													"paragraphStyle" : {
+														"__type" : "textStyle"
+													},
+													"string" : "Examples: {{gtMethod:GtLWorkbenchRunModeExamples>>#aTerminalWorkSessionContinuesItsConversationThroughAcpAndBack}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#theStartInAnotherRunModeBeginsWithTheChange}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#aChangeIsRefusedWhileAnAgentRunIsAlive}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#aSpecKeepsTheRecordsOfTheRunModesItUsed}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#aChangeToAcpSetsAsideTheOtherCopiesOfAContinuedConversation}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#codexHooksFollowAChangeOfRunMode}}, {{gtMethod:GtLWorkbenchRunModeExamples>>#thePreferredRunModeFillsANewRequest}}."
+												}
+											]
+										},
+										"createEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"createTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2027-01-01T02:03:22.894994+02:00"
+											}
+										},
+										"editEmail" : {
+											"__type" : "email",
+											"emailString" : "<unknown>"
+										},
+										"editTime" : {
+											"__type" : "time",
+											"time" : {
+												"__type" : "dateAndTime",
+												"dateAndTimeString" : "2027-01-01T02:03:22.894994+02:00"
+											}
+										},
+										"uid" : {
+											"__type" : "uid",
+											"uidString" : "Vinfw4LqQ/+8No4457+DZA=="
+										},
+										"paragraphStyle" : {
+											"__type" : "textStyle"
+										},
+										"string" : "### Where the agent runs, chosen at each start"
 									}
 								]
 							},
@@ -1404,7 +1887,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T06:26:54.078203+02:00"
+									"dateAndTimeString" : "2027-01-01T08:43:01.471978+02:00"
 								}
 							},
 							"uid" : {
@@ -1414,7 +1897,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "In both, in Terminal the run's servers are tables `[mcp_servers.<name>]` of the agent folder's `.codex/config.toml`, written before each launch (headers and stdio variables by name only), and through ACP they go in the ACP request:"
+							"string" : "In both, in Terminal the run's servers are one `-c 'mcp_servers={…}'` inline table of the command line ({{gtMethod:GtLCodexAgentKind>>#mcpServersArgumentFor:in:}}; headers and stdio variables by name only), which Codex merges per server over its configuration files, and through ACP they go in the ACP request:"
 						},
 						{
 							"__type" : "textSnippet",
@@ -1627,7 +2110,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.257753+02:00"
+									"dateAndTimeString" : "2027-01-01T10:51:03.699634+02:00"
 								}
 							},
 							"uid" : {
@@ -1637,7 +2120,118 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The folder is one of three ({{gtClass:GtLAgentFolderPolicy}}): a new folder under `agents/`, a folder inside the session folder, or an existing folder, never deleted with the session."
+							"string" : "The folder is one of four ({{gtClass:GtLAgentFolderPolicy}}): a new folder under `agents/`, a folder inside the session folder, a shared folder `agents-shared/<name>` under the root ({{gtClass:GtLSharedAgentFolderPolicy}}, named `default` unless the request names another, made at the first start that uses it), or an existing folder by its path. A shared folder's name follows the rule of new folder names, lower-case letters a-z, digits and - ({{gtMethod:GtLExplicitNamingPolicy class>>#problemsOfFolderName:}}), so no two names are one folder on a case-insensitive volume or one project of Claude Code. An existing folder is stored by its real path, with every link resolved ({{gtMethod:GtLWorkbenchLayout>>#realPathOf:}}), the path Claude Code names it by, so its trust entry, its Claude project and the work sessions on it agree. A shared or existing folder is never deleted with a work session."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T08:43:01.322069+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T13:19:24.051117+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "PbAszfGgPW1XwEkXmgukug=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**One folder configuration.** The work sessions that start their agent in one folder agree on what configures it ({{gtMethod:GtLAgentSpec>>#folderConfiguration}}): the agent, the sign-in type and the keys it writes into the folder, an MCP delivery that writes into the folder, Codex's hooks, and the configuration parts. The first one to configure the folder is its manifest's configuration owner, with its name and a record of its folder configuration that keeps the names of the parts and keys with a digest of each value and text, never a value or the instructions ({{gtMethod:GtLAgentSpec>>#folderConfigurationRecord}}); a Delete of that work session names one that stays on the folder ({{gtMethod:GtLAgentFolder>>#passConfigurationOwnerTo:}}); a request with another folder configuration is refused with a reason that names that work session and the parts that differ, only the types of configuration parts whose records differ, with no value of a key ({{gtMethod:GtLAgentFolder>>#configurationDifferencesFrom:}}), and says to choose the same or another folder; for sign-in keys, the values the folder was made with, which Refresh configuration keeps. The model, the effort, the permission mode, the language, the memory, the Claude folder or Codex home and the run mode are each work session's own: each run passes them, so two work sessions in one folder may differ in them. A key the folder keeps of its own is a note only for a value other than the one the request writes."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T08:43:01.352095+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T15:43:09.116399+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "KiYKSR4GuUcrNDjHEDi2rA=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Choosing a shared folder.** The New session form's Agent folder section lists the agent folders other work sessions with the request's agent use outside their session folders, with their titles and names ({{gtMethod:GtLWorkbench>>#agentFoldersInUseBy:}}); a click shares one, the note names the folder, and the summary says \"shared with\" whom. The workbench setting Default shared agent folder (a name, an absolute path, or empty for a new folder of its own) is the folder of a new request when the folder fits it, judged when the request is made and again after each edit of its folder configuration, and in launchWorkSession with all its arguments; a plan made before such an edit is stale ({{gtMethod:GtLWorkSessionCreatePlan>>#isStale}}), so its Run is refused and never makes another folder than it showed. The folder fits when nobody configured the folder yet, or a work session with the request's folder configuration did ({{gtMethod:GtLWorkSessionRequest>>#fitTheDefaultAgentFolder}}). Otherwise the request gets a new folder of its own, and a note names the folder, the work session that configured it and what differs; `launchWorkSession`'s answer carries it in its `notes`. `launchWorkSession` takes `newAgentFolder: true` for a new folder of its own. The request's notes say when the folder is inside a git repository and when the work session runs with another Claude folder or Codex home than the other users: they then share the files of the folder, not the memory, the conversations or the trust the agent keeps of it. Codex keeps its memories per Codex home."
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T08:43:01.382714+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T13:19:24.117224+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "SsWp8oOTms+kt2gJdzsc9w=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "**Delete and shared folders.** No Delete deletes a folder under `agents-shared`, whichever choice reached it, nor one another work session uses ({{gtMethod:GtLWorkSessionDeletion>>#keepsTheSharedFolder}}). The last work session on a shared folder removes what its agent image alone wrote and nobody changed, the configuration owner ({{gtMethod:GtLAgentFolder>>#forgetConfigurationOwner}}) and a `.claude` or `.codex` folder left empty, so the next one configures the folder again, also with other instructions. The conversations stay in the Claude folder's project, or in the Codex home, with Claude Code's memory of the folder. The last Delete on an existing folder of the user leaves no `.claude` or `.codex` folder it emptied. A new folder of its own whose name's Claude project holds transcripts is refused, since it would continue with them and their memory, unless the request continues a conversation ({{gtMethod:GtLNewAgentFolderPolicy>>#problemsFor:}})."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1923,7 +2517,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.264057+02:00"
+									"dateAndTimeString" : "2027-01-01T10:51:03.835212+02:00"
 								}
 							},
 							"uid" : {
@@ -1933,7 +2527,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**Codex's own files.** `.codex/config.toml` is written whole before each Terminal launch: the run's MCP servers, the reasoning effort and web search. A file the user edited is kept, and the launch says so. `.codex/hooks.json` is written only when the work session chose the hooks. Codex reads `.codex/` only in a folder its home trusts, and only a Terminal launch trusts it, so a Codex folder through ACP has no `.codex` files."
+							"string" : "**Codex's own files.** The workbench writes no `.codex/config.toml`: a Terminal run passes its MCP servers, the reasoning effort and web search on its command line, so the work sessions that share a folder each pass their own. One an earlier workbench wrote, recorded as the workbench's own and unedited, goes at the next launch ({{gtMethod:GtLCodexAgentKind>>#releaseEarlierFilesIn:}}); one edited since stays, and a server of the work session's name in it is refused, saying so. `.codex/hooks.json` is written only when the work session chose the hooks. Codex reads `.codex/` only in a folder its home trusts, and only a Terminal launch trusts it, so a Codex folder through ACP has no `.codex` files."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1960,7 +2554,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.266196+02:00"
+									"dateAndTimeString" : "2027-01-01T08:43:01.442223+02:00"
 								}
 							},
 							"uid" : {
@@ -1970,7 +2564,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**Rendered and written.** At every start and at Refresh configuration the workbench image renders the agent configuration ({{gtClass:GtLAgentConfigurationRenderer}}) into `agent-configuration.json` in the session folder ({{gtClass:GtLRenderedAgentConfiguration}}); at every start the agent image writes the agent folder from it, through a {{gtClass:GtLWriteAgentConfigurationAction}} with the built-in {{gtClass:GtLWorkbenchConfigurationWriter}}, with the ports it bound. A failed write does not stop the image and is a problem of the work session. A client writer subclasses {{gtClass:GtLImageAgentConfigurationWriter}}; its contributions are data, and a plan ({{gtClass:GtLAgentConfigurationPlan}}) decides each file against the writer's own record `.gtl-image-configuration.json`."
+							"string" : "**Rendered and written.** At Refresh configuration, and at every start of a work session whose agent folder is its own, the workbench image renders the agent configuration ({{gtClass:GtLAgentConfigurationRenderer}}) into `agent-configuration.json` in the session folder ({{gtClass:GtLRenderedAgentConfiguration}}). A shared or existing folder is rendered at the first start of the work session and then only at Refresh configuration, so it does not change under the other users at each start ({{gtMethod:GtLAgentFolderPolicy>>#writesConfigurationAtEveryStart}}); the Overview's Agent configuration row says which. At every start the agent image writes the agent folder from the render, through a {{gtClass:GtLWriteAgentConfigurationAction}} with the built-in {{gtClass:GtLWorkbenchConfigurationWriter}}, with the ports it bound; an unchanged render writes nothing new. A failed write does not stop the image and is a problem of the work session. A client writer subclasses {{gtClass:GtLImageAgentConfigurationWriter}}; its contributions are data, and a plan ({{gtClass:GtLAgentConfigurationPlan}}) decides each file against the writer's own record `.gtl-image-configuration.json`."
 						},
 						{
 							"__type" : "textSnippet",
@@ -2008,43 +2602,6 @@
 								"__type" : "textStyle"
 							},
 							"string" : "**Refresh configuration** ({{gtClass:GtLRefreshConfigurationPlanner}}) renders again; a running agent image then says what it would write (a dry run) and writes it, the keys the user removed included, and keeps a file the user edited. An image that is not running gets the render only and writes it at its next start."
-						},
-						{
-							"__type" : "textSnippet",
-							"children" : {
-								"__type" : "snippets",
-								"items" : [ ]
-							},
-							"createEmail" : {
-								"__type" : "email",
-								"emailString" : "<unknown>"
-							},
-							"createTime" : {
-								"__type" : "time",
-								"time" : {
-									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.268757+02:00"
-								}
-							},
-							"editEmail" : {
-								"__type" : "email",
-								"emailString" : "<unknown>"
-							},
-							"editTime" : {
-								"__type" : "time",
-								"time" : {
-									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.268757+02:00"
-								}
-							},
-							"uid" : {
-								"__type" : "uid",
-								"uidString" : "hOTbDNpfTOKcQcZXKiSA0w=="
-							},
-							"paragraphStyle" : {
-								"__type" : "textStyle"
-							},
-							"string" : "**Trust.** {{gtClass:GtLClaudeTrustFile}} changes only `projects[<folder>].hasTrustDialogAccepted` in the `.claude.json` of the run's Claude folder when it is not Claude's default (`CLAUDE_CONFIG_DIR` set), else in `.claude.json` of the agent's HOME, atomically, keeping every other key, and retries when Claude rewrote the file meanwhile. {{gtClass:GtLCodexTrustFile}} appends `[projects.\"<folder>\"]` with `trust_level = \"trusted\"` to the Codex home's `config.toml` for a Terminal run and, at delete, removes exactly the text it appended; a table the user had for the folder is never touched."
 						}
 					]
 				},
@@ -2888,7 +3445,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:24.349453+02:00"
+									"dateAndTimeString" : "2027-01-01T08:43:01.617819+02:00"
 								}
 							},
 							"uid" : {
@@ -2898,7 +3455,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The tools work over the API, read only cached facts, and never lose work:\n- `listProfiles`, `listWorkSessions` (each row names its `agent`, `claude`, `codex` or `none`, and its `runMode`);\n- `launchWorkSession` (a prompt, and optionally a profile, the agent `claude` or `codex`, the run mode `terminal` or `acp`, a title, folder name, window, release, installation, agent folder, instructions, MCP port, setup code and a conversation to continue);\n- `waitUntilWorkSession` (a state and/or an agent state, with a timeout);\n- `sendPrompt`, `stopAgent`, `startImage`, `shutdownWorkSessions`, `deleteUnusedWorkSessions`;\n- `updateImage`, `stopImage`, `deleteWorkSession`."
+							"string" : "The tools work over the API, read only cached facts, and never lose work:\n- `listProfiles`, `listWorkSessions` (each row names its `agent`, `claude`, `codex` or `none`, its `runMode`, where its next start runs the agent, its agent folder, the name of a shared one and the other work sessions that use it);\n- `launchWorkSession` (a prompt, and optionally a profile, the agent `claude` or `codex`, the run mode `terminal` or `acp`, a title, folder name, window, release, installation, an existing or a shared agent folder, instructions, memory, MCP port, setup code and a conversation to continue);\n- `waitUntilWorkSession` (a state and/or an agent state, with a timeout);\n- `sendPrompt` (a prompt, and optionally a new conversation, an MCP service and the run mode `terminal` or `acp` of this start, which the work session keeps), `stopAgent`, `startImage`, `shutdownWorkSessions`, `deleteUnusedWorkSessions`;\n- `updateImage`, `stopImage`, `deleteWorkSession`."
 						},
 						{
 							"__type" : "textSnippet",

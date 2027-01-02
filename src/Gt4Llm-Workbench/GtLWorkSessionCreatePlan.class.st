@@ -3,7 +3,7 @@ I am the Create of a work session request, made to be inspected before it runs.
 
 I hold the Create operation built from the request, with its plan and steps, and the problems the request had when I was made.
 
-A script or a user sees exactly what Create will do before it does it ({{gtMethod:GtLWorkSessionRequest>>#createPlan}} makes me): my Plan and Steps views show the operation's steps, my Spec view the spec the new work session will persist, and my Problems view what keeps it from running (the request's problems, a step the host refuses, a request changed since). {{gtMethod:GtLWorkSessionCreatePlan>>#run}} submits that very operation through the workbench, as the New session form's Create does, and the runner judges it as any other plan. When the request changed after I was made, Run refuses me as stale, and a second Run is refused.
+A script or a user sees exactly what Create will do before it does it ({{gtMethod:GtLWorkSessionRequest>>#createPlan}} makes me): my Plan and Steps views show the operation's steps, my Spec view the spec the new work session will persist, and my Problems view what keeps it from running (the request's problems, a step the host refuses, a request changed since). {{gtMethod:GtLWorkSessionCreatePlan>>#run}} submits that very operation through the workbench, as the New session form's Create does, and the runner judges it as any other plan. When the request changed after I was made, Run refuses me as stale, and a second Run is refused. A request with problems refuses me at once with the reason Create gives ({{gtMethod:GtLWorkSessionCreatePlan>>#setRequest:operation:}}): I offer no Run, as launchWorkSession refuses such a request.
 "
 Class {
 	#name : 'GtLWorkSessionCreatePlan',
@@ -170,10 +170,17 @@ GtLWorkSessionCreatePlan >> run [
 
 { #category : 'initialization' }
 GtLWorkSessionCreatePlan >> setRequest: aRequest operation: aCreateOperation [
+	"A request with problems (GtLWorkSessionRequest>>#validate) is refused at once, with the reason the Run would give (GtLWorkbench>>#create:previewed:): the plan shows its steps, offers no Run, and says Create refused, as launchWorkSession does."
+
 	request := aRequest.
 	operation := aCreateOperation.
 	requestDigest := aRequest planDigest.
-	problems := aRequest validate
+	problems := aRequest validate.
+	(problems notEmpty and: [ operation isRefused not ])
+		ifTrue: [ operation
+				endRefused: ('; ' join: (problems collect: [ :each | each text ]))
+				by: (operation admissionRuleNamed: GtLOperationAdmission planRefusalRuleName)
+				journaled: false ]
 ]
 
 { #category : 'accessing' }

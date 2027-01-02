@@ -1,9 +1,9 @@
 "
 I am an MCP server that the agent reaches over HTTP at a URL.
 
-My headers are name=value pairs, and a secret is written as ${NAME}, a variable of the agent environment, never as its value. A headers helper is a command Claude Code runs to get the headers, such as a token script, and never a secret: only Claude Code reads it, from its MCP configuration file or the folder's .mcp.json. An ACP request and Codex's .codex/config.toml cannot carry it, so a server with one is refused there with the remedy ({{gtMethod:GtLHttpMcpServer>>#acpRefusalReasonFor:}}, {{gtMethod:GtLHttpMcpServer>>#codexRefusalReason}}).
+My headers are name=value pairs, and a secret is written as ${NAME}, a variable of the agent environment, never as its value. A headers helper is a command Claude Code runs to get the headers, such as a token script, and never a secret: only Claude Code reads it, from its MCP configuration file or the folder's .mcp.json. An ACP request and Codex's -c mcp_servers table cannot carry it, so a server with one is refused there with the remedy ({{gtMethod:GtLHttpMcpServer>>#acpRefusalReasonFor:}}, {{gtMethod:GtLHttpMcpServer>>#codexRefusalReason}}).
 
-Codex in a terminal reads me from .codex/config.toml, which expands no ${NAME}: a header reaches it from the agent environment only as one ${NAME}, or as Bearer ${NAME} for Authorization ({{gtMethod:GtLHttpMcpServer>>#codexEntryIn:}}), and a URL that refers to the environment is refused. Through ACP the request carries my headers ({{gtMethod:GtLCodexMcpDelivery>>#problemsOfMcpServers:in:}}).
+Codex in a terminal reads me from the -c mcp_servers table of its command line, which expands no ${NAME}: a header reaches it from the agent environment only as one ${NAME}, or as Bearer ${NAME} for Authorization ({{gtMethod:GtLHttpMcpServer>>#codexEntryIn:}}), and a URL that refers to the environment is refused. Through ACP the request carries my headers ({{gtMethod:GtLCodexMcpDelivery>>#problemsOfMcpServers:in:}}).
 "
 Class {
 	#name : 'GtLHttpMcpServer',
@@ -97,10 +97,10 @@ GtLHttpMcpServer >> codexRefusalReason [
 
 	self headersHelper
 		ifNotNil: [ ^ 'the headers helper of ' , self problemSubject
-				, ' needs Claude Code in Terminal: Codex''s .codex/config.toml cannot carry it' ].
+				, ' needs Claude Code in Terminal: Codex''s mcp_servers override (-c) cannot carry it' ].
 	(self class variableNamesIn: self url)
 		ifNotEmpty: [ ^ 'the URL of ' , self problemSubject
-				, ' refers to the agent environment (${NAME}): Codex''s .codex/config.toml cannot expand it' ].
+				, ' refers to the agent environment (${NAME}): Codex''s mcp_servers override (-c) cannot expand it' ].
 	self headers
 		keysAndValuesDo: [ :aName :aValue | 
 			((self class variableNamesIn: aValue) notEmpty

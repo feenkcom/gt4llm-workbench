@@ -181,15 +181,19 @@ GtLWorkbenchDescriptorReadExamples >> deleteOfACopiedFolderSaysItKeepsTheOrigina
 	| aRow theIntents anOriginal |
 	aRow := self copiedFolderIsItsOwnRow.
 	anOriginal := aRow workbench workSessions detect: [ :each | each ~~ aRow ].
-	theIntents := ((aRow menuItems detect: [ :each | each kind key = #delete ]) plan
-			steps
+	theIntents := ((aRow menuItems detect: [ :each | each kind key = #delete ])
+			plan steps
 			select: [ :each | #('Remove trust' 'Agent folder') includes: each label ])
 			collect: [ :each | each planText ].
 	self
 		assert: theIntents asArray
-		equals: {'Remove trust: keeps the trust entry: ' , anOriginal name , ' uses the folder'.
+		equals: {'Remove trust: keeps the trust entry: ' , anOriginal titleAndName
+					, ' uses the folder'.
 				'Agent folder: keeps the agent folder '
-					, aRow agentFolder directory fullName , ': ' , anOriginal name , ' uses it'}.
+					, aRow agentFolder directory fullName , ': ' , anOriginal titleAndName
+					, ' uses it; the conversations stay in its Claude folder '
+					, (anOriginal spec agentKind claudeFolderIn: anOriginal) fullName
+					, ', with Claude Code''s memory of the folder'}.
 	^ theIntents
 ]
 

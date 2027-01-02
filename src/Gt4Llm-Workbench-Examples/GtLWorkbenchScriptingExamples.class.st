@@ -438,7 +438,7 @@ GtLWorkbenchScriptingExamples >> chooseTheAgentAndWhereItRuns [
 		assert: ((aRequest offeredChoicesOf: #runMode) collect: [ :each | each key ])
 		equals: #(#terminal #acp #noAgent).
 	aRequest := aWorkbench newRequest
-			profile: (aWorkbench profileNamed: 'GT release + Codex in Terminal');
+			profile: (aWorkbench profileNamed: 'GT release + Codex');
 			title: 'Parser fix';
 			prompt: 'Make the parser examples green.';
 			useCodexSetupChoice: #plain;
@@ -1071,7 +1071,7 @@ GtLWorkbenchScriptingExamples >> requestFromAProfile [
 	aWorkbench := self workbench.
 	aRequest := aWorkbench newRequest.
 	self assert: aRequest profile == aWorkbench quickStartProfile.
-	aRequest profile: (aWorkbench profileNamed: 'GT release + Claude in Terminal').
+	aRequest profile: (aWorkbench profileNamed: 'GT release + Claude').
 	self assert: aRequest runModeChoice equals: #terminal.
 	aRequest profile: (aWorkbench profileNamed: 'Image only').
 	self assert: aRequest hasAgent not.
@@ -1669,7 +1669,7 @@ GtLWorkbenchScriptingExamples >> workbenchOnAnotherRoot [
 	[ GtLWorkbenchActivation activate: aWorkbench.
 	aCreate := aWorkbench
 			create: (aWorkbench newRequest
-					profile: (aWorkbench profileNamed: 'Fake installation + Claude in Terminal');
+					profile: (aWorkbench profileNamed: 'Fake installation + Claude');
 					useClaudeSetupChoice: #none;
 					yourself).
 	self assert: aCreate isDone description: [ aCreate summary ].

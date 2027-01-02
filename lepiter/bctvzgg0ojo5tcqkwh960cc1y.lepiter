@@ -504,6 +504,43 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T10:51:36.153474+02:00"
+								}
+							},
+							"editEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"editTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
+									"dateAndTimeString" : "2027-01-01T10:51:36.153474+02:00"
+								}
+							},
+							"uid" : {
+								"__type" : "uid",
+								"uidString" : "ioxheTN2WuHkB1y6gQG1Sw=="
+							},
+							"paragraphStyle" : {
+								"__type" : "textStyle"
+							},
+							"string" : "- what new work sessions start with unless their request chooses otherwise: `preferredRunMode` (\"Preferred run mode\": Terminal, the default, or ACP, written `terminal` or `acp`), `memoryOfNewWorkSessions` (\"Claude Code memory of new work sessions\": empty for Claude's default, `off`, the name of a memory folder or an absolute path) and `defaultSharedAgentFolder` (\"Default shared agent folder\": empty for a new folder of its own, the name of a shared agent folder, or the absolute path of an existing folder, the folder of a new request while it fits the request's folder configuration);"
+						},
+						{
+							"__type" : "textSnippet",
+							"children" : {
+								"__type" : "snippets",
+								"items" : [ ]
+							},
+							"createEmail" : {
+								"__type" : "email",
+								"emailString" : "<unknown>"
+							},
+							"createTime" : {
+								"__type" : "time",
+								"time" : {
+									"__type" : "dateAndTime",
 									"dateAndTimeString" : "2026-12-30T06:26:53.788299+02:00"
 								}
 							},
@@ -660,7 +697,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T03:52:16.46697+02:00"
+									"dateAndTimeString" : "2027-01-01T06:29:23.19665+02:00"
 								}
 							},
 							"uid" : {
@@ -670,7 +707,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The workbench's views answer its questions: Sessions, Table, Resume lines, Profiles, Ports, Resources, Monitor, Layout, Settings, Quit policy, Operations (the operations of its work sessions, each with its repairs in its row's menu), Journal, Log, Formats and Record types. Its actions are New session…, Continue in a new work session…, Stop all, Delete unused work sessions…, Serve workbench MCP tools, Open the workbench agent and Log in Claude Code for the workbench agent (the login of the New session form, on the Claude folder the workbench agent runs with; none for Bedrock)."
+							"string" : "The workbench's views answer its questions: Sessions, Table, Resume lines, Profiles, Ports, Resources, Monitor, Layout, Settings, Quit policy, Operations (the operations of its work sessions, each with its repairs in its row's menu), Journal, Log, Formats, Record types and Memories (the shared memory folders of Claude Code, each with its files and the work sessions that use it). Its actions are New session…, Continue in a new work session…, Stop all, Delete unused work sessions…, Serve workbench MCP tools, Open the workbench agent and Log in Claude Code for the workbench agent (the login of the New session form, on the Claude folder the workbench agent runs with; none for Bedrock)."
 						}
 					]
 				},
@@ -954,7 +991,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:23.881292+02:00"
+									"dateAndTimeString" : "2027-01-01T10:51:36.183052+02:00"
 								}
 							},
 							"uid" : {
@@ -964,7 +1001,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "**Deletion.** {{gtClass:GtLWorkSessionDeletion}} checks fresh state, renames the folder into `trash/` (the commit point), applies the trust and agent-folder rules, then deletes the tree ({{gtClass:GtLSafeDeletion}} removes links as links). Work that exists nowhere else refuses Delete: uncommitted git work ({{gtClass:GtLRepositoryWork}}) or unsaved Epicea work. An agent folder another work session uses is never touched, and an existing agent folder is never deleted with the session. Delete frees the session's ports."
+							"string" : "**Deletion.** {{gtClass:GtLWorkSessionDeletion}} checks fresh state, renames the folder into `trash/` (the commit point), applies the trust and agent-folder rules, then deletes the tree ({{gtClass:GtLSafeDeletion}} removes links as links). Work that exists nowhere else refuses Delete: uncommitted git work ({{gtClass:GtLRepositoryWork}}) or unsaved Epicea work. An agent folder another work session uses is never touched, and an existing or shared agent folder, or any folder under `agents-shared`, is never deleted with the session. A trust entry goes only from a trust file the workbench added it to, once no other work session on the folder keeps its trust there. Delete frees the session's ports."
 						}
 					]
 				},
@@ -1076,7 +1113,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "Built-in profiles are class-side methods with `<gtLWorkbenchProfile: n>`, in this order:\n- 5: GT local build + Claude in Terminal;\n- 10: GT release + Claude in Terminal (the default of New session);\n- 15: GT release + Claude through ACP;\n- 20: GT local build + Claude through ACP;\n- 25: GT local build + Codex in Terminal;\n- 26: GT release + Codex in Terminal;\n- 27: GT release + Codex through ACP;\n- 28: GT local build + Codex through ACP;\n- 35: Copy of an installation + Claude in Terminal;\n- 40: Existing installation + Claude in Terminal;\n- 50: Worker image (no agent);\n- 60: Image only."
+							"string" : "Built-in profiles are class-side methods with `<gtLWorkbenchProfile: n>`, in this order:\n- 5: GT local build + Claude;\n- 10: GT release + Claude (the default of New session);\n- 25: GT local build + Codex;\n- 26: GT release + Codex;\n- 35: Copy of an installation + Claude;\n- 40: Existing installation + Claude;\n- 50: Worker image (no agent);\n- 60: Image only."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1150,7 +1187,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "A profile is an agent, a run mode and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:runMode:}}). A built-in profile stores no setup: a request takes the first choice the workbench offers, and for Claude Code the workbench's Claude folder (`claudeFolder`) unless the profile sets `CLAUDE_CONFIG_DIR`."
+							"string" : "A profile is an agent and an image source ({{gtMethod:GtLWorkbenchProfile class>>#templateFrom:agent:}}); it names no run mode: its agent runs where the workbench runs a new agent of its kind ({{gtMethod:GtLWorkbenchSettings>>#runModeFor:}}), the Preferred run mode when the agent can run in it. A built-in profile stores no setup: a request takes the first choice the workbench offers, and for Claude Code the workbench's Claude folder (`claudeFolder`) unless the profile sets `CLAUDE_CONFIG_DIR`."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1288,7 +1325,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T04:53:23.894945+02:00"
+									"dateAndTimeString" : "2027-01-01T02:04:36.384716+02:00"
 								}
 							},
 							"uid" : {
@@ -1298,7 +1335,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "{{gtClass:GtLWorkSessionSpec}} is what the work session is made of and runs with, resolved from the request and frozen at Create. Its *image* group is what the agent image reads and runs (image source, services, startup steps, code policy, bootstrap packages, VM mode, initial worlds). Its *agent* group is what the workbench image launches (agent kind, run mode, terminal application, environment, configuration parts, agent folder, lifecycle hooks, MCP servers). Environment variables are stored by name and source, never by value. {{gtClass:GtLWorkSessionDescriptor}} is `session.json`: the spec plus the state that persists. The workbench image is its only writer; the agent image only reads it."
+							"string" : "{{gtClass:GtLWorkSessionSpec}} is what the work session is made of and runs with, resolved from the request and frozen at Create, but for where its agent runs, which a start in another run mode changes ({{gtMethod:GtLAgentSpec>>#keptRunModes}} keeps the run modes it used). It names no profile. Its *image* group is what the agent image reads and runs (image source, services, startup steps, code policy, bootstrap packages, VM mode, initial worlds). Its *agent* group is what the workbench image launches (agent kind, run mode, terminal application, environment, configuration parts, agent folder, lifecycle hooks, MCP servers). Environment variables are stored by name and source, never by value. {{gtClass:GtLWorkSessionDescriptor}} is `session.json`: the spec plus the state that persists. The workbench image is its only writer; the agent image only reads it."
 						},
 						{
 							"__type" : "textSnippet",
@@ -1471,7 +1508,7 @@
 								"__type" : "time",
 								"time" : {
 									"__type" : "dateAndTime",
-									"dateAndTimeString" : "2026-12-30T02:38:01.277535+02:00"
+									"dateAndTimeString" : "2027-01-01T02:04:36.386854+02:00"
 								}
 							},
 							"uid" : {
@@ -1481,7 +1518,7 @@
 							"paragraphStyle" : {
 								"__type" : "textStyle"
 							},
-							"string" : "The built-in kinds include create and retry; Start image, Start with a GT window, Stop image, Stop without saving, Kill image and Shut down; New conversation, Continue the conversation, Start and continue (from stopped), Stop agent and Answer the agent; Open a GT window, Close all worlds and Resume after a self-update; Refresh configuration; Refresh image, Update image and Change agent image code; Debug (startup); Delete and Delete with agent folder."
+							"string" : "The built-in kinds include create and retry; Start image, Start with a GT window, Stop image, Stop without saving, Kill image and Shut down; New conversation, Continue the conversation, Start and continue (from stopped), Stop agent and Answer the agent; Change where the agent runs; Open a GT window, Close all worlds and Resume after a self-update; Refresh configuration; Refresh image, Update image and Change agent image code; Debug (startup); Delete and Delete with agent folder."
 						},
 						{
 							"__type" : "textSnippet",

@@ -1,7 +1,7 @@
 "
 I am the step of the provisioning (Create, Retry) that creates the agent folder of a work session with an agent, or keeps the one that is there.
 
-{{gtMethod:GtLAgentFolder>>#prepareFor:}} creates the folder when it is missing and records in its manifest that this work session's spec configures it, unless the folder is configured by another already (a folder several work sessions share). I write no configuration: the agent image writes it into the folder at every start, from what {{gtClass:GtLRenderAgentConfigurationAction}} rendered.
+{{gtMethod:GtLAgentFolder>>#prepareFor:}} creates the folder when it is missing and records in its manifest that this work session's spec configures it, unless the folder is configured by another already (a folder several work sessions share). I write no configuration: the agent image writes it into the folder from what {{gtClass:GtLRenderAgentConfigurationAction}} rendered, at every start for a folder of the work session's own, and for a shared or existing folder only what a new render holds (its first start, Refresh configuration).
 
 {{gtMethod:GtLStartImagePlanner>>#addInstallationStepsTo:from:}} adds me after the image source's provisioning steps; a plain Start does not. What one run needs in the folder, such as its MCP files, is written later by {{gtClass:GtLPrepareLaunchAction}}.
 "

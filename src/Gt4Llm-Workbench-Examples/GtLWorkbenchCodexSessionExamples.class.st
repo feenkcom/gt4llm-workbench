@@ -337,7 +337,7 @@ GtLWorkbenchCodexSessionExamples >> continuingACodexConversationResumesItById [
 		equals: 'cd ''' , aWorkSession agentFolder directory fullName
 				, ''' && env CODEX_HOME=''/home/.codex'' ''codex'' resume ''cccc3333-0000-4000-8000-000000000003'' -C '''
 				, aWorkSession agentFolder directory fullName
-				, ''' -a on-request -s workspace-write'.
+				, ''' -c ''mcp_servers={gtoolkit={url="http://127.0.0.1:8300/"}}'' -a on-request -s workspace-write'.
 	aSecond := GtLWorkbench
 			root: aWorkSession workbench layout root
 			system: aWorkSession workbench system.

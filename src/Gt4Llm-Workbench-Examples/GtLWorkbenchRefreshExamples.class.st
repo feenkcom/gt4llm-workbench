@@ -170,7 +170,7 @@ GtLWorkbenchRefreshExamples >> interruptedReleaseUnpackIsIncomplete [
 	anOperation := aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Unpack fails';
 					yourself).
 	self assert: anOperation isFailed.
@@ -542,7 +542,7 @@ GtLWorkbenchRefreshExamples >> stoppedReleaseIn: aWorkbench [
 	aWorkSession := (aWorkbench
 			create: ((GtLWorkSessionRequest
 					workbench: aWorkbench
-					profile: GtLWorkbenchProfile releaseWithClaudeInTerminal)
+					profile: GtLWorkbenchProfile releaseWithClaude)
 					title: 'Release';
 					yourself)) workSession.
 	self assert: aWorkSession shutdown isDone.

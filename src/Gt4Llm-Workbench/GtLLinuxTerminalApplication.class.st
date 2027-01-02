@@ -172,3 +172,13 @@ GtLLinuxTerminalApplication >> program [
 		do: [ :each | (self pathOf: each) ifNotNil: [ :aPath | ^ aPath ] ].
 	^ nil
 ]
+
+{ #category : 'testing' }
+GtLLinuxTerminalApplication >> refusalToOpen [
+	"No program is found: TERMINAL names none that is installed, and no known terminal is installed."
+
+	^ self program
+		ifNil: [ 'no terminal program is found on this Linux host: set TERMINAL or install one of '
+				, (', ' join: self class knownPrograms) ]
+		ifNotNil: [ nil ]
+]

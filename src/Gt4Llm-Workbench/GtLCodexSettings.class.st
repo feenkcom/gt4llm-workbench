@@ -1,9 +1,9 @@
 "
 I am the settings Codex starts with in a work session.
 
-They are the model, the reasoning effort, the approval policy (on-request by default), the sandbox (workspace-write by default), web search, and whether the agent folder gets the workbench's hooks.
+They are the model, the reasoning effort, the approval policy (on-request by default), the sandbox (workspace-write by default), web search, whether Codex's memories are on, off or left to the Codex home ({{gtMethod:GtLCodexSettings>>#memories}}; Codex keeps them per Codex home, so the work sessions of one home share them), and whether the agent folder gets the workbench's hooks.
 
-A Terminal launch passes them as flags ({{gtMethod:GtLCodexSettings>>#commandLineArgumentsFor:}}: -m, -a, -s, -c model_reasoning_effort=…, --search); the reasoning effort and web search also go into the agent folder's .codex/config.toml, for Codex started there by hand ({{gtMethod:GtLCodexSettings>>#projectConfigurationEntriesFor:}}). The approvals and the sandbox are always passed, so that a run does not depend on the Codex home's config.toml; the model and the effort only when the sign-in type lets the workbench choose them ({{gtMethod:GtLCodexSetup>>#passesModelSettings}}).
+A Terminal launch passes them as flags ({{gtMethod:GtLCodexSettings>>#commandLineArgumentsFor:}}: -m, -a, -s, -c model_reasoning_effort=…, --search, --enable or --disable memories). The approvals and the sandbox are always passed, so that a run does not depend on the Codex home's config.toml; the model and the effort only when the sign-in type lets the workbench choose them ({{gtMethod:GtLCodexSetup>>#passesModelSettings}}).
 
 Through ACP the approvals and the sandbox are one mode of codex-acp ({{gtMethod:GtLCodexSettings>>#acpModeId}}); a pair that no mode has runs in the mode of its sandbox that never acts more freely, with a note. The hook choice (writesHooks, bypassesHookTrust) is copied from the workbench settings when the work session is created ({{gtMethod:GtLCodexSettings>>#completeHooksIn:}}), so a later change of those settings changes no existing work session.
 "
@@ -16,7 +16,8 @@ Class {
 		'sandbox',
 		'webSearch',
 		'writesHooks',
-		'bypassesHookTrust'
+		'bypassesHookTrust',
+		'memories'
 	],
 	#category : 'Gt4Llm-Workbench-Agent',
 	#package : 'Gt4Llm-Workbench',
@@ -46,7 +47,7 @@ GtLCodexSettings class >> approvalPolicyTexts [
 	^ {'on-request'
 			-> #('Asks first' 'on-request (-a on-request): Codex asks before it acts outside the sandbox, and before each call of an MCP tool').
 		'never'
-			-> #('Never asks' 'never (-a never): Codex never asks; in a terminal the MCP servers the workbench writes into .codex/config.toml get default_tools_approval_mode = "approve", since Codex refuses their tools otherwise')}
+			-> #('Never asks' 'never (-a never): Codex never asks; in a terminal the MCP servers the workbench passes in -c mcp_servers get default_tools_approval_mode = "approve", since Codex refuses their tools otherwise')}
 ]
 
 { #category : 'persistence' }
@@ -61,6 +62,28 @@ GtLCodexSettings class >> labelOf: aValue in: theTexts [
 	^ (theTexts detect: [ :each | each key = aValue ] ifNone: [ nil ])
 		ifNil: [ aValue ]
 		ifNotNil: [ :anAssociation | anAssociation value first ]
+]
+
+{ #category : 'choices' }
+GtLCodexSettings class >> memoriesChoices [
+	^ self memoriesTexts collect: [ :each | each key ]
+]
+
+{ #category : 'choices' }
+GtLCodexSettings class >> memoriesNote [
+	^ 'Codex keeps memories per Codex home, not per folder: the work sessions on one Codex home share them'
+]
+
+{ #category : 'choices' }
+GtLCodexSettings class >> memoriesTexts [
+	"What the New session form shows for each memories choice, the Codex home's setting first: its label and its tooltip. Codex keeps memories per Codex home, not per folder."
+
+	^ {'codexHome'
+			-> #('The Codex home''s setting' 'nothing is passed: [features] memories of the Codex home''s config.toml decides (off unless set)').
+		'on'
+			-> #('On' 'on (--enable memories; through ACP features.memories in CODEX_CONFIG): Codex saves and reads memories in its Codex home').
+		'off'
+			-> #('Off' 'off (--disable memories; through ACP features.memories in CODEX_CONFIG): Codex neither saves nor reads memories')}
 ]
 
 { #category : 'choices' }
@@ -165,7 +188,7 @@ GtLCodexSettings >> bypassesHookTrust: aBoolean [
 
 { #category : 'converting' }
 GtLCodexSettings >> commandLineArgumentsFor: aSetup [
-	"The approvals and the sandbox are always passed, so a run does not depend on the Codex home's config.toml; the model and the effort only when set and when the sign-in type lets the workbench choose them."
+	"The approvals and the sandbox are always passed, so a run does not depend on the Codex home's config.toml; the model and the effort only when set and when the sign-in type lets the workbench choose them; the memories only when chosen."
 
 	| theArguments |
 	theArguments := OrderedCollection new.
@@ -183,6 +206,11 @@ GtLCodexSettings >> commandLineArgumentsFor: aSetup [
 				add: '-c';
 				add: 'model_reasoning_effort=' , (GtLTomlWriter quoted: reasoningEffort) ].
 	self webSearch ifTrue: [ theArguments add: '--search' ].
+	self memoriesFeature
+		ifNotNil: [ :isOn | 
+			theArguments
+				add: (isOn ifTrue: [ '--enable' ] ifFalse: [ '--disable' ]);
+				add: 'memories' ].
 	self bypassesHookTrust
 		ifTrue: [ theArguments add: '--dangerously-bypass-hook-trust' ].
 	^ theArguments asArray
@@ -204,7 +232,7 @@ GtLCodexSettings >> copyWithModel: aModel [
 
 { #category : 'properties' }
 GtLCodexSettings >> copyWithOption: anId value: aValue [
-	"A change shaped like an ACP configuration option (the header's form): an empty model or the default effort leave them to Codex; a mode sets the approvals and the sandbox it stands for (a mode the workbench does not know, such as codex-acp's agent, changes neither); in a Terminal the approvals and the sandbox change on their own."
+	"A change shaped like an ACP configuration option (the header's form): an empty model or the default effort leave them to Codex; a mode sets the approvals and the sandbox it stands for (a mode the workbench does not know, such as codex-acp's agent, changes neither); in a Terminal the approvals and the sandbox change on their own; memories takes codexHome, on or off."
 
 	| aCopy |
 	aCopy := self copy.
@@ -214,6 +242,7 @@ GtLCodexSettings >> copyWithOption: anId value: aValue [
 		ifTrue: [ aCopy reasoningEffort: (aValue = 'default' ifFalse: [ aValue ]) ].
 	anId = 'approval_policy' ifTrue: [ aCopy approvalPolicy: aValue ].
 	anId = 'sandbox' ifTrue: [ aCopy sandbox: aValue ].
+	anId = 'memories' ifTrue: [ aCopy memories: aValue ].
 	anId = 'mode'
 		ifTrue: [ self class acpModes
 				detect: [ :each | each key = aValue ]
@@ -253,6 +282,43 @@ GtLCodexSettings >> livePairsIn: anAcpSessionProperties [
 	^ anAcpSessionProperties codexLivePairs
 ]
 
+{ #category : 'accessing' }
+GtLCodexSettings >> memories [
+	"Whether Codex keeps memories in the run: codexHome (the Codex home's own setting, the default), on or off."
+
+	^ memories ifNil: [ 'codexHome' ]
+]
+
+{ #category : 'accessing' }
+GtLCodexSettings >> memories: aString [
+	memories := aString = 'codexHome' ifFalse: [ aString ]
+]
+
+{ #category : 'accessing' }
+GtLCodexSettings >> memoriesFeature [
+	"The value of Codex's feature memories for the run: true, false, or nil to leave it to the Codex home."
+
+	self memories = 'on' ifTrue: [ ^ true ].
+	self memories = 'off' ifTrue: [ ^ false ].
+	^ nil
+]
+
+{ #category : 'properties' }
+GtLCodexSettings >> memoriesLabel [
+	^ self class labelOf: self memories in: self class memoriesTexts
+]
+
+{ #category : 'printing' }
+GtLCodexSettings >> memoriesSummaryPart [
+	^ self memoriesFeature
+		ifNotNil: [ :isOn | isOn ifTrue: [ 'memories on' ] ifFalse: [ 'memories off' ] ]
+]
+
+{ #category : 'printing' }
+GtLCodexSettings >> memorySummaryPartsIn: aLayoutOrNil [
+	^ self memoriesSummaryPart ifNil: [ #() ] ifNotNil: [ :aPart | {aPart} ]
+]
+
 { #category : 'validating' }
 GtLCodexSettings >> problemsFor: aContext [
 	^ ({{'reasoning effort'.
@@ -263,7 +329,10 @@ GtLCodexSettings >> problemsFor: aContext [
 			self class approvalPolicyChoices}.
 		{'sandbox'.
 			sandbox.
-			self class sandboxChoices}}
+			self class sandboxChoices}.
+		{'memories'.
+			memories.
+			self class memoriesChoices}}
 		select: [ :each | each second notNil and: [ (each third includes: each second) not ] ])
 		collect: [ :each | 
 			'the Codex ' , each first , ' ' , each second printString
@@ -271,20 +340,8 @@ GtLCodexSettings >> problemsFor: aContext [
 ]
 
 { #category : 'converting' }
-GtLCodexSettings >> projectConfigurationEntriesFor: aSetup [
-	"The keys of the agent folder's .codex/config.toml besides its MCP servers: what Codex run by hand in the folder, or by an ACP adapter, takes over from the command line."
-
-	| theEntries |
-	theEntries := OrderedDictionary new.
-	(aSetup passesModelSettings and: [ reasoningEffort notNil ])
-		ifTrue: [ theEntries at: 'model_reasoning_effort' put: reasoningEffort ].
-	self webSearch ifTrue: [ theEntries at: 'web_search' put: 'live' ].
-	^ theEntries
-]
-
-{ #category : 'converting' }
 GtLCodexSettings >> readSpecParameters: aDictionary [
-	"Missing keys take the defaults: Codex's model and effort, on-request, workspace-write, no web search, no hooks."
+	"Missing keys take the defaults: Codex's model and effort, on-request, workspace-write, no web search, no hooks, the Codex home's memories."
 
 	model := self string: 'model' in: aDictionary.
 	reasoningEffort := self string: 'reasoningEffort' in: aDictionary.
@@ -292,7 +349,8 @@ GtLCodexSettings >> readSpecParameters: aDictionary [
 	sandbox := self string: 'sandbox' in: aDictionary.
 	webSearch := self boolean: 'webSearch' in: aDictionary.
 	writesHooks := self boolean: 'writesHooks' in: aDictionary.
-	bypassesHookTrust := self boolean: 'bypassesHookTrust' in: aDictionary
+	bypassesHookTrust := self boolean: 'bypassesHookTrust' in: aDictionary.
+	memories := self string: 'memories' in: aDictionary
 ]
 
 { #category : 'accessing' }
@@ -323,7 +381,7 @@ GtLCodexSettings >> sandboxLabel [
 
 { #category : 'properties' }
 GtLCodexSettings >> sessionOptionsIn: anAgentSessionProperties [
-	"Shaped as ACP configuration options: the model is free text (Codex's default when empty); through ACP the approvals and the sandbox are one mode of the adapter, in a Terminal two fields."
+	"Shaped as ACP configuration options: the model is free text (Codex's default when empty); through ACP the approvals and the sandbox are one mode of the adapter, in a Terminal two fields; the memories apply at the next run."
 
 	^ {anAgentSessionProperties
 			select: 'model'
@@ -354,11 +412,17 @@ GtLCodexSettings >> sessionOptionsIn: anAgentSessionProperties [
 							value: self sandbox
 							choices: (self class sandboxTexts
 									collect: [ :each | each key -> each value first ])} ])
+		, {anAgentSessionProperties
+					select: 'memories'
+					name: 'Memories'
+					value: self memories
+					choices: (self class memoriesTexts
+							collect: [ :each | each key -> each value first ])}
 ]
 
 { #category : 'properties' }
 GtLCodexSettings >> sessionPairsIn: anAgentSessionProperties next: aNextSettingsOrNil [
-	"Model and reasoning effort, then the ACP mode through ACP or the approvals and the sandbox in a Terminal, with the next run's value where aNextSettingsOrNil differs, then the setup."
+	"Model and reasoning effort, then the ACP mode through ACP or the approvals and the sandbox in a Terminal, with the next run's value where aNextSettingsOrNil differs, then the memories unless both leave them to the Codex home, then the setup."
 
 	| aPair aPassesModel |
 	aPassesModel := anAgentSessionProperties setup passesModelSettings.
@@ -390,6 +454,13 @@ GtLCodexSettings >> sessionPairsIn: anAgentSessionProperties next: aNextSettings
 							value: #sandbox
 							value: 'Sandbox'
 							value: [ :each | each sandboxLabel ]} ])
+		, ((self memories = 'codexHome'
+				and: [ aNextSettingsOrNil isNil or: [ aNextSettingsOrNil memories = 'codexHome' ] ])
+				ifTrue: [ #() ]
+				ifFalse: [ {aPair
+							value: #memories
+							value: 'Memories'
+							value: [ :each | each memoriesLabel ]} ])
 		, {anAgentSessionProperties setupProperty}
 ]
 
@@ -417,13 +488,13 @@ GtLCodexSettings >> settingRowsWritingProjectFiles: aBoolean [
 		{'Reasoning effort'.
 			reasoningEffort ifNil: [ 'the model''s default' ].
 			'-c model_reasoning_effort="…"'.
-			aFileText value: '.codex/config.toml: model_reasoning_effort'}.
+			''}.
 		{'Approval policy'.
 			self approvalPolicy.
 			'-a'.
 			self actsWithoutAsking
 				ifTrue: [ aFileText
-						value: '.codex/config.toml: default_tools_approval_mode = "approve" per MCP server' ]
+						value: '-c mcp_servers: default_tools_approval_mode = "approve" per MCP server' ]
 				ifFalse: [ '' ]}.
 		{'Sandbox'.
 			self sandbox.
@@ -432,7 +503,15 @@ GtLCodexSettings >> settingRowsWritingProjectFiles: aBoolean [
 		{'Web search'.
 			self webSearch ifTrue: [ 'on' ] ifFalse: [ 'off' ].
 			'--search'.
-			aFileText value: '.codex/config.toml: web_search = "live"'}.
+			''}.
+		{'Memories'.
+			self memoriesLabel.
+			self memoriesFeature
+				ifNil: [ 'nothing: the Codex home''s setting' ]
+				ifNotNil: [ :isOn | 
+					(isOn ifTrue: [ '--enable' ] ifFalse: [ '--disable' ])
+						, ' memories; through ACP CODEX_CONFIG features.memories' ].
+			'none: kept in the Codex home'}.
 		{'Hooks'.
 			aBoolean ifTrue: [ self hooksText ] ifFalse: [ 'none in this run mode' ].
 			(aBoolean and: [ self bypassesHookTrust ])
@@ -506,7 +585,7 @@ GtLCodexSettings >> webSearch: aBoolean [
 
 { #category : 'converting' }
 GtLCodexSettings >> writeSpecParametersTo: aDictionary [
-	"The hook keys only once a request recorded them (completeHooksIn:): a profile's template takes the workbench's at each request."
+	"The hook keys only once a request recorded them (completeHooksIn:): a profile's template takes the workbench's at each request. The memories only when chosen."
 
 	aDictionary
 		at: 'model' put: model;
@@ -514,6 +593,7 @@ GtLCodexSettings >> writeSpecParametersTo: aDictionary [
 		at: 'approvalPolicy' put: self approvalPolicy;
 		at: 'sandbox' put: self sandbox;
 		at: 'webSearch' put: self webSearch.
+	memories ifNotNil: [ aDictionary at: 'memories' put: memories ].
 	writesHooks ifNotNil: [ aDictionary at: 'writesHooks' put: writesHooks ].
 	bypassesHookTrust
 		ifNotNil: [ aDictionary at: 'bypassesHookTrust' put: bypassesHookTrust ]

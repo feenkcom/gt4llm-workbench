@@ -106,6 +106,21 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 | [DEC-95](#dec-95-one-model-of-turns-the-chat-with-its-run-the-activity-keeps-facts) | One model of turns: the chat with its run; the activity keeps facts |
 | [DEC-96](#dec-96-the-gt-release-of-a-new-agent-image-is-a-rule-the-latest-this-images-or-a-tag) | The GT release of a new agent image is a rule: the latest, this image's or a tag |
 | [DEC-97](#dec-97-one-rule-of-the-host-finds-the-programs-it-runs) | One rule of the host finds the programs it runs |
+| [DEC-98](#dec-98-where-the-agent-runs-is-chosen-at-each-start-and-kept) | Where the agent runs is chosen at each start and kept |
+| [DEC-99](#dec-99-a-change-of-run-mode-is-one-operation-refused-under-a-live-run) | A change of run mode is one operation, refused under a live run |
+| [DEC-100](#dec-100-the-spec-keeps-the-record-of-every-run-mode-it-used) | The spec keeps the record of every run mode it used |
+| [DEC-101](#dec-101-a-profile-names-no-run-mode-the-preferred-run-mode-chooses-it) | A profile names no run mode; the Preferred run mode chooses it |
+| [DEC-102](#dec-102-the-language-reaches-claude-code-as-a-setting-in-both-run-modes) | The language reaches Claude Code as a setting in both run modes |
+| [DEC-103](#dec-103-a-spec-records-no-profile) | A spec records no profile |
+| [DEC-104](#dec-104-claude-codes-memory-is-a-choice-of-each-work-session-passed-as-settings-in-both-run-modes) | Claude Code's memory is a choice of each work session, passed as settings in both run modes |
+| [DEC-105](#dec-105-a-shared-memory-folder-is-a-folder-the-workbench-lists-and-never-deletes) | A shared memory folder is a folder the workbench lists and never deletes |
+| [DEC-106](#dec-106-the-setting-claude-code-memory-of-new-work-sessions-fills-a-request) | The setting Claude Code memory of new work sessions fills a request |
+| [DEC-107](#dec-107-codex-memories-are-on-or-off-per-run-and-kept-per-codex-home) | Codex memories are on or off per run and kept per Codex home |
+| [DEC-108](#dec-108-an-agent-folder-holds-one-folder-configuration-the-run-choices-are-each-work-sessions) | An agent folder holds one folder configuration; the run choices are each work session's |
+| [DEC-109](#dec-109-a-shared-agent-folder-lives-under-agents-shared-and-no-delete-deletes-it) | A shared agent folder lives under agents-shared and no Delete deletes it |
+| [DEC-110](#dec-110-a-shared-or-existing-folder-is-written-once-refresh-configuration-writes-it-again) | A shared or existing folder is written once; Refresh configuration writes it again |
+| [DEC-111](#dec-111-codex-in-a-terminal-gets-the-runs-mcp-servers-on-its-command-line) | Codex in a Terminal gets the run's MCP servers on its command line |
+| [DEC-112](#dec-112-a-codex-terminal-launch-is-refused-until-another-run-in-its-folder-told-its-id) | A Codex Terminal launch is refused until another run in its folder told its id |
 
 ---
 
@@ -233,9 +248,12 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   too rigid. One default for the person and the agent means one answer to "which profile do I get"; a local build
   takes minutes and a gigabyte, so it is chosen on purpose.
 - **Consequences:** every form field is a request edit, so a script can make the same request; the spec carries every
-  strategy as data (DEC-14).
+  strategy as data (DEC-14). The Create plan of a request with problems is refused at once with the reason Create
+  gives, offers no Run, and `launchWorkSession` refuses the same request with that reason
+  (`GtLWorkSessionCreatePlan>>#setRequest:operation:`).
 - **In the code:** `GtLWorkbenchProfile`, `GtLWorkSessionRequest`, `GtLWorkSessionSpec`, `GtLWorkSessionCreatePlan`,
   `GtLWorkbench>>#quickStartProfile`; `GtLWorkbenchMcpToolsExamples>>#launchWithoutAProfileNameUsesTheQuickStartProfile`.
+- **Status:** a spec holds no profile name or digest (DEC-103), and a profile names no run mode: the request takes the Preferred run mode setting (DEC-101).
 
 ### DEC-11 Agent images carry self-contained agent-image packages
 
@@ -333,12 +351,13 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   permission mode and language, and turns them into Terminal flags and `--settings`, ACP request entries and options,
   and environment entries. Defaults are not passed, except language and permission mode unless left to the agent
   folder. A Terminal change applies at the next run; a live ACP change is sent to the session and kept for the next run.
-- **Reason:** two context values cannot ask for 200K; the ACP language goes in an appended system prompt because the
-  adapter has no option for it; a model the adapter rejects fails the start, since a session silently on another model
-  is easy to miss.
+- **Reason:** two context values cannot ask for 200K; the adapter has no option for the language, so the ACP language
+  is a Claude Code setting of the launch; a model the adapter rejects fails the start, since a session silently on
+  another model is easy to miss.
 - **Consequences:** the header's properties expander; the transcript records effort and mode.
 - **In the code:** `GtLClaudeCodeSettings`, `GtLClaudePermissionMode`, `GtLClaudeModelChoice`,
   `GtLAcpSessionProperties`, `GtLNextRunProperties`.
+- **Status:** the language reaches Claude Code as a setting in both run modes (DEC-102).
 
 ### DEC-20 MCP delivery is a choice, strict by default
 
@@ -394,6 +413,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **Consequences:** copies no work session owns are renamed too (section 7 of `PLAN.md`).
 - **In the code:** `GtLClaudeConversationToContinue`, `GtLWorkSessionRequest>>keepsOriginalTranscript:`,
   `GtLWorkSessionRequest>>setsAsideOtherTranscripts`.
+- **Status:** a change of run mode to ACP, and a start through ACP in another run mode, set the other copies aside by the same rule (DEC-99).
 
 ### DEC-25 Folders are named by time, not by title
 
@@ -484,6 +504,7 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   the agent-image package.
 - **In the code:** `GtLAgentRunMode`, `GtLTerminalRunMode`, `GtLAcpRunMode`, `GtLDetachedRunMode`,
   `GtLNoAgentRunMode`, `GtLAcpAdapter`, `GtLAcpSessionDriver`, `GtLAgentLiveness`.
+- **Status:** the run mode is chosen at each start and kept (DEC-98); a change of run mode is refused while a run is alive or of unknown liveness (DEC-99); the spec keeps the ACP adapter pin across changes (DEC-100); the language reaches Claude Code as a setting in both run modes (DEC-102).
 
 ### DEC-33 The agent is not hard-coded
 
@@ -509,7 +530,14 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **Reason:** values in the descriptor or the wrapper would leak into the root; an inherited `$HOME` breaks headless
   and copied workbench images.
 - **Consequences:** the Environment view shows sources, never values; leftover environment files are swept at
-  activation; a run through ACP sends the environment to the agent image as a literal of the start call.
+  activation; a run through ACP sends the environment to the agent image as a literal of the start call. An agent
+  inherits none of the variables Claude Code sets for the processes it starts, when the workbench image runs under
+  Claude Code (`GtLCommand class>>#harnessVariablesIn:`): `CLAUDECODE`, `AI_AGENT`, `CLAUDE_PID` and the names
+  beginning with `CLAUDE_CODE_` or `CLAUDE_AGENT_SDK`, and the session's choices `CLAUDE_EFFORT` and
+  `ENABLE_PROMPT_CACHING_1H` only when the image runs under a Claude Code session (one of the variables that name
+  Claude Code is set, `GtLCommand class>>#harnessMarkerNames`, also `CLAUDE_AGENT_SDK_VERSION` of the Claude Agent
+  SDK; `AI_AGENT` alone says only that some agent runs it), since a person may export them; a variable a person sets to configure Claude Code,
+  such as `CLAUDE_CONFIG_DIR`, is kept.
 - **In the code:** `GtLAgentEnvironmentVariables`, `GtLResolvedEnvironmentVariable`, `GtLAgentEnvironmentFile`,
   `GtLAgentWrapperScript`, `GtLAccountService`, `GtLWorkbench>>privateDirectory`, `GtLTraceRemoteCall`.
 
@@ -534,7 +562,8 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   The lease holder's sweep finishes interrupted deletes. Kill never saves and says what it loses.
 - **Reason:** deleting in place leaves half-deleted rows after a crash; people confirm and agents and scripts are
   refused, so no separate "Delete and discard" is needed.
-- **Consequences:** the row leaves the scan at once; an agent folder another session uses is never touched; Delete
+- **Consequences:** the row leaves the scan at once; an agent folder another session uses is never touched, nor a
+  shared agent folder (DEC-109); Delete
   unused is one operation whose children are the Deletes of the previewed plans, each checking again that its work
   session was not used since.
 - **In the code:** `GtLDeletePlanner`, `GtLDeleteFinishPlanner`, `GtLMoveSessionToTrashAction`,
@@ -744,8 +773,8 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **Decision:** a request chooses the agent (role `#agentKind`: Claude Code, Codex, No agent) and, when there is one,
   where it runs (role `#runMode`: `#terminal` or `#acp`). The kind says what it can run in; a mode it cannot run in is
   refused with the reason. Changing the agent keeps the parts no agent owns and gives the new agent the workbench's
-  defaults or its earlier edits in this request. Profiles are agent × run mode × image source
-  (`GtLWorkbenchProfile class>>#templateFrom:agent:runMode:`). The MCP tool `launchWorkSession` takes `agent` and
+  defaults or its earlier edits in this request. Profiles are agent × image source
+  (`GtLWorkbenchProfile class>>#templateFrom:agent:`). The MCP tool `launchWorkSession` takes `agent` and
   `runMode`, applied after the profile.
 - **Reason:** one choice per combination grows with every agent and every mode, and the agents differ in their files
   and flags, not in what a work session is.
@@ -754,8 +783,9 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **In the code:** `GtLWorkSessionRequest>>#useAgentKindChoice:`, `GtLWorkSessionRequest>>#useRunModeChoice:`,
   `GtLWorkSessionRequest>>#useAgentKind:`, `GtLWorkSessionRequest>>#useRunMode:`,
   `GtLWorkSessionRequest>>#kindToChoose:`, `GtLAgentRunMode>>#refusalToRun:`,
-  `GtLWorkbenchProfile class>>#templateFrom:agent:runMode:`, `GtLWorkbenchProfile class>>#addAgent:runMode:to:`,
+  `GtLWorkbenchProfile class>>#templateFrom:agent:`, `GtLWorkbenchProfile class>>#addAgent:to:`,
   `GtLLaunchWorkSessionTool>>#settingsEdits`.
+- **Status:** the run mode a request chooses is where the first start runs the agent; a start in another run mode changes it (DEC-98), and a profile names no run mode: the Preferred run mode setting, Terminal by default, is the request's when the agent can run in it (DEC-101).
 
 ### DEC-51 The setup types offered are a workbench setting per agent; Bedrock is hidden unless offered
 
@@ -784,10 +814,10 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLAgentSettings` and the offered setup types (DEC-51); Codex has its own settings (`GtLCodexSettings`: model,
   reasoning effort, approvals, sandbox, web search), sign-in types (`GtLPlainCodexSetup`, `GtLCodexHomeConfigSetup`),
   form field and edits. Codex uses `~/.codex` by default; another Codex home can be chosen. The agent folder has
-  `AGENTS.md`, skills in `.agents/skills`, no subagents, and for Terminal runs a launch-owned `.codex/config.toml`.
-  Codex reads `.codex/` only in a trusted folder, so a Terminal launch appends a trust table for the agent folder to
-  the Codex home's `config.toml` and Delete removes exactly that text. Command lines are
-  `codex [resume <id>] -C <folder> … -- <prompt>` with `CODEX_HOME` always set. Through ACP the workbench runs the
+  `AGENTS.md`, skills in `.agents/skills` and no subagents; the run's MCP servers are on the command line (DEC-111).
+  Codex reads `.codex/` (the hooks, when chosen) only in a trusted folder, so a Terminal launch appends a trust table
+  for the agent folder to the Codex home's `config.toml` and Delete removes exactly that text. Command lines are
+  `codex [resume <id>] -C <folder> -c mcp_servers={…} … -- <prompt>` with `CODEX_HOME` always set. Through ACP the workbench runs the
   pinned Codex ACP adapter; approvals and sandbox map to the nearest mode, never a freer one, and an image without the
   Codex client is refused before launch. Codex's own MCP servers are turned off for the run by default (DEC-20); one
   named like a run's server is refused with the remedies.
@@ -797,10 +827,11 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   agent colour, Bedrock and subagents are not built for Codex.
 - **In the code:** `GtLCodexAgentKind`, `GtLCodexSettings`, `GtLCodexSetup`, `GtLPlainCodexSetup`,
   `GtLCodexHomeConfigSetup`, `GtLCodexMcpDelivery`, `GtLCodexTrustFile`, `GtLTomlWriter`, `GtLCodexLogin`,
-  `GtLCodexAgentKind>>#prepareAgentFolderFor:in:`,
-  `GtLCodexAgentKind>>#commandLineContinuing:conversationId:folder:prompt:shell:turningOff:`,
-  `GtLCodexAgentKind>>#projectConfigurationFor:in:`, `GtLCodexMcpDelivery>>#mcpServersTableFor:in:`,
+  `GtLCodexAgentKind>>#commandLineContinuing:conversationId:folder:prompt:shell:mcpServers:`,
+  `GtLCodexAgentKind>>#mcpServersArgumentFor:in:`, `GtLCodexMcpDelivery>>#mcpServersTableFor:in:`,
   `GtLCodexSettings>>#acpModeId`, `GtLAcpAdapter class>>#codexAcp`, `GtLAcpRunMode>>#checkImageCanDriveAcpIn:`.
+- **Status:** the workbench writes no `.codex/config.toml`: a Terminal run's servers are one `-c mcp_servers` table
+  of its command line, so work sessions can share a Codex folder (DEC-111).
 
 ### DEC-53 A Codex run's id and state come from its rollout; hooks only when chosen
 
@@ -818,14 +849,16 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLCodexHome>>#sessionStartedIn:since:until:excluding:`, `GtLWorkbenchMonitor>>#captureIdentities`,
   `GtLCodexAgentKind>>#liveness:of:in:`, `GtLCodexSettings>>#completeHooksIn:`,
   `GtLAgentKind>>#recordWorkbenchSettingsIn:`, `GtLPosixShell>>#registryHookCommandFromEnvironmentFor:`.
+- **Status:** the hooks follow the run mode of each launch (DEC-99), and a Codex Terminal launch is refused while
+  another run in its folder and Codex home has not told its id (DEC-112).
 
 ### DEC-54 Codex's MCP tools are approved when the run acts without asking
 
-- **Decision:** with the approval policy `never`, each MCP server the workbench writes into `.codex/config.toml` gets
-  `default_tools_approval_mode = "approve"`. With `on-request` Codex asks as usual; through ACP the workbench answers.
+- **Decision:** with the approval policy `never`, each MCP server of the run gets
+  `default_tools_approval_mode = "approve"`, in the `-c mcp_servers` table of a Terminal run (DEC-111). With `on-request` Codex asks as usual; through ACP the workbench answers.
 - **Reason:** "acts without asking" means the same for both agents: Claude's permission mode covers MCP tools too.
 - **Consequences:** only the run's servers get it; the Codex home's own servers are untouched.
-- **In the code:** `GtLCodexAgentKind>>#projectConfigurationFor:in:`, `GtLCodexSettings>>#actsWithoutAsking`.
+- **In the code:** `GtLCodexMcpDelivery>>#mcpServersTableFor:in:`, `GtLCodexSettings>>#actsWithoutAsking`.
 
 ### DEC-55 Continuing a Codex conversation resumes it by id
 
@@ -872,8 +905,13 @@ A change that breaks a decision is a new decision: add an entry, and change or r
 - **Consequences:** the workbench agent runs with the first offered setup on `claudeFolder`, by default None on
   `~/.claude`; Bedrock chosen for a session replaces a folder's own Bedrock values, so such a folder is run with None; a
   change of `claudeFolder` reaches the next new request; a typed `~/.claude` does not override a `CLAUDE_CONFIG_DIR` a
-  profile sets, and the note under the editor says so; a relative folder is a problem of `validate`.
+  profile sets, and the note under the editor says so; a relative folder is a problem of `validate`. A chosen folder
+  whose `.claude.json` lacks `hasCompletedOnboarding` (a run through ACP writes one without it) is a note for a start
+  in a Terminal and for a change to a Terminal, where Claude Code stops at its first-run onboarding, also in the
+  `notes` of the answer of `sendPrompt` and `launchWorkSession`; a request through ACP gets none.
 - **In the code:** `GtLClaudeSetup`, `GtLClaudeFolder class>>#storedPathOf:home:`,
+  `GtLClaudeFolder>>#hasCompletedOnboarding`, `GtLClaudeSetup>>#onboardingNoteForHome:in:`,
+  `GtLCheckRunModeAction>>#performIn:`, `GtLSendPromptTool>>#withTheOnboardingNoteOf:in:`,
   `GtLClaudeFolder class>>#fileAtTypedPath:home:ifNotInHome:`, `GtLClaudeSetup>>#claudeFolderNotesForHome:in:`,
   `GtLWorkSessionRequest>>#claudeLogin`, `GtLClaudeLogin`, `GtLWorkbenchAgent>>#claudeLogin`,
   `GtLWorkbench>>#gtLogInWorkbenchAgentActionFor:`, `GtLClaudeCodeAgentKind>>#folderInUseNoteFor:in:typed:`,
@@ -1129,6 +1167,8 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLRenderedAgentConfiguration`, `GtLWorkbenchConfigurationWriter`, `GtLScratchFolderContributions`,
   `GtLRefreshConfigurationPlanner`, `GtLWorkSessionRequest>>#addAgentConfigurationStepTo:`,
   `GtLWorkSession>>#agentConfigurationProblem`, `GtLFolderMcpDelivery>>#imageServerProblemIn:`.
+- **Status:** a shared or existing agent folder keeps its render at a start, so it is written once and again only by
+  Refresh configuration (DEC-110).
 
 ### DEC-70 Beacon files are on by default, the journal is always written, and no Beacon file is deleted
 
@@ -1983,3 +2023,398 @@ A change that breaks a decision is a new decision: add an entry, and change or r
   `GtLHostExamples>>#aProgramIsFoundOnThePathElseAtItsUsualPlace`,
   `GtLHostExamples>>#aMacWithOtherToolsFirstOnThePathRunsItsOwn`,
   `GtLHostExamples>>#aFailedLoginShellReadIsTriedAgainLater`.
+
+### DEC-98 Where the agent runs is chosen at each start and kept
+
+- **Decision:** a work session's run mode is the one it was last started in or set to. Every start of the agent (Start
+  and continue, New conversation, Continue the conversation) can name a run mode; a start in the other run mode
+  changes the run mode first, in the same plan, and the work session keeps it for its next starts. There is no
+  one-off run mode. The starts say where they start the agent ("Start and continue in Terminal", "… through ACP"),
+  and so do their operations, also a plain start, which names the work session's run mode; Change where the agent
+  runs says to where ("… to ACP"). Start and continue, the only start with a header button, has a dropdown with the
+  other run mode beside it; when the buttons and menus leave the title too little room, they go to a line under it. New
+  conversation and Continue the conversation in both run modes are in the Actions menu's Agent group; the Chat
+  composer shows the starts in the work session's run mode beside Send and those in the other run mode in one dropdown
+  after them, in the order of those (the kind of Send's start first), a refused one disabled with the reason in a few words ("no terminal", "not through ACP for Codex"). The preview and Help of a start in the other run mode begin by
+  saying that it first changes where the agent runs and that the work session keeps it. The next-run properties have a
+  Runs in row, read only while an agent run is alive or its liveness is unknown, with the short comment "after this
+  run" and the reason as its tooltip, so that the value stays whole in a narrow tool, rebuilt whenever the run mode
+  changes;
+  a run mode the agent cannot run in is labelled refused, with the reason as the row's comment. The Overview has a
+  Runs in row too, Terminal or ACP, where the next start runs the agent.
+  No menu has an entry of its own for the change. The MCP tool `sendPrompt` takes `runMode`; when it is refused it
+  names it as the cause and says what to do: stop the agent and wait for its end, or send without `runMode`; `listWorkSessions` reports the run mode of the next start. Resume in a terminal of a work session
+  that runs its agent elsewhere picks the start that first changes it to Terminal.
+- **Reason:** the same conversation can go on in either run mode (one id, one transcript or rollout, both ways, for
+  Claude Code and Codex), so a person chooses where to watch it at the start, not at Create. A one-off run mode would
+  leave a work session whose Runs in row says one thing while its last run was another.
+- **Consequences:** a start's plan shows the change as its first steps; a Terminal start of a session created through
+  ACP and the reverse need nothing else from the user. The live run is judged by the run mode it started in: `GtLWorkSessionAgent>>#isRunAlive` reads the
+  work session's current run mode, which is the run's own because the run mode never changes while a run is alive or
+  of unknown liveness (`GtLWorkSessionStatus>>#noAgentRunRefusal`); the next start reads the spec. Where the model does not offer the auto
+  permission mode, Claude Code falls back to manual in Terminal and to accept edits through ACP, so the effective
+  permission mode can differ after a change.
+- **In the code:** `GtLAgentLaunch>>#runningIn:`, `GtLAgentLaunch>>#runModeChoice`, `GtLWorkSession>>#runModeChoices`,
+  `GtLWorkSession>>#sendPrompt:runningIn:`, `GtLWorkSession>>#otherRunModeMenuItemsOf:`,
+  `GtLWorkSessionRunModeChoicesTarget`, `GtLNextRunProperties>>#runsInOption`, `GtLSendPromptTool`;
+  `GtLWorkbenchRunModeExamples>>#aTerminalWorkSessionContinuesItsConversationThroughAcpAndBack`,
+  `GtLWorkbenchRunModeExamples>>#aPlainStartUsesTheRunModeOfTheLastStart`,
+  `GtLAgentComposerElement>>#updateChoices`, `GtLAgentSessionPropertiesExpander>>#onWorkSessionChanged:`,
+  `GtLWorkSessionMenuItem>>#description`, `GtLResumeCommand>>#chooseAction`;
+  `GtLWorkbenchRunModeExamples>>#theHeaderOffersTheOtherRunModeAndTheRunsInRow`,
+  `GtLWorkbenchRunModeExamples>>#everyStartOfTheComposerLiesInsideItAtTheDefaultToolWidth`,
+  `GtLWorkbenchRunModeExamples>>#theRunsInRowFollowsAChangeMadeElsewhere`,
+  `GtLWorkbenchRunModeExamples>>#resumeInATerminalChangesAnAcpWorkSessionToTerminal`,
+  `GtLWorkbenchRunModeExamples>>#sendPromptToolTakesARunMode`,
+  `GtLWorkbenchRunModeExamples>>#sendPromptToolStartsInItsRunModeOnARunningImage`,
+  `GtLWorkbenchRunModeExamples>>#sendPromptToolSaysWhatToDoWhenARunModeIsRefused`,
+  `GtLWorkbenchRunModeExamples>>#theHeaderKeepsTheTitleWholeInANarrowTool`; `GtLOperationKind>>#labelOfArguments:`,
+  `GtLWorkSession>>#argumentsNamingTheRunMode:of:`, `GtLWorkSession>>#runModeRefusalOf:`,
+  `GtLWorkSessionHeaderElement>>#placeTheTools`.
+
+### DEC-99 A change of run mode is one operation, refused under a live run
+
+- **Decision:** the operation Change where the agent runs (`#changeRunMode`) has a guard (the agent can run in that
+  run mode: its kind, the MCP servers the run mode carries, a terminal application where the host has none; when it
+  runs it asks again, and on Linux it looks the terminal program up) and a
+  change step that writes the run mode into `session.json`, whose undo writes the former one back. A start in another
+  run mode begins with the same steps; Start and continue puts them right after the check that no image of the
+  installation runs, before the agent configuration is rendered. The change is refused, with the reason in words,
+  while an agent run is alive or its liveness is unknown. A change to ACP, or a start through ACP that continues the
+  conversation, of a work session that continues a Claude conversation brought in from another project sets the other
+  copies aside, as Create through ACP does (DEC-23), unless the request kept them; a new conversation sets nothing
+  aside, and the undo of the step renames them back. For Codex with hooks each launch in the running image refreshes
+  the configuration first when `.codex/hooks.json` does not fit the run mode it runs in, so the change itself renders
+  nothing; a hooks file the workbench did not write, or one edited since, never makes a launch render again.
+- **Reason:** one operation gives the header, the properties, the start choices, scripts and MCP the same gate,
+  plan and Help. Through ACP the adapter replays the first copy of a transcript it finds while the agent continues the
+  copy of its own folder, so a stale copy would show another history. A run whose liveness is unknown may still be
+  running in its run mode.
+- **Consequences:** a start in another run mode that fails after its commit point keeps the run mode it changed to,
+  as Start with a GT window keeps its window choice; Change where the agent runs goes back. A change to the run mode
+  the work session has is a plan whose change step is already satisfied.
+- **In the code:** `GtLOperationKind class>>#changeRunMode`, `GtLChangeRunModePlanner`, `GtLCheckRunModeAction`,
+  `GtLChangeRunModeAction`, `GtLSetAsideOtherTranscriptsAction`, `GtLWorkSession>>#refusalToRunIn:`,
+  `GtLWorkSessionStatus>>#noAgentRunRefusal`, `GtLClaudeCodeAgentKind>>#setsAsideOtherTranscriptsAtAChangeTo:in:`,
+  `GtLRestoreOtherTranscriptsAction`, `GtLCodexAgentKind>>#configurationIsStaleFor:in:`,
+  `GtLTerminalRunMode>>#hostRefusalToStartIn:`;
+  `GtLWorkbenchRunModeExamples>>#aChangeIsRefusedWhileAnAgentRunIsAlive`,
+  `GtLWorkbenchRunModeExamples>>#aStartInTerminalIsRefusedUnderAWaitingAcpRun`,
+  `GtLWorkbenchRunModeExamples>>#aStartThroughAcpIsRefusedForAnMcpServerAcpCannotCarry`,
+  `GtLWorkbenchRunModeExamples>>#theGuardRefusesARunModeRefusedSinceThePlan`,
+  `GtLWorkbenchRunModeExamples>>#theGuardFindsNoTerminalOnALinuxHostWithoutOne`,
+  `GtLWorkbenchRunModeExamples>>#aChangeToAcpKeepsTheCopiesARequestKept`,
+  `GtLWorkbenchRunModeExamples>>#aNewConversationThroughAcpSetsAsideNothingAndAFailedContinueRenamesBack`,
+  `GtLWorkbenchRunModeExamples>>#aChangeIsRefusedWhileTheLivenessOfTheRunIsUnknown`,
+  `GtLWorkbenchRunModeExamples>>#theStartInAnotherRunModeBeginsWithTheChange`,
+  `GtLWorkbenchRunModeExamples>>#aFailedStartInAnotherRunModeKeepsTheNewRunMode`,
+  `GtLWorkbenchRunModeExamples>>#aChangeToAcpSetsAsideTheOtherCopiesOfAContinuedConversation`,
+  `GtLWorkbenchRunModeExamples>>#codexHooksFollowAChangeOfRunMode`,
+  `GtLWorkbenchRunModeExamples>>#aHooksFileOfTheUserNeverMakesACodexLaunchRenderAgain`,
+  `GtLWorkbenchRunModeExamples>>#anEditedHooksFileOfTheWorkbenchStaysThroughAcp`,
+  `GtLWorkbenchRunModeExamples>>#theGuardRefusesATerminalTheHostNoLongerFinds`.
+
+### DEC-100 The spec keeps the record of every run mode it used
+
+- **Decision:** the agent of a spec has one current run mode (`runMode`) and the records of the other run modes the
+  work session used (`keptRunModes`), each with its parameters, such as the ACP adapter pin. A change takes the kept
+  record of that run mode, or a record with the workbench's defaults, and keeps the one it replaces. Only the run mode
+  changes: the agent kind, its Claude folder or Codex home, the settings type, the agent folder and the image source
+  stay as Create wrote them.
+- **Reason:** a change back must run the adapter version the work session was pinned to, not whatever is installed.
+- **Consequences:** `keptRunModes` is written only when it is not empty, in format version 1; a spec without it
+  has no kept run modes.
+- **In the code:** `GtLAgentSpec>>#keptRunModes`, `GtLAgentSpec>>#useRunMode:`, `GtLAgentSpec>>#runModeOfType:`,
+  `GtLWorkSession>>#runModeFor:`; `GtLWorkbenchRunModeExamples>>#aSpecKeepsTheRecordsOfTheRunModesItUsed`,
+  `GtLWorkbenchRunModeExamples>>#aChangeOfRunModeLeavesTheRestOfTheSpec`.
+
+### DEC-101 A profile names no run mode; the Preferred run mode chooses it
+
+- **Decision:** a profile is an image source and an agent, not where the agent runs: its template has no run mode, and
+  each built-in profile exists once ("GT release + Claude", "GT local build + Codex" …). The workbench setting
+  Preferred run mode (group Agents) is always Terminal (the default) or ACP, and the Settings view offers the two
+  choices, Terminal and ACP; a settings file without the key, or an empty value, keeps the default. A request's agent runs in it when the
+  agent can, else in the first run mode the agent can run in; the form says that the run mode is the preferred one,
+  and its notes say why another one is chosen; so does an agent added to a request of a profile without one. A run mode chosen in the form
+  or given to `launchWorkSession` wins, and the form lists it as a change from the starting point. `listProfiles`
+  reports, as `launchRunMode`, where a launch with each profile runs its agent now.
+- **Reason:** with the run mode chosen at each start (DEC-98) and a preference for the person's sessions, a profile
+  that fixes a run mode makes no sense, and two profiles that differ only in it are one profile twice. One value
+  always set leaves no third state to explain.
+- **Consequences:** an example or a live check that needs a run mode chooses it on the request (`useRunModeChoice:`)
+  or sets the preference; the workbench agent runs in a terminal whatever the preference (`GtLWorkbenchAgent>>#spec`).
+- **In the code:** `GtLWorkbenchProfile>>#specIn:`, `GtLWorkbenchProfile class>>#addAgent:to:`,
+  `GtLWorkbenchSettings>>#runModeFor:`, `GtLWorkbenchSettings class>>#runModeSettings`, `GtLRunModeSettingType`,
+  `GtLChoiceSettingEditorElement`, `GtLWorkSessionRequest>>#startingRunModeChoice`,
+  `GtLWorkSessionRequest>>#preferredRunModeNotes`, `GtLWorkSessionRequest>>#runModeForANewAgent:`,
+  `GtLProfileSummary>>#launchRunModeDescription`; `GtLWorkbenchRunModeExamples>>#thePreferredRunModeFillsANewRequest`,
+  `GtLWorkbenchRunModeExamples>>#thePreferredRunModeKeepsTheRunModeOfAnAgentThatCannotRunInIt`,
+  `GtLWorkbenchRunModeExamples>>#thePreferredRunModeAppliesToAnAgentAddedToAProfileWithoutOne`,
+  `GtLWorkbenchRunModeExamples>>#theSettingsViewOffersThePreferredRunModeAsChoices`,
+  `GtLWorkbenchRunModeExamples>>#theFormSaysThatTheRunModeIsThePreferredOne`,
+  `GtLWorkbenchSettingsExamples>>#aSettingsFileWithoutTheNewerKeysRefusesNothing`.
+
+### DEC-102 The language reaches Claude Code as a setting in both run modes
+
+- **Decision:** the agent image passes the language of Claude Code through ACP as its `language` setting in the Claude
+  Code options (`_meta.claudeCode.options.settings`), as a Terminal passes it in `--settings`. A client whose
+  configuration takes no SDK options gets the language as an appended system prompt, and the launch notes it.
+- **Reason:** a conversation keeps the system prompt of its first request, so a language appended to the system
+  prompt through ACP is lost once the conversation began in a Terminal, and Claude Code then tells the agent that the
+  language preference was cleared.
+- **Consequences:** a change of run mode changes nothing the agent sees of the language. The driver asks the client
+  configuration (`respondsTo: #sdkOptions:`), an API every supported release has, so an agent image of an older release
+  whose gt4llm has no SDK options keeps the appended system prompt.
+- **In the code:** `GtLAcpSessionDriver>>#clientFor:`, `GtLAcpSessionDriver>>#languageAsSystemPromptNote`;
+  `GtLAcpSessionDriverExamples>>#acpDriverAppliesTheSettingsOnceTheSessionExists`,
+  `GtLAcpSessionDriverExamples>>#aClientWithoutClaudeCodeSettingsGetsTheLanguageAsASystemPrompt`.
+
+### DEC-103 A spec records no profile
+
+- **Decision:** `session.json` holds no profile name or digest, and the Overview has no Profile row. A profile is only
+  where a request starts from (DEC-10).
+- **Reason:** a spec never looks a profile up again, and a run mode chosen at a start, or any other edit, makes the
+  profile's name describe something the work session is not.
+- **Consequences:** nothing reads or writes the profile of a work session; a script that wants it keeps it itself.
+- **In the code:** `GtLWorkSessionSpec`, `GtLWorkSessionRequest>>#spec`, `GtLWorkSession>>#overviewRows`;
+  `GtLWorkbenchRunModeExamples>>#theSpecRecordsNoProfile`.
+
+### DEC-104 Claude Code's memory is a choice of each work session, passed as settings in both run modes
+
+- **Decision:** the memory of a Claude Code work session is one of Claude's default (the memory Claude Code keys on the
+  agent folder), a shared memory folder, or Off. It is a Claude Code setting of the spec (`memory` in its parameters,
+  left out for Claude's default) that applies from the next run: the header changes it at any time, also while a run
+  in a Terminal is alive, and not under a live ACP run, like the other run settings. A
+  Terminal run passes it in `--settings` (`autoMemoryDirectory`, `autoMemoryEnabled: false`), an ACP run in the
+  settings of the Claude Code options; Claude's default passes nothing.
+- **Reason:** Claude Code reads both keys from these two places and from user settings only; a project file that
+  chooses the folder is ignored under some permission settings, and writing the Claude folder's settings would change
+  every other session of that folder. A choice per run, like the language (DEC-102), keeps the agent's memory the
+  same whichever run mode starts it.
+- **Consequences:** a change of the memory never rewrites files; the next launch carries it. An agent image whose
+  gt4llm cannot pass the Claude Code options, or an adapter other than claude-agent-acp, cannot carry the memory, so
+  such a start is refused with the reason and what to do instead of running with another memory: the header changes
+  the memory, and a client of the workbench tools, which change no memory, sends the prompt with `runMode` `terminal`
+  or deletes the work session and launches again. The Overview says which folder the memory is, and that it is the
+  repository root's when the agent folder is inside a git repository. The form and the header sum up the memory in
+  the section of its row, a memory folder of the root by its name and another by its path. The workbench agent keeps
+  Claude's default.
+- **In the code:** `GtLClaudeMemory`, `GtLClaudeCodeSettings>>#memory`, `GtLClaudeCodeSettings>>#settingsDictionary`,
+  `GtLClaudeCodeAgentKind>>#claudeCodeSettingsThroughAcp`, `GtLAcpRunMode>>#claudeCodeOptionsFor:`,
+  `GtLAcpRunMode>>#start:in:`, `GtLClaudeCodeAgentKind>>#memoryOverviewRowsIn:`;
+  `GtLWorkbenchMemoryExamples>>#aTerminalRunPassesItsSharedMemoryFolder`,
+  `GtLWorkbenchMemoryExamples>>#anAcpRunPassesItsMemoryInTheClaudeCodeOptions`,
+  `GtLWorkbenchMemoryExamples>>#anImageThatCannotPassSettingsRefusesAMemoryThroughAcp`,
+  `GtLWorkbenchMemoryExamples>>#aChangedMemoryReachesTheNextTerminalRun`,
+  `GtLWorkbenchMemoryExamples>>#theFormSumsUpTheMemoryInTheSectionOfItsRow`.
+
+### DEC-105 A shared memory folder is a folder the workbench lists and never deletes
+
+- **Decision:** a shared memory folder is named by a name, which is `memories/<name>` under the root, or by an absolute
+  path. The spec keeps the absolute path; the launch that first uses it makes the folder. The Memories view of the
+  workbench lists the root's memory folders and every other one a work session names, with the files Claude Code kept
+  and the work sessions that use it.
+- **Reason:** a memory is worth more than one work session: it is what several agents on one project learnt. A folder
+  is what Claude Code reads and what a person can look at and edit; a registry of memories would be one more file to
+  keep in step with the folders.
+- **Consequences:** Delete of a work session never touches its memory folder, and nothing else of the workbench deletes
+  one: the person deletes it by hand. Two agents that run at once write the same memory files. A path is stored with
+  its links resolved (`GtLWorkbenchLayout>>#realFileOf:`), so one folder has one path and is listed once; no name is
+  a memory word (agentFolder, off, or Codex's on and codexHome, in any case), and a file, the root or a path with `~`
+  is refused with the reason. The Memories view and the form name the work sessions that use a folder by title and
+  name (`GtLWorkSession>>#titleAndName`), so two with one title are told apart.
+- **In the code:** `GtLMemoryFolder`, `GtLWorkbench>>#memoryFolders`, `GtLWorkbenchLayout>>#memoriesDirectory`,
+  `GtLClaudeCodeAgentKind>>#prepareAgentFolderFor:in:`;
+  `GtLWorkbenchMemoryExamples>>#memoryFoldersListTheirUsers`,
+  `GtLWorkbenchMemoryExamples>>#deleteOfAWorkSessionNeverTouchesItsMemoryFolder`,
+  `GtLWorkbenchMemoryExamples>>#aMemoryFolderNamedThroughALinkIsOneFolder`,
+  `GtLWorkbenchMemoryExamples>>#memoryWordsIgnoreCaseAndNoFolderIsNamedLikeOne`.
+
+### DEC-106 The setting Claude Code memory of new work sessions fills a request
+
+- **Decision:** the workbench setting Claude Code memory of new work sessions takes what a request takes: empty or agentFolder
+  (Claude's default), off, the name of a shared memory folder or an absolute path, the words in any case. A request
+  for Claude Code whose profile names no memory takes it, and the New session form shows it where the person can
+  change it; a profile that names a memory keeps it. The workbench agent always keeps Claude's default.
+- **Reason:** a person who keeps one memory for a project's agents should not choose it at each Create; a profile
+  that names a memory was made for it, so the setting fills only a memory nobody chose.
+- **Consequences:** a change of the setting changes no existing work session. A script sees the memory of its request
+  (`GtLWorkSessionRequest>>#claudeMemory`) and changes it (`claudeMemory:`, `useMemory:`).
+- **In the code:** `GtLWorkbenchSettings class>>#memorySettings`, `GtLMemorySettingType`,
+  `GtLClaudeCodeAgentKind>>#completeIn:environment:`, `GtLWorkSessionRequest>>#useMemory:`;
+  `GtLWorkbenchMemoryExamples>>#theSettingFillsANewRequest`, `GtLWorkbenchMemoryExamples>>#theFormOffersTheMemory`,
+  `GtLWorkbenchMemoryExamples>>#aProfilesMemoryStaysUnderTheSetting`.
+
+### DEC-107 Codex memories are on or off per run and kept per Codex home
+
+- **Decision:** a Codex work session says whether Codex's memories are on or off, or leaves it to its Codex home. A
+  Terminal run passes `--enable memories` or `--disable memories`, an ACP run `features.memories` in `CODEX_CONFIG`.
+  The form says that Codex keeps memories per Codex home.
+- **Reason:** Codex keeps its memories in the Codex home, with no folder of their own, so the only way to share them
+  is to share a Codex home, and the only choice per run is whether they are used.
+- **Consequences:** the Codex work sessions of one Codex home share one memory; a shared memory folder is a Claude
+  Code choice only.
+- **In the code:** `GtLCodexSettings>>#memories`, `GtLCodexSettings>>#commandLineArgumentsFor:`,
+  `GtLCodexAgentKind>>#launchVariablesFor:in:`; `GtLWorkbenchMemoryExamples>>#codexMemoriesPassEnableOrDisable`,
+  `GtLWorkbenchMemoryExamples>>#theCodexFormSaysMemoriesArePerCodexHome`.
+
+### DEC-108 An agent folder holds one folder configuration; the run choices are each work session's
+
+- **Decision:** the work sessions that start their agent in one folder must agree on what configures the folder: the
+  agent, the sign-in type and the keys it writes into the folder, an MCP delivery that writes into the folder, and the
+  configuration parts (instructions, skills, subagents, rules, settings). The folder's manifest records, for the work
+  session that configured it first, its name, the digest of its folder configuration and a record of it that keeps
+  the names of the parts and keys with a digest of each value and text, never a value or the instructions
+  (`configurationOwner`, scheme 2), so that the manifest holds nothing a person would not keep under version control;
+  a request whose digest differs is refused with a reason that names that work session and the parts that differ (the
+  agent, the sign-in type, the names of the sign-in keys whose values differ, the MCP delivery into the folder, the
+  Codex hooks, the types of the configuration parts that differ), with no digest and no value, and says to choose the
+  same or another folder. A Delete of that work session names a work session that stays on the folder as the one that
+  configured it, so that no refusal names a deleted work session. The model, the effort, the permission mode, the language, the
+  memory, the Claude folder or Codex home and the run mode are each work session's: a run passes them on its own.
+  Another Claude folder or Codex home than that of a work session on the folder is a note of the form, not a refusal.
+- **Reason:** the folder holds one set of files, so two configurations would overwrite each other's; what a run passes
+  on its command line or in its ACP request never reaches the folder, so refusing a second model or run mode would
+  only keep people from sharing a folder, which is what they share it for (Claude Code's memory, transcripts and
+  approvals of the folder, a CLAUDE.md kept by hand). Two Claude Code runs in one folder work (checked live).
+- **Consequences:** a second work session with another model or in another run mode shares the folder; one with other
+  instructions is refused and chooses another folder. Work sessions with another Claude folder or Codex home share the
+  files but not what the agent keeps of the folder, which the note says. A key the folder keeps of its own is a note
+  only for a value other than the one the request writes, so the keys the first work session wrote are no note for
+  the next. A change of the workbench's Bedrock settings makes the sign-in keys of later requests differ from those of
+  a folder configured before it: the refusal says to choose the sign-in values the folder was made with, since
+  Refresh configuration writes a work session's own values again and does not change them.
+- **In the code:** `GtLAgentSpec>>#folderConfiguration`, `GtLAgentSpec>>#folderConfigurationDigest`,
+  `GtLAgentSpec>>#folderConfigurationRecord`, `GtLAgentKind>>#folderRecord`, `GtLAgentFolder>>#isConfiguredLike:`,
+  `GtLAgentFolder>>#passConfigurationOwnerTo:`,
+  `GtLAgentFolder>>#configurationDifferencesFrom:`, `GtLWorkSessionRequest>>#agentFolderProblemsFor:`,
+  `GtLWorkSessionRequest>>#agentFolderConfigurationRefusalOf:for:`, `GtLClaudeFolderSettings>>#keptValueNotesFor:`,
+  `GtLAgentKind>>#sharedAgentFolderNotesFor:with:in:`;
+  `GtLWorkbenchSharedAgentFolderExamples>>#anotherBedrockRegionIsAnotherFolderConfiguration`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#theFolderKeepsDigestsAndARefusalNamesOnlyThePartsThatDiffer`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aDeleteOfTheConfiguringWorkSessionPassesTheFolderOnAndTheLastLeavesNoEmptyClaudeFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#theSecondWorkSessionOnAFolderIsToldOnlyOfValuesThatDiffer`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#anExistingFolderTakesAnotherModelButNotOtherInstructions`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#twoWorkSessionsShareAFolderWithOtherModelsAndRunModes`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#anotherClaudeFolderThanTheOtherUsersIsANote`.
+
+### DEC-109 A shared agent folder lives under agents-shared and no Delete deletes it
+
+- **Decision:** a request chooses its agent folder among a new folder of its own (`agents/<session>`), a folder inside
+  the work session, a shared folder `<root>/agents-shared/<name>` (made at the first start that uses it; the name
+  `default` by default) and an existing folder by its path. A shared folder's name follows the rule of the names of
+  new folders (lower-case letters a-z, digits and -), so that no two names are one folder on a case-insensitive volume
+  or one project of Claude Code; a name the rule refuses, such as one with `..`, names no path at all, and resolving
+  a path takes its `.` and `..` away first. An existing folder is stored by its real path, with every link resolved, as Claude
+  Code names it, and so is the path of the setting Default shared agent folder. That setting (a name, an absolute
+  path, or empty for none) is the agent folder of a new request when the folder fits it: nobody configured the
+  folder, or a work session with the request's folder configuration did (DEC-108); otherwise the request gets a new
+  folder of its own, with a note that names the folder, that work session and what differs, which
+  `launchWorkSession`'s answer carries in its `notes`. The fit is judged when the request is made, again after each
+  edit of its folder configuration (the agent, the instructions and other configuration parts, the sign-in type and
+  keys, the MCP delivery into the folder, Codex hooks) while no folder was chosen, and in `launchWorkSession` once all
+  its arguments are applied. A plan of the request made before such an edit is stale
+  (`GtLWorkSessionCreatePlan>>#isStale`: its digest holds the spec, and so the folder), so its Run is refused and
+  never makes another folder than it showed; a change of the folder itself with no edit, such as another work
+  session configuring it, is a refusal. `launchWorkSession`'s
+  `newAgentFolder` asks for a new folder of its own. The New session form lists the agent folders other work
+  sessions with the request's agent use, with their titles and names, to choose one. No Delete deletes a folder
+  under `agents-shared`, whichever choice reached it, nor one another work session uses; the last work session on a
+  shared folder removes what its agent image alone wrote and nobody changed, the folder's configuration owner and a
+  `.claude` or `.codex` folder left empty, so that the next one configures it again. The trust entry of a folder is one per Claude folder or Codex home: the
+  manifest records the trust files the workbench added one to, by their real paths (`trustsAdded`), and a Delete removes only those, once
+  no other work session on the folder keeps its trust in that file; a shared folder keeps them, and an entry the user
+  had stays. A new
+  folder of its own whose name's Claude project holds transcripts is refused, since the new folder would continue
+  with them, unless the request continues a conversation, which finds its transcript there or brings it in.
+- **Reason:** a shared folder is what a person shares for its memory, conversations and approvals, which Claude Code
+  keys on the folder's path; a folder the workbench names and keeps is easier to choose again than a path, and
+  deleting it with one of its work sessions would lose what the others rely on.
+- **Consequences:** the intent of Delete says that the folder stays and that the conversations stay in the Claude
+  folder with Claude Code's memory of the folder. `launchWorkSession` takes `sharedAgentFolder` and
+  `newAgentFolder`, and `listWorkSessions` reports `sharedAgentFolder` and `agentFolderSharedWith`, empty for a work
+  session without an agent folder.
+- **In the code:** `GtLSharedAgentFolderPolicy`, `GtLWorkbenchLayout>>#sharedAgentsDirectory`,
+  `GtLWorkbenchLayout>>#realPathOf:`, `GtLWorkbenchLayout>>#isInSharedAgentsDirectory:`,
+  `GtLExplicitNamingPolicy class>>#problemsOfFolderName:`, `GtLWorkbench>>#defaultSharedAgentFolderPolicy`,
+  `GtLWorkSessionRequest>>#fitTheDefaultAgentFolder`, `GtLWorkbench>>#agentFoldersInUseBy:`,
+  `GtLAgentFolderFieldElement>>#refreshFoldersInUseFor:`, `GtLWorkSessionDeletion>>#keepsTheSharedFolder`,
+  `GtLWorkSessionDeletion>>#otherUsersOfTrustFile`, `GtLAgentFolder>>#trustsAdded`,
+  `GtLWorkSession>>#otherWorkSessionsUsingAgentFolder`,
+  `GtLAgentFolder>>#forgetConfigurationOwner`, `GtLAgentFolder>>#removeEmptyAgentDirectoriesFor:`,
+  `GtLWorkbenchLayout>>#realFileOf:`, `GtLNewAgentFolderPolicy>>#problemsFor:`;
+  `GtLWorkbenchSharedAgentFolderExamples>>#theDefaultSharedAgentFolderIsTakenOnlyWhenItFits`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aRequestWhoseProfileDoesNotFitTheDefaultSharedAgentFolderGetsANewFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aPlanOfARefusedRequestIsRefusedAtOnce`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#anAgentFolderNamedThroughALinkIsStoredByItsRealPath`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aSharedFolderAndAClaudeFolderReachedThroughLinksHaveOneRealPath`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#sharedFolderNamesFollowTheRuleOfNewFolderNames`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aSharedFolderNameWithDotDotIsRefusedBeforeAnyPathIsResolved`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#deleteKeepsAFolderOfAgentsSharedAlsoChosenByItsPath`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#deleteRemovesOnlyTheTrustEntriesTheWorkbenchAddedPerClaudeFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aWorkSessionWithoutAnAgentBesideOneWithAnAgentHasASummary`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#deleteNeverDeletesASharedFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#theFormListsTheFoldersInUseAndAClickSharesOne`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#theDefaultSharedAgentFolderSettingPreselectsTheFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aNewFolderNameWhoseClaudeProjectHoldsConversationsIsRefused`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#launchWorkSessionTakesASharedAgentFolder`.
+
+### DEC-110 A shared or existing folder is written once; Refresh configuration writes it again
+
+- **Decision:** a new folder of its own, or one inside the work session, gets the rendered configuration at every
+  start (DEC-69). A shared or an existing folder gets it at the first start of the work session; a later start keeps
+  the render it has (`GtLRenderAgentConfigurationAction class>>#atStart`), so the agent image writes from the same
+  render: only a workbench file a person deleted is written again. Refresh configuration renders and writes on
+  request. The first work session on a folder writes its configuration; the next finds it written and writes none of
+  it, and adds only its own record to the folder's `.gtl-image-configuration.json`, the files and keys its agent image
+  owns there, which its Delete removes. When one work session writes a file again at Refresh configuration, the other
+  records no longer own the file as it was, so none takes it for the user's edit. A Codex launch through ACP renders
+  again for a workbench hooks file only when its own record owns it and no other work session's does (DEC-99). The
+  Overview's Agent configuration row says which.
+- **Reason:** a folder several work sessions share, or one the person keeps, should not change under the others at
+  each start of one of them; the choice is made in the workbench image alone, so agent images of older releases,
+  which keep their own code (HOW-TO-WORK 7.4), write as before from an unchanged render.
+- **Consequences:** a page or skill changed since reaches a shared folder at Refresh configuration, not at a start.
+- **In the code:** `GtLAgentFolderPolicy>>#writesConfigurationAtEveryStart`,
+  `GtLRenderAgentConfigurationAction>>#checkIn:`, `GtLStartImagePlanner>>#addStartStepsAfterTheGuardTo:from:`,
+  `GtLAgentFolder>>#prepareFor:`;
+  `GtLWorkbenchSharedAgentFolderExamples>>#theSecondWorkSessionWritesNothingTheFirstWrote`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aStartKeepsTheSharedFolderAndRefreshConfigurationWritesIt`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aStartKeepsTheRenderOfAnExistingFolder`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#afterOneUsersRefreshTheOtherUsersRecordsStayRight`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#aCodexHooksFileOfAnotherWorkSessionMakesNoLaunchThroughAcpRenderAgain`.
+
+### DEC-111 Codex in a Terminal gets the run's MCP servers on its command line
+
+- **Decision:** a Codex run in a Terminal passes its MCP servers, the run's and Codex's own turned off, in one
+  `-c mcp_servers={…}` inline table of its command line, with `default_tools_approval_mode` where the run acts without
+  asking (DEC-54). The workbench writes no `.codex/config.toml`.
+- **Reason:** the `-c` table merges per server over the folder's and the home's files and wins over them, so two work
+  sessions in one folder each get their own image's server; a `config.toml` in the folder would hold one session's
+  servers for every run there (checked live).
+- **Consequences:** Codex started by hand in the folder gets no workbench server. Through ACP the servers come with
+  `session/new` as before; codex-acp skips a requested server whose name the Codex configuration defines, which the
+  collision refusal prevents. A folder's `.codex/config.toml` that an earlier workbench wrote, recorded in the manifest
+  as its own and unedited, goes at the next launch, before Codex's servers are read; one edited since stays, and a
+  server of the work session's name in it is refused with a text that says an earlier workbench wrote the file.
+- **In the code:** `GtLCodexAgentKind>>#mcpServersArgumentFor:in:`, `GtLCodexMcpDelivery>>#mcpServersTableFor:in:`,
+  `GtLTomlWriter class>>#inline:`, `GtLCodexAgentKind>>#releaseEarlierFilesIn:`,
+  `GtLCodexAgentKind>>#collisionProblemOf:in:`;
+  `GtLWorkbenchCodexExamples>>#aProjectConfigurationAnEarlierWorkbenchWroteGoesAtTheNextLaunch`,
+  `GtLWorkbenchCodexExamples>>#codexCommandLines`,
+  `GtLWorkbenchCodexExamples>>#codexServersArgumentNamesSecretsOnlyByName`,
+  `GtLWorkbenchSharedAgentFolderExamples>>#codexWorkSessionsInASharedFolderPassTheirServersOnTheCommandLine`.
+
+### DEC-112 A Codex Terminal launch is refused until another run in its folder told its id
+
+- **Decision:** a Codex run in a Terminal takes the id of its new conversation from the session Codex started in the
+  agent folder since the launch (DEC-53). While a live Codex Terminal run of another work session in the same folder
+  and the same Codex home, where Codex keeps its sessions, has not told its id, a launch of a new conversation there
+  is refused at Prepare launch with the reason.
+- **Reason:** two runs started in one folder within the same moments could each take the other's session; launching
+  again a few seconds later is cheaper than a conversation read as another's.
+- **Consequences:** a second Create in the folder starts its image and fails its launch; the person or script
+  launches again once the other run told its id. A launch through ACP, one that resumes a known id, one with another
+  Codex home and one beside a run that ended are not refused.
+- **In the code:** `GtLCodexAgentKind>>#launchRefusalIn:continuing:for:`, `GtLPrepareLaunchAction>>#performIn:`;
+  `GtLWorkbenchSharedAgentFolderExamples>>#aCodexLaunchIsRefusedUntilTheOtherRunInTheFolderToldItsId`.

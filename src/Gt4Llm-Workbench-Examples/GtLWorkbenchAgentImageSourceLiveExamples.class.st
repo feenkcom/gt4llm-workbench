@@ -20,7 +20,7 @@ GtLWorkbenchAgentImageSourceLiveExamples >> createCopyOf: aDirectory title: aTit
 	aWorkbench := self liveWorkbench.
 	aRequest := self
 			headlessRequestIn: aWorkbench
-			profileNamed: 'Copy of an installation + Claude in Terminal'
+			profileNamed: 'Copy of an installation + Claude'
 			title: aTitle.
 	aRequest useCopyOfInstallation: aDirectory fullName.
 	^ self watch: (aWorkbench create: aRequest)
@@ -47,7 +47,7 @@ GtLWorkbenchAgentImageSourceLiveExamples >> createLocalBuild [
 		watch: (aWorkbench
 				create: (self
 						headlessRequestIn: aWorkbench
-						profileNamed: 'GT local build + Claude in Terminal'
+						profileNamed: 'GT local build + Claude'
 						title: 'Live local build'))
 ]
 
@@ -62,7 +62,7 @@ GtLWorkbenchAgentImageSourceLiveExamples >> createLocalBuildToCancel [
 		watch: (aWorkbench
 				create: (self
 						headlessRequestIn: aWorkbench
-						profileNamed: 'GT local build + Claude in Terminal'
+						profileNamed: 'GT local build + Claude'
 						title: 'Live cancel'))
 ]
 

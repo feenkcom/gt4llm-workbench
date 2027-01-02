@@ -167,6 +167,20 @@ GtLAgentKind >> addVariablesTo: anAgentEnvironment [
 ]
 
 { #category : 'data locations' }
+GtLAgentKind >> agentDataPlaceFor: aSpec in: aWorkbench [
+	"Where my agent keeps what it knows of an agent folder, such as its memory, its conversations and its trust, for an agent of aSpec; nil when I cannot tell."
+
+	^ nil
+]
+
+{ #category : 'validating' }
+GtLAgentKind >> agentDataPlaceNoteOf: theirPlace mine: myPlace [
+	"The end of the note of sharedAgentFolderNotesFor:with:in:, after 'which '."
+
+	^ 'keeps its data in ' , theirPlace fullName , ', not in ' , myPlace fullName
+]
+
+{ #category : 'data locations' }
 GtLAgentKind >> awaitedTranscriptFileOf: aConversation in: aWorkSession [
 	"The transcript of aConversation, which has an id but had no transcript yet when it got it; asked at every read until it is there."
 
@@ -199,6 +213,13 @@ GtLAgentKind >> claudeAgentKind [
 	^ nil
 ]
 
+{ #category : 'acp' }
+GtLAgentKind >> claudeCodeSettingsThroughAcp [
+	"The Claude Code settings an ACP launch passes in the settings of the Claude Code options (claudeCodeOptions): none but Claude Code's."
+
+	^ OrderedDictionary new
+]
+
 { #category : 'accessing' }
 GtLAgentKind >> codexAgentKind [
 	"Myself when I am Codex, else nil: what a request answers as its Codex kind."
@@ -228,6 +249,13 @@ GtLAgentKind >> configurationContributionsIn: aContext [
 	"What the workbench image renders for me at every start and at Refresh configuration, and the agent image writes into the agent folder (GtLAgentConfigurationRenderer, GtLWorkbenchConfigurationWriter), besides the files of the configuration parts: hooks, settings keys, files of my own."
 
 	^ #()
+]
+
+{ #category : 'configuration' }
+GtLAgentKind >> configurationIsStaleFor: aRunMode in: aWorkSession [
+	"Whether the configuration rendered in the agent folder (configurationContributionsIn:) is not what a launch in aRunMode needs, so a launch in the running image refreshes it first (GtLAgentLaunchPlanner>>#addStepsTo:for:from:)."
+
+	^ false
 ]
 
 { #category : 'conversations' }
@@ -317,6 +345,15 @@ GtLAgentKind >> folderNameFormOf: aName [
 	"Under which form two folder names beside each other name the same folder for me: in any case, as on a case-insensitive volume (APFS by default)."
 
 	^ aName asLowercase
+]
+
+{ #category : 'configuration' }
+GtLAgentKind >> folderRecord [
+	"What of me configures an agent folder (GtLAgentSpec>>#folderConfigurationDigest): my type; my subclasses add what they write into the folder. What each run passes on its own, such as the model, the effort, the permission mode, the language, the executable, the Claude folder, the memory or the run mode, is not in it, so the work sessions that share a folder may differ in it."
+
+	^ OrderedDictionary new
+		at: 'type' put: self class jsonType;
+		yourself
 ]
 
 { #category : 'accessing' }
@@ -421,6 +458,13 @@ GtLAgentKind >> kindFacts [
 ]
 
 { #category : 'launching' }
+GtLAgentKind >> launchRefusalIn: aRunMode continuing: aBoolean for: aWorkSession [
+	"Why a launch of my agent in aRunMode cannot start now, or nil; aBoolean tells a continuation of the current conversation. Prepare launch asks it when it runs (GtLPrepareLaunchAction>>#performIn:)."
+
+	^ nil
+]
+
+{ #category : 'launching' }
 GtLAgentKind >> launchVariablesFor: aRun in: aWorkSession [
 	"The variables of a launch of aRun (launchVariablesIn: by default)."
 
@@ -497,6 +541,20 @@ GtLAgentKind >> mcpServersOf: aRun in: aWorkSession [
 				ifNil: [ self error: 'no MCP server named ' , aName ] ]
 ]
 
+{ #category : 'memory' }
+GtLAgentKind >> memoryChoiceTextIn: aLayout [
+	"My memory choice as launchWorkSession's memory takes it and listWorkSessions reports it; nil for an agent without one."
+
+	^ nil
+]
+
+{ #category : 'memory' }
+GtLAgentKind >> memoryOverviewRowsIn: aWorkSession [
+	"The Overview's rows that say where my agent keeps its memory."
+
+	^ #()
+]
+
 { #category : 'conversations' }
 GtLAgentKind >> newConversationIn: aWorkSession [
 	| aConversation anIdentityMode |
@@ -540,6 +598,20 @@ GtLAgentKind >> offeredMcpDeliveryChoicesFor: aRunMode in: aWorkbench [
 		select: [ :each | theOffered includes: each key ]
 ]
 
+{ #category : 'validating' }
+GtLAgentKind >> onboardingNoteIn: aWorkSession [
+	"What a start of my agent in a Terminal would stop at before the prompt, or nil."
+
+	^ nil
+]
+
+{ #category : 'conversations' }
+GtLAgentKind >> otherTranscriptsOf: aConversation in: aWorkSession [
+	"The copies of aConversation the agent does not continue, in other projects, that a start in another run mode may replay (setsAsideOtherTranscriptsAtAChangeTo:in:); none for an agent kind that keeps one copy."
+
+	^ #()
+]
+
 { #category : 'mcp servers' }
 GtLAgentKind >> ownMcpServersFor: aStepOrNil in: aWorkSession [
 	"The MCP servers of my agent's own configuration that a run would also load (GtLAgentOwnMcpServers), or nil when I do not read them."
@@ -552,13 +624,6 @@ GtLAgentKind >> prepareAgentFolderFor: aRun in: aWorkSession [
 	"Writes what the agent folder needs before the run starts, after the run is recorded. Answers what the Prepare launch step says, empty for nothing."
 
 	^ ''
-]
-
-{ #category : 'mcp servers' }
-GtLAgentKind >> prepareListingFor: aContext in: aWorkSession [
-	"What the plan's step does before it reads my agent's own servers (ownMcpServersFor:in:), which only read."
-
-	
 ]
 
 { #category : 'validating' }
@@ -576,6 +641,13 @@ GtLAgentKind >> recordWorkbenchSettingsIn: aWorkbench [
 	"The spec of a new work session records here what it keeps of aWorkbench's settings (GtLWorkSessionRequest>>spec); a kind records none by default."
 
 	^ self
+]
+
+{ #category : 'mcp' }
+GtLAgentKind >> releaseEarlierFilesIn: aWorkSession [
+	"Removes what an earlier workbench wrote into the agent folder and this one writes no more, before the agent's own servers are read; answers what it did, a text ending in '; ', or empty."
+
+	^ ''
 ]
 
 { #category : 'environment' }
@@ -626,6 +698,13 @@ GtLAgentKind >> sameSecondRecordOrder [
 		ifTrue: [ theOrder remove: 'stop'.
 			theOrder add: 'stop' beforeIndex: (theOrder indexOf: 'userpromptsubmit') ].
 	^ theOrder asArray
+]
+
+{ #category : 'conversations' }
+GtLAgentKind >> setsAsideOtherTranscriptsAtAChangeTo: aRunMode in: aWorkSession [
+	"Whether a change of aWorkSession to aRunMode renames the other copies of its current conversation, as Create does for that run mode (DEC-23)."
+
+	^ false
 ]
 
 { #category : 'accessing' }
@@ -680,6 +759,35 @@ GtLAgentKind >> setupTypeIsOfferedIn: aWorkbench [
 { #category : 'setup types' }
 GtLAgentKind >> setupTypeTextIn: aWorkbenchOrNil [
 	"How the work session views name my setup type; nil: I have none."
+
+	^ nil
+]
+
+{ #category : 'validating' }
+GtLAgentKind >> sharedAgentFolderNotesFor: aSpec with: theWorkSessions in: aWorkbench [
+	"A note when one of theWorkSessions, which start their agent in the agent folder of aSpec, runs my agent with another place of its data (agentDataPlaceFor:in:): the two do not share what the agent keeps of the folder there."
+
+	| aPlace theirPlace anOther |
+	aPlace := [ self agentDataPlaceFor: aSpec in: aWorkbench ]
+			on: Error
+			do: [ :anError | ^ #() ].
+	aPlace ifNil: [ ^ #() ].
+	anOther := theWorkSessions
+			detect: [ :each | 
+				(each spec agentKind ifNil: [ nil ] ifNotNil: [ :aKind | aKind class ])
+					= self class
+					and: [ theirPlace := [ each spec agentKind
+								agentDataPlaceFor: each spec
+								in: aWorkbench ] on: Error do: [ :anError | anError return: aPlace ].
+						theirPlace ~= aPlace ] ]
+			ifNone: [ ^ #() ].
+	^ {'the agent folder is shared with ' , anOther titleAndName , ', which '
+			, (self agentDataPlaceNoteOf: theirPlace mine: aPlace)}
+]
+
+{ #category : 'memory' }
+GtLAgentKind >> sharedMemoryPath [
+	"The path of the shared memory folder my agent's runs use, or nil: Claude Code's memory choice (GtLClaudeMemory)."
 
 	^ nil
 ]
@@ -770,6 +878,13 @@ GtLAgentKind >> trust: aFolder in: aWorkSession [
 ]
 
 { #category : 'trust' }
+GtLAgentKind >> trustFileIn: aWorkSession [
+	"The file my agent keeps its trust of folders in, or nil when it needs none."
+
+	^ nil
+]
+
+{ #category : 'trust' }
 GtLAgentKind >> trustKeyOf: aFolder in: aWorkSession [
 	"How my agent names aFolder in its trust file: the folder's native path on the work session's host, as Claude Code and Codex write it."
 
@@ -787,6 +902,13 @@ GtLAgentKind >> useMcpDeliveryChoice: aChoice among: theOfferedChoices in: aRunM
 
 	^ 'the agent of this request has no MCP delivery to choose: '
 		, aChoice printString , ' is not one'
+]
+
+{ #category : 'memory' }
+GtLAgentKind >> useTheAgentFoldersMemory [
+	"Makes my agent keep the memory Claude Code keys on its folder (GtLClaudeMemory class>>#agentFolder); a kind whose memory has no choice does nothing."
+
+	
 ]
 
 { #category : 'environment' }

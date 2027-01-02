@@ -1,7 +1,9 @@
 "
 I am the field of the New session form for Codex, shown in its Codex and Model sections.
 
-How Codex runs: the sign-in type (a choice while the workbench offers more than one), and the Codex home (the folder CODEX_HOME names, shared by the work sessions that use it; empty: ~/.codex of the agent home) with Log in… and a note when it is not logged in. The Model section: the model, chosen among those the Codex home caches or typed, the reasoning effort, approvals, sandbox and web search. A sign-in type that leaves the model to the Codex home's config.toml shows the model and the effort greyed, since the launch does not pass them.
+How Codex runs: the sign-in type (a choice while the workbench offers more than one), the Codex home (the folder CODEX_HOME names, shared by the work sessions that use it; empty: ~/.codex of the agent home) with Log in… and a note when it is not logged in, and the memories (the Codex home's setting, on or off, with a note that Codex keeps them per Codex home), which the section's summary names ({{gtMethod:GtLCodingAgentKind>>#setupSectionSummaryOf:}}).
+
+The Model section: the model, chosen among those the Codex home caches or typed, the reasoning effort, approvals, sandbox and web search. A sign-in type that leaves the model to the Codex home's config.toml shows the model and the effort greyed, since the launch does not pass them.
 
 Every choice edits the request through its Codex edits (such as codexModel:), so a script can make the same request.
 "
@@ -22,7 +24,8 @@ Class {
 		'effortChoices',
 		'approvalChoices',
 		'sandboxChoices',
-		'webSearchCheckbox'
+		'webSearchCheckbox',
+		'memoriesChoices'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -114,6 +117,10 @@ GtLCodexFieldElement >> initializeSetup [
 			id: #'codex-login';
 			action: [ self logIn ].
 	setupNotes := self newNote: #'codex-setup-notes'.
+	memoriesChoices := self
+			newChoices: GtLCodexSettings memoriesTexts
+			id: #'codex-memories'
+			tooltipsOnSelect: [ :aKey | request codexMemories: aKey asString ].
 	self
 		addChildren: {self newCaption: 'How Codex runs'.
 				setupPane.
@@ -121,7 +128,10 @@ GtLCodexFieldElement >> initializeSetup [
 				self
 					newRowWith: {homeEditor.
 							loginButton}.
-				setupNotes}
+				setupNotes.
+				self newCaption: 'Memories'.
+				memoriesChoices.
+				self newWrappedText: GtLCodexSettings memoriesNote}
 ]
 
 { #category : 'editing' }
@@ -161,7 +171,8 @@ GtLCodexFieldElement >> refreshFields [
 	self enableChoices: effortChoices if: aSetup passesModelSettings.
 	self select: aSettings approvalPolicy in: approvalChoices.
 	self select: aSettings sandbox in: sandboxChoices.
-	webSearchCheckbox checked: aSettings webSearch
+	webSearchCheckbox checked: aSettings webSearch.
+	self select: aSettings memories in: memoriesChoices
 ]
 
 { #category : 'updating' }

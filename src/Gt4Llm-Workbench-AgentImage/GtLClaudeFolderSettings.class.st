@@ -141,14 +141,15 @@ GtLClaudeFolderSettings >> isToRestore: anEntry [
 
 { #category : 'validating' }
 GtLClaudeFolderSettings >> keptValueNotesFor: theEntries [
-	"What a user's own folder keeps, and where the workbench's value wins over another value of the folder, as a person reads it before Create. The elements of a list join the folder's: nothing is kept instead of them."
+	"What a user's own folder keeps of another value than the workbench's (a value equal to it, such as the one another work session on the folder wrote, is no note), and where the workbench's value wins over another value of the folder, as a person reads it before Create. The elements of a list join the folder's: nothing is kept instead of them."
 
 	^ ((theEntries reject: [ :each | each isList ])
 		inject: OrderedCollection new
 		into: [ :theNotes :anEntry | 
 			| aFound |
 			aFound := self folderValueOf: anEntry.
-			(aFound notNil and: [ anEntry isRequired not ])
+			(aFound notNil
+				and: [ anEntry isRequired not and: [ (anEntry agreesWith: aFound value) not ] ])
 				ifTrue: [ theNotes
 						add: 'the agent folder keeps its own ' , anEntry keyText , ' ('
 								, (self describe: aFound) , ')' ].

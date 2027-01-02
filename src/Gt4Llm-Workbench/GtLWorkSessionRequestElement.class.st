@@ -341,7 +341,7 @@ GtLWorkSessionRequestElement >> initialize [
 
 { #category : 'initialization' }
 GtLWorkSessionRequestElement >> initializeAgentBlock [
-	"The agent comes first: which one (offeredChoicesOf: #agentKind), then how it runs. A run mode the agent cannot run in is disabled, and its tooltip says why."
+	"The agent comes first: which one (offeredChoicesOf: #agentKind), then how it runs. A run mode the agent cannot run in is disabled, and its tooltip says why; a grey note under the run modes, which wraps in a narrow form, says when the run mode is the workbench's Preferred run mode (GtLWorkSessionRequest>>#runModeOriginText)."
 
 	agentKindChoices := GtLFormChoices
 			toggleGroupOf: (request offeredChoicesOf: #agentKind)
@@ -377,7 +377,10 @@ GtLWorkSessionRequestElement >> initializeAgentBlock [
 						addChildren: {(self newLabel: (GtLTextStyles greyLabelAptitudeOfSize: 12))
 									hFitContent;
 									text: 'Runs in'.
-								runModeChoices hFitContent}})
+								runModeChoices hFitContent}.
+					(self newWrappedText: '')
+						id: #'run-mode-origin';
+						visibility: BlVisibility gone})
 			id: #agentBlock;
 			padding: (BlInsets
 					top: 0
@@ -629,6 +632,9 @@ GtLWorkSessionRequestElement >> refresh [
 GtLWorkSessionRequestElement >> refreshAgentBlock [
 	GtLFormChoices select: request agentKindChoice in: agentKindChoices.
 	GtLFormChoices select: request runModeChoice in: runModeChoices.
+	(agentBlock query // #'run-mode-origin') anyOne
+		text: (request runModeOriginText ifNil: [ '' ]);
+		visibility: (self visibleIf: request runModeOriginText notNil).
 	(agentBlock query // #'run-mode-row') anyOne
 		visibility: (self visibleIf: request hasAgent).
 	(runModeChoices query // BrToggle) all

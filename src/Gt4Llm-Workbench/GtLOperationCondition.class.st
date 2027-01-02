@@ -96,6 +96,17 @@ GtLOperationCondition class >> needsLiveImage [
 ]
 
 { #category : 'conditions' }
+GtLOperationCondition class >> needsNoAgentRun [
+	"A change of where the agent runs: the live run must be judged by the run mode it started in, so neither a live run nor one whose liveness is unknown allows it (also an agent alive without its image)."
+
+	^ (self
+		label: 'no agent run is alive or of unknown liveness'
+		refusal: [ :aStatus | aStatus noAgentRunRefusal ])
+		shortRefusal: 'stop the agent first';
+		yourself
+]
+
+{ #category : 'conditions' }
 GtLOperationCondition class >> needsNoLiveAgentRun [
 	^ (self
 		label: 'no agent run is alive'

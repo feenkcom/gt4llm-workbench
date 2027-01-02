@@ -1,7 +1,7 @@
 "
 I am the composer under a work session's chat, as the ACP chat has one: a prompt editor and Send (also Cmd+Enter) that prompt the work session's agent.
 
-Send goes to {{gtMethod:GtLWorkSession>>#promptLaunch}}: it continues the current conversation when the work session allows it, else it starts a new one; its label says which. The other launches the work session offers now ({{gtMethod:GtLWorkSession>>#agentLaunchChoices}}, such as a new conversation on another MCP service of the agent image) are small buttons beside it. A send launches the agent as an operation of the work session ({{gtMethod:GtLWorkSession>>#launch:}}); the prompt is cleared unless the launch is refused, so a refused prompt is not lost. When no launch is allowed, Send is disabled and I say why and what unblocks it ({{gtMethod:GtLWorkSession>>#promptRefusalText}}), for example that the agent runs in its terminal. I follow the work session, so the choices change with its state.
+Send goes to {{gtMethod:GtLWorkSession>>#promptLaunch}}: it continues the current conversation when the work session allows it, else it starts a new one; its label says which. The other launches the work session offers now in its run mode ({{gtMethod:GtLWorkSession>>#agentLaunchChoices}}, such as a new conversation on another MCP service of the agent image) are small buttons beside it, wrapped to another line when they do not fit, labelled with where they start the agent ({{gtMethod:GtLAgentLaunch>>#labelIn:}}); the same starts in the other run mode are in one dropdown after them ({{gtMethod:GtLAgentComposerElement>>#newRunModesButton}}), and one the other run mode refuses is disabled, with the reason as its tooltip. A send launches the agent as an operation of the work session ({{gtMethod:GtLWorkSession>>#launch:}}); the prompt is cleared unless the launch is refused, so a refused prompt is not lost. When no launch is allowed, Send is disabled and I say why and what unblocks it ({{gtMethod:GtLWorkSession>>#promptRefusalText}}), for example that the agent runs in its terminal. I follow the work session, so the choices change with its state.
 "
 Class {
 	#name : 'GtLAgentComposerElement',
@@ -11,6 +11,7 @@ Class {
 		'editor',
 		'sendButton',
 		'otherChoices',
+		'runModesButton',
 		'reasonLabel',
 		'updater',
 		'whenSent'
@@ -65,9 +66,10 @@ GtLAgentComposerElement >> initialize [
 			icon: BrGlamorousVectorIcons accept;
 			label: 'Send';
 			action: [ self send ].
-	otherChoices := BrToolbar new
-			aptitude: BrGlamorousToolbarAptitude new;
-			fitContent.
+	otherChoices := BrHorizontalFlow new
+			hMatchParent;
+			vFitContent.
+	runModesButton := self newRunModesButton.
 	reasonLabel := BrEditor new
 			id: #'chat-send-refusal';
 			aptitude: (GtLTextStyles greyTextAptitudeOfSize: 11);
@@ -102,10 +104,77 @@ GtLAgentComposerElement >> launch: anAgentLaunch [
 	^ anOperation
 ]
 
+{ #category : 'instance creation' }
+GtLAgentComposerElement >> newChoiceButtonFor: anAgentLaunch [
+	"A start in another run mode that is refused is disabled, with the reason as its tooltip; a click in the dropdown closes it."
+
+	| aButton |
+	aButton := BrButton new
+			aptitude: BrGlamorousButtonWithLabelAptitude new;
+			beSmallSize;
+			margin: (BlInsets
+					top: 0
+					left: 0
+					bottom: 2
+					right: 4);
+			label: (anAgentLaunch labelIn: workSession);
+			id: ('chat-' , anAgentLaunch id) asSymbol;
+			action: [ :anElement | 
+				anElement fireEvent: BrDropdownHideWish new.
+				self launch: anAgentLaunch ].
+	(anAgentLaunch runModeRefusalIn: workSession)
+		ifNotNil: [ :aReason | 
+			aButton
+				disable;
+				addAptitude: (BrGlamorousWithExplicitTooltipAptitude text: aReason) ].
+	^ aButton
+]
+
+{ #category : 'instance creation' }
+GtLAgentComposerElement >> newRunModeChoicesPane [
+	^ BrVerticalPane new
+		fitContent;
+		padding: (BlInsets all: 5);
+		id: #'chat-run-mode-choices';
+		addChildren: (self runModeChoices collect: [ :each | self newChoiceButtonFor: each ])
+]
+
+{ #category : 'instance creation' }
+GtLAgentComposerElement >> newRunModesButton [
+	"One dropdown after the starts in the work session's run mode holds the starts in the other run modes, as the header has one beside its start button, so the composer keeps one button per start of its own run mode."
+
+	^ BrButton new
+		id: #'chat-run-modes';
+		aptitude: BrGlamorousButtonWithIconAptitude
+				+ (BrGlamorousWithExplicitDropdownAptitude
+						handle: [ BrButton new
+								aptitude: BrGlamorousButtonWithIconAptitude - BrGlamorousButtonExteriorAptitude;
+								icon: BrGlamorousVectorIcons downwards;
+								yourself ]
+						content: [ self newRunModeChoicesPane ]);
+		icon: BrGlamorousVectorIcons downwards;
+		label: 'Start in the other run mode';
+		beSmallSize
+]
+
 { #category : 'accessing' }
 GtLAgentComposerElement >> otherChoiceIds [
-	^ otherChoices items collect: [ :each | each id asSymbol ]
+	"The ids of the buttons beside Send, in the work session's run mode; the starts in the other run modes are runModeChoiceIds."
 
+	^ (otherChoices children asArray copyWithout: runModesButton)
+		collect: [ :each | each id asSymbol ]
+]
+
+{ #category : 'accessing' }
+GtLAgentComposerElement >> ownChoices [
+	"The starts beside Send: those in the work session's run mode other than Send's."
+
+	| aChoice |
+	aChoice := self sendChoice.
+	^ workSession agentLaunchChoices
+		reject: [ :each | 
+			(each changesTheRunModeOf: workSession)
+				or: [ aChoice notNil and: [ each id = aChoice id ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -127,6 +196,30 @@ GtLAgentComposerElement >> refusalText [
 	^ workSession promptRefusalText
 ]
 
+{ #category : 'accessing' }
+GtLAgentComposerElement >> runModeChoiceIds [
+	"The ids of the buttons the dropdown of the other run modes shows."
+
+	^ self runModeChoices collect: [ :each | ('chat-' , each id) asSymbol ]
+]
+
+{ #category : 'accessing' }
+GtLAgentComposerElement >> runModeChoices [
+	"The starts in the other run modes, in the dropdown after the starts in the work session's, in the order of those: the kind of Send's start first."
+
+	| theChoices aChoice |
+	theChoices := workSession agentLaunchChoices
+			select: [ :each | each changesTheRunModeOf: workSession ].
+	aChoice := self sendChoice ifNil: [ ^ theChoices ].
+	^ (theChoices select: [ :each | each isContinuation = aChoice isContinuation ])
+		, (theChoices reject: [ :each | each isContinuation = aChoice isContinuation ])
+]
+
+{ #category : 'accessing' }
+GtLAgentComposerElement >> runModesButton [
+	^ runModesButton
+]
+
 { #category : 'actions' }
 GtLAgentComposerElement >> send [
 	^ self sendChoice ifNotNil: [ :aChoice | self launch: aChoice ]
@@ -146,19 +239,18 @@ GtLAgentComposerElement >> sendChoice [
 
 { #category : 'updating' }
 GtLAgentComposerElement >> updateChoices [
+	"Send continues or starts a conversation in the work session's run mode, and its other starts there are buttons beside it, wrapped to another line when they do not fit; the starts in the other run modes are in one dropdown after them."
+
 	| aChoice |
 	aChoice := self sendChoice.
-	otherChoices removeAllItems.
-	workSession agentLaunchChoices
-		do: [ :each | 
-			(aChoice notNil and: [ each id = aChoice id ])
-				ifFalse: [ otherChoices
-						addItem: (BrButton new
-								aptitude: BrGlamorousButtonWithLabelAptitude new;
-								beSmallSize;
-								label: each label;
-								id: ('chat-' , each id) asSymbol;
-								action: [ self launch: each ]) ] ].
+	otherChoices removeChildren.
+	self ownChoices
+		do: [ :each | otherChoices addChild: (self newChoiceButtonFor: each) ].
+	self runModeChoices ifNotEmpty: [ otherChoices addChild: runModesButton ].
+	otherChoices
+		visibility: (otherChoices hasChildren
+				ifTrue: [ BlVisibility visible ]
+				ifFalse: [ BlVisibility gone ]).
 	aChoice
 		ifNil: [ sendButton
 				disable;
@@ -166,9 +258,12 @@ GtLAgentComposerElement >> updateChoices [
 			reasonLabel text: self refusalText ]
 		ifNotNil: [ sendButton
 				enable;
-				label: aChoice label.
-			reasonLabel text: '' ]
-
+				label: (aChoice labelIn: workSession).
+			reasonLabel text: '' ].
+	reasonLabel
+		visibility: (reasonLabel text isEmpty
+				ifTrue: [ BlVisibility gone ]
+				ifFalse: [ BlVisibility visible ])
 ]
 
 { #category : 'accessing' }

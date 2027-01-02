@@ -110,7 +110,8 @@ GtLViewCheckExamples >> fixtures [
 		GtLWorkbenchStopAllExamples
 			-> #(#stopAllWaitsOnceForSeveralBusyWorkSessions #aRefusedStopAllRunFromItsPaneShowsTheRefusalAndRunAgain #stopAllStopsAnUnresponsiveImage).
 		GtLImageActionExamples -> #(#aCreateTheHostRefusesAddsNoRow).
-		GtLLauncherExamples -> #(#anInstallationLockSaysWhichVmHoldsIt)}
+		GtLLauncherExamples -> #(#anInstallationLockSaysWhichVmHoldsIt).
+		GtLWorkbenchMemoryExamples -> #(#memoryFoldersListTheirUsers)}
 ]
 
 { #category : 'accessing' }

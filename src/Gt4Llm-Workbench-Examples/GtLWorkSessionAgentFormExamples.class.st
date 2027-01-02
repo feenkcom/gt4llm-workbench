@@ -251,7 +251,7 @@ GtLWorkSessionAgentFormExamples >> launchWorkSessionReadsAgentAndRunModeAsTheToo
 { #category : 'examples' }
 GtLWorkSessionAgentFormExamples >> launchWorkSessionTakesTheAgentAndTheRunMode [
 	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 launchWorkSession takes agent (claude, codex) and runMode (terminal, acp) and applies them after the profile through the request API: agent codex on a Claude Code profile gives a Codex work session, which listWorkSessions and listProfiles name as launchWorkSession takes them (codex, terminal); codex with acp gives Codex through ACP; an unknown agent is refused by the schema with the values it takes and creates nothing'>
+	<gtLRequirement: 'agent-workbench/request-12.1 agent-workbench/request-12.4 launchWorkSession takes agent (claude, codex) and runMode (terminal, acp) and applies them after the profile through the request API: agent codex on a Claude Code profile gives a Codex work session, which listWorkSessions names as launchWorkSession takes them (codex, terminal), as listProfiles names where a launch runs its agent (launchRunMode); codex with acp gives Codex through ACP; an unknown agent is refused by the schema with the values it takes and creates nothing'>
 	| aWorkbench theTools aWorkSession theRows aTool aRequest aCall theProfiles |
 	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
 	theTools := GtLWorkbenchMcpToolsExamples new.
@@ -273,10 +273,9 @@ GtLWorkSessionAgentFormExamples >> launchWorkSessionTakesTheAgentAndTheRunMode [
 					call: (GtLListProfilesTool new workbench: aWorkbench)
 					with: Dictionary new)) at: 'profiles'.
 	self
-		assert: ((theProfiles
-				detect: [ :each | (each at: 'name') = 'GT release + Codex through ACP' ])
-				at: 'runMode')
-		equals: 'acp'.
+		assert: ((theProfiles detect: [ :each | (each at: 'name') = 'GT release + Codex' ])
+				at: 'launchRunMode')
+		equals: 'terminal'.
 	aTool := GtLLaunchWorkSessionTool new workbench: aWorkbench.
 	aRequest := GtLWorkSessionRequest
 			workbench: aWorkbench

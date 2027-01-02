@@ -89,6 +89,16 @@ GtLTerminalRunMode >> formChoice [
 	^ #terminal
 ]
 
+{ #category : 'testing' }
+GtLTerminalRunMode >> hostRefusalToStartIn: aWorkSession [
+	"A work session that names no terminal application opens the host's default one, which must find its program: on Linux the host's program search may find none (GtLLinuxTerminalApplication>>#program)."
+
+	aWorkSession spec terminalApplication ifNotNil: [ ^ nil ].
+	^ [ aWorkSession system host defaultTerminalApplication refusalToOpen ]
+		on: Error
+		do: [ :anError | anError messageText ]
+]
+
 { #category : 'controlling' }
 GtLTerminalRunMode >> isRunning: aRun in: aWorkSession [
 	^ aRun notNil
@@ -115,6 +125,24 @@ GtLTerminalRunMode >> prepare: aRun in: aWorkSession launch: anAgentLaunch [
 		continuing: anAgentLaunch isContinuation) fullName
 ]
 
+{ #category : 'validation' }
+GtLTerminalRunMode >> refusalToStartIn: aWorkSession [
+	"A work session that names no terminal application opens the host's default one: a host that has not built terminal launches says so; one whose system has no default terminal (a client's host) is named with the work session, which names none, not with a profile, as the change of a work session's run mode reaches it."
+
+	| aHost |
+	aWorkSession spec terminalApplication ifNotNil: [ ^ nil ].
+	aHost := aWorkSession system host.
+	[ aHost refuseUnless: #terminalLaunch ]
+		on: Error
+		do: [ :anError | ^ anError messageText ].
+	^ [ aHost defaultTerminalApplication.
+	nil ]
+		on: Error
+		do: [ :anError | 
+			'the workbench has no default terminal on ' , aHost systemName
+				, ', and this work session names no terminal application' ]
+]
+
 { #category : 'launching' }
 GtLTerminalRunMode >> refuseLateStartOf: aRun in: aWorkSession [
 	"The wrapper writes its pid file, then exits if the cancelled marker exists, else execs. The marker is written before the pid file is read, so a late agent either sees the marker or left its pid file for this read, and is stopped."
@@ -135,6 +163,11 @@ GtLTerminalRunMode >> refuseLateStartOf: aRun in: aWorkSession [
 				terminate: anIdentity
 				poller: aWorkSession system poller
 				timeout: aWorkSession workbench settings terminateTimeout) asString
+]
+
+{ #category : 'validation' }
+GtLTerminalRunMode >> shortRefusalToStart [
+	^ 'no terminal'
 ]
 
 { #category : 'launching' }

@@ -30,6 +30,11 @@ GtLDetachedRunMode >> label [
 	^ 'detached process'
 ]
 
+{ #category : 'accessing' }
+GtLDetachedRunMode >> runsInPhrase [
+	^ 'as a detached process'
+]
+
 { #category : 'launching' }
 GtLDetachedRunMode >> start: aRun in: aWorkSession step: aContext [
 	"The wrapper execs the agent, so the process spawned here is the agent: its identity is recorded on the run and in session.json at once, and a launch cut before the wait still knows its agent."

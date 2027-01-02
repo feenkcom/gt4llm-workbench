@@ -663,42 +663,6 @@ GtLWorkbenchAcpExamples >> acpPermissionRequestReachesTheRow [
 	^ aWorkSession
 ]
 
-{ #category : 'fixtures' }
-GtLWorkbenchAcpExamples >> acpProfile [
-	^ GtLWorkbenchProfile
-		name: 'Fake installation + Claude through ACP'
-		description: 'For examples'
-		template: (GtLWorkbenchProfile
-				claudeThroughAcpTemplateFrom: self workSessions fakeInstallationSource)
-]
-
-{ #category : 'examples' }
-GtLWorkbenchAcpExamples >> acpProfileIsBuiltIn [
-	<gtExample>
-	<gtLRequirement: 'agent-workbench/request-1.7 built-in profile GT release + Claude through ACP: Claude Code through ACP in a GT window, the adapter version pinned'>
-	| aProfile aSpec aReadBack |
-	aProfile := GtLWorkbenchProfile builtIns
-			detect: [ :each | each name = 'GT release + Claude through ACP' ].
-	aSpec := aProfile template.
-	self assert: aSpec runMode formChoice equals: #acp.
-	self assert: aSpec terminalApplication isNil.
-	self assert: aSpec vmMode equals: #interactive.
-	self assert: aSpec initialWorlds equals: #oneMarkedWorld.
-	self
-		assert: (aSpec runMode adapterFor: aSpec agentKind) version
-		equals: '0.114.0'.
-	aReadBack := aSpec runMode specCopy.
-	self
-		assert: (aReadBack adapterFor: aSpec agentKind) packageName
-		equals: '@agentclientprotocol/claude-agent-acp'.
-	self assert: (aReadBack adapterFor: aSpec agentKind) version equals: '0.114.0'.
-	self assert: (aReadBack identityModeFor: aSpec agentKind) equals: #captured.
-	self assert: (aReadBack capabilities at: #canSendInput).
-	self assert: (aReadBack capabilities at: #canContinue).
-	self assert: (aReadBack capabilities at: #hasProcess).
-	^ aProfile
-]
-
 { #category : 'examples' }
 GtLWorkbenchAcpExamples >> acpPromptCancelledInTheTabEndsNoTurn [
 	<gtExample>
@@ -880,7 +844,8 @@ GtLWorkbenchAcpExamples >> acpRequestCarriesTheClaudeSettings [
 		equals: '1'.
 	aGatewayRequest := (GtLWorkSessionRequest
 			workbench: aWorkbench
-			profile: (aWorkbench profileNamed: 'Fake installation + Claude through ACP'))
+			profile: (aWorkbench profileNamed: 'Fake installation + Claude'))
+			useRunModeChoice: #acp;
 			title: 'Claude through a gateway';
 			yourself.
 	aGatewayRequest
@@ -909,10 +874,12 @@ GtLWorkbenchAcpExamples >> acpRequestCarriesTheClaudeSettings [
 
 { #category : 'fixtures' }
 GtLWorkbenchAcpExamples >> acpRequestIn: aWorkbench [
-	aWorkbench addProfile: self acpProfile.
+	"A request of the fake profile whose agent runs through ACP: a profile names no run mode, the request chooses it."
+
 	^ (GtLWorkSessionRequest
 		workbench: aWorkbench
-		profile: (aWorkbench profileNamed: 'Fake installation + Claude through ACP'))
+		profile: (aWorkbench profileNamed: 'Fake installation + Claude'))
+		useRunModeChoice: #acp;
 		title: 'Fix the debugger';
 		prompt: 'Reply with the word READY and nothing else.';
 		yourself
@@ -1985,6 +1952,34 @@ GtLWorkbenchAcpExamples >> strictThroughAcpWithoutSdkOptionsRunsWithTheRunsServe
 		assert: (GtLAgentRun fromDictionary: aWorkSession agent currentRun asDictionary)
 				mcpServers isNotStrict.
 	^ aWorkSession
+]
+
+{ #category : 'examples' }
+GtLWorkbenchAcpExamples >> theReleaseProfileRunsClaudeThroughAcpUnderThePreferredRunMode [
+	<gtExample>
+	<gtLRequirement: 'agent-workbench/request-1.7 built-in profile GT release + Claude under the Preferred run mode ACP: Claude Code through ACP in a GT window, the adapter version pinned'>
+	| aWorkbench aProfile aSpec aReadBack |
+	aWorkbench := GtLWorkbenchExamples new memoryWorkbench.
+	self assert: (aWorkbench changeSettingAt: #preferredRunMode to: 'acp') isNil.
+	aProfile := aWorkbench profileNamed: 'GT release + Claude'.
+	aSpec := aProfile specIn: aWorkbench.
+	self assert: aSpec runMode formChoice equals: #acp.
+	self assert: aSpec terminalApplication isNil.
+	self assert: aSpec vmMode equals: #interactive.
+	self assert: aSpec initialWorlds equals: #oneMarkedWorld.
+	self
+		assert: (aSpec runMode adapterFor: aSpec agentKind) version
+		equals: '0.114.0'.
+	aReadBack := aSpec runMode specCopy.
+	self
+		assert: (aReadBack adapterFor: aSpec agentKind) packageName
+		equals: '@agentclientprotocol/claude-agent-acp'.
+	self assert: (aReadBack adapterFor: aSpec agentKind) version equals: '0.114.0'.
+	self assert: (aReadBack identityModeFor: aSpec agentKind) equals: #captured.
+	self assert: (aReadBack capabilities at: #canSendInput).
+	self assert: (aReadBack capabilities at: #canContinue).
+	self assert: (aReadBack capabilities at: #hasProcess).
+	^ aProfile
 ]
 
 { #category : 'examples' }

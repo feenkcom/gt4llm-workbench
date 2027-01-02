@@ -9,6 +9,7 @@ The workbench image drives {{gtMethod:GtLAcpSessionDriver class>>#current}} thro
 Rules:
 - A start and the opening of tabs in a GT window opened later each run in a process of their own, so a failure becomes the state of the run or of its tab, never an error in the channel. A request of a newer format fails at once.
 - The adapter process starts without this image's agent harness variables, which the request names by name and by prefix ({{gtMethod:GtLAcpSessionDriver>>#variablesToRemoveFor:}}).
+- The language of Claude Code is its language setting in the client's SDK options, as a Terminal passes it in --settings, because a conversation keeps the system prompt of its first request; a client without SDK options gets it as an appended system prompt, with a note ({{gtMethod:GtLAcpSessionDriver>>#clientFor:}}). The memory's settings go into the settings of the same options; an adapter or an image that cannot pass them fails the start with each cause and its remedy ({{gtMethod:GtLAcpSessionDriver>>#checkTheAdapterOf:takesTheOptionsOf:}}).
 - The tabs of my runs are {{gtClass:GtLAcpTabs}}'s ({{gtMethod:GtLAcpSessionDriver>>#tabs}}).
 - My processes and the channel's evaluations share my dictionaries without a lock: they only add or remove whole entries.
 "
@@ -229,6 +230,15 @@ GtLAcpSessionDriver >> addEndedPromptsOf: aSession to: aState [
 ]
 
 { #category : 'private' }
+GtLAcpSessionDriver >> addNote: aString for: aLaunchId [
+	self notes
+		at: aLaunchId
+		put: ((self notes at: aLaunchId ifAbsent: [ nil ])
+				ifNil: [ aString ]
+				ifNotNil: [ :aNote | aNote , '; ' , aString ])
+]
+
+{ #category : 'private' }
 GtLAcpSessionDriver >> agentNameOf: aRequestSession in: aSession [
 	"nil for the run's own agent; a subagent by its title."
 
@@ -297,8 +307,6 @@ GtLAcpSessionDriver >> answerQuestion: aRequestId with: aReplyString of: aLaunch
 GtLAcpSessionDriver >> applyOptionsOf: aRequest to: aSession for: aLaunchId [
 	"Only the options the adapter advertises are sent; any other, or a rejected value, is a note of the launch and never fails it."
 
-	| theNotes |
-	theNotes := OrderedCollection new.
 	(self configOptionsIn: aRequest)
 		do: [ :anOption | 
 			| anId aValue |
@@ -306,32 +314,47 @@ GtLAcpSessionDriver >> applyOptionsOf: aRequest to: aSession for: aLaunchId [
 			aValue := anOption value.
 			(self option: anId of: aSession)
 				ifNil: [ (anId = 'ultracode' and: [ aValue = 'off' ])
-						ifFalse: [ theNotes
-								add: anId , ' ' , aValue asString , ' skipped: the adapter does not offer it' ] ]
+						ifFalse: [ self
+								addNote: anId , ' ' , aValue asString , ' skipped: the adapter does not offer it'
+								for: aLaunchId ] ]
 				ifNotNil: [ :anAdvertised | 
 					[ aSession setConfigOption: anId value: (self value: aValue for: anAdvertised) ]
 						on: Error
 						do: [ :anError | 
-							theNotes
-								add: anId , ' ' , aValue asString , ' rejected: ' , (self failureTextOf: anError) ] ] ].
-	theNotes ifNotEmpty: [ self notes at: aLaunchId put: ('; ' join: theNotes) ]
+							self
+								addNote: anId , ' ' , aValue asString , ' rejected: ' , (self failureTextOf: anError)
+								for: aLaunchId ] ] ]
 ]
 
 { #category : 'private' }
 GtLAcpSessionDriver >> checkTheAdapterOf: aSession takesTheOptionsOf: aRequest [
-	"Claude Code options reach only one adapter (strictAdapterName): with another the run would not be strict, so its start fails, with the reason, before any prompt."
+	"Claude Code options reach only one adapter (strictAdapterName): with another the run would not be strict, or would not get the settings of its memory choice, so its start fails before any prompt, with each reason and what to choose instead."
 
-	| aName |
-	(self claudeCodeOptionsIn: aRequest) ifEmpty: [ ^ self ].
+	| aName theOptions theCauses theRemedies |
+	theOptions := self claudeCodeOptionsIn: aRequest.
+	theOptions ifEmpty: [ ^ self ].
 	aName := aSession connection agentInfo
 			ifNil: [ nil ]
 			ifNotNil: [ :anInfo | anInfo at: 'name' ifAbsent: [ nil ] ].
 	aName = self class strictAdapterName ifTrue: [ ^ self ].
+	theCauses := OrderedCollection new.
+	theRemedies := OrderedCollection with: self class strictAdapterName.
+	(theOptions includesKey: 'strictMcpConfig')
+		ifTrue: [ theCauses add: 'run with only the run''s MCP servers'.
+			theRemedies
+				add: 'the MCP delivery '
+						, (aRequest at: 'nonStrictDeliveryLabel' ifAbsent: [ 'that is not strict' ]) ].
+	(theOptions includesKey: 'settings')
+		ifTrue: [ theCauses add: 'pass the settings of the memory choice'.
+			theRemedies add: 'the memory Claude''s default' ].
+	theCauses ifEmpty: [ theCauses add: 'pass them' ].
 	self
 		error: 'the ACP adapter ' , (aName ifNil: [ 'that answered' ]) asString
-				, ' takes no Claude Code options, so it cannot run with only the run''s MCP servers: use '
-				, self class strictAdapterName , ', or the MCP delivery '
-				, (aRequest at: 'nonStrictDeliveryLabel' ifAbsent: [ 'that is not strict' ])
+				, ' takes no Claude Code options, so it cannot ' , (' nor ' join: theCauses)
+				, ': use ' , theRemedies first
+				, (theRemedies size = 1
+						ifTrue: [ '' ]
+						ifFalse: [ ', or ' , (' or ' join: theRemedies allButFirst) ])
 ]
 
 { #category : 'private' }
@@ -352,9 +375,9 @@ GtLAcpSessionDriver >> clientClassFor: aRequest [
 
 { #category : 'private' }
 GtLAcpSessionDriver >> clientFor: aRequest [
-	"The adapter starts with the variables removed through the host (env -u, the fallback, because this image's gt4llm only sets variables), so that it does not inherit this image's agent harness variables (an adopted image or one started from an agent's shell has them). The client is the one the request names (Claude Code without a name). The model and the mode are applied when the session is created; the language is an appended system prompt; the request's Claude Code options (claudeCodeOptions, such as strictMcpConfig) become the client's SDK options."
+	"The adapter starts with the variables removed through the host (env -u, the fallback, because this image's gt4llm only sets variables), so that it does not inherit this image's agent harness variables (an adopted image or one started from an agent's shell has them). The client is the one the request names (Claude Code without a name). The model and the mode are applied when the session is created. The language is Claude Code's language setting in the client's SDK options, as a Terminal passes it in --settings: a conversation keeps the system prompt of its first request, so an appended system prompt would be lost after a start in another run mode. A client without SDK options gets the language as an appended system prompt, with a note. The request's Claude Code options (claudeCodeOptions, such as strictMcpConfig) become the client's SDK options too."
 
-	| aClient aCommand |
+	| aClient aCommand theOptions |
 	aClient := (self clientClassFor: aRequest) new.
 	transportFactory ifNotNil: [ aClient transportFactory: transportFactory ].
 	self host refuseUnless: #acpLaunch.
@@ -370,13 +393,22 @@ GtLAcpSessionDriver >> clientFor: aRequest [
 		arguments: aCommand arguments;
 		mode: (aRequest at: 'permissionMode' ifAbsent: [ nil ]);
 		model: (aRequest at: 'model' ifAbsent: [ nil ]).
+	theOptions := self claudeCodeOptionsIn: aRequest.
 	(aRequest at: 'language' ifAbsent: [ nil ])
 		ifNotNil: [ :aLanguage | 
-			aClient configuration
-				systemPrompt: (GtLACPSystemPrompt append: 'Always respond in ' , aLanguage , '.') ].
-	(self claudeCodeOptionsIn: aRequest)
-		ifNotEmpty: [ :theOptions | 
 			(aClient configuration respondsTo: #sdkOptions:)
+				ifTrue: [ theOptions
+						at: 'settings'
+						put: ((theOptions at: 'settings' ifAbsent: [ Dictionary new ]) copy
+								at: 'language' put: aLanguage;
+								yourself) ]
+				ifFalse: [ aClient configuration
+						systemPrompt: (GtLACPSystemPrompt append: 'Always respond in ' , aLanguage , '.').
+					self
+						addNote: self languageAsSystemPromptNote
+						for: (aRequest at: 'launchId') ] ].
+	theOptions
+		ifNotEmpty: [ (aClient configuration respondsTo: #sdkOptions:)
 				ifFalse: [ self
 						error: 'this agent image''s gt4llm cannot pass Claude Code options through ACP' ].
 			aClient configuration sdkOptions: theOptions ].
@@ -660,6 +692,11 @@ GtLAcpSessionDriver >> isLive: aSession [
 { #category : 'api' }
 GtLAcpSessionDriver >> isRunning: aLaunchId [
 	^ #('starting' 'stopping' 'ready') includes: (self stateNameOf: aLaunchId)
+]
+
+{ #category : 'private' }
+GtLAcpSessionDriver >> languageAsSystemPromptNote [
+	^ 'the language is an appended system prompt: the client takes no Claude Code settings, and a conversation begun in another run mode keeps the system prompt of its first request'
 ]
 
 { #category : 'accessing' }

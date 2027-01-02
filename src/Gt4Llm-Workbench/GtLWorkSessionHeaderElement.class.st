@@ -4,7 +4,7 @@ I am the header of the work session tool: the work session at a glance, and the 
 My title row holds, from the left:
 - the work session's colour bar ({{gtClass:GtLWorkSessionBarElement}}), its title and its status badge ({{gtClass:GtLStatusBadgeElement}});
 - the words the badge does not say (the running tool, waiting for your prompt, a failure, or why the workbench is deactivated), and the context the conversation uses (a click opens it);
-- on the right, the buttons of the header actions the state allows ({{gtMethod:GtLWorkSession>>#headerMenuItems}}), the Lifecycle dropdown and the Actions dropdown.
+- on the right, the buttons of the header actions the state allows ({{gtMethod:GtLWorkSession>>#headerMenuItems}}), each start of the agent with a dropdown of the same start in the other run mode ({{gtMethod:GtLWorkSessionHeaderElement>>#newRunModesDropdownFor:}}), the Lifecycle dropdown and the Actions dropdown; while the whole title does not fit beside them, as in a tool beside another one, they go to a line under the title ({{gtMethod:GtLWorkSessionHeaderElement>>#placeTheTools}}).
 
 Each button does what an item of one of the two dropdowns does, with the same label, so a person finds every operation in a menu ({{gtMethod:GtLWorkSessionHeaderElement>>#newButtonFor:}}). The two dropdowns are the work session's own actions ({{gtMethod:GtLWorkSession>>#gtLifecycleDropdownFor:}}, {{gtMethod:GtLWorkSession>>#gtActionsDropdownFor:}}), so the header and the inspector offer the same menus. Under the title row come the Details expander ({{gtClass:GtLWorkSessionDetailsExpander}}), the agent session properties expander ({{gtClass:GtLAgentSessionPropertiesExpander}}), and the progress of the running operation, or of the last one when it failed, with Cancel ({{gtClass:GtLOperationProgressElement}}).
 
@@ -29,7 +29,10 @@ Class {
 		'details',
 		'agentProperties',
 		'progress',
-		'updater'
+		'updater',
+		'tools',
+		'toolsRow',
+		'titleWidth'
 	],
 	#category : 'Gt4Llm-Workbench-UI',
 	#package : 'Gt4Llm-Workbench',
@@ -123,11 +126,32 @@ GtLWorkSessionHeaderElement >> initialize [
 			hMatchParent;
 			vFitContent;
 			alignCenterLeft.
+	tools := BrHorizontalFlow new
+			id: #'header-tools';
+			fitContent.
+	toolsRow := BrHorizontalPane new
+			hMatchParent;
+			vFitContent;
+			visibility: BlVisibility gone.
+	self
+		when: BlElementExtentChangedEvent
+		do: [ :anEvent | self placeTheToolsLater ].
+	tools
+		when: BlElementExtentChangedEvent
+		do: [ :anEvent | self placeTheToolsLater ].
 	self
 		addChildren: {titleRow.
+				toolsRow.
 				details.
 				agentProperties.
 				progress}
+]
+
+{ #category : 'private' }
+GtLWorkSessionHeaderElement >> isRunModesDropdown: anElement [
+	"The dropdown of the other run modes beside a start button (newRunModesDropdownFor:) knows the kind it offers."
+
+	^ (anElement userData at: #runModesOfKind ifAbsent: [ nil ]) notNil
 ]
 
 { #category : 'accessing' }
@@ -137,15 +161,19 @@ GtLWorkSessionHeaderElement >> isStateReasonShown [
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> isToolbarTopRight [
+	"Whether the buttons and the two dropdowns are at the right of the title, as they are while the title fits whole beside them (placeTheTools)."
+
 	^ (self children indexOf: titleRow) = 1
-		and: [ (titleRow children indexOf: toolbar) > (titleRow children indexOf: titleLabel) ]
+		and: [ tools parent == titleRow
+				and: [ (titleRow children indexOf: tools) > (titleRow children indexOf: titleLabel) ] ]
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> lifecycleIds [
-	"The kinds the Lifecycle menu offers enabled now; it is built from these actions."
+	"The kinds the Lifecycle menu offers enabled now, in my work session's run mode; it is built from these actions."
 
-	^ (workSession lifecycleMenuItems select: [ :each | each isAllowed ])
+	^ (workSession lifecycleMenuItems
+		select: [ :each | each isAllowed and: [ each runModeChoice isNil ] ])
 		collect: [ :each | each key ]
 ]
 
@@ -202,6 +230,60 @@ GtLWorkSessionHeaderElement >> newLifecycleDropdown [
 		withHostElement: self
 ]
 
+{ #category : 'instance creation' }
+GtLWorkSessionHeaderElement >> newRunModesDropdownFor: aKindKey [
+	"Beside a button that launches the agent, the same kind in the other run modes, as the menus list them: a refused one is disabled with its reason."
+
+	^ (GtPhlowAction noAction dropdown
+		icon: BrGlamorousVectorIcons downwards;
+		tooltip: 'Start in the other run mode';
+		id: ('header-run-modes-' , aKindKey) asSymbol;
+		menu: [ :anActionElement :aTargetElement | 
+			GtLPinnableMenu
+				decorate: ((GtLWorkSessionRunModeChoicesTarget kindKey: aKindKey)
+						menuItemsForObject: workSession
+						hostElement: aTargetElement)
+				for: workSession ])
+		asElement: [ :anElement | 
+			anElement userData at: #runModesOfKind put: aKindKey.
+			anElement ]
+		withHostElement: self
+]
+
+{ #category : 'updating' }
+GtLWorkSessionHeaderElement >> placeTheTools [
+	"The buttons and the two dropdowns stay at the right of the title while the whole title fits beside them; in a narrower tool they go to a line of their own under it, where they flow onto more lines when the tool is narrower still, so the title stays readable (it is cut only when it alone is wider than the tool)."
+
+	| isBeside needsALine |
+	self width isZero ifTrue: [ ^ self ].
+	isBeside := tools parent == titleRow.
+	needsALine := self widthOfTheTitleRowWithTheTools
+			> (self width - self padding width).
+	needsALine = isBeside ifFalse: [ ^ self ].
+	tools removeFromParent.
+	needsALine
+		ifTrue: [ tools hMatchParent.
+			toolsRow
+				addChild: tools;
+				visibility: BlVisibility visible ]
+		ifFalse: [ tools hFitContent.
+			toolsRow visibility: BlVisibility gone.
+			titleRow addChild: tools ]
+]
+
+{ #category : 'updating' }
+GtLWorkSessionHeaderElement >> placeTheToolsLater [
+	"Moving the tools while the layout runs would change what it measures: the move waits for the next frame."
+
+	self enqueueTask: (BlTaskAction new action: [ self placeTheTools ])
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionHeaderElement >> runModesDropdownIds [
+	^ (toolbar items select: [ :each | self isRunModesDropdown: each ])
+		collect: [ :each | each id asSymbol ]
+]
+
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> shownOperation [
 	"The running operation, or the last one when it ended without doing what was asked, so its failure stays visible until the next operation."
@@ -238,13 +320,41 @@ GtLWorkSessionHeaderElement >> titleLabel [
 ]
 
 { #category : 'accessing' }
+GtLWorkSessionHeaderElement >> titleWidth [
+	"The width of the whole title, as its label draws it: measured once per title."
+
+	(titleWidth notNil and: [ titleWidth key = titleLabel text asString ])
+		ifTrue: [ ^ titleWidth value ].
+	titleWidth := titleLabel text asString
+			-> (BrLabel new
+					aptitude: (BrGlamorousLabelAptitude new
+							bold;
+							fontSize: 18);
+					fitContent;
+					text: titleLabel text asString;
+					forceLayout;
+					width).
+	^ titleWidth value
+]
+
+{ #category : 'accessing' }
 GtLWorkSessionHeaderElement >> toolbar [
 	^ toolbar
 ]
 
 { #category : 'accessing' }
 GtLWorkSessionHeaderElement >> toolbarIds [
-	^ toolbar items collect: [ :each | each id asSymbol ]
+	"The ids of my buttons; the dropdowns of the other run modes beside them are runModesDropdownIds."
+
+	^ (toolbar items reject: [ :each | self isRunModesDropdown: each ])
+		collect: [ :each | each id asSymbol ]
+]
+
+{ #category : 'accessing' }
+GtLWorkSessionHeaderElement >> tools [
+	"The buttons of the header actions and the Lifecycle and Actions dropdowns, beside the title or on a line under it (placeTheTools)."
+
+	^ tools
 ]
 
 { #category : 'updating' }
@@ -289,17 +399,31 @@ GtLWorkSessionHeaderElement >> updateStateReasonVisibility [
 
 { #category : 'updating' }
 GtLWorkSessionHeaderElement >> updateToolbar [
-	"A deleted work session offers no action, since each would be refused: no buttons, and its two menus are hidden."
+	"A deleted work session offers no action, since each would be refused: no buttons, and its two menus are hidden. A button that launches the agent in its run mode has the other run modes in a menu beside it."
 
 	toolbar removeAllItems.
 	workSession headerMenuItems
-		do: [ :each | toolbar addItem: (self newButtonFor: each) ].
-	(titleRow children asArray allButFirst: (titleRow children indexOf: toolbar))
+		do: [ :each | 
+			toolbar addItem: (self newButtonFor: each).
+			(workSession otherRunModeMenuItemsOf: each key)
+				ifNotEmpty: [ toolbar addItem: (self newRunModesDropdownFor: each key) ] ].
+	tools children asArray allButFirst
 		do: [ :each | 
 			each
 				visibility: ((workSession status isInState: #deleted)
 						ifTrue: [ BlVisibility gone ]
 						ifFalse: [ BlVisibility visible ]) ]
+]
+
+{ #category : 'updating' }
+GtLWorkSessionHeaderElement >> widthOfTheTitleRowWithTheTools [
+	"The room the title row takes with the whole title and the tools beside it, in one line wherever the tools are now: the state reason may be hidden, so it needs none."
+
+	^ bar width + bar margin width + self titleWidth + badge width
+		+ badge margin width + contextLabel width + contextLabel margin width
+		+ (tools children
+				inject: 0
+				into: [ :aSum :each | aSum + each width + each margin width ]) + 10
 ]
 
 { #category : 'accessing' }
@@ -323,7 +447,10 @@ GtLWorkSessionHeaderElement >> workSession: aWorkSession [
 				badge.
 				self stateReasonPane.
 				contextLabel.
-				toolbar.
+				tools}.
+	tools
+		removeChildren;
+		addChildren: {toolbar.
 				self newLifecycleDropdown.
 				self newActionsDropdown}.
 	self updateContent
